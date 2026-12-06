@@ -1,5 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
+import io.github.johnnycube.poctos.buildlogic.ReleaseSigning
 import io.github.johnnycube.poctos.buildlogic.VerifyReleaseManifest
+import java.security.MessageDigest
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -8,6 +10,16 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.metro)
 }
+
+// Release signing, see docs/RELEASING.md. The key is read from outside the repository (default ~/keys/poctos); each
+// setting can be overridden by a Gradle property or an environment variable of the same name. Without a keystore, as in
+// CI, assembleRelease builds an unsigned APK and only releaseApk refuses to run.
+val releaseSigning = ReleaseSigning.resolve(
+    setting = { name -> providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull },
+    userHome = File(System.getProperty("user.home")),
+    baseDir = rootDir,
+)
+val releaseKey = releaseSigning as? ReleaseSigning.Key
 
 android {
     namespace = "io.github.johnnycube.poctos"
@@ -32,8 +44,28 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = releaseKey.keystore
+                storeType = "pkcs12"
+                // One password for store and key (owner decision, docs/RELEASING.md).
+                storePassword = releaseKey.password
+                keyAlias = releaseKey.alias
+                keyPassword = releaseKey.password
+                // Android 11 (minSdk 30) verifies APK Signature Scheme v3, so the JAR signature (v1) would add nothing.
+                // v2 stays for tools that read only v2; v3 carries the certificate lineage for a future key rotation.
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseKey != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -85,6 +117,53 @@ androidComponents {
         }
         tasks.matching { it.name == "check" || it.name == "assemble${variant.name.replaceFirstChar { c -> c.uppercase() }}" }
             .configureEach { dependsOn(verify) }
+    }
+
+    // Signing settings that are present but broken fail the release packaging with the reason instead of producing an
+    // unsigned APK; every other task, `./gradlew build` on a machine without settings included, is unaffected.
+    val signingProblem = (releaseSigning as? ReleaseSigning.Misconfigured)?.problem
+    val checkSigning = tasks.register("checkReleaseSigning") {
+        group = "verification"
+        description = "Fails if release signing is configured but cannot sign (docs/RELEASING.md)."
+        doLast { if (signingProblem != null) throw GradleException("$signingProblem See docs/RELEASING.md.") }
+    }
+    tasks.matching { it.name == "packageRelease" }.configureEach { dependsOn(checkSigning) }
+
+    onVariants(selector().withBuildType("release")) { variant ->
+        val apkName = "poctos-${android.defaultConfig.versionName}.apk"
+        val unsignedReason = (releaseSigning as? ReleaseSigning.Unsigned)?.reason ?: signingProblem
+        val outputDir = layout.buildDirectory.dir("outputs/release")
+        // A task of its own: without a key the Sync below has no source (the unsigned APK is excluded), and Gradle skips
+        // the actions of a copy task without source, so a check in its doFirst would never run and releaseApk would
+        // succeed with nothing.
+        val requireKey = tasks.register("requireReleaseKey") {
+            group = "verification"
+            description = "Fails unless the release key signs the release APK (docs/RELEASING.md)."
+            doLast {
+                if (unsignedReason != null) {
+                    throw GradleException("releaseApk needs the release key. $unsignedReason See docs/RELEASING.md.")
+                }
+            }
+        }
+        // The file attached to the GitHub Release: app-android/build/outputs/release/poctos-<version>.apk and its
+        // SHA-256 in sha256sum format.
+        tasks.register<Sync>("releaseApk") {
+            group = "build"
+            description = "Copies the signed release APK to build/outputs/release/$apkName with its SHA-256."
+            dependsOn(requireKey)
+            from(variant.artifacts.get(SingleArtifact.APK)) {
+                include("*.apk")
+                // An unsigned build of the same variant may have left its APK in the directory.
+                exclude("*-unsigned.apk")
+                rename { apkName }
+            }
+            into(outputDir)
+            doLast {
+                val apk = outputDir.get().file(apkName).asFile
+                val digest = MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
+                outputDir.get().file("$apkName.sha256").asFile.writeText("$digest  $apkName\n")
+            }
+        }
     }
 }
 
