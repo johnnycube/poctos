@@ -1,0 +1,70 @@
+package io.github.johnnycube.poctos.ui.context
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.resources.Res
+import io.github.johnnycube.poctos.ui.resources.context_breadcrumb
+import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * The context breadcrumb on top of expanded windows: cluster › machine, then the cluster's roles in words. Same state
+ * as the dock, so resizing a window keeps every value in view.
+ */
+@Composable
+fun ContextBreadcrumb(state: ContextBarState, actions: ContextBarActions, modifier: Modifier = Modifier) {
+    val colors = PoctosTheme.colors
+    val title = stringResource(Res.string.context_breadcrumb)
+    Surface(
+        color = colors.raised,
+        contentColor = colors.text,
+        modifier = modifier.fillMaxWidth().semantics { isTraversalGroup = true; paneTitle = title },
+    ) {
+        Column {
+        Row(
+            Modifier.fillMaxWidth().height(Dimensions.BreadcrumbHeight).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                val cluster = state.cluster
+                ClusterChip(cluster, actions, Modifier.widthIn(max = 360.dp).testTag(ContextTags.CLUSTER))
+                val node = state.node
+                if (cluster != null && node != null) {
+                    Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(16.dp))
+                    NodeChip(node, actions, Modifier.widthIn(max = 360.dp).testTag(ContextTags.NODE))
+                }
+            }
+            val cluster = state.cluster
+            if (cluster != null) {
+                Text(
+                    roleAdviceText(cluster.advice),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.textMuted,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
+        HorizontalDivider(color = colors.line)
+        }
+    }
+}

@@ -1,0 +1,111 @@
+package io.github.johnnycube.poctos.ui.chips
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.input.onSecondaryClick
+import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+
+/**
+ * A context value: cluster or machine. A tap goes to where it can be changed; a long press or a right click, where a
+ * screen offers one, is the second action. The touch target is 48dp high whatever the visible pill, and screen readers
+ * get both actions by name.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ContextChip(
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    clickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    longClickLabel: String? = null,
+    border: Color = PoctosTheme.colors.line,
+    selected: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = PoctosTheme.colors
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = Dimensions.MinTouchTarget, minHeight = Dimensions.MinTouchTarget)
+            .combinedClickable(
+                onClickLabel = clickLabel,
+                role = Role.Button,
+                onLongClickLabel = longClickLabel,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = description }
+            .then(if (onLongClick != null) Modifier.onSecondaryClick(onLongClick) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else border),
+            color = if (selected) colors.accent.copy(alpha = 0.14f) else Color.Transparent,
+            contentColor = colors.text,
+            // The chip's description says it all; the drawn text would only repeat it.
+            modifier = Modifier.height(38.dp).clearAndSetSemantics {},
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = content,
+            )
+        }
+    }
+}
+
+/** A square icon button with a 48dp target. [emphasized] is the accent-filled command button. */
+@Composable
+fun IconAction(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = PoctosTheme.colors.text,
+    size: Dp = Dimensions.MinTouchTarget,
+) {
+    Box(
+        modifier = modifier
+            .sizeIn(minWidth = Dimensions.MinTouchTarget, minHeight = Dimensions.MinTouchTarget)
+            .size(size)
+            .clip(CircleShape)
+            .clickable(onClickLabel = description, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+    }
+}

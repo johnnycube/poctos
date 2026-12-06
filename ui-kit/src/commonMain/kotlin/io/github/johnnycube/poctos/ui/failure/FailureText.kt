@@ -1,0 +1,60 @@
+package io.github.johnnycube.poctos.ui.failure
+
+import androidx.compose.runtime.Composable
+import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.ui.resources.Res
+import io.github.johnnycube.poctos.ui.resources.failure_auth_cancelled
+import io.github.johnnycube.poctos.ui.resources.failure_invalid_talosconfig
+import io.github.johnnycube.poctos.ui.resources.failure_local_network
+import io.github.johnnycube.poctos.ui.resources.failure_local_network_blocked
+import io.github.johnnycube.poctos.ui.resources.failure_local_network_denied
+import io.github.johnnycube.poctos.ui.resources.failure_not_found
+import io.github.johnnycube.poctos.ui.resources.failure_permission_denied
+import io.github.johnnycube.poctos.ui.resources.failure_protocol
+import io.github.johnnycube.poctos.ui.resources.failure_server
+import io.github.johnnycube.poctos.ui.resources.failure_timeout
+import io.github.johnnycube.poctos.ui.resources.failure_unauthenticated
+import io.github.johnnycube.poctos.ui.resources.failure_unexpected
+import io.github.johnnycube.poctos.ui.resources.failure_unknown_cluster
+import io.github.johnnycube.poctos.ui.resources.failure_unreachable
+import io.github.johnnycube.poctos.ui.resources.failure_vault_invalidated
+import io.github.johnnycube.poctos.ui.resources.failure_vault_locked
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * One sentence per failure, the same on every screen. Server-supplied parts (gRPC status messages, a host from the
+ * talosconfig) are included as they are, so the result must be drawn with `UntrustedText`.
+ */
+@Composable
+fun failureText(failure: TalosFailure): String = when (failure) {
+    TalosFailure.VaultLocked -> stringResource(Res.string.failure_vault_locked)
+    TalosFailure.VaultKeyInvalidated -> stringResource(Res.string.failure_vault_invalidated)
+    TalosFailure.AuthenticationCancelled -> stringResource(Res.string.failure_auth_cancelled)
+    is TalosFailure.Unreachable -> stringResource(Res.string.failure_unreachable)
+    TalosFailure.Timeout -> stringResource(Res.string.failure_timeout)
+    TalosFailure.Unauthenticated -> stringResource(Res.string.failure_unauthenticated)
+    is TalosFailure.PermissionDenied -> stringResource(Res.string.failure_permission_denied, failure.message)
+    is TalosFailure.NotFound -> stringResource(Res.string.failure_not_found, failure.message)
+    is TalosFailure.LocalNetworkDenied -> localNetworkText(failure)
+    is TalosFailure.Server -> stringResource(Res.string.failure_server, failure.status, failure.message)
+    is TalosFailure.Protocol -> stringResource(Res.string.failure_protocol, failure.message)
+    is TalosFailure.UnknownCluster -> stringResource(Res.string.failure_unknown_cluster)
+    is TalosFailure.InvalidTalosconfig -> stringResource(Res.string.failure_invalid_talosconfig, failure.reason)
+    is TalosFailure.Unexpected -> stringResource(Res.string.failure_unexpected, failure.message)
+}
+
+/**
+ * The explanation the app shows before it asks for local network access, and after the user denied it: why it asks
+ * (homelab clusters live on the LAN), which host needs it, and, once Android no longer shows its dialog, where the user
+ * can still allow it. The host comes from the talosconfig, so the text goes through `UntrustedText`.
+ */
+@Composable
+fun localNetworkText(failure: TalosFailure.LocalNetworkDenied): String = stringResource(
+    when (failure.permission) {
+        LocalNetworkPermission.DENIED -> Res.string.failure_local_network_denied
+        LocalNetworkPermission.DENIED_PERMANENTLY -> Res.string.failure_local_network_blocked
+        else -> Res.string.failure_local_network
+    },
+    failure.host,
+)

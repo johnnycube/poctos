@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Status language. The word shown when no reason is known. -->
+    <string name="status_healthy">Ready</string>
+    <string name="status_progressing">Progressing</string>
+    <string name="status_warning">Warning</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_suspended">Suspended</string>
+    <string name="status_unknown">Unknown</string>
+
+    <!-- What a cluster's client certificate may do, from its Talos roles. -->
+    <string name="role_advice_reader">read-only (os:reader)</string>
+    <string name="role_advice_more">can change machines</string>
+    <string name="role_advice_admin">admin: can reset the cluster</string>
+    <string name="role_advice_none">no Talos role</string>
+
+    <!-- Context dock, rail and breadcrumb. -->
+    <string name="context_home">Home</string>
+    <string name="context_no_cluster_hint">Add a cluster</string>
+    <string name="context_add_cluster">Add cluster</string>
+    <string name="context_cluster_description">Cluster %1$s, %2$s</string>
+    <string name="context_node_description">Machine %1$s, %2$s</string>
+    <string name="context_node_control_plane">control plane</string>
+    <string name="context_node_worker">worker</string>
+    <string name="context_machines">Show machines</string>
+    <string name="context_clusters">Clusters</string>
+    <string name="context_breadcrumb">Location</string>
+
+    <!-- Overlays. -->
+    <string name="overlay_close">Close</string>
+
+    <!-- Untrusted text: the count of characters cut by the length cap. -->
+    <plurals name="untrusted_omitted">
+        <item quantity="one">%1$d more character</item>
+        <item quantity="other">%1$d more characters</item>
+    </plurals>
+
+    <!-- Failures: one sentence per TalosFailure, shared by every screen. -->
+    <string name="failure_vault_locked">The vault is locked. Unlock the app to continue.</string>
+    <string name="failure_vault_invalidated">The vault key is no longer valid, because the screen lock or the fingerprints changed. Import the talosconfig again.</string>
+    <string name="failure_auth_cancelled">Authentication was cancelled.</string>
+    <string name="failure_unreachable">The node cannot be reached, or its certificate is not from the cluster CA.</string>
+    <string name="failure_timeout">The node did not answer in time.</string>
+    <string name="failure_unauthenticated">The node rejected the client certificate.</string>
+    <string name="failure_permission_denied">The certificate's roles do not allow this: %1$s</string>
+    <string name="failure_not_found">Not found: %1$s</string>
+    <string name="failure_local_network">poctos needs local network access to reach clusters on your LAN. %1$s is on your local network.</string>
+    <string name="failure_local_network_denied">Local network access is denied, so poctos cannot reach %1$s on your LAN.</string>
+    <string name="failure_local_network_blocked">Local network access is denied and Android no longer asks. Allow it for poctos in the app settings to reach %1$s.</string>
+    <string name="failure_server">The node answered %1$s: %2$s</string>
+    <string name="failure_protocol">The node sent an answer poctos cannot read: %1$s</string>
+    <string name="failure_unknown_cluster">The cluster is no longer configured.</string>
+    <string name="failure_invalid_talosconfig">This is not a talosconfig poctos can read: %1$s</string>
+    <string name="failure_unexpected">Unexpected failure: %1$s</string>
+
+    <!-- Failure actions: the button under a failure. -->
+    <string name="failure_action_retry">Retry</string>
+    <string name="failure_action_grant_access">Grant access</string>
+    <string name="failure_action_open_settings">Open settings</string>
+    <string name="text_show_all">Show all</string>
+    <string name="text_show_less">Show less</string>
+</resources>

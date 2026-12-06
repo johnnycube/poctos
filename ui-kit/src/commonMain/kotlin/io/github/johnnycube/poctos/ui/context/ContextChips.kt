@@ -1,0 +1,87 @@
+package io.github.johnnycube.poctos.ui.context
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.RoleAdvice
+import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.ui.chips.ContextChip
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.resources.Res
+import io.github.johnnycube.poctos.ui.resources.context_machines
+import io.github.johnnycube.poctos.ui.resources.context_no_cluster_hint
+import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import org.jetbrains.compose.resources.stringResource
+
+/** Test tags of the context chips, shared by the dock and the breadcrumb so tests find them at every width. */
+object ContextTags {
+    const val CLUSTER = "context-cluster"
+    const val NODE = "context-node"
+    const val HOME = "context-home"
+    const val ADD = "context-add"
+
+    fun railCluster(name: String): String = "rail-cluster-$name"
+}
+
+/**
+ * The marker of what a cluster's identity may do: a lock for read-only, the warning glyph in the warning colour for
+ * anything more. Never colour alone: the glyph differs and the chip's description says it in words.
+ */
+@Composable
+fun RoleMarker(advice: RoleAdvice, modifier: Modifier = Modifier.size(15.dp)) {
+    val colors = PoctosTheme.colors
+    when (advice) {
+        RoleAdvice.READ_ONLY -> Icon(PoctosIcons.Lock, contentDescription = null, modifier = modifier, tint = colors.textMuted)
+        RoleAdvice.MORE_THAN_READ, RoleAdvice.ADMIN ->
+            Icon(PoctosIcons.Insecure, contentDescription = null, modifier = modifier, tint = colors.status(HealthState.WARNING))
+        RoleAdvice.NO_ROLE -> Icon(PoctosIcons.Blocked, contentDescription = null, modifier = modifier, tint = colors.textMuted)
+    }
+}
+
+/** Cluster chip: the context name and the role marker. A tap goes to the cluster's machines; without one, it adds one. */
+@Composable
+fun ClusterChip(cluster: ClusterBadge?, actions: ContextBarActions, modifier: Modifier = Modifier, maxLength: Int = 40) {
+    val colors = PoctosTheme.colors
+    if (cluster == null) {
+        val hint = stringResource(Res.string.context_no_cluster_hint)
+        ContextChip(description = hint, onClick = actions.onAddCluster, modifier = modifier) {
+            Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.textMuted)
+            Text(hint, style = MaterialTheme.typography.labelLarge)
+        }
+        return
+    }
+    ContextChip(
+        description = clusterDescription(cluster),
+        onClick = actions.onCluster,
+        clickLabel = stringResource(Res.string.context_machines),
+        modifier = modifier,
+    ) {
+        Icon(PoctosIcons.Cluster, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.textMuted)
+        UntrustedText(cluster.name, style = PoctosTheme.type.code, maxLength = maxLength, modifier = Modifier.weight(1f, fill = false))
+        RoleMarker(cluster.advice)
+    }
+}
+
+/**
+ * Machine chip: the hostname, with `cp` for a control plane node. A tap goes back to the cluster's machines, where
+ * another one is one tap away.
+ */
+@Composable
+fun NodeChip(node: NodeBadge, actions: ContextBarActions, modifier: Modifier = Modifier) {
+    val colors = PoctosTheme.colors
+    ContextChip(
+        description = nodeDescription(node),
+        onClick = actions.onCluster,
+        clickLabel = stringResource(Res.string.context_machines),
+        modifier = modifier,
+    ) {
+        Icon(PoctosIcons.Node, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.textMuted)
+        UntrustedText(node.hostname, style = PoctosTheme.type.mono, maxLength = 63, modifier = Modifier.weight(1f, fill = false))
+        if (node.controlPlane) Text("cp", style = PoctosTheme.type.monoSmall, color = colors.textMuted)
+    }
+}
