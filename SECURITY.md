@@ -28,14 +28,27 @@ security policy. If you are unsure where a problem lives, report it here.
 
 ## Supported versions
 
-There is no release yet. Once there is, only the latest release receives security fixes; the app is at 0.x and has
-no long-term support branches.
+Only the latest release receives security fixes. The app is at 0.x: there are no long-term support branches.
+
+## Verifying a release
+
+Release APKs are attached to the GitHub Releases of this repository with their SHA-256. The release workflow
+(`.github/workflows/release.yml`) builds each one from its tag and publishes it only after checking that it is signed
+by the release key. Every release is signed with the same key, which is not pock8s's; its certificate's SHA-256
+fingerprint is
+
+```
+2E:5B:D2:5F:AF:2C:3E:41:10:6E:89:E5:0C:AA:96:C3:EC:D9:F5:B3:4A:A7:BF:05:6C:F3:2D:9B:82:D4:E3:57
+```
+
+Check it with `apksigner verify --print-certs poctos-<version>.apk` before installing. An APK signed with
+another key is not from this project.
 
 ## Scope
 
 In scope: everything in this repository, including the vault and app lock, the import of talosconfig files and
-pasted text, the CA pinning and mutual TLS through talos-kmp, the handling of untrusted text from machines, and the
-build's supply chain (Gradle wrapper, dependency verification, CI workflow).
+pasted text, the CA pinning and mutual TLS through talos-kmp, the handling of untrusted text from machines, the
+release signing and the build's supply chain (Gradle wrapper, dependency verification, CI and release workflows).
 
 Out of scope: vulnerabilities in Android, Talos Linux or third-party dependencies themselves. Report those upstream,
 but do tell us if poctos uses a dependency in a way that makes it exploitable. Attacks that need root access to the

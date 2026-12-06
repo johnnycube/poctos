@@ -12,9 +12,11 @@ A read-only admin browser for [Talos Linux](https://www.talos.dev) clusters on a
 quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath. Android first. Kotlin
 Multiplatform, Compose Multiplatform.
 
-## Status: milestone 1, not released
+## Status: 0.1.0
 
-poctos reads Talos machines through their API (apid); it never changes them. There is no release yet.
+poctos reads Talos machines through their API (apid); it never changes them. Signed APKs are attached to the
+[GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium can follow them. Check the signing
+certificate before installing, see [SECURITY.md](SECURITY.md#verifying-a-release).
 
 What it does:
 
@@ -50,7 +52,7 @@ What it does not do yet:
 - No Kubernetes view; that is pock8s.
 - No QR import.
 - No iOS, desktop or web app; the shared modules are multiplatform, the gateway is JVM only for now.
-- No release, no signed APK, no store listing.
+- No store listing.
 
 The plan is in `docs/spec.md` and the maintainer's task list.
 
@@ -70,6 +72,8 @@ side by side; the app builds the library from `../talos-kmp`. With JDK 27 and th
 ./gradlew build                          tests, screenshot comparison, lint, debug and release APKs
 ./gradlew :app-android:assembleDebug     debug APK with demo clusters
 ```
+
+Releases are built against the talos-kmp tag in `.github/talos-kmp-ref`; `docs/RELEASING.md` has the steps.
 
 `CONTRIBUTING.md` describes the modules and the rules of the code base.
 

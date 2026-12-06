@@ -31,10 +31,11 @@ This document describes milestone 1 as built and the decisions behind it. The ma
 
 In: talosconfig import from file or clipboard, contexts, review with role advice; app lock and vault as in pock8s;
 Home with the clusters, member list, machine screen; refresh; dock, rail and breadcrumb; light and dark; debug demo
-clusters.
+clusters. Released as 0.1.0: a signed APK on GitHub Releases, built by the release workflow as in pock8s
+(`docs/RELEASING.md`).
 
 Not in milestone 1: logs and dmesg, any write (reboot, upgrade, reset, apply config), Kubernetes integration, QR
-import, release workflow and signing, store listings, iOS, desktop and web apps.
+import, store listings, iOS, desktop and web apps.
 
 ## UX and navigation
 
@@ -189,8 +190,9 @@ removes the clusters too, because they cannot connect without their keys.
 ## Tech stack
 
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
-SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric. talos-kmp 0.1.0 as an included build, with
-Wire, OkHttp and Bouncy Castle. minSdk 30, targetSdk 37.
+SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric. talos-kmp as an included build, with Wire,
+OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
+0.1.0). minSdk 30, targetSdk 37.
 
 ## Open questions
 
