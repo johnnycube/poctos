@@ -1,0 +1,66 @@
+package io.github.johnnycube.poctos.domain.port
+
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosCluster
+import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
+import io.github.johnnycube.poctos.domain.model.TalosconfigText
+import io.github.johnnycube.poctos.domain.model.VaultRef
+import io.github.johnnycube.poctos.domain.model.VaultSecret
+import io.github.johnnycube.poctos.domain.model.VaultState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+// App-scoped outbound ports. One instance each in AppGraph. Adapters implement them; tests use the hand-written fakes of
+// `domain-testing`, never mocks. No port writes to a cluster: poctos is read-only.
+
+/** Stored clusters. Database only: it never touches the vault or sessions; `RemoveCluster` coordinates those. */
+interface ClusterRepository {
+    /** By name. Emits on every change. */
+    fun observeAll(): Flow<List<TalosCluster>>
+
+    suspend fun find(id: ClusterId): TalosCluster?
+
+    /** Insert or update in place. */
+    suspend fun save(cluster: TalosCluster)
+
+    suspend fun remove(id: ClusterId)
+}
+
+/**
+ * The only place credentials are stored. Values are encrypted with a key that needs user authentication; decrypted
+ * values live in cluster sessions only, which the lock closes first.
+ */
+interface CredentialVault {
+    val state: StateFlow<VaultState>
+
+    /** Shows the biometric or device credential prompt. Fails with `AuthenticationCancelled` or `VaultKeyInvalidated`. */
+    suspend fun unlock(): Outcome<Unit>
+
+    /** Wipes decrypted material from memory. Idempotent. */
+    suspend fun lock()
+
+    /** Fails with `VaultLocked` while locked. Replaces an existing entry. */
+    suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit>
+
+    /** Fails with `VaultLocked` while locked and `Unexpected` for an unknown ref. */
+    suspend fun get(ref: VaultRef): Outcome<VaultSecret>
+
+    /** Works while locked: deleting needs no key. Idempotent. */
+    suspend fun delete(ref: VaultRef)
+}
+
+/**
+ * Reads a talosconfig into a preview: contexts, endpoints, CA fingerprint, the roles of the client certificate and what
+ * stands in the way of importing each context. Never opens a network connection and never keeps the text. YAML and
+ * X.509 live in the gateway (`data-talos`), not in the domain.
+ */
+fun interface TalosconfigReader {
+    /** Fails with `InvalidTalosconfig` when the text is not a talosconfig at all. */
+    suspend fun read(source: TalosconfigText): Outcome<TalosconfigPreview>
+}
+
+/** Random identifiers for clusters. A port so tests get stable ids. */
+fun interface IdGenerator {
+    fun newId(): String
+}

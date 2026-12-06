@@ -1,0 +1,106 @@
+package io.github.johnnycube.poctos.domain.model
+
+import kotlin.time.Instant
+
+// The machine model of the domain. It mirrors what the Talos API answers (talos-kmp's models) without depending on the
+// library: only the gateway module `data-talos` knows it, and it maps every answer into these types.
+
+/** Role of a machine in the cluster. */
+enum class MachineType {
+    UNKNOWN,
+
+    /** The control plane node that bootstrapped the cluster. Runs etcd like every control plane node. */
+    INIT,
+    CONTROL_PLANE,
+    WORKER,
+    ;
+
+    val isControlPlane: Boolean get() = this == INIT || this == CONTROL_PLANE
+}
+
+/** A node of the cluster from discovery (`talosctl get members`). Every text comes from the cluster. */
+data class ClusterMember(
+    val id: String,
+    val hostname: String,
+    val machineType: MachineType,
+    /** As text, IPv4 dotted or IPv6 colon notation. */
+    val addresses: List<String>,
+    /** For example `Talos (v1.14.7)`. */
+    val operatingSystem: String,
+) {
+    /** What the `node` metadata names when poctos asks this machine: its first address, else its hostname. */
+    val node: String get() = addresses.firstOrNull() ?: hostname
+}
+
+/** The Talos release a node runs. */
+data class TalosVersion(val tag: String, val sha: String, val os: String, val arch: String, val platform: String)
+
+enum class MachineStage { UNKNOWN, BOOTING, INSTALLING, MAINTENANCE, RUNNING, REBOOTING, SHUTTING_DOWN, RESETTING, UPGRADING }
+
+data class UnmetCondition(val name: String, val reason: String)
+
+/** The `MachineStatus` resource. */
+data class MachineStatus(val stage: MachineStage, val ready: Boolean, val unmetConditions: List<UnmetCondition>)
+
+enum class ServiceHealth { HEALTHY, UNHEALTHY, UNKNOWN }
+
+/** One system service of a node (`talosctl services`). */
+data class ServiceStatus(
+    val id: String,
+    /** The state machine state, for example `Running`, `Finished`, `Waiting`, `Failed`. */
+    val state: String,
+    val health: ServiceHealth,
+    val healthMessage: String,
+    val lastHealthChange: Instant?,
+)
+
+/** Memory of a node in bytes. */
+data class MemoryUsage(val totalBytes: Long, val availableBytes: Long, val freeBytes: Long) {
+    /** Share in use, 0.0 to 1.0; 0.0 when the total is unknown. */
+    val usedFraction: Double
+        get() = if (totalBytes <= 0) 0.0 else (totalBytes - availableBytes).coerceAtLeast(0).toDouble() / totalBytes
+
+    val usedBytes: Long get() = (totalBytes - availableBytes).coerceAtLeast(0)
+}
+
+data class LoadAverage(val load1: Double, val load5: Double, val load15: Double)
+
+/** A member of the etcd cluster, as a control plane node lists it. */
+data class EtcdMember(
+    val id: ULong,
+    val hostname: String,
+    val isLearner: Boolean,
+    val peerUrls: List<String>,
+    val clientUrls: List<String>,
+)
+
+/** The etcd status of one control plane node. */
+data class EtcdMemberStatus(
+    val memberId: ULong,
+    val leaderId: ULong,
+    val dbSizeBytes: Long,
+    val dbSizeInUseBytes: Long,
+    val raftIndex: Long,
+    val raftTerm: Long,
+    val isLearner: Boolean,
+    val errors: List<String>,
+) {
+    val isLeader: Boolean get() = memberId != 0UL && memberId == leaderId
+}
+
+/**
+ * Everything the machine screen shows about one node. Each part is its own call with its own [Outcome]: one call that
+ * fails (an `os:reader` certificate and a call it may not make, a service API that times out) never hides the others,
+ * and nothing is folded into an empty value.
+ */
+data class MachineDetail(
+    val version: Outcome<TalosVersion>,
+    val status: Outcome<MachineStatus>,
+    val services: Outcome<List<ServiceStatus>>,
+    val memory: Outcome<MemoryUsage>,
+    val load: Outcome<LoadAverage>,
+    /** Null for workers: etcd runs on control plane nodes only, so nothing is asked. */
+    val etcd: EtcdDetail?,
+)
+
+data class EtcdDetail(val members: Outcome<List<EtcdMember>>, val status: Outcome<EtcdMemberStatus>)

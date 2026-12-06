@@ -1,0 +1,84 @@
+package io.github.johnnycube.poctos.domain.model
+
+/**
+ * Everything that can go wrong between the app and a Talos node, in words the UI can act on.
+ *
+ * Each member maps to one distinct screen state, which is why "unreachable", "permission denied" and "vault locked" are
+ * never folded into a generic error. The gateway translates `TalosException`s into these; a `CancellationException` is
+ * never translated, it propagates. Members carry no credentials, so a failure can be shown and logged safely; texts
+ * that come from a server (a gRPC status message) are length-capped by the gateway and drawn as untrusted text.
+ */
+sealed interface TalosFailure {
+    /** Credentials are needed and the vault is locked. The lock screen resolves it. */
+    data object VaultLocked : TalosFailure
+
+    /** The user cancelled the biometric or device credential prompt. */
+    data object AuthenticationCancelled : TalosFailure
+
+    /** The vault key is gone, typically after biometric enrolment changed. Talosconfigs must be imported again. */
+    data object VaultKeyInvalidated : TalosFailure
+
+    /**
+     * No endpoint answered, or TLS failed (an untrusted server certificate looks the same to the client library).
+     * [detail] is the library's short reason, never a credential.
+     */
+    data class Unreachable(val detail: String? = null) : TalosFailure
+
+    data object Timeout : TalosFailure
+
+    /** apid did not accept the client certificate: expired, revoked by a new CA, or from another cluster. */
+    data object Unauthenticated : TalosFailure
+
+    /** The certificate's role does not allow the call. [message] is the server's (untrusted). */
+    data class PermissionDenied(val message: String) : TalosFailure
+
+    data class NotFound(val message: String) : TalosFailure
+
+    /**
+     * [host] is on the local network and Android 17 blocks it until the user allows local network access. Checked before
+     * connecting, so no request was sent; never folded into [Unreachable], because a retry cannot help before the user acts.
+     */
+    data class LocalNetworkDenied(val host: String, val permission: LocalNetworkPermission) : TalosFailure
+
+    /** Any other gRPC status. [status] is its name, [message] the server's text (untrusted). */
+    data class Server(val status: String, val message: String) : TalosFailure
+
+    /** The node answered with something the client cannot decode. */
+    data class Protocol(val message: String) : TalosFailure
+
+    data class UnknownCluster(val id: ClusterId) : TalosFailure
+
+    /** The talosconfig could not be read at all. Problems of one context are import issues, not failures. */
+    data class InvalidTalosconfig(val reason: String) : TalosFailure
+
+    /** Anything not covered above. [message] must not contain secrets. */
+    data class Unexpected(val message: String) : TalosFailure
+
+    /** True for failures where a retry may help on its own: the network, not the configuration. */
+    val isConnectivity: Boolean get() = this is Unreachable || this == Timeout
+}
+
+/**
+ * Result of a one-shot call. A typed failure is part of the contract of every port; an exception would hide it.
+ */
+sealed interface Outcome<out T> {
+    data class Success<out T>(val value: T) : Outcome<T>
+
+    data class Failure(val failure: TalosFailure) : Outcome<Nothing>
+
+    fun getOrNull(): T? = (this as? Success)?.value
+
+    fun failureOrNull(): TalosFailure? = (this as? Failure)?.failure
+}
+
+inline fun <T, R> Outcome<T>.map(transform: (T) -> R): Outcome<R> = when (this) {
+    is Outcome.Success -> Outcome.Success(transform(value))
+    is Outcome.Failure -> this
+}
+
+inline fun <T, R> Outcome<T>.flatMap(transform: (T) -> Outcome<R>): Outcome<R> = when (this) {
+    is Outcome.Success -> transform(value)
+    is Outcome.Failure -> this
+}
+
+fun TalosFailure.asOutcome(): Outcome<Nothing> = Outcome.Failure(this)

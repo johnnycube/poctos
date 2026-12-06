@@ -1,0 +1,175 @@
+package io.github.johnnycube.poctos.domain.testing
+
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.ClusterMember
+import io.github.johnnycube.poctos.domain.model.EtcdMember
+import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
+import io.github.johnnycube.poctos.domain.model.LoadAverage
+import io.github.johnnycube.poctos.domain.model.MachineStatus
+import io.github.johnnycube.poctos.domain.model.MemoryUsage
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.ServiceStatus
+import io.github.johnnycube.poctos.domain.model.TalosCluster
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.TalosVersion
+import io.github.johnnycube.poctos.domain.model.VaultSecret
+import io.github.johnnycube.poctos.domain.port.ClusterSession
+import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.Duration
+
+/** The read calls of the Talos API, as names, so a test can make one call of one node fail. */
+enum class TalosCall { MEMBERS, VERSION, MACHINE_STATUS, SERVICES, MEMORY, LOAD, ETCD_MEMBERS, ETCD_STATUS }
+
+/** What one machine answers. Every part may be replaced; [failures] overrides single calls. */
+data class FakeMachine(
+    val member: ClusterMember,
+    val version: TalosVersion = Fixtures.version(),
+    val status: MachineStatus = Fixtures.runningStatus(),
+    val services: List<ServiceStatus> = Fixtures.services(),
+    val memory: MemoryUsage = Fixtures.memory(),
+    val load: LoadAverage = Fixtures.load(),
+    val etcdMembers: List<EtcdMember> = emptyList(),
+    val etcdStatus: EtcdMemberStatus? = null,
+    val failures: Map<TalosCall, TalosFailure> = emptyMap(),
+)
+
+/**
+ * A live session over scripted machines. The member list is what [memberSource] (null: the endpoint) answers: every
+ * machine's member entry. A node that is not scripted answers every call with `NotFound`, as apid does for an unknown
+ * node. [latency] delays every call, for loading states. Every call is recorded with its node.
+ */
+class FakeClusterSession(
+    override val clusterId: ClusterId,
+    val machines: MutableMap<String, FakeMachine> = mutableMapOf(),
+    var latency: Duration = Duration.ZERO,
+) : ManagedClusterSession {
+    var closed: Boolean = false
+        private set
+    val calls: MutableList<Pair<TalosCall, String?>> = mutableListOf()
+
+    /** Failures of whole calls, whatever the node: for example an endpoint that does not answer at all. */
+    val failures: MutableMap<TalosCall, TalosFailure> = mutableMapOf()
+
+    override fun close() {
+        closed = true
+    }
+
+    private suspend fun <T> answer(call: TalosCall, node: String?, value: (FakeMachine) -> T?): Outcome<T> {
+        calls += call to node
+        if (latency > Duration.ZERO) delay(latency)
+        failures[call]?.let { return Outcome.Failure(it) }
+        val machine = (if (node == null) machines.values.firstOrNull() else machines[node])
+            ?: return Outcome.Failure(TalosFailure.NotFound("node $node not found"))
+        machine.failures[call]?.let { return Outcome.Failure(it) }
+        return value(machine)?.let { Outcome.Success(it) } ?: Outcome.Failure(TalosFailure.NotFound("no answer"))
+    }
+
+    override suspend fun members(node: String?): Outcome<List<ClusterMember>> = answer(TalosCall.MEMBERS, node) { _ ->
+        machines.values.map { it.member }
+    }
+
+    override suspend fun version(node: String?): Outcome<TalosVersion> = answer(TalosCall.VERSION, node) { it.version }
+
+    override suspend fun machineStatus(node: String?): Outcome<MachineStatus> = answer(TalosCall.MACHINE_STATUS, node) { it.status }
+
+    override suspend fun services(node: String?): Outcome<List<ServiceStatus>> = answer(TalosCall.SERVICES, node) { it.services }
+
+    override suspend fun memory(node: String?): Outcome<MemoryUsage> = answer(TalosCall.MEMORY, node) { it.memory }
+
+    override suspend fun loadAverage(node: String?): Outcome<LoadAverage> = answer(TalosCall.LOAD, node) { it.load }
+
+    override suspend fun etcdMembers(node: String?): Outcome<List<EtcdMember>> = answer(TalosCall.ETCD_MEMBERS, node) { m ->
+        m.etcdMembers.takeIf { m.member.machineType.isControlPlane }
+    }
+
+    override suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus> = answer(TalosCall.ETCD_STATUS, node) { it.etcdStatus }
+}
+
+/** Creates sessions from [script], which fills each new session. [failure] makes every create fail. */
+class FakeClusterSessionFactory(
+    var failure: TalosFailure? = null,
+    private val script: (TalosCluster, FakeClusterSession) -> Unit = { _, _ -> },
+) : ClusterSessionFactory {
+    val created: MutableList<FakeClusterSession> = mutableListOf()
+    var identitiesRead: Int = 0
+        private set
+
+    override suspend fun create(
+        cluster: TalosCluster,
+        identity: suspend () -> Outcome<VaultSecret.TalosIdentity>,
+    ): Outcome<ManagedClusterSession> {
+        failure?.let { return Outcome.Failure(it) }
+        when (val read = identity()) {
+            is Outcome.Failure -> return read
+            is Outcome.Success -> identitiesRead++
+        }
+        val session = FakeClusterSession(cluster.id).also { script(cluster, it) }
+        created += session
+        return Outcome.Success(session)
+    }
+}
+
+/**
+ * Sessions without a gate, for use cases and screens: [open] hands out [session] of the cluster (created on first use),
+ * or [failures] of the cluster. Records lock, resume and renew.
+ */
+class FakeClusterSessions : ClusterSessions {
+    private val sessions = mutableMapOf<ClusterId, FakeClusterSession>()
+    private val mutableLive = MutableStateFlow<List<ClusterSession>>(emptyList())
+    private val mutableRevision = MutableStateFlow(0L)
+
+    val failures: MutableMap<ClusterId, TalosFailure> = mutableMapOf()
+    var suspended: Boolean = false
+        private set
+    var disposeAllCount: Int = 0
+        private set
+    var resumeCount: Int = 0
+        private set
+    var renewCount: Int = 0
+        private set
+    val disposed: MutableList<ClusterId> = mutableListOf()
+
+    override val live: StateFlow<List<ClusterSession>> = mutableLive.asStateFlow()
+    override val revision: StateFlow<Long> = mutableRevision.asStateFlow()
+
+    fun session(id: ClusterId): FakeClusterSession = sessions.getOrPut(id) { FakeClusterSession(id) }
+
+    override suspend fun open(id: ClusterId): Outcome<ClusterSession> {
+        if (suspended) return Outcome.Failure(TalosFailure.VaultLocked)
+        failures[id]?.let { return Outcome.Failure(it) }
+        val session = session(id)
+        mutableLive.value = listOf(session) + mutableLive.value.filter { it.clusterId != id }
+        return Outcome.Success(session)
+    }
+
+    override suspend fun dispose(id: ClusterId) {
+        disposed += id
+        sessions.remove(id)?.close()
+        mutableLive.value = mutableLive.value.filter { it.clusterId != id }
+    }
+
+    override suspend fun renew() {
+        renewCount++
+        mutableRevision.value++
+    }
+
+    override suspend fun disposeAll() {
+        disposeAllCount++
+        suspended = true
+        sessions.values.forEach { it.close() }
+        sessions.clear()
+        mutableLive.value = emptyList()
+    }
+
+    override suspend fun resume() {
+        resumeCount++
+        suspended = false
+        mutableRevision.value++
+    }
+}

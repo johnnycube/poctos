@@ -1,0 +1,94 @@
+package io.github.johnnycube.poctos.domain.port
+
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.ClusterMember
+import io.github.johnnycube.poctos.domain.model.EtcdMember
+import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
+import io.github.johnnycube.poctos.domain.model.LoadAverage
+import io.github.johnnycube.poctos.domain.model.MachineStatus
+import io.github.johnnycube.poctos.domain.model.MemoryUsage
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.ServiceStatus
+import io.github.johnnycube.poctos.domain.model.TalosCluster
+import io.github.johnnycube.poctos.domain.model.TalosVersion
+import io.github.johnnycube.poctos.domain.model.VaultSecret
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The read calls of the Talos API, one node per call: [node] names it by address or hostname as `talosctl --nodes`
+ * does; null asks the endpoint itself. There is no fan-out over several nodes on purpose: it would hide which node
+ * failed, and every screen shows a failure where it happened.
+ */
+interface MachineApi {
+    /** The cluster's machines from discovery, as [node] knows them (`talosctl get members`). */
+    suspend fun members(node: String?): Outcome<List<ClusterMember>>
+
+    suspend fun version(node: String?): Outcome<TalosVersion>
+
+    suspend fun machineStatus(node: String?): Outcome<MachineStatus>
+
+    suspend fun services(node: String?): Outcome<List<ServiceStatus>>
+
+    suspend fun memory(node: String?): Outcome<MemoryUsage>
+
+    suspend fun loadAverage(node: String?): Outcome<LoadAverage>
+
+    /** Control plane nodes only. */
+    suspend fun etcdMembers(node: String?): Outcome<List<EtcdMember>>
+
+    /** Control plane nodes only. */
+    suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus>
+}
+
+/** One live connection to a cluster's endpoints with its client identity. */
+interface ClusterSession : MachineApi {
+    val clusterId: ClusterId
+}
+
+/** A session as its owner sees it. Only `ClusterSessions` closes sessions. */
+interface ManagedClusterSession : ClusterSession {
+    /** Closes the connections and drops the decrypted identity. */
+    fun close()
+}
+
+/**
+ * Builds the session of one cluster: the gateway's TLS client with the cluster's pinned CA and the identity from the
+ * vault. [identity] reads the vault entry; it is called only by factories that need it (the demo clusters of debug
+ * builds do not). The domain has already checked the vault state and the local network permission.
+ */
+fun interface ClusterSessionFactory {
+    suspend fun create(cluster: TalosCluster, identity: suspend () -> Outcome<VaultSecret.TalosIdentity>): Outcome<ManagedClusterSession>
+}
+
+/**
+ * The live sessions, at most a few, least recently used closed first. The domain implementation is
+ * `DefaultClusterSessions`.
+ */
+interface ClusterSessions {
+    /** Live sessions, most recently used first. */
+    val live: StateFlow<List<ClusterSession>>
+
+    /**
+     * Moves whenever a screen should load again without being asked: after an unlock, and after the local network
+     * permission changed. Screens reload on every move, so they recover from a lock by themselves.
+     */
+    val revision: StateFlow<Long>
+
+    /**
+     * Returns the live session or opens one. Fails before any credential is read: `UnknownCluster`, `VaultLocked` (also
+     * between [disposeAll] and [resume]), `LocalNetworkDenied`; then whatever building the session fails with.
+     */
+    suspend fun open(id: ClusterId): Outcome<ClusterSession>
+
+    /** Closes the session of [id]: removal of the cluster. */
+    suspend fun dispose(id: ClusterId)
+
+    /** Moves [revision], so screens load again: something that decided the gate changed. */
+    suspend fun renew()
+
+    /** On lock: closes everything and refuses [open] with `VaultLocked` until [resume]. */
+    suspend fun disposeAll()
+
+    /** After unlock: sessions open again, and [revision] moves so every screen reloads. */
+    suspend fun resume()
+}
