@@ -17,6 +17,9 @@ interface Navigator {
     /** One level deeper from the current screen: pushes [route]. */
     fun drill(route: Route)
 
+    /** Swaps the top route without growing the stack: another machine beside the same member list. */
+    fun replaceTop(route: Route)
+
     /** Pops one level. False on the root, so the shell decides what Back means there. */
     fun back(): Boolean
 

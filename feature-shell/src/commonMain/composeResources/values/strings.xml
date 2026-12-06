@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home. -->
+    <string name="home_title">Clusters</string>
+    <string name="home_add_cluster">Add cluster</string>
+    <string name="home_empty_title">No clusters yet</string>
+    <string name="home_empty_body">Import a talosconfig to browse a Talos cluster. poctos only reads, so a certificate with the os:reader role is all it needs and the safest one to keep on a phone.</string>
+    <string name="home_import">Import a talosconfig</string>
+    <string name="home_certificate_valid">Certificate valid until %1$s</string>
+    <string name="home_certificate_expired">Certificate expired on %1$s</string>
+    <string name="home_remove">Remove</string>
+    <string name="home_remove_title">Remove %1$s?</string>
+    <string name="home_remove_body">poctos deletes this cluster and its client certificate and key from the phone. The cluster itself is not touched.</string>
+    <string name="home_remove_cancel">Cancel</string>
+
+    <!-- App lock. -->
+    <string name="lock_title">poctos is locked</string>
+    <string name="lock_body">Unlock with your fingerprint, face or device credential. Nothing about your clusters is shown until then.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_unlocking">Waiting for the system prompt</string>
+    <string name="lock_failed_cancelled">Unlock was cancelled. Try again when you are ready.</string>
+    <string name="lock_failed_invalidated">Your screen lock or biometrics changed, so the stored credentials can no longer be decrypted. Reset the vault to remove your clusters and their keys, then import your talosconfigs again.</string>
+    <string name="lock_failed">Unlock failed. Try again.</string>
+    <string name="lock_reset_vault">Reset vault</string>
+    <string name="lock_obscured">Another app is drawing over poctos. Close it to unlock.</string>
+    <string name="lock_software_keys">This debug build keeps the vault key in software, not in secure hardware. Do not add real credentials.</string>
+</resources>

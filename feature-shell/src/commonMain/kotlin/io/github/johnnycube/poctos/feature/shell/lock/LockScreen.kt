@@ -1,0 +1,202 @@
+package io.github.johnnycube.poctos.feature.shell.lock
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.feature.shell.resources.Res
+import io.github.johnnycube.poctos.feature.shell.resources.lock_body
+import io.github.johnnycube.poctos.feature.shell.resources.lock_failed
+import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_cancelled
+import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_invalidated
+import io.github.johnnycube.poctos.feature.shell.resources.lock_obscured
+import io.github.johnnycube.poctos.feature.shell.resources.lock_reset_vault
+import io.github.johnnycube.poctos.feature.shell.resources.lock_software_keys
+import io.github.johnnycube.poctos.feature.shell.resources.lock_title
+import io.github.johnnycube.poctos.feature.shell.resources.lock_unlock
+import io.github.johnnycube.poctos.feature.shell.resources.lock_unlocking
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import org.jetbrains.compose.resources.stringResource
+
+/** Why the last unlock did not open the vault. Each has its own message, because each needs a different next step. */
+enum class LockFailure {
+    CANCELLED,
+    KEY_INVALIDATED,
+    FAILED,
+    ;
+
+    companion object {
+        /** The failure of `UnlockApp` as the lock screen tells it. */
+        fun of(failure: TalosFailure): LockFailure = when (failure) {
+            TalosFailure.AuthenticationCancelled -> CANCELLED
+            TalosFailure.VaultKeyInvalidated -> KEY_INVALIDATED
+            else -> FAILED
+        }
+    }
+}
+
+/**
+ * [softwareKeys] says the vault key is not in secure hardware, which only a debuggable build accepts (the emulator);
+ * the screen then warns not to add real credentials. [obscured] says a tap was refused because another app drew over
+ * the window.
+ */
+@Immutable
+data class LockScreenState(
+    val unlocking: Boolean = false,
+    val failure: LockFailure? = null,
+    val softwareKeys: Boolean = false,
+    val obscured: Boolean = false,
+)
+
+sealed interface LockIntent {
+    data object Unlock : LockIntent
+
+    /** After [LockFailure.KEY_INVALIDATED]: delete the undecryptable credentials, keep the clusters, unlock anew. */
+    data object ResetVault : LockIntent
+}
+
+object LockTags {
+    const val SCREEN = "lock-screen"
+    const val UNLOCK = "lock-unlock"
+    const val RESET_VAULT = "lock-reset-vault"
+}
+
+/**
+ * The app lock screen, stateless, as in pock8s. It shows nothing that came from a cluster: no names, no hosts, so a locked phone on a desk gives nothing away. The mechanism (when to lock, the biometric
+ * prompt, the vault) belongs to the app's lock; this is only the look and the intents.
+ *
+ * [actionModifier] goes on every button: the Android app passes its tapjacking defence there, which drops taps while
+ * another app's window covers the screen.
+ */
+@Composable
+fun LockScreen(
+    state: LockScreenState,
+    onIntent: (LockIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    actionModifier: Modifier = Modifier,
+) {
+    val colors = PoctosTheme.colors
+    Box(
+        modifier.fillMaxSize().background(colors.canvas).safeDrawingPadding().testTag(LockTags.SCREEN),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 400.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            Surface(shape = CircleShape, color = colors.raised, border = BorderStroke(1.dp, colors.line), modifier = Modifier.size(64.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(PoctosIcons.Lock, contentDescription = null, tint = colors.accent, modifier = Modifier.size(30.dp))
+                }
+            }
+            Text(
+                stringResource(Res.string.lock_title),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(stringResource(Res.string.lock_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+            state.failure?.let { failure ->
+                Text(
+                    stringResource(
+                        when (failure) {
+                            LockFailure.CANCELLED -> Res.string.lock_failed_cancelled
+                            LockFailure.KEY_INVALIDATED -> Res.string.lock_failed_invalidated
+                            LockFailure.FAILED -> Res.string.lock_failed
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (failure == LockFailure.CANCELLED) colors.text else colors.status(HealthState.FAILED),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            if (state.obscured) {
+                Text(
+                    stringResource(Res.string.lock_obscured),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.status(HealthState.FAILED),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            if (state.failure == LockFailure.KEY_INVALIDATED) {
+                Button(
+                    onClick = { onIntent(LockIntent.ResetVault) },
+                    enabled = !state.unlocking,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                    modifier = actionModifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget + 4.dp).testTag(LockTags.RESET_VAULT),
+                ) {
+                    Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(Res.string.lock_reset_vault), modifier = Modifier.padding(start = 10.dp))
+                }
+            } else {
+                UnlockButton(state.unlocking, onIntent, actionModifier)
+            }
+            if (state.softwareKeys) SoftwareKeysWarning()
+        }
+    }
+}
+
+@Composable
+private fun UnlockButton(unlocking: Boolean, onIntent: (LockIntent) -> Unit, actionModifier: Modifier) {
+    val colors = PoctosTheme.colors
+    Button(
+        onClick = { onIntent(LockIntent.Unlock) },
+        enabled = !unlocking,
+        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+        modifier = actionModifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget + 4.dp).testTag(LockTags.UNLOCK),
+    ) {
+        if (unlocking) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.textMuted)
+            Text(stringResource(Res.string.lock_unlocking), modifier = Modifier.padding(start = 10.dp))
+        } else {
+            Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(Res.string.lock_unlock), modifier = Modifier.padding(start = 10.dp))
+        }
+    }
+}
+
+/** Debug builds on an emulator only: release builds refuse software keys, so they never show this. */
+@Composable
+private fun SoftwareKeysWarning() {
+    val colors = PoctosTheme.colors
+    val warning = colors.status(HealthState.WARNING)
+    Surface(shape = MaterialTheme.shapes.small, color = colors.raised, border = BorderStroke(1.dp, warning)) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(PoctosIcons.Insecure, contentDescription = null, tint = warning, modifier = Modifier.size(18.dp))
+            Text(stringResource(Res.string.lock_software_keys), style = MaterialTheme.typography.bodySmall, color = colors.text)
+        }
+    }
+}

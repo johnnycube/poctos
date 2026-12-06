@@ -1,0 +1,57 @@
+package io.github.johnnycube.poctos.feature.shell
+
+import androidx.compose.runtime.Immutable
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.navigation.DrillStack
+import io.github.johnnycube.poctos.navigation.Route
+import io.github.johnnycube.poctos.ui.context.ClusterBadge
+import io.github.johnnycube.poctos.ui.context.ContextBarState
+import io.github.johnnycube.poctos.ui.context.RailState
+import kotlin.time.Instant
+
+/** Everything the shell draws. One state for every size class, so a resize changes placement, never content. */
+@Immutable
+data class ShellState(
+    /** False until the clusters were read once, so Home does not flash its empty state on start. */
+    val ready: Boolean = false,
+    val bar: ContextBarState = ContextBarState(),
+    val rail: RailState = RailState(),
+    /** Every imported cluster, for Home. */
+    val clusters: List<ClusterRow> = emptyList(),
+    val stack: DrillStack = DrillStack(Route.Home),
+    /** Set while Home asks whether to remove this cluster. */
+    val confirmRemoval: ClusterRow? = null,
+) {
+    /** True while Back has something to do here: close the question, pop a level or go Home. False lets the app close. */
+    val consumesBack: Boolean get() = confirmRemoval != null || stack.canPop || stack.top != Route.Home
+}
+
+/**
+ * A cluster on Home: its badge, where it is reached and how long its certificate lasts, so two clusters with similar
+ * names can be told apart and an expiring certificate is seen before it fails.
+ */
+@Immutable
+data class ClusterRow(
+    val badge: ClusterBadge,
+    val endpoints: List<String>,
+    val nodes: List<String>,
+    val certificateNotAfter: Instant?,
+    val certificateExpired: Boolean,
+)
+
+sealed interface ShellIntent {
+    data object GoHome : ShellIntent
+
+    data object AddCluster : ShellIntent
+
+    data class OpenCluster(val id: ClusterId) : ShellIntent
+
+    /** System back, Esc, the back arrow: closes the question first, then pops one level, then goes Home. */
+    data object Back : ShellIntent
+
+    data class RequestRemoval(val id: ClusterId) : ShellIntent
+
+    data object ConfirmRemoval : ShellIntent
+
+    data object CancelRemoval : ShellIntent
+}
