@@ -1,0 +1,135 @@
+package io.github.johnnycube.poctos.data.talos
+
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.asn1.x509.BasicConstraints
+import org.bouncycastle.asn1.x509.ExtendedKeyUsage
+import org.bouncycastle.asn1.x509.Extension
+import org.bouncycastle.asn1.x509.GeneralName
+import org.bouncycastle.asn1.x509.GeneralNames
+import org.bouncycastle.asn1.x509.KeyPurposeId
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.openssl.jcajce.JcaPEMWriter
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import java.io.StringWriter
+import java.math.BigInteger
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.cert.X509Certificate
+import java.security.spec.ECGenParameterSpec
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.Base64
+import java.util.Date
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * A throwaway PKI shaped like a Talos cluster's, generated per test: an Ed25519 CA with O=talos, Ed25519 server and
+ * client certificates, the client's roles as subject organizations. No key of a real cluster is ever used in a test.
+ */
+internal class TestPki {
+    val caKeys: KeyPair = ed25519()
+    val ca: X509Certificate = issue(X500Name("O=talos"), caKeys, caKeys, ca = true)
+
+    fun server(ip: String = "127.0.0.1"): Pair<KeyPair, X509Certificate> {
+        // Bouncy Castle's key: its JSSE server picks a credential by the key's algorithm name, and the JDK says "EdDSA".
+        val keys = KeyPairGenerator.getInstance("Ed25519", BouncyCastleProvider()).generateKeyPair()
+        return keys to issue(X500Name("CN=talos-cp-1"), keys, caKeys, serverIp = ip)
+    }
+
+    fun client(
+        vararg roles: String = arrayOf("os:reader"),
+        keys: KeyPair = ed25519(),
+        notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
+        notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+    ): Pair<KeyPair, X509Certificate> {
+        val subject = X500Name(roles.joinToString("+") { "O=$it" }.ifEmpty { "CN=nobody" })
+        return keys to issue(subject, keys, caKeys, client = true, notBefore = notBefore, notAfter = notAfter)
+    }
+
+    /** A talosconfig YAML as talosctl writes it, one entry per context. */
+    fun talosconfig(current: String?, vararg contexts: Context): String = buildString {
+        if (current != null) appendLine("context: $current")
+        appendLine("contexts:")
+        for (context in contexts) {
+            appendLine("  ${context.name}:")
+            appendLine("    endpoints:")
+            context.endpoints.forEach { appendLine("      - $it") }
+            if (context.nodes.isNotEmpty()) {
+                appendLine("    nodes:")
+                context.nodes.forEach { appendLine("      - $it") }
+            }
+            context.ca?.let { appendLine("    ca: ${b64(it)}") }
+            context.crt?.let { appendLine("    crt: ${b64(it)}") }
+            context.key?.let { appendLine("    key: ${b64(it)}") }
+        }
+    }
+
+    data class Context(
+        val name: String,
+        val endpoints: List<String>,
+        val nodes: List<String> = emptyList(),
+        val ca: String?,
+        val crt: String?,
+        val key: String?,
+    )
+
+    /** A complete context of this PKI with a client of [roles]. */
+    fun context(name: String, endpoint: String, vararg roles: String = arrayOf("os:reader")): Context {
+        val (keys, certificate) = client(*roles)
+        return Context(name, listOf(endpoint), listOf("127.0.0.1"), pem(ca), pem(certificate), goEd25519KeyPem(keys))
+    }
+
+    private fun issue(
+        subject: X500Name,
+        subjectKeys: KeyPair,
+        issuerKeys: KeyPair,
+        ca: Boolean = false,
+        serverIp: String? = null,
+        client: Boolean = false,
+        notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
+        notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+    ): X509Certificate {
+        val builder = JcaX509v3CertificateBuilder(
+            X500Name("O=talos"),
+            BigInteger.valueOf(serial.incrementAndGet()),
+            Date.from(notBefore),
+            Date.from(notAfter),
+            subject,
+            subjectKeys.public,
+        )
+        builder.addExtension(Extension.basicConstraints, true, BasicConstraints(ca))
+        if (serverIp != null) {
+            builder.addExtension(Extension.subjectAlternativeName, false, GeneralNames(GeneralName(GeneralName.iPAddress, serverIp)))
+            builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
+        }
+        if (client) builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_clientAuth))
+        val algorithm = if (issuerKeys.private.algorithm == "EC") "SHA256withECDSA" else "Ed25519"
+        val signer = JcaContentSignerBuilder(algorithm).build(issuerKeys.private)
+        return JcaX509CertificateConverter().setProvider(BouncyCastleProvider()).getCertificate(builder.build(signer))
+    }
+
+    companion object {
+        private val serial = AtomicLong(1)
+
+        fun ed25519(): KeyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+
+        /** Bouncy Castle's key: its SEC1 form names the curve inside the key, as Go's x509.MarshalECPrivateKey does. */
+        fun p256(): KeyPair = KeyPairGenerator.getInstance("EC", BouncyCastleProvider())
+            .apply { initialize(ECGenParameterSpec("secp256r1")) }
+            .generateKeyPair()
+
+        fun pem(vararg items: Any): String = StringWriter().also { out ->
+            JcaPEMWriter(out).use { writer -> items.forEach(writer::writeObject) }
+        }.toString()
+
+        /** The key as Go's crypto/x509 writes an Ed25519 key: PKCS#8 under "ED25519 PRIVATE KEY". */
+        fun goEd25519KeyPem(keys: KeyPair): String {
+            val body = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(keys.private.encoded)
+            return "-----BEGIN ED25519 PRIVATE KEY-----\n$body\n-----END ED25519 PRIVATE KEY-----\n"
+        }
+
+        fun b64(text: String): String = Base64.getEncoder().encodeToString(text.toByteArray())
+    }
+}

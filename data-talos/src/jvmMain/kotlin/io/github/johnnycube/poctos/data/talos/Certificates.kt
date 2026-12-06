@@ -1,0 +1,121 @@
+package io.github.johnnycube.poctos.data.talos
+
+import io.github.johnnycube.poctos.domain.model.CaFingerprint
+import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
+import org.bouncycastle.asn1.x500.style.BCStyle
+import org.bouncycastle.asn1.x500.style.IETFUtils
+import org.bouncycastle.cert.X509CertificateHolder
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.openssl.PEMKeyPair
+import org.bouncycastle.openssl.PEMParser
+import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder
+import java.io.StringReader
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.PrivateKey
+import java.security.SecureRandom
+import java.security.Signature
+import java.security.spec.PKCS8EncodedKeySpec
+
+/**
+ * Reading the certificates and keys of a talosconfig, with Bouncy Castle's provider as talos-kmp does: it parses
+ * Ed25519 everywhere, while Android's own provider cannot before Android 13. Nothing here keeps or logs key material,
+ * and every failure is a plain [IllegalArgumentException] without input text.
+ */
+internal object Certificates {
+    private val provider = BouncyCastleProvider()
+
+    fun certificates(pem: String): List<X509CertificateHolder> = PEMParser(StringReader(pem)).use { parser ->
+        generateSequence { parser.readObject() }.filterIsInstance<X509CertificateHolder>().toList()
+    }
+
+    /** SHA-256 of the DER encoding, the fingerprint `openssl x509 -fingerprint -sha256` shows. */
+    fun fingerprint(certificate: X509CertificateHolder): CaFingerprint =
+        CaFingerprint(MessageDigest.getInstance("SHA-256").digest(certificate.encoded).toHex())
+
+    /** The subject's organizations: Talos encodes the client's roles there. */
+    fun organizations(certificate: X509CertificateHolder): List<String> =
+        certificate.subject.getRDNs(BCStyle.O).flatMap { rdn -> rdn.typesAndValues.map { IETFUtils.valueToString(it.value) } }
+
+    fun commonName(certificate: X509CertificateHolder): String? =
+        certificate.subject.getRDNs(BCStyle.CN).firstOrNull()?.first?.value?.let(IETFUtils::valueToString)
+
+    fun keyAlgorithm(certificate: X509CertificateHolder): KeyAlgorithm = algorithmOf(certificate.subjectPublicKeyInfo.algorithm.algorithm.id)
+
+    /** Whether [certificate] carries a valid signature of [issuer]. */
+    fun isIssuedBy(certificate: X509CertificateHolder, issuer: X509CertificateHolder): Boolean = try {
+        certificate.issuer == issuer.subject &&
+            certificate.isSignatureValid(JcaContentVerifierProviderBuilder().setProvider(provider).build(issuer))
+    } catch (_: Exception) {
+        false
+    }
+
+    /**
+     * The private key of a PEM text: PKCS#8 (`PRIVATE KEY`, and Go's `ED25519 PRIVATE KEY`), SEC1 (`EC PRIVATE KEY`) or
+     * PKCS#1 (`RSA PRIVATE KEY`). Unencrypted only, as talosctl writes them.
+     */
+    fun privateKey(pem: String): PrivateKey {
+        val normalized = pem.replace("-----BEGIN ED25519 PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----")
+            .replace("-----END ED25519 PRIVATE KEY-----", "-----END PRIVATE KEY-----")
+        val info = try {
+            PEMParser(StringReader(normalized)).use { parser ->
+                when (val item = parser.readObject()) {
+                    is PrivateKeyInfo -> item
+                    is PEMKeyPair -> item.privateKeyInfo
+                    else -> null
+                }
+            }
+        } catch (_: Exception) {
+            null
+        } ?: throw IllegalArgumentException("not an unencrypted PEM private key")
+        val algorithm = when (algorithmOf(info.privateKeyAlgorithm.algorithm.id)) {
+            KeyAlgorithm.ED25519 -> "Ed25519"
+            KeyAlgorithm.ECDSA -> "EC"
+            KeyAlgorithm.RSA -> "RSA"
+            KeyAlgorithm.UNKNOWN -> throw IllegalArgumentException("unsupported key algorithm")
+        }
+        return KeyFactory.getInstance(algorithm, provider).generatePrivate(PKCS8EncodedKeySpec(info.encoded))
+    }
+
+    /**
+     * Whether [key] belongs to [certificate]: a random challenge signed with the key must verify with the certificate's
+     * public key. Works the same for every key type, without deriving public keys by hand.
+     */
+    fun matches(key: PrivateKey, certificate: X509CertificateHolder): Boolean = try {
+        val algorithm = when (keyAlgorithm(certificate)) {
+            KeyAlgorithm.ED25519 -> "Ed25519"
+            KeyAlgorithm.ECDSA -> "SHA256withECDSA"
+            KeyAlgorithm.RSA -> "SHA256withRSA"
+            KeyAlgorithm.UNKNOWN -> null
+        }
+        if (algorithm == null) {
+            false
+        } else {
+            val challenge = ByteArray(32).also(SecureRandom()::nextBytes)
+            val signature = Signature.getInstance(algorithm, provider).run {
+                initSign(key)
+                update(challenge)
+                sign()
+            }
+            val publicKey = KeyFactory.getInstance(key.algorithm, provider)
+                .generatePublic(java.security.spec.X509EncodedKeySpec(certificate.subjectPublicKeyInfo.encoded))
+            Signature.getInstance(algorithm, provider).run {
+                initVerify(publicKey)
+                update(challenge)
+                verify(signature)
+            }
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun algorithmOf(oid: String): KeyAlgorithm = when (oid) {
+        "1.3.101.112" -> KeyAlgorithm.ED25519
+        "1.2.840.10045.2.1" -> KeyAlgorithm.ECDSA
+        "1.2.840.113549.1.1.1" -> KeyAlgorithm.RSA
+        else -> KeyAlgorithm.UNKNOWN
+    }
+
+    private fun ByteArray.toHex(): String = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+}

@@ -1,0 +1,151 @@
+package io.github.johnnycube.poctos.data.talos
+
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.ClusterMember
+import io.github.johnnycube.poctos.domain.model.EtcdMember
+import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
+import io.github.johnnycube.poctos.domain.model.LoadAverage
+import io.github.johnnycube.poctos.domain.model.MachineStage
+import io.github.johnnycube.poctos.domain.model.MachineStatus
+import io.github.johnnycube.poctos.domain.model.MachineType
+import io.github.johnnycube.poctos.domain.model.MemoryUsage
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.ServiceHealth
+import io.github.johnnycube.poctos.domain.model.ServiceStatus
+import io.github.johnnycube.poctos.domain.model.TalosCluster
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.TalosVersion
+import io.github.johnnycube.poctos.domain.model.UnmetCondition
+import io.github.johnnycube.poctos.domain.model.VaultSecret
+import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
+import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
+import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.TalosClients
+import io.github.johnnycube.taloskmp.client.TalosEndpoint
+import io.github.johnnycube.taloskmp.client.TalosException
+import io.github.johnnycube.taloskmp.client.TalosIdentity
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import io.github.johnnycube.taloskmp.client.ClusterMember as TalosMember
+import io.github.johnnycube.taloskmp.client.MachineStage as TalosStage
+import io.github.johnnycube.taloskmp.client.MachineType as TalosMachineType
+import io.github.johnnycube.taloskmp.client.ServiceHealth as TalosServiceHealth
+
+/**
+ * Builds cluster sessions on talos-kmp: TLS 1.3 through Bouncy Castle's JSSE, the cluster's pinned CA as the only trust
+ * anchor, hostname verification on, and the client identity from the vault as PEM (decision 0001). The identity is
+ * read only here, at the moment the session is built, and lives in the client until the session closes.
+ */
+class TalosSessionFactory(
+    private val ioContext: CoroutineContext,
+    private val callTimeout: Duration = 10.seconds,
+) : ClusterSessionFactory {
+    override suspend fun create(
+        cluster: TalosCluster,
+        identity: suspend () -> Outcome<VaultSecret.TalosIdentity>,
+    ): Outcome<ManagedClusterSession> {
+        val endpoints = try {
+            cluster.endpoints.map(TalosEndpoint::parse)
+        } catch (_: IllegalArgumentException) {
+            return Outcome.Failure(TalosFailure.InvalidTalosconfig("an endpoint of the cluster is invalid"))
+        }
+        val pem = when (val read = identity()) {
+            is Outcome.Failure -> return read
+            is Outcome.Success -> read.value
+        }
+        return try {
+            val client = withContext(ioContext) {
+                TalosClients.create(endpoints, cluster.caPem, TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()), callTimeout)
+            }
+            Outcome.Success(TalosClusterSession(cluster.id, client, ioContext))
+        } catch (_: IllegalArgumentException) {
+            // The message may describe the key; the failure must not.
+            Outcome.Failure(TalosFailure.Unexpected("the stored identity or CA cannot be used"))
+        }
+    }
+}
+
+/** One cluster's [TalosClient] behind the domain's `MachineApi`, every exception turned into a [TalosFailure]. */
+internal class TalosClusterSession(
+    override val clusterId: ClusterId,
+    private val client: TalosClient,
+    private val ioContext: CoroutineContext,
+) : ManagedClusterSession {
+    override fun close() = client.close()
+
+    private suspend fun <T> call(block: suspend TalosClient.() -> T): Outcome<T> = try {
+        Outcome.Success(withContext(ioContext) { client.block() })
+    } catch (e: TalosException) {
+        Outcome.Failure(TalosFailures.of(e))
+    }
+
+    override suspend fun members(node: String?): Outcome<List<ClusterMember>> = call { clusterMembers(node).map { it.toDomain() } }
+
+    override suspend fun version(node: String?): Outcome<TalosVersion> = call {
+        version(node).let { TalosVersion(it.tag, it.sha, it.os, it.arch, it.platform) }
+    }
+
+    override suspend fun machineStatus(node: String?): Outcome<MachineStatus> = call {
+        machineStatus(node).let { status ->
+            MachineStatus(status.stage.toDomain(), status.ready, status.unmetConditions.map { UnmetCondition(it.name, it.reason) })
+        }
+    }
+
+    override suspend fun services(node: String?): Outcome<List<ServiceStatus>> = call {
+        services(node).map { ServiceStatus(it.id, it.state, it.health.toDomain(), it.healthMessage, it.lastHealthChange) }
+    }
+
+    override suspend fun memory(node: String?): Outcome<MemoryUsage> = call {
+        memory(node).let { MemoryUsage(it.totalBytes, it.availableBytes, it.freeBytes) }
+    }
+
+    override suspend fun loadAverage(node: String?): Outcome<LoadAverage> = call {
+        loadAverage(node).let { LoadAverage(it.load1, it.load5, it.load15) }
+    }
+
+    override suspend fun etcdMembers(node: String?): Outcome<List<EtcdMember>> = call {
+        etcdMembers(node).map { EtcdMember(it.id, it.hostname, it.isLearner, it.peerUrls, it.clientUrls) }
+    }
+
+    override suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus> = call {
+        etcdStatus(node).let {
+            EtcdMemberStatus(it.memberId, it.leaderId, it.dbSizeBytes, it.dbSizeInUseBytes, it.raftIndex, it.raftTerm, it.isLearner, it.errors)
+        }
+    }
+
+    private fun TalosMember.toDomain() = ClusterMember(
+        id = id,
+        hostname = hostname,
+        machineType = when (machineType) {
+            TalosMachineType.INIT -> MachineType.INIT
+            TalosMachineType.CONTROL_PLANE -> MachineType.CONTROL_PLANE
+            TalosMachineType.WORKER -> MachineType.WORKER
+            TalosMachineType.UNKNOWN -> MachineType.UNKNOWN
+        },
+        addresses = addresses,
+        operatingSystem = operatingSystem,
+    )
+
+    private fun TalosStage.toDomain(): MachineStage = MachineStage.valueOf(name)
+
+    private fun TalosServiceHealth.toDomain(): ServiceHealth = ServiceHealth.valueOf(name)
+}
+
+/** The one mapping of talos-kmp's exceptions to the domain's failures. Server texts are capped; they are shown as untrusted. */
+internal object TalosFailures {
+    private const val MAX_MESSAGE = 300
+
+    fun of(e: TalosException): TalosFailure = when (e) {
+        is TalosException.Unavailable -> TalosFailure.Unreachable(cap(e.message))
+        is TalosException.Unauthenticated -> TalosFailure.Unauthenticated
+        is TalosException.PermissionDenied -> TalosFailure.PermissionDenied(cap(e.message))
+        is TalosException.NotFound -> TalosFailure.NotFound(cap(e.message))
+        is TalosException.DeadlineExceeded -> TalosFailure.Timeout
+        is TalosException.Failed -> TalosFailure.Server(e.status, cap(e.message))
+        is TalosException.Protocol -> TalosFailure.Protocol(cap(e.message))
+    }
+
+    private fun cap(message: String?): String = message.orEmpty().let { if (it.length > MAX_MESSAGE) it.take(MAX_MESSAGE) + "…" else it }
+}
