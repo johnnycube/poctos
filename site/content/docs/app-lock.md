@@ -1,0 +1,53 @@
+---
+title: Lock and vault
+weight: 6
+---
+
+poctos keeps every client key in a vault and locks itself whenever you might not be the one holding the phone. The
+lock and the vault are the same as pock8s's.
+
+## The vault
+
+- The client certificate and its private key live only in the vault: never in the database, never in logs, never in
+  the app's saved state.
+- The vault is encrypted with AES-256-GCM. Its key sits in the Android Keystore, in StrongBox when the phone has it,
+  and can only be used after you authenticate with strong biometrics or the device credential (PIN, pattern or
+  password), for every unlock.
+- Talos issues Ed25519 client keys, and the Android Keystore cannot hold or use them for this connection on the
+  Android versions poctos supports. So the private key is stored as text inside its vault entry, sealed with the
+  vault's key, and decrypted only when a connection is built. The reasons are in
+  [decision 0001](https://github.com/johnnycube/poctos/blob/main/docs/decisions/0001-talos-client-key-storage.md).
+- The local database holds cluster metadata only (name, endpoints, nodes, CA, roles, certificate expiry, key type).
+  It is encrypted with SQLCipher.
+- Release builds refuse a Keystore that lives in software only.
+- Android backup and device transfer are off for all app data.
+
+## When the app locks
+
+poctos starts locked and asks for your fingerprint, face or device credential. The lock screen shows nothing about
+your clusters. The app locks again:
+
+- after 60 seconds in the background,
+- at once when the screen turns off,
+- at once when the device locks.
+
+## What a lock does
+
+Locking closes every connection to your machines, which drops the decrypted client keys they hold, and wipes the
+vault's key material from memory. An import in progress forgets the talosconfig. After you unlock, the screens you
+had open come back and load again by themselves.
+
+## When your screen lock or biometrics change
+
+Android invalidates the vault key when you remove the screen lock or change the enrolled biometrics. poctos then says
+that the stored credentials can no longer be decrypted and offers **Reset vault**. Resetting removes your clusters
+together with their keys, because they cannot connect without them. Import your talosconfigs again afterwards.
+
+## Overlays
+
+If another app draws over poctos, the unlock button does not react and poctos says "Another app is drawing over
+poctos. Close it to unlock."
+
+## Screenshots
+
+Every window sets `FLAG_SECURE`: screenshots, screen recording and the preview in the recent apps are blocked.

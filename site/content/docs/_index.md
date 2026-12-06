@@ -1,0 +1,24 @@
+---
+title: Guide
+weight: 1
+sidebar:
+  open: true
+---
+
+This guide covers poctos {{< version >}}. poctos is a browser for [Talos Linux](https://www.talos.dev) clusters on
+Android. It talks to the Talos API (apid) of your machines and only reads: nothing you do in the app changes a
+machine.
+
+1. [Install and verify](install/): get the APK and check its signature.
+2. [Add a cluster](add-cluster/): create a read-only talosconfig, import it, review it.
+3. [Members](members/): the machines of a cluster.
+4. [A machine](machine/): status, version, memory and load, services and etcd.
+5. [Refresh](refresh/): when the screens ask again.
+6. [Lock and vault](app-lock/): when the app locks and what that does.
+7. [Android 17 local network access](local-network/): clusters on your LAN.
+8. [Phones and tablets](layouts/): the dock, the rail and two panes.
+9. [Troubleshooting and FAQ](troubleshooting/).
+10. [What poctos does not do yet](not-yet/).
+
+The security model is on its own page: [Security](/security/). For the Kubernetes side of the same cluster, see
+poctos's sibling [pock8s](https://pock8s.johanneskueber.com).

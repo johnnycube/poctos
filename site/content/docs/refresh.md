@@ -1,0 +1,19 @@
+---
+title: Refresh
+weight: 5
+---
+
+The Talos API answers single requests; poctos does not keep a stream open. A screen asks when it opens, and again
+when you or the app want fresh answers:
+
+- **Pull down** on the member list or the machine screen.
+- **Tap the refresh button** at the top right of either screen.
+- **Every 30 s:** turn it on with the button beside the refresh button. While the screen is open, it asks again every
+  30 seconds. The choice belongs to the screen and survives a rotation or a resize.
+- **After an unlock** and **after you grant local network access**, every open screen loads again by itself; you do
+  not need to retry.
+
+During a refresh the screen keeps showing the previous answers, dimmed, until the new ones replace them. A short
+refresh does not flash a spinner: the activity indicator appears only when an answer takes longer than 400 ms.
+
+A locked app shows the lock screen instead, so nothing polls behind it.

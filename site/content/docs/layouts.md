@@ -1,0 +1,35 @@
+---
+title: Phones and tablets
+weight: 8
+---
+
+poctos keeps two values in view: the **cluster** and the **machine**. The layout follows the window size, not the
+device: split screen, folding and resizing switch between the layouts and keep your place.
+
+## On a phone: the dock
+
+At the bottom of the screen, where your thumb is, the dock shows from left to right:
+
+- **Home**, the list of your clusters,
+- the **cluster** chip, with its role marker (a lock for a read-only certificate),
+- the **machine** chip, while a machine is open.
+
+Tap the cluster chip or the machine chip to go back to the cluster's machines. Back always returns from a machine to
+the member list.
+
+## Medium windows
+
+On a foldable or a phone in landscape the dock stays, and the machine opens beside the member list. The open machine
+is marked in the list.
+
+## Tablets: rail and breadcrumb
+
+On large windows a rail on the left holds Home, your clusters and **+** to add one; a cluster in the rail is one tap
+away. A breadcrumb on top shows the cluster and the machine. The machine opens beside the member list, as on medium
+windows.
+
+{{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout: a rail with Home, the clusters basement, edge-admin and homelab, and a plus button; the cluster list with role advice, certificate expiry and endpoints" caption="The rail on a tablet" >}}
+
+## Light and dark
+
+poctos follows the system's light or dark setting.

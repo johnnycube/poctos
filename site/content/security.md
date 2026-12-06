@@ -1,0 +1,112 @@
+---
+title: Security
+description: The security model of poctos and how to report a vulnerability.
+toc: true
+---
+
+poctos holds Talos client certificates and their private keys on a phone, and decides which CA to trust for a
+cluster. A Talos key with an admin role can reset or wipe machines, so a lost or borrowed phone must not give access
+to any cluster. Every protection below is on from the first launch; you do not have to turn anything on. The model is
+pock8s's, minus what does not apply to a read-only Talos browser.
+
+## Read-only
+
+- poctos has no write call of the Talos API at all. Even an admin key cannot be misused through the app.
+- The import recommends a certificate with the `os:reader` role, which is all poctos needs: it can read machine
+  state, but not change anything or read secrets. Certificates with more rights (`os:operator`, `os:etcd:backup`,
+  `os:admin`, `os:impersonator`) are imported only after a visible warning, and their role stays visible on Home and
+  in the cluster chip. See [Create a read-only talosconfig](/docs/add-cluster/#create-a-read-only-talosconfig).
+
+## Server trust
+
+- Every connection is mutual TLS 1.3 to apid on port 50000: poctos authenticates with the client certificate of the
+  talosconfig, and the machine with its server certificate.
+- The CA of the talosconfig is the only trust anchor for its cluster. System CAs and CAs installed by you or a device
+  administrator are never trusted for a cluster, there is no trust on first use and no "continue anyway".
+- Before the import, the review shows the full SHA-256 fingerprint of the CA, so you can compare it.
+- Plain http is refused by the app's network security configuration.
+
+## Credentials
+
+- The client certificate and its key live only in the vault: never in the database, never in logs, never in the app's
+  saved state. A talosconfig is never stored as a whole; it is read once into memory, the clipboard is cleared after a
+  paste, and the import forgets it when the app locks.
+- The vault is encrypted with AES-256-GCM. Its key sits in the Android Keystore, in StrongBox when the phone has it,
+  and can only be used after you authenticate with strong biometrics or the device credential, for every unlock.
+- Talos issues Ed25519 client keys, which the Android Keystore cannot hold or use for this connection on the Android
+  versions poctos supports. The private key is therefore stored as PEM text inside its vault entry, sealed with the
+  vault's key, and decrypted only when a connection is built. An attacker who runs code inside the unlocked app could
+  read it from memory; with a read-only key that gives read access only. Details in
+  [decision 0001](https://github.com/johnnycube/poctos/blob/main/docs/decisions/0001-talos-client-key-storage.md).
+- Release builds refuse a Keystore that lives in software only.
+- The local database is encrypted with SQLCipher. It holds cluster metadata only: name, endpoints, nodes, CA, roles,
+  certificate expiry and key type. No key and no machine data.
+- Android backup and device transfer are off for all app data.
+
+## App lock
+
+poctos starts locked and locks again after 60 seconds in the background, when the screen turns off and when the
+device locks. Locking closes every connection, which drops the decrypted keys, and wipes the vault's key material.
+Details: [Lock and vault](/docs/app-lock/).
+
+## On the screen
+
+- Every window sets `FLAG_SECURE`: screenshots, screen recording, casting to insecure displays and the preview in
+  the recent apps are blocked.
+- On Android 12 and newer, overlays of other apps are hidden while poctos is in front. A tap on the unlock button
+  through another app's overlay is rejected.
+- Text from a machine (hostnames, service messages, conditions, etcd alarms) is shown as text, never as markup or
+  links, with a length cap. Invisible and direction-changing characters are made visible, so a name cannot pretend to
+  be another one.
+
+## No backend
+
+No account, no analytics, no telemetry, no crash upload, no relay server. The app talks only to the Talos machines
+you import. Release builds strip the app's log calls. See [Privacy](/privacy/).
+
+## Releases and supply chain
+
+- Every release is built from its tag by the release workflow, which checks the signer before it publishes the
+  APK. Every release is signed with the same key, which is not pock8s's;
+  [check its fingerprint](/docs/install/#verify-the-apk) before you install.
+- Every dependency of the build, the Talos API client library included, is checked against pinned SHA-256 sums, and
+  the CI actions are pinned by commit.
+- The app's only exported component is its launcher activity.
+
+## Report a vulnerability
+
+Please report vulnerabilities privately through GitHub's private vulnerability reporting: open the repository's
+**Security** tab and choose **Report a vulnerability**
+([github.com/johnnycube/poctos/security/advisories/new](https://github.com/johnnycube/poctos/security/advisories/new)).
+The full policy is in
+[SECURITY.md](https://github.com/johnnycube/poctos/blob/main/SECURITY.md).
+
+Do not open a public issue, pull request or discussion for a vulnerability.
+
+A useful report contains:
+
+- the app version or commit, the Android version and the device,
+- what an attacker controls, for example a talosconfig, an apid response, another app on the device, or physical
+  access to an unlocked or locked device,
+- the impact, and steps or a test that reproduce it.
+
+You will get an acknowledgement within seven days. Fixes are developed in a private fork of the advisory and
+published together with the advisory once a fixed release is available. Reporters are credited unless they prefer
+otherwise.
+
+Problems in the Talos API client library belong to [talos-kmp](https://github.com/johnnycube/talos-kmp) and its own
+security policy. If you are unsure where a problem lives, report it to poctos.
+
+### Supported versions
+
+Only the latest release receives security fixes. poctos is at 0.x: there are no long-term support branches.
+
+### Scope
+
+In scope: everything in the poctos repository, including the vault and app lock, the import of talosconfig files and
+pasted text, the CA pinning and mutual TLS through talos-kmp, the handling of untrusted text from machines, the
+release signing and the build's supply chain.
+
+Out of scope: vulnerabilities in Android, Talos Linux or third-party dependencies themselves. Report those upstream,
+but do tell the project if poctos uses a dependency in a way that makes it exploitable. Attacks that need root access
+to the device or a debuggable build are out of scope too.

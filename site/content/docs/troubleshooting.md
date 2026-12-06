@@ -1,0 +1,79 @@
+---
+title: Troubleshooting and FAQ
+linkTitle: Troubleshooting
+weight: 9
+---
+
+## "The node cannot be reached, or its certificate is not from the cluster CA."
+
+poctos could not complete a connection to the machine. Either it is not reachable from the phone, or the machine
+presented a certificate that the CA of your talosconfig did not sign, and poctos never trusts any other CA.
+
+- Check that the phone reaches the endpoint on port 50000: the same Wi-Fi, or the VPN that carries the cluster's
+  network, turned on.
+- On Android 17, check [local network access](../local-network/).
+- Check that the talosconfig belongs to this cluster. A cluster that was recreated has a new CA, and a talosconfig
+  of the old one cannot connect. Import a talosconfig of the new cluster.
+
+Only that node's row or screen shows the failure; the other machines still answer. Pull down to refresh, or tap
+**Retry** where it is offered, after you fixed the cause.
+
+## "The node did not answer in time."
+
+The machine did not answer within 10 seconds. It may be busy, rebooting or behind a slow link. Refresh later.
+
+## "The certificate's roles do not allow this: …"
+
+Talos refused one call for the roles in your certificate. Only the part of the screen that made this call shows the
+message. A certificate without a Talos role is refused everywhere; the import warns about that as "no Talos role".
+Create a talosconfig with `os:reader`, see [Add a cluster](../add-cluster/#create-a-read-only-talosconfig).
+
+## "The node rejected the client certificate."
+
+The machine did not accept your client certificate. Create a new talosconfig, import it, and remove the old cluster.
+
+## The certificate has expired
+
+Home shows "Certificate expired on …", and every call is refused until you import a new one. Talos client
+certificates from `talosctl config new` are valid for one year by default. Create a new one with your admin
+talosconfig, import it, and remove the old cluster from Home.
+
+The import also warns about a certificate that is not valid yet. Then check the phone's clock.
+
+## "poctos needs local network access to reach clusters on your LAN"
+
+You are on Android 17 and the machine is on your local network. Tap **Grant access**, or **Open settings** if Android
+no longer asks. See [Local network access](../local-network/).
+
+## "Discovery lists no machines."
+
+poctos takes the member list from Talos's cluster discovery. If discovery is turned off in the machine config, the
+list is empty.
+
+## A context of my talosconfig cannot be chosen
+
+The import names the reason, for example a key that does not belong to the certificate, an encrypted key, or a
+certificate that the context's CA did not issue. See [Add a cluster](../add-cluster/#choose-contexts).
+
+## The app stops at the lock screen on the emulator
+
+Release builds refuse a Keystore that lives in software instead of secure hardware, and the Android emulator only
+has such a Keystore. Use a real device. Builds from source in debug mode accept the emulator and warn about it on
+the lock screen.
+
+## poctos does not work without a screen lock
+
+The vault key needs a screen lock (PIN, pattern or password). Set one in Android's settings, then open poctos.
+
+## "Your screen lock or biometrics changed"
+
+Android invalidated the vault key. Tap **Reset vault**, then import your talosconfigs again. See
+[Lock and vault](../app-lock/#when-your-screen-lock-or-biometrics-change).
+
+## Can I reboot or upgrade a machine?
+
+Not in {{< version >}}. poctos only reads. See [What poctos does not do yet](../not-yet/).
+
+## Does poctos send data anywhere?
+
+Only to the Talos machines you import. See [Privacy](/privacy/).
