@@ -1,0 +1,76 @@
+# Gitea Actions - build the website (site/) on every branch and PR, deploy it on release tags.
+# check-offline.sh is the sanity check: it builds with Hugo from the vendored theme only, fails on any warning and
+# on any page that loads something from another host. Deployment runs ONLY when a v* tag (always tagged on main) is
+# pushed, so https://poctos.johanneskueber.com documents the released app. The deploy job is imported from
+# johnny/build and receives the built site as an artifact - it never sees this repo's source.
+#
+# Secrets: the called workflow reads real stored secrets by these exact names
+# (Gitea does not deliver values mapped in the caller's `secrets:` block):
+#   DEPLOY_SSH_HOST, DEPLOY_SSH_USER, DEPLOY_SSH_PRIVATE_KEY, DEPLOY_SSH_HOST_KEY and
+#   DEPLOY_REMOTE_PATH (absolute remote directory to rsync into, with a
+#   trailing slash)
+
+name: Check and deploy
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# Cancel superseded branch/PR builds; never cancel a tag deploy
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+# Principle of least privilege
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUNNER_TOOL_CACHE: /toolcache
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Hugo
+        uses: peaceiris/actions-hugo@d1c81a15d4e6dca7086a17b9c2565cb70fd576bf # v3
+        with:
+          hugo-version: '0.171.0' # the version site/README.md names
+          extended: true
+
+      - name: Build site
+        # builds site/public offline and checks it for anything loaded from another host
+        run: site/check-offline.sh
+
+      - name: Upload built site
+        # NOT actions/upload-artifact: the official v4 action detects Gitea
+        # as GHES and aborts. This fork is the same action with that check removed.
+        uses: https://github.com/christopherhx/gitea-upload-artifact@81f940d004763f986ba3582c007fd842dd5cb0d7 # v4
+        with:
+          name: site
+          path: site/public/
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    # Deploy only on v* release tags - never from branches or PRs.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    uses: johnny/build/.gitea/workflows/deploy-static-page.yaml@v11 # zizmor: ignore[unpinned-uses] own workflow on this Gitea, tag under our control
+    with:
+      artifact-name: site
+    secrets:
+      SSH_SERVER: ${{ secrets.DEPLOY_SSH_HOST }}
+      SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
+      SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+      SSH_HOST_KEY: ${{ secrets.DEPLOY_SSH_HOST_KEY }}
+      DEPLOY_REMOTE_PATH: ${{ secrets.DEPLOY_REMOTE_PATH }}
