@@ -1,7 +1,8 @@
 # Gitea Actions - build the website (site/) on every branch and PR, deploy it on release tags.
 # check-offline.sh is the sanity check: it builds with Hugo from the vendored theme only, fails on any warning and
-# on any page that loads something from another host. Deployment runs ONLY when a v* tag (always tagged on main) is
-# pushed, so https://poctos.johanneskueber.com documents the released app. The deploy job is imported from
+# on any page that loads something from another host. Deployment runs when a v* tag (always tagged on main) is
+# pushed, so https://poctos.johanneskueber.com documents the released app, or on a manual run of a chosen ref. The
+# deploy job is imported from
 # johnny/build and receives the built site as an artifact - it never sees this repo's source.
 #
 # Secrets: the called workflow reads real stored secrets by these exact names
@@ -63,8 +64,9 @@ jobs:
 
   deploy:
     needs: build
-    # Deploy only on v* release tags - never from branches or PRs.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    # Deploy on v* release tags, and on a manual run (for example the first deploy, or a fix before the next
+    # release) - never from a branch push or a PR.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     uses: johnny/build/.gitea/workflows/deploy-static-page.yaml@v11 # zizmor: ignore[unpinned-uses] own workflow on this Gitea, tag under our control
     with:
       artifact-name: site
