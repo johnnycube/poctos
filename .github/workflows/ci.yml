@@ -1,0 +1,142 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      talos-kmp-ref:
+        description: Branch, tag or commit of johnnycube/talos-kmp to build against
+        type: string
+        required: false
+        default: main
+
+# The job only reads, and it never signs: its release APK is unsigned. There is no release workflow yet.
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels the older run. Runs on main always finish, so every commit there keeps a
+# result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+# Actions are pinned by commit, with the release in a comment; they match the pins of pock8s's CI. To update one,
+# resolve the new release tag to its commit, dereference an annotated tag, and run actionlint and zizmor on this file.
+#
+# The app includes the client library as a composite build from ../talos-kmp, so the library is checked out beside the
+# app. talos-kmp is private: the checkout uses the read-only deploy key in the secret TALOS_KMP_DEPLOY_KEY. The owner
+# adds it: a deploy key with read access on johnnycube/talos-kmp, its private half as this repository's Actions secret.
+# Linux only: the app ships for Android.
+
+jobs:
+  build:
+    name: Build, test, lint and assemble (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check that the talos-kmp deploy key is set
+        env:
+          HAS_DEPLOY_KEY: ${{ secrets.TALOS_KMP_DEPLOY_KEY != '' }}
+        run: |
+          if [[ "$HAS_DEPLOY_KEY" != "true" ]]; then
+            echo "::error::Secret TALOS_KMP_DEPLOY_KEY is missing; it is needed to check out the private talos-kmp. See CONTRIBUTING.md, section Build, CI and supply chain."
+            exit 1
+          fi
+
+      - name: Check out poctos
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: poctos
+          persist-credentials: false
+
+      - name: Check out talos-kmp
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: johnnycube/talos-kmp
+          ref: ${{ inputs.talos-kmp-ref || 'main' }}
+          path: talos-kmp
+          ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Show the talos-kmp commit
+        working-directory: talos-kmp
+        run: echo "talos-kmp at $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '27'
+          verify-signature: true
+
+      # compileSdk 37.2 and build tools 37.0.0 (gradle/libs.versions.toml) are installed explicitly rather than left to
+      # AGP's download on demand. sdkmanager checks the packages against the SDK repository's checksums; Gradle's
+      # dependency verification does not cover them.
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" | tail -n 5
+
+      # Validates every gradle-wrapper.jar of both checkouts against the checksums Gradle publishes. The basic cache
+      # provider is the open-source one; it writes the cache only on main.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          validate-wrappers: true
+
+      # A standard runner for a private repository has 2 cores, about 7 GB of memory and a small disk, and a cold build
+      # downloads several GB (Gradle home, Kotlin/Native) while the Gradle daemon and test JVMs run side by side.
+      # Unbounded, they took the whole machine in pock8s's CI: runners stopped answering and logs were lost. Kotlin
+      # compiles inside the Gradle daemon: separate Kotlin daemons sat idle with about 2.3 GB after compiling and the
+      # runner swapped them out (measured for pock8s in a cgroup of the runner's size: 1.2 GB of swap with the daemons,
+      # 0.1 GB without). A JVM that runs out of memory exits instead of
+      # thrashing, and the preinstalled toolchains this build never uses (.NET, Haskell, Boost, CodeQL) make room on the
+      # disk. The user home's gradle.properties takes precedence over the repository's.
+      - name: Fit the build into the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_home"
+          {
+            echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8'
+            echo 'kotlin.compiler.execution.strategy=in-process'
+            echo 'org.gradle.workers.max=2'
+          } >> "$gradle_home/gradle.properties"
+          nproc
+          free -m
+          df -h / "$RUNNER_TEMP"
+
+      # build runs the unit and Robolectric tests, the screenshot comparison against the goldens, lint, the module
+      # dependency rule, the build-logic tests, assembleDebug and assembleRelease. Without the release key the release
+      # APK is unsigned. Every dependency is checked against gradle/verification-metadata.xml.
+      - name: Build
+        working-directory: poctos
+        timeout-minutes: 50
+        run: ./gradlew build --continue --stacktrace
+
+      - name: Show memory and disk after the build
+        if: always()
+        timeout-minutes: 1
+        run: |
+          free -m
+          df -h / "$RUNNER_TEMP"
+
+      - name: Upload test reports and screenshot differences
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            poctos/**/build/reports/
+            poctos/**/build/test-results/
+            poctos/**/build/outputs/roborazzi/
+            talos-kmp/**/build/reports/
+            talos-kmp/**/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
