@@ -1,0 +1,200 @@
+# Releasing poctos
+
+A release is a signed `v<version>` tag in this repository. Pushing it starts `.github/workflows/release.yml`, which
+tests, builds, signs and verifies the APK and publishes it as a GitHub Release. Obtainium can follow those releases.
+Nothing is published to a store.
+
+talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
+(for 0.1.0: `v0.1.1`), never against a branch.
+
+## The release key
+
+| What | Where |
+| --- | --- |
+| Keystore | `~/keys/poctos/release.jks` on the owner's machine, PKCS12, alias `poctos`, EC P-384 |
+| Password | `~/keys/poctos/release.jks.password`, mode 0600; the same password protects store and key |
+| In CI | the repository secrets `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` |
+| Certificate SHA-256 | `2E:5B:D2:5F:AF:2C:3E:41:10:6E:89:E5:0C:AA:96:C3:EC:D9:F5:B3:4A:A7:BF:05:6C:F3:2D:9B:82:D4:E3:57` |
+
+The key is poctos's own; it is not pock8s's key. The build reads it from `~/keys/poctos` by default. Each setting
+can be overridden by a Gradle property (`-P` or `~/.gradle/gradle.properties`) or by an environment variable of the
+same name; the release workflow uses the variables:
+
+| Setting | Default |
+| --- | --- |
+| `POCTOS_RELEASE_KEYSTORE` | `~/keys/poctos/release.jks` |
+| `POCTOS_RELEASE_KEYSTORE_PASSWORD_FILE` | the keystore path plus `.password` |
+| `POCTOS_RELEASE_KEYSTORE_PASSWORD` | not set; wins over the password file. Prefer the file: a value on the command line ends up in the shell history and the process list |
+| `POCTOS_RELEASE_KEY_ALIAS` | `poctos` |
+
+What the build does with them (`ReleaseSigning` in `build-logic`, wired in `app-android/build.gradle.kts`):
+
+- **Keystore found:** the release APK is signed with APK Signature Scheme v2 and v3. v1 (JAR signing) is off,
+  because every Android version since 7 verifies v2 or v3 instead and minSdk is 30; v4 is off, it only serves
+  incremental installs from a computer.
+- **No keystore and no setting** (`ci.yml`, every contributor): `assembleRelease` and `./gradlew build` still work
+  and produce an unsigned APK, `app-android-release-unsigned.apk`. Only `releaseApk` refuses to run: its
+  `requireReleaseKey` fails with the reason.
+- **A setting is present but cannot sign** (a missing keystore, no password, an empty password file): configuration
+  and every other task still work, but `packageRelease` fails in `checkReleaseSigning` with the reason. The build
+  never falls back to an unsigned APK when signing was asked for.
+
+`releaseApk` copies the signed APK to `app-android/build/outputs/release/poctos-<version>.apk` and writes
+`poctos-<version>.apk.sha256` beside it.
+
+The password is read at configuration time and handed to the Android Gradle plugin. It is never printed, never put
+into `BuildConfig` or resources, and `ReleaseSigning.Key.toString()` leaves it out. After a signed build of 0.1.0 it
+was found nowhere in `build/`, `.gradle/` or the build log. The configuration cache is off in this repository; if it
+is ever turned on, Gradle keeps the password in its encrypted cache under `.gradle/configuration-cache`. Keystores
+and password files are git-ignored (`*.jks`, `*.keystore`, `*.p12`, `*.pfx`, `*.password`) as a second line; they
+belong outside the repository anyway.
+
+### Backup
+
+Losing the key means no update can ever be installed over an existing installation: every user would have to
+uninstall, which deletes the vault and all imported clusters. A leaked key lets anyone ship an "update". The copy in
+the GitHub secrets cannot be read back, so it is no backup.
+
+- The maintainer keeps a backup of the keystore and its password apart from the working copy
+  in `~/keys/poctos`. Never put either into a cloud drive, a repository or a chat; the repository secrets are the
+  only other online copy.
+- After restoring or copying the key, check it: `keytool -list -v -storetype PKCS12 -keystore <copy>/release.jks
+  -storepass:file <copy>/release.jks.password` must show the alias `poctos` and the certificate SHA-256 above.
+- If the key is ever leaked, stop releasing with it, delete the secrets and rotate it with `apksigner rotate`: the
+  signing lineage that the v3 scheme carries lets installed apps accept updates signed with the new key. A lost key
+  cannot be recovered or rotated.
+
+## Secrets
+
+The workflows need three repository secrets (Settings, Secrets and variables, Actions). The owner sets them; no
+workflow creates or prints them.
+
+| Secret | Content | Used by |
+| --- | --- | --- |
+| `TALOS_KMP_DEPLOY_KEY` | private half of a read-only deploy key of johnnycube/talos-kmp | `ci.yml`, `release.yml` |
+| `RELEASE_KEYSTORE_BASE64` | `release.jks`, base64 | `release.yml` |
+| `RELEASE_KEYSTORE_PASSWORD` | the store and key password | `release.yml` |
+
+```
+ssh-keygen -t ed25519 -N "" -C "poctos CI, read-only" -f talos-kmp-deploy
+gh repo deploy-key add talos-kmp-deploy.pub --repo johnnycube/talos-kmp --title "poctos CI (read-only)"
+gh secret set TALOS_KMP_DEPLOY_KEY --repo johnnycube/poctos < talos-kmp-deploy
+shred -u talos-kmp-deploy talos-kmp-deploy.pub
+
+base64 -w0 ~/keys/poctos/release.jks | gh secret set RELEASE_KEYSTORE_BASE64 --repo johnnycube/poctos
+gh secret set RELEASE_KEYSTORE_PASSWORD --repo johnnycube/poctos < ~/keys/poctos/release.jks.password
+```
+
+`gh repo deploy-key add` creates a read-only key unless `--allow-write` is given; do not give it. The workflow writes
+the password into a file, and the build drops a trailing line break of a password file, so the line break that the
+password file may end with does no harm.
+
+Anyone who can push a workflow to this repository can read repository secrets. While the owner is the only one with
+write access that is acceptable. With more collaborators, move the two signing secrets into an environment `release`
+that only `v*` tags may deploy to, and add `environment: release` to the build job of `release.yml` (environments in
+private repositories need a paid GitHub plan).
+
+## Release steps
+
+1. **Prepare.** On `main`: `versionName` and `versionCode` in `app-android/build.gradle.kts` are the new version
+   (see "Versions"), `docs/releases/v<version>.md` holds the release notes, `README.md` and the maintainer's task list say
+   what the release contains, and `.github/talos-kmp-ref` names the talos-kmp tag the app was tested against. The
+   workflow refuses a tag whose notes are missing or whose `versionName` differs.
+
+2. **talos-kmp.** If the release needs a talos-kmp change, release talos-kmp first (bump its `version` in
+   `build.gradle.kts`, push a signed `v<version>` tag there), put the tag into `.github/talos-kmp-ref` and check the
+   build against it: `git -C ../talos-kmp tag -v v0.1.1` and a local `./gradlew build` with `../talos-kmp` checked
+   out at the tag. A manual CI run can build against it too: `gh workflow run ci.yml -f talos-kmp-ref=v0.1.1`.
+
+3. **Push `main`** and wait until CI is green on the release commit (`gh run watch`).
+
+4. **Tag the app,** signed, at that commit, and push the tag:
+
+   ```
+   git tag -s v0.1.0 -m "poctos 0.1.0"
+   git tag -v v0.1.0
+   git push origin v0.1.0
+   ```
+
+5. **CI does the rest** (`gh run watch`). The build job checks that the secrets exist and that the tag looks like
+   `v1.2.3`, checks out the app at the tag, reads `.github/talos-kmp-ref` (one line, a tag like `v1.2.3`, anything
+   else fails the run), checks out talos-kmp at `refs/tags/<that tag>` and checks that its `build.gradle.kts` has the
+   same version. Then it checks the release notes and `versionName`, and runs `./gradlew build` without the key, so
+   tests, screenshots and lint gate the release. Then it writes the keystore and password into `$RUNNER_TEMP` (mode
+   0600), runs `:app-android:releaseApk`, and removes both files and stops the Gradle daemon, also when a step failed.
+   Before anything is published it verifies that there is exactly one APK named `poctos-<version>.apk`, its checksum,
+   that the only signer is the certificate above (hard-coded in the workflow), that v2 and v3 signatures are
+   present, and that the package is `io.github.johnnycube.poctos` with the tag's `versionName`. The job summary
+   records the poctos and talos-kmp commits. It uses no Gradle cache. The publish job, the only one with
+   `contents: write`, gets the APK as an artifact and runs `gh release create --verify-tag` with the notes file: not
+   a draft and not a prerelease, because Obtainium skips prereleases by default, and with the APK as the only `.apk`
+   asset.
+
+6. **Check the published release:** download the APK and run the commands of "Verify" below.
+
+A run that failed for a reason outside the code (a missing secret, a network error) can be repeated with
+`gh workflow run release.yml -f tag=v0.1.0`, as long as no release exists for the tag. A fix in the code needs a new
+version; a tag is never moved.
+
+### Verify
+
+With `$ANDROID_HOME/build-tools/37.0.0/` on the path:
+
+```
+sha256sum -c poctos-0.1.0.apk.sha256
+apksigner verify --verbose --print-certs poctos-0.1.0.apk
+apksigner verify --verbose --min-sdk-version 24 poctos-0.1.0.apk
+aapt2 dump badging poctos-0.1.0.apk | head -1
+```
+
+- `apksigner`: "Verifies", v1 false, v3 true, one signer, and the signer's "certificate SHA-256 digest" equal to the
+  fingerprint above (apksigner prints it in lower case without colons:
+  `2e5bd25faf2c3e41106e89e50caa96c3ecd9f5b34aa7bf056cf32d9b82d4e357`). The first command reports v2 as false because
+  it only checks what Android 11 and newer read, and they read v3; the second one, for older platforms, shows that
+  the v2 signature is there and valid.
+- `aapt2`: `package: name='io.github.johnnycube.poctos' versionCode='1' versionName='0.1.0'`.
+- Install it on a real device, unlock, import a talosconfig and open a machine. The emulator is not enough: release
+  builds refuse its software-only Keystore, so the app stops at the lock screen there. That still shows that the
+  minified app starts; `adb logcat` must show no crash.
+
+### Fallback: build and publish locally
+
+If CI cannot release, the owner's machine can, with both repositories checked out side by side, JDK 27 and the
+Android SDK (platform 37.2, build tools 37.0.0):
+
+```
+git checkout --detach v0.1.0
+git -C ../talos-kmp checkout --detach "$(cat .github/talos-kmp-ref)"
+./gradlew clean build :app-android:releaseApk
+cd app-android/build/outputs/release    # then run the commands of "Verify"
+gh release create v0.1.0 --repo johnnycube/poctos --title "poctos 0.1.0" --verify-tag \
+  --notes-file ../../../../docs/releases/v0.1.0.md poctos-0.1.0.apk poctos-0.1.0.apk.sha256
+```
+
+The key comes from `~/keys/poctos`; `releaseApk` fails if it is not there.
+
+## Versions
+
+`versionName` and `versionCode` are set in `app-android/build.gradle.kts`. `versionName` follows semantic versioning
+and equals the tag without the `v`. `versionCode` starts at 1 for 0.1.0 and grows by one with every published
+release; a code is never reused, because Android refuses to install a lower one over a higher one.
+
+## CI
+
+`.github/workflows/ci.yml` runs `./gradlew build` on Linux for every push to `main`, every pull request and on
+demand. It never signs: the release APK it builds is unsigned. It checks out this repository and johnnycube/talos-kmp
+side by side, because the app includes the library from `../talos-kmp`. The library ref is `main` unless the manual
+run's `talos-kmp-ref` input names a branch, tag or commit; the job summary records the library commit. The release
+workflow ignores that input and builds against `.github/talos-kmp-ref` only.
+
+talos-kmp is private, and a workflow's own token cannot read another private repository, so both workflows check it
+out with the read-only deploy key `TALOS_KMP_DEPLOY_KEY`. Without the secret their first step fails and says so.
+Pull requests from forks and Dependabot do not receive Actions secrets; if Dependabot is enabled, add the deploy key
+as a Dependabot secret of the same name. When talos-kmp becomes public, delete the secret, the deploy key and the
+`ssh-key` lines.
+
+Both workflows run on Linux only. Their permissions are `contents: read` (the release's publish job alone gets
+`contents: write`), every action is pinned to a commit with its release in a comment, the same pins as pock8s,
+checkouts do not persist credentials, and `setup-gradle` validates the wrapper jars. Gradle checks every dependency
+against `gradle/verification-metadata.xml` (see `CONTRIBUTING.md`). On failure, test reports, lint reports and the
+screenshot differences are uploaded as the `reports` artifact.

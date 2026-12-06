@@ -1,0 +1,329 @@
+name: Release
+
+# Builds, signs, verifies and publishes the APK of a version tag as a GitHub Release, the source Obtainium follows.
+# docs/RELEASING.md has the steps and the secrets.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, for example v0.1.0
+        type: string
+        required: true
+
+# Only the publish job writes, and only to this repository's releases.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+# Actions are pinned by commit, with the release in a comment, as in ci.yml.
+
+jobs:
+  build:
+    name: Build, sign and verify the APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+    env:
+      # The certificate of the release key (docs/RELEASING.md). An APK signed with anything else is never published.
+      EXPECTED_SIGNER_SHA256: '2E:5B:D2:5F:AF:2C:3E:41:10:6E:89:E5:0C:AA:96:C3:EC:D9:F5:B3:4A:A7:BF:05:6C:F3:2D:9B:82:D4:E3:57'
+      BUILD_TOOLS: '37.0.0'
+    steps:
+      - name: Resolve the tag
+        id: tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then tag="$INPUT_TAG"; else tag="$REF_NAME"; fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tags look like v1.2.3, got '$tag'."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the secrets are set
+        env:
+          HAS_DEPLOY_KEY: ${{ secrets.TALOS_KMP_DEPLOY_KEY != '' }}
+          HAS_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
+          HAS_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD != '' }}
+        run: |
+          missing=0
+          for pair in "TALOS_KMP_DEPLOY_KEY:$HAS_DEPLOY_KEY" "RELEASE_KEYSTORE_BASE64:$HAS_KEYSTORE" "RELEASE_KEYSTORE_PASSWORD:$HAS_PASSWORD"; do
+            if [[ "${pair#*:}" != "true" ]]; then
+              echo "::error::Secret ${pair%%:*} is missing. See docs/RELEASING.md."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Check out poctos at the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          path: poctos
+          persist-credentials: false
+
+      # talos-kmp has its own versions. The release builds against the talos-kmp tag named in .github/talos-kmp-ref of
+      # the tagged commit, never against a branch or a commit, so the same app tag always builds the same library.
+      - name: Read the talos-kmp tag
+        id: talos
+        run: |
+          file=poctos/.github/talos-kmp-ref
+          if [[ ! -f "$file" ]]; then
+            echo "::error::$file is missing; it names the talos-kmp tag the release builds against."
+            exit 1
+          fi
+          mapfile -t lines < "$file"
+          if [[ "${#lines[@]}" != 1 || ! "${lines[0]}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$file must hold one talos-kmp release tag like v1.2.3 and nothing else."
+            exit 1
+          fi
+          echo "ref=${lines[0]}" >> "$GITHUB_OUTPUT"
+          echo "version=${lines[0]#v}" >> "$GITHUB_OUTPUT"
+
+      # refs/tags/ makes the checkout fail if the name is not a tag of talos-kmp.
+      - name: Check out talos-kmp at its tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: johnnycube/talos-kmp
+          ref: refs/tags/${{ steps.talos.outputs.ref }}
+          path: talos-kmp
+          ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Check the talos-kmp checkout
+        working-directory: talos-kmp
+        env:
+          TALOS_KMP_REF: ${{ steps.talos.outputs.ref }}
+          TALOS_KMP_VERSION: ${{ steps.talos.outputs.version }}
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$(git rev-parse "refs/tags/$TALOS_KMP_REF^{commit}")" ]]; then
+            echo "::error::talos-kmp is not checked out at its tag $TALOS_KMP_REF."
+            exit 1
+          fi
+          if ! grep -qF "version = \"$TALOS_KMP_VERSION\"" build.gradle.kts; then
+            echo "::error::talos-kmp's build.gradle.kts at $TALOS_KMP_REF does not say version $TALOS_KMP_VERSION."
+            exit 1
+          fi
+
+      - name: Check the release notes and the version
+        working-directory: poctos
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          TALOS_KMP_REF: ${{ steps.talos.outputs.ref }}
+        run: |
+          if [[ ! -s "docs/releases/$TAG.md" ]]; then
+            echo "::error::docs/releases/$TAG.md is missing; it holds the release notes."
+            exit 1
+          fi
+          if ! grep -qF "versionName = \"$VERSION\"" app-android/build.gradle.kts; then
+            echo "::error::versionName in app-android/build.gradle.kts is not $VERSION."
+            exit 1
+          fi
+          {
+            echo "poctos at $(git rev-parse HEAD)"
+            echo "talos-kmp $TALOS_KMP_REF at $(git -C ../talos-kmp rev-parse HEAD)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '27'
+          verify-signature: true
+
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;$BUILD_TOOLS" | tail -n 5
+
+      # No Gradle cache: a release is built from a clean Gradle home, so nothing a previous run wrote can reach the APK.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+          validate-wrappers: true
+
+      # A standard runner for a private repository has 2 cores, about 7 GB of memory and a small disk, and a cold build
+      # downloads several GB (Gradle home, Kotlin/Native) while the Gradle daemon and test JVMs run side by side.
+      # Unbounded, they took the whole machine in pock8s's CI: runners stopped answering and logs were lost. Kotlin
+      # compiles inside the Gradle daemon: separate Kotlin daemons sat idle with about 2.3 GB after compiling and the
+      # runner swapped them out (measured for pock8s in a cgroup of the runner's size: 1.2 GB of swap with the daemons,
+      # 0.1 GB without). A JVM that runs out of memory exits instead of
+      # thrashing, and the preinstalled toolchains this build never uses (.NET, Haskell, Boost, CodeQL) make room on the
+      # disk. The user home's gradle.properties takes precedence over the repository's.
+      - name: Fit the build into the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_home"
+          {
+            echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8'
+            echo 'kotlin.compiler.execution.strategy=in-process'
+            echo 'org.gradle.workers.max=2'
+          } >> "$gradle_home/gradle.properties"
+          nproc
+          free -m
+          df -h / "$RUNNER_TEMP"
+
+      # The release key is not on the runner yet: tests, screenshots and lint gate the release, and the release APK
+      # built here is unsigned.
+      - name: Build and test
+        working-directory: poctos
+        timeout-minutes: 50
+        run: ./gradlew build --continue --stacktrace
+
+      # The secrets reach no command line: the keystore and its password go to files in the runner's temporary
+      # directory, readable by the runner user only, and Gradle gets their paths. GitHub masks both secret values in
+      # the log.
+      - name: Write the release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/poctos-release.jks"
+          printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/poctos-release.jks.password"
+          chmod 600 "$RUNNER_TEMP/poctos-release.jks" "$RUNNER_TEMP/poctos-release.jks.password"
+
+      - name: Build the signed APK
+        working-directory: poctos
+        timeout-minutes: 20
+        run: |
+          export POCTOS_RELEASE_KEYSTORE="$RUNNER_TEMP/poctos-release.jks"
+          export POCTOS_RELEASE_KEYSTORE_PASSWORD_FILE="$RUNNER_TEMP/poctos-release.jks.password"
+          export POCTOS_RELEASE_KEY_ALIAS=poctos
+          ./gradlew :app-android:releaseApk --stacktrace
+
+      # The Gradle daemon read the password; it stops with the key files. The files go first, and stopping the daemon is
+      # bounded, so a wedged daemon cannot hold the job.
+      - name: Remove the release key
+        if: always()
+        timeout-minutes: 3
+        run: |
+          rm -f "$RUNNER_TEMP/poctos-release.jks" "$RUNNER_TEMP/poctos-release.jks.password"
+          if [[ -x poctos/gradlew ]]; then (cd poctos && timeout 60 ./gradlew --stop) || true; fi
+
+      - name: Show memory and disk after the build
+        if: always()
+        timeout-minutes: 1
+        run: |
+          free -m
+          df -h / "$RUNNER_TEMP"
+
+      - name: Verify the APK
+        working-directory: poctos/app-android/build/outputs/release
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          apk="poctos-$VERSION.apk"
+          if [[ "$(find . -maxdepth 1 -name '*.apk' | wc -l)" != 1 || ! -f "$apk" ]]; then
+            echo "::error::Expected exactly one APK, $apk."
+            exit 1
+          fi
+          sha256sum -c "$apk.sha256"
+
+          report="$RUNNER_TEMP/apksigner.txt"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$report"
+          cat "$report"
+          expected="$(tr -d ':' <<< "$EXPECTED_SIGNER_SHA256" | tr 'A-F' 'a-f')"
+          # Every signer of every scheme, the source stamp excluded, must be the release key.
+          mapfile -t signers < <(grep -E '^(Signer #[0-9]+|V[0-9.]+ Signer): certificate SHA-256 digest: ' "$report" | sed 's/.*digest: //' | sort -u)
+          if ! grep -qx 'Number of signers: 1' "$report" || [[ "${#signers[@]}" != 1 || "${signers[0]}" != "$expected" ]]; then
+            echo "::error::The APK is not signed by the release key $EXPECTED_SIGNER_SHA256 alone."
+            exit 1
+          fi
+          # Android 11 and newer read v3; the run for older platforms shows that the v2 signature is there too.
+          "$tools/apksigner" verify --verbose --min-sdk-version 24 "$apk" >> "$report"
+          for scheme in 'v2 scheme (APK Signature Scheme v2)' 'v3 scheme (APK Signature Scheme v3)'; do
+            if ! grep -qxF "Verified using $scheme: true" "$report"; then
+              echo "::error::The APK is not signed with $scheme."
+              exit 1
+            fi
+          done
+
+          "$tools/aapt2" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          badging="$(head -n 1 "$RUNNER_TEMP/badging.txt")"
+          echo "$badging"
+          if [[ "$badging" != *"name='io.github.johnnycube.poctos'"* || "$badging" != *"versionName='$VERSION'"* ]]; then
+            echo "::error::The APK is not io.github.johnnycube.poctos with versionName $VERSION."
+            exit 1
+          fi
+          {
+            echo "APK: $apk, $(stat -c %s "$apk") bytes"
+            echo "SHA-256: $(cut -d ' ' -f 1 "$apk.sha256")"
+            echo "Signer: $EXPECTED_SIGNER_SHA256"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the APK for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-apk
+          path: |
+            poctos/app-android/build/outputs/release/poctos-${{ steps.tag.outputs.version }}.apk
+            poctos/app-android/build/outputs/release/poctos-${{ steps.tag.outputs.version }}.apk.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload test reports and screenshot differences
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            poctos/**/build/reports/
+            poctos/**/build/test-results/
+            poctos/**/build/outputs/roborazzi/
+            talos-kmp/**/build/reports/
+            talos-kmp/**/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    name: Publish the GitHub Release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # gh release create makes the release and uploads the APK
+    steps:
+      # Only for the release notes; the APK comes from the build job.
+      - name: Check out poctos at the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.build.outputs.tag }}
+          persist-credentials: false
+
+      - name: Download the APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-apk
+          path: release
+
+      # Not a draft and not a prerelease: Obtainium skips prereleases by default. The release has exactly one APK.
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cd release
+          sha256sum -c "poctos-$VERSION.apk.sha256"
+          cd ..
+          gh release create "$TAG" "release/poctos-$VERSION.apk" "release/poctos-$VERSION.apk.sha256" \
+            --title "poctos $VERSION" --notes-file "docs/releases/$TAG.md" --verify-tag

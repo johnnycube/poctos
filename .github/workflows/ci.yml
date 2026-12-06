@@ -12,7 +12,7 @@ on:
         required: false
         default: main
 
-# The job only reads, and it never signs: its release APK is unsigned. There is no release workflow yet.
+# The job only reads, and it never signs: its release APK is unsigned. release.yml signs and publishes a tag.
 permissions:
   contents: read
 
@@ -32,6 +32,7 @@ defaults:
 # The app includes the client library as a composite build from ../talos-kmp, so the library is checked out beside the
 # app. talos-kmp is private: the checkout uses the read-only deploy key in the secret TALOS_KMP_DEPLOY_KEY. The owner
 # adds it: a deploy key with read access on johnnycube/talos-kmp, its private half as this repository's Actions secret.
+# CI builds against talos-kmp's main; a release builds against the talos-kmp tag in .github/talos-kmp-ref (release.yml).
 # Linux only: the app ships for Android.
 
 jobs:
