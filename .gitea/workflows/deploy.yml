@@ -2,8 +2,8 @@
 # check-offline.sh is the sanity check: it builds with Hugo from the vendored theme only, fails on any warning and
 # on any page that loads something from another host. Deployment runs when a v* tag (always tagged on main) is
 # pushed, so https://poctos.johanneskueber.com documents the released app, or on a manual run of a chosen ref. The
-# deploy job is imported from
-# johnny/build and receives the built site as an artifact - it never sees this repo's source.
+# deploy job is imported from johnny/build and receives the built site as an artifact - it never sees this repo's
+# source.
 #
 # Secrets: the called workflow reads real stored secrets by these exact names
 # (Gitea does not deliver values mapped in the caller's `secrets:` block):
