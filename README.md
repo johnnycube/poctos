@@ -1,0 +1,82 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/poctos-lockup-dark.svg">
+    <img src="branding/poctos-lockup.svg" alt="poctos" width="360">
+  </picture>
+</p>
+
+# poctos
+
+A read-only admin browser for [Talos Linux](https://www.talos.dev) clusters on a phone. The sibling of
+[pock8s](https://github.com/johnnycube/pock8s), with the same security model, the same design and the same
+quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath. Android first. Kotlin
+Multiplatform, Compose Multiplatform.
+
+## Status: milestone 1, not released
+
+poctos reads Talos machines through their API (apid); it never changes them. There is no release yet.
+
+What it does:
+
+- **Import a talosconfig** from a file or the clipboard (the clipboard is cleared after reading it). Choose its
+  contexts, then review each one before anything is stored: endpoints, nodes, the full SHA-256 fingerprint of the
+  cluster CA, the certificate's expiry and key type, and what its Talos roles allow.
+- **Read-only certificates recommended.** poctos only reads, so a certificate with the `os:reader` role is all it
+  needs and the safest one to keep on a phone. An `os:admin` or `os:operator` certificate gets a visible warning but
+  can still be imported. Create a reader talosconfig from an admin one with
+
+  ```
+  talosctl config new poctos-talosconfig --roles os:reader
+  ```
+
+- **Pinned CA, mutual TLS:** every connection trusts exactly the CA of the imported talosconfig and authenticates
+  with the client certificate, over TLS 1.3. No system or user CA is ever trusted for a cluster.
+- **Vault and app lock** exactly as in pock8s: the client key lives in an AES-256-GCM vault whose Keystore key needs
+  strong biometrics or the device credential for every unlock. The local database is encrypted with SQLCipher. The
+  app starts locked and locks again after 60 seconds in the background and on screen off.
+- **Machines:** a cluster's members from discovery, each with its own status. A machine shows its status and unmet
+  conditions, Talos version, memory and load, its services with unhealthy ones on top, and on control plane nodes
+  the etcd member status and member list. A node or a call that fails says so in its place; nothing is hidden.
+- **Refresh** by pulling down, by button, by itself after an unlock, and every 30 seconds while a screen is open if
+  you turn that on.
+- **Adaptive shell:** a dock with the cluster and node on phones, a rail and breadcrumb on tablets, the machine
+  beside the member list on wide screens. Light and dark follow the system.
+- **Secure by default:** no account, no analytics, no crash upload, screenshots and screen recording blocked, taps
+  through overlays refused on the lock screen.
+
+What it does not do yet:
+
+- No logs or dmesg, no writes of any kind (no reboot, upgrade, reset or apply).
+- No Kubernetes view; that is pock8s.
+- No QR import.
+- No iOS, desktop or web app; the shared modules are multiplatform, the gateway is JVM only for now.
+- No release, no signed APK, no store listing.
+
+The plan is in `docs/spec.md` and the maintainer's task list.
+
+## Requirements
+
+Android 11 (API 30) or newer, with a screen lock set: the vault refuses to work without one. On Android 17 the app
+asks for local network access before it connects to a machine on your LAN. Release builds refuse devices whose
+Keystore is software only, which includes the Android emulator; use a debug build there. Debug builds also show
+three demo clusters until you import your own.
+
+## Build
+
+Check out this repository and [talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library,
+side by side; the app builds the library from `../talos-kmp`. With JDK 27 and the Android SDK:
+
+```
+./gradlew build                          tests, screenshot comparison, lint, debug and release APKs
+./gradlew :app-android:assembleDebug     debug APK with demo clusters
+```
+
+`CONTRIBUTING.md` describes the modules and the rules of the code base.
+
+## Security
+
+Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).
