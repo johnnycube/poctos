@@ -16,6 +16,7 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +45,7 @@ class AddClusterViewModelTest {
     private fun TestScope.viewModel() = AddClusterViewModel(
         PreviewTalosconfig(reader, clusters),
         ImportClusters(clusters, vault, SequentialIds("id-"), TestTime()),
+        ObserveVaultState(vault),
         navigator,
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     )
@@ -136,15 +138,35 @@ class AddClusterViewModelTest {
     @Test
     fun aVaultFailureKeepsTheReviewAndSaysWhy() = runTest {
         reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
-        vault.lock()
+        vault.failingPuts += VaultRef.forCluster(ClusterId("id-1"))
         val add = viewModel()
         add.onIntent(AddClusterIntent.Loaded(text))
         add.onIntent(AddClusterIntent.Continue)
         add.onIntent(AddClusterIntent.Import)
         assertEquals(AddClusterStep.REVIEW, add.state.value.step)
-        assertEquals(TalosFailure.VaultLocked, add.state.value.failure)
+        assertEquals(TalosFailure.Unexpected("put failed"), add.state.value.failure)
         assertFalse(add.state.value.importing)
         assertTrue(clusters.all.isEmpty())
+    }
+
+    /** The ViewModel outlives the screen; a lock must not leave the private keys of the preview in memory. */
+    @Test
+    fun aLockForgetsThePreview() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.Loaded(text))
+        add.onIntent(AddClusterIntent.Continue)
+        vault.lock()
+        assertEquals(AddClusterState(), add.state.value)
+    }
+
+    @Test
+    fun leavingTheImportForgetsThePreview() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.Loaded(text))
+        navigator.back()
+        assertEquals(AddClusterState(), add.state.value)
     }
 
     @Test

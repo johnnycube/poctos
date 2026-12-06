@@ -2,7 +2,7 @@
 <resources>
     <!-- Import, step 1: hand over a talosconfig. -->
     <string name="add_title">Add a Talos cluster</string>
-    <string name="add_body">poctos reads a talosconfig, the file talosctl uses. Its keys go into the vault on this phone, behind your fingerprint or screen lock. Nothing is sent anywhere.</string>
+    <string name="add_body">poctos reads a talosconfig, the file talosctl uses. Its keys go into the vault on this phone, behind your fingerprint or screen lock, and the talosconfig itself is not kept or sent anywhere.</string>
     <string name="add_reader_title">Use a read-only certificate</string>
     <string name="add_reader_body">poctos never changes a machine, so a certificate with the os:reader role is all it needs, and the safest one to keep on a phone. With an admin talosconfig, create one with:</string>
     <string name="add_reader_command">talosctl config new poctos-talosconfig --roles os:reader</string>

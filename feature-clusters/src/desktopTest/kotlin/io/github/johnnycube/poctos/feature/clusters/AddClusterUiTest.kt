@@ -17,6 +17,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
@@ -81,9 +82,11 @@ class AddClusterUiTest {
     fun recreationKeepsTheReviewWithoutSavingTheTalosconfig() = runDesktopComposeUiTest(width = 400, height = 860) {
         val reader = FakeTalosconfigReader(Outcome.Success(TalosconfigPreview("homelab", AddClusterSamples.reviewReader.contexts)))
         val clusters = FakeClusterRepository()
+        val vault = FakeCredentialVault()
         val viewModel = AddClusterViewModel(
             PreviewTalosconfig(reader, clusters),
-            ImportClusters(clusters, FakeCredentialVault(), SequentialIds("id-"), TestTime()),
+            ImportClusters(clusters, vault, SequentialIds("id-"), TestTime()),
+            ObserveVaultState(vault),
             RecordingNavigator(),
             kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined),
         )
