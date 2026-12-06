@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +54,8 @@ fun ContextRail(state: ContextBarState, rail: RailState, actions: ContextBarActi
     val colors = PoctosTheme.colors
     Surface(color = colors.raised, contentColor = colors.text, modifier = modifier.fillMaxHeight().width(Dimensions.RailWidth)) {
         Column(
-            Modifier.fillMaxSize().semantics { isTraversalGroup = true }.padding(vertical = 8.dp),
+            // The rail's surface runs under the status and navigation bars; its buttons stay clear of them.
+            Modifier.fillMaxSize().semantics { isTraversalGroup = true }.systemBarsPadding().padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             IconAction(PoctosIcons.Home, stringResource(Res.string.context_home), actions.onHome, Modifier.testTag(ContextTags.HOME))
