@@ -1,0 +1,43 @@
+-- Configuration only. The client certificate and its key live in the vault, never here; machine data stays in memory.
+-- Instants are stored as epoch nanoseconds, so a stored value loads back unchanged. Lists are newline-separated: an
+-- endpoint, node or role never contains a newline (the import refuses one).
+
+CREATE TABLE cluster (
+    id TEXT NOT NULL PRIMARY KEY CHECK (length(id) > 0),
+    -- The talosconfig context name.
+    name TEXT NOT NULL CHECK (length(name) > 0),
+    endpoints TEXT NOT NULL CHECK (length(endpoints) > 0),
+    nodes TEXT NOT NULL DEFAULT '',
+    -- The Talos OS CA, the only trust anchor of the cluster's connections. Public data, not a secret.
+    ca_pem TEXT NOT NULL CHECK (ca_pem LIKE '-----BEGIN CERTIFICATE-----%'),
+    -- SHA-256 of the CA certificate, lower-case hex.
+    ca_sha256 TEXT NOT NULL CHECK (length(ca_sha256) = 64 AND ca_sha256 NOT GLOB '*[^0-9a-f]*'),
+    -- The subject organizations of the client certificate: its Talos roles.
+    roles TEXT NOT NULL DEFAULT '',
+    certificate_not_after INTEGER,
+    key_algorithm TEXT NOT NULL CHECK (key_algorithm IN ('ED25519', 'ECDSA', 'RSA', 'UNKNOWN')),
+    added_at INTEGER NOT NULL
+);
+
+selectAll:
+SELECT * FROM cluster ORDER BY name COLLATE NOCASE, id;
+
+selectById:
+SELECT * FROM cluster WHERE id = ?;
+
+-- Update in place, never delete-and-insert, so later tables that reference a cluster keep their rows.
+upsert:
+INSERT INTO cluster (id, name, endpoints, nodes, ca_pem, ca_sha256, roles, certificate_not_after, key_algorithm, added_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET
+    name = excluded.name,
+    endpoints = excluded.endpoints,
+    nodes = excluded.nodes,
+    ca_pem = excluded.ca_pem,
+    ca_sha256 = excluded.ca_sha256,
+    roles = excluded.roles,
+    certificate_not_after = excluded.certificate_not_after,
+    key_algorithm = excluded.key_algorithm;
+
+deleteById:
+DELETE FROM cluster WHERE id = ?;
