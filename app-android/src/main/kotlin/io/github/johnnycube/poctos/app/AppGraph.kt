@@ -1,0 +1,200 @@
+package io.github.johnnycube.poctos.app
+
+import android.app.Application
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Binds
+import dev.zacsweers.metro.DependencyGraph
+import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
+import io.github.johnnycube.poctos.R
+import io.github.johnnycube.poctos.app.clusters.TalosconfigSources
+import io.github.johnnycube.poctos.app.lock.AppLock
+import io.github.johnnycube.poctos.app.lock.SensitiveClipboard
+import io.github.johnnycube.poctos.app.platform.AndroidLocalNetworkAccess
+import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
+import io.github.johnnycube.poctos.app.platform.Storage
+import io.github.johnnycube.poctos.data.db.PoctosDatabase
+import io.github.johnnycube.poctos.data.db.SqlClusterRepository
+import io.github.johnnycube.poctos.data.talos.TalosSessionFactory
+import io.github.johnnycube.poctos.data.talos.TalosconfigImport
+import io.github.johnnycube.poctos.data.vault.AuthPrompt
+import io.github.johnnycube.poctos.data.vault.BiometricPromptAuthenticator
+import io.github.johnnycube.poctos.data.vault.ForegroundActivities
+import io.github.johnnycube.poctos.data.vault.KeystoreCredentialVault
+import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
+import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
+import io.github.johnnycube.poctos.data.vault.UserAuthenticator
+import io.github.johnnycube.poctos.data.vault.WrappingKey
+import io.github.johnnycube.poctos.domain.port.ClusterRepository
+import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.port.CredentialVault
+import io.github.johnnycube.poctos.domain.port.IdGenerator
+import io.github.johnnycube.poctos.domain.port.LocalNetworkAccess
+import io.github.johnnycube.poctos.domain.port.TalosconfigReader
+import io.github.johnnycube.poctos.domain.session.DefaultClusterSessions
+import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
+import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
+import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
+import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
+import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachine
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
+import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
+import io.github.johnnycube.poctos.feature.machines.MachineUseCases
+import io.github.johnnycube.poctos.feature.shell.ShellUseCases
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.TimeSource
+
+/**
+ * Singletons of the app: clocks, the persistence, vault and gateway adapters behind the domain's ports, the app lock,
+ * and the use cases of the shell, the import and the machine screens. The session factory goes through [BuildVariant]:
+ * the gateway's own in release, the demo clusters in front of it in debug.
+ */
+@DependencyGraph(AppScope::class)
+interface AppGraph {
+    val appLock: AppLock
+    val credentialVault: KeystoreCredentialVault
+    val foregroundActivities: ForegroundActivities
+    val shellUseCases: ShellUseCases
+    val machineUseCases: MachineUseCases
+    val previewTalosconfig: PreviewTalosconfig
+    val importClusters: ImportClusters
+    val observeVaultState: ObserveVaultState
+    val talosconfigSources: TalosconfigSources
+    val localNetworkAccess: AndroidLocalNetworkAccess
+    val clusterRepository: ClusterRepository
+    val clock: Clock
+
+    @DependencyGraph.Factory
+    fun interface Factory {
+        fun create(@Provides application: Application): AppGraph
+    }
+
+    @Provides
+    fun provideShellUseCases(observeClusters: ObserveClusters, removeCluster: RemoveCluster): ShellUseCases =
+        ShellUseCases(observeClusters, removeCluster)
+
+    @Provides
+    fun provideMachineUseCases(
+        loadMembers: LoadMembers,
+        loadMachineStatus: LoadMachineStatus,
+        loadMachine: LoadMachine,
+        observeReloads: ObserveReloads,
+        requestLocalNetworkAccess: RequestLocalNetworkAccess,
+    ): MachineUseCases = MachineUseCases(loadMembers, loadMachineStatus, loadMachine, observeReloads, requestLocalNetworkAccess)
+
+    /** Android 17's local network permission; app-scoped so an answer that arrives after a rotation finds its waiter. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLocalNetworkAccess(application: Application): AndroidLocalNetworkAccess = AndroidLocalNetworkAccess(application)
+
+    @Binds
+    val AndroidLocalNetworkAccess.bindLocalNetworkAccess: LocalNetworkAccess
+
+    /** The document picker and the clipboard of the import; app-scoped so a picked file survives a rotation. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideTalosconfigSources(application: Application): TalosconfigSources = TalosconfigSources(application)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideClock(): Clock = Clock.System
+
+    /** Monotonic time for the background timeout that keeps counting in deep sleep and ignores the user's clock. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideTimeSource(): TimeSource.WithComparableMarks = ElapsedRealtimeTimeSource
+
+    /** Main-thread scope for the app lock, whose state must change before the next frame. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideAppScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    @Provides
+    fun provideIdGenerator(): IdGenerator = IdGenerator { UUID.randomUUID().toString() }
+
+    // Persistence (data-db). Statements run on the IO dispatcher; the database opens on the first one.
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideDatabase(application: Application): PoctosDatabase = Storage.database(application)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideClusterRepository(database: PoctosDatabase): ClusterRepository = SqlClusterRepository(database, Dispatchers.IO)
+
+    // Vault (data-vault).
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideForegroundActivities(): ForegroundActivities = ForegroundActivities()
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideUserAuthenticator(activities: ForegroundActivities): UserAuthenticator = BiometricPromptAuthenticator(activities)
+
+    /**
+     * Software keys only in a debuggable build, which the policy checks itself: the emulator's KeyMint is software, and
+     * the lock screen says so whenever it is in use. A release build refuses them.
+     */
+    @Provides
+    fun provideSoftwareKeyPolicy(application: Application): SoftwareKeyPolicy = SoftwareKeyPolicy.allowWhenDebuggable(application)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideVaultKey(application: Application, softwareKeys: SoftwareKeyPolicy): WrappingKey =
+        KeystoreWrappingKey(application, KeystoreWrappingKey.VAULT_ALIAS, userAuthentication = true, softwareKeys = softwareKeys)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideCredentialVault(application: Application, vaultKey: WrappingKey, authenticator: UserAuthenticator): KeystoreCredentialVault =
+        KeystoreCredentialVault(
+            file = Storage.vaultFile(application),
+            vaultKey = vaultKey,
+            authenticator = authenticator,
+            unlockPrompt = AuthPrompt(
+                title = application.getString(R.string.prompt_unlock_title),
+                subtitle = application.getString(R.string.prompt_unlock_subtitle),
+            ),
+            ioContext = Dispatchers.IO,
+        )
+
+    @Binds
+    val KeystoreCredentialVault.bindCredentialVault: CredentialVault
+
+    // Sessions and the gateway (data-talos).
+
+    @Binds
+    val DefaultClusterSessions.bindClusterSessions: ClusterSessions
+
+    /** The client key leaves the vault only when a session opens, and lives as long as that session. */
+    @Provides
+    fun provideClusterSessionFactory(): ClusterSessionFactory = BuildVariant.clusterSessionFactory(TalosSessionFactory(Dispatchers.IO))
+
+    @Provides
+    fun provideTalosconfigReader(clock: Clock): TalosconfigReader = TalosconfigImport(clock, Dispatchers.Default)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSensitiveClipboard(application: Application): SensitiveClipboard = SensitiveClipboard(application)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideAppLock(
+        unlockApp: UnlockApp,
+        lockApp: LockApp,
+        vault: KeystoreCredentialVault,
+        timeSource: TimeSource.WithComparableMarks,
+        scope: CoroutineScope,
+        clipboard: SensitiveClipboard,
+    ): AppLock = AppLock(unlockApp, lockApp, vault.state, timeSource, scope, onLock = { clipboard.clearIfOurs() })
+}

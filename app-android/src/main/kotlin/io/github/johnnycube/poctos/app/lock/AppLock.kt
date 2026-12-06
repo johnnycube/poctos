@@ -1,0 +1,155 @@
+package io.github.johnnycube.poctos.app.lock
+
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.VaultState
+import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+/** What the shell shows: the lock screen, or the app. */
+sealed interface LockState {
+    /** [failure] is why the last unlock did not succeed, if it did not. */
+    data class Locked(val failure: TalosFailure? = null) : LockState
+
+    data object Unlocking : LockState
+
+    data object Unlocked : LockState
+}
+
+/** The events that lock the app, as the platform reports them. Implemented by [AppLock], driven by [LockTriggers]. */
+interface LockSignals {
+    /** The last activity of the app stopped. */
+    fun onBackground()
+
+    /** An activity of the app started again. */
+    fun onForeground()
+
+    /** Screen off, device locked: lock at once. */
+    fun lockNow()
+}
+
+/**
+ * The app lock, the same as pock8s's (docs/spec.md, "Security model").
+ *
+ * - Starts [LockState.Locked] in every new process, so a cold start and a restore after process death show the lock
+ *   screen first; the shell composes nothing else until [state] is [LockState.Unlocked].
+ * - Unlocks only through `UnlockApp`, which is the vault's BiometricPrompt with a `CryptoObject`: the lock screen and
+ *   the vault cannot disagree.
+ * - Locks after [backgroundTimeout] in the background on the monotonic clock that counts deep sleep, checked when the
+ *   app returns and by a timer while it is away; at once on screen off and device lock.
+ * - On lock: the state flips synchronously, before the next frame; then `LockApp` disposes every cluster session, which
+ *   drops the decrypted client keys they hold, and wipes the vault's key material, and [onLock] clears the clipboard.
+ *   An unlock waits until that cleanup is done, so a lock never takes effect after the unlock that followed it.
+ *
+ * Call it from the main thread; [scope] runs on the main dispatcher.
+ */
+class AppLock(
+    private val unlockApp: UnlockApp,
+    private val lockApp: LockApp,
+    vaultState: StateFlow<VaultState>,
+    private val timeSource: TimeSource.WithComparableMarks,
+    private val scope: CoroutineScope,
+    private val onLock: suspend () -> Unit,
+    val backgroundTimeout: Duration = BACKGROUND_TIMEOUT,
+) : LockSignals {
+    private val mutableState = MutableStateFlow<LockState>(LockState.Locked())
+    val state: StateFlow<LockState> = mutableState.asStateFlow()
+
+    /** Bumped by every lock, so an unlock that finishes after a lock does not undo it. */
+    private var epoch = 0L
+    private var autoPromptedEpoch = -1L
+    private var backgroundSince: ComparableTimeMark? = null
+    private var backgroundTimer: Job? = null
+
+    /** The cleanup of the last lock. An unlock waits for it: the vault's lock must never land after the unlock. */
+    private var lockCleanup: Job? = null
+
+    init {
+        scope.launch {
+            vaultState.collect { vault -> if (vault == VaultState.Locked && mutableState.value == LockState.Unlocked) lockNow() }
+        }
+    }
+
+    /** Shows the prompt. Ignored while a prompt is already up or the app is unlocked. */
+    fun unlock() {
+        if (mutableState.value !is LockState.Locked) return
+        val started = epoch
+        mutableState.value = LockState.Unlocking
+        val cleanup = lockCleanup
+        scope.launch {
+            // The vault's unlock holds its mutex through the prompt; a lock still closing sessions would wait behind it,
+            // lock the vault right after the fingerprint and ask a second time.
+            cleanup?.join()
+            val result = unlockApp()
+            when {
+                started != epoch -> lockApp()
+                result is Outcome.Failure -> mutableState.value = LockState.Locked(result.failure)
+                else -> mutableState.value = LockState.Unlocked
+            }
+        }
+    }
+
+    /**
+     * Prompts once per lock when the lock screen comes to the front, so a cold start asks at once, but a cancelled
+     * prompt is not shown again in a loop: after that the user taps unlock.
+     */
+    fun unlockOnResume() {
+        val current = mutableState.value
+        if (current is LockState.Locked && current.failure == null && autoPromptedEpoch != epoch) {
+            autoPromptedEpoch = epoch
+            unlock()
+        }
+    }
+
+    override fun onBackground() {
+        backgroundSince = timeSource.markNow()
+        startTimer()
+    }
+
+    override fun onForeground() {
+        backgroundTimer?.cancel()
+        backgroundTimer = null
+        val since = backgroundSince ?: return
+        backgroundSince = null
+        if (since.elapsedNow() >= backgroundTimeout) lockNow()
+    }
+
+    private fun startTimer() {
+        backgroundTimer?.cancel()
+        backgroundTimer = scope.launch {
+            delay(backgroundTimeout)
+            lockNow()
+        }
+    }
+
+    override fun lockNow() {
+        epoch++
+        backgroundTimer?.cancel()
+        backgroundTimer = null
+        // Locked already: coming back must not lock a second time, which would bump the epoch and undo an unlock.
+        backgroundSince = null
+        mutableState.value = LockState.Locked()
+        val previous = lockCleanup
+        lockCleanup = scope.launch {
+            previous?.join()
+            lockApp()
+            onLock()
+        }
+    }
+
+    companion object {
+        /** As in pock8s. Not configurable: a setting would need its own authentication and a minimum. */
+        val BACKGROUND_TIMEOUT: Duration = 60.seconds
+    }
+}

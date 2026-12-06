@@ -1,0 +1,244 @@
+package io.github.johnnycube.poctos.app.lock
+
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.VaultState
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.port.CredentialVault
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
+import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+class AppLockTest {
+    private val time = TestTime()
+    private val vault = FakeCredentialVault(unlocked = false)
+    private val sessions = FakeClusterSessions()
+    private var onLockCalls = 0
+
+    private fun TestScope.appLock() = AppLock(
+        unlockApp = UnlockApp(vault, sessions),
+        lockApp = LockApp(sessions, vault),
+        vaultState = vault.state,
+        timeSource = time,
+        scope = backgroundScope,
+        onLock = { onLockCalls++ },
+    )
+
+    private fun TestScope.unlocked(): AppLock = appLock().also {
+        it.unlock()
+        runCurrent()
+        assertEquals(LockState.Unlocked, it.state.value)
+    }
+
+    @Test
+    fun `every new process starts locked`() = runTest {
+        assertEquals(LockState.Locked(), appLock().state.value)
+    }
+
+    @Test
+    fun `unlocking goes through the vault and reports why it failed`() = runTest {
+        val lock = appLock()
+        vault.unlockResult = Outcome.Failure(TalosFailure.AuthenticationCancelled)
+        lock.unlock()
+        runCurrent()
+        assertEquals(LockState.Locked(TalosFailure.AuthenticationCancelled), lock.state.value)
+
+        vault.unlockResult = Outcome.Success(Unit)
+        lock.unlock()
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
+        assertEquals(VaultState.Unlocked, vault.state.value)
+    }
+
+    @Test
+    fun `a short trip to the background keeps the app unlocked`() = runTest {
+        val lock = unlocked()
+        lock.onBackground()
+        time.advanceBy(59.seconds)
+        advanceTimeBy(59.seconds)
+        lock.onForeground()
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
+        advanceTimeBy(10.seconds)
+        assertEquals(LockState.Unlocked, lock.state.value, "the timer stops when the app returns")
+    }
+
+    @Test
+    fun `60 seconds in the background lock when the app returns, even if the timer never ran`() = runTest {
+        val lock = unlocked()
+        lock.onBackground()
+        // The process was frozen: the coroutine timer did not fire, but the monotonic clock moved on.
+        time.advanceBy(60.seconds)
+        lock.onForeground()
+        assertEquals(LockState.Locked(), lock.state.value, "locked before the next frame")
+        runCurrent()
+        assertEquals(VaultState.Locked, vault.state.value)
+        assertEquals(1, sessions.disposeAllCount)
+    }
+
+    @Test
+    fun `the timer locks while the app stays in the background`() = runTest {
+        val lock = unlocked()
+        lock.onBackground()
+        advanceTimeBy(60.seconds)
+        runCurrent()
+        assertEquals(LockState.Locked(), lock.state.value)
+        assertEquals(VaultState.Locked, vault.state.value)
+    }
+
+    /** The owner's report after v0.1.0: a login that took over a minute in the browser was lost to the lock. */
+    @Test
+    fun `nothing reopens a session until the unlock`() = runTest {
+        val lock = unlocked()
+        lock.lockNow()
+        runCurrent()
+        assertTrue(sessions.suspended)
+        lock.unlock()
+        runCurrent()
+        assertEquals(false, sessions.suspended)
+    }
+
+    @Test
+    fun `locking closes the sessions, the vault and the clipboard`() = runTest {
+        val lock = unlocked()
+        val prod = ClusterId("prod")
+        sessions.open(prod)
+        val session = sessions.session(prod)
+
+        lock.lockNow()
+        runCurrent()
+
+        assertTrue(session.closed)
+        assertEquals(VaultState.Locked, vault.state.value)
+        assertEquals(1, onLockCalls)
+    }
+
+    @Test
+    fun `an unlock that finishes after a lock does not unlock the app`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val slowVault = object : CredentialVault by vault {
+            override suspend fun unlock(): Outcome<Unit> {
+                gate.await()
+                return vault.unlock()
+            }
+        }
+        val lock = AppLock(UnlockApp(slowVault, sessions), LockApp(sessions, vault), vault.state, time, backgroundScope, {})
+        lock.unlock()
+        runCurrent()
+        assertEquals(LockState.Unlocking, lock.state.value)
+        lock.lockNow()
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(LockState.Locked(), lock.state.value)
+        assertEquals(VaultState.Locked, vault.state.value)
+    }
+
+    /**
+     * A lock that is still closing the cluster sessions when the user unlocks must not lock the vault after the unlock:
+     * the real vault's lock waits behind the prompt on its mutex, locked the vault right after the fingerprint, and the
+     * lock screen asked a second time.
+     */
+    @Test
+    fun `an unlock that starts while a lock is still closing sessions stays unlocked`() = runTest {
+        val disposing = CompletableDeferred<Unit>()
+        val slowSessions = object : ClusterSessions by sessions {
+            override suspend fun disposeAll() {
+                disposing.await()
+                sessions.disposeAll()
+            }
+        }
+        var prompts = 0
+        val counting = object : CredentialVault by vault {
+            override suspend fun unlock(): Outcome<Unit> {
+                prompts++
+                return vault.unlock()
+            }
+        }
+        val lock = AppLock(UnlockApp(counting, slowSessions), LockApp(slowSessions, vault), vault.state, time, backgroundScope, {})
+        lock.unlock()
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
+
+        lock.lockNow()
+        runCurrent()
+        lock.unlockOnResume()
+        runCurrent()
+        disposing.complete(Unit)
+        runCurrent()
+        lock.unlockOnResume()
+        runCurrent()
+
+        assertEquals(LockState.Unlocked, lock.state.value)
+        assertEquals(VaultState.Unlocked, vault.state.value)
+        assertEquals(2, prompts, "one prompt to open the app, one after the lock")
+    }
+
+    /** A lock while the app was away is enough: coming back after the timeout must not lock a second time. */
+    @Test
+    fun `coming back after a lock in the background does not lock again`() = runTest {
+        var locks = 0
+        val lock = AppLock(
+            UnlockApp(vault, sessions),
+            LockApp(sessions, vault),
+            vault.state,
+            time,
+            backgroundScope,
+            onLock = { locks++ },
+        )
+        lock.unlock()
+        runCurrent()
+        lock.onBackground()
+        lock.lockNow()
+        runCurrent()
+        time.advanceBy(2.minutes)
+        lock.onForeground()
+        runCurrent()
+        assertEquals(1, locks)
+    }
+
+    @Test
+    fun `the lock screen prompts by itself once per lock`() = runTest {
+        var attempts = 0
+        val counting = object : CredentialVault by vault {
+            override suspend fun unlock(): Outcome<Unit> {
+                attempts++
+                return vault.unlock()
+            }
+        }
+        val lock = AppLock(UnlockApp(counting, sessions), LockApp(sessions, vault), vault.state, time, backgroundScope, {})
+        vault.unlockResult = Outcome.Failure(TalosFailure.AuthenticationCancelled)
+        lock.unlockOnResume()
+        runCurrent()
+        assertEquals(LockState.Locked(TalosFailure.AuthenticationCancelled), lock.state.value)
+        lock.unlockOnResume()
+        runCurrent()
+        assertEquals(1, attempts, "a cancelled prompt is not shown again by itself")
+
+        lock.lockNow()
+        vault.unlockResult = Outcome.Success(Unit)
+        lock.unlockOnResume()
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
+    }
+
+    @Test
+    fun `a vault that locks by itself locks the app`() = runTest {
+        val lock = unlocked()
+        vault.lock()
+        runCurrent()
+        assertEquals(LockState.Locked(), lock.state.value)
+    }
+}

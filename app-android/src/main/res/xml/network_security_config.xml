@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Network security config of poctos (docs/spec.md, "Security model").
+
+    - No cleartext. Talos apid speaks only TLS, and nothing else in the app talks to the network.
+    - System trust anchors only. User-installed CAs are never trusted, in debug builds neither,
+      so a CA pushed by a device admin or a malicious profile cannot intercept cluster traffic.
+    - No domain-config and no debug-overrides. Cluster hosts are user data and unknown at build
+      time, so per-host exceptions cannot live here.
+
+    Talos connections do not use these anchors at all: talos-kmp trusts exactly the CA of the
+    imported talosconfig for that cluster, through its own trust manager (mutual TLS 1.3). The
+    strict base config stays as the fail-closed guard for anything else.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

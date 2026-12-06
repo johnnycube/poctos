@@ -1,0 +1,147 @@
+package io.github.johnnycube.poctos.app
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.johnnycube.poctos.app.clusters.SourceResult
+import io.github.johnnycube.poctos.app.lock.LockGate
+import io.github.johnnycube.poctos.data.vault.KeySecurityLevel
+import io.github.johnnycube.poctos.feature.clusters.AddClusterIntent
+import io.github.johnnycube.poctos.feature.clusters.AddClusterScreen
+import io.github.johnnycube.poctos.feature.clusters.AddClusterStep
+import io.github.johnnycube.poctos.feature.clusters.AddClusterViewModel
+import io.github.johnnycube.poctos.feature.machines.MachineScreen
+import io.github.johnnycube.poctos.feature.machines.MachineViewModel
+import io.github.johnnycube.poctos.feature.machines.MembersScreen
+import io.github.johnnycube.poctos.feature.machines.MembersViewModel
+import io.github.johnnycube.poctos.feature.shell.ShellScreen
+import io.github.johnnycube.poctos.feature.shell.ShellViewModel
+import io.github.johnnycube.poctos.navigation.Route
+import io.github.johnnycube.poctos.ui.layout.AdaptiveLayout
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import io.github.johnnycube.poctos.ui.theme.ThemeVariant
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/**
+ * The composition root of the UI. It owns what no feature may know: which ViewModels exist, where a talosconfig comes
+ * from on Android, and that the app lock hides everything behind the lock screen.
+ *
+ * [LockGate] composes the shell only while [AppLock][io.github.johnnycube.poctos.app.lock.AppLock] says unlocked, so
+ * the shell's ViewModels are created after the first unlock and nothing of a cluster is drawn before it. The ViewModels
+ * belong to the activity's store, so rotation, resizing and split screen keep them; what must outlive the process is in
+ * their `SavedStateHandle`. [AdaptiveLayout] measures the window, not the screen, so a split-screen half gets the
+ * layout of its own width. The theme follows the system's light or dark setting.
+ */
+@Composable
+fun PoctosApp(graph: AppGraph) {
+    PoctosTheme(if (isSystemInDarkTheme()) ThemeVariant.DARK else ThemeVariant.LIGHT) {
+        AdaptiveLayout {
+            val lock = graph.appLock
+            val state by lock.state.collectAsStateWithLifecycle()
+            val keyLevel by graph.credentialVault.securityLevel.collectAsStateWithLifecycle()
+            val scope = rememberCoroutineScope()
+            // The canvas and the content colour every screen expects at the root (`Themed` in ui-testing does the same).
+            // Test tags double as resource ids so the instrumented tests can tell the lock screen from the shell.
+            Surface(
+                modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
+                color = PoctosTheme.colors.canvas,
+                contentColor = PoctosTheme.colors.text,
+            ) {
+                LockGate(
+                    state = state,
+                    softwareKeys = keyLevel == KeySecurityLevel.SOFTWARE,
+                    onUnlock = lock::unlock,
+                    onResume = lock::unlockOnResume,
+                    onResetVault = {
+                        scope.launch {
+                            // A cluster without its key in the vault cannot connect, so the reset removes the clusters too.
+                            graph.credentialVault.reset()
+                            graph.clusterRepository.observeAll().first().forEach { graph.clusterRepository.remove(it.id) }
+                            lock.unlock()
+                        }
+                    },
+                ) {
+                    Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) { Unlocked(graph) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Unlocked(graph: AppGraph) {
+    val shell = viewModel { ShellViewModel(createSavedStateHandle(), graph.shellUseCases, graph.clock) }
+    val state by shell.state.collectAsStateWithLifecycle()
+    BackHandler(enabled = state.consumesBack) { shell.back() }
+    ShellScreen(
+        state = state,
+        onIntent = shell::onIntent,
+        routeContent = { route -> RouteContent(route, graph, shell) },
+    )
+}
+
+/**
+ * The screens behind the shell's routes. The member list and the machine screen get one ViewModel per route, so the
+ * machine beside a list on a tablet and the list itself keep their own state, and Back returns to a list as it was.
+ *
+ * The import's ViewModel is not keyed, so a picked file survives a rotation; it forgets the talosconfig by itself when
+ * the app locks or the import leaves the stack.
+ */
+@Composable
+private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
+    when (route) {
+        Route.AddCluster -> {
+            val add = viewModel {
+                AddClusterViewModel(graph.previewTalosconfig, graph.importClusters, graph.observeVaultState, shell.navigator)
+            }
+            val addState by add.state.collectAsStateWithLifecycle()
+            // Composed after the shell's handler, so it wins while enabled: Back steps back through the flow, and on the
+            // first step the shell's handler leaves it.
+            BackHandler(enabled = addState.step != AddClusterStep.SOURCE) { add.onIntent(AddClusterIntent.StepBack) }
+            val sources = graph.talosconfigSources
+            AddClusterScreen(
+                state = addState,
+                onIntent = add::onIntent,
+                // In the ViewModel's scope, so the picker's answer still arrives after a rotation.
+                onOpenFile = { add.viewModelScope.launch { add.onIntent(sources.pickFile().toIntent(fromClipboard = false)) } },
+                onPaste = { add.onIntent(sources.pasteClipboard().toIntent(fromClipboard = true)) },
+            )
+        }
+        is Route.Members -> {
+            val members = viewModel(key = "members:${route.cluster.value}") {
+                MembersViewModel(route.cluster, graph.machineUseCases, shell.navigator)
+            }
+            val membersState by members.state.collectAsStateWithLifecycle()
+            MembersScreen(membersState, members::onIntent)
+        }
+        is Route.Machine -> {
+            val machine = viewModel(key = "machine:$route") { MachineViewModel(route, graph.machineUseCases) }
+            val machineState by machine.state.collectAsStateWithLifecycle()
+            MachineScreen(machineState, machine::onIntent)
+        }
+        Route.Home -> Unit
+    }
+}
+
+private fun SourceResult.toIntent(fromClipboard: Boolean): AddClusterIntent = when (this) {
+    is SourceResult.Text -> AddClusterIntent.Loaded(text, fromClipboard)
+    SourceResult.Nothing -> AddClusterIntent.Loaded(null, fromClipboard)
+    SourceResult.Unreadable -> AddClusterIntent.LoadFailed
+}
+
+/** The root of everything the lock hides. */
+const val APP_CONTENT_TAG: String = "app-content"

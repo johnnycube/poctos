@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 (API 37) blocks the local network for apps that target it until the user allows it: a runtime
+         permission (dangerous, group NEARBY_DEVICES). Talos endpoints usually sit on private addresses, so the app asks, with
+         an explanation, before the first connection to one; before Android 17 INTERNET covers it and nothing is asked
+         (AndroidLocalNetworkAccess, docs/spec.md). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Only to see whether a VPN carries a LAN address (a WireGuard or Tailscale subnet route), which Android does not
+         gate, so the app does not ask for local network access it does not need. Normal protection level. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Lets every window hide overlays of other apps (Window.setHideOverlayWindows, API 31+), so a
+         tapjacking overlay cannot sit over a confirmation. Normal protection level, granted at install. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <!-- Secure by default: nothing about a cluster leaves the device through backups, no cleartext
+         traffic and no user-installed CA (docs/spec.md, "Security model"). -->
+    <application
+        android:name=".app.PoctosApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Poctos">
+
+        <!-- The launcher activity is the only exported component; verifyReleaseManifest enforces the
+             allow-list. An empty task affinity keeps other apps from placing it in their task. -->
+        <activity
+            android:name=".app.MainActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
