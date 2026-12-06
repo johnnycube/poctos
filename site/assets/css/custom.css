@@ -1,0 +1,177 @@
+/*
+ * poctos look on top of Hextra. Hextra concatenates this file after its own CSS.
+ *
+ * Fonts: the app's own Atkinson Hyperlegible Next and Mono, served from /fonts (SIL Open Font License 1.1,
+ * see /fonts/AtkinsonHyperlegibleNext-OFL.txt and /fonts/AtkinsonHyperlegibleMono-OFL.txt).
+ * Colours: from PoctosColors in ui-kit. Accent violet #5B3FD0 (light) and #B9A4FF (dark), dark canvas #151B20.
+ */
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("../../fonts/atkinson_next_regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("../../fonts/atkinson_next_medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("../../fonts/atkinson_next_semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("../../fonts/atkinson_next_bold.ttf") format("truetype");
+  font-weight: 700 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  src: url("../../fonts/atkinson_mono_regular.ttf") format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  src: url("../../fonts/atkinson_mono_semibold.ttf") format("truetype");
+  font-weight: 600 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --hx-font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  --hx-font-mono: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --hx-default-font-family: var(--hx-font-sans);
+  --hx-default-mono-font-family: var(--hx-font-mono);
+
+  /* Light accent #5B3FD0: hsl(252 61% 53%). Hextra's links and buttons use the 600 shade, 0.9 × lightness. */
+  --primary-hue: 252deg;
+  --primary-saturation: 61%;
+  --primary-lightness: 56%;
+}
+
+.dark {
+  /* Dark accent #B9A4FF is hsl(254 100% 82%). Lower lightness here, so that the 600 shade of links and buttons
+     stays a soft violet that reads on the dark canvas. */
+  --primary-hue: 254deg;
+  --primary-saturation: 100%;
+  --primary-lightness: 80%;
+
+  /* Near-black blue-grey chrome of the app's dark theme instead of Hextra's neutral greys. */
+  --hx-color-dark: #151b20;
+  --hx-color-neutral-900: #1a2228;
+  --hx-color-neutral-800: #29343d;
+  --hx-color-neutral-700: #34414b;
+}
+
+body,
+.hextra-feature-card {
+  font-family: var(--hx-font-sans);
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--hx-font-mono);
+}
+
+/* Buttons on the violet: dark ink in dark mode, as the app's primary buttons do. */
+.dark .hextra-hero-button,
+.dark a.hx\:bg-primary-600 {
+  color: #1d1440;
+}
+
+/* Screenshot strip on the landing page and single screenshots in the docs. */
+.poctos-strip {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  padding: 0.5rem 0 1rem;
+  width: 100%;
+  scroll-snap-type: x proximity;
+}
+.poctos-strip figure {
+  flex: 0 0 auto;
+  margin: 0;
+  scroll-snap-align: start;
+}
+.poctos-strip img,
+.poctos-shot img {
+  border: 1px solid rgba(127, 140, 150, 0.35);
+  border-radius: 0.75rem;
+  display: block;
+  height: auto;
+}
+.poctos-strip figcaption,
+.poctos-shot figcaption {
+  color: #6b7780;
+  font-size: 0.85rem;
+  margin-top: 0.4rem;
+  max-width: 640px;
+}
+.poctos-shot {
+  margin: 1.5rem 0;
+}
+.poctos-shot.phone img {
+  width: min(100%, 300px);
+}
+.poctos-shot.tablet img {
+  width: min(100%, 720px);
+}
+
+.poctos-status {
+  font-size: 0.95rem;
+  margin-top: 1rem;
+  max-width: 44rem;
+}
+
+.poctos-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  font-size: 0.875rem;
+  padding: 2rem 0;
+}
+.poctos-footer a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.poctos-strip .poctos-shot {
+  margin: 0;
+}
+.poctos-strip .poctos-shot.phone img {
+  width: 220px;
+}
+.poctos-strip .poctos-shot.tablet img {
+  width: 640px;
+}
+
+/* Lists on the landing page, which has no prose styles. */
+.poctos-list ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.poctos-list li {
+  margin: 0.25rem 0;
+}
+
+/* A caption in the strip is as wide as its screenshot, so a long one does not widen the gap to the next. */
+.poctos-strip .poctos-shot.phone figcaption {
+  max-width: 220px;
+}
+.poctos-strip .poctos-shot.tablet figcaption {
+  max-width: 640px;
+}

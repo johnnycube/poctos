@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Proves that the site builds without network access and that the built pages load nothing from another host.
+#
+# 1. Builds with `hugo --minify` in a network namespace without network (`unshare -rn`), with an empty Hugo cache,
+#    module proxy off and vendored modules only. A theme template that fetches anything (resources.GetRemote) fails
+#    the build here. Where unprivileged user namespaces are not available, it falls back to HUGO_MODULE_PROXY=off and
+#    GOFLAGS=-mod=vendor alone and says so.
+# 2. Fails on any warning or error of the build.
+# 3. Scans public/ for http:// and https:// references. Anything that loads a resource (src=, srcset=, <link href=,
+#    @import, url(, <iframe>, <embed>, <object>) must point to this site. Every other absolute URL must be on our own
+#    host or match the allow-list below: plain links and identifiers that a browser never fetches by itself.
+#
+# Usage: ./check-offline.sh        (from any directory; needs hugo, grep with -P)
+set -euo pipefail
+cd "$(dirname "$0")"
+
+SITE_HOST="poctos.johanneskueber.com"
+
+# Plain <a href> links and non-fetched identifiers that may appear in the output. Prefix match on host and path.
+ALLOW=(
+  "github.com/johnnycube/"                      # the project, its releases, licence, talos-kmp, pock8s, security advisories
+  "github.com/ImranR98/Obtainium"               # install docs
+  "docs.github.com/en/site-policy/"             # privacy page: GitHub's privacy statement
+  "pock8s.johanneskueber.com"                   # the sibling app's website
+  "www.talos.dev"                               # Talos Linux
+  "www.w3.org/2000/svg"                         # SVG namespace in inline icons, never fetched
+  "www.w3.org/1999/xhtml"                       # XHTML namespace in sitemap.xml
+  "www.sitemaps.org/schemas/sitemap/"           # sitemap.xml namespace
+  "tailwindcss.com"                             # licence comment in Hextra's compiled CSS
+  "openfontlicense.org"                         # SIL OFL text in fonts/*-OFL.txt
+  "github.com/googlefonts/atkinson-hyperlegible-next"  # copyright line of the font licences
+  "github.com/nextapps-de/flexsearch"           # licence header inside the vendored FlexSearch file
+)
+
+# Hugo skips a mount whose source is missing without a word, so check the sources from outside site/ first.
+for source in ../docs/releases ../branding/poctos-mark.svg ../branding/poctos-lockup.svg ../branding/poctos-lockup-dark.svg \
+  ../branding/png/favicon.ico ../branding/png/apple-touch-icon.png ../branding/png/social-preview.png \
+  ../feature-clusters/screenshots ../feature-machines/screenshots ../feature-shell/screenshots; do
+  if [[ ! -e "$source" ]]; then
+    echo "FAIL: mount source $source is missing (see module.mounts in hugo.yaml)"
+    exit 1
+  fi
+done
+
+cache="$(mktemp -d)"
+log="$(mktemp)"
+trap 'rm -rf "$cache" "$log"' EXIT
+
+rm -rf public
+build_env=(env HUGO_MODULE_PROXY=off GOFLAGS=-mod=vendor HUGO_CACHEDIR="$cache" HUGO_ENVIRONMENT=production)
+if unshare -rn true 2>/dev/null; then
+  mode="unshare -rn (no network at all) + HUGO_MODULE_PROXY=off + GOFLAGS=-mod=vendor + empty HUGO_CACHEDIR"
+  runner=(unshare -rn "${build_env[@]}")
+else
+  mode="HUGO_MODULE_PROXY=off + GOFLAGS=-mod=vendor + empty HUGO_CACHEDIR (unshare -rn not available: network NOT cut)"
+  runner=("${build_env[@]}")
+fi
+
+echo "== Build: $mode"
+if ! "${runner[@]}" hugo --minify --gc --panicOnWarning >"$log" 2>&1; then
+  cat "$log"
+  echo "FAIL: the build failed without network"
+  exit 1
+fi
+if grep -Eq '^(WARN|ERROR)' "$log"; then
+  cat "$log"
+  echo "FAIL: the build printed warnings or errors"
+  exit 1
+fi
+grep -E 'Pages|Static files|Total in' "$log" | sed 's/^ */   /'
+
+export LC_ALL=C
+mapfile -t files < <(find public -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.json' \
+  -o -name '*.xml' -o -name '*.txt' -o -name '*.svg' -o -name '*.webmanifest' \) | sort)
+echo "== Scan: ${#files[@]} text files in public/"
+
+fail=0
+own() { [[ "$1" =~ ^(https?:)?//${SITE_HOST//./\\.}(/|:|$) ]]; }
+
+# Everything that makes a browser load a resource. Quotes are optional, because the minifier drops them.
+q="[\"']?"
+loaders=(
+  "(?i)(?<![\\w-])(src|srcset|poster|data|action|formaction)\\s*=\\s*${q}\\s*(https?:)?//[^\"' >]+"
+  "(?i)<link\\b[^>]*?\\bhref\\s*=\\s*${q}(https?:)?//[^\"' >]+"
+  "(?i)@import\\s+(url\\(\\s*)?${q}(https?:)?//[^\"' );]+"
+  "(?i)url\\(\\s*${q}(https?:)?//[^\"' )]+"
+)
+for pattern in "${loaders[@]}"; do
+  while IFS= read -r hit; do
+    file="${hit%%:*}"
+    url="$(grep -oP '(https?:)?//[^"'"'"' >);]+' <<<"${hit#*:}" | head -1)"
+    if ! own "$url"; then
+      echo "FAIL: loads from another host: $file: ${hit#*:}"
+      fail=1
+    fi
+  done < <(grep -oP "$pattern" "${files[@]}" 2>/dev/null || true)
+done
+
+if grep -lP '(?i)<(iframe|embed|object)\b' "${files[@]}" 2>/dev/null; then
+  echo "FAIL: the files above embed content (iframe, embed or object)"
+  fail=1
+fi
+
+# Every absolute URL: our host or the allow-list.
+declare -A seen=()
+while IFS= read -r hit; do
+  file="${hit%%:*}"
+  url="${hit#*:}"
+  own "$url" && continue
+  rest="${url#*://}"
+  ok=0
+  for prefix in "${ALLOW[@]}"; do
+    [[ "$rest" == "$prefix"* ]] && { ok=1; break; }
+  done
+  if [[ $ok -eq 1 ]]; then
+    seen["$rest"]=$(( ${seen["$rest"]:-0} + 1 ))
+  else
+    echo "FAIL: URL not on the allow-list: $file: $url"
+    fail=1
+  fi
+done < <(grep -oP 'https?://[^\s"'"'"'<>()\\`,;*]+' "${files[@]}" 2>/dev/null || true)
+
+echo "== External references (allow-listed, none of them loaded by the page):"
+for url in "${!seen[@]}"; do printf '   %4d  %s\n' "${seen[$url]}" "$url"; done | sort -k2
+
+if [[ $fail -ne 0 ]]; then
+  echo "== FAIL"
+  exit 1
+fi
+echo "== PASS: built offline; nothing in public/ loads from a host other than $SITE_HOST"

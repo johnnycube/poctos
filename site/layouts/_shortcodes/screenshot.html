@@ -1,0 +1,19 @@
+{{- /*
+  A golden screenshot of the app, from the Roborazzi goldens mounted under assets/screenshots (see hugo.yaml).
+
+  src      <module>/<name>/<size>-<theme>.png, for example feature-machines/members/compact-dark.png
+  alt      text alternative
+  caption  optional caption
+
+  Compact goldens are shown at phone width, medium and expanded ones at tablet width.
+*/ -}}
+{{- $src := .Get "src" -}}
+{{- $img := resources.Get (printf "screenshots/%s" $src) -}}
+{{- if not $img -}}
+  {{- errorf "screenshot %q not found under assets/screenshots (%s)" $src .Position -}}
+{{- end -}}
+{{- $class := cond (strings.Contains (path.Base $src) "compact") "phone" "tablet" -}}
+<figure class="poctos-shot {{ $class }}">
+  <img src="{{ $img.RelPermalink }}" width="{{ $img.Width }}" height="{{ $img.Height }}" alt="{{ .Get "alt" }}" loading="lazy" decoding="async" />
+  {{- with .Get "caption" }}<figcaption>{{ . }}</figcaption>{{ end }}
+</figure>

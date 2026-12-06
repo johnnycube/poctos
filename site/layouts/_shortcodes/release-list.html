@@ -1,0 +1,6 @@
+{{- /* The release pages of this section, newest first (weights come from content/releases/_content.gotmpl). */ -}}
+<ul>
+  {{- range .Page.RegularPages.ByWeight }}
+  <li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
+  {{- end }}
+</ul>

@@ -1,0 +1,22 @@
+{{- /*
+  Release notes from docs/releases/v<version>.md, the same files the release workflow publishes on GitHub.
+  hugo.yaml mounts ../docs/releases to assets/releases; this adapter makes one page per file, so the notes have a
+  single source. Newer versions get lower weights and come first.
+*/ -}}
+{{- range resources.Match "releases/v*.md" -}}
+  {{- $file := path.Base .Name -}}
+  {{- $tag := strings.TrimSuffix ".md" $file -}}
+  {{- $version := strings.TrimPrefix "v" $tag -}}
+  {{- $parts := split $version "." -}}
+  {{- if ne (len $parts) 3 -}}
+    {{- errorf "release notes %q: expected v<major>.<minor>.<patch>.md" .Name -}}
+  {{- end -}}
+  {{- $rank := add (mul (int (index $parts 0)) 1000000) (mul (int (index $parts 1)) 1000) (int (index $parts 2)) -}}
+  {{- $.AddPage (dict
+      "path" $tag
+      "title" (printf "poctos %s" $version)
+      "weight" (sub 1000000000 $rank)
+      "params" (dict "version" $version)
+      "content" (dict "mediaType" "text/markdown" "value" .Content)
+  ) -}}
+{{- end -}}

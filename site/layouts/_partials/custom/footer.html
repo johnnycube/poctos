@@ -1,0 +1,8 @@
+{{- /* Footer: licence, source and imprint. The imprint URL is the site param imprintURL (TODO in hugo.yaml). */ -}}
+{{- $repo := site.Params.repoURL -}}
+<div class="poctos-footer">
+  <span>poctos is open source under the <a href="{{ $repo }}/blob/main/LICENSE">Apache License 2.0</a>.</span>
+  <a href="{{ $repo }}">Source on GitHub</a>
+  <a href="{{ "privacy/" | relURL }}">Privacy</a>
+  <a href="{{ site.Params.imprintURL | relURL }}">Imprint</a>
+</div>
