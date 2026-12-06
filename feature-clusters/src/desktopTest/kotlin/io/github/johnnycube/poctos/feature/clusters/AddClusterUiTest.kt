@@ -1,0 +1,105 @@
+package io.github.johnnycube.poctos.feature.clusters
+
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.SecretValue
+import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
+import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
+import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
+import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
+import io.github.johnnycube.poctos.domain.testing.SequentialIds
+import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
+import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
+import io.github.johnnycube.poctos.ui.testing.RecreationTester
+import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
+import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import kotlinx.coroutines.Dispatchers
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AddClusterUiTest {
+    private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
+
+    @Test
+    fun fileAndPasteGoToThePlatform() {
+        var files = 0
+        var pastes = 0
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.source, {}, { files++ }, { pastes++ }) }) {
+            onNodeWithTag(AddClusterTags.OPEN_FILE).performClick()
+            onNodeWithTag(AddClusterTags.PASTE).performClick()
+            onNodeWithText("talosctl config new poctos-talosconfig --roles os:reader").assertExists()
+        }
+        assertEquals(1 to 1, files to pastes)
+    }
+
+    @Test
+    fun aBlockedContextSaysWhyAndCannotBeChosen() {
+        val intents = mutableListOf<AddClusterIntent>()
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.contexts, intents::add, {}, {}) }) {
+            onNodeWithText("The private key does not belong to the certificate.").assertExists()
+            onNodeWithTag(AddClusterTags.context("old-laptop")).performScrollTo().performClick()
+            onNodeWithTag(AddClusterTags.context("edge-admin")).performScrollTo().performClick()
+            onNodeWithTag(AddClusterTags.REVIEW).performScrollTo().performClick()
+        }
+        assertEquals(listOf(AddClusterIntent.Toggle("edge-admin"), AddClusterIntent.Continue), intents)
+    }
+
+    @Test
+    fun theAdminWarningIsVisibleAndImportStaysPossible() {
+        val intents = mutableListOf<AddClusterIntent>()
+        ScreenshotMatrix.render(compact, height = 2000, content = { AddClusterScreen(AddClusterSamples.reviewMixed, intents::add, {}, {}) }) {
+            onNodeWithText("This certificate is an admin certificate", substring = true).assertExists()
+            onNodeWithText("This certificate has no Talos role, so every call will be refused.").assertExists()
+            onNodeWithTag(AddClusterTags.IMPORT).performScrollTo().performClick()
+        }
+        assertEquals(listOf<AddClusterIntent>(AddClusterIntent.Import), intents)
+    }
+
+    @Test
+    fun importingDisablesTheButton() {
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.reviewReader.copy(importing = true), {}, {}, {}) }) {
+            onNodeWithTag(AddClusterTags.IMPORT).assertIsNotEnabled()
+        }
+    }
+
+    /**
+     * Rotation keeps the step, because the state lives in the ViewModel, and puts nothing of the talosconfig into the
+     * saved state: RecreationTester fails on any value Android could not put in a Bundle, and the screen saves none.
+     */
+    @Test
+    fun recreationKeepsTheReviewWithoutSavingTheTalosconfig() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val reader = FakeTalosconfigReader(Outcome.Success(TalosconfigPreview("homelab", AddClusterSamples.reviewReader.contexts)))
+        val clusters = FakeClusterRepository()
+        val viewModel = AddClusterViewModel(
+            PreviewTalosconfig(reader, clusters),
+            ImportClusters(clusters, FakeCredentialVault(), SequentialIds("id-"), TestTime()),
+            RecordingNavigator(),
+            kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined),
+        )
+        val recreation = RecreationTester(this)
+        recreation.setContent {
+            PoctosTheme {
+                val state by viewModel.state.collectAsState()
+                AddClusterScreen(state, viewModel::onIntent, {}, {})
+            }
+        }
+        viewModel.onIntent(AddClusterIntent.Loaded(SecretValue("-----BEGIN ED25519 PRIVATE KEY-----")))
+        waitForIdle()
+        onNodeWithTag(AddClusterTags.REVIEW).performClick()
+        onNodeWithText("Review before import").assertExists()
+        recreation.recreate()
+        onNodeWithText("Review before import").assertExists()
+        onNodeWithTag(AddClusterTags.IMPORT).assertExists()
+    }
+}

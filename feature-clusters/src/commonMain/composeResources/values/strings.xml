@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Import, step 1: hand over a talosconfig. -->
+    <string name="add_title">Add a Talos cluster</string>
+    <string name="add_body">poctos reads a talosconfig, the file talosctl uses. Its keys go into the vault on this phone, behind your fingerprint or screen lock. Nothing is sent anywhere.</string>
+    <string name="add_reader_title">Use a read-only certificate</string>
+    <string name="add_reader_body">poctos never changes a machine, so a certificate with the os:reader role is all it needs, and the safest one to keep on a phone. With an admin talosconfig, create one with:</string>
+    <string name="add_reader_command">talosctl config new poctos-talosconfig --roles os:reader</string>
+    <string name="add_open_file">Open file</string>
+    <string name="add_paste">Paste from clipboard</string>
+    <string name="add_paste_hint">The clipboard is cleared after a paste, because the talosconfig holds a private key.</string>
+    <string name="add_reading">Reading the talosconfig</string>
+    <string name="add_clipboard_empty">The clipboard holds no text. Copy the talosconfig first.</string>
+
+    <!-- Import, step 2: choose contexts. -->
+    <string name="add_contexts_title">Choose contexts</string>
+    <plurals name="add_contexts_count">
+        <item quantity="one">%1$d context in this talosconfig. Each one becomes a cluster.</item>
+        <item quantity="other">%1$d contexts in this talosconfig. Each one becomes a cluster.</item>
+    </plurals>
+    <string name="add_context_current">current</string>
+    <string name="add_review">Review</string>
+    <string name="add_start_over">Start over</string>
+
+    <!-- Import, step 3: review. -->
+    <string name="add_review_title">Review before import</string>
+    <string name="add_review_body">poctos trusts only this CA for the cluster's connections. If you know its fingerprint, compare it now.</string>
+    <string name="add_field_roles">Roles</string>
+    <string name="add_field_endpoints">Endpoints</string>
+    <string name="add_field_nodes">Nodes</string>
+    <string name="add_field_nodes_none">none: the endpoint answers</string>
+    <string name="add_field_ca">CA fingerprint (SHA-256)</string>
+    <string name="add_field_subject">Certificate</string>
+    <string name="add_field_valid">Valid until</string>
+    <string name="add_field_key">Key</string>
+    <string name="add_advice_reader">Recommended: this certificate can only read.</string>
+    <string name="add_advice_more">This certificate can change machines (%1$s). poctos only reads, but the key on this phone could do more. A certificate with os:reader is enough.</string>
+    <string name="add_advice_admin">This certificate is an admin certificate (%1$s). poctos only reads, but the key on this phone could reset or wipe the cluster. Prefer a certificate with os:reader; you can still import this one.</string>
+    <string name="add_advice_none">This certificate has no Talos role, so every call will be refused.</string>
+    <plurals name="add_import">
+        <item quantity="one">Import %1$d cluster</item>
+        <item quantity="other">Import %1$d clusters</item>
+    </plurals>
+    <string name="add_back">Back</string>
+
+    <!-- Import issues, one sentence each. -->
+    <string name="issue_no_endpoints">The context has no endpoints.</string>
+    <string name="issue_bad_endpoint">An endpoint or node is not a valid address.</string>
+    <string name="issue_no_ca">The context has no CA.</string>
+    <string name="issue_bad_ca">The CA is not a readable certificate.</string>
+    <string name="issue_no_certificate">The context has no client certificate.</string>
+    <string name="issue_bad_certificate">The client certificate cannot be read.</string>
+    <string name="issue_no_key">The context has no private key.</string>
+    <string name="issue_unsupported_key">The private key is not an unencrypted Ed25519, ECDSA or RSA key.</string>
+    <string name="issue_key_mismatch">The private key does not belong to the certificate.</string>
+    <string name="issue_not_issued_by_ca">The certificate was not issued by the context's CA, so Talos would refuse it.</string>
+    <string name="issue_expired">The certificate has expired. Every call will be refused until you import a new one.</string>
+    <string name="issue_not_yet_valid">The certificate is not valid yet. Check the phone's clock.</string>
+    <string name="issue_already_imported">A cluster with this name and CA is already here. Importing adds a second one.</string>
+</resources>

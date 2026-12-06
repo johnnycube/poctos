@@ -1,0 +1,33 @@
+package io.github.johnnycube.poctos.feature.clusters
+
+import io.github.johnnycube.poctos.domain.model.ImportIssue
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.model.TalosRoles
+import io.github.johnnycube.poctos.domain.testing.Fixtures
+
+internal object AddClusterSamples {
+    private val homelab = Fixtures.context("homelab", endpoints = listOf("192.168.10.11", "192.168.10.12", "192.168.10.13"))
+    private val admin = Fixtures.context("edge-admin", roles = Fixtures.roles(TalosRole.ADMIN), endpoints = listOf("edge.example.invalid"))
+    private val operator = Fixtures.context(
+        "basement",
+        roles = Fixtures.roles(TalosRole.OPERATOR, TalosRole.READER),
+        issues = listOf(ImportIssue.CERTIFICATE_EXPIRED, ImportIssue.ALREADY_IMPORTED),
+    )
+    private val broken = Fixtures.context("old-laptop", issues = listOf(ImportIssue.KEY_MISMATCH))
+    private val custom = Fixtures.context("custom", roles = TalosRoles(emptySet(), listOf("os:custom")))
+
+    val source = AddClusterState()
+    val sourceFailed = AddClusterState(failure = TalosFailure.InvalidTalosconfig("expected a mapping at line 1"))
+    val contexts = AddClusterState(
+        step = AddClusterStep.CONTEXTS,
+        contexts = listOf(admin, homelab, broken, operator),
+        selected = setOf("homelab"),
+    )
+    val reviewReader = AddClusterState(step = AddClusterStep.REVIEW, contexts = listOf(homelab), selected = setOf("homelab"))
+    val reviewMixed = AddClusterState(
+        step = AddClusterStep.REVIEW,
+        contexts = listOf(admin, operator, custom),
+        selected = setOf("edge-admin", "basement", "custom"),
+    )
+}

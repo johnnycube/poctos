@@ -44,7 +44,10 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
     private fun preview(context: TalosContext): ContextPreview {
         val issues = mutableListOf<ImportIssue>()
         if (context.endpoints.isEmpty()) issues += ImportIssue.NO_ENDPOINTS
-        if (context.endpoints.any { !validEndpoint(it) }) issues += ImportIssue.BAD_ENDPOINT
+        // A node is sent as gRPC metadata and stored in a newline-separated column: whitespace in one is never valid.
+        if (context.endpoints.any { !validEndpoint(it) } || context.nodes.any { node -> node.isBlank() || node.any(Char::isWhitespace) }) {
+            issues += ImportIssue.BAD_ENDPOINT
+        }
 
         val ca = context.caPem?.let { pem -> runCatching { Certificates.certificates(pem).firstOrNull() }.getOrNull() }
         when {

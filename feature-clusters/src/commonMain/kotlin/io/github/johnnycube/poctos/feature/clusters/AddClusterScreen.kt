@@ -1,0 +1,404 @@
+package io.github.johnnycube.poctos.feature.clusters
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.ContextPreview
+import io.github.johnnycube.poctos.domain.model.ImportIssue
+import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
+import io.github.johnnycube.poctos.domain.model.RoleAdvice
+import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.feature.clusters.resources.Res
+import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_admin
+import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_more
+import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_none
+import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_reader
+import io.github.johnnycube.poctos.feature.clusters.resources.add_back
+import io.github.johnnycube.poctos.feature.clusters.resources.add_body
+import io.github.johnnycube.poctos.feature.clusters.resources.add_clipboard_empty
+import io.github.johnnycube.poctos.feature.clusters.resources.add_context_current
+import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_count
+import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_title
+import io.github.johnnycube.poctos.feature.clusters.resources.add_field_ca
+import io.github.johnnycube.poctos.feature.clusters.resources.add_field_endpoints
+import io.github.johnnycube.poctos.feature.clusters.resources.add_field_key
+import io.github.johnnycube.poctos.feature.clusters.resources.add_field_nodes
+import io.github.johnnycube.poctos.feature.clusters.resources.add_field_nodes_none
+import io.github.johnnycube.poctos.feature.clusters.resources.add_field_roles
+import io.github.johnnycube.poctos.feature.clusters.resources.add_field_subject
+import io.github.johnnycube.poctos.feature.clusters.resources.add_field_valid
+import io.github.johnnycube.poctos.feature.clusters.resources.add_import
+import io.github.johnnycube.poctos.feature.clusters.resources.add_open_file
+import io.github.johnnycube.poctos.feature.clusters.resources.add_paste
+import io.github.johnnycube.poctos.feature.clusters.resources.add_paste_hint
+import io.github.johnnycube.poctos.feature.clusters.resources.add_reader_body
+import io.github.johnnycube.poctos.feature.clusters.resources.add_reader_command
+import io.github.johnnycube.poctos.feature.clusters.resources.add_reader_title
+import io.github.johnnycube.poctos.feature.clusters.resources.add_reading
+import io.github.johnnycube.poctos.feature.clusters.resources.add_review
+import io.github.johnnycube.poctos.feature.clusters.resources.add_review_body
+import io.github.johnnycube.poctos.feature.clusters.resources.add_review_title
+import io.github.johnnycube.poctos.feature.clusters.resources.add_start_over
+import io.github.johnnycube.poctos.feature.clusters.resources.add_title
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_already_imported
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_ca
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_certificate
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_endpoint
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_expired
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_key_mismatch
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_no_ca
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_no_certificate
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_no_endpoints
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_no_key
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_not_issued_by_ca
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_not_yet_valid
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_unsupported_key
+import io.github.johnnycube.poctos.ui.activity.ActivityBar
+import io.github.johnnycube.poctos.ui.activity.ButtonProgress
+import io.github.johnnycube.poctos.ui.activity.keptWhileBusy
+import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.context.RoleMarker
+import io.github.johnnycube.poctos.ui.context.roleAdviceText
+import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+object AddClusterTags {
+    const val OPEN_FILE = "add-open-file"
+    const val PASTE = "add-paste"
+    const val REVIEW = "add-review"
+    const val IMPORT = "add-import"
+    const val BACK = "add-back"
+
+    fun context(name: String): String = "add-context-$name"
+}
+
+/**
+ * The import of a talosconfig, stateless. [onOpenFile] and [onPaste] are the platform's: the Android app opens the
+ * system file picker or reads the clipboard and answers with [AddClusterIntent.Loaded].
+ *
+ * Everything from the talosconfig (context names, endpoints, certificate subjects) is drawn as untrusted text. The CA
+ * fingerprint is shown in full and grouped, so it can be compared by eye.
+ */
+@Composable
+fun AddClusterScreen(
+    state: AddClusterState,
+    onIntent: (AddClusterIntent) -> Unit,
+    onOpenFile: () -> Unit,
+    onPaste: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize()) {
+        ActivityBar(active = state.reading || state.importing, description = stringResource(Res.string.add_reading))
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = Dimensions.ProseMaxWidth + 120.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                when (state.step) {
+                    AddClusterStep.SOURCE -> SourceStep(state, onOpenFile, onPaste)
+                    AddClusterStep.CONTEXTS -> ContextsStep(state, onIntent)
+                    AddClusterStep.REVIEW -> ReviewStep(state, onIntent)
+                }
+                state.failure?.let { failure ->
+                    UntrustedText(
+                        failureText(failure),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PoctosTheme.colors.status(HealthState.FAILED),
+                        maxLines = 6,
+                        allowLineBreaks = true,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Title(text: String, onBack: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            IconAction(PoctosIcons.Back, stringResource(Res.string.add_back), onBack, Modifier.testTag(AddClusterTags.BACK))
+        }
+        Text(text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+    }
+}
+
+@Composable
+private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Unit, onPaste: () -> Unit) {
+    val colors = PoctosTheme.colors
+    Title(stringResource(Res.string.add_title))
+    Text(stringResource(Res.string.add_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+    Surface(shape = MaterialTheme.shapes.medium, color = colors.raised, contentColor = colors.text, border = BorderStroke(1.dp, colors.line)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoleMarker(RoleAdvice.READ_ONLY, Modifier.size(18.dp))
+                Text(stringResource(Res.string.add_reader_title), style = MaterialTheme.typography.titleSmall)
+            }
+            Text(stringResource(Res.string.add_reader_body), style = MaterialTheme.typography.bodyMedium)
+            SelectionContainer {
+                Text(stringResource(Res.string.add_reader_command), style = PoctosTheme.type.monoSmall, color = colors.text)
+            }
+        }
+    }
+    val accent = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+    Button(
+        onClick = onOpenFile,
+        enabled = !state.reading,
+        colors = accent.keptWhileBusy(state.reading),
+        modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.OPEN_FILE),
+    ) {
+        Icon(PoctosIcons.File, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(Res.string.add_open_file), modifier = Modifier.padding(start = 8.dp))
+    }
+    OutlinedButton(
+        onClick = onPaste,
+        enabled = !state.reading,
+        modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.PASTE),
+    ) {
+        Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(Res.string.add_paste), modifier = Modifier.padding(start = 8.dp))
+    }
+    Text(stringResource(Res.string.add_paste_hint), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+    if (state.clipboardEmpty) {
+        Text(
+            stringResource(Res.string.add_clipboard_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.ContextsStep(state: AddClusterState, onIntent: (AddClusterIntent) -> Unit) {
+    val colors = PoctosTheme.colors
+    Title(stringResource(Res.string.add_contexts_title)) { onIntent(AddClusterIntent.StepBack) }
+    Text(
+        pluralStringResource(Res.plurals.add_contexts_count, state.contexts.size, state.contexts.size),
+        style = MaterialTheme.typography.bodyMedium,
+        color = colors.textMuted,
+    )
+    state.contexts.forEach { context -> ContextChoice(context, context.name in state.selected, onIntent) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Button(
+            onClick = { onIntent(AddClusterIntent.Continue) },
+            enabled = state.canContinue,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+            modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.REVIEW),
+        ) { Text(stringResource(Res.string.add_review)) }
+        TextButton(onClick = { onIntent(AddClusterIntent.StartOver) }, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) {
+            Text(stringResource(Res.string.add_start_over))
+        }
+    }
+}
+
+@Composable
+private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: (AddClusterIntent) -> Unit) {
+    val colors = PoctosTheme.colors
+    val enabled = context.importable
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) colors.accent.copy(alpha = 0.10f) else Color.Transparent,
+        contentColor = colors.text,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.line),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(AddClusterTags.context(context.name))
+            .clickable(enabled = enabled, role = Role.Checkbox) { onIntent(AddClusterIntent.Toggle(context.name)) },
+    ) {
+        Row(Modifier.padding(end = 12.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+            Checkbox(
+                checked = selected,
+                onCheckedChange = null,
+                enabled = enabled,
+                colors = CheckboxDefaults.colors(checkedColor = colors.accent, checkmarkColor = colors.onAccent),
+                modifier = Modifier.padding(start = 4.dp).size(Dimensions.MinTouchTarget),
+            )
+            Column(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                UntrustedText(context.name, style = MaterialTheme.typography.titleMedium, color = if (enabled) colors.text else colors.textMuted)
+                if (context.certificate != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        RoleMarker(context.roles.advice)
+                        Text(roleAdviceText(context.roles.advice), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (context.endpoints.isNotEmpty()) {
+                    UntrustedText(context.endpoints.joinToString(", "), style = PoctosTheme.type.monoSmall, color = colors.textMuted)
+                }
+                context.issues.forEach { IssueLine(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IssueLine(issue: ImportIssue) {
+    val state = if (issue.blocks) HealthState.FAILED else HealthState.WARNING
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        StatusGlyph(state, Modifier.padding(top = 2.dp), size = 14.dp)
+        Text(issueText(issue), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun ColumnScope.ReviewStep(state: AddClusterState, onIntent: (AddClusterIntent) -> Unit) {
+    val colors = PoctosTheme.colors
+    Title(stringResource(Res.string.add_review_title)) { onIntent(AddClusterIntent.StepBack) }
+    Text(stringResource(Res.string.add_review_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+    state.chosen.forEach { ReviewCard(it) }
+    val count = state.chosen.size
+    Button(
+        onClick = { onIntent(AddClusterIntent.Import) },
+        enabled = !state.importing,
+        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent).keptWhileBusy(state.importing),
+        modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.IMPORT),
+    ) { ButtonProgress(state.importing) { Text(pluralStringResource(Res.plurals.add_import, count, count)) } }
+}
+
+@Composable
+private fun ReviewCard(context: ContextPreview) {
+    val colors = PoctosTheme.colors
+    val certificate = context.certificate
+    Surface(shape = MaterialTheme.shapes.medium, color = colors.surface, contentColor = colors.text, border = BorderStroke(1.dp, colors.line)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            UntrustedText(context.name, style = MaterialTheme.typography.titleMedium)
+            RoleAdvice(context)
+            Field(stringResource(Res.string.add_field_roles)) {
+                Text(context.roles.names.ifEmpty { listOf("–") }.joinToString(", "), style = PoctosTheme.type.mono)
+            }
+            Field(stringResource(Res.string.add_field_endpoints)) {
+                context.endpoints.forEach { UntrustedText(it, style = PoctosTheme.type.mono) }
+            }
+            Field(stringResource(Res.string.add_field_nodes)) {
+                if (context.nodes.isEmpty()) {
+                    Text(stringResource(Res.string.add_field_nodes_none), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+                }
+                context.nodes.forEach { UntrustedText(it, style = PoctosTheme.type.mono) }
+            }
+            context.caFingerprint?.let { fingerprint ->
+                Field(stringResource(Res.string.add_field_ca)) {
+                    SelectionContainer { Text(fingerprint.display, style = PoctosTheme.type.monoSmall) }
+                }
+            }
+            if (certificate != null) {
+                certificate.commonName?.let { name ->
+                    Field(stringResource(Res.string.add_field_subject)) { UntrustedText("CN=$name", style = PoctosTheme.type.mono) }
+                }
+                certificate.notAfter?.let { notAfter ->
+                    Field(stringResource(Res.string.add_field_valid)) {
+                        Text(notAfter.toString().take(16).replace('T', ' ') + " UTC", style = PoctosTheme.type.mono)
+                    }
+                }
+                Field(stringResource(Res.string.add_field_key)) { Text(keyName(certificate.keyAlgorithm), style = PoctosTheme.type.mono) }
+            }
+            context.issues.forEach { IssueLine(it) }
+        }
+    }
+}
+
+@Composable
+private fun RoleAdvice(context: ContextPreview) {
+    val colors = PoctosTheme.colors
+    val roles = context.roles.names.joinToString(", ")
+    val (state, text) = when (context.roles.advice) {
+        RoleAdvice.READ_ONLY -> HealthState.HEALTHY to stringResource(Res.string.add_advice_reader)
+        RoleAdvice.MORE_THAN_READ -> HealthState.WARNING to stringResource(Res.string.add_advice_more, roles)
+        RoleAdvice.ADMIN -> HealthState.WARNING to stringResource(Res.string.add_advice_admin, roles)
+        RoleAdvice.NO_ROLE -> HealthState.FAILED to stringResource(Res.string.add_advice_none)
+    }
+    val tint = colors.status(state)
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = if (state == HealthState.HEALTHY) Color.Transparent else colors.raised,
+        contentColor = colors.text,
+        border = if (state == HealthState.HEALTHY) null else BorderStroke(1.dp, tint),
+    ) {
+        Row(
+            Modifier.padding(if (state == HealthState.HEALTHY) 0.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            StatusGlyph(state, Modifier.padding(top = 2.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun Field(label: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
+        content()
+    }
+}
+
+private fun keyName(algorithm: KeyAlgorithm): String = when (algorithm) {
+    KeyAlgorithm.ED25519 -> "Ed25519"
+    KeyAlgorithm.ECDSA -> "ECDSA"
+    KeyAlgorithm.RSA -> "RSA"
+    KeyAlgorithm.UNKNOWN -> "–"
+}
+
+@Composable
+internal fun issueText(issue: ImportIssue): String = stringResource(
+    when (issue) {
+        ImportIssue.NO_ENDPOINTS -> Res.string.issue_no_endpoints
+        ImportIssue.BAD_ENDPOINT -> Res.string.issue_bad_endpoint
+        ImportIssue.NO_CA -> Res.string.issue_no_ca
+        ImportIssue.BAD_CA -> Res.string.issue_bad_ca
+        ImportIssue.NO_CERTIFICATE -> Res.string.issue_no_certificate
+        ImportIssue.BAD_CERTIFICATE -> Res.string.issue_bad_certificate
+        ImportIssue.NO_KEY -> Res.string.issue_no_key
+        ImportIssue.UNSUPPORTED_KEY -> Res.string.issue_unsupported_key
+        ImportIssue.KEY_MISMATCH -> Res.string.issue_key_mismatch
+        ImportIssue.NOT_ISSUED_BY_CA -> Res.string.issue_not_issued_by_ca
+        ImportIssue.CERTIFICATE_EXPIRED -> Res.string.issue_expired
+        ImportIssue.CERTIFICATE_NOT_YET_VALID -> Res.string.issue_not_yet_valid
+        ImportIssue.ALREADY_IMPORTED -> Res.string.issue_already_imported
+    },
+)
