@@ -26,7 +26,9 @@ class MachinesScreenshotTest {
     fun controlPlane() = ScreenshotMatrix.capture("machine-control-plane", height = 1500) { MachineScreen(MachineSamples.controlPlane, {}) }
 
     @Test
-    fun troubledWorker() = ScreenshotMatrix.capture("machine-worker-trouble", height = 1300) { MachineScreen(MachineSamples.troubledWorker, {}) }
+    fun troubledWorker() = ScreenshotMatrix.capture("machine-worker-trouble", height = 1300) {
+        MachineScreen(MachineSamples.troubledWorker, {})
+    }
 
     @Test
     fun etcdTrouble() = ScreenshotMatrix.capture("machine-etcd-trouble", height = 1500) { MachineScreen(MachineSamples.etcdTrouble, {}) }

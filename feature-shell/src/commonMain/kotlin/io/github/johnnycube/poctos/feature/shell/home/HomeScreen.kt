@@ -219,11 +219,18 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, modifier: Modifier) {
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() },
             )
-            Text(stringResource(Res.string.home_empty_body), style = MaterialTheme.typography.bodyMedium, color = PoctosTheme.colors.textMuted)
+            Text(
+                stringResource(Res.string.home_empty_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PoctosTheme.colors.textMuted,
+            )
             Spacer(Modifier.size(4.dp))
             Button(
                 onClick = { onIntent(ShellIntent.AddCluster) },
-                colors = ButtonDefaults.buttonColors(containerColor = PoctosTheme.colors.accent, contentColor = PoctosTheme.colors.onAccent),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PoctosTheme.colors.accent,
+                    contentColor = PoctosTheme.colors.onAccent,
+                ),
                 modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(HomeTags.IMPORT),
             ) {
                 Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))

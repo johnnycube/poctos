@@ -87,7 +87,10 @@ class MembersViewModelTest {
             ),
             navigator.moves,
         )
-        assertEquals(listOf(Route.Home, membersRoute, Route.Machine(cluster, "10.20.0.21", "talos-worker-1", false)), navigator.stack.value.routes)
+        assertEquals(
+            listOf(Route.Home, membersRoute, Route.Machine(cluster, "10.20.0.21", "talos-worker-1", false)),
+            navigator.stack.value.routes,
+        )
         assertEquals("10.20.0.21", members.state.value.selectedNode)
     }
 

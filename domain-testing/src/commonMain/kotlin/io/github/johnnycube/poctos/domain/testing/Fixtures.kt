@@ -117,7 +117,13 @@ object Fixtures {
     fun load(load1: Double = 0.42, load5: Double = 0.38, load15: Double = 0.31): LoadAverage = LoadAverage(load1, load5, load15)
 
     fun etcdMember(id: ULong, hostname: String, address: String): EtcdMember =
-        EtcdMember(id, hostname, isLearner = false, peerUrls = listOf("https://$address:2380"), clientUrls = listOf("https://$address:2379"))
+        EtcdMember(
+            id,
+            hostname,
+            isLearner = false,
+            peerUrls = listOf("https://$address:2380"),
+            clientUrls = listOf("https://$address:2379"),
+        )
 
     fun etcdStatus(memberId: ULong, leaderId: ULong, errors: List<String> = emptyList()): EtcdMemberStatus = EtcdMemberStatus(
         memberId = memberId,

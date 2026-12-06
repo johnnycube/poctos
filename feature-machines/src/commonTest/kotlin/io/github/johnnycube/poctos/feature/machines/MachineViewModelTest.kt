@@ -47,7 +47,10 @@ class MachineViewModelTest {
     fun aRefusedPartFailsAloneAndTheRestIsShown() = runTest {
         val machine = harness.homelab.machines.getValue("10.20.0.12")
         harness.homelab.machines["10.20.0.12"] = machine.copy(
-            failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.PermissionDenied("not authorized"), TalosCall.MEMORY to TalosFailure.Timeout),
+            failures = mapOf(
+                TalosCall.ETCD_STATUS to TalosFailure.PermissionDenied("not authorized"),
+                TalosCall.MEMORY to TalosFailure.Timeout,
+            ),
         )
         val detail = assertNotNull(viewModel(controlPlane).state.value.detail)
         assertEquals(Outcome.Failure(TalosFailure.PermissionDenied("not authorized")), detail.etcd?.status)

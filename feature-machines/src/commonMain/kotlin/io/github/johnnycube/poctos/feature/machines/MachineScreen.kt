@@ -111,7 +111,12 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             AutoRefreshToggle(autoRefresh, { autoRefresh = it })
-            IconAction(PoctosIcons.Refresh, stringResource(Res.string.refresh), { onIntent(MachineIntent.Refresh) }, Modifier.testTag(MachineTags.REFRESH))
+            IconAction(
+                PoctosIcons.Refresh,
+                stringResource(Res.string.refresh),
+                { onIntent(MachineIntent.Refresh) },
+                Modifier.testTag(MachineTags.REFRESH),
+            )
         }
         // On its own line, so the node address is never cut off by the actions beside the hostname.
         UntrustedText(
@@ -124,7 +129,11 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
             active = state.loading || state.refreshing,
             description = stringResource(if (state.loading) Res.string.machine_loading else Res.string.machine_refreshing),
         )
-        PullToRefreshBox(isRefreshing = false, onRefresh = { onIntent(MachineIntent.Refresh) }, modifier = Modifier.weight(1f).fillMaxWidth()) {
+        PullToRefreshBox(
+            isRefreshing = false,
+            onRefresh = { onIntent(MachineIntent.Refresh) },
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
             val failure = state.failure
             val detail = state.detail
             when {
@@ -204,7 +213,12 @@ private fun StatusPart(status: Outcome<MachineStatus>) = Part(status) { value ->
     if (value.unmetConditions.isNotEmpty()) {
         Text(stringResource(Res.string.machine_unmet), style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
         value.unmetConditions.forEach { condition ->
-            UntrustedText("${condition.name}: ${condition.reason}", style = MaterialTheme.typography.bodyMedium, maxLines = 3, allowLineBreaks = true)
+            UntrustedText(
+                "${condition.name}: ${condition.reason}",
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 3,
+                allowLineBreaks = true,
+            )
         }
     }
 }
@@ -222,7 +236,12 @@ private fun VersionPart(version: Outcome<TalosVersion>) = Part(version) { value 
 @Composable
 private fun MemoryPart(memory: Outcome<MemoryUsage>) = Part(memory) { value ->
     Text(
-        stringResource(Res.string.machine_memory, Format.bytes(value.usedBytes), Format.bytes(value.totalBytes), Format.percent(value.usedFraction)),
+        stringResource(
+            Res.string.machine_memory,
+            Format.bytes(value.usedBytes),
+            Format.bytes(value.totalBytes),
+            Format.percent(value.usedFraction),
+        ),
         style = MaterialTheme.typography.bodyMedium,
     )
     UsageBar(value.usedFraction.toFloat())
@@ -251,7 +270,11 @@ private fun LoadPart(load: Outcome<LoadAverage>) = Part(load) { value ->
 @Composable
 private fun ServicesPart(services: Outcome<List<ServiceStatus>>) = Part(services) { value ->
     if (value.isEmpty()) {
-        Text(stringResource(Res.string.machine_services_none), style = MaterialTheme.typography.bodyMedium, color = PoctosTheme.colors.textMuted)
+        Text(
+            stringResource(Res.string.machine_services_none),
+            style = MaterialTheme.typography.bodyMedium,
+            color = PoctosTheme.colors.textMuted,
+        )
     }
     TalosHealth.sorted(value).forEach { service -> ServiceLine(service) }
 }
@@ -322,7 +345,11 @@ private fun EtcdPart(etcd: EtcdDetail) {
                     Text(stringResource(Res.string.machine_etcd_member_learner), style = MaterialTheme.typography.labelSmall)
                 }
                 if (member.id == self) {
-                    Text(stringResource(Res.string.machine_etcd_member_self), style = MaterialTheme.typography.labelSmall, color = PoctosTheme.colors.accent)
+                    Text(
+                        stringResource(Res.string.machine_etcd_member_self),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PoctosTheme.colors.accent,
+                    )
                 }
             }
         }

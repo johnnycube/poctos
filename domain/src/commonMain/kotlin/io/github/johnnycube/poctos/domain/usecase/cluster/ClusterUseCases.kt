@@ -35,8 +35,11 @@ class PreviewTalosconfig(private val reader: TalosconfigReader, private val clus
             Outcome.Success(
                 read.value.copy(
                     contexts = read.value.contexts.map { context ->
-                        if (context.name to context.caFingerprint in stored) context.copy(issues = context.issues + ImportIssue.ALREADY_IMPORTED)
-                        else context
+                        if (context.name to context.caFingerprint in stored) {
+                            context.copy(issues = context.issues + ImportIssue.ALREADY_IMPORTED)
+                        } else {
+                            context
+                        }
                     },
                 ),
             )

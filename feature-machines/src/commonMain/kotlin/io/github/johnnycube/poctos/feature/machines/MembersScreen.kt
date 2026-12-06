@@ -90,7 +90,12 @@ fun MembersScreen(state: MembersState, onIntent: (MembersIntent) -> Unit, modifi
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             AutoRefreshToggle(autoRefresh, { autoRefresh = it })
-            IconAction(PoctosIcons.Refresh, stringResource(Res.string.refresh), { onIntent(MembersIntent.Refresh) }, Modifier.testTag(MembersTags.REFRESH))
+            IconAction(
+                PoctosIcons.Refresh,
+                stringResource(Res.string.refresh),
+                { onIntent(MembersIntent.Refresh) },
+                Modifier.testTag(MembersTags.REFRESH),
+            )
         }
         ActivityBar(
             active = state.loading || state.refreshing,
@@ -183,7 +188,11 @@ private fun StatusCell(status: NodeStatus) {
     when (status) {
         NodeStatus.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ActivitySpinner(Modifier.size(14.dp), color = PoctosTheme.colors.textMuted)
-            Text(stringResource(Res.string.members_status_loading), style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
+            Text(
+                stringResource(Res.string.members_status_loading),
+                style = MaterialTheme.typography.labelMedium,
+                color = PoctosTheme.colors.textMuted,
+            )
         }
         is NodeStatus.Known -> StatusBadge(status.verdict.state, reason = status.verdict.reason)
         is NodeStatus.Failed -> FailureLine(status.failure, maxLines = 2)

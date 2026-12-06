@@ -59,7 +59,11 @@ class AddClusterUiTest {
     @Test
     fun theAdminWarningIsVisibleAndImportStaysPossible() {
         val intents = mutableListOf<AddClusterIntent>()
-        ScreenshotMatrix.render(compact, height = 2000, content = { AddClusterScreen(AddClusterSamples.reviewMixed, intents::add, {}, {}) }) {
+        ScreenshotMatrix.render(
+            compact,
+            height = 2000,
+            content = { AddClusterScreen(AddClusterSamples.reviewMixed, intents::add, {}, {}) },
+        ) {
             onNodeWithText("This certificate is an admin certificate", substring = true).assertExists()
             onNodeWithText("This certificate has no Talos role, so every call will be refused.").assertExists()
             onNodeWithTag(AddClusterTags.IMPORT).performScrollTo().performClick()
@@ -69,7 +73,10 @@ class AddClusterUiTest {
 
     @Test
     fun importingDisablesTheButton() {
-        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.reviewReader.copy(importing = true), {}, {}, {}) }) {
+        ScreenshotMatrix.render(
+            compact,
+            content = { AddClusterScreen(AddClusterSamples.reviewReader.copy(importing = true), {}, {}, {}) },
+        ) {
             onNodeWithTag(AddClusterTags.IMPORT).assertIsNotEnabled()
         }
     }

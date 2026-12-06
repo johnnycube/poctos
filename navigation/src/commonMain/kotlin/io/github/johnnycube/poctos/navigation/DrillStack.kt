@@ -30,7 +30,9 @@ data class DrillStack(
     /** Drops the top route. On the root it returns this stack unchanged. */
     fun pop(): DrillStack = if (canPop) copy(above = above.dropLast(1)) else this
 
-    /** Swaps the top route, for example another machine beside the same list, without growing the stack. On the root it replaces the root. */
+    /**
+     * Swaps the top route, for example another machine beside the same list, without growing the stack. On the root it replaces the root.
+     */
     fun replaceTop(route: Route): DrillStack = if (canPop) copy(above = above.dropLast(1) + route) else DrillStack(route)
 
     fun resetTo(root: Route): DrillStack = DrillStack(root)

@@ -13,7 +13,8 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /**
- * The one [Navigator] of the app, on the navigation module's own [DrillStack], as in pock8s: the stack is plain data, so it is saved as JSON in the [SavedStateHandle] on every change and survives rotation,
+ * The one [Navigator] of the app, on the navigation module's own [DrillStack], as in pock8s: the stack is plain data, so it is saved
+ * as JSON in the [SavedStateHandle] on every change and survives rotation,
  * resizing and process death without a navigation library deciding what a back stack is.
  *
  * A saved stack that no longer parses (an app update renamed a route) starts over at Home instead of crashing.

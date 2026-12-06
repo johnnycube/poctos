@@ -47,7 +47,13 @@ class TalosconfigImportTest {
 
     @Test
     fun theRolesComeFromTheSubjectOrganizations() = runTest {
-        val preview = read(pki.talosconfig(null, pki.context("admin", "10.0.0.1", "os:admin"), pki.context("op", "10.0.0.1", "os:operator", "os:reader")))
+        val preview = read(
+            pki.talosconfig(
+                null,
+                pki.context("admin", "10.0.0.1", "os:admin"),
+                pki.context("op", "10.0.0.1", "os:operator", "os:reader"),
+            ),
+        )
         assertEquals(listOf("admin", "op"), preview.contexts.map { it.name })
         assertEquals(RoleAdvice.ADMIN, preview.contexts[0].roles.advice)
         assertEquals(setOf(TalosRole.OPERATOR, TalosRole.READER), preview.contexts[1].roles.known)
@@ -65,7 +71,14 @@ class TalosconfigImportTest {
     fun aCertificateOfAnotherCaIsRefused() = runTest {
         val other = TestPki()
         val (keys, certificate) = other.client("os:reader")
-        val context = TestPki.Context("lab", listOf("10.0.0.1"), emptyList(), TestPki.pem(pki.ca), TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
+        val context = TestPki.Context(
+            "lab",
+            listOf("10.0.0.1"),
+            emptyList(),
+            TestPki.pem(pki.ca),
+            TestPki.pem(certificate),
+            TestPki.goEd25519KeyPem(keys),
+        )
         assertEquals(listOf(ImportIssue.NOT_ISSUED_BY_CA), read(pki.talosconfig(null, context)).contexts.single().issues)
     }
 
@@ -76,7 +89,14 @@ class TalosconfigImportTest {
             notBefore = Instant.now().minus(10, ChronoUnit.DAYS),
             notAfter = Instant.now().minus(1, ChronoUnit.DAYS),
         )
-        val context = TestPki.Context("old", listOf("10.0.0.1"), emptyList(), TestPki.pem(pki.ca), TestPki.pem(certificate), TestPki.goEd25519KeyPem(keys))
+        val context = TestPki.Context(
+            "old",
+            listOf("10.0.0.1"),
+            emptyList(),
+            TestPki.pem(pki.ca),
+            TestPki.pem(certificate),
+            TestPki.goEd25519KeyPem(keys),
+        )
         val preview = read(pki.talosconfig(null, context)).contexts.single()
         assertEquals(listOf(ImportIssue.CERTIFICATE_EXPIRED), preview.issues)
         assertTrue(preview.importable)

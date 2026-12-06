@@ -54,7 +54,9 @@ object DemoTalos {
 
     fun homelabMachines(): List<FakeMachine> {
         val cps = listOf("talos-cp-1" to "10.20.0.11", "talos-cp-2" to "10.20.0.12", "talos-cp-3" to "10.20.0.13")
-        val etcdMembers = cps.mapIndexed { index, (host, address) -> Fixtures.etcdMember((0x1a2b3c00u + index.toUInt()).toULong(), host, address) }
+        val etcdMembers = cps.mapIndexed { index, (host, address) ->
+            Fixtures.etcdMember((0x1a2b3c00u + index.toUInt()).toULong(), host, address)
+        }
         val controlPlanes = cps.mapIndexed { index, (host, address) ->
             FakeMachine(
                 member = Fixtures.member(host, address, if (index == 0) MachineType.INIT else MachineType.CONTROL_PLANE),
@@ -80,7 +82,12 @@ object DemoTalos {
                 ),
                 services = Fixtures.services().map {
                     if (it.id == "kubelet") {
-                        Fixtures.service("kubelet", "Running", ServiceHealth.UNHEALTHY, "Get \"http://127.0.0.1:10248/healthz\": connection refused")
+                        Fixtures.service(
+                            "kubelet",
+                            "Running",
+                            ServiceHealth.UNHEALTHY,
+                            "Get \"http://127.0.0.1:10248/healthz\": connection refused",
+                        )
                     } else {
                         it
                     }

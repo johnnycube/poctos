@@ -60,7 +60,9 @@ class TalosSessionTest {
     fun versionIsAskedOfTheNamedNode() = runBlocking<Unit> {
         apid.answer(
             "/machine.MachineService/Version",
-            VersionResponse(listOf(Version(metadata = Metadata(hostname = "cp-1"), version = VersionInfo(tag = "v1.14.7", arch = "amd64")))),
+            VersionResponse(
+                listOf(Version(metadata = Metadata(hostname = "cp-1"), version = VersionInfo(tag = "v1.14.7", arch = "amd64"))),
+            ),
         )
         val version = session().use { it.version("10.20.0.11") }
         assertEquals("v1.14.7", (version as Outcome.Success).value.tag)
@@ -141,7 +143,10 @@ class TalosSessionTest {
 
     @Test
     fun anUnusableStoredIdentityFailsWithoutDescribingIt() = runBlocking<Unit> {
-        val broken = VaultSecret.TalosIdentity(TestPki.pem(pki.client().second), SecretValue("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"))
+        val broken = VaultSecret.TalosIdentity(
+            TestPki.pem(pki.client().second),
+            SecretValue("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"),
+        )
         val result = factory.create(Fixtures.cluster(endpoints = listOf(apid.endpoint)).copy(caPem = TestPki.pem(pki.ca))) {
             Outcome.Success(broken)
         }

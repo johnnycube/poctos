@@ -39,7 +39,15 @@ object PoctosIcons {
     }
     /** A machine: a server with two drive bays. */
     val Node: ImageVector by lazy {
-        outline("node", "M4.5 4.5 H19.5 V11 H4.5 Z", "M4.5 13 H19.5 V19.5 H4.5 Z", "M7.5 7.8 V7.9", "M7.5 16.2 V16.3", "M11 7.8 H16.5", "M11 16.2 H16.5")
+        outline(
+            "node",
+            "M4.5 4.5 H19.5 V11 H4.5 Z",
+            "M4.5 13 H19.5 V19.5 H4.5 Z",
+            "M7.5 7.8 V7.9",
+            "M7.5 16.2 V16.3",
+            "M11 7.8 H16.5",
+            "M11 16.2 H16.5",
+        )
     }
     /** Paste from the clipboard. */
     val Paste: ImageVector by lazy {

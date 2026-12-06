@@ -95,7 +95,8 @@ object LockTags {
 }
 
 /**
- * The app lock screen, stateless, as in pock8s. It shows nothing that came from a cluster: no names, no hosts, so a locked phone on a desk gives nothing away. The mechanism (when to lock, the biometric
+ * The app lock screen, stateless, as in pock8s. It shows nothing that came from a cluster: no names, no hosts, so a locked phone on a
+ * desk gives nothing away. The mechanism (when to lock, the biometric
  * prompt, the vault) belongs to the app's lock; this is only the look and the intents.
  *
  * [actionModifier] goes on every button: the Android app passes its tapjacking defence there, which drops taps while

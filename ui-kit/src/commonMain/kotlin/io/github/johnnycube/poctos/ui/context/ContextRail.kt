@@ -74,7 +74,12 @@ fun ContextRail(state: ContextBarState, rail: RailState, actions: ContextBarActi
                     RailCluster(cluster, active = cluster.id == state.cluster?.id) { actions.onSelectCluster(cluster.id) }
                 }
             }
-            IconAction(PoctosIcons.Add, stringResource(Res.string.context_add_cluster), actions.onAddCluster, Modifier.testTag(ContextTags.ADD))
+            IconAction(
+                PoctosIcons.Add,
+                stringResource(Res.string.context_add_cluster),
+                actions.onAddCluster,
+                Modifier.testTag(ContextTags.ADD),
+            )
         }
     }
 }

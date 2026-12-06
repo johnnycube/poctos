@@ -52,7 +52,10 @@ class DefaultClusterSessionsTest {
 
     @Test
     fun anyEndpointOnTheLocalNetworkNeedsThePermissionFirst() = runTest {
-        assertEquals(Outcome.Failure(TalosFailure.LocalNetworkDenied("192.168.10.11", LocalNetworkPermission.NOT_ASKED)), sessions.open(lan.id))
+        assertEquals(
+            Outcome.Failure(TalosFailure.LocalNetworkDenied("192.168.10.11", LocalNetworkPermission.NOT_ASKED)),
+            sessions.open(lan.id),
+        )
         assertEquals(0, vault.reads)
         access.permission = LocalNetworkPermission.GRANTED
         assertTrue(sessions.open(lan.id) is Outcome.Success)

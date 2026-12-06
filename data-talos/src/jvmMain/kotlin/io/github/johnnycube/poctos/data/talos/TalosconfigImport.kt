@@ -36,7 +36,9 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
         } catch (e: TalosconfigException) {
             return@withContext Outcome.Failure(TalosFailure.InvalidTalosconfig(e.message ?: "not a talosconfig"))
         }
-        if (config.contexts.isEmpty()) return@withContext Outcome.Failure(TalosFailure.InvalidTalosconfig("the talosconfig has no contexts"))
+        if (config.contexts.isEmpty()) {
+            return@withContext Outcome.Failure(TalosFailure.InvalidTalosconfig("the talosconfig has no contexts"))
+        }
         val contexts = config.contexts.values.sortedBy { it.name }.map(::preview)
         Outcome.Success(TalosconfigPreview(config.currentContext?.takeIf { it.isNotEmpty() }, contexts))
     }
@@ -86,7 +88,11 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
         }
 
         val credentials = if (context.caPem != null && context.certificatePem != null && context.privateKeyPem != null) {
-            ContextCredentials(checkNotNull(context.caPem), checkNotNull(context.certificatePem), SecretValue(checkNotNull(context.privateKeyPem)))
+            ContextCredentials(
+                checkNotNull(context.caPem),
+                checkNotNull(context.certificatePem),
+                SecretValue(checkNotNull(context.privateKeyPem)),
+            )
         } else {
             null
         }

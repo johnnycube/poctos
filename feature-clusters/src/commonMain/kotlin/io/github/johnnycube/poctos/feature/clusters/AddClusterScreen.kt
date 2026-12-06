@@ -174,7 +174,12 @@ private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Uni
     val colors = PoctosTheme.colors
     Title(stringResource(Res.string.add_title))
     Text(stringResource(Res.string.add_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
-    Surface(shape = MaterialTheme.shapes.medium, color = colors.raised, contentColor = colors.text, border = BorderStroke(1.dp, colors.line)) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = colors.raised,
+        contentColor = colors.text,
+        border = BorderStroke(1.dp, colors.line),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoleMarker(RoleAdvice.READ_ONLY, Modifier.size(18.dp))
@@ -260,7 +265,11 @@ private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: 
                 modifier = Modifier.padding(start = 4.dp).size(Dimensions.MinTouchTarget),
             )
             Column(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                UntrustedText(context.name, style = MaterialTheme.typography.titleMedium, color = if (enabled) colors.text else colors.textMuted)
+                UntrustedText(
+                    context.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (enabled) colors.text else colors.textMuted,
+                )
                 if (context.certificate != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         RoleMarker(context.roles.advice)
@@ -304,7 +313,12 @@ private fun ColumnScope.ReviewStep(state: AddClusterState, onIntent: (AddCluster
 private fun ReviewCard(context: ContextPreview) {
     val colors = PoctosTheme.colors
     val certificate = context.certificate
-    Surface(shape = MaterialTheme.shapes.medium, color = colors.surface, contentColor = colors.text, border = BorderStroke(1.dp, colors.line)) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surface,
+        contentColor = colors.text,
+        border = BorderStroke(1.dp, colors.line),
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             UntrustedText(context.name, style = MaterialTheme.typography.titleMedium)
             RoleAdvice(context)
@@ -316,7 +330,11 @@ private fun ReviewCard(context: ContextPreview) {
             }
             Field(stringResource(Res.string.add_field_nodes)) {
                 if (context.nodes.isEmpty()) {
-                    Text(stringResource(Res.string.add_field_nodes_none), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+                    Text(
+                        stringResource(Res.string.add_field_nodes_none),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textMuted,
+                    )
                 }
                 context.nodes.forEach { UntrustedText(it, style = PoctosTheme.type.mono) }
             }

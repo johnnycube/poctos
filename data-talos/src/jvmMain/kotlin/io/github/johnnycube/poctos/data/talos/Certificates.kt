@@ -41,7 +41,8 @@ internal object Certificates {
     fun commonName(certificate: X509CertificateHolder): String? =
         certificate.subject.getRDNs(BCStyle.CN).firstOrNull()?.first?.value?.let(IETFUtils::valueToString)
 
-    fun keyAlgorithm(certificate: X509CertificateHolder): KeyAlgorithm = algorithmOf(certificate.subjectPublicKeyInfo.algorithm.algorithm.id)
+    fun keyAlgorithm(certificate: X509CertificateHolder): KeyAlgorithm =
+        algorithmOf(certificate.subjectPublicKeyInfo.algorithm.algorithm.id)
 
     /** Whether [certificate] carries a valid signature of [issuer]. */
     fun isIssuedBy(certificate: X509CertificateHolder, issuer: X509CertificateHolder): Boolean = try {

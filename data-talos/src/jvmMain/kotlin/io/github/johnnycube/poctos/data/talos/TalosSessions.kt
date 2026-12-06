@@ -57,7 +57,12 @@ class TalosSessionFactory(
         }
         return try {
             val client = withContext(ioContext) {
-                TalosClients.create(endpoints, cluster.caPem, TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()), callTimeout)
+                TalosClients.create(
+                    endpoints,
+                    cluster.caPem,
+                    TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()),
+                    callTimeout,
+                )
             }
             Outcome.Success(TalosClusterSession(cluster.id, client, ioContext))
         } catch (_: IllegalArgumentException) {
@@ -111,7 +116,16 @@ internal class TalosClusterSession(
 
     override suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus> = call {
         etcdStatus(node).let {
-            EtcdMemberStatus(it.memberId, it.leaderId, it.dbSizeBytes, it.dbSizeInUseBytes, it.raftIndex, it.raftTerm, it.isLearner, it.errors)
+            EtcdMemberStatus(
+                it.memberId,
+                it.leaderId,
+                it.dbSizeBytes,
+                it.dbSizeInUseBytes,
+                it.raftIndex,
+                it.raftTerm,
+                it.isLearner,
+                it.errors,
+            )
         }
     }
 

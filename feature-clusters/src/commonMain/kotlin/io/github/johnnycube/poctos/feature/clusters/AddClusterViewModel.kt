@@ -65,7 +65,13 @@ class AddClusterViewModel(
                 if (context == null || !context.importable) {
                     state
                 } else {
-                    state.copy(selected = if (intent.context in state.selected) state.selected - intent.context else state.selected + intent.context)
+                    state.copy(
+                        selected = if (intent.context in state.selected) {
+                            state.selected - intent.context
+                        } else {
+                            state.selected + intent.context
+                        },
+                    )
                 }
             }
             AddClusterIntent.Continue -> mutableState.update { if (it.canContinue) it.copy(step = AddClusterStep.REVIEW) else it }

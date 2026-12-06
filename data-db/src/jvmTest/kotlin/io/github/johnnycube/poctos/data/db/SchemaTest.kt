@@ -24,9 +24,17 @@ class SchemaTest {
     fun `the schema refuses a row without a CA or with a malformed fingerprint`() {
         val ok = "'lab', 'lab', '10.0.0.1', '', '-----BEGIN CERTIFICATE-----x', '${"ab".repeat(32)}', '', NULL, 'ED25519', 0"
         db.exec("INSERT INTO cluster VALUES ($ok)")
-        db.assertRejected("INSERT INTO cluster VALUES ('b', 'b', '10.0.0.1', '', 'not a pem', '${"ab".repeat(32)}', '', NULL, 'ED25519', 0)")
-        db.assertRejected("INSERT INTO cluster VALUES ('c', 'c', '10.0.0.1', '', '-----BEGIN CERTIFICATE-----', 'AB', '', NULL, 'ED25519', 0)")
-        db.assertRejected("INSERT INTO cluster VALUES ('d', 'd', '', '', '-----BEGIN CERTIFICATE-----', '${"ab".repeat(32)}', '', NULL, 'ED25519', 0)")
-        db.assertRejected("INSERT INTO cluster VALUES ('e', 'e', 'x', '', '-----BEGIN CERTIFICATE-----', '${"ab".repeat(32)}', '', NULL, 'DSA', 0)")
+        db.assertRejected(
+            "INSERT INTO cluster VALUES ('b', 'b', '10.0.0.1', '', 'not a pem', '${"ab".repeat(32)}', '', NULL, 'ED25519', 0)",
+        )
+        db.assertRejected(
+            "INSERT INTO cluster VALUES ('c', 'c', '10.0.0.1', '', '-----BEGIN CERTIFICATE-----', 'AB', '', NULL, 'ED25519', 0)",
+        )
+        db.assertRejected(
+            "INSERT INTO cluster VALUES ('d', 'd', '', '', '-----BEGIN CERTIFICATE-----', '${"ab".repeat(32)}', '', NULL, 'ED25519', 0)",
+        )
+        db.assertRejected(
+            "INSERT INTO cluster VALUES ('e', 'e', 'x', '', '-----BEGIN CERTIFICATE-----', '${"ab".repeat(32)}', '', NULL, 'DSA', 0)",
+        )
     }
 }

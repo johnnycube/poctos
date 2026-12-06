@@ -23,7 +23,9 @@ class LiveTalosTest {
     fun everyCallAgainstEveryMember() = runBlocking<Unit> {
         val path = System.getenv("POCTOS_IT_TALOSCONFIG").orEmpty()
         assumeTrue("POCTOS_IT_TALOSCONFIG is not set", path.isNotEmpty())
-        val preview = (TalosconfigImport(Clock.System, Dispatchers.IO).read(TalosconfigText(SecretValue(File(path).readText()))) as Outcome.Success).value
+        val preview = (
+            TalosconfigImport(Clock.System, Dispatchers.IO).read(TalosconfigText(SecretValue(File(path).readText()))) as Outcome.Success
+            ).value
         val context = preview.contexts.first { it.name == preview.currentContext }
         assertTrue(context.importable, "issues: ${context.issues}")
         println("context ${context.name}: roles ${context.roles.names}, advice ${context.roles.advice}")
@@ -43,7 +45,8 @@ class LiveTalosTest {
                 println("${member.hostname} ${member.machineType} ${member.node}")
                 println("  version ${session.version(member.node)}")
                 println("  status ${session.machineStatus(member.node)}")
-                println("  services ${session.services(member.node).let { o -> (o as? Outcome.Success)?.value?.map { "${it.id}=${it.state}/${it.health}" } ?: o }}")
+                val services = session.services(member.node)
+                println("  services ${(services as? Outcome.Success)?.value?.map { "${it.id}=${it.state}/${it.health}" } ?: services}")
                 println("  memory ${session.memory(member.node)}")
                 println("  load ${session.loadAverage(member.node)}")
                 if (member.machineType.isControlPlane) {

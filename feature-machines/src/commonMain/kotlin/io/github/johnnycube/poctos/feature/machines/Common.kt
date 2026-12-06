@@ -73,7 +73,13 @@ fun AutoRefreshToggle(enabled: Boolean, onToggle: (Boolean) -> Unit, modifier: M
  * that can help. Never hidden and never folded into another part's failure.
  */
 @Composable
-fun FailureBlock(failure: TalosFailure, onRetry: () -> Unit, onResolve: () -> Unit, modifier: Modifier = Modifier, retrying: Boolean = false) {
+fun FailureBlock(
+    failure: TalosFailure,
+    onRetry: () -> Unit,
+    onResolve: () -> Unit,
+    modifier: Modifier = Modifier,
+    retrying: Boolean = false,
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FailureLine(failure)
         FailureAction(failure, onRetry = onRetry, onResolve = onResolve, retrying = retrying)
