@@ -56,6 +56,8 @@ What it does not do yet:
 
 The plan is in `docs/spec.md` and the maintainer's task list.
 
+The user guide is on the website, <https://poctos.johanneskueber.com>.
+
 ## Requirements
 
 Android 11 (API 30) or newer, with a screen lock set: the vault refuses to work without one. On Android 17 the app
