@@ -1,0 +1,19 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+*.keystore
+*.jks
+xcuserdata/
+# Release signing material lives outside the repository (docs/RELEASING.md); these patterns are a second line.
+*.password
+*.p12
+*.pfx
+# Website build output (site/README.md)
+site/public/
+site/resources/_gen/
+site/.hugo_build.lock

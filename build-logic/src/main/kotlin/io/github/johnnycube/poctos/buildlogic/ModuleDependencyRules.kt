@@ -1,0 +1,181 @@
+package io.github.johnnycube.poctos.buildlogic
+
+import java.io.Serializable
+
+/**
+ * The layer a module belongs to. The dependency rule of the app (CONTRIBUTING.md, "Architecture rules") is stated per
+ * layer, so every module must map to exactly one kind before its dependencies can be judged.
+ */
+enum class ModuleKind {
+    DOMAIN,
+    DOMAIN_TESTING,
+    NAVIGATION,
+    UI_KIT,
+
+    /** Screenshot and Compose test helpers shared by the UI modules. Test configurations only, like [DOMAIN_TESTING]. */
+    UI_TESTING,
+    DATA,
+    DATA_TALOS,
+    FEATURE,
+    APP,
+    ;
+
+    companion object {
+        private val exact = mapOf(
+            "domain" to DOMAIN,
+            "domain-testing" to DOMAIN_TESTING,
+            "navigation" to NAVIGATION,
+            "ui-kit" to UI_KIT,
+            "ui-testing" to UI_TESTING,
+            "data-talos" to DATA_TALOS,
+        )
+
+        private val prefixes = listOf(
+            "data-" to DATA,
+            "feature-" to FEATURE,
+            "app-" to APP,
+        )
+
+        /**
+         * Classifies by name so a new module is covered the moment it is included: `data-vault` is an adapter,
+         * `feature-machines` a feature, `app-ios` a shell. A name that fits nothing returns null and fails the check,
+         * because guessing a layer would let a new module escape the rule.
+         */
+        fun of(moduleName: String): ModuleKind? =
+            exact[moduleName] ?: prefixes.firstOrNull { (prefix, _) -> moduleName.startsWith(prefix) }?.second
+    }
+}
+
+/** One dependency as written in a build file, before any resolution or substitution. */
+data class DeclaredDependency(
+    val configuration: String,
+    val target: String,
+    val isProject: Boolean,
+) : Serializable {
+    companion object {
+        private const val serialVersionUID = 1L
+
+        fun project(configuration: String, path: String) = DeclaredDependency(configuration, path, isProject = true)
+
+        fun external(configuration: String, group: String?, name: String) =
+            DeclaredDependency(configuration, "${group.orEmpty()}:$name", isProject = false)
+    }
+}
+
+/**
+ * The module dependency rule as data. Kept free of Gradle types so it is unit tested without a build, and so the
+ * rule reads as one table when a module is added.
+ */
+object ModuleDependencyRules {
+    /** Module kinds each kind may use in production code. [ModuleKind.APP] is the composition root. */
+    private val allowedProjectKinds: Map<ModuleKind, Set<ModuleKind>> = mapOf(
+        ModuleKind.DOMAIN to emptySet(),
+        ModuleKind.DOMAIN_TESTING to setOf(ModuleKind.DOMAIN),
+        ModuleKind.NAVIGATION to setOf(ModuleKind.DOMAIN),
+        ModuleKind.UI_KIT to setOf(ModuleKind.DOMAIN, ModuleKind.NAVIGATION),
+        ModuleKind.UI_TESTING to setOf(ModuleKind.DOMAIN, ModuleKind.NAVIGATION, ModuleKind.UI_KIT),
+        ModuleKind.DATA to setOf(ModuleKind.DOMAIN),
+        ModuleKind.DATA_TALOS to setOf(ModuleKind.DOMAIN),
+        ModuleKind.FEATURE to setOf(ModuleKind.DOMAIN, ModuleKind.UI_KIT, ModuleKind.NAVIGATION),
+        // Everything except another shell and the test helpers: test doubles must never ship in the app.
+        ModuleKind.APP to ModuleKind.entries.toSet() - ModuleKind.APP - ModuleKind.DOMAIN_TESTING - ModuleKind.UI_TESTING,
+    )
+
+    /** Modules every test source set may use on top of its production dependencies. */
+    private val testOnlyKinds = setOf(ModuleKind.DOMAIN_TESTING, ModuleKind.UI_TESTING)
+
+    /**
+     * External libraries `domain` may use in production code. The domain stays pure Kotlin: coroutines and the
+     * Metro annotations, nothing with JSON, IO or a platform.
+     */
+    private val domainExternalAllowList = listOf(
+        "org.jetbrains.kotlin:kotlin-stdlib",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core",
+        "dev.zacsweers.metro:runtime",
+    )
+
+    /** Only the Talos gateway adapter knows the client library (CONTRIBUTING.md, "Architecture rules"). */
+    private const val TALOS_KMP_PREFIX = "talos-kmp"
+
+    private val bucketSuffixes = listOf("Api", "Implementation", "CompileOnly", "CompileOnlyApi", "RuntimeOnly")
+    private val bucketNames = setOf("api", "implementation", "compileOnly", "compileOnlyApi", "runtimeOnly")
+
+    /**
+     * True for configurations a build file declares dependencies in (`commonMainApi`, `implementation`,
+     * `debugRuntimeOnly`). Resolvable and tool configurations such as compiler plugin classpaths are skipped:
+     * the Kotlin and Android plugins fill them with their own artifacts, which says nothing about layering.
+     */
+    fun isDeclarationBucket(configuration: String): Boolean =
+        configuration in bucketNames || bucketSuffixes.any { configuration.endsWith(it) && configuration.length > it.length }
+
+    /** Test source sets may use the shared fakes in `domain-testing`; production source sets may not. */
+    fun isTestConfiguration(configuration: String): Boolean = configuration.contains("test", ignoreCase = true)
+
+    /**
+     * `debugImplementation` and friends of the app. The debug app serves its demo clusters from the fakes of
+     * `domain-testing`; the release variant never sees them, because its classpath is
+     * built from `releaseImplementation` and the shared buckets only. Only the composition root gets this exception: a
+     * library's debug build is the code it publishes.
+     */
+    fun isDebugConfiguration(configuration: String): Boolean = configuration.startsWith("debug")
+
+    /**
+     * Returns one human-readable line per broken rule; an empty list means the module is fine. Lines name the
+     * module, the configuration and the target, so a failing build tells the author exactly which line to change.
+     */
+    fun violations(modulePath: String, dependencies: List<DeclaredDependency>): List<String> {
+        val moduleName = modulePath.substringAfterLast(':')
+        val kind = ModuleKind.of(moduleName)
+            ?: return listOf(
+                "$modulePath: no layer for module name '$moduleName'. Use domain, domain-testing, navigation, " +
+                    "ui-kit, ui-testing, data-*, feature-* or app-*, or add the module to ModuleKind in build-logic.",
+            )
+        return dependencies
+            .filter { isDeclarationBucket(it.configuration) }
+            .mapNotNull { dependency ->
+                if (dependency.isProject) {
+                    projectViolation(modulePath, kind, dependency)
+                } else {
+                    externalViolation(modulePath, kind, dependency)
+                }
+            }
+            .distinct()
+    }
+
+    private fun projectViolation(modulePath: String, kind: ModuleKind, dependency: DeclaredDependency): String? {
+        val targetName = dependency.target.substringAfterLast(':')
+        val targetKind = ModuleKind.of(targetName)
+            ?: return "$modulePath: ${dependency.configuration} uses ${dependency.target}, which has no layer."
+        val allowed = allowedProjectKinds.getValue(kind).toMutableSet()
+        if (isTestConfiguration(dependency.configuration)) {
+            allowed += testOnlyKinds - kind
+        }
+        if (kind == ModuleKind.APP && isDebugConfiguration(dependency.configuration)) {
+            allowed += ModuleKind.DOMAIN_TESTING
+        }
+        return if (targetKind in allowed) {
+            null
+        } else {
+            "$modulePath (${kind.label}) must not depend on ${dependency.target} (${targetKind.label}) " +
+                "in ${dependency.configuration}. Allowed: ${allowed.sorted().joinToString { it.label }.ifEmpty { "no module" }}."
+        }
+    }
+
+    private fun externalViolation(modulePath: String, kind: ModuleKind, dependency: DeclaredDependency): String? {
+        val (group, name) = dependency.target.split(':', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        if (name.startsWith(TALOS_KMP_PREFIX) && kind != ModuleKind.DATA_TALOS) {
+            return "$modulePath must not depend on ${dependency.target} in ${dependency.configuration}. " +
+                "Only data-talos may use talos-kmp."
+        }
+        if (kind == ModuleKind.DOMAIN && !isTestConfiguration(dependency.configuration)) {
+            val coordinate = "$group:$name"
+            if (domainExternalAllowList.none { coordinate.startsWith(it) }) {
+                return "$modulePath must stay pure Kotlin but uses ${dependency.target} in ${dependency.configuration}. " +
+                    "Allowed: ${domainExternalAllowList.joinToString()}."
+            }
+        }
+        return null
+    }
+
+    private val ModuleKind.label: String get() = name.lowercase().replace('_', '-')
+}
