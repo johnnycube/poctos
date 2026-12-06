@@ -1,0 +1,344 @@
+package io.github.johnnycube.poctos.feature.machines
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.EtcdDetail
+import io.github.johnnycube.poctos.domain.model.LoadAverage
+import io.github.johnnycube.poctos.domain.model.MachineStatus
+import io.github.johnnycube.poctos.domain.model.MemoryUsage
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.ServiceStatus
+import io.github.johnnycube.poctos.domain.model.TalosVersion
+import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.domain.status.TalosHealth
+import io.github.johnnycube.poctos.feature.machines.resources.Res
+import io.github.johnnycube.poctos.feature.machines.resources.machine_control_plane
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_db
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_follower
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_leader
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_learner
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_member_learner
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_member_self
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_members
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_raft
+import io.github.johnnycube.poctos.feature.machines.resources.machine_load
+import io.github.johnnycube.poctos.feature.machines.resources.machine_load_hint
+import io.github.johnnycube.poctos.feature.machines.resources.machine_loading
+import io.github.johnnycube.poctos.feature.machines.resources.machine_memory
+import io.github.johnnycube.poctos.feature.machines.resources.machine_refreshing
+import io.github.johnnycube.poctos.feature.machines.resources.machine_resources
+import io.github.johnnycube.poctos.feature.machines.resources.machine_services
+import io.github.johnnycube.poctos.feature.machines.resources.machine_services_none
+import io.github.johnnycube.poctos.feature.machines.resources.machine_stage_ready
+import io.github.johnnycube.poctos.feature.machines.resources.machine_status
+import io.github.johnnycube.poctos.feature.machines.resources.machine_unmet
+import io.github.johnnycube.poctos.feature.machines.resources.machine_version
+import io.github.johnnycube.poctos.feature.machines.resources.machine_version_line
+import io.github.johnnycube.poctos.feature.machines.resources.machine_worker
+import io.github.johnnycube.poctos.feature.machines.resources.refresh
+import io.github.johnnycube.poctos.ui.activity.ActivityBar
+import io.github.johnnycube.poctos.ui.activity.Skeleton
+import io.github.johnnycube.poctos.ui.activity.SkeletonLine
+import io.github.johnnycube.poctos.ui.activity.StaleContent
+import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.status.StatusBadge
+import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
+import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import org.jetbrains.compose.resources.stringResource
+
+object MachineTags {
+    const val REFRESH = "machine-refresh"
+    const val SERVICES = "machine-services"
+    const val ETCD = "machine-etcd"
+
+    fun service(id: String): String = "service-$id"
+}
+
+/**
+ * One machine, stateless. Every part answers for itself: a part whose call failed shows that failure in its place and
+ * the rest stays. Services are sorted worst first, so an unhealthy one is the first thing seen. etcd appears only on a
+ * control plane node.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifier: Modifier = Modifier) {
+    var autoRefresh by rememberSaveable { mutableStateOf(false) }
+    AutoRefresh(autoRefresh && state.failure == null) { onIntent(MachineIntent.Refresh) }
+    val route = state.route
+    Column(modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            UntrustedText(
+                route.hostname,
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            AutoRefreshToggle(autoRefresh, { autoRefresh = it })
+            IconAction(PoctosIcons.Refresh, stringResource(Res.string.refresh), { onIntent(MachineIntent.Refresh) }, Modifier.testTag(MachineTags.REFRESH))
+        }
+        // On its own line, so the node address is never cut off by the actions beside the hostname.
+        UntrustedText(
+            "${stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)} · ${route.node}",
+            style = PoctosTheme.type.monoSmall,
+            color = PoctosTheme.colors.textMuted,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
+        )
+        ActivityBar(
+            active = state.loading || state.refreshing,
+            description = stringResource(if (state.loading) Res.string.machine_loading else Res.string.machine_refreshing),
+        )
+        PullToRefreshBox(isRefreshing = false, onRefresh = { onIntent(MachineIntent.Refresh) }, modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val failure = state.failure
+            val detail = state.detail
+            when {
+                failure != null && detail == null -> Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    FailureBlock(failure, onRetry = { onIntent(MachineIntent.Refresh) }, onResolve = { onIntent(MachineIntent.Resolve) })
+                }
+                detail == null -> MachineSkeleton()
+                else -> StaleContent(state.refreshing, stringResource(Res.string.machine_refreshing)) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                        Column(
+                            Modifier.widthIn(max = 760.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                        ) {
+                            failure?.let {
+                                FailureBlock(
+                                    it,
+                                    onRetry = { onIntent(MachineIntent.Refresh) },
+                                    onResolve = { onIntent(MachineIntent.Resolve) },
+                                    modifier = Modifier.padding(20.dp),
+                                )
+                            }
+                            Section(stringResource(Res.string.machine_status)) { StatusPart(detail.status) }
+                            Section(stringResource(Res.string.machine_version)) { VersionPart(detail.version) }
+                            Section(stringResource(Res.string.machine_resources)) {
+                                MemoryPart(detail.memory)
+                                LoadPart(detail.load)
+                            }
+                            Section(stringResource(Res.string.machine_services), Modifier.testTag(MachineTags.SERVICES)) {
+                                ServicesPart(detail.services)
+                            }
+                            detail.etcd?.let { etcd ->
+                                Section(stringResource(Res.string.machine_etcd), Modifier.testTag(MachineTags.ETCD)) { EtcdPart(etcd) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth()) {
+        HorizontalDivider(color = PoctosTheme.colors.line)
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = PoctosTheme.colors.textMuted,
+                modifier = Modifier.semantics { heading() },
+            )
+            content()
+        }
+    }
+}
+
+/** The part's content on success, its failure in its place otherwise. */
+@Composable
+private fun <T> Part(outcome: Outcome<T>, content: @Composable (T) -> Unit) {
+    when (outcome) {
+        is Outcome.Success -> content(outcome.value)
+        is Outcome.Failure -> FailureLine(outcome.failure)
+    }
+}
+
+@Composable
+private fun StatusPart(status: Outcome<MachineStatus>) = Part(status) { value ->
+    val verdict = TalosHealth.of(value)
+    val ready = verdict.state == HealthState.HEALTHY
+    // With unmet conditions listed below, the badge says only the state word, so the first condition is not shown twice.
+    val reason = when {
+        ready -> stringResource(Res.string.machine_stage_ready)
+        value.unmetConditions.isNotEmpty() -> null
+        else -> verdict.reason
+    }
+    StatusBadge(verdict.state, reason = reason)
+    if (value.unmetConditions.isNotEmpty()) {
+        Text(stringResource(Res.string.machine_unmet), style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
+        value.unmetConditions.forEach { condition ->
+            UntrustedText("${condition.name}: ${condition.reason}", style = MaterialTheme.typography.bodyMedium, maxLines = 3, allowLineBreaks = true)
+        }
+    }
+}
+
+@Composable
+private fun VersionPart(version: Outcome<TalosVersion>) = Part(version) { value ->
+    UntrustedText(value.tag, style = PoctosTheme.type.mono)
+    UntrustedText(
+        stringResource(Res.string.machine_version_line, value.arch, value.platform, value.sha.take(SHORT_SHA)),
+        style = PoctosTheme.type.monoSmall,
+        color = PoctosTheme.colors.textMuted,
+    )
+}
+
+@Composable
+private fun MemoryPart(memory: Outcome<MemoryUsage>) = Part(memory) { value ->
+    Text(
+        stringResource(Res.string.machine_memory, Format.bytes(value.usedBytes), Format.bytes(value.totalBytes), Format.percent(value.usedFraction)),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    UsageBar(value.usedFraction.toFloat())
+}
+
+/** A plain bar in the accent colour: the share is also written out, so the bar is never the only carrier. */
+@Composable
+private fun UsageBar(fraction: Float) {
+    val colors = PoctosTheme.colors
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(colors.line)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(colors.accent))
+    }
+}
+
+@Composable
+private fun LoadPart(load: Outcome<LoadAverage>) = Part(load) { value ->
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            stringResource(Res.string.machine_load, Format.load(value.load1), Format.load(value.load5), Format.load(value.load15)),
+            style = PoctosTheme.type.mono,
+        )
+        Text(stringResource(Res.string.machine_load_hint), style = MaterialTheme.typography.bodySmall, color = PoctosTheme.colors.textMuted)
+    }
+}
+
+@Composable
+private fun ServicesPart(services: Outcome<List<ServiceStatus>>) = Part(services) { value ->
+    if (value.isEmpty()) {
+        Text(stringResource(Res.string.machine_services_none), style = MaterialTheme.typography.bodyMedium, color = PoctosTheme.colors.textMuted)
+    }
+    TalosHealth.sorted(value).forEach { service -> ServiceLine(service) }
+}
+
+@Composable
+private fun ServiceLine(service: ServiceStatus) {
+    val verdict = TalosHealth.of(service)
+    Column(Modifier.fillMaxWidth().testTag(MachineTags.service(service.id)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatusGlyph(verdict.state)
+            UntrustedText(service.id, style = PoctosTheme.type.mono, modifier = Modifier.weight(1f, fill = false))
+            UntrustedText(service.state, style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
+        }
+        if (service.healthMessage.isNotBlank() && verdict.state != HealthState.HEALTHY) {
+            ExpandableUntrustedText(
+                service.healthMessage,
+                collapsedLines = 2,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 26.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EtcdPart(etcd: EtcdDetail) {
+    val self = (etcd.status as? Outcome.Success)?.value?.memberId
+    Part(etcd.status) { status ->
+        val verdict = TalosHealth.of(status)
+        // Alarms are listed below; the badge then says only the state word.
+        StatusBadge(verdict.state, reason = verdict.reason.takeIf { status.errors.isEmpty() })
+        Text(
+            when {
+                status.isLearner -> stringResource(Res.string.machine_etcd_learner)
+                status.isLeader -> stringResource(Res.string.machine_etcd_leader)
+                else -> stringResource(Res.string.machine_etcd_follower, Format.memberId(status.leaderId))
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            stringResource(Res.string.machine_etcd_db, Format.bytes(status.dbSizeBytes), Format.bytes(status.dbSizeInUseBytes)),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            stringResource(Res.string.machine_etcd_raft, status.raftIndex.toString(), status.raftTerm.toString()),
+            style = PoctosTheme.type.monoSmall,
+            color = PoctosTheme.colors.textMuted,
+        )
+        status.errors.forEach { error ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp))
+                UntrustedText(error, style = MaterialTheme.typography.bodyMedium, maxLines = 3, allowLineBreaks = true)
+            }
+        }
+    }
+    Text(
+        stringResource(Res.string.machine_etcd_members),
+        style = MaterialTheme.typography.labelMedium,
+        color = PoctosTheme.colors.textMuted,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+    Part(etcd.members) { members ->
+        members.sortedBy { it.hostname }.forEach { member ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                UntrustedText(member.hostname, style = PoctosTheme.type.mono, modifier = Modifier.weight(1f, fill = false))
+                Text(Format.memberId(member.id), style = PoctosTheme.type.monoSmall, color = PoctosTheme.colors.textMuted)
+                if (member.isLearner) {
+                    Text(stringResource(Res.string.machine_etcd_member_learner), style = MaterialTheme.typography.labelSmall)
+                }
+                if (member.id == self) {
+                    Text(stringResource(Res.string.machine_etcd_member_self), style = MaterialTheme.typography.labelSmall, color = PoctosTheme.colors.accent)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MachineSkeleton() {
+    Skeleton(stringResource(Res.string.machine_loading)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            repeat(4) {
+                SkeletonLine(MaterialTheme.typography.titleSmall, Modifier.fillMaxWidth(0.3f))
+                SkeletonLine(PoctosTheme.type.mono, Modifier.fillMaxWidth(0.7f))
+            }
+        }
+    }
+}
+
+private const val SHORT_SHA = 7

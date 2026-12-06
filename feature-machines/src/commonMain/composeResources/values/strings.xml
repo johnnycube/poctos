@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Member list. -->
+    <string name="members_title">Machines</string>
+    <string name="members_loading">Loading the machines of this cluster</string>
+    <string name="members_refreshing">Refreshing the machines</string>
+    <string name="members_empty">Discovery lists no machines. Is cluster discovery turned off in the machine config?</string>
+    <string name="members_status_loading">Asking</string>
+    <string name="machine_control_plane">control plane</string>
+    <string name="machine_worker">worker</string>
+    <string name="machine_unknown_type">unknown role</string>
+
+    <!-- Refresh. -->
+    <string name="refresh">Refresh</string>
+    <string name="auto_refresh">Every 30 s</string>
+    <string name="auto_refresh_description">Refresh every 30 seconds while this screen is open</string>
+
+    <!-- Machine. -->
+    <string name="machine_loading">Loading this machine</string>
+    <string name="machine_refreshing">Refreshing this machine</string>
+    <string name="machine_status">Status</string>
+    <string name="machine_stage_ready">Running and ready</string>
+    <string name="machine_unmet">Waiting for</string>
+    <string name="machine_version">Version</string>
+    <string name="machine_version_line">%1$s · %2$s · %3$s</string>
+    <string name="machine_resources">Memory and load</string>
+    <string name="machine_memory">%1$s of %2$s used (%3$s)</string>
+    <string name="machine_load">Load %1$s · %2$s · %3$s</string>
+    <string name="machine_load_hint">1, 5 and 15 minute averages</string>
+    <string name="machine_services">Services</string>
+    <string name="machine_services_none">This node runs no services it reports.</string>
+    <string name="machine_etcd">etcd</string>
+    <string name="machine_etcd_leader">This member leads</string>
+    <string name="machine_etcd_follower">This member follows %1$s</string>
+    <string name="machine_etcd_learner">This member is a learner</string>
+    <string name="machine_etcd_db">Database %1$s, %2$s in use</string>
+    <string name="machine_etcd_raft">Raft index %1$s, term %2$s</string>
+    <string name="machine_etcd_members">Members</string>
+    <string name="machine_etcd_member_learner">learner</string>
+    <string name="machine_etcd_member_self">this node</string>
+</resources>

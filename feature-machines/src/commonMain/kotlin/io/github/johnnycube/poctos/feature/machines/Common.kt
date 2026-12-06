@@ -1,0 +1,97 @@
+package io.github.johnnycube.poctos.feature.machines
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.feature.machines.resources.Res
+import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh
+import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_description
+import io.github.johnnycube.poctos.ui.failure.FailureAction
+import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/** How often a screen refreshes by itself while auto refresh is on and the screen is composed. */
+val AutoRefreshPeriod: Duration = 30.seconds
+
+/**
+ * Refreshes every [AutoRefreshPeriod] while [enabled] and while the screen is in the composition: a locked app shows
+ * the lock screen instead, so nothing polls a cluster behind it.
+ */
+@Composable
+fun AutoRefresh(enabled: Boolean, onRefresh: () -> Unit) {
+    val refresh = rememberUpdatedState(onRefresh)
+    LaunchedEffect(enabled) {
+        while (enabled) {
+            delay(AutoRefreshPeriod)
+            refresh.value()
+        }
+    }
+}
+
+@Composable
+fun AutoRefreshToggle(enabled: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colors = PoctosTheme.colors
+    val description = stringResource(Res.string.auto_refresh_description)
+    FilterChip(
+        selected = enabled,
+        onClick = { onToggle(!enabled) },
+        label = { Text(stringResource(Res.string.auto_refresh)) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = colors.accent.copy(alpha = 0.16f),
+            selectedLabelColor = colors.text,
+            labelColor = colors.textMuted,
+        ),
+        modifier = modifier.heightIn(min = Dimensions.MinTouchTarget).semantics { contentDescription = description },
+    )
+}
+
+/**
+ * A failure in place of what it stopped: the sentence, with the server's words as untrusted text, and the one action
+ * that can help. Never hidden and never folded into another part's failure.
+ */
+@Composable
+fun FailureBlock(failure: TalosFailure, onRetry: () -> Unit, onResolve: () -> Unit, modifier: Modifier = Modifier, retrying: Boolean = false) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FailureLine(failure)
+        FailureAction(failure, onRetry = onRetry, onResolve = onResolve, retrying = retrying)
+    }
+}
+
+/** The failure sentence with the failed glyph; for a row or a section that cannot answer. */
+@Composable
+fun FailureLine(failure: TalosFailure, modifier: Modifier = Modifier, maxLines: Int = 4) {
+    val state = if (failure.isConnectivity) HealthState.UNKNOWN else HealthState.FAILED
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        StatusGlyph(state, Modifier.padding(top = 2.dp))
+        UntrustedText(
+            failureText(failure),
+            style = MaterialTheme.typography.bodyMedium,
+            color = PoctosTheme.colors.text,
+            maxLines = maxLines,
+            allowLineBreaks = true,
+        )
+    }
+}

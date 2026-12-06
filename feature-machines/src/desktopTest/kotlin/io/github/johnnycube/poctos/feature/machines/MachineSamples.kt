@@ -1,0 +1,77 @@
+package io.github.johnnycube.poctos.feature.machines
+
+import io.github.johnnycube.poctos.domain.model.EtcdDetail
+import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
+import io.github.johnnycube.poctos.domain.model.MachineDetail
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.TalosHealth
+import io.github.johnnycube.poctos.domain.testing.DemoTalos
+import io.github.johnnycube.poctos.domain.testing.FakeMachine
+import io.github.johnnycube.poctos.domain.testing.TalosCall
+import io.github.johnnycube.poctos.navigation.Route
+
+/** Screen states built from the demo clusters, so screenshots show what the debug build shows. */
+internal object MachineSamples {
+    private val homelab = DemoTalos.homelabMachines()
+
+    private fun row(machine: FakeMachine, status: NodeStatus? = null) =
+        MemberRow(machine.member, status ?: NodeStatus.Known(TalosHealth.of(machine.status)))
+
+    val members = MembersState(
+        loading = false,
+        rows = listOf(
+            row(homelab[0]),
+            row(homelab[1]),
+            row(homelab[2], NodeStatus.Failed(TalosFailure.Unreachable("dial tcp 10.20.0.13:50000: connect: no route to host"))),
+            row(homelab[3], NodeStatus.Loading),
+            row(homelab[4]),
+        ),
+    )
+    val membersSelected = members.copy(selectedNode = homelab[4].member.node)
+    val membersLoading = MembersState()
+    val membersFailed = MembersState(loading = false, failure = TalosFailure.Unreachable("connection refused"))
+    val membersLocalNetwork = MembersState(
+        loading = false,
+        failure = TalosFailure.LocalNetworkDenied("10.20.0.11", LocalNetworkPermission.NOT_ASKED),
+    )
+    val membersEmpty = MembersState(loading = false)
+
+    private fun detail(machine: FakeMachine, controlPlane: Boolean): MachineDetail {
+        fun <T> call(call: TalosCall, value: T): Outcome<T> = machine.failures[call]?.let { Outcome.Failure(it) } ?: Outcome.Success(value)
+        return MachineDetail(
+            version = call(TalosCall.VERSION, machine.version),
+            status = call(TalosCall.MACHINE_STATUS, machine.status),
+            services = call(TalosCall.SERVICES, machine.services),
+            memory = call(TalosCall.MEMORY, machine.memory),
+            load = call(TalosCall.LOAD, machine.load),
+            etcd = if (controlPlane) {
+                EtcdDetail(call(TalosCall.ETCD_MEMBERS, machine.etcdMembers), call(TalosCall.ETCD_STATUS, machine.etcdStatus!!))
+            } else {
+                null
+            },
+        )
+    }
+
+    private fun route(machine: FakeMachine) =
+        Route.Machine(DemoTalos.homelab.id, machine.member.node, machine.member.hostname, machine.member.machineType.isControlPlane)
+
+    val controlPlane = MachineState(route(homelab[1]), loading = false, detail = detail(homelab[1], controlPlane = true))
+
+    /** A worker whose kubelet is unhealthy and whose memory call was refused: the rest still shows. */
+    val troubledWorker = homelab[4].copy(failures = mapOf(TalosCall.MEMORY to TalosFailure.PermissionDenied("not authorized")))
+        .let { MachineState(route(it), loading = false, detail = detail(it, controlPlane = false)) }
+
+    /** The edge control plane with an etcd alarm, and a refused etcd member list. */
+    val etcdTrouble = DemoTalos.edgeMachines()[0].let { machine ->
+        val failing = machine.copy(failures = mapOf(TalosCall.ETCD_MEMBERS to TalosFailure.PermissionDenied("not authorized")))
+        MachineState(
+            Route.Machine(DemoTalos.edge.id, machine.member.node, machine.member.hostname, controlPlane = true),
+            loading = false,
+            detail = detail(failing, controlPlane = true),
+        )
+    }
+
+    val loading = MachineState(route(homelab[0]))
+    val failed = MachineState(route(homelab[0]), loading = false, failure = TalosFailure.VaultLocked)
+}
