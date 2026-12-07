@@ -176,7 +176,7 @@ install:
     - title: Check the signature
       text: >-
         Every release is signed with the same key, poctos's own. Run
-        `apksigner verify --print-certs poctos-{version}.apk`; the line `Signer #1 certificate SHA-256 digest` must
+        `apksigner verify --print-certs poctos-{version}.apk`; the line with `certificate SHA-256 digest:` must
         show this fingerprint.
       fingerprint: true
       after: An APK signed with another key is not from this project. Do not install it.
