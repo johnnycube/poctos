@@ -74,8 +74,8 @@ params:
 
   description: A read-only browser for Talos Linux clusters on Android.
 
-  # TODO(owner): set the URL of the imprint page. The footer links to it; until then it points to this placeholder.
-  imprintURL: "/imprint-todo/"
+  # The imprint page, one for the websites of pock8s and poctos. The footer links to it.
+  imprintURL: "https://johanneskueber.com/imprint/"
 
   version: "0.1.0"
   repoURL: https://github.com/johnnycube/poctos

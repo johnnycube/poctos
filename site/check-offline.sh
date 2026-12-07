@@ -30,6 +30,7 @@ ALLOW=(
   "openfontlicense.org"                         # SIL OFL text in fonts/*-OFL.txt
   "github.com/googlefonts/atkinson-hyperlegible-next"  # copyright line of the font licences
   "github.com/nextapps-de/flexsearch"           # licence header inside the vendored FlexSearch file
+  "johanneskueber.com/imprint/"                 # the imprint page, linked from the footer
 )
 
 # Hugo skips a mount whose source is missing without a word, so check the sources from outside site/ first.

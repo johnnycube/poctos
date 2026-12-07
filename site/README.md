@@ -41,8 +41,6 @@ user namespaces are not available, it falls back to the environment variables al
 A user-facing change to the app updates `content/` in the same commit. When a release is cut, update
 `params.version` in `hugo.yaml`; its notes appear on their own once `docs/releases/v<version>.md` exists.
 
-Until the owner's imprint page exists, `params.imprintURL` in `hugo.yaml` is a placeholder (TODO).
-
 ## Shared with the sibling site
 
 The pock8s and the poctos site use one layout. These files are the same in both repositories, byte for byte; change

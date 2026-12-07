@@ -100,8 +100,8 @@ What follows once there is a Play listing:
 
 Android developer verification: the owner registers both package names, pock8s's and poctos's, before 1 March 2027.
 
-Imprint: one imprint page on johanneskueber.com serves the websites of pock8s and poctos. It does not exist yet. The
-footer keeps its placeholder, and the link changes when the page is live.
+Imprint: one imprint page on johanneskueber.com serves the websites of pock8s and poctos. The footer of both sites
+links to it.
 
 ## The gate for 1.0
 
