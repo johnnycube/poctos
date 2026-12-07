@@ -114,6 +114,10 @@ val UntrustedTextCut: SemanticsPropertyKey<Boolean> = SemanticsPropertyKey("Untr
 
 private const val MATCH_ALPHA = 0.32f
 
+/** Where a host or an address may wrap: drawn only, never spoken, and no untrusted text is selectable. */
+private const val HOST_SEPARATORS = ".:"
+private const val ZERO_WIDTH_SPACE = '\u200B'
+
 internal fun render(
     value: UntrustedString,
     escapeStyle: SpanStyle,
@@ -124,20 +128,30 @@ internal fun render(
     matchStyle: SpanStyle = SpanStyle(),
 ): AnnotatedString = buildAnnotatedString {
     append(FSI)
+    // A host or an address on its own may wrap after a dot or a colon instead of inside a label. Only a value without
+    // whitespace: in a list or a sentence the spaces stay the only breaks, so an address is not split where a space would do.
+    val host = value.visibleText.none { it.isWhitespace() } && value.visibleText.any { it in HOST_SEPARATORS }
     // Position in the raw string, which the highlight ranges index; escapes draw longer than the character they stand for.
     var raw = 0
     value.segments.forEach { segment ->
         when (segment) {
             is UntrustedString.Segment.Plain -> {
                 val start = length
-                append(segment.text)
+                // Where each character of the segment is drawn, counted from start; the break marks shift what follows.
+                val at = IntArray(segment.text.length + 1)
+                segment.text.forEachIndexed { index, char ->
+                    at[index] = length - start
+                    append(char)
+                    if (host && char in HOST_SEPARATORS && index < segment.text.lastIndex) append(ZERO_WIDTH_SPACE)
+                }
+                at[segment.text.length] = length - start
                 highlights.forEach { range ->
                     val from = maxOf(range.first, raw)
                     val to = minOf(range.last + 1, raw + segment.text.length)
-                    if (from < to) addStyle(highlightStyle, start + from - raw, start + to - raw)
+                    if (from < to) addStyle(highlightStyle, start + at[from - raw], start + at[to - raw - 1] + 1)
                 }
                 match?.findAll(segment.text)?.forEach { found ->
-                    if (!found.range.isEmpty()) addStyle(matchStyle, start + found.range.first, start + found.range.last + 1)
+                    if (!found.range.isEmpty()) addStyle(matchStyle, start + at[found.range.first], start + at[found.range.last] + 1)
                 }
                 raw += segment.text.length
             }

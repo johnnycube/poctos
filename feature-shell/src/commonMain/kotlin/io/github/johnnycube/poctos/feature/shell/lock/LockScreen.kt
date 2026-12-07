@@ -45,6 +45,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.lock_unlock
 import io.github.johnnycube.poctos.feature.shell.resources.lock_unlocking
 import io.github.johnnycube.poctos.ui.chips.PrimaryButton
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -118,7 +119,12 @@ fun LockScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.Start,
         ) {
-            Surface(shape = PoctosShapes.container, color = colors.raised, border = BorderStroke(1.dp, colors.line), modifier = Modifier.size(64.dp)) {
+            Surface(
+                shape = PoctosShapes.container,
+                color = colors.raised,
+                border = BorderStroke(1.dp, colors.line),
+                modifier = Modifier.size(64.dp),
+            ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(PoctosIcons.Lock, contentDescription = null, tint = colors.text, modifier = Modifier.size(30.dp))
                 }
@@ -157,7 +163,7 @@ fun LockScreen(
                     enabled = !state.unlocking,
                     modifier = actionModifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget + 4.dp).testTag(LockTags.RESET_VAULT),
                 ) {
-                    Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
                     Text(stringResource(Res.string.lock_reset_vault), modifier = Modifier.padding(start = 10.dp))
                 }
             } else {
@@ -180,7 +186,7 @@ private fun UnlockButton(unlocking: Boolean, onIntent: (LockIntent) -> Unit, act
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.textMuted)
             Text(stringResource(Res.string.lock_unlocking), modifier = Modifier.padding(start = 10.dp))
         } else {
-            Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
             Text(stringResource(Res.string.lock_unlock), modifier = Modifier.padding(start = 10.dp))
         }
     }
@@ -193,7 +199,7 @@ private fun SoftwareKeysWarning() {
     val warning = colors.status(HealthState.WARNING)
     Surface(shape = MaterialTheme.shapes.small, color = colors.raised, border = BorderStroke(1.dp, warning)) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(PoctosIcons.Insecure, contentDescription = null, tint = warning, modifier = Modifier.size(18.dp))
+            Icon(PoctosIcons.Insecure, contentDescription = null, tint = warning, modifier = Modifier.size(18.dp.scaledLikeText()))
             Text(stringResource(Res.string.lock_software_keys), style = MaterialTheme.typography.bodySmall, color = colors.text)
         }
     }

@@ -191,7 +191,7 @@ private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Uni
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoleMarker(RoleAdvice.READ_ONLY, Modifier.size(18.dp))
+                RoleMarker(RoleAdvice.READ_ONLY, Modifier.size(18.dp.scaledLikeText()))
                 Text(stringResource(Res.string.add_reader_title), style = MaterialTheme.typography.titleSmall)
             }
             Text(stringResource(Res.string.add_reader_body), style = MaterialTheme.typography.bodyMedium)
@@ -206,7 +206,7 @@ private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Uni
         busy = state.reading,
         modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.OPEN_FILE),
     ) {
-        Icon(PoctosIcons.File, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(PoctosIcons.File, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
         Text(stringResource(Res.string.add_open_file), modifier = Modifier.padding(start = 8.dp))
     }
     SecondaryButton(
@@ -214,7 +214,7 @@ private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Uni
         enabled = !state.reading,
         modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.PASTE),
     ) {
-        Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
         Text(stringResource(Res.string.add_paste), modifier = Modifier.padding(start = 8.dp))
     }
     Text(stringResource(Res.string.add_paste_hint), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)

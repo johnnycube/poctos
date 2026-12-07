@@ -28,6 +28,30 @@ class UntrustedTextRenderTest {
         assertEquals(listOf(AnnotatedString.Range(accent, 1, 2), AnnotatedString.Range(accent, 6, 9)), rendered.spanStyles)
     }
 
+    /** A host or an address wraps after a dot or a colon, not inside a label, when it is longer than its line. */
+    @Test
+    fun aHostMayBreakAfterItsDotsAndColons() {
+        val rendered = render(UntrustedString.of("edge.example.invalid:50000"), SpanStyle(), omitted = null)
+        assertEquals("\u2068edge.\u200Bexample.\u200Binvalid:\u200B50000\u2069", rendered.text)
+    }
+
+    /** A list keeps its spaces as the only breaks, so an address is not split while a space would do. */
+    @Test
+    fun aListOrASentenceGetsNoExtraBreaks() {
+        val list = "192.168.10.11, 192.168.10.12"
+        assertEquals("\u2068$list\u2069", render(UntrustedString.of(list), SpanStyle(), omitted = null).text)
+        val sentence = "dial tcp 10.20.0.13:50000: connect: connection refused"
+        assertEquals("\u2068$sentence\u2069", render(UntrustedString.of(sentence), SpanStyle(), omitted = null).text)
+    }
+
+    @Test
+    fun highlightsInAHostStillMarkTheirOwnCharacters() {
+        val accent = SpanStyle(fontWeight = FontWeight.SemiBold)
+        val rendered = render(UntrustedString.of("a.b.cd"), SpanStyle(), omitted = null, listOf(4..5), accent)
+        // a . ZWSP b . ZWSP c d: raw 4..5 ("cd") is drawn at 7..8, one later for the isolate.
+        assertEquals(AnnotatedString.Range(accent, 7, 9), rendered.spanStyles.single())
+    }
+
     @Test
     fun highlightsAfterAnEscapeStillMarkTheirOwnCharacters() {
         val accent = SpanStyle(fontWeight = FontWeight.SemiBold)

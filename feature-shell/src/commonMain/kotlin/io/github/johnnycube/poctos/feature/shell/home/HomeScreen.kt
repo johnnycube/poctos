@@ -64,6 +64,7 @@ import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
@@ -110,7 +111,10 @@ fun HomeScreen(
                         stringResource(Res.string.home_add_cluster),
                         onClick = { onIntent(ShellIntent.AddCluster) },
                         modifier = Modifier.testTag(HomeTags.ADD),
-                        leading = { Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp)) },
+                        leading = {
+                            val size = 18.dp.scaledLikeText()
+                            Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(size))
+                        },
                     )
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
@@ -179,7 +183,12 @@ private fun ClusterText(row: ClusterRow, wide: Boolean, modifier: Modifier = Mod
             )
         }
         if (!wide) {
-            UntrustedText(row.endpoints.joinToString(", "), style = PoctosTheme.type.monoSmall, color = colors.textMuted, maxLines = detailLines())
+            UntrustedText(
+                row.endpoints.joinToString(", "),
+                style = PoctosTheme.type.monoSmall,
+                color = colors.textMuted,
+                maxLines = detailLines(),
+            )
         }
         CertificateLine(row)
     }
@@ -193,7 +202,12 @@ private fun CertificateLine(row: ClusterRow) {
     val date = notAfter.toString().take(DATE_LENGTH)
     if (row.certificateExpired) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(PoctosIcons.Insecure, contentDescription = null, tint = colors.status(HealthState.FAILED), modifier = Modifier.size(14.dp))
+            Icon(
+                PoctosIcons.Insecure,
+                contentDescription = null,
+                tint = colors.status(HealthState.FAILED),
+                modifier = Modifier.size(14.dp.scaledLikeText()),
+            )
             Text(stringResource(Res.string.home_certificate_expired, date), style = MaterialTheme.typography.bodySmall, color = colors.text)
         }
     } else {
@@ -259,7 +273,7 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, modifier: Modifier) {
                 )
                 Spacer(Modifier.size(4.dp))
                 PrimaryButton(onClick = { onIntent(ShellIntent.AddCluster) }, modifier = Modifier.testTag(HomeTags.IMPORT)) {
-                    Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
                     Text(stringResource(Res.string.home_import), modifier = Modifier.padding(start = 8.dp))
                 }
             }
