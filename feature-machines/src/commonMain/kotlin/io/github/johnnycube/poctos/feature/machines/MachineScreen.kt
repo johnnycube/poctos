@@ -25,10 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -130,8 +126,7 @@ object MachineTags {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifier: Modifier = Modifier) {
-    var autoRefresh by rememberSaveable { mutableStateOf(false) }
-    AutoRefresh(autoRefresh && state.failure == null) { onIntent(MachineIntent.Refresh) }
+    AutoRefresh(state.autoRefresh && state.failure == null) { onIntent(MachineIntent.Refresh) }
     val route = state.route
     // Both columns keep their scroll position; the first is also the one column's, so a resize keeps that place.
     val firstScroll = rememberScrollState()
@@ -155,7 +150,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                         )
                     },
                     actions = {
-                        AutoRefreshToggle(autoRefresh, { autoRefresh = it })
+                        AutoRefreshToggle(state.autoRefresh, { onIntent(MachineIntent.AutoRefresh(it)) })
                         IconAction(
                             PoctosIcons.Refresh,
                             stringResource(Res.string.refresh),

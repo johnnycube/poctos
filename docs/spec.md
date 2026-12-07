@@ -152,9 +152,11 @@ and scrolls with it, above the last answers, so a long TLS message never takes t
 ### Refresh
 
 Pull to refresh and a refresh button on both screens. "Every 30 s" turns on a periodic refresh while the screen is
-in the composition; the choice is saveable state and survives recreation. A locked app shows the lock screen
-instead, so nothing polls behind it. After an unlock or a granted local network permission every screen loads again
-by itself. A refresh keeps the shown content, dimmed, until the answer replaces it.
+in the composition; the choice belongs to the screen's ViewModel and its saved state, so it survives recreation,
+process death and a lock. A locked app shows the lock screen instead, so the timer stops and nothing polls behind
+it; a refresh that races the lock asks nothing. After an unlock or a granted local network permission every screen
+loads again by itself, and polls on if the choice was on. A refresh keeps the shown content, dimmed, until the answer
+replaces it.
 
 ### Context chrome and layout
 
@@ -323,9 +325,16 @@ never on each other; only `data-talos` knows `talos-kmp`; `domain-testing` reach
 
 `DefaultClusterSessions` opens at most three sessions, evicting the least recently used one. Opening one checks the
 local network permission for every endpoint first, then builds the session with a lazy identity loader, so the
-vault is read only when a session is built. Lock disposes every session (dropping the decrypted key) and refuses new
-ones until the unlock; `revision` moves on unlock and on a granted permission. A session is pull-based: every read
-is one apid call with a 10 s timeout.
+vault is read only when a session is built. A session is pull-based: every read is one apid call with a 10 s timeout.
+
+The ViewModels belong to the activity and outlive a lock, so the screens run their loads through `WhileUnlocked`: the
+calls and what the answers write into a screen's state are work of the unlocked period. A lock (`LockApp`, through
+`disposeAll`) first cancels all of that work, within the call and before anything else: every call in flight is
+cancelled in the gateway, and its caller never resumes, so an answer that comes later reaches no screen, and the
+failure that a closed client would give a call that still ran is never shown. The load use cases also drop an answer
+for a caller that was cancelled, whatever the gateway does. Only then are the sessions closed, which closes their
+connections and lets go of the decrypted key, and new ones are refused until the unlock; while locked no work starts.
+`revision` moves on unlock and on a granted permission, and every screen loads again by itself.
 
 ### Transport
 
@@ -345,7 +354,7 @@ pock8s's model, minus what does not apply to a read-only Talos browser:
 | Threat | Control |
 | --- | --- |
 | Lost or stolen device | Vault encrypted with AES-256-GCM; the key sits in the Android Keystore (StrongBox or TEE; software only in debuggable builds) and needs strong biometrics or the device credential for every unlock, through BiometricPrompt with a `CryptoObject`. The database is encrypted with SQLCipher |
-| Unlocked phone in other hands | App lock on every new process, on screen off and device lock, and after 60 seconds in the background on the monotonic clock. An unlock waits for the last lock's cleanup |
+| Unlocked phone in other hands | App lock on every new process, on screen off and device lock, and after 60 seconds in the background on the monotonic clock. A lock cancels every request in flight before it closes the sessions; nothing a request answers after the lock reaches a screen. An unlock waits for the last lock's cleanup |
 | A key that can do too much | Read-only app; `os:reader` recommended at the first step; admin and operator certificates warned in the review |
 | Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway" |
 | Shoulder surfing and screenshots | `FLAG_SECURE` on every window; the recents preview is blank |

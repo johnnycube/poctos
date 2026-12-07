@@ -69,6 +69,7 @@ class FakeClusterSession(
     val failures: MutableMap<TalosCall, TalosFailure> = mutableMapOf()
 
     private var held: CompletableDeferred<Unit>? = null
+    private var heldCalls: Set<TalosCall> = emptySet()
     var ignoresCancellation: Boolean = false
 
     /** Calls that waited for their answer when they were cancelled. */
@@ -82,9 +83,10 @@ class FakeClusterSession(
     var inFlightAtClose: Int? = null
         private set
 
-    /** Calls from now on wait for [release]. */
-    fun hold() {
+    /** Calls of [calls] from now on wait for [release]. */
+    fun hold(vararg calls: TalosCall = TalosCall.entries.toTypedArray()) {
         if (held == null) held = CompletableDeferred()
+        heldCalls = calls.toSet()
     }
 
     /** Answers the calls that wait, and lets the next ones answer at once. */
@@ -102,7 +104,7 @@ class FakeClusterSession(
     private suspend fun <T> answer(call: TalosCall, node: String?, value: (FakeMachine) -> T?): Outcome<T> {
         calls += call to node
         if (latency > Duration.ZERO) delay(latency)
-        held?.let { wait ->
+        held?.takeIf { call in heldCalls }?.let { wait ->
             inFlight++
             if (ignoresCancellation) {
                 withContext(NonCancellable) { wait.await() }
@@ -176,11 +178,11 @@ class FakeClusterSessionFactory(
 }
 
 /**
- * Sessions without a gate, for use cases and screens: [open] hands out [session] of the cluster (created on first use),
- * or [failures] of the cluster. Records lock, resume and renew. [whileUnlocked] is the registry's own
- * ([UnlockedWork]): [disposeAll] cancels its work before it closes the sessions.
+ * Sessions without a gate, for use cases and screens: [open] hands out [session] of the cluster (created on first use
+ * and filled by [script]), or [failures] of the cluster. Records lock, resume and renew. [whileUnlocked] is the
+ * registry's own ([UnlockedWork]): [disposeAll] cancels its work before it closes the sessions.
  */
-class FakeClusterSessions : ClusterSessions {
+class FakeClusterSessions(private val script: (ClusterId, FakeClusterSession) -> Unit = { _, _ -> }) : ClusterSessions {
     private val sessions = mutableMapOf<ClusterId, FakeClusterSession>()
     private val mutableLive = MutableStateFlow<List<ClusterSession>>(emptyList())
     private val mutableRevision = MutableStateFlow(0L)
@@ -200,7 +202,7 @@ class FakeClusterSessions : ClusterSessions {
     override val live: StateFlow<List<ClusterSession>> = mutableLive.asStateFlow()
     override val revision: StateFlow<Long> = mutableRevision.asStateFlow()
 
-    fun session(id: ClusterId): FakeClusterSession = sessions.getOrPut(id) { FakeClusterSession(id) }
+    fun session(id: ClusterId): FakeClusterSession = sessions.getOrPut(id) { FakeClusterSession(id).also { script(id, it) } }
 
     override suspend fun open(id: ClusterId): Outcome<ClusterSession> {
         if (suspended) return Outcome.Failure(TalosFailure.VaultLocked)

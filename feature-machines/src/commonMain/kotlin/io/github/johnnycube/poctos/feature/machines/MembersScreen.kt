@@ -150,9 +150,8 @@ fun MembersScreen(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    var autoRefresh by rememberSaveable { mutableStateOf(false) }
     var choosingSort by rememberSaveable { mutableStateOf(false) }
-    AutoRefresh(autoRefresh && state.failure == null) { onIntent(MembersIntent.Refresh) }
+    AutoRefresh(state.autoRefresh && state.failure == null) { onIntent(MembersIntent.Refresh) }
     val layout = LocalLayoutClass.current
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -169,7 +168,7 @@ fun MembersScreen(
                     )
                 },
                 actions = {
-                    AutoRefreshToggle(autoRefresh, { autoRefresh = it })
+                    AutoRefreshToggle(state.autoRefresh, { onIntent(MembersIntent.AutoRefresh(it)) })
                     IconAction(
                         PoctosIcons.Refresh,
                         stringResource(Res.string.refresh),

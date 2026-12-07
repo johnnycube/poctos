@@ -8,16 +8,21 @@ import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
+import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -124,6 +129,40 @@ class AppLockTest {
         assertTrue(session.closed)
         assertEquals(VaultState.Locked, vault.state.value)
         assertEquals(1, onLockCalls)
+    }
+
+    /**
+     * The lock's state flips at once, and on the main thread (here: a dispatcher that runs at once, as
+     * `Dispatchers.Main.immediate`) the cancellation of the screens' work happens in the same call, before the next
+     * frame: the request is cancelled before its session closes, and its caller never gets an answer.
+     */
+    @Test
+    fun `a lock cancels the requests in flight before it closes their session`() = runTest {
+        val immediate = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val lock = AppLock(UnlockApp(vault, sessions), LockApp(sessions, vault), vault.state, time, immediate, {})
+        lock.unlock()
+        assertEquals(LockState.Unlocked, lock.state.value)
+        val prod = ClusterId("prod")
+        val session = sessions.session(prod).apply { hold() }
+        var answer: Outcome<*>? = null
+        val load = backgroundScope.launch {
+            sessions.whileUnlocked { answer = (sessions.open(prod) as Outcome.Success).value.version(null) }
+        }
+        runCurrent()
+        assertEquals(1, session.inFlight)
+
+        lock.lockNow()
+        assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.VERSION to null), session.cancelled)
+        assertEquals(0, session.inFlightAtClose, "the request ended before its session closed")
+        assertTrue(session.closed)
+        runCurrent()
+        assertTrue(load.isCompleted)
+        assertNull(answer)
+
+        lock.unlock()
+        var loads = 0
+        sessions.whileUnlocked { loads++ }
+        assertEquals(1, loads, "after the unlock the screens load again")
     }
 
     @Test

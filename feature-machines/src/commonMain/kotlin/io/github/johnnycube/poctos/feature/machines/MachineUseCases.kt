@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
+import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachine
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
@@ -13,4 +14,5 @@ class MachineUseCases(
     val loadMachine: LoadMachine,
     val observeReloads: ObserveReloads,
     val requestLocalNetworkAccess: RequestLocalNetworkAccess,
+    val whileUnlocked: WhileUnlocked,
 )

@@ -10,6 +10,7 @@ import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -108,6 +109,66 @@ class MembersViewModelTest {
     }
 
     @Test
+    fun aLockCancelsTheLoadAndNothingItAnswersReachesTheState() = runTest {
+        val members = viewModel()
+        val before = members.state.value
+        val session = harness.homelab.apply { hold() }
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(1, session.inFlight)
+
+        harness.sessions.disposeAll()
+        assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.MEMBERS to "10.20.0.11"), session.cancelled)
+        assertEquals(0, session.inFlightAtClose, "the call ended before its session closed")
+        assertEquals(before.rows, members.state.value.rows)
+        assertNull(members.state.value.failure, "the closed session's failure is not shown")
+    }
+
+    @Test
+    fun aLockCancelsTheStatusesOfTheRowsToo() = runTest {
+        val members = viewModel()
+        val rows = members.state.value.rows
+        val session = harness.homelab.apply { hold(TalosCall.MACHINE_STATUS) }
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(5, session.inFlight)
+
+        harness.sessions.disposeAll()
+        assertEquals(5, session.cancelled.size)
+        assertEquals(0, session.inFlightAtClose)
+        assertEquals(rows, members.state.value.rows, "every row keeps its last status")
+    }
+
+    @Test
+    fun afterTheUnlockNoFailureFlashesAndTheListLoadsAgain() = runTest {
+        val members = viewModel()
+        val seen = mutableListOf<MembersState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { members.state.collect { seen += it } }
+        // A gateway that cannot stop the call: it fails with the closed session's failure after the lock.
+        harness.homelab.apply {
+            hold()
+            ignoresCancellation = true
+        }
+        members.onIntent(MembersIntent.Refresh)
+        harness.sessions.disposeAll()
+        harness.sessions.resume()
+
+        val after = members.state.value
+        assertTrue(seen.none { it.failure != null || it.rows.any { row -> row.status is NodeStatus.Failed } }, "seen: $seen")
+        assertEquals(5, after.rows.size)
+        assertFalse(after.refreshing)
+        assertEquals(1, harness.homelab.calls.count { it.first == TalosCall.MEMBERS }, "the new session was asked again")
+    }
+
+    @Test
+    fun whileLockedARefreshAsksNothing() = runTest {
+        val members = viewModel()
+        harness.sessions.disposeAll()
+        val before = members.state.value
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(before, members.state.value)
+        assertTrue(harness.homelab.calls.isEmpty())
+    }
+
+    @Test
     fun resolvingAsksForLocalNetworkAccessAndLoadsAgain() = runTest {
         harness.network.permission = LocalNetworkPermission.NOT_ASKED
         val members = viewModel()
@@ -146,6 +207,23 @@ class MembersViewModelTest {
         val again = viewModel(savedState = savedState).state.value
         assertEquals(MemberSort(MemberColumn.ADDRESSES, descending = true), again.sort)
         assertEquals("talos-worker-2", again.hostnames().first())
+    }
+
+    /**
+     * A recreation, a lock and process death all keep the choices of the screen: a new ViewModel on the same saved state
+     * has them. The saved state holds those choices and nothing a cluster answered.
+     */
+    @Test
+    fun theChoicesSurviveANewViewModelAndNothingElseIsSaved() = runTest {
+        val savedState = SavedStateHandle()
+        viewModel(savedState = savedState).apply {
+            onIntent(MembersIntent.AutoRefresh(true))
+            onIntent(MembersIntent.SortBy(MemberColumn.ADDRESSES))
+        }
+        val again = viewModel(savedState = savedState).state.value
+        assertTrue(again.autoRefresh)
+        assertEquals(MemberSort(MemberColumn.ADDRESSES), again.sort)
+        assertEquals(setOf("members.sort.column", "members.sort.descending", "members.autoRefresh"), savedState.keys())
     }
 
     @Test

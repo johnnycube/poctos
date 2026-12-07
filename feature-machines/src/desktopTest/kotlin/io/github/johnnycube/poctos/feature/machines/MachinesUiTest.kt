@@ -1,5 +1,8 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -16,7 +19,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.Outcome
-import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -269,14 +271,27 @@ class MachinesUiTest {
         }
     }
 
-    /** The auto refresh choice is the screen's own saveable state: it survives recreation, and RecreationTester checks it fits a Bundle. */
+    /**
+     * The auto refresh choice is the ViewModel's, kept in its saved state, so a lock that removes the screen keeps it
+     * (AutoRefreshLockUiTest): the toggle shows the choice and asks to change it, on both screens.
+     */
     @Test
-    fun autoRefreshSurvivesRecreation() = runDesktopComposeUiTest(width = 400, height = 860) {
-        val recreation = RecreationTester(this)
-        recreation.setContent { PoctosTheme { MembersScreen(MachineSamples.members, {}) } }
-        onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").performClick()
-        recreation.recreate()
-        onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").assertIsSelected()
+    fun theAutoRefreshToggleShowsTheChoiceAndAsksToChangeIt() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val intents = mutableListOf<Any>()
+        var machine by mutableStateOf(false)
+        setContent {
+            PoctosTheme {
+                if (machine) {
+                    MachineScreen(MachineSamples.controlPlane.copy(autoRefresh = true), { intents += it })
+                } else {
+                    MembersScreen(MachineSamples.members.copy(autoRefresh = true), { intents += it })
+                }
+            }
+        }
+        onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").assertIsSelected().performClick()
+        machine = true
+        onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").assertIsSelected().performClick()
+        assertEquals(listOf(MembersIntent.AutoRefresh(false), MachineIntent.AutoRefresh(false)), intents)
     }
 }
 

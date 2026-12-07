@@ -9,7 +9,7 @@ when you or the app want fresh answers:
 - **Pull down** on the member list or the machine screen.
 - **Tap the refresh button** at the top right of either screen.
 - **Every 30 s:** turn it on with the button beside the refresh button. While the screen is open, it asks again every
-  30 seconds. The choice belongs to the screen and survives a rotation or a resize.
+  30 seconds. The choice belongs to the screen and survives a rotation, a resize and a lock.
 - **After an unlock** and **after you grant local network access**, every open screen loads again by itself; you do
   not need to retry.
 
@@ -19,4 +19,6 @@ refresh does not flash a spinner: the activity indicator appears only when an an
 When a refresh of a machine fails, its failure stands at the top, with **Retry**, and the previous answers stay below
 it; the failure scrolls with them, so even a long message is shown whole. In two columns it leads the left one.
 
-A locked app shows the lock screen instead, so nothing polls behind it.
+A locked app shows the lock screen instead, so nothing polls behind it, and a request that is running when the app
+locks is cancelled. After you unlock, a screen with **Every 30 s** on loads again and goes on asking every 30
+seconds.

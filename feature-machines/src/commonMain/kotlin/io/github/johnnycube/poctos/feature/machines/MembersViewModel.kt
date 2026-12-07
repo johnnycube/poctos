@@ -61,6 +61,8 @@ data class MembersState(
     val selectedNode: String? = null,
     /** The order of [rows], chosen in the table's header or the sort control. */
     val sort: MemberSort = MemberSort(),
+    /** "Every 30 s": the screen refreshes by itself while it is shown. */
+    val autoRefresh: Boolean = false,
 )
 
 sealed interface MembersIntent {
@@ -71,6 +73,8 @@ sealed interface MembersIntent {
     /** Sort by [column]; the column it is already sorted by turns around. */
     data class SortBy(val column: MemberColumn) : MembersIntent
 
+    data class AutoRefresh(val on: Boolean) : MembersIntent
+
     /** The failure's own action: local network access. */
     data object Resolve : MembersIntent
 }
@@ -80,8 +84,9 @@ sealed interface MembersIntent {
  * asked for its own status, all at once, each answer on its own row. A node that does not answer shows its failure on
  * its row and nothing else is held back.
  *
- * Loads again by itself after an unlock or a granted permission (the sessions' revision). The sort is kept in
- * [savedState], so rotation, resizing and process death keep it; the selection is the machine on the drill stack.
+ * Loads again by itself after an unlock or a granted permission (the sessions' revision). The sort and the auto
+ * refresh choice are kept in [savedState], so rotation, resizing and process death keep them, and a lock too: the lock
+ * removes the screen, not this ViewModel. The selection is the machine on the drill stack.
  */
 class MembersViewModel(
     val cluster: ClusterId,
@@ -90,7 +95,7 @@ class MembersViewModel(
     private val savedState: SavedStateHandle = SavedStateHandle(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
-    private val mutableState = MutableStateFlow(MembersState())
+    private val mutableState = MutableStateFlow(MembersState(autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
     private val sort = MutableStateFlow(restoreSort())
     private var loadJob: Job? = null
 
@@ -100,7 +105,7 @@ class MembersViewModel(
             sort = sort,
             selectedNode = (stack.top as? Route.Machine)?.takeIf { it.cluster == cluster }?.node,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, MembersState(sort = sort.value))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value.copy(sort = sort.value))
 
     init {
         viewModelScope.launch { useCases.observeReloads().collect { load() } }
@@ -111,6 +116,10 @@ class MembersViewModel(
             MembersIntent.Refresh -> load()
             is MembersIntent.Open -> open(intent.member)
             is MembersIntent.SortBy -> sort.update { it.by(intent.column) }.also { saveSort() }
+            is MembersIntent.AutoRefresh -> {
+                savedState[AUTO_REFRESH] = intent.on
+                mutableState.update { it.copy(autoRefresh = intent.on) }
+            }
             MembersIntent.Resolve -> viewModelScope.launch { useCases.requestLocalNetworkAccess() }
         }
     }
@@ -130,28 +139,31 @@ class MembersViewModel(
         if (navigator.stack.value.top is Route.Machine) navigator.replaceTop(route) else navigator.drill(route)
     }
 
+    /** Within [MachineUseCases.whileUnlocked]: a lock cancels the load with its rows, and nothing of it lands after. */
     private fun load() {
         loadJob?.cancel()
-        mutableState.update { it.copy(refreshing = !it.loading && it.rows.isNotEmpty()) }
         loadJob = viewModelScope.launch {
-            when (val members = useCases.loadMembers(cluster)) {
-                is Outcome.Failure -> mutableState.update {
-                    it.copy(loading = false, refreshing = false, failure = members.failure)
-                }
-                is Outcome.Success -> {
-                    // A refresh keeps each machine's last status until its new one arrives, so rows do not flicker.
-                    val previous = mutableState.value.rows.associate { it.member.node to it.status }
-                    mutableState.update { state ->
-                        state.copy(
-                            loading = false,
-                            failure = null,
-                            rows = members.value.map { MemberRow(it, previous[it.node] ?: NodeStatus.Loading) },
-                        )
+            useCases.whileUnlocked {
+                mutableState.update { it.copy(refreshing = !it.loading && it.rows.isNotEmpty()) }
+                when (val members = useCases.loadMembers(cluster)) {
+                    is Outcome.Failure -> mutableState.update {
+                        it.copy(loading = false, refreshing = false, failure = members.failure)
                     }
-                    coroutineScope {
-                        members.value.forEach { member -> launch { status(member) } }
+                    is Outcome.Success -> {
+                        // A refresh keeps each machine's last status until its new one arrives, so rows do not flicker.
+                        val previous = mutableState.value.rows.associate { it.member.node to it.status }
+                        mutableState.update { state ->
+                            state.copy(
+                                loading = false,
+                                failure = null,
+                                rows = members.value.map { MemberRow(it, previous[it.node] ?: NodeStatus.Loading) },
+                            )
+                        }
+                        coroutineScope {
+                            members.value.forEach { member -> launch { status(member) } }
+                        }
+                        mutableState.update { it.copy(refreshing = false) }
                     }
-                    mutableState.update { it.copy(refreshing = false) }
                 }
             }
         }
@@ -170,3 +182,4 @@ class MembersViewModel(
 
 private const val SORT_COLUMN = "members.sort.column"
 private const val SORT_DESCENDING = "members.sort.descending"
+private const val AUTO_REFRESH = "members.autoRefresh"

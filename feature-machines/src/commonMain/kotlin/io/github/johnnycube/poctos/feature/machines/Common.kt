@@ -45,7 +45,9 @@ val AutoRefreshPeriod: Duration = 30.seconds
 
 /**
  * Refreshes every [AutoRefreshPeriod] while [enabled] and while the screen is in the composition: a locked app shows
- * the lock screen instead, so nothing polls a cluster behind it.
+ * the lock screen instead, so the timer ends with the lock, and a refresh that races the lock starts nothing (the
+ * ViewModels load through `WhileUnlocked`). [enabled] comes from the ViewModel, which outlives the lock, so after the
+ * unlock the screen polls on as the user left it.
  */
 @Composable
 fun AutoRefresh(enabled: Boolean, onRefresh: () -> Unit) {

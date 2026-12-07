@@ -60,10 +60,7 @@ class MachinesScreenshotTest {
     fun membersAutoRefresh() = ScreenshotMatrix.capture(
         "members-auto-refresh",
         sizes = listOf(ScreenshotSize.COMPACT),
-        interact = {
-            onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").performSemanticsAction(SemanticsActions.OnClick)
-        },
-    ) { MembersScreen(MachineSamples.members, {}) }
+    ) { MembersScreen(MachineSamples.members.copy(autoRefresh = true), {}) }
 
     /** The focus ring on the auto refresh chip, on: the accent edge of a selection and the ring outside it. */
     @Test
@@ -73,11 +70,9 @@ class MachinesScreenshotTest {
         sizes = listOf(ScreenshotSize.COMPACT),
         themes = ScreenshotTheme.entries,
         interact = {
-            val chip = onNodeWithContentDescription("Refresh every 30 seconds while this screen is open")
-            chip.performSemanticsAction(SemanticsActions.OnClick)
-            chip.performSemanticsAction(SemanticsActions.RequestFocus)
+            onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").performSemanticsAction(SemanticsActions.RequestFocus)
         },
-    ) { MembersScreen(MachineSamples.members, {}) }
+    ) { MembersScreen(MachineSamples.members.copy(autoRefresh = true), {}) }
 
     @Test
     fun membersLoading() = ScreenshotMatrix.capture("members-loading") { MembersScreen(MachineSamples.membersLoading, {}) }

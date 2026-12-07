@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.runtime.Immutable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.johnnycube.poctos.domain.model.MachineDetail
@@ -24,26 +25,33 @@ data class MachineState(
     val refreshing: Boolean = false,
     /** Every part with its own outcome; null until the first answer. */
     val detail: MachineDetail? = null,
-    /** The session could not be opened at all (locked, local network, unknown cluster). */
+    /** The session could not be opened at all (local network, unknown cluster). */
     val failure: TalosFailure? = null,
+    /** "Every 30 s": the screen refreshes by itself while it is shown. */
+    val autoRefresh: Boolean = false,
 )
 
 sealed interface MachineIntent {
     data object Refresh : MachineIntent
 
     data object Resolve : MachineIntent
+
+    data class AutoRefresh(val on: Boolean) : MachineIntent
 }
 
 /**
  * One machine: version, status, services, memory, load and, on a control plane node, etcd. All calls go to this node
  * at once; each part keeps its own answer or failure, so a refused etcd call never hides the services.
+ *
+ * The auto refresh choice is kept in [savedState]: rotation, process death and a lock keep it, as the member list's.
  */
 class MachineViewModel(
     route: Route.Machine,
     private val useCases: MachineUseCases,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
-    private val mutableState = MutableStateFlow(MachineState(route))
+    private val mutableState = MutableStateFlow(MachineState(route, autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
     val state: StateFlow<MachineState> = mutableState.asStateFlow()
     private var loadJob: Job? = null
 
@@ -55,20 +63,29 @@ class MachineViewModel(
         when (intent) {
             MachineIntent.Refresh -> load()
             MachineIntent.Resolve -> viewModelScope.launch { useCases.requestLocalNetworkAccess() }
+            is MachineIntent.AutoRefresh -> {
+                savedState[AUTO_REFRESH] = intent.on
+                mutableState.update { it.copy(autoRefresh = intent.on) }
+            }
         }
     }
 
+    /** Within [MachineUseCases.whileUnlocked]: a lock cancels every part, and nothing of it lands after. */
     private fun load() {
         loadJob?.cancel()
         val route = mutableState.value.route
-        mutableState.update { it.copy(refreshing = it.detail != null) }
         loadJob = viewModelScope.launch {
-            when (val detail = useCases.loadMachine(route.cluster, route.node, route.controlPlane)) {
-                is Outcome.Failure -> mutableState.update { it.copy(loading = false, refreshing = false, failure = detail.failure) }
-                is Outcome.Success -> mutableState.update {
-                    it.copy(loading = false, refreshing = false, failure = null, detail = detail.value)
+            useCases.whileUnlocked {
+                mutableState.update { it.copy(refreshing = it.detail != null) }
+                when (val detail = useCases.loadMachine(route.cluster, route.node, route.controlPlane)) {
+                    is Outcome.Failure -> mutableState.update { it.copy(loading = false, refreshing = false, failure = detail.failure) }
+                    is Outcome.Success -> mutableState.update {
+                        it.copy(loading = false, refreshing = false, failure = null, detail = detail.value)
+                    }
                 }
             }
         }
     }
 }
+
+private const val AUTO_REFRESH = "machine.autoRefresh"

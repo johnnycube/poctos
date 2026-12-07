@@ -34,12 +34,13 @@ your clusters. The app locks again:
 
 ## What a lock does
 
-Locking closes the client of every cluster, which lets go of the decrypted client keys, and wipes the vault's key
-material from memory. Android frees the memory of those keys later, without overwriting it. No request starts until
-you unlock, and the connections that are idle are closed at once. In 0.1.0 a request that is running at that moment
-still finishes, within 10 seconds, and its connection can then stay open until it times out, five minutes at most.
-An import in progress forgets the talosconfig. After you unlock, the screens you had open come back and load again
-by themselves.
+Locking first cancels every request that is running: what it would have answered is never shown, and neither is a
+failure, so nothing flashes when you come back. Then it closes the client of every cluster, which lets go of the
+decrypted client keys, and wipes the vault's key material from memory. Android frees the memory of those keys later,
+without overwriting it. No request starts until you unlock, and the connections that are idle are closed at once. In
+0.1.0 a request that was running at that moment still finished, within 10 seconds, and its connection could then stay
+open until it timed out, five minutes at most. An import in progress forgets the talosconfig. After you unlock, the
+screens you had open come back and load again by themselves, and **Every 30 s** goes on where it was on.
 
 ## When your screen lock or biometrics change
 

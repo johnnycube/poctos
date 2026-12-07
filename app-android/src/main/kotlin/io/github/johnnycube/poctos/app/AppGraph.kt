@@ -41,6 +41,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachine
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
@@ -90,7 +91,9 @@ interface AppGraph {
         loadMachine: LoadMachine,
         observeReloads: ObserveReloads,
         requestLocalNetworkAccess: RequestLocalNetworkAccess,
-    ): MachineUseCases = MachineUseCases(loadMembers, loadMachineStatus, loadMachine, observeReloads, requestLocalNetworkAccess)
+        whileUnlocked: WhileUnlocked,
+    ): MachineUseCases =
+        MachineUseCases(loadMembers, loadMachineStatus, loadMachine, observeReloads, requestLocalNetworkAccess, whileUnlocked)
 
     /** Android 17's local network permission; app-scoped so an answer that arrives after a rotation finds its waiter. */
     @Provides

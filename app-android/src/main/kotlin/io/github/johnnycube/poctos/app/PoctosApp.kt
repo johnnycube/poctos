@@ -42,8 +42,8 @@ import kotlinx.coroutines.launch
  *
  * [LockGate] composes the shell only while [AppLock][io.github.johnnycube.poctos.app.lock.AppLock] says unlocked, so
  * the shell's ViewModels are created after the first unlock and nothing of a cluster is drawn before it. The ViewModels
- * belong to the activity's store, so rotation, resizing and split screen keep them; what must outlive the process is in
- * their `SavedStateHandle`. [AdaptiveLayout] measures the window, not the screen, so a split-screen half gets the
+ * belong to the activity's store, so rotation, resizing, split screen and a lock keep them; what must outlive the
+ * process is in their `SavedStateHandle`. A lock removes their screens, and stops their loads itself (`WhileUnlocked`). [AdaptiveLayout] measures the window, not the screen, so a split-screen half gets the
  * layout of its own width. The theme follows the system's light or dark setting.
  */
 @Composable
@@ -129,7 +129,7 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
             MembersScreen(membersState, members::onIntent)
         }
         is Route.Machine -> {
-            val machine = viewModel(key = "machine:$route") { MachineViewModel(route, graph.machineUseCases) }
+            val machine = viewModel(key = "machine:$route") { MachineViewModel(route, graph.machineUseCases, createSavedStateHandle()) }
             val machineState by machine.state.collectAsStateWithLifecycle()
             MachineScreen(machineState, machine::onIntent)
         }

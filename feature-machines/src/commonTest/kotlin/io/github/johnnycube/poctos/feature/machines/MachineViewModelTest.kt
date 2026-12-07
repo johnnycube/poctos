@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
@@ -7,6 +8,7 @@ import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -16,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MachineViewModelTest {
@@ -23,8 +26,8 @@ class MachineViewModelTest {
     private val controlPlane = Route.Machine(DemoTalos.homelab.id, "10.20.0.12", "talos-cp-2", controlPlane = true)
     private val worker = Route.Machine(DemoTalos.homelab.id, "10.20.0.22", "talos-worker-2", controlPlane = false)
 
-    private fun TestScope.viewModel(route: Route.Machine) =
-        MachineViewModel(route, harness.useCases, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+    private fun TestScope.viewModel(route: Route.Machine, savedState: SavedStateHandle = SavedStateHandle()) =
+        MachineViewModel(route, harness.useCases, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
 
     @Test
     fun aControlPlaneNodeAlsoShowsEtcd() = runTest {
@@ -59,12 +62,13 @@ class MachineViewModelTest {
         assertIs<Outcome.Success<*>>(detail.etcd?.members)
     }
 
+    /** A locked app asks nothing and shows no failure for it: the screen waits, and the unlock loads it. */
     @Test
-    fun aLockedVaultFailsTheScreenAndTheUnlockLoadsAgain() = runTest {
+    fun whileLockedTheScreenWaitsAndTheUnlockLoadsIt() = runTest {
         harness.sessions.disposeAll()
         val machine = viewModel(worker)
-        assertEquals(TalosFailure.VaultLocked, machine.state.value.failure)
-        DemoTalos.script(DemoTalos.homelab.id, harness.homelab)
+        assertEquals(MachineState(worker), machine.state.value)
+        assertTrue(harness.homelab.calls.isEmpty())
         harness.sessions.resume()
         assertNull(machine.state.value.failure)
         assertNotNull(machine.state.value.detail)
@@ -79,5 +83,56 @@ class MachineViewModelTest {
         assertNotNull(machine.state.value.detail)
         testScheduler.advanceUntilIdle()
         assertEquals(false, machine.state.value.refreshing)
+    }
+
+    @Test
+    fun aLockCancelsEveryPartAndNothingItAnswersReachesTheState() = runTest {
+        val machine = viewModel(controlPlane)
+        val before = machine.state.value
+        val session = harness.homelab.apply { hold() }
+        machine.onIntent(MachineIntent.Refresh)
+        assertEquals(7, session.inFlight)
+
+        harness.sessions.disposeAll()
+        assertEquals(7, session.cancelled.size)
+        assertEquals(0, session.inFlightAtClose, "the calls ended before their session closed")
+        assertEquals(before.detail, machine.state.value.detail)
+        assertNull(machine.state.value.failure)
+    }
+
+    @Test
+    fun afterTheUnlockNoFailureFlashesAndTheMachineLoadsAgain() = runTest {
+        val machine = viewModel(worker)
+        val seen = mutableListOf<MachineState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { machine.state.collect { seen += it } }
+        harness.homelab.apply {
+            hold()
+            ignoresCancellation = true
+        }
+        machine.onIntent(MachineIntent.Refresh)
+        harness.sessions.disposeAll()
+        harness.sessions.resume()
+
+        val detail = assertNotNull(machine.state.value.detail)
+        val parts = listOf(detail.version, detail.status, detail.services, detail.memory, detail.load)
+        assertTrue(parts.all { it is Outcome.Success })
+        assertTrue(
+            seen.none { state ->
+                state.failure != null ||
+                    state.detail?.let { listOf(it.version, it.status, it.services, it.memory, it.load) }.orEmpty().any { it is Outcome.Failure }
+            },
+            "seen: $seen",
+        )
+        assertFalse(machine.state.value.refreshing)
+    }
+
+    /** As the member list's: the choice survives a new ViewModel on the same saved state, and is all that is saved. */
+    @Test
+    fun theAutoRefreshChoiceSurvivesANewViewModelAndNothingElseIsSaved() = runTest {
+        val savedState = SavedStateHandle()
+        assertFalse(viewModel(worker, savedState).state.value.autoRefresh)
+        viewModel(worker, savedState).onIntent(MachineIntent.AutoRefresh(true))
+        assertTrue(viewModel(worker, savedState).state.value.autoRefresh)
+        assertEquals(setOf("machine.autoRefresh"), savedState.keys())
     }
 }

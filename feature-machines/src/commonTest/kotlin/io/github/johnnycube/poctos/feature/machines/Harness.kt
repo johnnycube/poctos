@@ -5,6 +5,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
+import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachine
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
@@ -13,9 +14,8 @@ import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
 /** The demo clusters behind real use cases, with every fake reachable for scripting and checks. */
 class Harness {
     val clusters = FakeClusterRepository(DemoTalos.clusters)
-    val sessions = FakeClusterSessions().also { sessions ->
-        DemoTalos.clusters.forEach { DemoTalos.script(it.id, sessions.session(it.id)) }
-    }
+    /** Every session, also one opened again after a lock, answers as the demo clusters do. */
+    val sessions = FakeClusterSessions(script = DemoTalos::script)
     val network = FakeLocalNetworkAccess()
     val useCases = MachineUseCases(
         LoadMembers(sessions, clusters),
@@ -23,6 +23,7 @@ class Harness {
         LoadMachine(sessions),
         ObserveReloads(sessions),
         RequestLocalNetworkAccess(network, sessions),
+        WhileUnlocked(sessions),
     )
 
     val homelab get() = sessions.session(DemoTalos.homelab.id)

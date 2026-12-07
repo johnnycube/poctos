@@ -46,9 +46,10 @@ pock8s's, minus what does not apply to a read-only Talos browser.
 ## App lock
 
 poctos starts locked and locks again after 60 seconds in the background, when the screen turns off and when the
-device locks. Locking closes the client of every cluster, which lets go of the decrypted client keys, and
-wipes the vault's key material. No request starts until you unlock. In 0.1.0 a request that is running at that
-moment still finishes, within 10 seconds, and its connection can then stay open for up to five minutes.
+device locks. Locking cancels every request that is running, so nothing it answers is shown, then closes the client
+of every cluster, which lets go of the decrypted client keys, and wipes the vault's key material. No request starts
+until you unlock. In 0.1.0 a request that was running at that moment still finished, within 10 seconds, and its
+connection could then stay open for up to five minutes.
 Details: [Lock and vault](/docs/app-lock/).
 
 ## On the screen
