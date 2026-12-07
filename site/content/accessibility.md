@@ -21,6 +21,9 @@ This is about poctos {{< version >}}.
   with the way the list is sorted, and each row is read as one sentence, hostname first.
 - **Keyboard.** In the member table Tab goes through the headers into the rows, and the arrow keys move from row to
   row; Tab goes on from the list to the machine beside it.
+- **Keyboard focus.** The focused control has a ring of 2 dp in the ink colour, 4 dp outside the control.
+- **Selection.** The open machine in the list on a tablet has a 3 dp ink bar at its start besides its tint, and the
+  switched-on chip "Every 30 s" shows a check besides its fill.
 - **Touch targets.** The design system sets 48 dp as the smallest touch target.
 - **Reduced motion.** With animations turned off in Android, the activity bar and the spinner stand still and stay
   visible.
@@ -38,10 +41,6 @@ lists the full accessibility pass for 1.0.
   rail (56 dp) have a fixed height. They do not grow with the font size, so large text can be cut off.
 - **Services of a machine.** The glyph of a service has no text for a screen reader. The row reads the state that
   Talos reports, for example `Running`, and not the word of the app's own verdict.
-- **Keyboard focus is hard to see.** The focused element has no outline, only a faint tint with 1.2:1 to 1.3:1
-  against what is around it.
-- **Selection is shown by a tint only.** The selected machine in the list on a tablet and the switched-on chip
-  "Every 30 s" differ from their surroundings by 1.2:1 to 1.4:1.
 - **Borders.** The border of chips and outlined buttons has 1.3:1 to 1.7:1 against its background.
 
 ### Not checked yet
