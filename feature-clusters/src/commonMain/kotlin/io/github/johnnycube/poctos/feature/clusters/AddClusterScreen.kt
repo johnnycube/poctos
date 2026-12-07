@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -334,7 +335,26 @@ private fun ReviewCard(context: ContextPreview) {
             }
             context.caFingerprint?.let { fingerprint ->
                 Field(stringResource(Res.string.add_field_ca)) {
-                    SelectionContainer { Text(fingerprint.display, style = PoctosTheme.type.monoSmall) }
+                    // Two halves of eight groups, side by side where the card is wide enough, else one below the other,
+                    // whatever the width of the face. Where a half does not fit one line (a narrow phone, a large font)
+                    // it breaks into quarters of four groups, and a quarter into pairs, and a larger gap keeps the
+                    // halves apart. A group is never split, and no line ends with a lone group.
+                    SelectionContainer {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val groups = fingerprint.display.split(' ')
+                            groups.chunked((groups.size + 1) / 2).forEach { half ->
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    half.chunked(FINGERPRINT_QUARTER).forEach { quarter ->
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            quarter.chunked(FINGERPRINT_QUARTER / 2).forEach { pair ->
+                                                Text(pair.joinToString(" "), style = PoctosTheme.type.fingerprint)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
             if (certificate != null) {
@@ -414,3 +434,6 @@ internal fun issueText(issue: ImportIssue): String = stringResource(
         ImportIssue.ALREADY_IMPORTED -> Res.string.issue_already_imported
     },
 )
+
+/** Groups of four hex digits on one line of a fingerprint that does not fit in halves. */
+private const val FINGERPRINT_QUARTER = 4

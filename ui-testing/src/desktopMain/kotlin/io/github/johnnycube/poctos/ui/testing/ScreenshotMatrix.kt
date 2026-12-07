@@ -77,7 +77,8 @@ object ScreenshotMatrix {
 
     /**
      * Captures [content] in every cell of [sizes] by [themes]. [height] overrides the window height for components that
-     * do not need a whole screen. [interact] runs after the first composition, for states reached by input such as an
+     * do not need a whole screen; [width] overrides the size's width, for a phone narrower than the matrix's compact
+     * one, keeping the size's layout class. [interact] runs after the first composition, for states reached by input such as an
      * open picker; it receives the cell so it can find size-specific nodes.
      */
     fun capture(
@@ -85,13 +86,14 @@ object ScreenshotMatrix {
         sizes: List<ScreenshotSize> = this.sizes,
         themes: List<ScreenshotTheme> = this.themes,
         height: Int? = null,
+        width: Int? = null,
         interact: DesktopComposeUiTest.(ScreenshotVariant) -> Unit = {},
         content: @Composable (ScreenshotVariant) -> Unit,
     ) {
         for (size in sizes) {
             for (theme in themes) {
                 val variant = ScreenshotVariant(size, theme)
-                render(variant, height ?: size.height, content = content) {
+                render(variant, height ?: size.height, width ?: size.width, content = content) {
                     interact(variant)
                     waitForIdle()
                     onRoot().captureRoboImage("screenshots/$name/${variant.fileName}", roborazziOptions = options)
@@ -107,9 +109,10 @@ object ScreenshotMatrix {
     fun render(
         variant: ScreenshotVariant,
         height: Int = variant.size.height,
+        width: Int = variant.size.width,
         content: @Composable (ScreenshotVariant) -> Unit,
         block: DesktopComposeUiTest.() -> Unit,
-    ) = runDesktopComposeUiTest(width = variant.size.width, height = height, testTimeout = TEST_TIMEOUT) {
+    ) = runDesktopComposeUiTest(width = width, height = height, testTimeout = TEST_TIMEOUT) {
         setContent { Themed(variant) { content(variant) } }
         waitForIdle()
         block()

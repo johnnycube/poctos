@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.status.HealthState
 
@@ -28,7 +29,8 @@ fun PoctosTheme(variant: ThemeVariant = ThemeVariant.DARK, content: @Composable 
     val sans = sansFamily()
     val mono = monoFamily()
     val typography = remember(sans) { materialTypography(sans) }
-    val type = remember(mono) { poctosType(mono) }
+    val density = LocalDensity.current
+    val type = remember(mono, density) { poctosType(mono, density) }
     CompositionLocalProvider(
         LocalPoctosColors provides colors,
         LocalPoctosType provides type,

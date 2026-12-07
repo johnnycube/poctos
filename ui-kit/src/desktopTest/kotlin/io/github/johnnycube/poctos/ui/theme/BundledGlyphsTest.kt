@@ -2,7 +2,9 @@ package io.github.johnnycube.poctos.ui.theme
 
 import java.awt.Font
 import java.io.File
+import java.nio.ByteBuffer
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -39,7 +41,7 @@ class BundledGlyphsTest {
 
     @Test
     fun everyCharacterTheUiDrawsIsInEveryBundledFont() {
-        assertTrue(fonts.size >= 2, "Expected the Atkinson Hyperlegible Next and Mono fonts in ${File(root, FONT_DIR)}")
+        assertTrue(fonts.size >= 2, "Expected Atkinson Hyperlegible Next and JetBrains Mono Nerd Font Mono in ${File(root, FONT_DIR)}")
         val sources = uiModules().flatMap { module ->
             File(module, "src/commonMain").walk().filter { it.isFile && it.extension in SCANNED_EXTENSIONS }.toList()
         }.sortedBy { it.path }
@@ -101,6 +103,52 @@ class BundledGlyphsTest {
         }
     }
 
+    /**
+     * A log line, a prompt or a TUI draws box drawing, blocks, powerline separators and Nerd Font icons from the mono
+     * face (the terminal-glyphs golden). Every block the face covers completely is checked whole, in both weights; of the
+     * Font Awesome and Codicons blocks, which have holes in the source too, the characters the screens and samples use.
+     * Braille (spinners of some TUIs) is not in the face and falls back to a system font.
+     */
+    @Test
+    fun theMonoFaceHasTheTerminalAndNerdFontGlyphs() {
+        val mono = fonts.filterKeys { it.startsWith(MONO_PREFIX) }
+        assertEquals(setOf("${MONO_PREFIX}regular.ttf", "${MONO_PREFIX}semibold.ttf"), mono.keys)
+        val missing = mono.flatMap { (name, font) ->
+            TERMINAL_RANGES.flatMap { (block, range) ->
+                range.filterNot(font::canDisplay).map { "  $name lacks U+${it.toString(HEX).uppercase()} ($block)" }
+            }
+        }
+        if (missing.isNotEmpty()) fail("The mono face lost glyphs a terminal draws:\n" + missing.take(40).joinToString("\n"))
+    }
+
+    /**
+     * `->`, `!=` and `===` in a log line are what the machine wrote, so the mono face carries no substitution feature that
+     * could draw a ligature, whatever a text style asks for. Read from the GSUB table of each file, not from a renderer.
+     */
+    @Test
+    fun theMonoFaceHasNoLigatures() {
+        val files = File(root, FONT_DIR).listFiles { file -> file.name.startsWith(MONO_PREFIX) }.orEmpty()
+        assertEquals(2, files.size)
+        files.forEach { file ->
+            val features = substitutionFeatures(file.readBytes())
+            assertTrue(features.isNotEmpty(), "${file.name}: no GSUB features read; the reader is broken")
+            assertTrue(features.none { it in LIGATURE_FEATURES }, "${file.name} has ligature features: $features")
+        }
+    }
+
+    /** The feature tags of an OpenType font's GSUB table: table directory, then the GSUB header's FeatureList. */
+    private fun substitutionFeatures(font: ByteArray): Set<String> {
+        val data = ByteBuffer.wrap(font)
+        val tables = data.getShort(4).toInt() and 0xFFFF
+        val gsub = (0 until tables).map { 12 + it * 16 }.firstOrNull { tag(data, it) == "GSUB" } ?: return emptySet()
+        val base = data.getInt(gsub + 8)
+        val featureList = base + (data.getShort(base + 6).toInt() and 0xFFFF)
+        val count = data.getShort(featureList).toInt() and 0xFFFF
+        return (0 until count).map { tag(data, featureList + 2 + it * 6) }.toSet()
+    }
+
+    private fun tag(data: ByteBuffer, at: Int): String = String(ByteArray(4) { data.get(at + it) }, Charsets.US_ASCII)
+
     private fun uiModules(): List<File> = root
         .listFiles { file -> file.isDirectory && (file.name == "ui-kit" || file.name.startsWith("feature-")) }
         .orEmpty()
@@ -128,6 +176,26 @@ class BundledGlyphsTest {
         val KOTLIN_ESCAPE = Regex("""\\u([0-9A-Fa-f]{4})""")
         val XML_HEX_REFERENCE = Regex("""&#x([0-9A-Fa-f]{1,6});""")
         val XML_DECIMAL_REFERENCE = Regex("""&#([0-9]{1,7});""")
+        const val MONO_PREFIX = "jetbrains_mono_nf_"
+        val LIGATURE_FEATURES = setOf("liga", "calt", "clig", "dlig", "rlig")
+        val TERMINAL_RANGES: Map<String, List<Int>> = mapOf(
+            "box drawing" to (0x2500..0x257F).toList(),
+            "block elements" to (0x2580..0x259F).toList(),
+            "IEC power symbols" to (0x23FB..0x23FE).toList() + 0x2B58,
+            "Pomicons" to (0xE000..0xE00A).toList(),
+            "Powerline" to (0xE0A0..0xE0A3).toList() + (0xE0B0..0xE0B3).toList(),
+            "Powerline Extra" to (0xE0B4..0xE0D7).toList() - setOf(0xE0C9, 0xE0CB, 0xE0D3, 0xE0D5),
+            "Font Awesome Extension" to (0xE200..0xE2A9).toList(),
+            "Weather Icons" to (0xE300..0xE3E3).toList(),
+            "Seti-UI" to (0xE5FA..0xE6B7).toList(),
+            "Devicons" to (0xE700..0xE8EF).toList(),
+            "Font Logos" to (0xF300..0xF381).toList(),
+            "Octicons" to (0xF400..0xF533).toList(),
+            "Material Design Icons" to (0xF0001..0xF1AF0).toList(),
+            "Font Awesome, used" to listOf(0xF00C, 0xF013, 0xF017, 0xF023, 0xF071, 0xF07B, 0xF120, 0xF17C, 0xF233, 0xF2DB),
+            "Codicons, used" to listOf(0xEA60, 0xEB99),
+            "prompt and table marks" to listOf(0x276F, 0x2713, 0x2717, 0x25B2, 0x25BC),
+        )
         val SYSTEM_FAMILY = Regex("""\bFontFamily\.(Default|SansSerif|Serif|Monospace|Cursive)\b""")
     }
 }

@@ -1,0 +1,31 @@
+The monospace face of poctos
+
+ui-kit/src/commonMain/composeResources/font/jetbrains_mono_nf_regular.ttf and jetbrains_mono_nf_semibold.ttf are
+JetBrains Mono Nerd Font Mono, release 3.4.0 of Nerd Fonts (JetBrains Mono 2.304), modified by ui-kit/tools/mono_font.py:
+the ligature and alternate substitutions are removed, the slashed zero is the default zero, and the hinting is
+dropped. Every character of the source font is kept.
+
+JetBrains Mono
+  Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+  SIL Open Font License 1.1, the full text is in JetBrainsMono-OFL.txt beside this file.
+  JetBrains Mono declares no Reserved Font Name.
+
+Nerd Fonts (https://github.com/ryanoasis/nerd-fonts)
+  The patcher that added the glyph sets below is MIT licensed. A patched font keeps the licence of the font it was
+  made from, here the SIL Open Font License 1.1. The glyph sets come from these projects, under their own licences,
+  as the Nerd Fonts project lists them:
+
+  Powerline Symbols and Powerline Extra Symbols   MIT
+  IEC Power Symbols                               MIT
+  Seti-UI and Custom                              MIT
+  Devicons                                        MIT
+  Octicons (GitHub)                               MIT
+  Font Awesome                                    SIL OFL 1.1 (font), CC BY 4.0 (icons)
+  Font Awesome Extension                          MIT
+  Material Design Icons                           Apache License 2.0
+  Weather Icons                                   SIL OFL 1.1
+  Font Logos                                      The Unlicense
+  Pomicons                                        SIL OFL 1.1
+  Codicons (Microsoft)                            CC BY 4.0
+
+The copyright and licence lines are also in the fonts' own name table (IDs 0, 13 and 14), which the tool keeps.

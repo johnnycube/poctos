@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,6 +30,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
@@ -63,6 +68,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 
@@ -254,6 +260,55 @@ class DesignSystemScreenshotTest {
                 Text(detail, style = PoctosTheme.type.monoSmall, color = colors.textMuted)
             }
             action()
+        }
+    }
+
+    /**
+     * What a log or a terminal can hold: a powerline prompt, a table in box drawing, block bars, icons from the Nerd Font
+     * sets, and the pairs a ligature font would redraw. None of it may come out as a missing-glyph box or from a
+     * system font.
+     */
+    @Test
+    fun terminalGlyphs() = ScreenshotMatrix.capture(
+        "terminal-glyphs",
+        height = 420,
+        sizes = listOf(ScreenshotSize.COMPACT),
+        themes = ScreenshotTheme.entries,
+    ) {
+        val colors = PoctosTheme.colors
+        val terminal = PoctosTheme.type.terminal
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Log and terminal glyphs", style = MaterialTheme.typography.titleMedium)
+            Surface(shape = PoctosShapes.container, color = colors.raised, border = BorderStroke(1.dp, colors.line)) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text(
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = colors.canvas, background = colors.text)) { append(" \uF17C talos-cp-1 ") }
+                            withStyle(SpanStyle(color = colors.text, background = colors.line)) { append("\uE0B0") }
+                            withStyle(SpanStyle(color = colors.text, background = colors.line)) { append(" \uE0A0 main ") }
+                            withStyle(SpanStyle(color = colors.line)) { append("\uE0B0") }
+                            append(" \uF07B ~/homelab")
+                        },
+                        style = terminal,
+                        softWrap = false,
+                    )
+                    listOf(
+                        "\u276F talosctl -n 10.20.0.11 get members",
+                        "\u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u252C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u252C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+                        "\u2502 NODE       \u2502 TYPE         \u2502 READY   \u2502",
+                        "\u251C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u253C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u253C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524",
+                        "\u2502 talos-cp-1 \u2502 controlplane \u2502 \u2713 true  \u2502",
+                        "\u2502 talos-cp-3 \u2502 controlplane \u2502 \u2717 false \u2502",
+                        "\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518",
+                        "load \u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588  mem \u2588\u2588\u2588\u2588\u2588\u2593\u2592\u2591\u2591\u2591 53 %  \u25B2 \u25BC",
+                        "     \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588      \u256D\u2500\u2500\u2500\u2500\u256E \u2554\u2550\u2550\u2550\u2550\u2557",
+                        "     \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588      \u2570\u2500\u2500\u2500\u2500\u256F \u255A\u2550\u2550\u2550\u2550\u255D",
+                        "\uF17C \uE7B0 \uDB84\uDCFE \uE0A0 \uF07B \uF023 \uF013 \uF017 \uF071 \uF00C \uF233 \uF2DB \uF489 \uF120",
+                        "-> != >= <= === => |> www  0O 1lI rnm 8B",
+                    ).forEach { Text(it, style = terminal, softWrap = false) }
+                }
+            }
+            Text("E1207 10:00:04.110 kubelet: PLEG is not healthy -> != 0", style = PoctosTheme.type.monoSmall, color = colors.textMuted)
         }
     }
 
