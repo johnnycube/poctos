@@ -5,7 +5,7 @@ description: A read-only browser for Talos Linux clusters on Android. Members, m
 # The home page is laid out by layouts/home.html from these values. Strings are inline Markdown; {version} becomes
 # params.version of hugo.yaml. Describe only what is built.
 
-statement: poctos is a read‑only browser for Talos Linux clusters on Android.
+statement: poctos is a read-only browser for Talos Linux clusters on Android.
 lead: >-
   Version {version} reads Talos machines through their API (apid) and never changes them: members, status, services
   and etcd.
