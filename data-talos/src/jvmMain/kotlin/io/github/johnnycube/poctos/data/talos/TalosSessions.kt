@@ -24,6 +24,7 @@ import io.github.johnnycube.taloskmp.client.TalosClients
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
 import io.github.johnnycube.taloskmp.client.TalosIdentity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
@@ -38,10 +39,14 @@ import io.github.johnnycube.taloskmp.client.ServiceHealth as TalosServiceHealth
  * anchor, hostname verification on, and the client identity from the vault as PEM (decision 0001). The identity is
  * read only here, at the moment the session is built, and lives in the client until the session closes.
  */
-class TalosSessionFactory(
+class TalosSessionFactory internal constructor(
     private val ioContext: CoroutineContext,
-    private val callTimeout: Duration = 10.seconds,
+    private val callTimeout: Duration,
+    private val newClient: (List<TalosEndpoint>, String, TalosIdentity, Duration) -> TalosClient,
 ) : ClusterSessionFactory {
+    constructor(ioContext: CoroutineContext, callTimeout: Duration = 10.seconds) :
+        this(ioContext, callTimeout, { endpoints, ca, identity, timeout -> TalosClients.create(endpoints, ca, identity, timeout) })
+
     override suspend fun create(
         cluster: TalosCluster,
         identity: suspend () -> Outcome<VaultSecret.TalosIdentity>,
@@ -55,16 +60,16 @@ class TalosSessionFactory(
             is Outcome.Failure -> return read
             is Outcome.Success -> read.value
         }
+        var built: TalosClient? = null
         return try {
-            val client = withContext(ioContext) {
-                TalosClients.create(
-                    endpoints,
-                    cluster.caPem,
-                    TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()),
-                    callTimeout,
-                )
+            withContext(ioContext) {
+                built = newClient(endpoints, cluster.caPem, TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()), callTimeout)
             }
-            Outcome.Success(TalosClusterSession(cluster.id, client, ioContext))
+            Outcome.Success(TalosClusterSession(cluster.id, checkNotNull(built), ioContext))
+        } catch (e: CancellationException) {
+            // A lock cancelled the open while the client was built: nobody would close it, and it holds the key.
+            built?.close()
+            throw e
         } catch (_: IllegalArgumentException) {
             // The message may describe the key; the failure must not.
             Outcome.Failure(TalosFailure.Unexpected("the stored identity or CA cannot be used"))

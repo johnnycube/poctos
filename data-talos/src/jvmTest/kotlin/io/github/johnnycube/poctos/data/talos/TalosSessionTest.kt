@@ -21,14 +21,24 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
 import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.TalosClients
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okio.ByteString.Companion.toByteString
 import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.TimeSource
 import kotlin.time.Duration.Companion.seconds
 import cosi.resource.Metadata as CosiMetadata
 import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
@@ -39,8 +49,25 @@ class TalosSessionTest {
     private val apid = FakeApid(pki)
     private val factory = TalosSessionFactory(Dispatchers.IO, callTimeout = 5.seconds)
 
+    /** Holds the answer of a call that the test lets the server keep open. */
+    private val answer = CountDownLatch(1)
+
     @AfterTest
-    fun stop() = apid.close()
+    fun stop() {
+        answer.countDown()
+        apid.close()
+    }
+
+    /** A Version call that the server receives and does not answer until the test ends. */
+    private fun holdVersion(): CountDownLatch {
+        val received = CountDownLatch(1)
+        apid.on("/machine.MachineService/Version") {
+            received.countDown()
+            answer.await(30, TimeUnit.SECONDS)
+            FakeApid.ok(VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+        }
+        return received
+    }
 
     private fun identity(vararg roles: String = arrayOf("os:reader")): VaultSecret.TalosIdentity {
         val (keys, certificate) = pki.client(*roles)
@@ -151,6 +178,77 @@ class TalosSessionTest {
             Outcome.Success(broken)
         }
         assertEquals(Outcome.Failure(TalosFailure.Unexpected("the stored identity or CA cannot be used")), result)
+    }
+
+    /**
+     * A lock cancels the caller of a call the server holds open: the call ends at once, not at its timeout, and gives
+     * no answer at all, not even a failure. Wire cancels the HTTP call with its coroutine, which resets the stream.
+     */
+    @Test
+    fun aCancelledCallEndsAtOnceWithoutAnAnswer() = runBlocking<Unit> {
+        val received = holdVersion()
+        session().use { session ->
+            var outcome: Outcome<*>? = null
+            val call = launch(Dispatchers.Default) { outcome = session.version(null) }
+            assertTrue(received.await(10, TimeUnit.SECONDS))
+            val start = TimeSource.Monotonic.markNow()
+            withTimeout(2.seconds) {
+                call.cancel()
+                call.join()
+            }
+            assertTrue(call.isCancelled)
+            assertEquals(null, outcome)
+            assertTrue(start.elapsedNow() < 1.seconds, "ended after ${start.elapsedNow()}")
+        }
+    }
+
+    /**
+     * Closing a session ends a call that still runs within moments, with the failure of a closed client (talos-kmp
+     * closes a client's connections since 1172c9e). That failure is why a lock cancels the calls first: it must not
+     * reach a screen.
+     */
+    @Test
+    fun closingTheSessionEndsACallInFlightAtOnceAsUnreachable() = runBlocking<Unit> {
+        val received = holdVersion()
+        val session = session()
+        val call = async(Dispatchers.Default) { session.version(null) }
+        assertTrue(received.await(10, TimeUnit.SECONDS))
+        val start = TimeSource.Monotonic.markNow()
+        session.close()
+        val result = withTimeout(4.seconds) { call.await() }
+        assertIs<TalosFailure.Unreachable>((result as Outcome.Failure).failure)
+        assertTrue(start.elapsedNow() < 3.seconds, "ended after ${start.elapsedNow()}, the call timeout is 5 s")
+    }
+
+    /** A lock that cancels an open while its client is built: the client holds the key, so it is closed, not dropped. */
+    @Test
+    fun aClientBuiltForACancelledOpenIsClosed() = runBlocking<Unit> {
+        val building = CountDownLatch(1)
+        val built = CompletableDeferred<RecordingClient>()
+        val release = CountDownLatch(1)
+        val factory = TalosSessionFactory(Dispatchers.IO, 5.seconds) { endpoints, ca, identity, timeout ->
+            building.countDown()
+            release.await(10, TimeUnit.SECONDS)
+            RecordingClient(TalosClients.create(endpoints, ca, identity, timeout)).also { built.complete(it) }
+        }
+        val cluster = Fixtures.cluster(endpoints = listOf(apid.endpoint)).copy(caPem = TestPki.pem(pki.ca))
+        val open = launch(Dispatchers.Default) { factory.create(cluster) { Outcome.Success(identity()) } }
+        assertTrue(building.await(10, TimeUnit.SECONDS))
+        open.cancel()
+        release.countDown()
+        open.join()
+        val client = withTimeout(5.seconds) { built.await() }
+        assertTrue(client.closed)
+    }
+
+    private class RecordingClient(private val client: TalosClient) : TalosClient by client {
+        @Volatile
+        var closed = false
+
+        override fun close() {
+            closed = true
+            client.close()
+        }
     }
 
     private inline fun <T> ManagedClusterSession.use(block: (ManagedClusterSession) -> T): T = try {
