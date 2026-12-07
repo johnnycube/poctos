@@ -24,7 +24,7 @@
     <string name="lock_unlock">Unlock</string>
     <string name="lock_unlocking">Waiting for the system prompt</string>
     <string name="lock_failed_cancelled">Unlock was cancelled. Try again when you are ready.</string>
-    <string name="lock_failed_invalidated">Your screen lock or biometrics changed, so the stored credentials can no longer be decrypted. Reset the vault to remove your clusters and their keys, then import your talosconfigs again.</string>
+    <string name="lock_failed_invalidated">The stored credentials can no longer be decrypted, usually because the screen lock was removed. Reset the vault to remove your clusters and their keys, then import your talosconfigs again.</string>
     <string name="lock_failed">Unlock failed. Try again.</string>
     <string name="lock_reset_vault">Reset vault</string>
     <string name="lock_obscured">Another app is drawing over poctos. Close it to unlock.</string>

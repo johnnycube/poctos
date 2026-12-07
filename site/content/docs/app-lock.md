@@ -42,11 +42,17 @@ without overwriting it. No request starts until you unlock, and the connections 
 open until it timed out, five minutes at most. An import in progress forgets the talosconfig. After you unlock, the
 screens you had open come back and load again by themselves, and **Every 30 s** goes on where it was on.
 
-## When your screen lock or biometrics change
+## When the screen lock is removed
 
-Android invalidates the vault key when you remove the screen lock or change the enrolled biometrics. poctos then says
-that the stored credentials can no longer be decrypted and offers **Reset vault**. Resetting removes your clusters
-together with their keys, because they cannot connect without them. Import your talosconfigs again afterwards.
+Android invalidates the vault key when you remove the screen lock, that is, set it to None or Swipe. In rare cases
+Android can also lose the key for other reasons. poctos then says that the stored credentials can no longer be
+decrypted and offers **Reset vault**. Resetting removes your clusters together with their keys, because they cannot
+connect without them. Import your talosconfigs again afterwards.
+
+Changing your PIN, pattern or password keeps the vault key, and so does adding or removing a fingerprint or face. The
+key accepts the device credential, so Android ties it to your screen lock and not to the enrolled biometrics. poctos
+does not notice a newly added fingerprint: whoever can add one knows your device credential, which unlocks poctos
+anyway.
 
 ## Overlays
 

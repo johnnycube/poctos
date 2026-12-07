@@ -37,7 +37,7 @@
 
     <!-- Failures: one sentence per TalosFailure, shared by every screen. -->
     <string name="failure_vault_locked">The vault is locked. Unlock the app to continue.</string>
-    <string name="failure_vault_invalidated">The vault key is no longer valid, because the screen lock or the fingerprints changed. Import the talosconfig again.</string>
+    <string name="failure_vault_invalidated">The vault key is no longer valid, usually because the screen lock was removed. Import the talosconfig again.</string>
     <string name="failure_auth_cancelled">Authentication was cancelled.</string>
     <string name="failure_unreachable">The node cannot be reached, or its certificate is not from the cluster CA.</string>
     <string name="failure_timeout">The node did not answer in time.</string>

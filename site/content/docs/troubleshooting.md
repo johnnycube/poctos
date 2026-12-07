@@ -65,10 +65,10 @@ the lock screen.
 
 The vault key needs a screen lock (PIN, pattern or password). Set one in Android's settings, then open poctos.
 
-## "Your screen lock or biometrics changed"
+## "The stored credentials can no longer be decrypted"
 
-Android invalidated the vault key. Tap **Reset vault**, then import your talosconfigs again. See
-[Lock and vault](../app-lock/#when-your-screen-lock-or-biometrics-change).
+Android invalidated the vault key, usually because the screen lock was removed. Tap **Reset vault**, then import your
+talosconfigs again. See [Lock and vault](../app-lock/#when-the-screen-lock-is-removed).
 
 ## Can I reboot or upgrade a machine?
 
