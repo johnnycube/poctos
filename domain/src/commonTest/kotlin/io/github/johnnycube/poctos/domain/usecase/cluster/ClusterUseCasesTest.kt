@@ -18,6 +18,11 @@ import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.port.CredentialVault
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,6 +82,30 @@ class ImportClustersTest {
     fun aLockedVaultRefusesTheImport() = runTest {
         vault.lock()
         assertEquals(Outcome.Failure(TalosFailure.VaultLocked), import(listOf(Fixtures.context())))
+    }
+
+    /**
+     * A lock cancels the import (it forgets the talosconfig). Each context goes into the vault and then into the
+     * database; a cancellation between the two would leave an encrypted key in the vault that no cluster names. A
+     * context is stored whole or not at all, and the contexts after it are not started.
+     */
+    @Test
+    fun aLockDuringTheImportLeavesEachContextWholeOrNotAtAll() = runTest {
+        val written = CompletableDeferred<Unit>()
+        val slowVault = object : CredentialVault by vault {
+            override suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit> =
+                vault.put(ref, secret).also { written.await() }
+        }
+        val import = ImportClusters(clusters, slowVault, SequentialIds(), time)
+        val running = launch { import(listOf(Fixtures.context("lab"), Fixtures.context("edge"))) }
+        runCurrent()
+        running.cancel()
+        written.complete(Unit)
+        runCurrent()
+
+        val rows = clusters.observeAll().first()
+        assertEquals(listOf("lab"), rows.map { it.name })
+        assertEquals(rows.map { it.vaultRef }.toSet(), vault.entries.keys)
     }
 }
 

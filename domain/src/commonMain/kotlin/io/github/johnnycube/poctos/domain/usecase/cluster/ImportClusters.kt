@@ -12,12 +12,19 @@ import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.IdGenerator
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 
 /**
  * Stores the chosen contexts of a reviewed talosconfig, one cluster each. The identity goes to the vault first and the
  * row only after it, so a failure never leaves a cluster without its credentials; the row holds no secret, only the CA
  * (public, pinned here) and what the certificate says about itself.
+ *
+ * A context is stored whole or not at all, also when a lock cancels the import; the contexts after it are then not
+ * started, so a lock can leave the first of several contexts imported.
  *
  * Contexts with a blocking issue are refused as a whole: the review never offers them, and a caller that passes one gets
  * a failure instead of a half import.
@@ -51,9 +58,14 @@ class ImportClusters(
                 ),
                 addedAt = clock.now(),
             )
-            val stored = vault.put(cluster.vaultRef, VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem))
+            // A lock cancels the import between contexts, never inside one: a key in the vault without its row would
+            // stay there, encrypted, with no cluster to remove it. The vault's lock waits behind its put anyway.
+            currentCoroutineContext().ensureActive()
+            val stored = withContext(NonCancellable) {
+                vault.put(cluster.vaultRef, VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem))
+                    .also { if (it is Outcome.Success) clusters.save(cluster) }
+            }
             if (stored is Outcome.Failure) return stored
-            clusters.save(cluster)
             imported += cluster.id
         }
         return Outcome.Success(imported)
