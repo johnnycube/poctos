@@ -4,10 +4,10 @@ linkTitle: Not yet
 weight: 10
 ---
 
-poctos {{< version >}} is a read-only browser. 0.1.0 has run on a real phone
-against a real Talos cluster. The check of a release build on a phone, step by
-step, has not been run yet, so that the vault key sits in secure hardware there is known only indirectly: a release
-build refuses a key in software. 0.2 runs that check.
+poctos {{< version >}} is a read-only browser. The step-by-step check of a release build on a real phone is still
+open. The release code of 0.1.1 was checked on the Android emulator; 0.1.0 has run on a real phone against a real
+Talos cluster. So that the vault key sits in secure hardware on a phone is known only indirectly: a release build
+refuses a key in software. 0.2 runs that check.
 
 These are not in it:
 
