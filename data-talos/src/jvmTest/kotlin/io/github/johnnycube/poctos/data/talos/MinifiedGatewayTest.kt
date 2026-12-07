@@ -8,11 +8,13 @@ import java.io.DataInputStream
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.nio.file.Files
 import java.security.KeyPair
 import java.security.cert.X509Certificate
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
@@ -111,6 +113,64 @@ class MinifiedGatewayTest {
     @Test
     fun aServerCertificateForAnotherAddressIsRefused() = assertRefusedAlike("Hostname 127.0.0.1 not verified") { pki ->
         FakeApid(pki, presented = pki.server(ip = "192.0.2.1"))
+    }
+
+    /**
+     * A server that speaks only TLS 1.2, as a proxy that ends TLS might: refused with the failure of its own, and for the
+     * TLS version, not for a class R8 removed from the handshake or from the check of the alert.
+     */
+    @Test
+    fun aServerThatSpeaksOnlyTls12IsRefused() = assertRefusedAlike("protocol_version", failure = "TlsVersionUnsupported") { pki ->
+        FakeApid(pki, protocols = listOf("TLSv1.2"))
+    }
+
+    /**
+     * A server whose TLS predates TLS 1.3: it ignores `supported_versions` and answers in TLS 1.2. The client then raises
+     * the `protocol_version` alert itself, where a server that knows TLS 1.3 sends it ([aServerThatSpeaksOnlyTls12IsRefused]):
+     * talos-kmp looks for both, and the server here sees the client's alert, so this is the path that was taken.
+     */
+    @Test
+    fun aServerThatAnswersInTls12IsRefused() {
+        val pki = TestPki()
+        ServerSocket(0, 4, InetAddress.getLoopbackAddress()).use { listener ->
+            val alerts = CopyOnWriteArrayList<Int>()
+            thread(isDaemon = true) {
+                while (true) {
+                    val socket = runCatching { listener.accept() }.getOrNull() ?: break
+                    socket.use { answerInTls12(it, alerts) }
+                }
+            }
+            val talosconfig = pki.talosconfig("probe", pki.context("probe", "127.0.0.1:${listener.localPort}"))
+            val (plainExit, plainOutput) = probe(talosconfig, shrunk = false)
+            val (exit, output) = probe(talosconfig)
+            val plain = verdict(plainOutput).orEmpty()
+            assertTrue(plain.startsWith("FAILED version: TlsVersionUnsupported("), plainOutput)
+            assertTrue(plain.substringAfter(" because: ").contains("protocol_version"), plainOutput)
+            assertEquals(plain, verdict(output), "plain:\n$plainOutput\nshrunk:\n$output")
+            assertEquals(1, plainExit, plainOutput)
+            assertEquals(1, exit, output)
+            // Two connections per probe, the gateway's and the one that asks why; each ended with the client's alert.
+            assertEquals(List(4) { PROTOCOL_VERSION_ALERT }, alerts)
+        }
+    }
+
+    /** Reads the ClientHello, answers with a TLS 1.2 ServerHello and records the alert the client sends back. */
+    private fun answerInTls12(socket: Socket, alerts: MutableList<Int>) {
+        socket.soTimeout = 30_000
+        val input = DataInputStream(socket.getInputStream())
+        val header = ByteArray(5).also(input::readFully)
+        input.readFully(ByteArray(((header[3].toInt() and 0xff) shl 8) or (header[4].toInt() and 0xff)))
+        // ServerHello: TLS 1.2, a random, no session id, TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, no compression, no
+        // extensions. Nothing of TLS 1.3, so the client reads the version from the legacy field.
+        val body = byteArrayOf(3, 3) + ByteArray(32) { it.toByte() } + byteArrayOf(0, 0xc0.toByte(), 0x2b, 0)
+        val handshake = byteArrayOf(2, 0, 0, body.size.toByte()) + body
+        socket.getOutputStream().apply {
+            write(byteArrayOf(22, 3, 3, 0, handshake.size.toByte()) + handshake)
+            flush()
+        }
+        val record = ByteArray(5).also(input::readFully)
+        val content = ByteArray(((record[3].toInt() and 0xff) shl 8) or (record[4].toInt() and 0xff)).also(input::readFully)
+        if (record[0].toInt() == ALERT) alerts += content.last().toInt() and 0xff
     }
 
     /**
@@ -274,10 +334,10 @@ class MinifiedGatewayTest {
 
     /**
      * Connects with a valid identity of a fresh cluster to the server [apid] makes for it, once with the shrunk gateway
-     * and once with the plain one: both must fail before any request, with the same failure and causes, and the causes
+     * and once with the plain one: both must fail before any request, with the same [failure] and causes, and the causes
      * must name [reason]. A class that R8 removed from the check would fail the handshake too, but for another reason.
      */
-    private fun assertRefusedAlike(reason: String, apid: (TestPki) -> FakeApid) {
+    private fun assertRefusedAlike(reason: String, failure: String = "Unreachable", apid: (TestPki) -> FakeApid) {
         val pki = TestPki()
         apid(pki).use { server ->
             server.answer(
@@ -288,7 +348,7 @@ class MinifiedGatewayTest {
             val (plainExit, plainOutput) = probe(talosconfig, shrunk = false)
             val (exit, output) = probe(talosconfig)
             val plain = verdict(plainOutput)
-            assertTrue(plain.orEmpty().startsWith("FAILED version: Unreachable("), plainOutput)
+            assertTrue(plain.orEmpty().startsWith("FAILED version: $failure("), plainOutput)
             assertTrue(plain.orEmpty().substringAfter(" because: ").contains(reason), plainOutput)
             assertEquals(plain, verdict(output), "plain:\n$plainOutput\nshrunk:\n$output")
             assertEquals(1, plainExit, plainOutput)
@@ -347,6 +407,9 @@ class MinifiedGatewayTest {
         const val SIGNATURE_ALGORITHMS = 13
         const val SUPPORTED_VERSIONS = 43
         const val KEY_SHARE = 51
+
+        const val ALERT = 21
+        const val PROTOCOL_VERSION_ALERT = 70
 
         /** ffdhe2048, ffdhe3072 and ffdhe4096: the finite field groups, whose provider classes the rules do not keep. */
         val FINITE_FIELD_GROUPS = 0x0100..0x0102
