@@ -40,7 +40,7 @@ class PoctosColors(
     val primaryFill: Color,
     /**
      * Tint of a selected row or tile: the accent, thin enough for muted text and every status colour to keep 4.5:1.
-     * Never draw [outline] on it: the control edge falls to 2.76:1 on a selected row in dark and 2.66:1 in true black.
+     * Never draw [outline] on it: the control edge falls to 2.76:1 on a selected row in dark and 2.66:1 in light.
      * A selected thing takes the accent for its edge instead, as the chips and the context choice do.
      */
     val selected: Color,

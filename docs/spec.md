@@ -211,7 +211,7 @@ The tints carry no state alone: a selected row has an ink bar at its start, a se
 primary button its ink edge, a checked box its mark. Disabled controls are exempt and drawn at 38 % of the text
 colour.
 
-Never draw the `outline` edge on a selection: on a selected row it falls to 2.76:1 in dark and 2.66:1 in true black.
+Never draw the `outline` edge on a selection: on a selected row it falls to 2.76:1 in dark and 2.66:1 in light (true black keeps 3.66:1).
 A selected chip or context choice takes the accent for its edge instead, and no selected row holds an outlined
 control.
 
