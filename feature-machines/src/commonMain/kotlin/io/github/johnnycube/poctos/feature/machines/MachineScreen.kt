@@ -89,6 +89,9 @@ import org.jetbrains.compose.resources.stringResource
 /** Enough for the longest DNS name, 253 characters, at the width of a phone. */
 private const val HOSTNAME_LINES = 10
 
+/** The machine's header and parts keep to a readable width on wide windows. */
+private val ContentMaxWidth = 760.dp
+
 object MachineTags {
     const val TITLE = "machine-title"
     const val REFRESH = "machine-refresh"
@@ -110,35 +113,39 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
     AutoRefresh(autoRefresh && state.failure == null) { onIntent(MachineIntent.Refresh) }
     val route = state.route
     Column(modifier.fillMaxSize()) {
-        TitleWithActions(
-            title = {
-                UntrustedText(
-                    route.hostname,
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = HOSTNAME_LINES,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag(MachineTags.TITLE).semantics { heading() },
-                )
-            },
-            actions = {
-                AutoRefreshToggle(autoRefresh, { autoRefresh = it })
-                IconAction(
-                    PoctosIcons.Refresh,
-                    stringResource(Res.string.refresh),
-                    { onIntent(MachineIntent.Refresh) },
-                    Modifier.testTag(MachineTags.REFRESH),
-                )
-            },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-        // On its own line, so the node address is never cut off by the actions beside the hostname.
-        UntrustedText(
-            "${stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)} · ${route.node}",
-            style = PoctosTheme.type.monoSmall,
-            color = PoctosTheme.colors.textMuted,
-            maxLines = detailLines(),
-            modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
-        )
+        // The header keeps to the content's column, so on a wide window the actions end where the content ends.
+        Column(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()) {
+            TitleWithActions(
+                title = {
+                    UntrustedText(
+                        route.hostname,
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = HOSTNAME_LINES,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag(MachineTags.TITLE).semantics { heading() },
+                    )
+                },
+                actions = {
+                    AutoRefreshToggle(autoRefresh, { autoRefresh = it })
+                    IconAction(
+                        PoctosIcons.Refresh,
+                        stringResource(Res.string.refresh),
+                        { onIntent(MachineIntent.Refresh) },
+                        Modifier.testTag(MachineTags.REFRESH),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            // On its own line, so the node address is never cut off by the actions beside the hostname.
+            val kind = stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
+            UntrustedText(
+                "$kind · ${route.node}",
+                style = PoctosTheme.type.monoSmall,
+                color = PoctosTheme.colors.textMuted,
+                maxLines = detailLines(),
+                modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
+            )
+        }
         ActivityBar(
             active = state.loading || state.refreshing,
             description = stringResource(if (state.loading) Res.string.machine_loading else Res.string.machine_refreshing),
@@ -158,7 +165,11 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                 else -> StaleContent(state.refreshing, stringResource(Res.string.machine_refreshing)) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
                         Column(
-                            Modifier.widthIn(max = 760.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                            Modifier
+                                .widthIn(max = ContentMaxWidth)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(bottom = 24.dp),
                         ) {
                             failure?.let {
                                 FailureBlock(

@@ -31,13 +31,31 @@ class MachinesUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
 
     /**
+     * On a wide window the machine's content stops at 760 dp, so the content reads in lines of a readable length. Its
+     * actions stay with it: refresh ends where the content ends, not at the far edge of the window.
+     */
+    @Test
+    fun onAWideWindowTheActionsStayInTheContentColumn() {
+        val expanded = ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.DARK)
+        ScreenshotMatrix.render(expanded, content = { MachineScreen(MachineSamples.controlPlane, {}) }) {
+            val column = with(density) { 760.dp.toPx() }
+            val refresh = onNodeWithTag(MachineTags.REFRESH).fetchSemanticsNode().boundsInRoot
+            val services = onNodeWithTag(MachineTags.SERVICES).fetchSemanticsNode().boundsInRoot
+            assertTrue(refresh.right <= column, "refresh ends at ${refresh.right} px, the column at $column px")
+            assertTrue(refresh.right <= services.right, "refresh ends at ${refresh.right} px, the services at ${services.right} px")
+        }
+    }
+
+    /**
      * At twice the font size on a 320 dp phone, every name and address is whole, wrapped where it must: cut to one line,
      * the three control planes all read "talo…".
      */
     @Test
     fun atTwiceTheFontSizeTheMemberListShowsWholeNames() {
         val rows = MachineSamples.members.rows.map { it.member }
-        ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = { MembersScreen(MachineSamples.members, {}) }) {
+        ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = {
+            MembersScreen(MachineSamples.members, {})
+        }) {
             assertWhole(*rows.map { it.hostname }.toTypedArray())
             assertWhole(*rows.map { listOf(it.node, it.operatingSystem).filter(String::isNotBlank).joinToString(" · ") }.toTypedArray())
             assertWhole("nodeReady: kubelet is not healthy")
@@ -55,7 +73,9 @@ class MachinesUiTest {
         }) {
             assertWholeContaining("local network access")
         }
-        ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = { MembersScreen(MachineSamples.members, {}) }) {
+        ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = {
+            MembersScreen(MachineSamples.members, {})
+        }) {
             onNodeWithText("Show all").assertExists()
         }
     }

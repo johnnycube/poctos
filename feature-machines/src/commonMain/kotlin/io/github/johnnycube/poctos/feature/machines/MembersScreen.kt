@@ -221,7 +221,10 @@ private fun MembersSkeleton() {
     Skeleton(stringResource(Res.string.members_loading)) {
         Column {
             repeat(3) { index ->
-                Row(Modifier.fillMaxWidth().height(Dimensions.ListRowMinHeight).padding(horizontal = Dimensions.ScreenInset), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth().height(Dimensions.ListRowMinHeight).padding(horizontal = Dimensions.ScreenInset),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SkeletonLine(PoctosTheme.type.mono, Modifier.width(if (index == 0) 160.dp else 130.dp))
                         SkeletonLine(PoctosTheme.type.monoSmall, Modifier.width(200.dp))
