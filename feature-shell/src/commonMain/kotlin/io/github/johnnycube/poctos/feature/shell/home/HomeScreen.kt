@@ -197,14 +197,26 @@ private fun FocusAfterRemove(
         if (count == 0) {
             // The empty Home lays out its import button a frame later (it measures before it composes).
             withFrameNanos {}
-            importFocus.requestFocus()
+            importFocus.requestFocusIfThere()
         } else {
             if (listState.layoutInfo.visibleItemsInfo.none { it.key == TITLE_KEY }) {
                 listState.scrollToItem(0)
                 withFrameNanos {}
             }
-            manageFocus.requestFocus()
+            manageFocus.requestFocusIfThere()
         }
+    }
+}
+
+/**
+ * Asks for the focus only of a control that is there after the frame: Home may show no import button (not ready yet) or
+ * have left meanwhile, and a request without a control throws on some Compose versions. Then the focus stays put.
+ */
+private fun FocusRequester.requestFocusIfThere() {
+    try {
+        requestFocus()
+    } catch (_: IllegalStateException) {
+        // No control took the request: nothing to move the focus to.
     }
 }
 

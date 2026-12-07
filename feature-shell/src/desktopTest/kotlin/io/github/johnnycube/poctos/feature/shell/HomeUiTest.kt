@@ -323,6 +323,17 @@ class HomeUiTest {
         onNodeWithTag(ELSEWHERE).assertIsFocused()
     }
 
+    /** The focus is only asked of a control that is there: rows that go while Home is not ready leave no import button. */
+    @Test
+    fun theFocusIsNotAskedOfAnImportThatIsNotThere() = runDesktopComposeUiTest(width = 400, height = 860) {
+        var rows by mutableStateOf(ShellSamples.rows)
+        setContent { PoctosTheme { HomeScreen(rows, ready = false, onIntent = {}, managing = true) } }
+        tabTo(HomeTags.remove("homelab"))
+        runOnIdle { rows = emptyList() }
+        waitForIdle()
+        onNodeWithTag(HomeTags.IMPORT).assertDoesNotExist()
+    }
+
     /** Esc goes back, and the shell's Back leaves Manage before anything else (ShellViewModelTest). */
     @Test
     fun escapeAsksTheShellToGoBackWhileManaging() {
