@@ -18,6 +18,7 @@ This document describes milestone 1 as built and the decisions behind it. The ma
 | Gateway on the JVM target | talos-kmp's TLS uses Bouncy Castle JSSE on the JVM; Android consumes the JVM target, like pock8s's `data-kube` |
 | Same modules, same rules as pock8s | Two apps, one way of working: the owner moves between them without relearning |
 | Writes come in 0.6, and only three: reboot, shutdown, upgrade | Decided by the owner on 7 December 2026. Until 0.6 the first row holds as written. See "Decided for later versions" and `docs/ROADMAP.md` |
+| Sibling look: shared structure, own ink accent and squared forms | Decided by the owner on 7 December 2026. The apps read as one developer's through the mark, type, status vocabulary and structure; no accent hue, warm graphite and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
 
 ## Product scope
 
@@ -112,8 +113,81 @@ by itself. A refresh keeps the shown content, dimmed, until the answer replaces 
 As in pock8s, with the cluster and the node as the two context values: a dock with a home button, the cluster chip
 (with its role marker) and the node chip on compact and medium windows; a rail with the clusters and a breadcrumb on
 expanded ones. Medium and expanded windows show the machine beside the member list. The status language, the
-activity indicator (400 ms delay, 500 ms minimum, placeholders in the rows' geometry) and the themes are pock8s's;
-the app follows the system's light or dark setting.
+activity indicator (400 ms delay, 500 ms minimum, placeholders in the rows' geometry) are pock8s's; the look is
+poctos's own (next section). The app follows the system's light or dark setting and offers true black.
+
+### Look: the sibling contract
+
+poctos and pock8s come from the same developer and must read so. pock8s keeps its look; poctos differs where the
+difference says something, and nowhere else.
+
+**Shared, kept the same in both apps:**
+
+- The mark: dark tile, violet container, ink glyph and the green dot of a healthy node, built the same way
+  (`branding/`). The violet stays in the mark; the app itself has no accent hue.
+- Type: Atkinson Hyperlegible Next for text, the same type scale (body 15 sp, headline 22 sp, title 16 sp, label 13 sp),
+  and a monospace face for everything a machine names.
+- The status vocabulary: the six states of `HealthState`, the same glyphs, words and colours, never colour alone.
+- Structure: a dock with the home button on phones, a rail and a breadcrumb on wide windows, the title with its
+  actions at the top of a screen, rows of name, second line and status.
+- Spacing: the screen inset, the row heights and gaps, 48 dp touch targets.
+- The lock screen's layout and wording.
+
+**poctos's own, on purpose:**
+
+- No accent hue. The accent is the ink itself: the text colour (`accent` = `DBD5CE` dark, `241D16` light). pock8s has
+  violet.
+- Warm graphite neutrals (canvas `1D1916`, light `F2F0ED`) where pock8s is cool slate.
+- Squared forms: radii of 2 dp (marks), 4 dp (controls) and 8 dp (cards, sheets), where pock8s is rounder (8 to 14 dp
+  and pills).
+- Actions told apart by form, not by colour: a primary action is an ink edge with a faint ink tint and a semibold
+  label (`PrimaryButton`); a secondary one has the `outline` edge (`SecondaryButton`); an action inside a row is a
+  smaller outlined slab (`RowAction`); a stand-alone text action (Add cluster, Show all, Start over, Cancel in a
+  dialog) is underlined (`TextAction`), and nothing else is. Removing a cluster is the one filled button, in the
+  failed colour (`DestructiveButton`).
+- A visible focus ring for keyboard and switch access: 2 dp of ink, 4 dp outside the control (`Modifier.focusRing`).
+- The monospace face is JetBrains Mono Nerd Font Mono, built without ligatures and with the slashed zero by
+  `ui-kit/tools/mono_font.py`, so logs, prompts and TUIs draw their box drawing, powerline and icon glyphs.
+  pock8s still uses Atkinson Hyperlegible Mono; the mono face becomes shared when pock8s takes the same font.
+
+The side-by-side renders of Home, a list, a detail and the lock in both apps are the check of this contract; they are
+made from both apps' goldens, not kept in this repository.
+
+**Contrast.** Measured with the WCAG 2 formula on the tokens of `PoctosColors`, the lowest ratio of each pair over
+canvas, surface and raised; a tint is composited over its ground first. `PoctosColorsContrastTest` asserts every
+required row, so a token change that breaks one fails the build. Text needs 4.5:1, a control's boundary, a state
+mark and the focus ring 3:1 (WCAG 1.4.3, 1.4.11).
+
+| Pair | Needs | Dark | True black | Light |
+| --- | --- | --- | --- | --- |
+| Body text on canvas, surface, raised | 4.5 | 11.91 | 15.34 | 14.63 |
+| Muted text (second lines, labels) | 4.5 | 5.71 | 7.36 | 5.74 |
+| Ink accent as text (text actions, Show all) | 4.5 | 9.96 | 12.83 | 14.63 |
+| Control edge `outline` (secondary, row action, chips, fields) | 3.0 | 3.05 | 3.93 | 3.10 |
+| Ink accent as a mark (focus ring, selected edge, progress) | 3.0 | 9.96 | 12.83 | 14.63 |
+| Primary label on its tint | 4.5 | 8.31 | 10.57 | 11.99 |
+| Primary edge on its tint | 3.0 | 6.95 | 8.84 | 11.99 |
+| Status colour as glyph | 3.0 | 4.75 | 6.11 | 4.65 |
+| Status colour as text | 4.5 | 4.75 | 6.11 | 4.65 |
+| Text on a selected row or rail tile | 4.5 | 8.76 | 11.77 | 12.57 |
+| Muted text on a selected member row | 4.5 | 5.15 | 6.85 | 4.94 |
+| Selected edge and status glyphs on a selection | 3.0 | 3.49 | 4.69 | 3.99 |
+| Text on a selected chip | 4.5 | 7.08 | 9.42 | 10.62 |
+| Check mark on a checked box | 3.0 | 11.99 | 12.82 | 14.63 |
+| Label on the failed (destructive) fill | 4.5 | 5.71 | 6.87 | 5.60 |
+| Text on the escape tint | 4.5 | 8.60 | 9.97 | 10.88 |
+| Selection tint against its neighbour (the edge carries the state) | info | 1.33 | 1.21 | 1.16 |
+| Primary tint against its ground (the edge carries the boundary) | info | 1.41 | 1.33 | 1.22 |
+| Divider `line` on canvas (decorative) | info | 1.65 | 1.61 | 1.34 |
+
+The tints carry no state alone: a selected row has an ink bar at its start, a selected rail tile a 2 dp ink edge, a
+primary button its ink edge, a checked box its mark. Disabled controls are exempt and drawn at 38 % of the text
+colour.
+
+**Large font.** Every size is in sp. At twice the font size on a 320 dp phone, a title moves below its actions
+(`TitleWithActions`), a row's action below the row's text (`ActionBesideOrBelow`), and the CA fingerprint keeps two
+halves of eight groups, broken into quarters and pairs rather than inside a group. Goldens hold these cases
+(`home-large-font`, `members-large-font`, `lock-large-font`, `add-review-narrow-large-font`).
 
 ## Architecture
 
