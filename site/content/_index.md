@@ -161,7 +161,9 @@ security:
   - term: App lock
     text: >-
       poctos starts locked and locks again after 60 seconds in the background, when the screen turns off and when the
-      device locks. Locking closes every connection.
+      device locks. Locking closes the client of every cluster, and no request starts until you unlock. In 0.1.0 a
+      request that is running at that moment still finishes, within 10 seconds, and its connection can then stay
+      open for up to five minutes.
   - term: On the screen
     text: >-
       Every window sets `FLAG_SECURE`: screenshots, screen recording and the preview in the recent apps are blocked.
