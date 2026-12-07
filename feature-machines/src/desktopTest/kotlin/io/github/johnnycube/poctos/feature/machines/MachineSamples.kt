@@ -62,6 +62,12 @@ internal object MachineSamples {
     const val LONG_HOSTNAME = "talos-prod-eu-central-1-controlplane-03"
     val longHostname = controlPlane.copy(route = controlPlane.route.copy(hostname = LONG_HOSTNAME))
 
+    /** No hyphen and no dot to break at: the line breaks where it is full. */
+    val unbrokenHostname = controlPlane.copy(route = controlPlane.route.copy(hostname = "ip10020030040computeeucentral1internalexamplecloudnode"))
+
+    /** More than the title's ten lines hold on a phone: the name of a machine is whatever the machine says. */
+    val endlessHostname = controlPlane.copy(route = controlPlane.route.copy(hostname = "node-" + "0123456789abcdef-".repeat(18)))
+
     /** A worker whose kubelet is unhealthy and whose memory call was refused: the rest still shows. */
     val troubledWorker = homelab[4].copy(failures = mapOf(TalosCall.MEMORY to TalosFailure.PermissionDenied("not authorized")))
         .let { MachineState(route(it), loading = false, detail = detail(it, controlPlane = false)) }

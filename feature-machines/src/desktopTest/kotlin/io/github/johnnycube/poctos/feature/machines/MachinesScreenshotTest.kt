@@ -1,6 +1,10 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
+import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import kotlin.test.Test
 
 class MachinesScreenshotTest {
@@ -28,6 +32,20 @@ class MachinesScreenshotTest {
     /** The whole name, at every width: beside the actions where it fits, below them on a phone. */
     @Test
     fun longHostname() = ScreenshotMatrix.capture("machine-long-hostname") { MachineScreen(MachineSamples.longHostname, {}) }
+
+    /** Where a name has nowhere to break, where the text is large, and where even ten lines are not enough. */
+    @Test
+    fun longHostnameOnAPhone() {
+        val phone = listOf(ScreenshotSize.COMPACT)
+        ScreenshotMatrix.capture("machine-unbroken-hostname", phone, height = 420) { MachineScreen(MachineSamples.unbrokenHostname, {}) }
+        ScreenshotMatrix.capture("machine-long-hostname-large-font", phone, height = 560) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                MachineScreen(MachineSamples.longHostname, {})
+            }
+        }
+        ScreenshotMatrix.capture("machine-endless-hostname", phone, height = 640) { MachineScreen(MachineSamples.endlessHostname, {}) }
+    }
 
     @Test
     fun troubledWorker() = ScreenshotMatrix.capture("machine-worker-trouble", height = 1300) {

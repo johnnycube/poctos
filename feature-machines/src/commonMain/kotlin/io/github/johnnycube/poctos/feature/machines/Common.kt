@@ -17,7 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -39,15 +41,25 @@ import kotlin.time.Duration.Companion.seconds
  * A screen's title with its actions. They share a line while the whole title fits beside the actions. A title that does
  * not, a long hostname on a phone, moves below them and takes the full width on as many lines as it needs: the actions
  * keep their place, and nothing of the name is cut.
+ *
+ * A screen reader goes by position, and would then read the actions before the heading they belong to. So the two are
+ * one traversal group, and in it the title is a group of its own with the lower index: Compose sorts only groups and
+ * what a screen reader can focus, an index on a plain box around the title would never be looked at. A test holds the
+ * order of that sort for both placements; what TalkBack says on a device has not been tried.
  */
 @Composable
 fun TitleWithActions(title: @Composable () -> Unit, actions: @Composable () -> Unit, modifier: Modifier = Modifier) {
     Layout(
         content = {
-            Box { title() }
+            Box(
+                Modifier.semantics {
+                    isTraversalGroup = true
+                    traversalIndex = TITLE_FIRST
+                },
+            ) { title() }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TitleGap)) { actions() }
         },
-        modifier = modifier,
+        modifier = modifier.semantics { isTraversalGroup = true },
     ) { (titleBox, actionRow), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val inset = TitleInset.roundToPx()
@@ -72,6 +84,9 @@ fun TitleWithActions(title: @Composable () -> Unit, actions: @Composable () -> U
         }
     }
 }
+
+/** Before the actions, whose index is the default, 0. */
+private const val TITLE_FIRST = -1f
 
 private val TitleInset = 20.dp
 private val TitleGap = 8.dp

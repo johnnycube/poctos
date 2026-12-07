@@ -3,8 +3,10 @@ title: A machine
 weight: 4
 ---
 
-The machine screen shows one Talos node. Its title is the hostname, with the role and the address below it. The
-hostname is always shown whole: one that does not fit beside the refresh actions moves below them and wraps.
+The machine screen shows one Talos node. Its title is the hostname, with the role and the address below it. A
+hostname that does not fit beside the refresh actions moves below them and wraps, so it is shown whole. Only a name
+of more than 256 characters is shortened, with the number of characters left out; and at a very large font size a
+name that needs more than ten lines ends in an ellipsis.
 
 Each section is its own call to the machine, with its own answer or failure. A call that fails, for example because
 the certificate's roles do not allow it or because a service does not answer in time, shows its failure in its

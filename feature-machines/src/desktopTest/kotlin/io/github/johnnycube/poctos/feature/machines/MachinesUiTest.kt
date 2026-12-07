@@ -1,10 +1,15 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -104,6 +109,33 @@ class MachinesUiTest {
         }
     }
 
+    /**
+     * Drawn below the actions or beside them, the title is read first: by position alone the actions would come before a
+     * title that is drawn below them. The order is the one Compose's traversal sort gives, see [readingOrder].
+     */
+    @Test
+    fun theTitleIsReadBeforeTheActions() {
+        for (sample in listOf(MachineSamples.controlPlane, MachineSamples.longHostname)) {
+            ScreenshotMatrix.render(compact, content = { MachineScreen(sample, {}) }) {
+                val order = readingOrder(onRoot(useUnmergedTree = true).fetchSemanticsNode()).map { it.id }
+                fun place(what: String, node: SemanticsNodeInteraction): Int =
+                    order.indexOf(node.fetchSemanticsNode().id).also { assertTrue(it >= 0, "$what is read at all") }
+                val title = place("the title", onNodeWithTag(MachineTags.TITLE, useUnmergedTree = true))
+                val autoRefresh = place(
+                    "the auto refresh choice",
+                    onNodeWithContentDescription("Refresh every 30 seconds while this screen is open", useUnmergedTree = true),
+                )
+                val refresh = place("refresh", onNodeWithTag(MachineTags.REFRESH, useUnmergedTree = true))
+                val address = place("the address", onNodeWithText(sample.route.node, substring = true, useUnmergedTree = true))
+                assertEquals(
+                    listOf(title, autoRefresh, refresh, address).sorted(),
+                    listOf(title, autoRefresh, refresh, address),
+                    "${sample.route.hostname}: title, auto refresh, refresh, address are read in this order",
+                )
+            }
+        }
+    }
+
     /** The auto refresh choice is the screen's own saveable state: it survives recreation, and RecreationTester checks it fits a Bundle. */
     @Test
     fun autoRefreshSurvivesRecreation() = runDesktopComposeUiTest(width = 400, height = 860) {
@@ -113,4 +145,29 @@ class MachinesUiTest {
         recreation.recreate()
         onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").assertIsSelected()
     }
+}
+
+/**
+ * The nodes of a screen in the order a screen reader moves through them: Compose's own sort of the semantics tree, by
+ * traversal groups, position and traversal index, called the way its Android accessibility delegate calls it. The sort
+ * is internal to Compose, so it is reached by name; after a Compose update that moves it this fails, and the order has
+ * to be proven again. It runs on the desktop here: what TalkBack then says on a device is not part of this.
+ */
+private fun readingOrder(root: SemanticsNode): List<SemanticsNode> {
+    val sort = Class.forName("androidx.compose.ui.semantics.SemanticsSortKt").declaredMethods
+        .single { it.name.substringBefore('$') == "subtreeSortedByGeometryGrouping" }
+        .apply { isAccessible = true }
+    val everyNode: (SemanticsNode) -> Boolean = { true }
+    // isScreenReaderFocusable of the delegate: a node that merges its descendants, or a leaf with something to say.
+    val focusable: (SemanticsNode) -> Boolean = { node ->
+        val config = node.config
+        val speaks = config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() != null ||
+            config.getOrNull(SemanticsProperties.Text)?.firstOrNull() != null ||
+            config.getOrNull(SemanticsProperties.StateDescription) != null ||
+            config.getOrNull(SemanticsProperties.ToggleableState) != null ||
+            config.getOrNull(SemanticsProperties.Selected) != null
+        config.isMergingSemanticsOfDescendants || (speaks && node.children.isEmpty())
+    }
+    @Suppress("UNCHECKED_CAST")
+    return sort.invoke(null, root, everyNode, focusable, listOf(root)) as List<SemanticsNode>
 }
