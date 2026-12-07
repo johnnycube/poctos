@@ -46,10 +46,12 @@ fun ContextBreadcrumb(state: ContextBarState, actions: ContextBarActions, modifi
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                val cluster = state.cluster
+                // Without an open cluster the path is empty: the rail beside it lists the clusters and holds the + that
+                // adds one, so a chip here would be a second add in the same chrome (pock8s's empty chip picks instead).
+                val cluster = state.cluster ?: return@Row
                 ClusterChip(cluster, actions, Modifier.widthIn(max = 360.dp).testTag(ContextTags.CLUSTER))
                 val node = state.node
-                if (cluster != null && node != null) {
+                if (node != null) {
                     Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(16.dp))
                     NodeChip(node, actions, Modifier.widthIn(max = 360.dp).testTag(ContextTags.NODE))
                 }

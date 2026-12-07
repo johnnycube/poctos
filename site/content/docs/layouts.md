@@ -25,7 +25,7 @@ is marked in the list.
 ## Tablets: rail and breadcrumb
 
 On large windows a rail on the left holds Home, your clusters and **+** to add one; a cluster in the rail is one tap
-away. A breadcrumb on top shows the cluster and the machine. The machine opens beside the member list, as on medium
+away. A breadcrumb on top shows the open cluster and machine, and stays empty until you open one. The machine opens beside the member list, as on medium
 windows.
 
 {{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout: a rail with Home, the clusters basement, edge-admin and homelab, and a plus button; the cluster list with role advice, certificate expiry and endpoints" caption="The rail on a tablet" >}}

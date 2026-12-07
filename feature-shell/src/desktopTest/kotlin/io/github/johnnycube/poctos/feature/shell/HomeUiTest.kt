@@ -1,6 +1,9 @@
 package io.github.johnnycube.poctos.feature.shell
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,6 +47,23 @@ class HomeUiTest {
             onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performClick()
         }
         assertEquals(listOf(ShellIntent.RequestRemoval(ClusterId("edge")), ShellIntent.ConfirmRemoval), intents)
+    }
+
+    /**
+     * One way to add a cluster per place, as in pock8s: on a wide Home, Home's own "Add cluster" and the rail's +. The
+     * breadcrumb beside the rail shows a cluster once one is open and offers no third add before that.
+     */
+    @Test
+    fun aWideHomeOffersOneAddPerPlace() {
+        ScreenshotMatrix.render(expanded, content = { ShellScreen(ShellSamples.home, {}) }) {
+            val adds = onAllNodes(
+                hasClickAction() and (hasText("Add", substring = true) or hasContentDescription("Add", substring = true)),
+            ).fetchSemanticsNodes()
+            onNodeWithTag(HomeTags.ADD).assertExists()
+            onNodeWithTag(ContextTags.ADD).assertExists()
+            onNodeWithTag(ContextTags.CLUSTER).assertDoesNotExist()
+            assertEquals(2, adds.size, "add actions: " + adds.map { it.config })
+        }
     }
 
     /** The row action is drawn smaller than a stand-alone button, but its target is not. */
