@@ -15,6 +15,7 @@ cd site
 hugo server            # http://localhost:1313, live reload
 hugo --minify          # the site in public/
 ./check-offline.sh     # build without network, check public/ for anything remote, check accessibility
+A11Y=require ./check-offline.sh   # the same, and it fails where the accessibility checks cannot run
 ```
 
 `check-offline.sh` builds with `hugo --minify` inside `unshare -rn` (a user namespace without network), with
@@ -23,27 +24,41 @@ hugo --minify          # the site in public/
 on this site, and every other absolute URL must be on the allow-list at the top of the script. Where unprivileged
 user namespaces are not available, it falls back to the environment variables alone and says so.
 
-Its last step runs `a11y-check.mjs` on `public/` in a headless Chromium: the contrast of every text on every page in
-light and dark, a Tab walk through the home page and a guide page that wants a visible outline on every stop and no
-stop inside anything hidden (light, dark, forced colours, 1280 and 360 px), and no sideways scrolling at 320 px. It
-needs Node 22 or newer and Chromium (`CHROME=/path` overrides the lookup), serves `public/` on 127.0.0.1 and lets the
-browser resolve no other host. Where Node or Chromium is missing, the step is skipped with a message, and the last
-line says "accessibility NOT checked". `node a11y-check.mjs --walk` prints the tab order of the home page.
+Its last step runs `a11y-check.mjs` on `public/` in a headless Chromium:
+
+- every page loads, has text and asks for no file that the site does not have;
+- the contrast of every text on every page in light and dark, with the text of `::before` and `::after`, the
+  placeholders, and once with the search open;
+- a walk through the home page and a guide page with Tab and back with Shift+Tab, at 1280, 768 and 360 px, in
+  light and dark, and with Tab in forced colours: every stop is on the screen, not inside anything hidden, not
+  under the navbar or anything else, and shows an outline;
+- at 360 px with the drawer open, no stop in the page behind it; without JavaScript, no stop in the closed drawer;
+- no page scrolls sideways at 320 px.
+
+It needs Node 22 or newer and Chromium (`CHROME=/path` names the browser to use), serves `public/` on 127.0.0.1,
+lets the browser resolve no other host, and keeps what the browser writes in a temporary directory that it removes.
+Where Node or Chromium is missing, the step is skipped with a message, and the last line says "accessibility NOT
+checked". **Before a merge, run `A11Y=require ./check-offline.sh`:** with it a missing Node or Chromium fails the
+check, so a pass always means that the accessibility checks ran. `node a11y-check.mjs --walk` prints the tab order
+of the home page.
+
+It does not see text that lies over a picture, and it is no test with a screen reader.
 
 ## Where the content comes from
 
 | Path | Source |
 | --- | --- |
 | `content/_index.md` | The home page, as front matter only: the sentence, the facts, the rows of what works and what not yet, the screenshots, the security lines and the install steps. `layouts/home.html` renders it and documents the fields. The fingerprint is read from `content/docs/install.md`, so it stands in one place |
-| `content/accessibility.md` | What the app and the site are built for, what is not checked yet, where to report a problem. Only what the code, the backlog and the site's checks show |
+| `content/accessibility.md` | What the app and the site are built for, what is known not to work, what is not checked yet, where to report a problem. Only what the code, the backlog and the site's checks show; it names targets, not colours |
+| `content/licences.md` | The licence of the app and the licences of what the site ships, with a link to each text. The same list as `THIRD-PARTY.md` |
 | `content/docs/` | The guide. Written from `docs/spec.md`, checked against the maintainer's task list (only "Done" is described) and the code |
 | `content/security.md` | Security model from `docs/spec.md` and `docs/decisions/`, and the reporting policy from `SECURITY.md` |
 | `content/privacy.md` | Privacy policy |
 | `content/releases/` | Generated: `_content.gotmpl` makes one page per `docs/releases/v*.md`, the same files the release workflow publishes. Nothing is copied |
-| Screenshots | The committed Roborazzi goldens, `<module>/screenshots/<name>/<size>-<theme>.png`, mounted from `..` (see `module.mounts` in `hugo.yaml`) and shown with the `screenshot` shortcode. Only images a page uses are published. Goldens use fake data only; never add emulator screenshots of real clusters |
+| Screenshots | The committed Roborazzi goldens, `<module>/screenshots/<name>/<size>-<theme>.png`, mounted from `..` (see `module.mounts` in `hugo.yaml`) and shown with the `screenshot` shortcode. Only images a page uses are published. Goldens use fake data only; never add emulator screenshots of real clusters. The home page takes the light golden for the site's light theme and the dark one for its dark theme, unless `params.screenshotTheme` in `hugo.yaml` names one theme for both; poctos does not set it, because the app follows the theme of Android. A tablet golden is small on a phone, so `layouts/home.html` adds a link to the picture in full size there |
 | Logo and favicons | `branding/`, generated by `branding/logo.py` and `branding/wordmark.py`, mounted from `..` |
 | `static/fonts/` | Atkinson Hyperlegible Next and Mono, copied from `ui-kit/src/commonMain/composeResources/font/`, with their SIL Open Font License texts from `ui-kit/licenses/` |
-| `assets/css/tokens.css` | The site's colours and radii as custom properties, light and dark, from `PoctosColors` in `ui-kit`. The only stylesheet that differs between the pock8s and the poctos site |
+| `assets/css/tokens.css` | The site's colours and radii as custom properties, light and dark, from `PoctosColors` in `ui-kit`. The only stylesheet that differs between the pock8s and the poctos site. A change of palette is this file (the accent stands there twice, as a colour and as the three `--primary-*` values the theme wants) and `theme_color` and `background_color` in `static/site.webmanifest`. Nothing else in `site/` names a colour (the logo comes from `branding/`); run the check afterwards, it measures the contrast again |
 | `assets/css/custom.css` | Fonts, the theme's variables set from the tokens, the accessibility fixes on top of Hextra, screenshots, the home page, the 404 page and the footer. Uses the tokens only, no colour of its own |
 
 A user-facing change to the app updates `content/` in the same commit. When a release is cut, update
@@ -61,6 +76,7 @@ layouts/_partials/custom/head-end.html  layouts/_partials/poc/shot.html
 layouts/_partials/custom/footer.html    layouts/_shortcodes/screenshot.html
 assets/css/custom.css                   layouts/_shortcodes/screenshot-strip.html
 a11y-check.mjs                          licenses/hextra-MIT.txt
+licenses/tailwindcss-MIT.txt            licenses/heroicons-MIT.txt
 ```
 
 What makes a site its own is in `hugo.yaml`, `content/`, `assets/css/tokens.css` and the logo from `branding/`.
@@ -85,9 +101,10 @@ and new CDN defaults; the offline check fails on them, but it is easier to see t
 default FlexSearch version changed (`site.Params.search.flexsearch.version` in
 `_vendor/github.com/imfing/hextra/layouts/_partials/scripts/search.html`), update the vendored copy too.
 
-`THIRD-PARTY.md` lists what the site ships that the project did not write, with licence and licence text. Hugo
-vendors only the folders a build needs, so the theme's `LICENSE` is not in `_vendor/`; its text is in
-`licenses/hextra-MIT.txt`. Compare it with the release's `LICENSE` file when the theme is updated.
+`THIRD-PARTY.md` lists what the site ships that the project did not write, with licence and licence text, and
+`content/licences.md` shows the same list to visitors; change them together. Hugo vendors only the folders a build
+needs, so the `LICENSE` files of the theme, of Tailwind CSS and of Heroicons are not in `_vendor/`; their texts are
+in `licenses/`. Take them again from the release when the theme is updated.
 
 ## FlexSearch, pinned
 
