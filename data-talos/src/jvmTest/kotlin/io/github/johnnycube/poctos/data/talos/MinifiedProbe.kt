@@ -16,6 +16,7 @@ import java.io.File
 import java.security.AlgorithmParameters
 import java.security.KeyStore
 import java.security.SecureRandom
+import java.security.cert.CertPathBuilder
 import java.security.cert.CertStore
 import java.security.cert.CollectionCertStoreParameters
 import javax.net.ssl.ExtendedSSLSession
@@ -94,7 +95,9 @@ object MinifiedProbe {
         val replaced = listOfNotNull(
             // TLS asks for a curve's parameters to see whether it can offer the curve; without them it generates a key.
             "AlgorithmParameters EC".takeIf { runCatching { AlgorithmParameters.getInstance("EC", provider) }.isFailure },
-            // The certificates the server sent, for the path to the CA; the platform's store would take its place.
+            // The path from the server's certificate to the CA, and the certificates the server sent for it. The
+            // platform's builder and store would take their place: it is their path check that would decide then.
+            "CertPathBuilder PKIX".takeIf { runCatching { CertPathBuilder.getInstance("PKIX", provider) }.isFailure },
             "CertStore Collection".takeIf {
                 runCatching { CertStore.getInstance("Collection", CollectionCertStoreParameters(), provider) }.isFailure
             },

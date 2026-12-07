@@ -23,6 +23,10 @@
 # offers less without a word, or another implementation takes its place. So every class pattern below has a case in
 # data-talos's MinifiedGatewayTest that fails without it; that test runs the gateway shrunk with this file. The minified
 # check on an emulator is the proof on Android (docs/RELEASING.md).
+#
+# Bouncy Castle refers to classes that Android does not have, so R8 is told not to warn about it. okhttp's own rules say
+# the same, whatever stands here: a Bouncy Castle artifact that does not fit the others is invisible at build time, and
+# the two checks above are the guard.
 -dontwarn org.bouncycastle.**
 
 # The JCA provider loads the registration class of every algorithm family by name ("<family>$Mappings"). It registers the
@@ -71,8 +75,9 @@
             org.bouncycastle.jcajce.provider.symmetric.ChaCha, org.bouncycastle.jcajce.provider.symmetric.ChaCha$*,
             org.bouncycastle.jcajce.provider.symmetric.Poly1305, org.bouncycastle.jcajce.provider.symmetric.Poly1305$* { public <init>(); }
 
-# The path from the server's certificate to the cluster's CA, registered by name in the provider. Without them the
-# platform's own path builder and certificate store take their place, and the builder knows no Ed25519 CA.
+# The path from the server's certificate to the cluster's CA, registered by name in the provider. Without them the JSSE
+# provider turns to the platform's own path builder and certificate store without a word, and another implementation
+# decides whether a node's certificate is trusted.
 -keep class org.bouncycastle.jce.provider.PKIXCertPathBuilderSpi*,
             org.bouncycastle.jce.provider.CertStoreCollectionSpi { public <init>(...); }
 

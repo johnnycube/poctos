@@ -55,10 +55,12 @@ val minifiedProbeJar = tasks.register<Jar>("minifiedProbeJar") {
     archiveClassifier = "minified-probe"
     from(jvmCompilations["test"].output.classesDirs) { include("**/MinifiedProbe*.class") }
 }
+// What R8 shrinks, and what MinifiedGatewayTest runs as it is to compare the two.
+val gatewayProgram = files(tasks.named("jvmJar"), jvmCompilations["main"].runtimeDependencyFiles, minifiedProbeJar)
 val minifyGateway = tasks.register<JavaExec>("minifyGateway") {
     group = "verification"
     description = "Shrinks the gateway's runtime classpath with R8 and the release build's rules, for MinifiedGatewayTest."
-    val program = files(tasks.named("jvmJar"), jvmCompilations["main"].runtimeDependencyFiles, minifiedProbeJar)
+    val program = gatewayProgram
     val rules = files(rootProject.file("app-android/proguard-rules.pro"), "src/jvmTest/r8/probe.pro")
     val jar = layout.buildDirectory.file("minified-gateway/r8.jar")
     inputs.files(program).withPropertyName("program").withNormalizer(ClasspathNormalizer::class)
@@ -98,7 +100,12 @@ val minifiedGatewayJar = tasks.register<Jar>("minifiedGatewayJar") {
 tasks.withType<Test>().configureEach {
     val jar = minifiedGatewayJar.flatMap { it.archiveFile }
     inputs.files(jar).withPropertyName("minifiedGateway").withNormalizer(ClasspathNormalizer::class)
-    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dpoctos.minifiedGateway=${jar.get().asFile.path}") })
+    inputs.files(gatewayProgram).withPropertyName("plainGateway").withNormalizer(ClasspathNormalizer::class)
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("-Dpoctos.minifiedGateway=${jar.get().asFile.path}", "-Dpoctos.plainGateway=${gatewayProgram.asPath}")
+        },
+    )
     // Live tests against a throwaway Talos cluster run only when this names its talosconfig (see LiveTalosTest).
     environment("POCTOS_IT_TALOSCONFIG", System.getenv("POCTOS_IT_TALOSCONFIG") ?: "")
 }
