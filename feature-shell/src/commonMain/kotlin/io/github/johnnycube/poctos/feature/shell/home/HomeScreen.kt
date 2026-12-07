@@ -119,7 +119,7 @@ fun HomeScreen(
         }
         items(clusters, key = { it.badge.id.value }) { row ->
             ClusterLine(row, wide, onIntent)
-            HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = 20.dp))
+            HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
         }
     }
 }
@@ -131,11 +131,11 @@ private fun ClusterLine(row: ClusterRow, wide: Boolean, onIntent: (ShellIntent) 
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = Dimensions.ListRowMinHeight)
             .testTag(HomeTags.cluster(badge.name))
             .focusRing(colors.accent, RectangleShape, outset = 0.dp)
             .clickable(role = Role.Button) { onIntent(ShellIntent.OpenCluster(badge.id)) }
-            .padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            .padding(start = Dimensions.ScreenInset, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -217,7 +217,7 @@ fun RemovalQuestion(row: ClusterRow, layoutClass: LayoutClass, onIntent: (ShellI
             stringResource(Res.string.home_remove_body),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textMuted,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 8.dp),
         )
         // Remove goes below Cancel, still at the end, when the two do not fit side by side.
         FlowRow(

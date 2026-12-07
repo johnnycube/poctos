@@ -142,7 +142,7 @@ fun Overlay(
             Column {
                 if (showTitle) {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp),
+                        Modifier.fillMaxWidth().padding(start = Dimensions.ScreenInset, end = 4.dp, top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })

@@ -67,6 +67,7 @@ import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
+import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -118,7 +119,7 @@ fun MembersScreen(state: MembersState, onIntent: (MembersIntent) -> Unit, modifi
         ) {
             val failure = state.failure
             when {
-                failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().padding(20.dp)) {
+                failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
                     FailureBlock(failure, onRetry = { onIntent(MembersIntent.Refresh) }, onResolve = { onIntent(MembersIntent.Resolve) })
                 }
                 state.loading -> MembersSkeleton()
@@ -140,7 +141,7 @@ private fun MemberList(state: MembersState, onIntent: (MembersIntent) -> Unit) {
                     failure,
                     onRetry = { onIntent(MembersIntent.Refresh) },
                     onResolve = { onIntent(MembersIntent.Resolve) },
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(Dimensions.ScreenInset),
                 )
             }
         }
@@ -150,13 +151,13 @@ private fun MemberList(state: MembersState, onIntent: (MembersIntent) -> Unit) {
                     stringResource(Res.string.members_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = PoctosTheme.colors.textMuted,
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(Dimensions.ScreenInset),
                 )
             }
         }
         items(state.rows, key = { it.member.id }) { row ->
             MemberLine(row, selected = row.member.node == state.selectedNode) { onIntent(MembersIntent.Open(row.member)) }
-            HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = 20.dp))
+            HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
         }
     }
 }
@@ -168,7 +169,7 @@ private fun MemberLine(row: MemberRow, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
+            .heightIn(min = Dimensions.ListRowMinHeight)
             .background(if (selected) colors.selected else Color.Transparent)
             // The tint alone is about 1.3:1 against its neighbours; the bar is the mark that does not need colour.
             .drawBehind { if (selected) drawRect(colors.accent, size = Size(SelectedBarWidth.toPx(), size.height)) }
@@ -176,7 +177,7 @@ private fun MemberLine(row: MemberRow, selected: Boolean, onClick: () -> Unit) {
             .focusRing(colors.accent, RectangleShape, outset = 0.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag(MembersTags.member(member.hostname))
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = Dimensions.ScreenInset, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -220,7 +221,7 @@ private fun MembersSkeleton() {
     Skeleton(stringResource(Res.string.members_loading)) {
         Column {
             repeat(3) { index ->
-                Row(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(Dimensions.ListRowMinHeight).padding(horizontal = Dimensions.ScreenInset), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SkeletonLine(PoctosTheme.type.mono, Modifier.width(if (index == 0) 160.dp else 130.dp))
                         SkeletonLine(PoctosTheme.type.monoSmall, Modifier.width(200.dp))

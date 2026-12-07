@@ -67,16 +67,13 @@ class PoctosColorsContrastTest {
     private data class TokenPair(val name: String, val foreground: Color, val background: Color, val needed: Double) {
         fun failure(theme: String): String? {
             val ratio = contrast(foreground, background)
-            return if (ratio + EPSILON >= needed) null else "  $theme: $name is ${format(ratio)}:1, needs $needed:1"
+            return if (ratio >= needed) null else "  $theme: $name is ${format(ratio)}:1, needs $needed:1"
         }
     }
 
     private companion object {
         const val TEXT = 4.5
         const val UI = 3.0
-
-        /** Rounding of the 8-bit channels; WCAG compares the unrounded ratio. */
-        const val EPSILON = 0.005
 
         fun contrast(a: Color, b: Color): Double {
             val la = a.luminance().toDouble()

@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.ui.theme.Dimensions
 
 /**
  * A screen's title with its actions. They share a line while the whole title fits beside the actions. A title that does
@@ -69,7 +70,7 @@ fun TitleWithActions(
 /** Before the actions, whose index is the default, 0. */
 private const val TITLE_FIRST = -1f
 
-private val TitleInset = 20.dp
+private val TitleInset = Dimensions.ScreenInset
 private val TitleGap = 8.dp
 
 /** An icon button brings its own margin inside its touch target. */

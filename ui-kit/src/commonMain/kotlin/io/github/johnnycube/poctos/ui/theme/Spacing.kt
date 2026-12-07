@@ -18,9 +18,14 @@ object Dimensions {
     /** Every tap target, at every window size (spec, "Tablet requirements"). */
     val MinTouchTarget = 48.dp
 
+    /** The space between a screen's edge and its text: titles, rows, sections (spec, "Look: the sibling contract"). */
+    val ScreenInset = 20.dp
+
+    /** A list row of name, second line and status, so three lines fit at the normal font size (sibling contract). */
+    val ListRowMinHeight = 72.dp
+
     /** Height of the context dock. */
     val DockHeight = 64.dp
-
 
     /** Width of the left rail on expanded windows. */
     val RailWidth = 88.dp

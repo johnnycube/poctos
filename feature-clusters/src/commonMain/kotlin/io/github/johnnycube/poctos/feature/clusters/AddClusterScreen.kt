@@ -145,7 +145,7 @@ fun AddClusterScreen(
                     .widthIn(max = Dimensions.ProseMaxWidth + 120.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = Dimensions.ScreenInset, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 when (state.step) {
@@ -252,8 +252,9 @@ private fun ColumnScope.ContextsStep(state: AddClusterState, onIntent: (AddClust
 private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: (AddClusterIntent) -> Unit) {
     val colors = PoctosTheme.colors
     val enabled = context.importable
+    // A container, not a control: it holds the checkbox, the name and the context's lines, like a card.
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = PoctosShapes.container,
         color = if (selected) colors.selected else Color.Transparent,
         contentColor = colors.text,
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.outline),

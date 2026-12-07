@@ -125,12 +125,15 @@ difference says something, and nowhere else.
 
 - The mark: dark tile, violet container, ink glyph and the green dot of a healthy node, built the same way
   (`branding/`). The violet stays in the mark; the app itself has no accent hue.
-- Type: Atkinson Hyperlegible Next for text, the same type scale (body 15 sp, headline 22 sp, title 16 sp, label 13 sp),
-  and a monospace face for everything a machine names.
+- Type: Atkinson Hyperlegible Next for text and the same type scale, size and line height in sp: display 28/34,
+  headline 24/30 and 22/28, title 20/26, 16/22 and 14/20, body 16/24, 15/22 and 13/18, label 14/20, 13/18 and 12/16.
+  A monospace face for everything a machine names.
 - The status vocabulary: the six states of `HealthState`, the same glyphs, words and colours, never colour alone.
 - Structure: a dock with the home button on phones, a rail and a breadcrumb on wide windows, the title with its
   actions at the top of a screen, rows of name, second line and status.
-- Spacing: the screen inset, the row heights and gaps, 48 dp touch targets.
+- Spacing: a 4 dp grid; a screen inset of 20 dp between the window's edge and titles, rows and sections
+  (`Dimensions.ScreenInset`); 48 dp touch targets at every size; the dock 64 dp high, the rail 88 dp wide, the
+  breadcrumb 56 dp high.
 - The lock screen's layout and wording.
 
 **poctos's own, on purpose:**
@@ -150,8 +153,32 @@ difference says something, and nowhere else.
   `ui-kit/tools/mono_font.py`, so logs, prompts and TUIs draw their box drawing, powerline and icon glyphs.
   pock8s still uses Atkinson Hyperlegible Mono; the mono face becomes shared when pock8s takes the same font.
 
-The side-by-side renders of Home, a list, a detail and the lock in both apps are the check of this contract; they are
-made from both apps' goldens, not kept in this repository.
+**Every number that differs, and why.** Nothing else may differ; `SiblingContractTest` asserts the shared numbers
+above (taken from pock8s `main` at 09eb51d) and each difference below, so neither a drift nor a new difference goes
+unnoticed.
+
+| What | poctos | pock8s | Why |
+| --- | --- | --- | --- |
+| Accent | the ink: `241D16` light, `DBD5CE` dark | violet | poctos is told apart by having no hue |
+| Neutrals | warm graphite (canvas `F2F0ED`, `1D1916`) | cool slate | the same |
+| Radii | 2, 4, 8 dp | 8 to 14 dp and pills | squared forms, the same |
+| List row minimum | 72 dp (`Dimensions.ListRowMinHeight`) | 64 dp on Home | a poctos row holds three lines: name, address and version, status |
+| Mono sizes | `mono` 14/22, `monoSmall` 12/18, `code` 14/20, `command` 16/24 sp | 15/22, 13/18, 15/20, 17/24 sp | JetBrains Mono has a larger x-height than Atkinson Hyperlegible Mono, so one sp less gives the same visual size. Temporary: shared again when pock8s takes the same face |
+| `fingerprint` style | 13/20 sp | none | pock8s shows no CA fingerprint |
+| Healthy, light theme | `157B4D` | `1B7F50` | `1B7F50` is 4.40:1 on the warm canvas `F2F0ED`, under the 4.5:1 that status text needs; `157B4D` is 4.65:1. The dark Healthy, `4FC48C`, is the same in both |
+| Focus ring | 2 dp of ink, 4 dp outside the control | none of its own | without a hue, Material's focus tint is too faint to see |
+| Action forms | told apart by form (above) | Material's filled, outlined and text buttons, the filled and text ones in violet | follows from having no accent hue |
+| `terminal` style | 12 sp on a whole-pixel cell | none | box drawing and TUIs in logs need cells that meet without seams |
+
+**How the side-by-side check is made.** Before a change of either app's look is merged, the goldens of the same
+screens are put next to each other, poctos beside pock8s, at the same size and theme: Home (`home`), a list (poctos
+`members`, pock8s its resource list), a detail (`machine`, pock8s its detail screen) and the lock (`lock`), each at
+compact and expanded width in light and dark, and Home and the lock at twice the font size. The pairs are composed
+from both repositories' `screenshots/` folders, not kept in either. What to look for: the same structure, inset, row
+rhythm, type sizes and status marks, and a difference only where the table above has one.
+
+The two websites keep the same contract: one layout and one stylesheet, byte for byte (`site/README.md`, "Shared with
+the sibling site"); only `site/assets/css/tokens.css` differs, and it takes its values from `PoctosColors`.
 
 **Contrast.** Measured with the WCAG 2 formula on the tokens of `PoctosColors`, the lowest ratio of each pair over
 canvas, surface and raised; a tint is composited over its ground first. `PoctosColorsContrastTest` asserts every
@@ -184,10 +211,28 @@ The tints carry no state alone: a selected row has an ink bar at its start, a se
 primary button its ink edge, a checked box its mark. Disabled controls are exempt and drawn at 38 % of the text
 colour.
 
-**Large font.** Every size is in sp. At twice the font size on a 320 dp phone, a title moves below its actions
-(`TitleWithActions`), a row's action below the row's text (`ActionBesideOrBelow`), and the CA fingerprint keeps two
-halves of eight groups, broken into quarters and pairs rather than inside a group. Goldens hold these cases
-(`home-large-font`, `members-large-font`, `lock-large-font`, `add-review-narrow-large-font`).
+Never draw the `outline` edge on a selection: on a selected row it falls to 2.76:1 in dark and 2.66:1 in true black.
+A selected chip or context choice takes the accent for its edge instead, and no selected row holds an outlined
+control.
+
+**Large font.** Every size is in sp, and every screen is usable at twice the font size on a 320 dp phone:
+
+- A title moves below its actions (`TitleWithActions`), a row's action below the row's text (`ActionBesideOrBelow`).
+- Names (hostnames, service names, etcd members, contexts, endpoints) wrap to three lines (`NAME_LINES`) instead of
+  being cut. Second lines (an address, a version line, a status reason) keep one line at the normal size and wrap
+  to three from 1.3 times the size up (`detailLines()`). A machine type or a service state goes below a name that
+  leaves it no room.
+- An overlay's content scrolls under its title, so a sheet's buttons can always be reached; its buttons wrap.
+- A failure that stands for a screen or a section is shown whole. In a member row it folds to two lines with
+  **Show all**.
+- Status glyphs, role markers and the row spinner grow with their text.
+- The CA fingerprint is one text: two halves of eight groups, broken into quarters and pairs rather than inside a
+  group, and copied as the fingerprint string.
+
+`UntrustedText` reports whether its line limit cut it, and the tests assert that the names they render are whole
+(`assertWhole`). Goldens at twice the size on a 320 dp phone: `home-large-font`, `home-removal-large-font`,
+`home-empty-large-font`, `lock-large-font`, `add-contexts-large-font`, `add-review-narrow-large-font`,
+`members-large-font`, `members-failed-large-font`, `machine-large-font`, `machine-long-hostname-large-font`.
 
 ## Architecture
 

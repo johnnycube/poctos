@@ -81,6 +81,7 @@ import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
+import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
@@ -136,7 +137,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
             style = PoctosTheme.type.monoSmall,
             color = PoctosTheme.colors.textMuted,
             maxLines = detailLines(),
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
         )
         ActivityBar(
             active = state.loading || state.refreshing,
@@ -150,7 +151,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
             val failure = state.failure
             val detail = state.detail
             when {
-                failure != null && detail == null -> Column(Modifier.fillMaxSize().padding(20.dp)) {
+                failure != null && detail == null -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
                     FailureBlock(failure, onRetry = { onIntent(MachineIntent.Refresh) }, onResolve = { onIntent(MachineIntent.Resolve) })
                 }
                 detail == null -> MachineSkeleton()
@@ -164,7 +165,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                                     it,
                                     onRetry = { onIntent(MachineIntent.Refresh) },
                                     onResolve = { onIntent(MachineIntent.Resolve) },
-                                    modifier = Modifier.padding(20.dp),
+                                    modifier = Modifier.padding(Dimensions.ScreenInset),
                                 )
                             }
                             Section(stringResource(Res.string.machine_status)) { StatusPart(detail.status) }
@@ -191,7 +192,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
 private fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth()) {
         HorizontalDivider(color = PoctosTheme.colors.line)
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,
@@ -376,7 +377,7 @@ private fun EtcdPart(etcd: EtcdDetail) {
 @Composable
 private fun MachineSkeleton() {
     Skeleton(stringResource(Res.string.machine_loading)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(Dimensions.ScreenInset), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             repeat(4) {
                 SkeletonLine(MaterialTheme.typography.titleSmall, Modifier.fillMaxWidth(0.3f))
                 SkeletonLine(PoctosTheme.type.mono, Modifier.fillMaxWidth(0.7f))
