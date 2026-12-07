@@ -27,6 +27,14 @@ sealed interface TalosFailure {
      */
     data class Unreachable(val detail: String? = null) : TalosFailure
 
+    /**
+     * The endpoint answered, but not in TLS 1.3: it refused the handshake for its version or offered an older one.
+     * apid always speaks TLS 1.3, so something other than apid answers there, such as a proxy or load balancer that
+     * ends TLS itself. Not a network problem: a retry fails the same way until the endpoint or the talosconfig
+     * changes. [detail] is the library's short reason, never a credential.
+     */
+    data class TlsVersionUnsupported(val detail: String? = null) : TalosFailure
+
     data object Timeout : TalosFailure
 
     /** apid did not accept the client certificate: expired, revoked by a new CA, or from another cluster. */
@@ -57,7 +65,10 @@ sealed interface TalosFailure {
     /** Anything not covered above. [message] must not contain secrets. */
     data class Unexpected(val message: String) : TalosFailure
 
-    /** True for failures where a retry may help on its own: the network, not the configuration. */
+    /**
+     * True for failures where a retry may help on its own: the network, not the configuration. Not
+     * [TlsVersionUnsupported], which no retry heals.
+     */
     val isConnectivity: Boolean get() = this is Unreachable || this == Timeout
 }
 

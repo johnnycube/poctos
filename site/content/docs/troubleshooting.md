@@ -18,6 +18,25 @@ presented a certificate that the CA of your talosconfig did not sign, and poctos
 Only that node's row or screen shows the failure; the other machines still answer. Pull down to refresh, or tap
 **Retry** where it is offered, after you fixed the cause.
 
+## "The endpoint does not speak TLS 1.3, which every Talos node speaks, …"
+
+The full text: "The endpoint does not speak TLS 1.3, which every Talos node speaks, so something other than the node answers
+there: a proxy or load balancer that ends TLS, or another service on that address and port. Check the endpoints of
+the talosconfig."
+
+Something answered at the endpoint, but only in TLS 1.2 or older. poctos speaks TLS 1.3 alone, as Talos does, so this
+is not a Talos node: the network works, and a retry fails the same way until the endpoint changes.
+
+- Check the endpoints of the talosconfig (`talosctl config info` shows them). Each must be a Talos node's address on
+  the Talos API port, 50000 unless you changed it, not the Kubernetes API port or a web service on the same machine.
+- If the endpoint is a proxy or load balancer, let it pass TCP through to the nodes (TLS passthrough) instead of
+  ending TLS itself. The Talos API needs mutual TLS from the phone to the node, so nothing in between may terminate
+  it.
+- After you fixed the endpoint, import the talosconfig again and remove the old cluster if the address changed.
+
+With several endpoints, poctos tries the next one first; you see this failure only when none of them answered.
+Pull down to refresh, or tap **Retry**, after you fixed the cause.
+
 ## "The node did not answer in time."
 
 The machine did not answer within 10 seconds. It may be busy, rebooting or behind a slow link. Refresh later.
