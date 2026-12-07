@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -26,8 +27,12 @@ class MembersViewModelTest {
     private val membersRoute = Route.Members(cluster)
     private val navigator = RecordingNavigator(DrillStack(Route.Home).push(membersRoute))
 
-    private fun TestScope.viewModel(id: io.github.johnnycube.poctos.domain.model.ClusterId = cluster) =
-        MembersViewModel(id, harness.useCases, navigator, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+    private fun TestScope.viewModel(
+        id: io.github.johnnycube.poctos.domain.model.ClusterId = cluster,
+        savedState: SavedStateHandle = SavedStateHandle(),
+    ) = MembersViewModel(id, harness.useCases, navigator, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+
+    private fun MembersState.hostnames() = rows.map { it.member.hostname }
 
     @Test
     fun everyMachineIsListedControlPlaneFirstWithItsOwnStatus() = runTest {
@@ -110,5 +115,45 @@ class MembersViewModelTest {
         members.onIntent(MembersIntent.Resolve)
         assertEquals(1, harness.network.requests)
         assertEquals(before + 1, harness.homelab.calls.count { it.first == TalosCall.MEMBERS })
+    }
+
+    @Test
+    fun theDefaultSortIsTheRoleSoTheTableShowsTalosOrder() = runTest {
+        val state = viewModel().state.value
+        assertEquals(MemberSort(MemberColumn.ROLE, descending = false), state.sort)
+        assertEquals(listOf("talos-cp-1", "talos-cp-2", "talos-cp-3", "talos-worker-1", "talos-worker-2"), state.hostnames())
+    }
+
+    /** A column sorts ascending first, the same column again turns it around, and ties keep Talos's order. */
+    @Test
+    fun aColumnSortsAndTheSameColumnTurnsItAround() = runTest {
+        val members = viewModel()
+        members.onIntent(MembersIntent.SortBy(MemberColumn.STATUS))
+        // The worker with a warning needs attention first; the ready machines follow in their own order.
+        assertEquals("talos-worker-2", members.state.value.hostnames().first())
+        members.onIntent(MembersIntent.SortBy(MemberColumn.HOSTNAME))
+        members.onIntent(MembersIntent.SortBy(MemberColumn.HOSTNAME))
+        assertEquals(MemberSort(MemberColumn.HOSTNAME, descending = true), members.state.value.sort)
+        assertEquals(listOf("talos-worker-2", "talos-worker-1", "talos-cp-3", "talos-cp-2", "talos-cp-1"), members.state.value.hostnames())
+    }
+
+    /** Rotation, resizing and process death: a new ViewModel on the same saved state sorts the same way. */
+    @Test
+    fun theSortSurvivesANewViewModelOnTheSameSavedState() = runTest {
+        val savedState = SavedStateHandle()
+        viewModel(savedState = savedState).onIntent(MembersIntent.SortBy(MemberColumn.ADDRESSES))
+        viewModel(savedState = savedState).onIntent(MembersIntent.SortBy(MemberColumn.ADDRESSES))
+        val again = viewModel(savedState = savedState).state.value
+        assertEquals(MemberSort(MemberColumn.ADDRESSES, descending = true), again.sort)
+        assertEquals("talos-worker-2", again.hostnames().first())
+    }
+
+    @Test
+    fun numbersInNamesAndAddressesSortByTheirValue() {
+        assertEquals(
+            listOf("10.20.0.9", "10.20.0.11", "10.20.0.100"),
+            listOf("10.20.0.100", "10.20.0.11", "10.20.0.9").sortedWith(NaturalOrder),
+        )
+        assertEquals(listOf("node-2", "node-10"), listOf("node-10", "node-2").sortedWith(NaturalOrder))
     }
 }

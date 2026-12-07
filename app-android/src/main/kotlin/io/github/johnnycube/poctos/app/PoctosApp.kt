@@ -123,7 +123,7 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
         }
         is Route.Members -> {
             val members = viewModel(key = "members:${route.cluster.value}") {
-                MembersViewModel(route.cluster, graph.machineUseCases, shell.navigator)
+                MembersViewModel(route.cluster, graph.machineUseCases, shell.navigator, createSavedStateHandle())
             }
             val membersState by members.state.collectAsStateWithLifecycle()
             MembersScreen(membersState, members::onIntent)

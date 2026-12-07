@@ -1,12 +1,14 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.runtime.Immutable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.status.HealthVerdict
 import io.github.johnnycube.poctos.domain.status.TalosHealth
 import io.github.johnnycube.poctos.navigation.Navigator
@@ -33,6 +35,14 @@ sealed interface NodeStatus {
     data class Known(val verdict: HealthVerdict) : NodeStatus
 
     data class Failed(val failure: TalosFailure) : NodeStatus
+
+    /** The state its glyph shows: a node that cannot be reached is unknown, one that refused is failed. None while asked. */
+    val shownState: HealthState?
+        get() = when (this) {
+            Loading -> null
+            is Known -> verdict.state
+            is Failed -> if (failure.isConnectivity) HealthState.UNKNOWN else HealthState.FAILED
+        }
 }
 
 @Immutable
@@ -49,12 +59,17 @@ data class MembersState(
     val failure: TalosFailure? = null,
     /** The machine open beside the list on wide windows. */
     val selectedNode: String? = null,
+    /** The order of [rows], chosen in the table's header or the sort control. */
+    val sort: MemberSort = MemberSort(),
 )
 
 sealed interface MembersIntent {
     data object Refresh : MembersIntent
 
     data class Open(val member: ClusterMember) : MembersIntent
+
+    /** Sort by [column]; the column it is already sorted by turns around. */
+    data class SortBy(val column: MemberColumn) : MembersIntent
 
     /** The failure's own action: local network access. */
     data object Resolve : MembersIntent
@@ -65,20 +80,27 @@ sealed interface MembersIntent {
  * asked for its own status, all at once, each answer on its own row. A node that does not answer shows its failure on
  * its row and nothing else is held back.
  *
- * Loads again by itself after an unlock or a granted permission (the sessions' revision).
+ * Loads again by itself after an unlock or a granted permission (the sessions' revision). The sort is kept in
+ * [savedState], so rotation, resizing and process death keep it; the selection is the machine on the drill stack.
  */
 class MembersViewModel(
     val cluster: ClusterId,
     private val useCases: MachineUseCases,
     private val navigator: Navigator,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(MembersState())
+    private val sort = MutableStateFlow(restoreSort())
     private var loadJob: Job? = null
 
-    val state: StateFlow<MembersState> = combine(mutableState, navigator.stack) { state, stack ->
-        state.copy(selectedNode = (stack.top as? Route.Machine)?.takeIf { it.cluster == cluster }?.node)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value)
+    val state: StateFlow<MembersState> = combine(mutableState, sort, navigator.stack) { state, sort, stack ->
+        state.copy(
+            rows = sort.sorted(state.rows),
+            sort = sort,
+            selectedNode = (stack.top as? Route.Machine)?.takeIf { it.cluster == cluster }?.node,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, MembersState(sort = sort.value))
 
     init {
         viewModelScope.launch { useCases.observeReloads().collect { load() } }
@@ -88,8 +110,19 @@ class MembersViewModel(
         when (intent) {
             MembersIntent.Refresh -> load()
             is MembersIntent.Open -> open(intent.member)
+            is MembersIntent.SortBy -> sort.update { it.by(intent.column) }.also { saveSort() }
             MembersIntent.Resolve -> viewModelScope.launch { useCases.requestLocalNetworkAccess() }
         }
+    }
+
+    private fun restoreSort(): MemberSort {
+        val column = savedState.get<String>(SORT_COLUMN)?.let { name -> MemberColumn.entries.firstOrNull { it.name == name } }
+        return column?.let { MemberSort(it, savedState.get<Boolean>(SORT_DESCENDING) == true) } ?: MemberSort()
+    }
+
+    private fun saveSort() {
+        savedState[SORT_COLUMN] = sort.value.column.name
+        savedState[SORT_DESCENDING] = sort.value.descending
     }
 
     private fun open(member: ClusterMember) {
@@ -134,3 +167,6 @@ class MembersViewModel(
         }
     }
 }
+
+private const val SORT_COLUMN = "members.sort.column"
+private const val SORT_DESCENDING = "members.sort.descending"
