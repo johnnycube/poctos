@@ -3,14 +3,14 @@
 // poctos repository.
 //
 // 1. Pages: every page loads, has text, and asks for nothing that the site does not have.
-// 2. Contrast: every visible text of every page, in light and dark, against its composited background: text nodes,
-//    the text of ::before and ::after, and placeholders. Once more with the search open.
+// 2. Contrast: every visible text of every page, in light and dark, at 1280 and at 360 px, against its composited
+//    background: text nodes, the text of ::before and ::after, and placeholders. Once more with the search open.
 //    WCAG 2.x: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold). Text over a background image is not measured.
 // 3. Focus: Tab through the home page and a guide page with real key events, forwards and then backwards with
 //    Shift+Tab, in light and dark, at desktop and at phone width, and forwards in forced colours. Every stop must be
 //    on the screen, outside anything hidden or aria-hidden, not covered by something else (the sticky navbar), and
 //    show a solid outline of at least 2 px with 3:1 against what is around it. A forced-colours walk first proves
-//    that the browser really forces colours.
+//    that the browser really forces colours. Every other page once, forwards, light at phone width.
 // 4. Drawer: at phone width with the navigation drawer open, no stop lies in the page behind it, and Escape brings
 //    the page back.
 // 5. Without JavaScript, at phone width, the same walk: the closed drawer adds no stop.
@@ -360,7 +360,7 @@ try {
     await page.size(width, 900);
     await page.media(scheme);
     const label = `contrast, ${scheme} at ${width} px`;
-    for (const path of width === 360 ? ["/", guide] : pages) await view(label, path, contrast(label, path));
+    for (const path of pages) await view(label, path, contrast(label, path));
     if (width === 1280) {
       const open = `contrast, ${scheme} at ${width} px, search open`;
       await view(open, "/", async () => {
@@ -373,7 +373,7 @@ try {
       });
     }
   }
-  console.log(`   contrast: ${texts} texts in ${views} views of ${pages.length} pages, light and dark; pseudo-elements, placeholders, search open`);
+  console.log(`   contrast: ${texts} texts in ${views} views of ${pages.length} pages, light and dark, 1280 and 360 px; pseudo-elements, placeholders, search open`);
 
   // 3. Focus
   for (const [scheme, forced, width] of [["light", false, 1280], ["dark", false, 1280], ["light", true, 1280], ["dark", true, 1280], ["light", false, 768], ["light", false, 360], ["dark", false, 360]]) {
@@ -387,6 +387,13 @@ try {
         if (!forced) await tabWalk(`${label}, ${path}`, { back: true });
       });
     }
+  }
+
+  // Every other page once, light at 360 px, forwards.
+  await page.size(360, 740);
+  await page.media("light");
+  for (const path of pages.filter((path) => path !== "/" && path !== guide)) {
+    await view("focus, light at 360 px", path, () => tabWalk(`light at 360 px, ${path}`));
   }
 
   // 4. The open drawer
@@ -417,7 +424,7 @@ try {
     await view("focus without JavaScript at 360 px", path, () => tabWalk(`without JavaScript at 360 px, ${path}`));
   }
   await page.scripts(true);
-  console.log(`   focus: ${stops} tab stops in ${walks} walks: forwards and backwards, light and dark, forced colours, 1280, 768 and 360 px, drawer open, without JavaScript`);
+  console.log(`   focus: ${stops} tab stops in ${walks} walks: forwards and backwards, light and dark, forced colours, 1280, 768 and 360 px, drawer open, without JavaScript; every other page at 360 px`);
 
   // 6. Reflow. With a phone's viewport the layout grows with content that is too wide, so both widths are read.
   await page.size(320, 740);

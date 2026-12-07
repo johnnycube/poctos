@@ -28,11 +28,11 @@ user namespaces are not available, it falls back to the environment variables al
 Its last step runs `a11y-check.mjs` on `public/` in a headless Chromium:
 
 - every page loads, has text and asks for no file that the site does not have;
-- the contrast of every text on every page in light and dark, with the text of `::before` and `::after`, the
-  placeholders, and once with the search open;
+- the contrast of every text on every page in light and dark, at 1280 and at 360 px, with the text of `::before`
+  and `::after`, the placeholders, and once with the search open;
 - a walk through the home page and a guide page with Tab and back with Shift+Tab, at 1280, 768 and 360 px, in
-  light and dark, and with Tab in forced colours: every stop is on the screen, not inside anything hidden, not
-  under the navbar or anything else, and shows an outline;
+  light and dark, and with Tab in forced colours; and through every other page with Tab, at 360 px in light: every
+  stop is on the screen, not inside anything hidden, not under the navbar or anything else, and shows an outline;
 - at 360 px with the drawer open, no stop in the page behind it; without JavaScript, no stop in the closed drawer;
 - no page scrolls sideways at 320 px.
 
