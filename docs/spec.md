@@ -149,6 +149,9 @@ Conscrypt has no Ed25519. Endpoints and nodes are routed as talosctl does: the r
 `node` metadata selects the machine. Every `TalosException` maps to one `TalosFailure` in `data-talos`; server
 messages are capped at 300 characters and shown as untrusted text.
 
+Not met yet: the client offers TLS 1.2 as well and completes a handshake with a TLS 1.2-only server; P2-15 makes
+TLS 1.3 the minimum.
+
 ## Security model
 
 pock8s's model, minus what does not apply to a read-only Talos browser:

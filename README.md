@@ -32,7 +32,8 @@ What it does:
   ```
 
 - **Pinned CA, mutual TLS:** every connection trusts exactly the CA of the imported talosconfig and authenticates
-  with the client certificate, over TLS 1.3. No system or user CA is ever trusted for a cluster.
+  with the client certificate. No system or user CA is ever trusted for a cluster. TLS 1.3 is preferred, and Talos
+  speaks it; a server that offers only TLS 1.2 is still accepted until TLS 1.3 becomes the minimum (backlog P2-15).
 - **Vault and app lock** exactly as in pock8s: the client key lives in an AES-256-GCM vault whose Keystore key needs
   strong biometrics or the device credential for every unlock. The local database is encrypted with SQLCipher. The
   app starts locked and locks again after 60 seconds in the background and on screen off.
