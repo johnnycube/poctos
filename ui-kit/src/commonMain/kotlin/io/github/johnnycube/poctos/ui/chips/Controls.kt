@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.onSecondaryClick
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 
 /**
@@ -70,7 +69,7 @@ fun ContextChip(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = PoctosShapes.control,
             border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else border),
             color = if (selected) colors.selected else Color.Transparent,
             contentColor = colors.text,
@@ -87,7 +86,7 @@ fun ContextChip(
     }
 }
 
-/** A square icon button with a 48dp target. [emphasized] is the accent-filled command button. */
+/** A square icon button with a 48dp target. */
 @Composable
 fun IconAction(
     icon: ImageVector,
@@ -101,7 +100,7 @@ fun IconAction(
         modifier = modifier
             .sizeIn(minWidth = Dimensions.MinTouchTarget, minHeight = Dimensions.MinTouchTarget)
             .size(size)
-            .clip(CircleShape)
+            .clip(PoctosShapes.control)
             .clickable(onClickLabel = description, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,

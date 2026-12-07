@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 
 /** Test tag of every [Skeleton] container. */
@@ -67,7 +68,7 @@ val skeletonColor: Color
 
 /**
  * One line of text in [style] that has not arrived. It is measured as a line of that text is, so the row keeps its
- * height to the pixel when the text comes, with a rounded bar of about the text's x-height inside. Set the width with
+ * height to the pixel when the text comes, with a bar of about the text's x-height inside. Set the width with
  * [modifier]; vary it between rows so a column of placeholders does not read as a table of equal values.
  */
 @Composable
@@ -78,7 +79,7 @@ fun SkeletonLine(style: TextStyle, modifier: Modifier = Modifier) {
         text = " ",
         modifier = modifier.clearAndSetSemantics {}.drawBehind {
             val top = (size.height - barHeight) / 2
-            drawRoundRect(color, Offset(0f, top), Size(size.width, barHeight), CornerRadius(barHeight / 2))
+            drawRoundRect(color, Offset(0f, top), Size(size.width, barHeight), CornerRadius(SkeletonBarRadius.toPx()))
         },
         style = style.copy(color = Color.Transparent),
         maxLines = 1,
@@ -144,3 +145,6 @@ private const val SKELETON_ALPHA = 0.7f
 
 /** About the x-height of the bundled sans and mono faces. */
 private const val BAR_TO_FONT = 0.6f
+
+/** The radius of a mark: a placeholder bar is a small slab, not a pill. */
+private val SkeletonBarRadius = 2.dp

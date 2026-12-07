@@ -58,6 +58,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 
@@ -149,20 +150,23 @@ class DesignSystemScreenshotTest {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
+                    shape = PoctosShapes.control,
                     onClick = {},
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                     modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
                 ) { Text("Import 3 clusters") }
                 OutlinedButton(
+                    shape = PoctosShapes.control,
                     onClick = {},
                     border = outlineKeptWhileBusy(enabled = true, busy = false),
                     modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
                 ) { Text("Retry") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = {}, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) { Text("Start over") }
-                TextButton(onClick = {}, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) { Text("Cancel") }
+                TextButton(shape = PoctosShapes.control, onClick = {}, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) { Text("Start over") }
+                TextButton(shape = PoctosShapes.control, onClick = {}, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) { Text("Cancel") }
                 Button(
+                    shape = PoctosShapes.control,
                     onClick = {},
                     colors = ButtonDefaults.buttonColors(containerColor = colors.status(HealthState.FAILED), contentColor = colors.onFailed),
                     modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
@@ -249,16 +253,17 @@ class DesignSystemScreenshotTest {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val colors = PoctosTheme.colors
                 val accent = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                Button(onClick = {}, enabled = false, colors = accent.keptWhileBusy(true)) {
+                Button(shape = PoctosShapes.control, onClick = {}, enabled = false, colors = accent.keptWhileBusy(true)) {
                     ButtonProgress(busy = true) { Text("Import") }
                 }
                 OutlinedButton(
+                    shape = PoctosShapes.control,
                     onClick = {},
                     enabled = false,
                     colors = ButtonDefaults.outlinedButtonColors().keptWhileBusy(true),
                     border = outlineKeptWhileBusy(enabled = true, busy = true),
                 ) { ButtonProgress(busy = true) { Text("Retry") } }
-                OutlinedButton(onClick = {}) { Text("Retry") }
+                OutlinedButton(shape = PoctosShapes.control, onClick = {}) { Text("Retry") }
             }
         }
     }

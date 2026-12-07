@@ -54,6 +54,7 @@ import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -96,6 +97,7 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 TextButton(
+                    shape = PoctosShapes.control,
                     onClick = { onIntent(ShellIntent.AddCluster) },
                     modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(HomeTags.ADD),
                 ) {
@@ -148,6 +150,7 @@ private fun ClusterLine(row: ClusterRow, wide: Boolean, onIntent: (ShellIntent) 
             )
         }
         TextButton(
+            shape = PoctosShapes.control,
             onClick = { onIntent(ShellIntent.RequestRemoval(badge.id)) },
             modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(HomeTags.remove(badge.name)),
         ) { Text(stringResource(Res.string.home_remove), color = colors.textMuted) }
@@ -194,10 +197,12 @@ fun RemovalQuestion(row: ClusterRow, layoutClass: LayoutClass, onIntent: (ShellI
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
             TextButton(
+                shape = PoctosShapes.control,
                 onClick = { onIntent(ShellIntent.CancelRemoval) },
                 modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
             ) { Text(stringResource(Res.string.home_remove_cancel)) }
             Button(
+                shape = PoctosShapes.control,
                 onClick = { onIntent(ShellIntent.ConfirmRemoval) },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.status(HealthState.FAILED), contentColor = colors.onFailed),
                 modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(HomeTags.CONFIRM_REMOVAL),
@@ -226,6 +231,7 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, modifier: Modifier) {
             )
             Spacer(Modifier.size(4.dp))
             Button(
+                shape = PoctosShapes.control,
                 onClick = { onIntent(ShellIntent.AddCluster) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = PoctosTheme.colors.accent,

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,6 +47,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.lock_unlock
 import io.github.johnnycube.poctos.feature.shell.resources.lock_unlocking
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -119,7 +119,7 @@ fun LockScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.Start,
         ) {
-            Surface(shape = CircleShape, color = colors.raised, border = BorderStroke(1.dp, colors.line), modifier = Modifier.size(64.dp)) {
+            Surface(shape = PoctosShapes.container, color = colors.raised, border = BorderStroke(1.dp, colors.line), modifier = Modifier.size(64.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(PoctosIcons.Lock, contentDescription = null, tint = colors.accent, modifier = Modifier.size(30.dp))
                 }
@@ -154,6 +154,7 @@ fun LockScreen(
             }
             if (state.failure == LockFailure.KEY_INVALIDATED) {
                 Button(
+                    shape = PoctosShapes.control,
                     onClick = { onIntent(LockIntent.ResetVault) },
                     enabled = !state.unlocking,
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
@@ -174,6 +175,7 @@ fun LockScreen(
 private fun UnlockButton(unlocking: Boolean, onIntent: (LockIntent) -> Unit, actionModifier: Modifier) {
     val colors = PoctosTheme.colors
     Button(
+        shape = PoctosShapes.control,
         onClick = { onIntent(LockIntent.Unlock) },
         enabled = !unlocking,
         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),

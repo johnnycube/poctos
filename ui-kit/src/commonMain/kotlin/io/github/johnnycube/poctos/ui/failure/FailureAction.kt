@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.failure_action_grant_access
 import io.github.johnnycube.poctos.ui.resources.failure_action_open_settings
 import io.github.johnnycube.poctos.ui.resources.failure_action_retry
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -35,13 +36,14 @@ fun FailureAction(
 ) {
     if (failure is TalosFailure.LocalNetworkDenied) {
         // The one filled button: the explanation above it is the rationale, the tap shows the system dialog.
-        Button(onClick = onResolve, modifier = modifier) {
+        Button(shape = PoctosShapes.control, onClick = onResolve, modifier = modifier) {
             val blocked = failure.permission == LocalNetworkPermission.DENIED_PERMANENTLY
             Text(stringResource(if (blocked) Res.string.failure_action_open_settings else Res.string.failure_action_grant_access))
         }
         return
     }
     OutlinedButton(
+        shape = PoctosShapes.control,
         onClick = onRetry,
         modifier = modifier,
         enabled = !retrying,

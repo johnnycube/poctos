@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -33,7 +34,7 @@ fun PoctosTheme(variant: ThemeVariant = ThemeVariant.DARK, content: @Composable 
         LocalPoctosType provides type,
         LocalTextSelectionColors provides TextSelectionColors(colors.accent, colors.accent.copy(alpha = 0.35f)),
     ) {
-        MaterialTheme(colorScheme = colors.toColorScheme(), typography = typography, shapes = PoctosShapes, content = content)
+        MaterialTheme(colorScheme = colors.toColorScheme(), typography = typography, shapes = MaterialShapes, content = content)
     }
 }
 
@@ -46,15 +47,30 @@ object PoctosTheme {
 }
 
 /**
- * Small radii for controls and rows, one larger radius for surfaces that float (sheets, dialogs). Hierarchy shows in the
- * shape, so a chip never looks like a card.
+ * The forms of poctos are slabs, as in its mark, where pock8s has the round forms of its loop. One scale, each step
+ * twice the one before: marks, controls, containers. A button is a control, so it is a slab and not a pill; pass
+ * [control] to every Material button, whose default shape does not come from the theme.
  */
-private val PoctosShapes = Shapes(
+object PoctosShapes {
+    /** Bars and other small marks. */
+    val mark: Shape = RoundedCornerShape(2.dp)
+
+    /** Everything that is tapped: buttons, chips, tiles, and the notices inside a card. */
+    val control: Shape = RoundedCornerShape(4.dp)
+
+    /** Everything that holds content: cards, dialogs, popovers. */
+    val container: Shape = RoundedCornerShape(8.dp)
+
+    /** A sheet that grows from the bottom edge. */
+    val sheet: Shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+}
+
+private val MaterialShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    small = RoundedCornerShape(4.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(8.dp),
+    extraLarge = RoundedCornerShape(8.dp),
 )
 
 /**

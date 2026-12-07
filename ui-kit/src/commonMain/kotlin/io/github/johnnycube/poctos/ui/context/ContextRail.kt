@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -42,6 +41,7 @@ import io.github.johnnycube.poctos.ui.resources.context_clusters
 import io.github.johnnycube.poctos.ui.resources.context_home
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -89,7 +89,7 @@ private fun RailCluster(cluster: ClusterBadge, active: Boolean, onClick: () -> U
     val colors = PoctosTheme.colors
     val description = clusterDescription(cluster)
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = PoctosShapes.control,
         color = if (active) colors.selected else Color.Transparent,
         border = if (active) BorderStroke(2.dp, colors.accent) else BorderStroke(1.dp, colors.outline),
         contentColor = colors.text,
@@ -98,7 +98,7 @@ private fun RailCluster(cluster: ClusterBadge, active: Boolean, onClick: () -> U
             .width(Dimensions.RailWidth - 16.dp)
             .heightIn(min = Dimensions.MinTouchTarget)
             .height(56.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(PoctosShapes.control)
             .clickable(onClickLabel = description, role = Role.Tab, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = description

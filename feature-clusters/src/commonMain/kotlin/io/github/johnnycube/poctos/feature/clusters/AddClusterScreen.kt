@@ -100,6 +100,7 @@ import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -194,6 +195,7 @@ private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Uni
     }
     val accent = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
     Button(
+        shape = PoctosShapes.control,
         onClick = onOpenFile,
         enabled = !state.reading,
         colors = accent.keptWhileBusy(state.reading),
@@ -203,6 +205,7 @@ private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Uni
         Text(stringResource(Res.string.add_open_file), modifier = Modifier.padding(start = 8.dp))
     }
     OutlinedButton(
+        shape = PoctosShapes.control,
         onClick = onPaste,
         enabled = !state.reading,
         border = outlineKeptWhileBusy(enabled = !state.reading, busy = false),
@@ -233,12 +236,13 @@ private fun ColumnScope.ContextsStep(state: AddClusterState, onIntent: (AddClust
     state.contexts.forEach { context -> ContextChoice(context, context.name in state.selected, onIntent) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(
+            shape = PoctosShapes.control,
             onClick = { onIntent(AddClusterIntent.Continue) },
             enabled = state.canContinue,
             colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
             modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.REVIEW),
         ) { Text(stringResource(Res.string.add_review)) }
-        TextButton(onClick = { onIntent(AddClusterIntent.StartOver) }, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) {
+        TextButton(shape = PoctosShapes.control, onClick = { onIntent(AddClusterIntent.StartOver) }, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) {
             Text(stringResource(Res.string.add_start_over))
         }
     }
@@ -304,6 +308,7 @@ private fun ColumnScope.ReviewStep(state: AddClusterState, onIntent: (AddCluster
     state.chosen.forEach { ReviewCard(it) }
     val count = state.chosen.size
     Button(
+        shape = PoctosShapes.control,
         onClick = { onIntent(AddClusterIntent.Import) },
         enabled = !state.importing,
         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent).keptWhileBusy(state.importing),

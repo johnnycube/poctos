@@ -9,9 +9,10 @@ import io.github.johnnycube.poctos.domain.status.HealthState
 enum class ThemeVariant { DARK, TRUE_BLACK, LIGHT }
 
 /**
- * Every colour the app uses, by meaning. Chrome is a quiet blue-grey slate; colour is reserved for what it means:
- * status and focus. The accent is violet on purpose, because green, blue, amber, red and grey are all
- * taken by the six health states, and an accent that looks like a status would lie.
+ * Every colour the app uses, by meaning. Chrome is a quiet warm graphite, the slate of pock8s at the same lightness and
+ * turned to a warm hue, so the two siblings are told apart before a word is read. Colour is reserved for what it
+ * means: status and focus. The accent is violet on purpose, because green, blue, amber, red and grey are all taken by
+ * the six health states, and an accent that looks like a status would lie.
  */
 @Immutable
 class PoctosColors(
@@ -63,20 +64,20 @@ class PoctosColors(
 
         val Dark: PoctosColors = PoctosColors(
             isDark = true,
-            canvas = Color(0xFF151B20),
-            surface = Color(0xFF1A2228),
-            raised = Color(0xFF212B33),
-            line = Color(0xFF34414B),
-            outline = Color(0xFF657682),
-            text = Color(0xFFE4EAEE),
-            textMuted = Color(0xFF97A5AF),
+            canvas = Color(0xFF1D1916),
+            surface = Color(0xFF25201B),
+            raised = Color(0xFF2F2822),
+            line = Color(0xFF463D36),
+            outline = Color(0xFF7C7168),
+            text = Color(0xFFECE8E5),
+            textMuted = Color(0xFFAAA199),
             accent = Color(0xFFB9A4FF),
             onAccent = Color(0xFF1D1440),
             selected = Color(0x24B9A4FF),
             selectedChip = Color(0x33B9A4FF),
-            onFailed = Color(0xFF151B20),
+            onFailed = Color(0xFF1D1916),
             escapeBackground = Color(0x33B9A4FF),
-            scrim = Color(0x99070A0C),
+            scrim = Color(0x990B0907),
             status = darkStatus,
         )
 
@@ -85,11 +86,11 @@ class PoctosColors(
             isDark = true,
             canvas = Color(0xFF000000),
             surface = Color(0xFF000000),
-            raised = Color(0xFF0F1316),
-            line = Color(0xFF29323A),
-            outline = Color(0xFF657682),
-            text = Color(0xFFE4EAEE),
-            textMuted = Color(0xFF97A5AF),
+            raised = Color(0xFF141210),
+            line = Color(0xFF36302A),
+            outline = Color(0xFF7C7168),
+            text = Color(0xFFECE8E5),
+            textMuted = Color(0xFFAAA199),
             accent = Color(0xFFB9A4FF),
             onAccent = Color(0xFF1D1440),
             selected = Color(0x24B9A4FF),
@@ -100,23 +101,23 @@ class PoctosColors(
             status = darkStatus,
         )
 
-        /** Cool paper, not cream. Status hues are darkened to keep 4.5:1 against white and against the canvas. */
+        /** Warm paper, a step off white. Status hues are darkened to keep 4.5:1 against white and against the canvas. */
         val Light: PoctosColors = PoctosColors(
             isDark = false,
-            canvas = Color(0xFFEDF1F3),
+            canvas = Color(0xFFF2F0ED),
             surface = Color(0xFFFFFFFF),
-            raised = Color(0xFFF7F9FA),
-            line = Color(0xFFC9D3D9),
-            outline = Color(0xFF7D8B95),
-            text = Color(0xFF172027),
-            textMuted = Color(0xFF52606A),
+            raised = Color(0xFFFAF8F6),
+            line = Color(0xFFD7D0C9),
+            outline = Color(0xFF91877C),
+            text = Color(0xFF241D16),
+            textMuted = Color(0xFF665C51),
             accent = Color(0xFF5B3FD0),
             onAccent = Color(0xFFFFFFFF),
-            selected = Color(0x245B3FD0),
+            selected = Color(0x1F5B3FD0),
             selectedChip = Color(0x295B3FD0),
             onFailed = Color(0xFFFFFFFF),
             escapeBackground = Color(0x265B3FD0),
-            scrim = Color(0x66172027),
+            scrim = Color(0x66241D16),
             status = mapOf(
                 HealthState.HEALTHY to Color(0xFF157B4D),
                 HealthState.PROGRESSING to Color(0xFF2264B0),
