@@ -138,7 +138,8 @@ private repositories need a paid GitHub plan).
    a draft and not a prerelease, because Obtainium skips prereleases by default, and with the APK as the only `.apk`
    asset.
 
-7. **Check the published release:** download the APK and run the commands of "Verify" below.
+7. **Check the published release:** download the APK, run the commands of "Verify" below, and check it on a phone
+   ("Check a release on a phone").
 
 A run that failed for a reason outside the code (a missing secret, a network error) can be repeated with
 `gh workflow run release.yml -f tag=v0.1.0`, as long as no release exists for the tag. A fix in the code needs a new
@@ -162,8 +163,8 @@ aapt2 dump badging poctos-0.1.0.apk | head -1
   the v2 signature is there and valid.
 - `aapt2`: `package: name='io.github.johnnycube.poctos' versionCode='1' versionName='0.1.0'`.
 - The emulator is not enough for the release APK: release builds refuse its software-only Keystore, so the app stops
-  at the lock screen there. "The minified check" runs the same code on an emulator; the signed APK with a hardware
-  Keystore still needs a real device.
+  at the lock screen there. "The minified check" runs the same code on an emulator; "Check a release on a phone" is
+  the part only a real device can answer.
 
 ### The minified check
 
@@ -206,6 +207,42 @@ The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
 Last run: 7 December 2026, API 37 emulator, Talos v1.14.7 in docker; members and a control plane machine with etcd
 loaded, nothing in logcat.
+
+### Check a release on a phone
+
+What no emulator shows: the signed APK with the vault key in secure hardware. With the phone on USB debugging and
+`$ANDROID_HOME/build-tools/37.0.0/` on the path:
+
+1. Download and verify on the computer, then install. Over an installed release this keeps the clusters; a debug
+   build has another signature and must be uninstalled first, which deletes its vault.
+
+   ```
+   gh release download v0.1.0 --repo johnnycube/poctos --dir poctos-release && cd poctos-release
+   sha256sum -c poctos-0.1.0.apk.sha256
+   apksigner verify --print-certs poctos-0.1.0.apk | grep 'SHA-256'
+   adb install -r poctos-0.1.0.apk
+   ```
+
+   The digest must be `2e5bd25faf2c3e41106e89e50caa96c3ecd9f5b34aa7bf056cf32d9b82d4e357`. For an APK that was installed
+   on the phone itself (browser, Obtainium), check the installed file instead:
+
+   ```
+   adb pull "$(adb shell pm path io.github.johnnycube.poctos | sed 's/^package://' | tr -d '\r')" installed.apk
+   apksigner verify --print-certs installed.apk | grep 'SHA-256'
+   ```
+
+2. `adb logcat -c`, then open poctos. The lock screen must not show the note about a vault key in software. Unlock
+   with the fingerprint, lock the phone, unlock again with the PIN.
+3. Import an `os:reader` talosconfig of a cluster the phone can reach (`talosctl config new reader --roles
+   os:reader`, `adb push reader /sdcard/Download/`). The review must show the role `os:reader`, the key type, and the
+   CA fingerprint that `openssl x509 -noout -fingerprint -sha256` prints for the talosconfig's `ca`. Delete the file
+   from the phone after the import.
+4. On Android 17 **Grant access** to the local network. The member list must show every machine with its status;
+   open a control plane machine and check status, version, memory and load, services and etcd; open a worker.
+5. Turn the screen off and on: the app is locked, and after the unlock the screen loads again.
+6. `adb logcat -d | grep -E 'FATAL EXCEPTION|AndroidRuntime'` must print nothing. A release build writes no log lines
+   of its own, so when something fails, save everything and read it before sharing it, since it holds lines of other
+   apps: `adb logcat -d > poctos-logcat.txt`. Note the Android version, the device and the step that failed.
 
 ### Fallback: build and publish locally
 
