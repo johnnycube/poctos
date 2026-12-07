@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.EtcdDetail
 import io.github.johnnycube.poctos.domain.model.LoadAverage
@@ -138,7 +139,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxSize()) {
         // The room grows with the font size, as the member table's: twice the size keeps one column on a medium window.
-        val twoColumns = maxWidth >= TwoColumnsMinWidth * fontScale.coerceAtLeast(1f)
+        val twoColumns = machineHasTwoColumns(maxWidth, fontScale)
         val contentWidth = if (twoColumns) TwoColumnsMaxWidth else ContentMaxWidth
         Column(Modifier.fillMaxSize()) {
             // The header keeps to the content's width, so on a wide window the actions end where the content ends.
@@ -229,6 +230,9 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
         }
     }
 }
+
+/** Two columns from [TwoColumnsMinWidth] of the machine's own width, grown with the font size, never shrunk by it. */
+internal fun machineHasTwoColumns(width: Dp, fontScale: Float): Boolean = width >= TwoColumnsMinWidth * fontScale.coerceAtLeast(1f)
 
 @Composable
 private fun PartsColumn(scroll: ScrollState, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {

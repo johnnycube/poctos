@@ -51,11 +51,11 @@ class PanesUiTest {
     }
 
     /**
-     * The selection is the machine on the drill stack, so a resize keeps it: compact shows the machine alone, a wider
-     * window the list with the machine beside it again.
+     * A resize changes only how the shell lays out the same drill stack: compact shows the machine's route alone, a wider
+     * window the list with it beside again. The stack itself surviving recreation is ShellViewModelTest's.
      */
     @Test
-    fun resizingKeepsTheOpenMachine() = runDesktopComposeUiTest(width = 1280, height = 800) {
+    fun aResizeLaysOutTheSameMachineRoute() = runDesktopComposeUiTest(width = 1280, height = 800) {
         var layout by mutableStateOf(LayoutClass.EXPANDED)
         setContent { PoctosTheme { ProvideLayoutClass(layout) { ShellScreen(withMachine, onIntent = {}, routeContent = routeContent) } } }
         onNodeWithTag(ShellTags.SECONDARY_PANE).assertExists()
