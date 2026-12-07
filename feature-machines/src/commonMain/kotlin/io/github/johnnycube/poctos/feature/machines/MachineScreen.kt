@@ -187,9 +187,13 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                 val detail = state.detail
                 when {
                     failure != null && detail == null -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
-                        FailureBlock(failure, onRetry = { onIntent(MachineIntent.Refresh) }, onResolve = { onIntent(MachineIntent.Resolve) })
+                        FailureBlock(
+                            failure,
+                            onRetry = { onIntent(MachineIntent.Refresh) },
+                            onResolve = { onIntent(MachineIntent.Resolve) },
+                        )
                     }
-                    detail == null -> MachineSkeleton()
+                    detail == null -> MachineSkeleton(twoColumns, Modifier.widthIn(max = contentWidth))
                     else -> StaleContent(state.refreshing, stringResource(Res.string.machine_refreshing)) {
                         Column(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
                             // A failure of the whole refresh stands above both columns; the parts keep their last answers.
@@ -432,13 +436,18 @@ private fun EtcdPart(etcd: EtcdDetail) {
     }
 }
 
+/** Placeholders in the geometry of the parts: one column, or two where the machine will have two. */
 @Composable
-private fun MachineSkeleton() {
+private fun MachineSkeleton(twoColumns: Boolean, modifier: Modifier) {
     Skeleton(stringResource(Res.string.machine_loading)) {
-        Column(Modifier.padding(Dimensions.ScreenInset), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(4) {
-                SkeletonLine(MaterialTheme.typography.titleSmall, Modifier.fillMaxWidth(0.3f))
-                SkeletonLine(PoctosTheme.type.mono, Modifier.fillMaxWidth(0.7f))
+        Row(modifier.fillMaxWidth()) {
+            repeat(if (twoColumns) 2 else 1) {
+                Column(Modifier.weight(1f).padding(Dimensions.ScreenInset), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    repeat(if (twoColumns) 2 else 4) {
+                        SkeletonLine(MaterialTheme.typography.titleSmall, Modifier.fillMaxWidth(0.3f))
+                        SkeletonLine(PoctosTheme.type.mono, Modifier.fillMaxWidth(0.7f))
+                    }
+                }
             }
         }
     }
