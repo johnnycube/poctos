@@ -145,7 +145,8 @@ version, memory and load on the left; services and etcd on the right. Each colum
 place; the left one is the single column's, so a resize between one and two columns keeps that place. The width is
 the machine's, not the window's, and grows with the font size: beside the member list on a 1280 dp tablet the machine
 has about 740 dp and two columns; beside it on a medium window about 400 dp and one. In one column the content keeps
-to 760 dp, in two to 1200 dp, and the title's actions end where the content ends.
+to 760 dp, in two to 1200 dp, and the title's actions end where the content ends. A failed refresh leads the first column and scrolls
+with it, above the last answers, so a long TLS message never takes the parts' room or is cut.
 
 ### Refresh
 

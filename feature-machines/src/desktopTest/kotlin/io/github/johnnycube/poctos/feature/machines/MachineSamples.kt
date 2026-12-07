@@ -91,6 +91,16 @@ internal object MachineSamples {
         )
     }
 
+    /** The last refresh failed with a long TLS message; the parts keep the answers of the one before. */
+    const val REFRESH_FAILURE_END = "not signed by the CA of this cluster's talosconfig"
+    val refreshFailed = controlPlane.copy(
+        failure = TalosFailure.Server(
+            "Unavailable",
+            "authentication handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown " +
+                "authority; the certificate of 10.20.0.12:50000 expired and was " + REFRESH_FAILURE_END,
+        ),
+    )
+
     val loading = MachineState(route(homelab[0]))
     val failed = MachineState(route(homelab[0]), loading = false, failure = TalosFailure.VaultLocked)
 }

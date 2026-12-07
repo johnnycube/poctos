@@ -16,4 +16,7 @@ when you or the app want fresh answers:
 During a refresh the screen keeps showing the previous answers, dimmed, until the new ones replace them. A short
 refresh does not flash a spinner: the activity indicator appears only when an answer takes longer than 400 ms.
 
+When a refresh of a machine fails, its failure stands at the top, with **Retry**, and the previous answers stay below
+it; the failure scrolls with them, so even a long message is shown whole. In two columns it leads the left one.
+
 A locked app shows the lock screen instead, so nothing polls behind it.

@@ -150,6 +150,18 @@ class MachinesScreenshotTest {
     @Test
     fun etcdTrouble() = ScreenshotMatrix.capture("machine-etcd-trouble", height = 1500) { MachineScreen(MachineSamples.etcdTrouble, {}) }
 
+    /**
+     * A failed refresh above the last answers: leading the one column on a phone and a medium window, the first of two on
+     * an expanded one; at twice the size on a 320 dp phone it fills the screen and the parts follow when scrolled.
+     */
+    @Test
+    fun refreshFailed() {
+        ScreenshotMatrix.capture("machine-refresh-failed", height = 1300) { MachineScreen(MachineSamples.refreshFailed, {}) }
+        ScreenshotMatrix.capture("machine-refresh-failed-large-font", listOf(ScreenshotSize.COMPACT), width = 320, fontScale = 2f) {
+            MachineScreen(MachineSamples.refreshFailed, {})
+        }
+    }
+
     @Test
     fun loading() = ScreenshotMatrix.capture("machine-loading") { MachineScreen(MachineSamples.loading, {}) }
 

@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -114,6 +115,32 @@ class MachinesUiTest {
             MembersScreen(MachineSamples.members, {})
         }) {
             onNodeWithText("Show all").assertExists()
+        }
+    }
+
+    /**
+     * A failed refresh keeps the last answers below its failure. At twice the font size on a 320 dp phone the failure
+     * alone is taller than the screen: it scrolls with the parts, whole, and the services can still be reached.
+     */
+    @Test
+    fun aRefreshFailureScrollsWithThePartsAndIsWhole() {
+        val phone = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
+        ScreenshotMatrix.render(phone, width = 320, fontScale = 2f, content = { MachineScreen(MachineSamples.refreshFailed, {}) }) {
+            assertWholeContaining(MachineSamples.REFRESH_FAILURE_END)
+            onNodeWithTag(MachineTags.SERVICES).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    /** In two columns a failed refresh stands at the top of the first; the second still starts at the top. */
+    @Test
+    fun inTwoColumnsARefreshFailureLeadsTheFirstColumn() {
+        val expanded = ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.DARK)
+        ScreenshotMatrix.render(expanded, fontScale = 2f, width = 1400, content = { MachineScreen(MachineSamples.refreshFailed, {}) }) {
+            assertWholeContaining(MachineSamples.REFRESH_FAILURE_END)
+            val services = onNodeWithTag(MachineTags.SERVICES)
+            services.assertIsDisplayed()
+            val status = onNodeWithTag(MachineTags.STATUS).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue(services.getUnclippedBoundsInRoot().left >= status.right, "two columns")
         }
     }
 

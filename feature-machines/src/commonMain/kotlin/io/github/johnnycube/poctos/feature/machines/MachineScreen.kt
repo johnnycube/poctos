@@ -195,8 +195,9 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                     }
                     detail == null -> MachineSkeleton(twoColumns, Modifier.widthIn(max = contentWidth))
                     else -> StaleContent(state.refreshing, stringResource(Res.string.machine_refreshing)) {
-                        Column(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
-                            // A failure of the whole refresh stands above both columns; the parts keep their last answers.
+                        // A failure of the whole refresh leads the first column and scrolls with it, so a long one never
+                        // takes the parts' room or is cut; the parts keep their last answers below it.
+                        val refreshFailure: @Composable () -> Unit = {
                             failure?.let {
                                 FailureBlock(
                                     it,
@@ -205,17 +206,21 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                                     modifier = Modifier.padding(Dimensions.ScreenInset),
                                 )
                             }
-                            if (twoColumns) {
-                                Row(Modifier.weight(1f).fillMaxWidth()) {
-                                    PartsColumn(firstScroll, Modifier.weight(1f)) { WhatItIs(detail) }
-                                    VerticalDivider(color = PoctosTheme.colors.line)
-                                    PartsColumn(secondScroll, Modifier.weight(1f)) { WhatRunsOnIt(detail) }
-                                }
-                            } else {
+                        }
+                        if (twoColumns) {
+                            Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
                                 PartsColumn(firstScroll, Modifier.weight(1f)) {
+                                    refreshFailure()
                                     WhatItIs(detail)
-                                    WhatRunsOnIt(detail)
                                 }
+                                VerticalDivider(color = PoctosTheme.colors.line)
+                                PartsColumn(secondScroll, Modifier.weight(1f)) { WhatRunsOnIt(detail) }
+                            }
+                        } else {
+                            PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
+                                refreshFailure()
+                                WhatItIs(detail)
+                                WhatRunsOnIt(detail)
                             }
                         }
                     }
