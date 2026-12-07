@@ -84,7 +84,7 @@ android {
         // release, but an app of its own that is debuggable when installed, so the vault accepts the emulator's software
         // Keystore. The build type itself is not debuggable: for a debuggable one R8 runs without its optimizations, and
         // the check would prove a different app. The flag comes from src/minified/AndroidManifest.xml instead, and
-        // verifyMinifiedIsRelease compares the two R8 outputs. Never signed with the release key.
+        // verifyMinifiedIsRelease compares the two APKs file by file. Never signed with the release key.
         create("minified") {
             initWith(getByName("release"))
             applicationIdSuffix = ".minified"
@@ -143,7 +143,9 @@ androidComponents {
     // The minified check on an emulator proves the release build only while both hold the same code.
     val verifyMinified = tasks.register<VerifySameCode>("verifyMinifiedIsRelease") {
         group = "verification"
-        description = "Fails unless the minified APK holds exactly the dex files of the release APK."
+        description = "Fails unless the minified APK holds the files of the release APK: dex, libraries, resources, assets."
+        // The manifest and the resource table are not compared: their only source is checked instead.
+        minifiedSources.set(layout.projectDirectory.dir("src/minified"))
         report.set(layout.buildDirectory.file("reports/minified-is-release.txt"))
     }
     onVariants(selector().withBuildType("release")) { variant ->
@@ -152,7 +154,8 @@ androidComponents {
     onVariants(selector().withBuildType("minified")) { variant ->
         verifyMinified.configure { minifiedApk.set(variant.artifacts.get(SingleArtifact.APK)) }
     }
-    tasks.matching { it.name == "check" }.configureEach { dependsOn(verifyMinified) }
+    // No minified APK is assembled without the comparison: what goes onto the emulator is the checked one.
+    tasks.matching { it.name == "check" || it.name == "assembleMinified" }.configureEach { dependsOn(verifyMinified) }
 
     onVariants(selector().withBuildType("release")) { variant ->
         val taskName = "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest"

@@ -118,8 +118,8 @@ private repositories need a paid GitHub plan).
    build against it: `git -C ../talos-kmp tag -v v0.1.1` and a local `./gradlew build` with `../talos-kmp` checked
    out at the tag. A manual CI run can build against it too: `gh workflow run ci.yml -f talos-kmp-ref=v0.1.1`.
 
-3. **Run the minified check** on an emulator if the release changes a dependency, the Kotlin or Android Gradle
-   plugin version, talos-kmp or `app-android/proguard-rules.pro` (see "The minified check").
+3. **Run the minified check** on an emulator, for every tag (see "The minified check"), with `../talos-kmp` checked
+   out at the tag in `.github/talos-kmp-ref`: the walk counts for the library the release is built against.
 
 4. **Push `main`** and wait until CI is green on the release commit (`gh run watch`).
 
@@ -189,12 +189,16 @@ Android.
 **On an emulator, before a release.** The build type `minified` is the release build for an emulator: the same
 sources, R8 run and rules, but its own application id (`io.github.johnnycube.poctos.minified`, "poctos minified" in
 the launcher), the debug signature, and `android:debuggable`, so the vault accepts the emulator's software Keystore
-and says so on the lock screen. `verifyMinifiedIsRelease`, part of `./gradlew build`, fails unless its dex files are
-byte for byte those of the release APK. It has no demo clusters, so it needs a throwaway cluster (`CONTRIBUTING.md`,
-"Commands": the docker cluster and its `os:reader` talosconfig).
+and says so on the lock screen. `verifyMinifiedIsRelease` builds both APKs and fails unless the minified one holds
+the files of the release APK byte for byte: dex, native libraries, resource files and assets; all but the manifest,
+the resource table with the app's name, and the signature. For those two it checks their source instead:
+`app-android/src/minified` may hold its manifest with the debuggable flag and `res/values/strings.xml` with the
+app's name, and nothing else. It is part of `./gradlew build`, and no minified APK is assembled without it. It has
+no demo clusters, so it needs a throwaway cluster (`CONTRIBUTING.md`, "Commands": the docker cluster and its `os:reader`
+talosconfig).
 
 ```
-./gradlew :app-android:assembleMinified
+./gradlew :app-android:verifyMinifiedIsRelease
 adb install -r app-android/build/outputs/apk/minified/app-android-minified.apk
 adb push $D/reader /sdcard/Download/reader-talosconfig.yaml
 adb logcat -c
