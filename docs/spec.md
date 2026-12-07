@@ -207,7 +207,8 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
 - **The link to pock8s, QR import, and Omni and proxy endpoints** come in 0.5 (P2-8, P2-4, P2-11).
 - **Writes** come in 0.6 (P2-3). The scope is reboot, shutdown and upgrade, and nothing else. A write is possible
   only inside a time-limited write window that a fresh authentication opens, as in pock8s, and only with a
-  talosconfig whose role is `os:operator` or higher. Their spec section is written before any write code.
+  certificate whose Talos role allows that call (`os:operator` or `os:admin`; which call needs which is settled in
+  the write spec section). Their spec section is written before any write code.
 - **After 1.0 or never:** reset of a machine, and if it ever comes only with the typed hostname and a second
   confirmation; applying or patching a machine config; bootstrap; etcd operations (snapshot, defragmentation,
   removing a member); a Keystore-held Ed25519 key (P2-6, decision 0001); iOS and desktop apps (P2-12).

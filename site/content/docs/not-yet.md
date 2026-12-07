@@ -4,7 +4,10 @@ linkTitle: Not yet
 weight: 10
 ---
 
-poctos {{< version >}} is the first release: a read-only browser. These are not in it:
+poctos {{< version >}} is the first release: a read-only browser. The release build of 0.1.0 has not been confirmed
+on a real phone yet; 0.2 does that.
+
+These are not in it:
 
 - **No logs and no dmesg.** They need followed log streams in the Talos API client first. Planned for 0.3.
 - **No writes of any kind:** no reboot, shutdown, upgrade, reset or apply config. No write call of the Talos API

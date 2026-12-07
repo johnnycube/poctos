@@ -3,27 +3,29 @@ title: Roadmap
 weight: 11
 ---
 
-poctos {{< version >}} is a read-only browser. This page says what comes next, in which order, and what is
-deliberately not planned. The versions are an order, not dates, and nothing on this page is in the app until the
+poctos {{< version >}} is a read-only browser. This page says what comes next, in which order, and what is not
+planned. The versions are an order, not dates, and nothing on this page is in the app until the
 [release notes](/releases/) say so. What is missing today is on [What poctos does not do yet](../not-yet/).
 
 ## What comes next
 
 | Version | What it adds |
 | --- | --- |
-| 0.2 | **Proven on a phone.** The release build checked on a real device, a smaller APK, long machine names shown whole on a phone, and Obtainium tried end to end |
+| 0.2 | **Proven on a phone.** A smaller download, full machine names on phones, Obtainium support, and the release build confirmed on real phones |
 | 0.3 | **Logs.** Logs and dmesg of a machine and of a service: follow, pause and filter |
 | 0.4 | **More to read.** Disks, network links, addresses and mounts as `talosctl get` shows them. Cluster health. Warnings when a certificate is about to expire and when machines run different versions |
 | 0.5 | **Bridges.** Open the same cluster in [pock8s](https://pock8s.johanneskueber.com). Import a talosconfig from a QR code. Omni and proxy endpoints: imported, or refused with a reason |
-| 0.6 | **Writes behind a window.** Reboot, shutdown and upgrade of a machine, and nothing else. Only inside a time-limited write window that you open with your fingerprint or device credential, and only with a certificate whose role is `os:operator` or higher. With an `os:reader` certificate poctos stays a read-only browser |
+| 0.6 | **Writes behind a window.** Reboot, shutdown and upgrade of a machine, and nothing else. Only inside a time-limited write window that you open with your fingerprint or device credential, and only with a certificate whose Talos role allows that call (`os:operator` or `os:admin`). With an `os:reader` certificate poctos stays a read-only browser |
 | 1.0 | **Release.** A full accessibility and tablet pass, a performance budget, a reproducible build, F-Droid and Google Play, and a guide that covers every feature |
+
+1.0 is released only after independent security, usability and architecture reviews.
 
 Which Talos versions poctos can talk to follows its client library, talos-kmp: see the library's
 [compatibility matrix](https://github.com/johnnycube/talos-kmp/blob/main/docs/COMPATIBILITY.md).
 
 ## Not planned
 
-These are deliberately left out. They come after 1.0 or never:
+These come after 1.0 or never:
 
 - **Reset of a machine.** If it ever comes, only with the typed hostname and a second confirmation, never one tap.
 - **Applying or patching a machine config.**
@@ -31,8 +33,6 @@ These are deliberately left out. They come after 1.0 or never:
 - **A client key held by the Android Keystore.** Today the key is sealed in the vault; see
   [Lock and vault](../app-lock/).
 - **iOS and desktop apps.**
-
-A phone is easy to lose. What can wipe or break a cluster stays with `talosctl` on a machine you trust.
 
 ## Where to get it
 
@@ -45,12 +45,9 @@ with another, so an install from Play and an install from GitHub cannot update e
 other means uninstalling poctos, which deletes its vault and your clusters; you then import your talosconfigs again.
 An export and import for this is on the list, but not yet planned for a version.
 
-## Before 1.0 is released
+The plan in full is the repository's
+[roadmap](https://github.com/johnnycube/poctos/blob/main/docs/ROADMAP.md).
 
-Every step on the way is reviewed independently. Before 1.0 the app gets a security review, a UX and UI review and
-an architecture review. 1.0 is not released until all three are in and decided on, and the findings of the security
-review are closed.
-
-The details are in the repository's
-[roadmap](https://github.com/johnnycube/poctos/blob/main/docs/ROADMAP.md) and
-backlog.
+{{< callout type="info" >}}
+While the repositories are private, the links to GitHub on this page need a GitHub account that can read them.
+{{< /callout >}}
