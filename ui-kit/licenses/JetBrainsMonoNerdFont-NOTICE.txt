@@ -8,6 +8,7 @@ and the hinting is dropped. Every character of the source font is kept.
 The build, pinned in mono_font.py and checked by BundledGlyphsTest:
 
   Nerd Fonts release   v3.4.0, archive JetBrainsMono.zip
+                         https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/JetBrainsMono.zip
   sources              JetBrainsMonoNerdFontMono-Regular.ttf
                          SHA-256 f01031f40e48dc29e1112e6b0b0450a2c6cd097f3f35cfff05c55cb311f8034c
                        JetBrainsMonoNerdFontMono-SemiBold.ttf
@@ -46,6 +47,10 @@ are given, because the project's own licence file was not available.
   Pomicons                            https://github.com/gabrielelana/pomicons          OFL 1.1          JetBrainsMono-OFL.txt (same licence)
   Font Logos                          https://github.com/Lukas-W/font-logos             The Unlicense    Unlicense.txt
   Codicons, by Microsoft              https://github.com/microsoft/vscode-codicons      CC BY 4.0        CC-BY-4.0.txt
+
+The missing texts are a release gate (the maintainer's task list, P2-19): the Nerd Fonts LICENSE and the licence file of each
+MIT set above, taken from the nerd-fonts repository at tag v3.4.0, go into this folder with their SHA-256 here before
+the next poctos tag or the move to public, whichever comes first.
 
 Attribution for the CC BY 4.0 sets: icons from Font Awesome Free by Fonticons, Inc. (https://fontawesome.com) and
 from Codicons by Microsoft Corporation (https://github.com/microsoft/vscode-codicons), both under the Creative Commons
