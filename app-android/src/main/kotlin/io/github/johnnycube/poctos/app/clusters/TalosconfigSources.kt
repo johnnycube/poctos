@@ -39,7 +39,8 @@ sealed interface PickedFile {
  * The file import: [pick] shows the picker, and the picked file is read only inside [whileUnlocked], then [deliver]ed.
  * The picker is another app; while it is in front poctos is in the background and may lock (60 s). A file picked then
  * is never opened, so its key is never read into memory behind the lock screen, and nothing is delivered to the locked
- * app: after the unlock the user picks it again.
+ * app: after the unlock the user picks it again. A read that is already running when the app locks completes, since a
+ * blocking read of the content resolver does not stop for a cancellation; its result is discarded.
  */
 suspend fun readPickedFile(
     pick: suspend () -> PickedFile,
