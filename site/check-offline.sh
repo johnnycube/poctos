@@ -52,6 +52,42 @@ for source in licenses/hextra-MIT.txt licenses/tailwindcss-MIT.txt licenses/hero
   fi
 done
 
+# The accent stands twice in assets/css/tokens.css, in each theme: as --poc-accent and as the hue and saturation of
+# Hextra's --primary-* values. They must agree. The lightness is chosen by hand (the comment there says how), and the
+# contrast check below measures what it gives.
+palette="$(awk '
+  function hex(c) { return index("0123456789abcdef", tolower(c)) - 1 }
+  function byte(s, i) { return (hex(substr(s, i, 1)) * 16 + hex(substr(s, i + 1, 1))) / 255 }
+  function abs(x) { return x < 0 ? -x : x }
+  /^:root/ { theme = "light" }
+  /^\.dark/ { theme = "dark" }
+  /--poc-accent:/ { match($0, /#[0-9a-fA-F]+/); accent[theme] = substr($0, RSTART + 1, RLENGTH - 1) }
+  /--primary-hue:/ { match($0, /[0-9.]+/); hue[theme] = substr($0, RSTART, RLENGTH) }
+  /--primary-saturation:/ { match($0, /[0-9.]+/); sat[theme] = substr($0, RSTART, RLENGTH) }
+  END {
+    for (t in accent) {
+      if (length(accent[t]) != 6 || hue[t] == "" || sat[t] == "") { print t ": --poc-accent or --primary-hue/saturation missing"; continue }
+      r = byte(accent[t], 1); g = byte(accent[t], 3); b = byte(accent[t], 5)
+      max = r; if (g > max) max = g; if (b > max) max = b
+      min = r; if (g < min) min = g; if (b < min) min = b
+      d = max - min; l = (max + min) / 2
+      s = d == 0 ? 0 : d / (1 - abs(2 * l - 1))
+      if (d == 0) h = 0
+      else if (max == r) h = 60 * ((g - b) / d)
+      else if (max == g) h = 60 * ((b - r) / d + 2)
+      else h = 60 * ((r - g) / d + 4)
+      if (h < 0) h += 360
+      if (abs(h - hue[t]) > 1 || abs(s * 100 - sat[t]) > 1)
+        printf "%s: --poc-accent #%s is hsl(%.0f %.0f%% %.0f%%), but --primary-hue is %s and --primary-saturation %s%%\n", t, accent[t], h, s * 100, l * 100, hue[t], sat[t]
+    }
+    if (length(accent) != 2) print "found --poc-accent in " length(accent) " themes, not in :root and .dark"
+  }' assets/css/tokens.css)"
+if [[ -n "$palette" ]]; then
+  sed 's/^/FAIL: /' <<<"$palette"
+  echo "FAIL: the accent in assets/css/tokens.css and its --primary-* values do not agree"
+  exit 1
+fi
+
 cache="$(mktemp -d)"
 log="$(mktemp)"
 trap 'rm -rf "$cache" "$log"' EXIT

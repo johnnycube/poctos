@@ -1,8 +1,8 @@
 /*
  * The identity of the poctos site: every colour and corner that is this app's own. This is the one stylesheet that
  * differs between the pock8s and the poctos site; assets/css/custom.css is the same file in both and only uses the
- * names below. To give a site another look, change the values here; the only other place that names a colour is
- * static/site.webmanifest (theme_color and background_color, the dark --poc-page), which a browser reads as a file.
+ * names below. To give a site another look, change the values here and nowhere else: the web app manifest takes
+ * its theme_color and background_color from the dark --poc-page (layouts/_partials/custom/head-end.html).
  *
  * The values come from PoctosColors in ui-kit, which today are those of pock8s: cool slate with a violet accent.
  * When poctos gets a palette of its own, this file is the place for it: both blocks below, and the measured
@@ -19,8 +19,9 @@
   --poc-accent: #5b3fd0; /* links and the main button, 6.85:1 */
   /* The accent a second time, as hsl, for Hextra: it builds its own scale from these three (links in the guide,
      the current sidebar item, a search match). Change them together with --poc-accent. Hue and saturation are the
-     accent's: #5b3fd0 is hsl(252 61% 53%). Links use Hextra's shade 600, which has 0.9 times this lightness, so
-     the lightness is the one the links should have, divided by 0.9: here 50%, a little darker than the accent. */
+     accent's: #5b3fd0 is hsl(252 61% 53%); check-offline.sh fails when they are not. Links use Hextra's shade 600,
+     which has 0.9 times this lightness, so the lightness is the one the links should have, divided by 0.9: here
+     50%, a little darker than the accent. */
   --primary-hue: 252deg;
   --primary-saturation: 61%;
   --primary-lightness: 56%;
