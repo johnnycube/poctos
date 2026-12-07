@@ -106,11 +106,6 @@ object MinifiedProbe {
     }
 
     /**
-     * What Bouncy Castle looks up by name and replaces without a word when the class is gone: by the platform's
-     * implementation, by a slower way, or by a lesser class of its own. No connection fails then, so each is asked for
-     * here the way Bouncy Castle asks.
-     */
-    /**
      * The signatures of the certificates a talosconfig and a node may hold. A certificate Bouncy Castle parsed verifies
      * itself with any provider when its own lacks the algorithm, so the TLS chain check would pass on the platform's
      * code; only the import, which asks Bouncy Castle alone, would refuse the certificate, as not issued by the CA.
@@ -130,6 +125,11 @@ object MinifiedProbe {
         "SHA512withRSAandMGF1",
     )
 
+    /**
+     * What Bouncy Castle looks up by name and replaces without a word when the class is gone: by the platform's
+     * implementation, by a slower way, or by a lesser class of its own. No connection fails then, so each is asked for
+     * here the way Bouncy Castle asks.
+     */
     private fun replacements(): String {
         val provider = BouncyCastleProvider()
         val jsse = BouncyCastleJsseProvider(provider)
