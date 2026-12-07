@@ -29,8 +29,8 @@ data class MemberSort(val column: MemberColumn = MemberColumn.ROLE, val descendi
 
     companion object {
         /** Ties keep the default order, whichever way the column runs. */
-        private val DefaultOrder: Comparator<MemberRow> =
-            compareBy<MemberRow> { roleRank(it.member.machineType) }.then { a, b -> NaturalOrder.compare(a.member.hostname, b.member.hostname) }
+        private val DefaultOrder: Comparator<MemberRow> = compareBy<MemberRow> { roleRank(it.member.machineType) }
+            .then { a, b -> NaturalOrder.compare(a.member.hostname, b.member.hostname) }
 
         private fun comparatorOf(column: MemberColumn): Comparator<MemberRow> = when (column) {
             MemberColumn.STATUS -> compareBy { attentionRank(it.status) }

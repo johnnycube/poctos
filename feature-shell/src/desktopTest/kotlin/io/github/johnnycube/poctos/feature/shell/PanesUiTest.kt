@@ -41,7 +41,9 @@ class PanesUiTest {
     @Test
     fun tabGoesFromTheListToTheMachineBesideIt() = runDesktopComposeUiTest(width = 1280, height = 800) {
         setContent {
-            PoctosTheme { ProvideLayoutClass(LayoutClass.EXPANDED) { ShellScreen(withMachine, onIntent = {}, routeContent = routeContent) } }
+            PoctosTheme {
+                ProvideLayoutClass(LayoutClass.EXPANDED) { ShellScreen(withMachine, onIntent = {}, routeContent = routeContent) }
+            }
         }
         onNodeWithTag(LIST).performSemanticsAction(SemanticsActions.RequestFocus)
         onRoot().performKeyInput { pressKey(Key.Tab) }

@@ -48,8 +48,8 @@ so it does with very large text. See [Phones and tablets](../layouts/).
 ## Sort
 
 The list starts in Talos's order: control plane first, then the workers, each by hostname. To sort by another column,
-tap its header; tap it again to turn the order around. The sorted column shows an arrow. On a phone, tap **Sort** in
-the title and choose the column; choosing the same column again turns the order around.
+tap its header; tap it again to turn the order around. The sorted column shows an arrow. On a phone, tap **Sort** above
+the list and choose the column; choosing the same column again turns the order around.
 
 Sorting by status puts the machines that need attention first: failed, warning, progressing, unknown, suspended, then
 ready, and the machines that have not answered yet last. Numbers sort by their value, so `talos-worker-2` comes before
@@ -60,5 +60,5 @@ window; it starts in Talos's order again when the app starts.
 
 A screen reader announces each column header with the way the list is sorted, and reads a row as one sentence,
 hostname first: "talos-worker-2, worker, 10.20.0.22, Talos (v1.14.7), Warning: nodeReady: kubelet is not healthy".
-With a keyboard, Tab goes from the buttons in the title through the headers into the rows, and the arrow keys move
+With a keyboard, Tab goes from the buttons at the top through the headers into the rows, and the arrow keys move
 from row to row. Enter opens the machine.

@@ -130,7 +130,7 @@ object MembersTags {
  * own status: an answer, a spinner while asked, or that node's failure. Pull down or tap refresh to ask again; with
  * auto refresh on, the screen asks every 30 seconds while it is open.
  *
- * As pock8s's resource list (spec, "Member list"): rows of three lines on a phone, with a sort control in the title; a
+ * As pock8s's resource list (spec, "Member list"): rows of three lines on a phone, with a sort control above them; a
  * table with a header to sort by where the list has the room, which is decided by the width the list itself gets
  * ([MembersPresentation]). So a medium window shows the table, and the rows again while a machine is open beside the
  * list; an expanded one shows the table with every column.
@@ -163,8 +163,6 @@ fun MembersScreen(
                     )
                 },
                 actions = {
-                    // A table sorts by its header; rows have none, so the title offers the same choice.
-                    if (presentation == MembersPresentation.ROWS && state.rows.size > 1) SortAction(state.sort) { choosingSort = true }
                     AutoRefreshToggle(autoRefresh, { autoRefresh = it })
                     IconAction(
                         PoctosIcons.Refresh,
@@ -175,6 +173,11 @@ fun MembersScreen(
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
+            // A table sorts by its header; rows have none, so a line above them offers the same choice. Not in the title,
+            // whose actions do not wrap: three of them leave no room for a phone's title at a large font size.
+            if (presentation == MembersPresentation.ROWS && state.rows.size > 1) {
+                SortAction(state.sort, Modifier.padding(start = Dimensions.ScreenInset - SortActionInset)) { choosingSort = true }
+            }
             ActivityBar(
                 active = state.loading || state.refreshing,
                 description = stringResource(if (state.loading) Res.string.members_loading else Res.string.members_refreshing),
@@ -187,7 +190,11 @@ fun MembersScreen(
                 val failure = state.failure
                 when {
                     failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
-                        FailureBlock(failure, onRetry = { onIntent(MembersIntent.Refresh) }, onResolve = { onIntent(MembersIntent.Resolve) })
+                        FailureBlock(
+                            failure,
+                            onRetry = { onIntent(MembersIntent.Refresh) },
+                            onResolve = { onIntent(MembersIntent.Resolve) },
+                        )
                     }
                     state.loading -> MembersSkeleton()
                     else -> StaleContent(state.refreshing, stringResource(Res.string.members_refreshing)) {
@@ -236,7 +243,12 @@ internal enum class MembersPresentation(val columns: List<MemberColumn>) {
 }
 
 @Composable
-private fun MemberList(state: MembersState, onIntent: (MembersIntent) -> Unit, listState: LazyListState, presentation: MembersPresentation) {
+private fun MemberList(
+    state: MembersState,
+    onIntent: (MembersIntent) -> Unit,
+    listState: LazyListState,
+    presentation: MembersPresentation,
+) {
     val columns = presentation.columns
     Column(Modifier.fillMaxSize()) {
         if (columns.isNotEmpty() && state.rows.isNotEmpty()) {
@@ -459,7 +471,8 @@ private fun rowSentence(row: MemberRow): String {
 private fun statusWithReason(word: String, reason: String?): String =
     if (reason.isNullOrBlank()) word else stringResource(Res.string.members_status_reason, word, spoken(reason, allowLineBreaks = true))
 
-private fun spoken(value: String, allowLineBreaks: Boolean = false): String = UntrustedString.of(value, allowLineBreaks = allowLineBreaks).visibleText
+private fun spoken(value: String, allowLineBreaks: Boolean = false): String =
+    UntrustedString.of(value, allowLineBreaks = allowLineBreaks).visibleText
 
 @Composable
 private fun columnName(column: MemberColumn): String = stringResource(
@@ -481,14 +494,14 @@ private fun weightOf(column: MemberColumn, columns: List<MemberColumn>): Float =
     MemberColumn.VERSION -> 1.3f
 }
 
-/** The title's sort control on rows: the column and the direction, the choice in a sheet. */
+/** The sort control above the rows: the column and the direction, the choice in a sheet. */
 @Composable
-private fun SortAction(sort: MemberSort, onClick: () -> Unit) {
+private fun SortAction(sort: MemberSort, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val state = stringResource(if (sort.descending) Res.string.sort_sorted_descending else Res.string.sort_sorted_ascending)
     TextAction(
         stringResource(Res.string.members_sort, columnName(sort.column)),
         onClick,
-        Modifier.testTag(MembersTags.SORT).semantics { stateDescription = state },
+        modifier.testTag(MembersTags.SORT).semantics { stateDescription = state },
         leading = {
             Icon(
                 if (sort.descending) PoctosIcons.ChevronDown else PoctosIcons.ChevronUp,
@@ -594,6 +607,9 @@ private val SelectedBarWidth = 3.dp
 /** Where a table's first cell starts: the screen inset, less the half gap the cell keeps on its own. */
 private val CellInset = Dimensions.ScreenInset - 6.dp
 private val CellGap = 12.dp
+
+/** A text action's own padding before its label, so the label lines up with the hostnames below. */
+private val SortActionInset = 12.dp
 
 /** The room of a row's chevron, which the header keeps free so its columns stand over the cells. */
 private val ChevronRoom = 26.dp

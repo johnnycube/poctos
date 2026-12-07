@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -133,7 +134,7 @@ class MembersTableUiTest {
     private fun ComposeUiTest.stateOf(tag: String): String? =
         onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
 
-    /** A phone has no header to sort by: the sort control in the title does it, and says the order it keeps. */
+    /** A phone has no header to sort by: the sort control above the rows does it, and says the order it keeps. */
     @Test
     fun onAPhoneTheSortControlChoosesTheColumn() {
         val intents = mutableListOf<MembersIntent>()
@@ -145,10 +146,24 @@ class MembersTableUiTest {
         assertEquals(listOf<MembersIntent>(MembersIntent.SortBy(MemberColumn.STATUS)), intents)
     }
 
+    /** The sort control stays out of the title, whose actions do not wrap: at twice the size on 320 dp all are on screen. */
+    @Test
+    fun atTwiceTheFontSizeOnAPhoneEveryActionIsOnScreen() {
+        val phone = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.LIGHT)
+        val content: @Composable (ScreenshotVariant) -> Unit = { MembersScreen(MachineSamples.members, {}) }
+        ScreenshotMatrix.render(phone, width = 320, height = 1500, fontScale = 2f, content = content) {
+            listOf(MembersTags.REFRESH, MembersTags.SORT).forEach { tag ->
+                val bounds = onNodeWithTag(tag).getUnclippedBoundsInRoot()
+                assertTrue(bounds.right <= 320.dp, "$tag ends at ${bounds.right}")
+            }
+        }
+    }
+
     @Test
     fun headerCellsAndRowsAreAtLeast48dpHigh() {
         ScreenshotMatrix.render(expanded, content = { MembersScreen(MachineSamples.members, {}) }) {
-            val tags = MemberColumn.entries.map(MembersTags::header) + MachineSamples.members.rows.map { MembersTags.member(it.member.hostname) }
+            val rows = MachineSamples.members.rows.map { MembersTags.member(it.member.hostname) }
+            val tags = MemberColumn.entries.map(MembersTags::header) + rows
             tags.forEach { tag ->
                 val bounds = onNodeWithTag(tag).getUnclippedBoundsInRoot()
                 assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag is ${bounds.bottom - bounds.top} high")

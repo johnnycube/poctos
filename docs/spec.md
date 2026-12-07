@@ -118,8 +118,9 @@ tablet, where the list has about 450 dp; twice the font size on a medium window 
 shows the glyph and the word or reason, wrapping in its cell; a node's failure folds to two lines with **Show all**,
 as in a row. The table's rows are at least 48 dp high and grow with their content.
 
-The list can be sorted by any column: a tap on a header sorts by it ascending, a second tap turns it around. On rows
-the title offers **Sort**, a sheet with the same columns. The default is the role, ascending, which is the order
+The list can be sorted by any column: a tap on a header sorts by it ascending, a second tap turns it around. Above the
+rows a **Sort** action offers a sheet with the same columns; it is not among the title's actions, which do not wrap
+and would leave a phone's title no room at a large font size. The default is the role, ascending, which is the order
 above; ties keep it. Status ascending puts the machines that need attention first (failed, warning, progressing,
 unknown, suspended, ready) and those still asked last. Numbers in hostnames, addresses and versions sort by their
 value. The sort is kept in the list's `SavedStateHandle`, so rotation, resizing and process death keep it; it is not
