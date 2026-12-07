@@ -4,51 +4,72 @@
  * names below. To give a site another look, change the values here and nowhere else: the web app manifest takes
  * its theme_color and background_color from the dark --poc-page (layouts/_partials/custom/head-end.html).
  *
- * The values come from PoctosColors in ui-kit, which today are those of pock8s: cool slate with a violet accent.
- * When poctos gets a palette of its own, this file is the place for it: both blocks below, and the measured
- * contrast in their comments. Contrast is against --poc-page; check-offline.sh measures it again in the built site.
+ * The values come from PoctosColors in ui-kit: warm graphite, and no hue of its own. The accent is the ink, as in the
+ * app, so a link differs from the text around it by its underline, not by its colour, and the main button is a slab
+ * of ink. Contrast is against --poc-page; check-offline.sh measures it again in the built site.
  */
 
 :root {
   --poc-page: #ffffff; /* behind everything: the app's light surface */
-  --poc-inset: #edf1f3; /* set-in blocks such as the fingerprint: the app's light canvas */
-  --poc-raised: #f7f9fa; /* the app's raised chrome */
-  --poc-line: #c9d3d9; /* hairlines */
-  --poc-ink: #172027; /* text, 16.5:1 */
-  --poc-muted: #52606a; /* captions and labels, 6.5:1 */
-  --poc-accent: #5b3fd0; /* links and the main button, 6.85:1 */
+  --poc-inset: #f2f0ed; /* set-in blocks such as the fingerprint: the app's light canvas */
+  --poc-raised: #faf8f6; /* the app's raised chrome */
+  --poc-line: #d7d0c9; /* hairlines */
+  --poc-ink: #241d16; /* text, 16.6:1 */
+  --poc-muted: #665c51; /* captions and labels, 6.5:1 */
+  --poc-accent: #241d16; /* links and the main button: the ink, 16.6:1 */
   /* The accent a second time, as hsl, for Hextra: it builds its own scale from these three (links in the guide,
      the current sidebar item, a search match). Change them together with --poc-accent. Hue and saturation are the
-     accent's: #5b3fd0 is hsl(252 61% 53%); check-offline.sh fails when they are not. Links use Hextra's shade 600,
+     accent's: #241d16 is hsl(30 24% 11%); check-offline.sh fails when they are not. Links use Hextra's shade 600,
      which has 0.9 times this lightness, so the lightness is the one the links should have, divided by 0.9: here
-     50%, a little darker than the accent. */
-  --primary-hue: 252deg;
-  --primary-saturation: 61%;
-  --primary-lightness: 56%;
-  --poc-accent-strong: #4a31b3; /* the main button under the pointer */
-  --poc-on-accent: #ffffff; /* text on the accent */
-  --poc-focus: #5b3fd0; /* the focus outline, 6.85:1 */
-  --poc-works: #1b7f50; /* the glyph and word of "Works": the app's Healthy */
-  --poc-held: #5f6b74; /* the glyph and word of "Not yet": the app's Suspended and Unknown */
-  --poc-radius: 0.5rem; /* buttons and set-in blocks */
+     12%, the ink. */
+  --primary-hue: 30deg;
+  --primary-saturation: 24%;
+  --primary-lightness: 13%;
+  --poc-accent-strong: #3d342b; /* the main button under the pointer, 10.7:1 with its text */
+  --poc-on-accent: #f2f0ed; /* text on the accent, 14.6:1 */
+  --poc-focus: #241d16; /* the focus outline, 16.6:1 */
+  --poc-works: #157b4d; /* the glyph and word of "Works": the app's Healthy, 5.3:1 */
+  --poc-held: #5f6b74; /* the glyph and word of "Not yet": the app's Suspended and Unknown, 5.5:1 */
+  --poc-radius: 0.25rem; /* buttons and set-in blocks: the app's control corner, 4 dp (PoctosShapes.control) */
   --poc-radius-screen: 0.75rem; /* screenshots */
 }
 
+/* Hextra draws its headings, its body text in the guide, tables and code blocks in its own grey scales, which are
+   Tailwind's cool slate and gray: blue beside the warm ink. Here they are the same shades turned to the ink's hue
+   (oklch 67) with Hextra's lightness, so the contrast stays close to what Hextra had, and with its chroma capped at
+   .022, the most any grey of the app has; check-offline.sh measures the result. Its achromatic
+   neutral scale stays; the dark chrome sets its darkest steps from the tokens (custom.css). */
+:root {
+  --hx-color-gray-50: oklch(98.5% .002 67); /* Hextra's 98.5% .002 247.839 */
+  --hx-color-gray-100: oklch(96.7% .003 67); /* Hextra's 96.7% .003 264.542 */
+  --hx-color-gray-200: oklch(92.8% .006 67); /* Hextra's 92.8% .006 264.531 */
+  --hx-color-gray-300: oklch(87.2% .010 67); /* Hextra's 87.2% .01 258.338 */
+  --hx-color-gray-400: oklch(70.7% .022 67); /* Hextra's 70.7% .022 261.325 */
+  --hx-color-gray-500: oklch(55.1% .022 67); /* Hextra's 55.1% .027 264.364 */
+  --hx-color-gray-600: oklch(44.6% .022 67); /* Hextra's 44.6% .03 256.802 */
+  --hx-color-gray-700: oklch(37.3% .022 67); /* Hextra's 37.3% .034 259.733 */
+  --hx-color-gray-800: oklch(27.8% .022 67); /* Hextra's 27.8% .033 256.848 */
+  --hx-color-gray-900: oklch(21% .022 67); /* Hextra's 21% .034 264.665 */
+  --hx-color-slate-50: oklch(98.4% .003 67); /* Hextra's 98.4% .003 247.858 */
+  --hx-color-slate-100: oklch(96.8% .007 67); /* Hextra's 96.8% .007 247.896 */
+  --hx-color-slate-900: oklch(20.8% .022 67); /* Hextra's 20.8% .042 265.755 */
+}
+
 .dark {
-  --poc-page: #151b20; /* the app's dark canvas */
-  --poc-inset: #1a2228; /* the app's dark surface */
-  --poc-raised: #29343d;
-  --poc-line: #34414b;
-  --poc-ink: #e4eaee; /* 14.3:1 */
-  --poc-muted: #9aa5ae; /* 6.9:1 */
-  --poc-accent: #b9a4ff; /* 8.12:1 */
-  /* As above: #b9a4ff is hsl(254 100% 82%), and the links get 72%, a softer violet than the accent. */
-  --primary-hue: 254deg;
-  --primary-saturation: 100%;
-  --primary-lightness: 80%;
-  --poc-accent-strong: #cdbdff;
-  --poc-on-accent: #1d1440;
-  --poc-focus: #b9a4ff; /* 8.12:1 */
-  --poc-works: #4fc48c;
-  --poc-held: #a3adb5;
+  --poc-page: #1d1916; /* the app's dark canvas */
+  --poc-inset: #25201b; /* the app's dark surface */
+  --poc-raised: #2f2822;
+  --poc-line: #463d36;
+  --poc-ink: #ece8e5; /* 14.3:1 */
+  --poc-muted: #aaa199; /* 6.9:1 */
+  --poc-accent: #dbd5ce; /* 12.0:1 */
+  /* As above: #dbd5ce is hsl(32 15% 83%), and the links get 83% as well. */
+  --primary-hue: 32deg;
+  --primary-saturation: 15%;
+  --primary-lightness: 92%;
+  --poc-accent-strong: #ece8e5;
+  --poc-on-accent: #1d1916; /* 12.0:1 */
+  --poc-focus: #dbd5ce; /* 12.0:1 */
+  --poc-works: #4fc48c; /* 8.0:1 */
+  --poc-held: #a3adb5; /* 7.7:1 */
 }
