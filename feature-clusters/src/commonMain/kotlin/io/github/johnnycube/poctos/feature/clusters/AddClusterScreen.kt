@@ -91,6 +91,7 @@ import io.github.johnnycube.poctos.feature.clusters.resources.issue_unsupported_
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.ButtonProgress
 import io.github.johnnycube.poctos.ui.activity.keptWhileBusy
+import io.github.johnnycube.poctos.ui.activity.outlineKeptWhileBusy
 import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
@@ -204,6 +205,7 @@ private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Uni
     OutlinedButton(
         onClick = onPaste,
         enabled = !state.reading,
+        border = outlineKeptWhileBusy(enabled = !state.reading, busy = false),
         modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.PASTE),
     ) {
         Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -248,9 +250,9 @@ private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: 
     val enabled = context.importable
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = if (selected) colors.accent.copy(alpha = 0.10f) else Color.Transparent,
+        color = if (selected) colors.selected else Color.Transparent,
         contentColor = colors.text,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.line),
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.outline),
         modifier = Modifier
             .fillMaxWidth()
             .testTag(AddClusterTags.context(context.name))

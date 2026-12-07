@@ -7,16 +7,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +39,7 @@ import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.activity.keptWhileBusy
 import io.github.johnnycube.poctos.ui.activity.outlineKeptWhileBusy
+import io.github.johnnycube.poctos.ui.chips.ContextChip
 import io.github.johnnycube.poctos.ui.context.ClusterBadge
 import io.github.johnnycube.poctos.ui.context.ContextBarActions
 import io.github.johnnycube.poctos.ui.context.ContextBarState
@@ -40,6 +48,7 @@ import io.github.johnnycube.poctos.ui.context.ContextDock
 import io.github.johnnycube.poctos.ui.context.ContextRail
 import io.github.johnnycube.poctos.ui.context.NodeBadge
 import io.github.johnnycube.poctos.ui.context.RailState
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
@@ -48,6 +57,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 
@@ -124,6 +134,75 @@ class DesignSystemScreenshotTest {
             Text("Every call goes to one node, and every node answers for itself.", style = MaterialTheme.typography.bodyMedium)
             Text("talos-cp-1  0O 1lI rnm", style = PoctosTheme.type.mono)
             Text("v1.14.7 · 192.168.10.11 · control plane", style = PoctosTheme.type.monoSmall, color = PoctosTheme.colors.textMuted)
+        }
+    }
+
+    /** Every kind of control the screens use, with its selected state: buttons, the text action, chips. */
+    @Test
+    fun controls() = ScreenshotMatrix.capture(
+        "controls",
+        height = 400,
+        sizes = listOf(ScreenshotSize.COMPACT),
+        themes = ScreenshotTheme.entries,
+    ) {
+        val colors = PoctosTheme.colors
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {},
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                    modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
+                ) { Text("Import 3 clusters") }
+                OutlinedButton(
+                    onClick = {},
+                    border = outlineKeptWhileBusy(enabled = true, busy = false),
+                    modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
+                ) { Text("Retry") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = {}, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) { Text("Start over") }
+                TextButton(onClick = {}, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) { Text("Cancel") }
+                Button(
+                    onClick = {},
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.status(HealthState.FAILED), contentColor = colors.onFailed),
+                    modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
+                ) { Text("Remove") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(false, true).forEach { selected ->
+                    FilterChip(
+                        selected = selected,
+                        onClick = {},
+                        label = { Text("Every 30 s") },
+                        leadingIcon = if (selected) {
+                            { Icon(PoctosIcons.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                        } else {
+                            null
+                        },
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = colors.outline,
+                            selectedBorderColor = colors.outline,
+                            selectedBorderWidth = 1.dp,
+                        ),
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ContextChip(description = "homelab", onClick = {}) { Text("homelab", style = PoctosTheme.type.code) }
+                ContextChip(description = "talos-cp-1", onClick = {}, selected = true) { Text("talos-cp-1", style = PoctosTheme.type.mono) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = true,
+                    onCheckedChange = null,
+                    colors = CheckboxDefaults.colors(checkedColor = colors.accent, checkmarkColor = colors.onAccent),
+                )
+                Text("homelab", style = MaterialTheme.typography.titleMedium)
+                Checkbox(checked = false, onCheckedChange = null)
+                Text("edge-admin", style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 

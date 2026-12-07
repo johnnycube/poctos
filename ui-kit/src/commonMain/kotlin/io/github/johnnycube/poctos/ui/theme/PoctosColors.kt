@@ -22,13 +22,21 @@ class PoctosColors(
     val surface: Color,
     /** Dock, rail, breadcrumb, sheets: the chrome that floats above content. */
     val raised: Color,
-    /** Hairlines between rows and around chips. */
+    /** Hairlines between rows and around cards. Decoration: never the only edge of a control. */
     val line: Color,
+    /** The edge of a control: chips, fields, outlined buttons. At least 3:1 on canvas, surface and raised. */
+    val outline: Color,
     val text: Color,
     val textMuted: Color,
     /** Focus, the command button, the selected row. Never a status. */
     val accent: Color,
     val onAccent: Color,
+    /** Tint of a selected row or tile: the accent, thin enough for muted text and every status colour to keep 4.5:1. */
+    val selected: Color,
+    /** Tint of a selected chip, a step stronger than [selected] because a chip is small. */
+    val selectedChip: Color,
+    /** Label on a button filled with the failed colour. */
+    val onFailed: Color,
     /** Tint under escaped characters of untrusted text, so an escape never passes for the real text. */
     val escapeBackground: Color,
     val scrim: Color,
@@ -59,10 +67,14 @@ class PoctosColors(
             surface = Color(0xFF1A2228),
             raised = Color(0xFF212B33),
             line = Color(0xFF34414B),
+            outline = Color(0xFF657682),
             text = Color(0xFFE4EAEE),
             textMuted = Color(0xFF97A5AF),
             accent = Color(0xFFB9A4FF),
             onAccent = Color(0xFF1D1440),
+            selected = Color(0x24B9A4FF),
+            selectedChip = Color(0x33B9A4FF),
+            onFailed = Color(0xFF151B20),
             escapeBackground = Color(0x33B9A4FF),
             scrim = Color(0x99070A0C),
             status = darkStatus,
@@ -75,30 +87,38 @@ class PoctosColors(
             surface = Color(0xFF000000),
             raised = Color(0xFF0F1316),
             line = Color(0xFF29323A),
+            outline = Color(0xFF657682),
             text = Color(0xFFE4EAEE),
             textMuted = Color(0xFF97A5AF),
             accent = Color(0xFFB9A4FF),
             onAccent = Color(0xFF1D1440),
+            selected = Color(0x24B9A4FF),
+            selectedChip = Color(0x33B9A4FF),
+            onFailed = Color(0xFF000000),
             escapeBackground = Color(0x40B9A4FF),
             scrim = Color(0xB3000000),
             status = darkStatus,
         )
 
-        /** Cool paper, not cream. Status hues are darkened to keep 4.5:1 against white. */
+        /** Cool paper, not cream. Status hues are darkened to keep 4.5:1 against white and against the canvas. */
         val Light: PoctosColors = PoctosColors(
             isDark = false,
             canvas = Color(0xFFEDF1F3),
             surface = Color(0xFFFFFFFF),
             raised = Color(0xFFF7F9FA),
             line = Color(0xFFC9D3D9),
+            outline = Color(0xFF7D8B95),
             text = Color(0xFF172027),
             textMuted = Color(0xFF52606A),
             accent = Color(0xFF5B3FD0),
             onAccent = Color(0xFFFFFFFF),
+            selected = Color(0x245B3FD0),
+            selectedChip = Color(0x295B3FD0),
+            onFailed = Color(0xFFFFFFFF),
             escapeBackground = Color(0x265B3FD0),
             scrim = Color(0x66172027),
             status = mapOf(
-                HealthState.HEALTHY to Color(0xFF1B7F50),
+                HealthState.HEALTHY to Color(0xFF157B4D),
                 HealthState.PROGRESSING to Color(0xFF2264B0),
                 HealthState.WARNING to Color(0xFF8F5F00),
                 HealthState.FAILED to Color(0xFFC0332A),

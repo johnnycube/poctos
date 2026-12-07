@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_description
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -120,10 +123,24 @@ fun AutoRefreshToggle(enabled: Boolean, onToggle: (Boolean) -> Unit, modifier: M
         selected = enabled,
         onClick = { onToggle(!enabled) },
         label = { Text(stringResource(Res.string.auto_refresh)) },
+        // On is said by the check as well as by the fill: the fill alone is a tint of about 1.3:1.
+        leadingIcon = if (enabled) {
+            { Icon(PoctosIcons.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+        } else {
+            null
+        },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = colors.accent.copy(alpha = 0.16f),
+            selectedContainerColor = colors.selectedChip,
             selectedLabelColor = colors.text,
+            selectedLeadingIconColor = colors.text,
             labelColor = colors.textMuted,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = enabled,
+            borderColor = colors.outline,
+            selectedBorderColor = colors.outline,
+            selectedBorderWidth = 1.dp,
         ),
         modifier = modifier.heightIn(min = Dimensions.MinTouchTarget).semantics { contentDescription = description },
     )

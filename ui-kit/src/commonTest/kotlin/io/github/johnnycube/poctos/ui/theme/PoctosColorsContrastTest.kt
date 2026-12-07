@@ -1,0 +1,87 @@
+package io.github.johnnycube.poctos.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
+import io.github.johnnycube.poctos.domain.status.HealthState
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+/**
+ * Every pair of tokens the screens draw on each other keeps its WCAG 2.x contrast in every theme: 4.5:1 for text, 3:1
+ * for the edge of a control, a glyph, a focus or selection mark (1.4.3, 1.4.11). A token that drifts below its
+ * threshold fails here, before any golden is looked at. Translucent tokens are measured composited over the ground they
+ * are drawn on, as Skia draws them.
+ */
+class PoctosColorsContrastTest {
+    private val themes = mapOf("dark" to PoctosColors.Dark, "true black" to PoctosColors.TrueBlack, "light" to PoctosColors.Light)
+
+    @Test
+    fun everyTokenPairKeepsItsThreshold() {
+        val failures = themes.flatMap { (theme, colors) -> pairs(colors).mapNotNull { it.failure(theme) } }
+        if (failures.isNotEmpty()) fail("Token pairs below their threshold:\n" + failures.joinToString("\n"))
+    }
+
+    /** Proves the measure: black on white is 21:1, a colour on itself 1:1, and mid grey on white about 4:1. */
+    @Test
+    fun theMeasureIsWcagContrast() {
+        assertEquals(21.0, contrast(Color.Black, Color.White), 0.01)
+        assertEquals(1.0, contrast(Color(0xFF7C7168), Color(0xFF7C7168)), 0.001)
+        assertEquals(3.95, contrast(Color(0xFF808080), Color.White), 0.01)
+        assertTrue(TokenPair("x", Color(0xFF808080), Color.White, TEXT).failure("test") != null)
+    }
+
+    private fun pairs(c: PoctosColors): List<TokenPair> = buildList {
+        val grounds = mapOf("canvas" to c.canvas, "surface" to c.surface, "raised" to c.raised)
+        grounds.forEach { (name, ground) ->
+            add(TokenPair("text on $name", c.text, ground, TEXT))
+            add(TokenPair("muted text on $name", c.textMuted, ground, TEXT))
+            add(TokenPair("accent as text on $name", c.accent, ground, TEXT))
+            add(TokenPair("control edge (outline) on $name", c.outline, ground, UI))
+            add(TokenPair("accent mark (focus, selected edge, bar) on $name", c.accent, ground, UI))
+            HealthState.entries.forEach { add(TokenPair("$it as text on $name", c.status(it), ground, TEXT)) }
+        }
+        // A selected member row lies on the canvas and holds text, muted text and a status glyph; a selected rail tile
+        // lies on the raised rail and holds the cluster's name and its role glyph. Status words are drawn in the text
+        // colour (StatusBadge), so a status colour on a selection is a glyph and needs 3:1.
+        val selectedRow = c.selected.compositeOver(c.canvas)
+        add(TokenPair("text on a selected row", c.text, selectedRow, TEXT))
+        add(TokenPair("muted text on a selected row", c.textMuted, selectedRow, TEXT))
+        listOf("row" to selectedRow, "rail tile" to c.selected.compositeOver(c.raised)).forEach { (name, ground) ->
+            add(TokenPair("text on a selected $name", c.text, ground, TEXT))
+            add(TokenPair("selected mark on a selected $name", c.accent, ground, UI))
+            HealthState.entries.forEach { add(TokenPair("$it glyph on a selected $name", c.status(it), ground, UI)) }
+        }
+        listOf("canvas" to c.canvas, "raised" to c.raised).forEach { (name, ground) ->
+            add(TokenPair("text on a selected chip over $name", c.text, c.selectedChip.compositeOver(ground), TEXT))
+        }
+        add(TokenPair("label on the accent fill", c.onAccent, c.accent, TEXT))
+        add(TokenPair("label on the failed fill", c.onFailed, c.status(HealthState.FAILED), TEXT))
+        add(TokenPair("text on the escape tint", c.text, c.escapeBackground.compositeOver(c.canvas), TEXT))
+    }
+
+    private data class TokenPair(val name: String, val foreground: Color, val background: Color, val needed: Double) {
+        fun failure(theme: String): String? {
+            val ratio = contrast(foreground, background)
+            return if (ratio + EPSILON >= needed) null else "  $theme: $name is ${format(ratio)}:1, needs $needed:1"
+        }
+    }
+
+    private companion object {
+        const val TEXT = 4.5
+        const val UI = 3.0
+
+        /** Rounding of the 8-bit channels; WCAG compares the unrounded ratio. */
+        const val EPSILON = 0.005
+
+        fun contrast(a: Color, b: Color): Double {
+            val la = a.luminance().toDouble()
+            val lb = b.luminance().toDouble()
+            return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+        }
+
+        fun format(value: Double): String = ((value * 100).toInt() / 100.0).toString()
+    }
+}

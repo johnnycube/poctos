@@ -199,7 +199,7 @@ fun RemovalQuestion(row: ClusterRow, layoutClass: LayoutClass, onIntent: (ShellI
             ) { Text(stringResource(Res.string.home_remove_cancel)) }
             Button(
                 onClick = { onIntent(ShellIntent.ConfirmRemoval) },
-                colors = ButtonDefaults.buttonColors(containerColor = colors.status(HealthState.FAILED), contentColor = colors.canvas),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.status(HealthState.FAILED), contentColor = colors.onFailed),
                 modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(HomeTags.CONFIRM_REMOVAL),
             ) { Text(stringResource(Res.string.home_remove)) }
         }

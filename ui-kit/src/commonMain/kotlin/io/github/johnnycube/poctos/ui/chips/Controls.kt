@@ -50,7 +50,7 @@ fun ContextChip(
     clickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
     longClickLabel: String? = null,
-    border: Color = PoctosTheme.colors.line,
+    border: Color = PoctosTheme.colors.outline,
     selected: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -72,7 +72,7 @@ fun ContextChip(
         Surface(
             shape = RoundedCornerShape(10.dp),
             border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else border),
-            color = if (selected) colors.accent.copy(alpha = 0.14f) else Color.Transparent,
+            color = if (selected) colors.selected else Color.Transparent,
             contentColor = colors.text,
             // The chip's description says it all; the drawn text would only repeat it.
             modifier = Modifier.height(38.dp).clearAndSetSemantics {},

@@ -2,6 +2,9 @@ package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -13,6 +16,16 @@ class MachinesScreenshotTest {
 
     @Test
     fun membersSelected() = ScreenshotMatrix.capture("members-selected") { MembersScreen(MachineSamples.membersSelected, {}) }
+
+    /** Auto refresh on: the selected chip with its check. */
+    @Test
+    fun membersAutoRefresh() = ScreenshotMatrix.capture(
+        "members-auto-refresh",
+        sizes = listOf(ScreenshotSize.COMPACT),
+        interact = {
+            onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").performSemanticsAction(SemanticsActions.OnClick)
+        },
+    ) { MembersScreen(MachineSamples.members, {}) }
 
     @Test
     fun membersLoading() = ScreenshotMatrix.capture("members-loading") { MembersScreen(MachineSamples.membersLoading, {}) }

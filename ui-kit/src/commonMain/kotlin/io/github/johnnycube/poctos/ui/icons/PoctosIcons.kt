@@ -57,6 +57,7 @@ object PoctosIcons {
     val File: ImageVector by lazy { outline("file", "M6 3.5 H14 L18.5 8 V20.5 H6 Z", "M14 3.5 V8 H18.5") }
     val Refresh: ImageVector by lazy { outline("refresh", "M19.2 12 A7.2 7.2 0 1 1 16.6 6.4", "M17.2 3.2 V7 H13.4") }
     val Add: ImageVector by lazy { outline("add", "M12 5 V19", "M5 12 H19") }
+    val Check: ImageVector by lazy { outline("check", "M5 12.5 L10 17.5 L19 7") }
     /** The info zone of a list row: opens the detail. */
     val Info: ImageVector by lazy {
         outline("info", "M12 3.8 A8.2 8.2 0 1 0 12 20.2 A8.2 8.2 0 1 0 12 3.8 Z", "M12 11 V16.5", "M12 7.6 V7.7")

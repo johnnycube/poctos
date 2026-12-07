@@ -30,6 +30,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -159,7 +161,9 @@ private fun MemberLine(row: MemberRow, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .background(if (selected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
+            .background(if (selected) colors.selected else Color.Transparent)
+            // The tint alone is about 1.3:1 against its neighbours; the bar is the mark that does not need colour.
+            .drawBehind { if (selected) drawRect(colors.accent, size = Size(SelectedBarWidth.toPx(), size.height)) }
             .semantics { this.selected = selected }
             .clickable(role = Role.Button, onClick = onClick)
             .testTag(MembersTags.member(member.hostname))
@@ -227,3 +231,5 @@ internal fun machineTypeText(type: MachineType): String = stringResource(
         MachineType.UNKNOWN -> Res.string.machine_unknown_type
     },
 )
+
+private val SelectedBarWidth = 3.dp
