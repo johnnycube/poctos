@@ -10,9 +10,10 @@ enum class ThemeVariant { DARK, TRUE_BLACK, LIGHT }
 
 /**
  * Every colour the app uses, by meaning. Chrome is a quiet warm graphite, the slate of pock8s at the same lightness and
- * turned to a warm hue, so the two siblings are told apart before a word is read. Colour is reserved for what it
- * means: status and focus. The accent is violet on purpose, because green, blue, amber, red and grey are all taken by
- * the six health states, and an accent that looks like a status would lie.
+ * turned to a warm hue. There is no accent hue: the accent is the ink itself, bone on dark and near-black on light, so
+ * the only colours on a screen are the states of its machines. What the hue used to say is said by form instead: a
+ * stand-alone text action is underlined, an action in a row is an outlined slab, the primary action has an ink edge,
+ * the focused control a ring, a selected row a leading bar and a selected chip a check.
  */
 @Immutable
 class PoctosColors(
@@ -29,9 +30,14 @@ class PoctosColors(
     val outline: Color,
     val text: Color,
     val textMuted: Color,
-    /** Focus, the command button, the selected row. Never a status. */
+    /** The ink of what acts: the primary edge, text actions, focus, the selected mark, progress. Never a hue, never a status. */
     val accent: Color,
     val onAccent: Color,
+    /**
+     * Inside the primary button, whose edge is [accent]: a thin ink tint, so the first action of a screen reads as one
+     * without a slab of ink. Translucent, so it works on every ground.
+     */
+    val primaryFill: Color,
     /** Tint of a selected row or tile: the accent, thin enough for muted text and every status colour to keep 4.5:1. */
     val selected: Color,
     /** Tint of a selected chip, a step stronger than [selected] because a chip is small. */
@@ -71,12 +77,13 @@ class PoctosColors(
             outline = Color(0xFF7C7168),
             text = Color(0xFFECE8E5),
             textMuted = Color(0xFFAAA199),
-            accent = Color(0xFFB9A4FF),
-            onAccent = Color(0xFF1D1440),
-            selected = Color(0x24B9A4FF),
-            selectedChip = Color(0x33B9A4FF),
+            accent = Color(0xFFDBD5CE),
+            onAccent = Color(0xFF1D1916),
+            primaryFill = Color(0x24DBD5CE),
+            selected = Color(0x1FDBD5CE),
+            selectedChip = Color(0x33DBD5CE),
             onFailed = Color(0xFF1D1916),
-            escapeBackground = Color(0x33B9A4FF),
+            escapeBackground = Color(0x33DBD5CE),
             scrim = Color(0x990B0907),
             status = darkStatus,
         )
@@ -91,12 +98,13 @@ class PoctosColors(
             outline = Color(0xFF7C7168),
             text = Color(0xFFECE8E5),
             textMuted = Color(0xFFAAA199),
-            accent = Color(0xFFB9A4FF),
-            onAccent = Color(0xFF1D1440),
-            selected = Color(0x24B9A4FF),
-            selectedChip = Color(0x33B9A4FF),
+            accent = Color(0xFFDBD5CE),
+            onAccent = Color(0xFF15120F),
+            primaryFill = Color(0x29DBD5CE),
+            selected = Color(0x1FDBD5CE),
+            selectedChip = Color(0x33DBD5CE),
             onFailed = Color(0xFF000000),
-            escapeBackground = Color(0x40B9A4FF),
+            escapeBackground = Color(0x40DBD5CE),
             scrim = Color(0xB3000000),
             status = darkStatus,
         )
@@ -111,12 +119,13 @@ class PoctosColors(
             outline = Color(0xFF91877C),
             text = Color(0xFF241D16),
             textMuted = Color(0xFF665C51),
-            accent = Color(0xFF5B3FD0),
-            onAccent = Color(0xFFFFFFFF),
-            selected = Color(0x1F5B3FD0),
-            selectedChip = Color(0x295B3FD0),
+            accent = Color(0xFF241D16),
+            onAccent = Color(0xFFF2F0ED),
+            primaryFill = Color(0x1A241D16),
+            selected = Color(0x14241D16),
+            selectedChip = Color(0x29241D16),
             onFailed = Color(0xFFFFFFFF),
-            escapeBackground = Color(0x265B3FD0),
+            escapeBackground = Color(0x26241D16),
             scrim = Color(0x66241D16),
             status = mapOf(
                 HealthState.HEALTHY to Color(0xFF157B4D),

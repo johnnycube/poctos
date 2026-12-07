@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.context_add_cluster
@@ -98,6 +99,7 @@ private fun RailCluster(cluster: ClusterBadge, active: Boolean, onClick: () -> U
             .width(Dimensions.RailWidth - 16.dp)
             .heightIn(min = Dimensions.MinTouchTarget)
             .height(56.dp)
+            .focusRing(colors.accent, PoctosShapes.control)
             .clip(PoctosShapes.control)
             .clickable(onClickLabel = description, role = Role.Tab, onClick = onClick)
             .clearAndSetSemantics {

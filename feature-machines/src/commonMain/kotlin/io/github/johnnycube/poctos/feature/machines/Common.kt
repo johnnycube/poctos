@@ -28,12 +28,14 @@ import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_description
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -142,7 +144,10 @@ fun AutoRefreshToggle(enabled: Boolean, onToggle: (Boolean) -> Unit, modifier: M
             selectedBorderColor = colors.outline,
             selectedBorderWidth = 1.dp,
         ),
-        modifier = modifier.heightIn(min = Dimensions.MinTouchTarget).semantics { contentDescription = description },
+        modifier = modifier
+            .focusRing(colors.accent, PoctosShapes.control)
+            .heightIn(min = Dimensions.MinTouchTarget)
+            .semantics { contentDescription = description },
     )
 }
 

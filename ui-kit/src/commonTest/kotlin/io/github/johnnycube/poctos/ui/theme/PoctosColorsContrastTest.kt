@@ -42,6 +42,8 @@ class PoctosColorsContrastTest {
             add(TokenPair("control edge (outline) on $name", c.outline, ground, UI))
             add(TokenPair("accent mark (focus, selected edge, bar) on $name", c.accent, ground, UI))
             HealthState.entries.forEach { add(TokenPair("$it as text on $name", c.status(it), ground, TEXT)) }
+            add(TokenPair("primary label on its tint over $name", c.text, c.primaryFill.compositeOver(ground), TEXT))
+            add(TokenPair("primary edge (accent) on its tint over $name", c.accent, c.primaryFill.compositeOver(ground), UI))
         }
         // A selected member row lies on the canvas and holds text, muted text and a status glyph; a selected rail tile
         // lies on the raised rail and holds the cluster's name and its role glyph. Status words are drawn in the text
@@ -57,7 +59,7 @@ class PoctosColorsContrastTest {
         listOf("canvas" to c.canvas, "raised" to c.raised).forEach { (name, ground) ->
             add(TokenPair("text on a selected chip over $name", c.text, c.selectedChip.compositeOver(ground), TEXT))
         }
-        add(TokenPair("label on the accent fill", c.onAccent, c.accent, TEXT))
+        add(TokenPair("check mark on a checked box (accent fill)", c.onAccent, c.accent, UI))
         add(TokenPair("label on the failed fill", c.onFailed, c.status(HealthState.FAILED), TEXT))
         add(TokenPair("text on the escape tint", c.text, c.escapeBackground.compositeOver(c.canvas), TEXT))
     }

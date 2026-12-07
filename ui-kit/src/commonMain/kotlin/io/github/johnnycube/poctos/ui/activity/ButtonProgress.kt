@@ -1,12 +1,10 @@
 package io.github.johnnycube.poctos.ui.activity
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,13 +58,6 @@ fun ButtonProgress(
  */
 fun ButtonColors.keptWhileBusy(busy: Boolean): ButtonColors =
     if (busy) copy(disabledContainerColor = containerColor, disabledContentColor = contentColor) else this
-
-/** The outlined button's border, kept at full strength while busy for the same reason as [keptWhileBusy]. */
-@Composable
-fun outlineKeptWhileBusy(enabled: Boolean, busy: Boolean): BorderStroke {
-    val colors = MaterialTheme.colorScheme
-    return BorderStroke(1.dp, if (enabled || busy) colors.outline else colors.onSurface.copy(alpha = 0.12f))
-}
 
 /**
  * A small indeterminate ring for places too small for the bar, inside buttons first of all. It turns on the same frame

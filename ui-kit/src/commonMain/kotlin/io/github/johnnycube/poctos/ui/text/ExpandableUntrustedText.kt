@@ -21,9 +21,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.ui.chips.actionUnderline
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.text_show_all
 import io.github.johnnycube.poctos.ui.resources.text_show_less
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -69,8 +72,10 @@ fun ExpandableUntrustedText(
                 stringResource(if (expanded) Res.string.text_show_less else Res.string.text_show_all),
                 Modifier
                     .minimumInteractiveComponentSize()
+                    .focusRing(PoctosTheme.colors.accent, PoctosShapes.control, outset = 0.dp)
                     .clickable(role = Role.Button) { expanded = !expanded }
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 4.dp)
+                    .actionUnderline(PoctosTheme.colors.accent),
                 style = MaterialTheme.typography.labelMedium,
                 color = PoctosTheme.colors.accent,
             )

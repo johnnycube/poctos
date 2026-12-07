@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -57,6 +58,7 @@ import io.github.johnnycube.poctos.ui.activity.SkeletonBlock
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.text.UntrustedText
@@ -165,6 +167,7 @@ private fun MemberLine(row: MemberRow, selected: Boolean, onClick: () -> Unit) {
             // The tint alone is about 1.3:1 against its neighbours; the bar is the mark that does not need colour.
             .drawBehind { if (selected) drawRect(colors.accent, size = Size(SelectedBarWidth.toPx(), size.height)) }
             .semantics { this.selected = selected }
+            .focusRing(colors.accent, RectangleShape, outset = 0.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag(MembersTags.member(member.hostname))
             .padding(horizontal = 20.dp, vertical = 10.dp),

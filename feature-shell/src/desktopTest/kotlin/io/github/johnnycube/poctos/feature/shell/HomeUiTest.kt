@@ -10,8 +10,10 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.theme.Dimensions
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class HomeUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
@@ -40,6 +42,18 @@ class HomeUiTest {
             onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performClick()
         }
         assertEquals(listOf(ShellIntent.RequestRemoval(ClusterId("edge")), ShellIntent.ConfirmRemoval), intents)
+    }
+
+    /** The row action is drawn smaller than a stand-alone button, but its target is not. */
+    @Test
+    fun everyActionOfHomeHasATouchTargetOf48Dp() {
+        ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.removal, {}) }) {
+            val minimum = with(density) { Dimensions.MinTouchTarget.toPx() }
+            listOf(HomeTags.ADD, HomeTags.remove("edge-admin"), HomeTags.remove("homelab"), HomeTags.CONFIRM_REMOVAL).forEach { tag ->
+                val target = onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
+                assertTrue(target.width >= minimum && target.height >= minimum, "$tag has a target of ${target.size}")
+            }
+        }
     }
 
     @Test

@@ -14,13 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -29,7 +30,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.onSecondaryClick
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
@@ -57,6 +57,7 @@ fun ContextChip(
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = Dimensions.MinTouchTarget, minHeight = Dimensions.MinTouchTarget)
+            .focusRing(colors.accent, PoctosShapes.control, outset = 0.dp)
             .combinedClickable(
                 onClickLabel = clickLabel,
                 role = Role.Button,
@@ -86,6 +87,16 @@ fun ContextChip(
     }
 }
 
+/**
+ * The mark of a text action ("Cancel", "Start over", "Show all"). The accent is ink, so colour no longer tells an action
+ * from a label; the line does. It is drawn at the bottom of the label's line box, clear of the descenders, which a text
+ * decoration would cut through.
+ */
+fun Modifier.actionUnderline(color: Color): Modifier = drawBehind {
+    val stroke = 1.dp.toPx()
+    drawRect(color, topLeft = Offset(0f, size.height - stroke), size = Size(size.width, stroke))
+}
+
 /** A square icon button with a 48dp target. */
 @Composable
 fun IconAction(
@@ -100,6 +111,7 @@ fun IconAction(
         modifier = modifier
             .sizeIn(minWidth = Dimensions.MinTouchTarget, minHeight = Dimensions.MinTouchTarget)
             .size(size)
+            .focusRing(PoctosTheme.colors.accent, PoctosShapes.control, outset = 0.dp)
             .clip(PoctosShapes.control)
             .clickable(onClickLabel = description, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },

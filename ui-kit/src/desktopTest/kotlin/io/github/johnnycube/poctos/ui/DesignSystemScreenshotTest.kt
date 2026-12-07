@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,13 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.FilterChip
@@ -21,12 +19,15 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
@@ -37,9 +38,14 @@ import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonBlock
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.activity.StaleContent
-import io.github.johnnycube.poctos.ui.activity.keptWhileBusy
-import io.github.johnnycube.poctos.ui.activity.outlineKeptWhileBusy
 import io.github.johnnycube.poctos.ui.chips.ContextChip
+import io.github.johnnycube.poctos.ui.chips.DestructiveButton
+import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.chips.PrimaryButton
+import io.github.johnnycube.poctos.ui.chips.RowAction
+import io.github.johnnycube.poctos.ui.chips.SecondaryButton
+import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.context.ClusterBadge
 import io.github.johnnycube.poctos.ui.context.ContextBarActions
 import io.github.johnnycube.poctos.ui.context.ContextBarState
@@ -57,8 +63,6 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.text.UntrustedText
-import io.github.johnnycube.poctos.ui.theme.Dimensions
-import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 
@@ -142,36 +146,24 @@ class DesignSystemScreenshotTest {
     @Test
     fun controls() = ScreenshotMatrix.capture(
         "controls",
-        height = 400,
+        height = 520,
         sizes = listOf(ScreenshotSize.COMPACT),
         themes = ScreenshotTheme.entries,
     ) {
         val colors = PoctosTheme.colors
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    shape = PoctosShapes.control,
-                    onClick = {},
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                    modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
-                ) { Text("Import 3 clusters") }
-                OutlinedButton(
-                    shape = PoctosShapes.control,
-                    onClick = {},
-                    border = outlineKeptWhileBusy(enabled = true, busy = false),
-                    modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
-                ) { Text("Retry") }
+                PrimaryButton(onClick = {}) { Text("Import 3 clusters") }
+                SecondaryButton(onClick = {}) { Text("Paste") }
+                PrimaryButton(onClick = {}, enabled = false) { Text("Review") }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(shape = PoctosShapes.control, onClick = {}, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) { Text("Start over") }
-                TextButton(shape = PoctosShapes.control, onClick = {}, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) { Text("Cancel") }
-                Button(
-                    shape = PoctosShapes.control,
-                    onClick = {},
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.status(HealthState.FAILED), contentColor = colors.onFailed),
-                    modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
-                ) { Text("Remove") }
+                TextAction("Start over", onClick = {})
+                TextAction("Cancel", onClick = {})
+                DestructiveButton(onClick = {}) { Text("Remove") }
             }
+            SampleRow("homelab", "192.168.10.11") { RowAction(onClick = {}, label = colors.textMuted) { Text("Remove") } }
+            SampleRow("talos-cp-3", "The node cannot be reached.") { RowAction(onClick = {}) { Text("Retry") } }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf(false, true).forEach { selected ->
                     FilterChip(
@@ -207,6 +199,61 @@ class DesignSystemScreenshotTest {
                 Checkbox(checked = false, onCheckedChange = null)
                 Text("edge-admin", style = MaterialTheme.typography.titleMedium)
             }
+        }
+    }
+
+    /**
+     * The focus ring on each kind of control, one golden per kind, because only one element has the focus at a time.
+     * The ring is the accent ink, outside the control's own edge with a gap, or inside the bounds of a row.
+     */
+    @Test
+    fun focusRing() {
+        val kinds = listOf("primary", "secondary", "text-action", "row-action", "row", "chip", "icon")
+        kinds.forEach { kind ->
+            ScreenshotMatrix.capture(
+                "focus-$kind",
+                height = 120,
+                sizes = listOf(ScreenshotSize.COMPACT),
+                themes = ScreenshotTheme.entries,
+                interact = { onNodeWithTag(FOCUSED).performSemanticsAction(SemanticsActions.RequestFocus) },
+            ) {
+                val colors = PoctosTheme.colors
+                val focused = Modifier.testTag(FOCUSED)
+                Box(Modifier.padding(16.dp)) {
+                    when (kind) {
+                        "primary" -> PrimaryButton(onClick = {}, modifier = focused) { Text("Import 3 clusters") }
+                        "secondary" -> SecondaryButton(onClick = {}, modifier = focused) { Text("Paste") }
+                        "text-action" -> TextAction("Start over", onClick = {}, modifier = focused)
+                        "row-action" -> SampleRow("homelab", "192.168.10.11") {
+                            RowAction(onClick = {}, label = colors.textMuted, modifier = focused) { Text("Remove") }
+                        }
+                        "row" -> SampleRow("talos-cp-1", "10.20.0.11", rowModifier = focused) {}
+                        "chip" -> ContextChip(description = "homelab", onClick = {}, modifier = focused) { Text("homelab", style = PoctosTheme.type.code) }
+                        else -> IconAction(PoctosIcons.Refresh, "Refresh", onClick = {}, modifier = focused)
+                    }
+                }
+            }
+        }
+    }
+
+    /** A list row as the screens draw one: the row is a target, its action a second one inside it. */
+    @Composable
+    private fun SampleRow(title: String, detail: String, rowModifier: Modifier = Modifier, action: @Composable () -> Unit) {
+        val colors = PoctosTheme.colors
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(rowModifier)
+                .focusRing(colors.accent, RectangleShape, outset = 0.dp)
+                .clickable {}
+                .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, style = PoctosTheme.type.monoSmall, color = colors.textMuted)
+            }
+            action()
         }
     }
 
@@ -251,19 +298,9 @@ class DesignSystemScreenshotTest {
                 }
             }
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val colors = PoctosTheme.colors
-                val accent = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                Button(shape = PoctosShapes.control, onClick = {}, enabled = false, colors = accent.keptWhileBusy(true)) {
-                    ButtonProgress(busy = true) { Text("Import") }
-                }
-                OutlinedButton(
-                    shape = PoctosShapes.control,
-                    onClick = {},
-                    enabled = false,
-                    colors = ButtonDefaults.outlinedButtonColors().keptWhileBusy(true),
-                    border = outlineKeptWhileBusy(enabled = true, busy = true),
-                ) { ButtonProgress(busy = true) { Text("Retry") } }
-                OutlinedButton(shape = PoctosShapes.control, onClick = {}) { Text("Retry") }
+                PrimaryButton(onClick = {}, enabled = false, busy = true) { ButtonProgress(busy = true) { Text("Import") } }
+                RowAction(onClick = {}, enabled = false, busy = true) { ButtonProgress(busy = true) { Text("Retry") } }
+                RowAction(onClick = {}) { Text("Retry") }
             }
         }
     }
@@ -303,4 +340,8 @@ class DesignSystemScreenshotTest {
         HealthState.SUSPENDED to "Maintenance",
         HealthState.UNKNOWN to "Unreachable",
     )
+
+    private companion object {
+        const val FOCUSED = "focused"
+    }
 }

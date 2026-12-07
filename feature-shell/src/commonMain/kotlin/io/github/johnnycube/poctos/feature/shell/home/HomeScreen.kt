@@ -15,15 +15,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -45,6 +44,11 @@ import io.github.johnnycube.poctos.feature.shell.resources.home_remove_body
 import io.github.johnnycube.poctos.feature.shell.resources.home_remove_cancel
 import io.github.johnnycube.poctos.feature.shell.resources.home_remove_title
 import io.github.johnnycube.poctos.feature.shell.resources.home_title
+import io.github.johnnycube.poctos.ui.chips.DestructiveButton
+import io.github.johnnycube.poctos.ui.chips.PrimaryButton
+import io.github.johnnycube.poctos.ui.chips.RowAction
+import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
@@ -54,7 +58,6 @@ import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
-import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -96,14 +99,12 @@ fun HomeScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
-                TextButton(
-                    shape = PoctosShapes.control,
+                TextAction(
+                    stringResource(Res.string.home_add_cluster),
                     onClick = { onIntent(ShellIntent.AddCluster) },
-                    modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(HomeTags.ADD),
-                ) {
-                    Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(Res.string.home_add_cluster), modifier = Modifier.padding(start = 6.dp))
-                }
+                    modifier = Modifier.testTag(HomeTags.ADD),
+                    leading = { Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp)) },
+                )
             }
         }
         items(clusters, key = { it.badge.id.value }) { row ->
@@ -122,6 +123,7 @@ private fun ClusterLine(row: ClusterRow, wide: Boolean, onIntent: (ShellIntent) 
             .fillMaxWidth()
             .heightIn(min = 72.dp)
             .testTag(HomeTags.cluster(badge.name))
+            .focusRing(colors.accent, RectangleShape, outset = 0.dp)
             .clickable(role = Role.Button) { onIntent(ShellIntent.OpenCluster(badge.id)) }
             .padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -149,11 +151,12 @@ private fun ClusterLine(row: ClusterRow, wide: Boolean, onIntent: (ShellIntent) 
                 modifier = Modifier.weight(0.8f),
             )
         }
-        TextButton(
-            shape = PoctosShapes.control,
+        // An action inside a row: an outlined slab, never an underline, so it is told from the row by its form.
+        RowAction(
             onClick = { onIntent(ShellIntent.RequestRemoval(badge.id)) },
-            modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(HomeTags.remove(badge.name)),
-        ) { Text(stringResource(Res.string.home_remove), color = colors.textMuted) }
+            label = colors.textMuted,
+            modifier = Modifier.testTag(HomeTags.remove(badge.name)),
+        ) { Text(stringResource(Res.string.home_remove)) }
     }
 }
 
@@ -196,16 +199,10 @@ fun RemovalQuestion(row: ClusterRow, layoutClass: LayoutClass, onIntent: (ShellI
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         ) {
-            TextButton(
-                shape = PoctosShapes.control,
-                onClick = { onIntent(ShellIntent.CancelRemoval) },
-                modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget),
-            ) { Text(stringResource(Res.string.home_remove_cancel)) }
-            Button(
-                shape = PoctosShapes.control,
+            TextAction(stringResource(Res.string.home_remove_cancel), onClick = { onIntent(ShellIntent.CancelRemoval) })
+            DestructiveButton(
                 onClick = { onIntent(ShellIntent.ConfirmRemoval) },
-                colors = ButtonDefaults.buttonColors(containerColor = colors.status(HealthState.FAILED), contentColor = colors.onFailed),
-                modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(HomeTags.CONFIRM_REMOVAL),
+                modifier = Modifier.testTag(HomeTags.CONFIRM_REMOVAL),
             ) { Text(stringResource(Res.string.home_remove)) }
         }
     }
@@ -230,15 +227,7 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, modifier: Modifier) {
                 color = PoctosTheme.colors.textMuted,
             )
             Spacer(Modifier.size(4.dp))
-            Button(
-                shape = PoctosShapes.control,
-                onClick = { onIntent(ShellIntent.AddCluster) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PoctosTheme.colors.accent,
-                    contentColor = PoctosTheme.colors.onAccent,
-                ),
-                modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(HomeTags.IMPORT),
-            ) {
+            PrimaryButton(onClick = { onIntent(ShellIntent.AddCluster) }, modifier = Modifier.testTag(HomeTags.IMPORT)) {
                 Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(Res.string.home_import), modifier = Modifier.padding(start = 8.dp))
             }

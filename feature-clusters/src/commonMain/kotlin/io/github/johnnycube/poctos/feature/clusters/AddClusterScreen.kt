@@ -9,23 +9,18 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ContextPreview
 import io.github.johnnycube.poctos.domain.model.ImportIssue
@@ -51,7 +45,6 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_reader
 import io.github.johnnycube.poctos.feature.clusters.resources.add_back
 import io.github.johnnycube.poctos.feature.clusters.resources.add_body
 import io.github.johnnycube.poctos.feature.clusters.resources.add_clipboard_empty
-import io.github.johnnycube.poctos.feature.clusters.resources.add_context_current
 import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_count
 import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_title
 import io.github.johnnycube.poctos.feature.clusters.resources.add_field_ca
@@ -90,9 +83,11 @@ import io.github.johnnycube.poctos.feature.clusters.resources.issue_not_yet_vali
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_unsupported_key
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.ButtonProgress
-import io.github.johnnycube.poctos.ui.activity.keptWhileBusy
-import io.github.johnnycube.poctos.ui.activity.outlineKeptWhileBusy
 import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.chips.PrimaryButton
+import io.github.johnnycube.poctos.ui.chips.SecondaryButton
+import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.failure.failureText
@@ -193,23 +188,19 @@ private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Uni
             }
         }
     }
-    val accent = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-    Button(
-        shape = PoctosShapes.control,
+    PrimaryButton(
         onClick = onOpenFile,
         enabled = !state.reading,
-        colors = accent.keptWhileBusy(state.reading),
-        modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.OPEN_FILE),
+        busy = state.reading,
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.OPEN_FILE),
     ) {
         Icon(PoctosIcons.File, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(Res.string.add_open_file), modifier = Modifier.padding(start = 8.dp))
     }
-    OutlinedButton(
-        shape = PoctosShapes.control,
+    SecondaryButton(
         onClick = onPaste,
         enabled = !state.reading,
-        border = outlineKeptWhileBusy(enabled = !state.reading, busy = false),
-        modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.PASTE),
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.PASTE),
     ) {
         Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(Res.string.add_paste), modifier = Modifier.padding(start = 8.dp))
@@ -235,16 +226,12 @@ private fun ColumnScope.ContextsStep(state: AddClusterState, onIntent: (AddClust
     )
     state.contexts.forEach { context -> ContextChoice(context, context.name in state.selected, onIntent) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button(
-            shape = PoctosShapes.control,
+        PrimaryButton(
             onClick = { onIntent(AddClusterIntent.Continue) },
             enabled = state.canContinue,
-            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-            modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.REVIEW),
+            modifier = Modifier.testTag(AddClusterTags.REVIEW),
         ) { Text(stringResource(Res.string.add_review)) }
-        TextButton(shape = PoctosShapes.control, onClick = { onIntent(AddClusterIntent.StartOver) }, modifier = Modifier.heightIn(min = Dimensions.MinTouchTarget)) {
-            Text(stringResource(Res.string.add_start_over))
-        }
+        TextAction(stringResource(Res.string.add_start_over), onClick = { onIntent(AddClusterIntent.StartOver) })
     }
 }
 
@@ -260,6 +247,7 @@ private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: 
         modifier = Modifier
             .fillMaxWidth()
             .testTag(AddClusterTags.context(context.name))
+            .focusRing(colors.accent, PoctosShapes.container)
             .clickable(enabled = enabled, role = Role.Checkbox) { onIntent(AddClusterIntent.Toggle(context.name)) },
     ) {
         Row(Modifier.padding(end = 12.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
@@ -307,12 +295,11 @@ private fun ColumnScope.ReviewStep(state: AddClusterState, onIntent: (AddCluster
     Text(stringResource(Res.string.add_review_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
     state.chosen.forEach { ReviewCard(it) }
     val count = state.chosen.size
-    Button(
-        shape = PoctosShapes.control,
+    PrimaryButton(
         onClick = { onIntent(AddClusterIntent.Import) },
         enabled = !state.importing,
-        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent).keptWhileBusy(state.importing),
-        modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget).testTag(AddClusterTags.IMPORT),
+        busy = state.importing,
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.IMPORT),
     ) { ButtonProgress(state.importing) { Text(pluralStringResource(Res.plurals.add_import, count, count)) } }
 }
 

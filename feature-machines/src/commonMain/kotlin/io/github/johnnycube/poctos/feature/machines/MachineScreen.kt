@@ -356,7 +356,7 @@ private fun EtcdPart(etcd: EtcdDetail) {
                     Text(
                         stringResource(Res.string.machine_etcd_member_self),
                         style = MaterialTheme.typography.labelSmall,
-                        color = PoctosTheme.colors.accent,
+                        color = PoctosTheme.colors.text,
                     )
                 }
             }

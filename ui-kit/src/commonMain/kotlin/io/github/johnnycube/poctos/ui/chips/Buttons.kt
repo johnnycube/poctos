@@ -1,0 +1,157 @@
+package io.github.johnnycube.poctos.ui.chips
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.ui.activity.keptWhileBusy
+import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+
+/*
+ * The buttons of poctos, one per rank. There is no accent hue, so the rank is said by form, from the quietest up:
+ *
+ * - [TextAction]: an underlined label, for a stand-alone action beside or under the content (Add cluster, Start over,
+ *   Cancel in a dialog's footer).
+ * - [RowAction]: an action inside a row or a part of a screen (Remove, Retry). An outlined slab with the control edge,
+ *   never underlined: a row is itself a target, and the edge shows where the inner target starts.
+ * - [SecondaryButton]: the same outlined slab at full size, beside a primary action (Paste from clipboard).
+ * - [PrimaryButton]: the one primary action of a screen. The edge in the ink of the accent, a thin ink tint inside and
+ *   a semibold label. A filled slab of ink was the loudest thing on the screen, louder than any status; this reads as
+ *   the first action and stays quiet.
+ * - [DestructiveButton]: the confirmation of an act that cannot be undone, filled with the failed colour. It is the one
+ *   slab left, and only ever in a question the user asked for.
+ *
+ * Every one keeps a 48 dp touch target and shows the focus ring.
+ */
+
+/** The one primary action of a screen. [busy] keeps its look while its request runs (see `keptWhileBusy`). */
+@Composable
+fun PrimaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = PoctosTheme.colors
+    val live = enabled || busy
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
+        enabled = enabled,
+        shape = PoctosShapes.control,
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = colors.primaryFill,
+            contentColor = colors.text,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = colors.text.copy(alpha = DISABLED_ALPHA),
+        ).keptWhileBusy(busy),
+        border = BorderStroke(1.dp, if (live) colors.accent else colors.text.copy(alpha = DISABLED_EDGE_ALPHA)),
+    ) { ProvideTextStyle(LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold)) { content() } }
+}
+
+/** A full-size action beside a primary one: the control edge, the label in the text colour. */
+@Composable
+fun SecondaryButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) = Outlined(onClick, modifier.heightIn(min = Dimensions.MinTouchTarget), enabled, busy, PoctosTheme.colors.text, content)
+
+/**
+ * An action inside a row or a part of a screen. Smaller than [SecondaryButton] (Material's 40 dp, inside the 48 dp touch
+ * target Material adds), with the same edge, so it is found by its form and not by colour. [label] is the text colour;
+ * pass the muted one where the action must not compete with the row's content.
+ */
+@Composable
+fun RowAction(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+    label: Color = PoctosTheme.colors.text,
+    content: @Composable RowScope.() -> Unit,
+) = Outlined(onClick, modifier, enabled, busy, label, content)
+
+@Composable
+private fun Outlined(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    busy: Boolean,
+    label: Color,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = PoctosTheme.colors
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.focusRing(colors.accent, PoctosShapes.control),
+        enabled = enabled,
+        shape = PoctosShapes.control,
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = label,
+            disabledContentColor = colors.text.copy(alpha = DISABLED_ALPHA),
+        ).keptWhileBusy(busy),
+        border = BorderStroke(1.dp, if (enabled || busy) colors.outline else colors.text.copy(alpha = DISABLED_EDGE_ALPHA)),
+        content = content,
+    )
+}
+
+/**
+ * A stand-alone text action: its label is underlined, because with ink as the accent colour alone no longer tells an
+ * action from a label. Never inside a row or a list; use [RowAction] there. [text] is underlined; an icon may lead it.
+ */
+@Composable
+fun TextAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leading: @Composable (() -> Unit)? = null,
+) {
+    val colors = PoctosTheme.colors
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
+        enabled = enabled,
+        shape = PoctosShapes.control,
+        colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
+    ) {
+        leading?.invoke()
+        val color = if (enabled) colors.accent else colors.text.copy(alpha = DISABLED_ALPHA)
+        Text(text, Modifier.actionUnderline(color))
+    }
+}
+
+/** Confirms an act that cannot be undone, inside the question that asks for it. */
+@Composable
+fun DestructiveButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val colors = PoctosTheme.colors
+    Button(
+        onClick = onClick,
+        modifier = modifier.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
+        shape = PoctosShapes.control,
+        colors = ButtonDefaults.buttonColors(containerColor = colors.status(HealthState.FAILED), contentColor = colors.onFailed),
+        content = content,
+    )
+}
+
+/** Material's alpha for disabled content: an inactive control is exempt from the contrast minimum (WCAG 1.4.3). */
+private const val DISABLED_ALPHA = 0.38f
+private const val DISABLED_EDGE_ALPHA = 0.12f

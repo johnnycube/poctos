@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +43,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.lock_software_keys
 import io.github.johnnycube.poctos.feature.shell.resources.lock_title
 import io.github.johnnycube.poctos.feature.shell.resources.lock_unlock
 import io.github.johnnycube.poctos.feature.shell.resources.lock_unlocking
+import io.github.johnnycube.poctos.ui.chips.PrimaryButton
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
@@ -121,7 +120,7 @@ fun LockScreen(
         ) {
             Surface(shape = PoctosShapes.container, color = colors.raised, border = BorderStroke(1.dp, colors.line), modifier = Modifier.size(64.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(PoctosIcons.Lock, contentDescription = null, tint = colors.accent, modifier = Modifier.size(30.dp))
+                    Icon(PoctosIcons.Lock, contentDescription = null, tint = colors.text, modifier = Modifier.size(30.dp))
                 }
             }
             Text(
@@ -153,11 +152,9 @@ fun LockScreen(
                 )
             }
             if (state.failure == LockFailure.KEY_INVALIDATED) {
-                Button(
-                    shape = PoctosShapes.control,
+                PrimaryButton(
                     onClick = { onIntent(LockIntent.ResetVault) },
                     enabled = !state.unlocking,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                     modifier = actionModifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget + 4.dp).testTag(LockTags.RESET_VAULT),
                 ) {
                     Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -174,11 +171,9 @@ fun LockScreen(
 @Composable
 private fun UnlockButton(unlocking: Boolean, onIntent: (LockIntent) -> Unit, actionModifier: Modifier) {
     val colors = PoctosTheme.colors
-    Button(
-        shape = PoctosShapes.control,
+    PrimaryButton(
         onClick = { onIntent(LockIntent.Unlock) },
         enabled = !unlocking,
-        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
         modifier = actionModifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget + 4.dp).testTag(LockTags.UNLOCK),
     ) {
         if (unlocking) {
