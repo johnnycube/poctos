@@ -7,7 +7,7 @@
   The signing fingerprint is read from content/docs/install.md, so it is written down in one place only.
 
   Front matter of content/_index.md (strings are inline Markdown, {version} becomes params.version):
-    statement   the app in one sentence: the page's heading
+    statement   the app in one sentence, plain text: the page's heading
     lead        the status of this version
     hero        shot, alt, caption, ratio: the screenshot beside the heading (see _partials/poc/shot.html)
     facts       list of term and value, shown under the version
@@ -40,7 +40,8 @@
     <main id="content" class="poc-home">
       <header class="poc-hero">
         <div class="poc-hero-text">
-          <h1>{{ $p.statement }}</h1>
+          {{- /* A word with a hyphen, such as "read-only", stays on one line of the heading. */}}
+          <h1>{{ replaceRE `([^\s-]+(?:-[^\s-]+)+)` `<span class="poc-nobreak">$1</span>` (htmlEscape $p.statement) | safeHTML }}</h1>
           <p class="poc-lead">{{ partial "poc/md.html" $p.lead }}</p>
           <p class="poc-actions">
             <a class="poc-button" href="{{ "docs/install/" | relURL }}">Install and verify</a>

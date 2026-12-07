@@ -386,6 +386,9 @@ a[target="_blank"]::after {
   max-width: 17em;
   text-wrap: balance;
 }
+.poc-nobreak {
+  white-space: nowrap;
+}
 .poc-lead {
   font-size: 1.2rem;
   line-height: 1.45;
