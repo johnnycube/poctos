@@ -119,7 +119,8 @@ private fun Outlined(
 
 /**
  * A stand-alone text action: its label is underlined, because with ink as the accent colour alone no longer tells an
- * action from a label. Never inside a row or a list; use [RowAction] there. [text] is underlined; an icon may lead it.
+ * action from a label. Never inside a row or a list; use [RowAction] there. [text] is underlined; an icon may lead it,
+ * or follow it when it says the state of the label, as a sort's direction does.
  *
  * An action whose label changes (Manage and Done) passes every label it can show as [reserve]: it then always takes the
  * room of the widest, so nothing beside it moves when the label changes. The reserved labels are invisible and silent.
@@ -132,6 +133,7 @@ fun TextAction(
     enabled: Boolean = true,
     leading: @Composable (() -> Unit)? = null,
     reserve: List<String> = emptyList(),
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     val colors = PoctosTheme.colors
     TextButton(
@@ -147,6 +149,7 @@ fun TextAction(
             reserve.forEach { Text(it, Modifier.alpha(0f).clearAndSetSemantics {}) }
             Text(text, Modifier.actionUnderline(color))
         }
+        trailing?.invoke()
     }
 }
 

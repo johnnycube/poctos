@@ -1,48 +1,10 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import io.github.johnnycube.poctos.domain.model.ClusterMember
-import io.github.johnnycube.poctos.feature.machines.resources.members_column_addresses
-import io.github.johnnycube.poctos.feature.machines.resources.members_column_hostname
-import io.github.johnnycube.poctos.feature.machines.resources.members_column_role
-import io.github.johnnycube.poctos.feature.machines.resources.members_column_status
-import io.github.johnnycube.poctos.feature.machines.resources.members_column_version
-import io.github.johnnycube.poctos.feature.machines.resources.members_sort
-import io.github.johnnycube.poctos.feature.machines.resources.members_sort_title
-import io.github.johnnycube.poctos.feature.machines.resources.members_status_reason
-import io.github.johnnycube.poctos.feature.machines.resources.sort_not_sorted
-import io.github.johnnycube.poctos.feature.machines.resources.sort_sorted_ascending
-import io.github.johnnycube.poctos.feature.machines.resources.sort_sorted_descending
-import io.github.johnnycube.poctos.ui.chips.TextAction
-import io.github.johnnycube.poctos.ui.failure.failureText
-import io.github.johnnycube.poctos.ui.layout.LayoutClass
-import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
-import io.github.johnnycube.poctos.ui.overlay.Overlay
-import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
-import io.github.johnnycube.poctos.ui.status.statusWord
-import io.github.johnnycube.poctos.ui.text.UntrustedString
-import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,8 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -66,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -73,26 +38,55 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.machine_control_plane
 import io.github.johnnycube.poctos.feature.machines.resources.machine_unknown_type
 import io.github.johnnycube.poctos.feature.machines.resources.machine_worker
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_addresses
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_hostname
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_role
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_status
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_version
 import io.github.johnnycube.poctos.feature.machines.resources.members_empty
 import io.github.johnnycube.poctos.feature.machines.resources.members_loading
 import io.github.johnnycube.poctos.feature.machines.resources.members_refreshing
+import io.github.johnnycube.poctos.feature.machines.resources.members_sort
+import io.github.johnnycube.poctos.feature.machines.resources.members_sort_title
 import io.github.johnnycube.poctos.feature.machines.resources.members_status_loading
+import io.github.johnnycube.poctos.feature.machines.resources.members_status_reason
 import io.github.johnnycube.poctos.feature.machines.resources.members_title
 import io.github.johnnycube.poctos.feature.machines.resources.refresh
+import io.github.johnnycube.poctos.feature.machines.resources.sort_choose_again
+import io.github.johnnycube.poctos.feature.machines.resources.sort_not_sorted
+import io.github.johnnycube.poctos.feature.machines.resources.sort_sorted_ascending
+import io.github.johnnycube.poctos.feature.machines.resources.sort_sorted_descending
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.ActivitySpinner
 import io.github.johnnycube.poctos.ui.activity.Skeleton
@@ -100,15 +94,24 @@ import io.github.johnnycube.poctos.ui.activity.SkeletonBlock
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
+import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.layout.LayoutClass
+import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.overlay.Overlay
+import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.status.StatusBadge
+import io.github.johnnycube.poctos.ui.status.statusWord
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
+import io.github.johnnycube.poctos.ui.text.UntrustedString
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -153,6 +156,8 @@ fun MembersScreen(
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxSize()) {
         val presentation = MembersPresentation.of(layout, maxWidth, fontScale)
+        // The sheet belongs to the rows: once a resize shows the table it is closed, and showing the rows again keeps it so.
+        LaunchedEffect(presentation) { if (presentation != MembersPresentation.ROWS) choosingSort = false }
         Column(Modifier.fillMaxSize()) {
             TitleWithActions(
                 title = {
@@ -255,10 +260,9 @@ private fun MemberList(
             TableHeader(columns, state.sort, onSort = { onIntent(MembersIntent.SortBy(it)) })
             HorizontalDivider(color = PoctosTheme.colors.line)
         }
-        // The arrow keys move between rows, as between the lines of any list; Tab does as well.
         val focus = LocalFocusManager.current
         LazyColumn(
-            Modifier.fillMaxSize().testTag(MembersTags.LIST).onPreviewKeyEvent { event -> arrowMovesFocus(event, focus) },
+            Modifier.fillMaxSize().testTag(MembersTags.LIST),
             state = listState,
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
@@ -282,23 +286,30 @@ private fun MemberList(
                     )
                 }
             }
-            items(state.rows, key = { it.member.id }) { row ->
+            itemsIndexed(state.rows, key = { _, row -> row.member.id }) { index, row ->
                 val selected = row.member.node == state.selectedNode
                 val open = { onIntent(MembersIntent.Open(row.member)) }
-                if (columns.isEmpty()) MemberLine(row, selected, open) else TableRow(row, columns, selected, open)
-                HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
+                // The arrow keys move between rows, as between the lines of any list, and stop at its ends; Tab goes on.
+                val ends = RowEnds(first = index == 0, last = index == state.rows.lastIndex)
+                Column(Modifier.onPreviewKeyEvent { event -> arrowMovesFocus(event, focus, ends) }) {
+                    if (columns.isEmpty()) MemberLine(row, selected, open) else TableRow(row, columns, selected, open)
+                    HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
+                }
             }
         }
     }
 }
 
-private fun arrowMovesFocus(event: KeyEvent, focus: FocusManager): Boolean {
-    if (event.type != KeyEventType.KeyDown) return false
+private data class RowEnds(val first: Boolean, val last: Boolean)
+
+/** An arrow key at an end of the list is taken and does nothing, so Up never leaves for the header nor Down for the pane. */
+private fun arrowMovesFocus(event: KeyEvent, focus: FocusManager, ends: RowEnds): Boolean {
     val direction = when (event.key) {
-        Key.DirectionDown -> FocusDirection.Next
-        Key.DirectionUp -> FocusDirection.Previous
+        Key.DirectionDown -> if (ends.last) return true else FocusDirection.Next
+        Key.DirectionUp -> if (ends.first) return true else FocusDirection.Previous
         else -> return false
     }
+    if (event.type != KeyEventType.KeyDown) return true
     return focus.moveFocus(direction)
 }
 
@@ -460,10 +471,10 @@ private fun rowSentence(row: MemberRow): String {
     }
     return listOfNotNull(
         spoken(member.hostname),
+        status,
         machineTypeText(member.machineType),
         member.addresses.takeIf { it.isNotEmpty() }?.joinToString(", ") { spoken(it) },
         spoken(member.operatingSystem).takeIf { it.isNotBlank() },
-        status,
     ).joinToString(", ")
 }
 
@@ -502,11 +513,12 @@ private fun SortAction(sort: MemberSort, modifier: Modifier = Modifier, onClick:
         stringResource(Res.string.members_sort, columnName(sort.column)),
         onClick,
         modifier.testTag(MembersTags.SORT).semantics { stateDescription = state },
-        leading = {
+        // After the label, as in pock8s: in front of it the chevron read as a caret that folds the list.
+        trailing = {
             Icon(
                 if (sort.descending) PoctosIcons.ChevronDown else PoctosIcons.ChevronUp,
                 contentDescription = null,
-                modifier = Modifier.padding(end = 4.dp).size(16.dp.scaledLikeText()),
+                modifier = Modifier.padding(start = 4.dp).size(16.dp.scaledLikeText()),
             )
         },
     )
@@ -542,10 +554,15 @@ private fun SortChoice(sort: MemberSort, layout: LayoutClass, onChoose: (MemberC
                     }
                     Text(columnName(column), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     if (chosen) {
+                        val direction = stringResource(
+                            if (sort.descending) Res.string.sort_sorted_descending else Res.string.sort_sorted_ascending,
+                        )
                         Text(
-                            stringResource(if (sort.descending) Res.string.sort_sorted_descending else Res.string.sort_sorted_ascending),
+                            stringResource(Res.string.sort_choose_again, direction),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.textMuted,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                     }
                 }

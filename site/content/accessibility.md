@@ -18,9 +18,9 @@ This is about poctos {{< version >}}.
 - **Font size.** All text follows the font size you set in Android. Some parts around it do not grow yet; see below.
 - **Screen readers.** A status badge announces the word of its state, also when it shows what the machine reports.
   Loading indicators have a description. On a tablet, the headers of the member table are announced as headings
-  with the way the list is sorted, and each row is read as one sentence, hostname first.
+  with the way the list is sorted, and each row is read as one sentence, hostname and status first.
 - **Keyboard.** In the member table Tab goes through the headers into the rows, and the arrow keys move from row to
-  row; Tab goes on from the list to the machine beside it.
+  row and stop at the ends; Tab goes on from the list to the machine beside it.
 - **Keyboard focus.** The focused control has a ring of 2 dp in the ink colour, 4 dp outside the control.
 - **Selection.** The open machine in the list on a tablet has a 3 dp ink bar at its start besides its tint, and the
   switched-on chip "Every 30 s" shows a check besides its fill.

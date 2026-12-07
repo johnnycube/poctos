@@ -16,7 +16,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -94,21 +97,21 @@ class MembersTableUiTest {
         }
     }
 
-    /** A screen reader stops once per row and hears the machine in one sentence, name first, then the status. */
+    /** A screen reader stops once per row and hears the machine in one sentence: the name, its status, then the rest. */
     @Test
     fun aTableRowIsReadAsOneSentence() {
         ScreenshotMatrix.render(expanded, content = { MembersScreen(MachineSamples.members, {}) }) {
             assertEquals(
-                "talos-worker-2, worker, 10.20.0.22, Talos (v1.14.7), Warning: nodeReady: kubelet is not healthy",
+                "talos-worker-2, Warning: nodeReady: kubelet is not healthy, worker, 10.20.0.22, Talos (v1.14.7)",
                 description(MembersTags.member("talos-worker-2")),
             )
-            assertEquals("talos-worker-1, worker, 10.20.0.21, Talos (v1.14.7), Asking", description(MembersTags.member("talos-worker-1")))
+            assertEquals("talos-worker-1, Asking, worker, 10.20.0.21, Talos (v1.14.7)", description(MembersTags.member("talos-worker-1")))
             assertEquals(
-                "talos-cp-3, control plane, 10.20.0.13, Talos (v1.14.7), " +
-                    "Unknown: The node cannot be reached, or its certificate is not from the cluster CA.",
+                "talos-cp-3, Unknown: The node cannot be reached, or its certificate is not from the cluster CA., " +
+                    "control plane, 10.20.0.13, Talos (v1.14.7)",
                 description(MembersTags.member("talos-cp-3")),
             )
-            assertEquals("talos-cp-1, control plane, 10.20.0.11, Talos (v1.14.7), Ready", description(MembersTags.member("talos-cp-1")))
+            assertEquals("talos-cp-1, Ready, control plane, 10.20.0.11, Talos (v1.14.7)", description(MembersTags.member("talos-cp-1")))
         }
     }
 
@@ -144,6 +147,41 @@ class MembersTableUiTest {
             onNodeWithTag(MembersTags.sortChoice(MemberColumn.STATUS)).assertDoesNotExist()
         }
         assertEquals(listOf<MembersIntent>(MembersIntent.SortBy(MemberColumn.STATUS)), intents)
+    }
+
+    /** The chosen column says how it sorts and that choosing it again turns the order around. */
+    @Test
+    fun theSortSheetSaysThatChoosingAgainReverses() {
+        ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.members, {}) }) {
+            onNodeWithTag(MembersTags.SORT).performClick()
+            onNodeWithTag(MembersTags.sortChoice(MemberColumn.ROLE), useUnmergedTree = true)
+                .assert(hasAnyDescendant(hasText("Sorted ascending · choose again to reverse")))
+        }
+    }
+
+    /** The direction follows the label, as in pock8s, so it does not read as a caret that folds the list. */
+    @Test
+    fun theSortDirectionFollowsTheLabel() {
+        ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.members, {}) }) {
+            val label = onNodeWithText("Sort: Role", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val control = onNodeWithTag(MembersTags.SORT).getUnclippedBoundsInRoot()
+            assertTrue(control.right - label.right >= 16.dp, "the label ends at ${label.right}, the control at ${control.right}")
+        }
+    }
+
+    /** A sheet left open on rows does not come back when a resize shows the table and then the rows again. */
+    @Test
+    fun aResizeThroughTheTableClosesTheSortSheet() = runDesktopComposeUiTest(width = 720, height = 900) {
+        var layout by mutableStateOf(LayoutClass.COMPACT)
+        setContent { PoctosTheme { ProvideLayoutClass(layout) { MembersScreen(MachineSamples.members, {}) } } }
+        onNodeWithTag(MembersTags.SORT).performClick()
+        onNodeWithTag(MembersTags.sortChoice(MemberColumn.ROLE)).assertExists()
+        runOnIdle { layout = LayoutClass.MEDIUM }
+        waitForIdle()
+        onNodeWithTag(MembersTags.HEADER).assertExists()
+        runOnIdle { layout = LayoutClass.COMPACT }
+        waitForIdle()
+        onNodeWithTag(MembersTags.sortChoice(MemberColumn.ROLE)).assertDoesNotExist()
     }
 
     /** The sort control stays out of the title, whose actions do not wrap: at twice the size on 320 dp all are on screen. */
@@ -193,6 +231,19 @@ class MembersTableUiTest {
             onNodeWithTag(MembersTags.member("talos-cp-2")).assertIsFocused()
             onRoot().performKeyInput { pressKey(Key.DirectionUp) }
             onNodeWithTag(MembersTags.member("talos-cp-1")).assertIsFocused()
+        }
+    }
+
+    /** The arrow keys stop at the ends of the list: Up on the first row stays there, and so does Down on the last. */
+    @Test
+    fun arrowKeysStopAtTheEnds() {
+        ScreenshotMatrix.render(expanded, content = { MembersScreen(MachineSamples.members, {}) }) {
+            onNodeWithTag(MembersTags.member("talos-cp-1")).performSemanticsAction(SemanticsActions.RequestFocus)
+            onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+            onNodeWithTag(MembersTags.member("talos-cp-1")).assertIsFocused()
+            onNodeWithTag(MembersTags.member("talos-worker-2")).performSemanticsAction(SemanticsActions.RequestFocus)
+            onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+            onNodeWithTag(MembersTags.member("talos-worker-2")).assertIsFocused()
         }
     }
 

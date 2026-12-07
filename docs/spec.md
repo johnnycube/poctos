@@ -119,18 +119,19 @@ shows the glyph and the word or reason, wrapping in its cell; a node's failure f
 as in a row. The table's rows are at least 48 dp high and grow with their content.
 
 The list can be sorted by any column: a tap on a header sorts by it ascending, a second tap turns it around. Above the
-rows a **Sort** action offers a sheet with the same columns; it is not among the title's actions, which do not wrap
-and would leave a phone's title no room at a large font size. The default is the role, ascending, which is the order
-above; ties keep it. Status ascending puts the machines that need attention first (failed, warning, progressing,
-unknown, suspended, ready) and those still asked last. Numbers in hostnames, addresses and versions sort by their
-value. The sort is kept in the list's `SavedStateHandle`, so rotation, resizing and process death keep it; it is not
-kept across a restart of the app.
+rows a **Sort** action, its direction as a chevron after the label, offers a sheet with the same columns, where the
+chosen one says its direction and that choosing it again turns it around; the sheet closes when a resize shows the
+table. The action is not among the title's actions, which do not wrap and would leave a phone's title no room at a
+large font size. The default is the role, ascending, which is the order above; ties keep it. Status ascending puts the
+machines that need attention first (failed, warning, progressing, unknown, suspended, ready) and those still asked
+last. Numbers in hostnames, addresses and versions sort by their value. The sort is kept in the list's
+`SavedStateHandle`, so rotation, resizing and process death keep it; it is not kept across a restart of the app.
 
 For a screen reader a header cell is a heading and a button with its sort as the state ("Sorted ascending", "Not
-sorted"). A table row is one stop, read as one sentence, name first: "talos-worker-2, worker, 10.20.0.22, Talos
-(v1.14.7), Warning: nodeReady: kubelet is not healthy". Tab goes from the title's actions through the header into the
-rows; the arrow keys move between the rows. Rows and table share one scroll position, so a resize that switches
-between them keeps the place.
+sorted"). A table row is one stop, read as one sentence, name and status first: "talos-worker-2, Warning: nodeReady:
+kubelet is not healthy, worker, 10.20.0.22, Talos (v1.14.7)". Tab goes from the title's actions through the header
+into the rows; the arrow keys move between the rows and stop at the first and the last. Rows and table share one
+scroll position, so a resize that switches between them keeps the place.
 
 ### Machine screen
 
@@ -142,11 +143,11 @@ for etcd.
 
 With 640 dp of its own the machine reads in two columns, as pock8s's detail does on wide windows (Q50): status,
 version, memory and load on the left; services and etcd on the right. Each column scrolls on its own and keeps its
-place; the left one is the single column's, so a resize between one and two columns keeps that place. The width is
-the machine's, not the window's, and grows with the font size: beside the member list on a 1280 dp tablet the machine
-has about 740 dp and two columns; beside it on a medium window about 400 dp and one. In one column the content keeps
-to 760 dp, in two to 1200 dp, and the title's actions end where the content ends. A failed refresh leads the first column and scrolls
-with it, above the last answers, so a long TLS message never takes the parts' room or is cut.
+place; the left one is the single column's, so a resize between one and two columns keeps that place. The width is the
+machine's, not the window's, and grows with the font size: beside the member list on a 1280 dp tablet the machine has
+about 740 dp and two columns; beside it on a medium window about 400 dp and one. In one column the content keeps to
+760 dp, in two to 1200 dp, and the title's actions end where the content ends. A failed refresh leads the first column
+and scrolls with it, above the last answers, so a long TLS message never takes the parts' room or is cut.
 
 ### Refresh
 
@@ -228,7 +229,9 @@ at ab9df73.
 | Table rows | at least 48 dp, growing with their content | 48 dp | a node's failure and a status reason wrap in their cell, and the text grows with the font size |
 | Sorted header | ink and semibold, with the chevron | violet, with the chevron | no accent hue |
 | Two targets per row | none: a row opens its machine | body drills, info zone opens the detail | a machine has nothing to drill into |
-| An empty detail pane | none: the list takes the width until a machine is open | a placeholder beside the list | a cluster has few machines; the width shows the table's every column instead |
+| An empty detail pane | none: the list takes the width until a machine is open | a placeholder beside the list | a cluster has few machines; the width shows the table's every column instead. Decided 2026-12-07, to be reviewed |
+| The sort across a restart | not kept: Talos's order again | kept per kind | a cluster's few machines are quickly sorted again, and nothing of a list is stored beyond its saved state; to be revisited after 1.0. Decided 2026-12-07, to be reviewed |
+| Arrow keys in a list | move between the rows and stop at the ends | none | a keyboard walks a table row by row; Tab alone also stops at every **Show all** |
 
 **How the side-by-side check is made.** Before a change of either app's look is merged, the goldens of the same
 screens are put next to each other, poctos beside pock8s, at the same size and theme: Home (`home`), a list (poctos

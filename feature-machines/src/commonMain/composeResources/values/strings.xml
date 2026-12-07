@@ -22,6 +22,7 @@
     <string name="members_sort_title">Sort the machines by</string>
     <string name="sort_sorted_ascending">Sorted ascending</string>
     <string name="sort_sorted_descending">Sorted descending</string>
+    <string name="sort_choose_again">%1$s · choose again to reverse</string>
     <string name="sort_not_sorted">Not sorted</string>
 
     <!-- Refresh. -->
