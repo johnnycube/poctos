@@ -15,7 +15,8 @@
     rows        list of state ("works" or "notyet"), name, text, link and linkText: one row per capability
     screens     intro; tablet (shot, alt, caption, ratio); strip (list of shot, alt, caption, ratio, crop)
     security    list of term and text
-    install     needs; steps (list of title and text; fingerprint: true on the step that shows it); note
+    install     needs; steps (list of title, text, after and fingerprint; after is a paragraph below the text and
+                the fingerprint; fingerprint: true on the step that shows it); note
 */ -}}
 {{ define "main" }}
   {{- $p := .Params -}}
