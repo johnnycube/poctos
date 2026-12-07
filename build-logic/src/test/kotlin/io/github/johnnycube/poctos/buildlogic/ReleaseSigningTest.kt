@@ -1,11 +1,14 @@
 package io.github.johnnycube.poctos.buildlogic
 
 import java.io.File
+import java.io.FileNotFoundException
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReleaseSigningTest {
@@ -14,7 +17,49 @@ class ReleaseSigningTest {
     private val defaultKeystore = File(home, "keys/poctos/release.jks")
 
     private fun resolve(vararg settings: Pair<String, String>) =
-        ReleaseSigning.resolve(setting = settings.toMap()::get, userHome = home, baseDir = project)
+        ReleaseSigning.resolve(requested = true, setting = settings.toMap()::get, userHome = home, baseDir = project)
+
+    @Test
+    fun `only the task releaseApk asks for the key, by its whole name`() {
+        assertTrue(ReleaseSigning.requested(listOf("releaseApk")))
+        assertTrue(ReleaseSigning.requested(listOf("clean", "build", ":app-android:releaseApk")))
+
+        val others = listOf(
+            "build", "check", "assemble", "assembleRelease", ":app-android:assembleRelease", "packageRelease", "verifyMinifiedIsRelease",
+            // Gradle would run releaseApk for an abbreviation. The key stays closed, and releaseApk fails for want of it.
+            "relApk", "rA", "releaseAp", "releaseapk", "releaseApkAgain", ":releaseApk:build",
+        )
+        for (other in others) assertFalse(ReleaseSigning.requested(listOf("clean", other)), other)
+        assertFalse(ReleaseSigning.requested(emptyList()))
+    }
+
+    @Test
+    fun `an invocation that does not ask for the key reads no setting and no file`() {
+        defaultKeystore.create()
+        File(defaultKeystore.path + ".password").create("s3cret\n")
+
+        val signing = ReleaseSigning.resolve(
+            requested = false,
+            setting = { name -> error("read the setting $name") },
+            userHome = home,
+            baseDir = project,
+            readText = { file -> error("read $file") },
+        )
+
+        assertEquals(ReleaseSigning.Unsigned("Only the task releaseApk, named in full, signs."), signing)
+    }
+
+    @Test
+    fun `broken settings do not disturb an invocation that does not ask for the key`() {
+        val signing = ReleaseSigning.resolve(
+            requested = false,
+            setting = mapOf(ReleaseSigning.KEYSTORE to "missing.jks")::get,
+            userHome = home,
+            baseDir = project,
+        )
+
+        assertIs<ReleaseSigning.Unsigned>(signing)
+    }
 
     private fun File.create(content: String = "keystore"): File = apply {
         parentFile.mkdirs()
@@ -103,6 +148,52 @@ class ReleaseSigningTest {
         File(defaultKeystore.path + ".password").create("\n")
 
         assertIs<ReleaseSigning.Misconfigured>(resolve())
+    }
+
+    @Test
+    fun `a password file that cannot be read is a misconfiguration that names the file and nothing else`() {
+        defaultKeystore.create()
+        val passwordFile = File(defaultKeystore.path + ".password").create("s3cret")
+
+        val signing = ReleaseSigning.resolve(
+            requested = true,
+            setting = { null },
+            userHome = home,
+            baseDir = project,
+            readText = { file -> throw FileNotFoundException("$file (Permission denied)") },
+        )
+
+        assertEquals(ReleaseSigning.Misconfigured("The password file $passwordFile cannot be read."), signing)
+    }
+
+    /** The command line is words: `help --task releaseApk` names the task and does not run it. */
+    @Test
+    fun `a key that was read stops a build that does not run releaseApk`() {
+        val key = ReleaseSigning.Key(defaultKeystore, "s3cret", "poctos")
+        val task = ":app-android:releaseApk"
+
+        assertNull(ReleaseSigning.refusal(key, listOf(":app-android:packageRelease", ":app-android:requireReleaseKey", task), task))
+
+        val graphs = listOf(
+            listOf(":help"),
+            listOf(":app-android:packageRelease", ":app-android:assembleRelease", ":help"),
+            listOf(":other:releaseApk"),
+            emptyList(),
+        )
+        for (graph in graphs) {
+            val refusal = assertNotNull(ReleaseSigning.refusal(key, graph, task), graph.toString())
+            assertTrue(refusal.startsWith("Only the task releaseApk signs"), refusal)
+            assertFalse(refusal.contains("s3cret"))
+        }
+    }
+
+    @Test
+    fun `a build without the key runs whatever its graph holds`() {
+        val task = ":app-android:releaseApk"
+
+        assertNull(ReleaseSigning.refusal(ReleaseSigning.Unsigned("No release keystore."), listOf(":help"), task))
+        // checkReleaseSigning and requireReleaseKey fail the tasks that need the key; help on them still works.
+        assertNull(ReleaseSigning.refusal(ReleaseSigning.Misconfigured("No password."), listOf(":help"), task))
     }
 
     @Test

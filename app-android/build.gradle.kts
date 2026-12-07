@@ -13,15 +13,23 @@ plugins {
     alias(libs.plugins.metro)
 }
 
-// Release signing, see docs/RELEASING.md. The key is read from outside the repository (default ~/keys/poctos); each
-// setting can be overridden by a Gradle property or an environment variable of the same name. Without a keystore, as in
-// CI, assembleRelease builds an unsigned APK and only releaseApk refuses to run.
+// Release signing, see docs/RELEASING.md. Only an invocation that names the task releaseApk signs: build, check and
+// assembleRelease build the unsigned APK and read no key file, with or without a keystore on the machine. For releaseApk
+// the key is read from outside the repository (default ~/keys/poctos); each setting can be overridden by a Gradle
+// property or an environment variable of the same name. Without a keystore releaseApk refuses to run.
 val releaseSigning = ReleaseSigning.resolve(
+    requested = ReleaseSigning.requested(gradle.startParameter.taskNames),
     setting = { name -> providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull },
     userHome = File(System.getProperty("user.home")),
     baseDir = rootDir,
 )
 val releaseKey = releaseSigning as? ReleaseSigning.Key
+
+// The command line can name releaseApk without running it (`help --task releaseApk`): no task runs with the key then.
+gradle.taskGraph.whenReady {
+    ReleaseSigning.refusal(releaseSigning, allTasks.map { it.path }, "${project.path}:${ReleaseSigning.SIGNING_TASK}")
+        ?.let { throw GradleException(it) }
+}
 
 android {
     namespace = "io.github.johnnycube.poctos"
@@ -192,7 +200,8 @@ androidComponents {
         tasks.register<Sync>("releaseApk") {
             group = "build"
             description = "Copies the signed release APK to build/outputs/release/$apkName with its SHA-256."
-            dependsOn(requireKey)
+            // What is published has passed the manifest check, also when nothing else of the invocation asks for it.
+            dependsOn(requireKey, "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest")
             from(variant.artifacts.get(SingleArtifact.APK)) {
                 include("*.apk")
                 // An unsigned build of the same variant may have left its APK in the directory.

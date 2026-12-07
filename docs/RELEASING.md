@@ -34,20 +34,27 @@ same name; the release workflow uses the variables:
 
 What the build does with them (`ReleaseSigning` in `build-logic`, wired in `app-android/build.gradle.kts`):
 
-- **Keystore found:** the release APK is signed with APK Signature Scheme v2 and v3. v1 (JAR signing) is off,
-  because every Android version since 7 verifies v2 or v3 instead and minSdk is 30; v4 is off, it only serves
-  incremental installs from a computer.
-- **No keystore and no setting** (`ci.yml`, every contributor): `assembleRelease` and `./gradlew build` still work
-  and produce an unsigned APK, `app-android-release-unsigned.apk`. Only `releaseApk` refuses to run: its
-  `requireReleaseKey` fails with the reason.
-- **A setting is present but cannot sign** (a missing keystore, no password, an empty password file): configuration
-  and every other task still work, but `packageRelease` fails in `checkReleaseSigning` with the reason. The build
-  never falls back to an unsigned APK when signing was asked for.
+- **Only `releaseApk` signs.** An invocation signs when its command line names the task `releaseApk` or
+  `:app-android:releaseApk`, in full. The release APK is then signed with APK Signature Scheme v2 and v3. v1 (JAR
+  signing) is off, because every Android version since 7 verifies v2 or v3 instead and minSdk is 30; v4 is off, it
+  only serves incremental installs from a computer. The build goes by the words of the command line, and a word can
+  name the task without running it, as in `help --task releaseApk`. So it also looks at the tasks it is about to
+  run: with the key read and `:app-android:releaseApk` not among them it stops before the first task, with "Only
+  the task releaseApk signs". On the machine with the key that includes `help --task releaseApk` itself.
+- **Every other invocation** (`build`, `check`, `assemble`, `assembleRelease`) builds the unsigned APK,
+  `app-android-release-unsigned.apk`, and reads neither the settings nor the key files: on the machine that holds
+  the key as in `ci.yml` and for every contributor. A build of some working tree never leaves an APK with the
+  release signature behind. An abbreviated task name such as `relApk` does not count either: Gradle runs
+  `releaseApk`, and its `requireReleaseKey` fails.
+- **`releaseApk` without a keystore and without a setting:** `requireReleaseKey` fails with the reason.
+- **`releaseApk` with a setting that cannot sign** (a missing keystore, no password, a password file that is empty
+  or cannot be read): `packageRelease` fails in `checkReleaseSigning` with the reason and the path. The build never
+  falls back to an unsigned APK when signing was asked for.
 
 `releaseApk` copies the signed APK to `app-android/build/outputs/release/poctos-<version>.apk` and writes
-`poctos-<version>.apk.sha256` beside it.
+`poctos-<version>.apk.sha256` beside it. It runs `verifyReleaseManifest` first.
 
-The password is read at configuration time and handed to the Android Gradle plugin. It is never printed, never put
+The password is read at configuration time of an invocation that names `releaseApk`, and handed to the Android Gradle plugin. It is never printed, never put
 into `BuildConfig` or resources, and `ReleaseSigning.Key.toString()` leaves it out. After a signed build of 0.1.0 it
 was found nowhere in `build/`, `.gradle/` or the build log. The configuration cache is off in this repository; if it
 is ever turned on, Gradle keeps the password in its encrypted cache under `.gradle/configuration-cache`. Keystores
@@ -258,7 +265,8 @@ gh release create v0.1.0 --repo johnnycube/poctos --title "poctos 0.1.0" --verif
   --notes-file ../../../../docs/releases/v0.1.0.md poctos-0.1.0.apk poctos-0.1.0.apk.sha256
 ```
 
-The key comes from `~/keys/poctos`; `releaseApk` fails if it is not there.
+The key comes from `~/keys/poctos`; `releaseApk` fails if it is not there. The `build` of this command signs too,
+because the command names `releaseApk`; `./gradlew build` alone would not.
 
 ## Versions
 
