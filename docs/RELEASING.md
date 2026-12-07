@@ -180,11 +180,14 @@ A keep rule that is missing shows only at run time: as a crash, or as a TLS hand
 cover that before a release.
 
 **In every build.** `MinifiedGatewayTest` (`./gradlew :data-talos:jvmTest`) shrinks the gateway with R8 and
-`app-android/proguard-rules.pro` and runs it on the JVM against the fake apid: an Ed25519, an ECDSA and an RSA
-identity, an ECDSA CA, AES-GCM and ChaCha20-Poly1305, and the X25519MLKEM768, X25519 and P-256 key exchanges. It also
-asks for what Bouncy Castle would replace without a word. A rule that is too narrow fails there with the missing
-class or algorithm; every class pattern of the rules has a case that fails without it. It runs on the JVM, not on
-Android.
+`app-android/proguard-rules.pro` and runs it on the JVM against the fake apid: Ed25519, ECDSA P-256, P-384 and P-521
+and RSA identities; ECDSA P-256, P-384 and P-521 and RSA CAs, each signing as Go does; AES-GCM and ChaCha20-Poly1305;
+the X25519MLKEM768, X25519 and P-256 key exchanges; every connection in TLS 1.3. It refuses a server of another CA, an
+expired server certificate and a certificate for another address, and the shrunk gateway must fail there with the
+same failure and the same causes as the gateway before R8. It also asks for what Bouncy Castle would replace without
+a word, and compares the ClientHello before and after R8. A rule that is too narrow fails there with the missing
+class or algorithm. The rules name single classes, no patterns, and each has a case that fails without it. It runs on
+the JVM, not on Android.
 
 **On an emulator, before a release.** The build type `minified` is the release build for an emulator: the same
 sources, R8 run and rules, but its own application id (`io.github.johnnycube.poctos.minified`, "poctos minified" in
