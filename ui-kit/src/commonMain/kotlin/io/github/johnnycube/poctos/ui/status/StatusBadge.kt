@@ -42,6 +42,9 @@ private fun statusWordResource(state: HealthState): StringResource = when (state
  * Glyph and word, never colour alone (CONTRIBUTING.md). [reason] comes from the cluster (`CrashLoopBackOff`,
  * `ProgressDeadlineExceeded`), so it is drawn through [UntrustedText]; without one the state's own word is shown. The
  * state word is always the semantic state, so a screen reader hears "Failed" even when the row shows the reason.
+ *
+ * The reason keeps one line where it is a row's second line ([detailLines]); a narrow table cell passes more
+ * [reasonLines], so the reason wraps in its column instead of being cut.
  */
 @Composable
 fun StatusBadge(
@@ -49,6 +52,7 @@ fun StatusBadge(
     modifier: Modifier = Modifier,
     reason: String? = null,
     style: TextStyle = MaterialTheme.typography.labelMedium,
+    reasonLines: Int = detailLines(),
 ) {
     val word = statusWord(state)
     Row(
@@ -60,7 +64,7 @@ fun StatusBadge(
         if (reason.isNullOrBlank()) {
             Text(word, style = style, color = PoctosTheme.colors.text)
         } else {
-            UntrustedText(reason, style = style, color = PoctosTheme.colors.text, maxLines = detailLines())
+            UntrustedText(reason, style = style, color = PoctosTheme.colors.text, maxLines = reasonLines)
         }
     }
 }

@@ -1,6 +1,8 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
@@ -14,6 +16,18 @@ class MachinesScreenshotTest {
 
     @Test
     fun membersSelected() = ScreenshotMatrix.capture("members-selected") { MembersScreen(MachineSamples.membersSelected, {}) }
+
+    /** Sorted by status, worst first: the header's chevron on a table, the title's control on a phone. */
+    @Test
+    fun membersSorted() = ScreenshotMatrix.capture("members-sorted") { MembersScreen(MachineSamples.membersByStatus, {}) }
+
+    /** The sort choice on a phone, a sheet over the list. */
+    @Test
+    fun membersSortChoice() = ScreenshotMatrix.capture(
+        "members-sort-choice",
+        sizes = listOf(ScreenshotSize.COMPACT),
+        interact = { onNodeWithTag(MembersTags.SORT).performClick() },
+    ) { MembersScreen(MachineSamples.members, {}) }
 
     /** Auto refresh on: the selected chip with its check. */
     @Test
@@ -84,6 +98,18 @@ class MachinesScreenshotTest {
         }
         ScreenshotMatrix.capture("machine-large-font", phone, height = 3000, width = 320, fontScale = 2f) {
             MachineScreen(MachineSamples.controlPlane, {})
+        }
+    }
+
+    /**
+     * Twice the font size on wider windows: the rows on a medium one, where a table would break every name, a table on
+     * an expanded one.
+     */
+    @Test
+    fun largeFontOnWiderWindows() {
+        val wider = listOf(ScreenshotSize.MEDIUM, ScreenshotSize.EXPANDED)
+        ScreenshotMatrix.capture("members-wide-large-font", wider, height = 1400, fontScale = 2f) {
+            MembersScreen(MachineSamples.members, {})
         }
     }
 

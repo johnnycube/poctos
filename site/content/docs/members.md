@@ -34,7 +34,31 @@ Tap a row to open the [machine](../machine/).
 
 {{< screenshot src="feature-machines/members/compact-dark.png" alt="Machines of a cluster: talos-cp-1 and talos-cp-2 Ready, talos-cp-3 cannot be reached, talos-worker-1 Asking, talos-worker-2 with the warning nodeReady: kubelet is not healthy" caption="Each row has its own answer" >}}
 
-## Wider windows
+## On a tablet: a table
 
-On medium and expanded windows the machine opens beside the list, and its row stays marked. See
-[Phones and tablets](../layouts/).
+Where the list has the room, as on a tablet or a foldable held open, the machines are a table with the columns
+**Status**, **Hostname**, **Role** and **Addresses**, and **Version** on the widest windows. Each status keeps its
+glyph and its word or reason, and a long one wraps in its cell. Tap a row to open the machine.
+
+{{< screenshot src="feature-machines/members/expanded-dark.png" alt="Machines as a table with the columns Status, Hostname, Role, Addresses and Version: talos-cp-1 and talos-cp-2 Ready, talos-cp-3 cannot be reached, talos-worker-1 Asking, talos-worker-2 with the warning nodeReady: kubelet is not healthy" caption="The member list on a tablet" >}}
+
+With a machine open beside the list, the list goes back to its rows when it has too little room for the columns, and
+so it does with very large text. See [Phones and tablets](../layouts/).
+
+## Sort
+
+The list starts in Talos's order: control plane first, then the workers, each by hostname. To sort by another column,
+tap its header; tap it again to turn the order around. The sorted column shows an arrow. On a phone, tap **Sort** in
+the title and choose the column; choosing the same column again turns the order around.
+
+Sorting by status puts the machines that need attention first: failed, warning, progressing, unknown, suspended, then
+ready, and the machines that have not answered yet last. Numbers sort by their value, so `talos-worker-2` comes before
+`talos-worker-10` and `10.20.0.9` before `10.20.0.11`. The order stays when you rotate the device or resize the
+window; it starts in Talos's order again when the app starts.
+
+## With a keyboard or a screen reader
+
+A screen reader announces each column header with the way the list is sorted, and reads a row as one sentence,
+hostname first: "talos-worker-2, worker, 10.20.0.22, Talos (v1.14.7), Warning: nodeReady: kubelet is not healthy".
+With a keyboard, Tab goes from the buttons in the title through the headers into the rows, and the arrow keys move
+from row to row. Enter opens the machine.

@@ -29,6 +29,15 @@ internal object MachineSamples {
         ),
     )
     val membersSelected = members.copy(selectedNode = homelab[4].member.node)
+
+    /** Sorted by status, as the ViewModel hands it over: the machines that need attention first. */
+    val membersByStatus = MemberSort(MemberColumn.STATUS).let { members.copy(sort = it, rows = it.sorted(members.rows)) }
+
+    /** More machines than a window holds, for scrolling. */
+    val manyRows: List<MemberRow> = (1..40).map { n ->
+        val machine = homelab[3]
+        row(machine.copy(member = machine.member.copy(id = "worker-$n", hostname = "talos-worker-$n", addresses = listOf("10.20.1.$n"))))
+    }
     val membersLoading = MembersState()
     val membersFailed = MembersState(loading = false, failure = TalosFailure.Unreachable("connection refused"))
     val membersLocalNetwork = MembersState(

@@ -19,8 +19,11 @@ the member list.
 
 ## Medium windows
 
-On a foldable or a phone in landscape the dock stays, and the machine opens beside the member list. The open machine
-is marked in the list.
+On a foldable or a phone in landscape the dock stays. The member list is a table with a header you can sort by; see
+[Members](../members/). The machine opens beside the list, which then shows its rows again, with the open machine
+marked.
+
+{{< screenshot src="feature-machines/members/medium-dark.png" alt="The member list on a medium window: a table with the columns Status, Hostname, Role and Addresses, sorted by role" caption="The member list on a foldable" >}}
 
 ## Tablets: rail and breadcrumb
 

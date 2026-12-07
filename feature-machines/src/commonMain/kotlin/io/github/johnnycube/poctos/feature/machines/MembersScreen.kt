@@ -1,6 +1,46 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import io.github.johnnycube.poctos.domain.model.ClusterMember
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_addresses
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_hostname
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_role
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_status
+import io.github.johnnycube.poctos.feature.machines.resources.members_column_version
+import io.github.johnnycube.poctos.feature.machines.resources.members_sort
+import io.github.johnnycube.poctos.feature.machines.resources.members_sort_title
+import io.github.johnnycube.poctos.feature.machines.resources.members_status_reason
+import io.github.johnnycube.poctos.feature.machines.resources.sort_not_sorted
+import io.github.johnnycube.poctos.feature.machines.resources.sort_sorted_ascending
+import io.github.johnnycube.poctos.feature.machines.resources.sort_sorted_descending
+import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.layout.LayoutClass
+import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
+import io.github.johnnycube.poctos.ui.overlay.Overlay
+import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
+import io.github.johnnycube.poctos.ui.status.statusWord
+import io.github.johnnycube.poctos.ui.text.UntrustedString
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +55,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -74,92 +115,179 @@ import org.jetbrains.compose.resources.stringResource
 object MembersTags {
     const val LIST = "members-list"
     const val REFRESH = "members-refresh"
+    const val HEADER = "members-header"
+    const val SORT = "members-sort"
 
     fun member(hostname: String): String = "member-$hostname"
+
+    fun header(column: MemberColumn): String = "members-header-${column.name.lowercase()}"
+
+    fun sortChoice(column: MemberColumn): String = "members-sort-${column.name.lowercase()}"
 }
 
 /**
- * The machines of a cluster, stateless. A row shows the hostname, its role, its first address and Talos version, and its
+ * The machines of a cluster, stateless. A machine shows its hostname, its role, its addresses and Talos version, and its
  * own status: an answer, a spinner while asked, or that node's failure. Pull down or tap refresh to ask again; with
  * auto refresh on, the screen asks every 30 seconds while it is open.
+ *
+ * As pock8s's resource list (spec, "Member list"): rows of three lines on a phone, with a sort control in the title; a
+ * table with a header to sort by where the list has the room, which is decided by the width the list itself gets
+ * ([MembersPresentation]). So a medium window shows the table, and the rows again while a machine is open beside the
+ * list; an expanded one shows the table with every column.
+ *
+ * [listState] is hoisted so the caller can keep the scroll position; rows and table share it, so a resize that switches
+ * between them keeps the place.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MembersScreen(state: MembersState, onIntent: (MembersIntent) -> Unit, modifier: Modifier = Modifier) {
+fun MembersScreen(
+    state: MembersState,
+    onIntent: (MembersIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+) {
     var autoRefresh by rememberSaveable { mutableStateOf(false) }
+    var choosingSort by rememberSaveable { mutableStateOf(false) }
     AutoRefresh(autoRefresh && state.failure == null) { onIntent(MembersIntent.Refresh) }
-    Column(modifier.fillMaxSize()) {
-        TitleWithActions(
-            title = {
-                Text(
-                    stringResource(Res.string.members_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() },
-                )
-            },
-            actions = {
-                AutoRefreshToggle(autoRefresh, { autoRefresh = it })
-                IconAction(
-                    PoctosIcons.Refresh,
-                    stringResource(Res.string.refresh),
-                    { onIntent(MembersIntent.Refresh) },
-                    Modifier.testTag(MembersTags.REFRESH),
-                )
-            },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-        ActivityBar(
-            active = state.loading || state.refreshing,
-            description = stringResource(if (state.loading) Res.string.members_loading else Res.string.members_refreshing),
-        )
-        PullToRefreshBox(
-            isRefreshing = false,
-            onRefresh = { onIntent(MembersIntent.Refresh) },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) {
-            val failure = state.failure
-            when {
-                failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
-                    FailureBlock(failure, onRetry = { onIntent(MembersIntent.Refresh) }, onResolve = { onIntent(MembersIntent.Resolve) })
+    val layout = LocalLayoutClass.current
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val presentation = MembersPresentation.of(layout, maxWidth, fontScale)
+        Column(Modifier.fillMaxSize()) {
+            TitleWithActions(
+                title = {
+                    Text(
+                        stringResource(Res.string.members_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                },
+                actions = {
+                    // A table sorts by its header; rows have none, so the title offers the same choice.
+                    if (presentation == MembersPresentation.ROWS && state.rows.size > 1) SortAction(state.sort) { choosingSort = true }
+                    AutoRefreshToggle(autoRefresh, { autoRefresh = it })
+                    IconAction(
+                        PoctosIcons.Refresh,
+                        stringResource(Res.string.refresh),
+                        { onIntent(MembersIntent.Refresh) },
+                        Modifier.testTag(MembersTags.REFRESH),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            ActivityBar(
+                active = state.loading || state.refreshing,
+                description = stringResource(if (state.loading) Res.string.members_loading else Res.string.members_refreshing),
+            )
+            PullToRefreshBox(
+                isRefreshing = false,
+                onRefresh = { onIntent(MembersIntent.Refresh) },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                val failure = state.failure
+                when {
+                    failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
+                        FailureBlock(failure, onRetry = { onIntent(MembersIntent.Refresh) }, onResolve = { onIntent(MembersIntent.Resolve) })
+                    }
+                    state.loading -> MembersSkeleton()
+                    else -> StaleContent(state.refreshing, stringResource(Res.string.members_refreshing)) {
+                        MemberList(state, onIntent, listState, presentation)
+                    }
                 }
-                state.loading -> MembersSkeleton()
-                else -> StaleContent(state.refreshing, stringResource(Res.string.members_refreshing)) {
-                    MemberList(state, onIntent)
-                }
+            }
+        }
+        if (choosingSort && presentation == MembersPresentation.ROWS) {
+            SortChoice(state.sort, layout, onChoose = { onIntent(MembersIntent.SortBy(it)) }, onDismiss = { choosingSort = false })
+        }
+    }
+}
+
+/**
+ * How the member list is drawn. pock8s picks its presentation by the window size class and whether its detail pane is
+ * open; poctos asks the width the list gets, because its list pane beside a machine is narrower than pock8s's (38 % of
+ * an expanded window against 58 %): about 450 dp on a 1280 dp tablet, where four columns would break every name. The
+ * widths grow with the font size, so twice the size on a medium window falls back to the rows, which hold it.
+ */
+internal enum class MembersPresentation(val columns: List<MemberColumn>) {
+    ROWS(emptyList()),
+
+    /** The table without the version, which is mostly the same on every machine. */
+    TABLE(listOf(MemberColumn.STATUS, MemberColumn.HOSTNAME, MemberColumn.ROLE, MemberColumn.ADDRESSES)),
+    WIDE_TABLE(MemberColumn.entries),
+    ;
+
+    companion object {
+        /** Room for four columns: a status, a hostname of about 16 characters, a role and an IPv4 address. */
+        val TableMinWidth = 520.dp
+
+        /** Room for the version as well; the expanded breakpoint. */
+        val WideTableMinWidth = 840.dp
+
+        fun of(layout: LayoutClass, width: Dp, fontScale: Float): MembersPresentation {
+            val scale = fontScale.coerceAtLeast(1f)
+            return when {
+                layout == LayoutClass.COMPACT -> ROWS
+                width >= WideTableMinWidth * scale -> WIDE_TABLE
+                width >= TableMinWidth * scale -> TABLE
+                else -> ROWS
             }
         }
     }
 }
 
 @Composable
-private fun MemberList(state: MembersState, onIntent: (MembersIntent) -> Unit) {
-    val listState = rememberLazyListState()
-    LazyColumn(Modifier.fillMaxSize().testTag(MembersTags.LIST), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
-        state.failure?.let { failure ->
-            item(key = "failure") {
-                FailureBlock(
-                    failure,
-                    onRetry = { onIntent(MembersIntent.Refresh) },
-                    onResolve = { onIntent(MembersIntent.Resolve) },
-                    modifier = Modifier.padding(Dimensions.ScreenInset),
-                )
-            }
+private fun MemberList(state: MembersState, onIntent: (MembersIntent) -> Unit, listState: LazyListState, presentation: MembersPresentation) {
+    val columns = presentation.columns
+    Column(Modifier.fillMaxSize()) {
+        if (columns.isNotEmpty() && state.rows.isNotEmpty()) {
+            TableHeader(columns, state.sort, onSort = { onIntent(MembersIntent.SortBy(it)) })
+            HorizontalDivider(color = PoctosTheme.colors.line)
         }
-        if (state.rows.isEmpty()) {
-            item(key = "empty") {
-                Text(
-                    stringResource(Res.string.members_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PoctosTheme.colors.textMuted,
-                    modifier = Modifier.padding(Dimensions.ScreenInset),
-                )
+        // The arrow keys move between rows, as between the lines of any list; Tab does as well.
+        val focus = LocalFocusManager.current
+        LazyColumn(
+            Modifier.fillMaxSize().testTag(MembersTags.LIST).onPreviewKeyEvent { event -> arrowMovesFocus(event, focus) },
+            state = listState,
+            contentPadding = PaddingValues(bottom = 16.dp),
+        ) {
+            state.failure?.let { failure ->
+                item(key = "failure") {
+                    FailureBlock(
+                        failure,
+                        onRetry = { onIntent(MembersIntent.Refresh) },
+                        onResolve = { onIntent(MembersIntent.Resolve) },
+                        modifier = Modifier.padding(Dimensions.ScreenInset),
+                    )
+                }
             }
-        }
-        items(state.rows, key = { it.member.id }) { row ->
-            MemberLine(row, selected = row.member.node == state.selectedNode) { onIntent(MembersIntent.Open(row.member)) }
-            HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
+            if (state.rows.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        stringResource(Res.string.members_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PoctosTheme.colors.textMuted,
+                        modifier = Modifier.padding(Dimensions.ScreenInset),
+                    )
+                }
+            }
+            items(state.rows, key = { it.member.id }) { row ->
+                val selected = row.member.node == state.selectedNode
+                val open = { onIntent(MembersIntent.Open(row.member)) }
+                if (columns.isEmpty()) MemberLine(row, selected, open) else TableRow(row, columns, selected, open)
+                HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
+            }
         }
     }
+}
+
+private fun arrowMovesFocus(event: KeyEvent, focus: FocusManager): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    val direction = when (event.key) {
+        Key.DirectionDown -> FocusDirection.Next
+        Key.DirectionUp -> FocusDirection.Previous
+        else -> return false
+    }
+    return focus.moveFocus(direction)
 }
 
 @Composable
@@ -170,13 +298,7 @@ private fun MemberLine(row: MemberRow, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = Dimensions.ListRowMinHeight)
-            .background(if (selected) colors.selected else Color.Transparent)
-            // The tint alone is about 1.3:1 against its neighbours; the bar is the mark that does not need colour.
-            .drawBehind { if (selected) drawRect(colors.accent, size = Size(SelectedBarWidth.toPx(), size.height)) }
-            .semantics { this.selected = selected }
-            .focusRing(colors.accent, RectangleShape, outset = 0.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .testTag(MembersTags.member(member.hostname))
+            .memberTarget(member, selected, onClick)
             .padding(horizontal = Dimensions.ScreenInset, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -200,8 +322,227 @@ private fun MemberLine(row: MemberRow, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/**
+ * A member row as one target: the tint and the ink bar of a selection (the tint alone is about 1.3:1 against its
+ * neighbours; the bar is the mark that does not need colour), the focus ring, and the tap that opens the machine.
+ */
 @Composable
-private fun StatusCell(status: NodeStatus) {
+private fun Modifier.memberTarget(member: ClusterMember, selected: Boolean, onClick: () -> Unit): Modifier {
+    val colors = PoctosTheme.colors
+    return this
+        .background(if (selected) colors.selected else Color.Transparent)
+        .drawBehind { if (selected) drawRect(colors.accent, size = Size(SelectedBarWidth.toPx(), size.height)) }
+        .semantics { this.selected = selected }
+        .focusRing(colors.accent, RectangleShape, outset = 0.dp)
+        .clickable(role = Role.Button, onClick = onClick)
+        .testTag(MembersTags.member(member.hostname))
+}
+
+/**
+ * The header of the table, as pock8s's: each column's name sorts by it, says how the list is sorted, and is announced
+ * as a heading. The chevron of the sorted column shows the direction without relying on a colour.
+ */
+@Composable
+private fun TableHeader(columns: List<MemberColumn>, sort: MemberSort, onSort: (MemberColumn) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().testTag(MembersTags.HEADER).padding(start = CellInset, end = Dimensions.ScreenInset + ChevronRoom),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        columns.forEach { column ->
+            val active = sort.column == column
+            val state = stringResource(
+                when {
+                    !active -> Res.string.sort_not_sorted
+                    sort.descending -> Res.string.sort_sorted_descending
+                    else -> Res.string.sort_sorted_ascending
+                },
+            )
+            val colors = PoctosTheme.colors
+            Row(
+                Modifier
+                    .weight(weightOf(column, columns))
+                    .heightIn(min = Dimensions.MinTouchTarget)
+                    .focusRing(colors.accent, PoctosShapes.control, outset = 0.dp)
+                    .clickable(role = Role.Button) { onSort(column) }
+                    .semantics {
+                        heading()
+                        stateDescription = state
+                    }
+                    .testTag(MembersTags.header(column))
+                    .padding(horizontal = CellGap / 2),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    columnName(column),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (active) colors.text else colors.textMuted,
+                    fontWeight = if (active) FontWeight.SemiBold else null,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (active) {
+                    Icon(
+                        if (sort.descending) PoctosIcons.ChevronDown else PoctosIcons.ChevronUp,
+                        contentDescription = null,
+                        tint = colors.text,
+                        modifier = Modifier.size(16.dp.scaledLikeText()),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One machine as a table row. It is one stop for a screen reader, read as one sentence with the name first (see
+ * [rowSentence]); the cells below are drawn only. A failure's "Show all" stays a control of its own for the keyboard.
+ */
+@Composable
+private fun TableRow(row: MemberRow, columns: List<MemberColumn>, selected: Boolean, onClick: () -> Unit) {
+    val colors = PoctosTheme.colors
+    val member = row.member
+    val sentence = rowSentence(row)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Dimensions.MinTouchTarget)
+            .memberTarget(member, selected, onClick)
+            .semantics { contentDescription = sentence }
+            .padding(start = CellInset, end = Dimensions.ScreenInset, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        columns.forEach { column ->
+            Box(Modifier.weight(weightOf(column, columns)).padding(horizontal = CellGap / 2).clearAndSetSemantics {}) {
+                when (column) {
+                    MemberColumn.STATUS -> StatusCell(row.status, reasonLines = NAME_LINES)
+                    MemberColumn.HOSTNAME -> UntrustedText(member.hostname, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
+                    MemberColumn.ROLE -> Text(machineTypeText(member.machineType), style = MaterialTheme.typography.bodyMedium)
+                    MemberColumn.ADDRESSES -> Column {
+                        member.addresses.forEach { UntrustedText(it, style = PoctosTheme.type.monoSmall, maxLines = NAME_LINES) }
+                    }
+                    MemberColumn.VERSION -> UntrustedText(member.operatingSystem, style = PoctosTheme.type.monoSmall, maxLines = NAME_LINES)
+                }
+            }
+        }
+        Icon(
+            PoctosIcons.ChevronRight,
+            contentDescription = null,
+            tint = colors.textMuted,
+            modifier = Modifier.padding(start = ChevronRoom - 18.dp).size(18.dp),
+        )
+    }
+}
+
+/**
+ * What a screen reader says for a table row: hostname, role, addresses, version, then the status with its reason, for
+ * example "talos-worker-2, worker, 10.20.0.22, Talos (v1.14.7), Warning: nodeReady: kubelet is not healthy". Text from
+ * the machine is said as it is drawn, with its escapes ([UntrustedString]).
+ */
+@Composable
+private fun rowSentence(row: MemberRow): String {
+    val member = row.member
+    val status = when (val status = row.status) {
+        NodeStatus.Loading -> stringResource(Res.string.members_status_loading)
+        is NodeStatus.Known -> statusWithReason(statusWord(status.verdict.state), status.verdict.reason)
+        is NodeStatus.Failed -> statusWithReason(statusWord(status.shownState!!), failureText(status.failure))
+    }
+    return listOfNotNull(
+        spoken(member.hostname),
+        machineTypeText(member.machineType),
+        member.addresses.takeIf { it.isNotEmpty() }?.joinToString(", ") { spoken(it) },
+        spoken(member.operatingSystem).takeIf { it.isNotBlank() },
+        status,
+    ).joinToString(", ")
+}
+
+@Composable
+private fun statusWithReason(word: String, reason: String?): String =
+    if (reason.isNullOrBlank()) word else stringResource(Res.string.members_status_reason, word, spoken(reason, allowLineBreaks = true))
+
+private fun spoken(value: String, allowLineBreaks: Boolean = false): String = UntrustedString.of(value, allowLineBreaks = allowLineBreaks).visibleText
+
+@Composable
+private fun columnName(column: MemberColumn): String = stringResource(
+    when (column) {
+        MemberColumn.STATUS -> Res.string.members_column_status
+        MemberColumn.HOSTNAME -> Res.string.members_column_hostname
+        MemberColumn.ROLE -> Res.string.members_column_role
+        MemberColumn.ADDRESSES -> Res.string.members_column_addresses
+        MemberColumn.VERSION -> Res.string.members_column_version
+    },
+)
+
+/** The status and the name get the room; a failure's sentence wraps in its cell. The role and the version stay short. */
+private fun weightOf(column: MemberColumn, columns: List<MemberColumn>): Float = when (column) {
+    MemberColumn.STATUS -> if (MemberColumn.VERSION in columns) 2.2f else 1.8f
+    MemberColumn.HOSTNAME -> if (MemberColumn.VERSION in columns) 2.0f else 1.8f
+    MemberColumn.ROLE -> 1.1f
+    MemberColumn.ADDRESSES -> 1.4f
+    MemberColumn.VERSION -> 1.3f
+}
+
+/** The title's sort control on rows: the column and the direction, the choice in a sheet. */
+@Composable
+private fun SortAction(sort: MemberSort, onClick: () -> Unit) {
+    val state = stringResource(if (sort.descending) Res.string.sort_sorted_descending else Res.string.sort_sorted_ascending)
+    TextAction(
+        stringResource(Res.string.members_sort, columnName(sort.column)),
+        onClick,
+        Modifier.testTag(MembersTags.SORT).semantics { stateDescription = state },
+        leading = {
+            Icon(
+                if (sort.descending) PoctosIcons.ChevronDown else PoctosIcons.ChevronUp,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 4.dp).size(16.dp.scaledLikeText()),
+            )
+        },
+    )
+}
+
+/**
+ * The columns to sort by, in a sheet over the list. The chosen one has a check and its direction; choosing it again
+ * turns the direction around, as a header does.
+ */
+@Composable
+private fun SortChoice(sort: MemberSort, layout: LayoutClass, onChoose: (MemberColumn) -> Unit, onDismiss: () -> Unit) {
+    val colors = PoctosTheme.colors
+    Overlay(stringResource(Res.string.members_sort_title), OverlayPlacement.forPicker(layout), onDismiss) {
+        Column(Modifier.selectableGroup().padding(bottom = 8.dp)) {
+            MemberColumn.entries.forEach { column ->
+                val chosen = column == sort.column
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = Dimensions.MinTouchTarget)
+                        .focusRing(colors.accent, RectangleShape, outset = 0.dp)
+                        .selectable(selected = chosen, role = Role.RadioButton) {
+                            onChoose(column)
+                            onDismiss()
+                        }
+                        .testTag(MembersTags.sortChoice(column))
+                        .padding(horizontal = Dimensions.ScreenInset),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.size(20.dp.scaledLikeText())) {
+                        if (chosen) Icon(PoctosIcons.Check, contentDescription = null, tint = colors.text)
+                    }
+                    Text(columnName(column), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    if (chosen) {
+                        Text(
+                            stringResource(if (sort.descending) Res.string.sort_sorted_descending else Res.string.sort_sorted_ascending),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.textMuted,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusCell(status: NodeStatus, reasonLines: Int = detailLines()) {
     when (status) {
         NodeStatus.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ActivitySpinner(Modifier.size(14.dp.scaledLikeText()), color = PoctosTheme.colors.textMuted)
@@ -211,7 +552,7 @@ private fun StatusCell(status: NodeStatus) {
                 color = PoctosTheme.colors.textMuted,
             )
         }
-        is NodeStatus.Known -> StatusBadge(status.verdict.state, reason = status.verdict.reason)
+        is NodeStatus.Known -> StatusBadge(status.verdict.state, reason = status.verdict.reason, reasonLines = reasonLines)
         is NodeStatus.Failed -> FailureLine(status.failure, collapsedLines = 2)
     }
 }
@@ -249,3 +590,10 @@ internal fun machineTypeText(type: MachineType): String = stringResource(
 )
 
 private val SelectedBarWidth = 3.dp
+
+/** Where a table's first cell starts: the screen inset, less the half gap the cell keeps on its own. */
+private val CellInset = Dimensions.ScreenInset - 6.dp
+private val CellGap = 12.dp
+
+/** The room of a row's chevron, which the header keeps free so its columns stand over the cells. */
+private val ChevronRoom = 26.dp

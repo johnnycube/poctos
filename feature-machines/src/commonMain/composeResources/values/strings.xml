@@ -9,6 +9,20 @@
     <string name="machine_control_plane">control plane</string>
     <string name="machine_worker">worker</string>
     <string name="machine_unknown_type">unknown role</string>
+    <!-- A table row as a screen reader says it: "Warning: nodeReady: kubelet is not healthy". -->
+    <string name="members_status_reason">%1$s: %2$s</string>
+
+    <!-- The member table and its sort. -->
+    <string name="members_column_status">Status</string>
+    <string name="members_column_hostname">Hostname</string>
+    <string name="members_column_role">Role</string>
+    <string name="members_column_addresses">Addresses</string>
+    <string name="members_column_version">Version</string>
+    <string name="members_sort">Sort: %1$s</string>
+    <string name="members_sort_title">Sort the machines by</string>
+    <string name="sort_sorted_ascending">Sorted ascending</string>
+    <string name="sort_sorted_descending">Sorted descending</string>
+    <string name="sort_not_sorted">Not sorted</string>
 
     <!-- Refresh. -->
     <string name="refresh">Refresh</string>

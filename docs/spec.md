@@ -20,6 +20,7 @@ This document describes milestone 1 as built and the decisions behind it. The ma
 | Writes come in 0.6, and only three: reboot, shutdown, upgrade | Decided by the owner on 7 December 2026. Until 0.6 the first row holds as written. See "Decided for later versions" and `docs/ROADMAP.md` |
 | Sibling look: shared structure, own ink accent and squared forms | Decided by the owner on 7 December 2026. The apps read as one developer's through the mark, type, status vocabulary and structure; no accent hue, warm graphite and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
 | Removing a cluster is behind Manage on Home, as in pock8s | Decided by the owner on 7 December 2026 (Q47): poctos follows pock8s, which has no Remove on Home's rows. Both apps reach removal through **Manage** in Home's title. See "Routes" |
+| Tablet layouts as in pock8s: a table for lists, a detail in two columns | Decided by the owner on 7 December 2026 (Q50). A stretched phone layout is a defect in both apps. See "Member list" and "Look: the sibling contract" |
 
 ## Product scope
 
@@ -109,6 +110,27 @@ control plane first, then by hostname. Each row shows hostname, role, address an
 own status, asked of every machine at once: an answer, "Asking" with a spinner, or the node's failure. The open
 machine is marked on wide windows.
 
+Where the list has the room it is a table, as pock8s's resource list (Q50): columns Status, Hostname, Role and
+Addresses, and Version from 840 dp; the table needs 520 dp. Both widths are those of the list itself, not of the
+window, and grow with the font size. So a medium window shows the table, and the rows again while a machine is open
+beside the list; an expanded window shows the table with every column, and the rows beside a machine on a 1280 dp
+tablet, where the list has about 450 dp; twice the font size on a medium window shows the rows. The status column
+shows the glyph and the word or reason, wrapping in its cell; a node's failure folds to two lines with **Show all**,
+as in a row. The table's rows are at least 48 dp high and grow with their content.
+
+The list can be sorted by any column: a tap on a header sorts by it ascending, a second tap turns it around. On rows
+the title offers **Sort**, a sheet with the same columns. The default is the role, ascending, which is the order
+above; ties keep it. Status ascending puts the machines that need attention first (failed, warning, progressing,
+unknown, suspended, ready) and those still asked last. Numbers in hostnames, addresses and versions sort by their
+value. The sort is kept in the list's `SavedStateHandle`, so rotation, resizing and process death keep it; it is not
+kept across a restart of the app.
+
+For a screen reader a header cell is a heading and a button with its sort as the state ("Sorted ascending", "Not
+sorted"). A table row is one stop, read as one sentence, name first: "talos-worker-2, worker, 10.20.0.22, Talos
+(v1.14.7), Warning: nodeReady: kubelet is not healthy". Tab goes from the title's actions through the header into the
+rows; the arrow keys move between the rows. Rows and table share one scroll position, so a resize that switches
+between them keeps the place.
+
 ### Machine screen
 
 Sections, each with its own answer or failure: status (stage, ready, unmet conditions), version (tag, architecture,
@@ -147,6 +169,9 @@ difference says something, and nowhere else.
 - The status vocabulary: the six states of `HealthState`, the same glyphs, words and colours, never colour alone.
 - Structure: a dock with the home button on phones, a rail and a breadcrumb on wide windows, the title with its
   actions at the top of a screen, rows of name, second line and status.
+- Tablets (Q50): a list is a table where it has the room, with a header whose names sort, a chevron on the sorted
+  column and its state said; a phone's rows get a **Sort** control instead. The open item is marked in the list
+  beside it.
 - Spacing: a 4 dp grid; a screen inset of 20 dp between the window's edge and titles, rows and sections
   (`Dimensions.ScreenInset`); 48 dp touch targets at every size; the dock 64 dp high, the rail 88 dp wide, the
   breadcrumb 56 dp high.
@@ -162,16 +187,17 @@ difference says something, and nowhere else.
 - Actions told apart by form, not by colour: a primary action is an ink edge with a faint ink tint and a semibold
   label (`PrimaryButton`); a secondary one has the `outline` edge (`SecondaryButton`); an action inside a row is a
   smaller outlined slab (`RowAction`); a stand-alone text action (Add cluster, Manage, Show all, Start over, Cancel in
-  a dialog) is underlined (`TextAction`), and nothing else is. Removing a cluster is the one filled button, in the
-  failed colour (`DestructiveButton`).
+  a dialog, Sort on the member rows) is underlined (`TextAction`), and nothing else is. Removing a cluster is the one
+  filled button, in the failed colour (`DestructiveButton`).
 - A visible focus ring for keyboard and switch access: 2 dp of ink, 4 dp outside the control (`Modifier.focusRing`).
 - The monospace face is JetBrains Mono Nerd Font Mono, built without ligatures and with the slashed zero by
   `ui-kit/tools/mono_font.py`, so logs, prompts and TUIs draw their box drawing, powerline and icon glyphs.
   pock8s still uses Atkinson Hyperlegible Mono; the mono face becomes shared when pock8s takes the same font.
 
 **Every number that differs, and why.** Nothing else may differ; `SiblingContractTest` asserts the shared numbers
-above (taken from pock8s `main` at 09eb51d) and each difference below, so neither a drift nor a new difference goes
-unnoticed.
+above (taken from pock8s `main` at 09eb51d) and each difference below, the tablet layouts' in `TabletLayoutTest`
+(feature-machines), so neither a drift nor a new difference goes unnoticed. The tablet rows compare with pock8s `main`
+at ab9df73.
 
 | What | poctos | pock8s | Why |
 | --- | --- | --- | --- |
@@ -185,11 +211,17 @@ unnoticed.
 | Focus ring | 2 dp of ink, 4 dp outside the control | none of its own | without a hue, Material's focus tint is too faint to see |
 | Action forms | told apart by form (above) | Material's filled, outlined and text buttons, the filled and text ones in violet | follows from having no accent hue |
 | `terminal` style | 12 sp on a whole-pixel cell | none | box drawing and TUIs in logs need cells that meet without seams |
+| When a list is a table | by the list's own width: 520 dp for the table, 840 dp for every column, both times the font scale | by the window size class and whether the detail pane is open | poctos's list beside a machine is narrower than pock8s's (38 % against 58 %); four columns at 450 dp broke every hostname, and so did a table at twice the font size |
+| Table rows | at least 48 dp, growing with their content | 48 dp | a node's failure and a status reason wrap in their cell, and the text grows with the font size |
+| Sorted header | ink and semibold, with the chevron | violet, with the chevron | no accent hue |
+| Two targets per row | none: a row opens its machine | body drills, info zone opens the detail | a machine has nothing to drill into |
+| An empty detail pane | none: the list takes the width until a machine is open | a placeholder beside the list | a cluster has few machines; the width shows the table's every column instead |
 
 **How the side-by-side check is made.** Before a change of either app's look is merged, the goldens of the same
 screens are put next to each other, poctos beside pock8s, at the same size and theme: Home (`home`), a list (poctos
 `members`, pock8s its resource list), a detail (`machine`, pock8s its detail screen) and the lock (`lock`), each at
-compact and expanded width in light and dark, and Home and the lock at twice the font size. The pairs are composed
+compact and expanded width in light and dark, and Home and the lock at twice the font size. For the tablet layouts
+also the list at medium width (`members`, pock8s `list-pods`). The pairs are composed
 from both repositories' `screenshots/` folders, not kept in either. What to look for: the same structure, inset, row
 rhythm, type sizes and status marks, and a difference only where the table above has one.
 
@@ -249,7 +281,8 @@ control.
 (`assertWhole`). Goldens at twice the size on a 320 dp phone: `home-large-font`, `home-managing-large-font`,
 `home-removal-large-font`,
 `home-empty-large-font`, `lock-large-font`, `add-contexts-large-font`, `add-review-narrow-large-font`,
-`members-large-font`, `members-failed-large-font`, `machine-large-font`, `machine-long-hostname-large-font`.
+`members-large-font`, `members-failed-large-font`, `machine-large-font`, `machine-long-hostname-large-font`; on wider
+windows `members-wide-large-font` (medium and expanded).
 
 ## Architecture
 
