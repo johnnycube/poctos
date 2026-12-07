@@ -25,11 +25,11 @@ import java.util.Date
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * A throwaway PKI shaped like a Talos cluster's, generated per test: an Ed25519 CA with O=talos, Ed25519 server and
- * client certificates, the client's roles as subject organizations. No key of a real cluster is ever used in a test.
+ * A throwaway PKI shaped like a Talos cluster's, generated per test: an Ed25519 CA with O=talos (or the given key),
+ * Ed25519 server and client certificates, the client's roles as subject organizations. No key of a real cluster is ever
+ * used in a test.
  */
-internal class TestPki {
-    val caKeys: KeyPair = ed25519()
+internal class TestPki(val caKeys: KeyPair = ed25519()) {
     val ca: X509Certificate = issue(X500Name("O=talos"), caKeys, caKeys, ca = true)
 
     fun server(ip: String = "127.0.0.1"): Pair<KeyPair, X509Certificate> {

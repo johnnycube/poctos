@@ -1,0 +1,107 @@
+package io.github.johnnycube.poctos.data.talos
+
+import io.github.johnnycube.poctos.domain.model.CaFingerprint
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.IdentitySummary
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.SecretValue
+import io.github.johnnycube.poctos.domain.model.TalosCluster
+import io.github.johnnycube.poctos.domain.model.TalosconfigText
+import io.github.johnnycube.poctos.domain.model.VaultSecret
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
+import java.io.File
+import java.security.AlgorithmParameters
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.security.cert.CertStore
+import java.security.cert.CollectionCertStoreParameters
+import javax.net.ssl.ExtendedSSLSession
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509ExtendedTrustManager
+import kotlin.system.exitProcess
+import kotlin.time.Clock
+
+/**
+ * What the app does with a talosconfig, as a program: read it for the review, build the session, ask the first node for
+ * its version. [MinifiedGatewayTest] runs it from the jar that R8 shrinks with the app's rules, so it may only use
+ * what the gateway's runtime classpath holds: no test fixture, no `kotlin.test`.
+ */
+object MinifiedProbe {
+    const val REPLACEMENTS = "--replacements"
+    const val VERDICT = "probe: "
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val line = if (args.single() == REPLACEMENTS) replacements() else connect(File(args.single()))
+        // Marked: a thread that is still closing its socket may log after this line.
+        println(VERDICT + line)
+        // OkHttp's threads would keep the process for a minute.
+        exitProcess(if (line.startsWith("OK")) 0 else 1)
+    }
+
+    private fun connect(talosconfig: File): String {
+        val text = TalosconfigText(SecretValue(talosconfig.readText()))
+        return runBlocking {
+            val preview = when (val read = TalosconfigImport(Clock.System, Dispatchers.Default).read(text)) {
+                is Outcome.Failure -> return@runBlocking "FAILED import: ${read.failure}"
+                is Outcome.Success -> read.value.contexts.single()
+            }
+            val credentials = preview.credentials ?: return@runBlocking "FAILED import: ${preview.issues}"
+            val certificate = preview.certificate ?: return@runBlocking "FAILED import: no certificate summary"
+            val cluster = TalosCluster(
+                id = ClusterId("probe"),
+                name = preview.name,
+                endpoints = preview.endpoints,
+                nodes = preview.nodes,
+                caPem = credentials.caPem,
+                caFingerprint = preview.caFingerprint ?: CaFingerprint(""),
+                identity = IdentitySummary(certificate.roles, certificate.notAfter, certificate.keyAlgorithm),
+                addedAt = Clock.System.now(),
+            )
+            val identity = VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem)
+            val session = when (val created = TalosSessionFactory(Dispatchers.IO).create(cluster) { Outcome.Success(identity) }) {
+                is Outcome.Failure -> return@runBlocking "FAILED session: ${created.failure}"
+                is Outcome.Success -> created.value
+            }
+            try {
+                when (val version = session.version(null)) {
+                    is Outcome.Failure -> "FAILED version: ${version.failure}"
+                    is Outcome.Success -> "OK key=${certificate.keyAlgorithm} issues=${preview.issues} version=${version.value.tag}"
+                }
+            } finally {
+                session.close()
+            }
+        }
+    }
+
+    /**
+     * What Bouncy Castle looks up by name and replaces without a word when the class is gone: by the platform's
+     * implementation, by a slower way, or by a lesser class of its own. No connection fails then, so each is asked for
+     * here the way Bouncy Castle asks.
+     */
+    private fun replacements(): String {
+        val provider = BouncyCastleProvider()
+        val jsse = BouncyCastleJsseProvider(provider)
+        val trustManager = TrustManagerFactory.getInstance("PKIX", jsse)
+            .apply { init(KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null) }) }
+            .trustManagers.single()
+        val session = SSLContext.getInstance("TLSv1.3", jsse).apply { init(null, arrayOf(trustManager), SecureRandom()) }
+            .createSSLEngine().session
+        val replaced = listOfNotNull(
+            // TLS asks for a curve's parameters to see whether it can offer the curve; without them it generates a key.
+            "AlgorithmParameters EC".takeIf { runCatching { AlgorithmParameters.getInstance("EC", provider) }.isFailure },
+            // The certificates the server sent, for the path to the CA; the platform's store would take its place.
+            "CertStore Collection".takeIf {
+                runCatching { CertStore.getInstance("Collection", CollectionCertStoreParameters(), provider) }.isFailure
+            },
+            // The trust manager and session the JSSE provider hands out know the endpoint only in these classes.
+            "X509ExtendedTrustManager".takeIf { trustManager !is X509ExtendedTrustManager },
+            "ExtendedSSLSession".takeIf { session !is ExtendedSSLSession },
+        )
+        return if (replaced.isEmpty()) "OK" else "FAILED replaced: $replaced"
+    }
+}

@@ -8,7 +8,9 @@ import mockwebserver3.RecordedRequest
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.Protocol
 import okio.Buffer
+import org.bouncycastle.jsse.BCSSLSocket
 import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
+import java.net.InetAddress
 import java.net.Socket
 import java.security.KeyStore
 import java.security.Principal
@@ -18,6 +20,8 @@ import java.security.cert.X509Certificate
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509ExtendedKeyManager
 
@@ -25,9 +29,17 @@ import javax.net.ssl.X509ExtendedKeyManager
  * A gRPC server over HTTP/2 and TLS with an Ed25519 key that requires a client certificate from the test CA, like
  * apid; the same approach as talos-kmp's own tests. Answers per full method name ("/machine.MachineService/Version").
  */
-internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
+internal class FakeApid(
+    pki: TestPki,
+    clientCa: TestPki = pki,
+    cipherSuites: List<String>? = null,
+    namedGroups: List<String>? = null,
+) : AutoCloseable {
     private val handlers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
     val requests = CopyOnWriteArrayList<RecordedRequest>()
+
+    /** The cipher suite of every request's connection, in the order of [requests]. */
+    val negotiatedCipherSuites: List<String> get() = requests.mapNotNull { it.handshake?.cipherSuite?.javaName }
     private val server = MockWebServer()
 
     init {
@@ -43,7 +55,8 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
         }
         val trustManagers = TrustManagerFactory.getInstance("PKIX", jsse).apply { init(trustStore) }.trustManagers
         val context = SSLContext.getInstance("TLSv1.3", jsse).apply { init(keyManagers, trustManagers, SecureRandom()) }
-        server.useHttps(context.socketFactory)
+        val restricted = cipherSuites != null || namedGroups != null
+        server.useHttps(if (restricted) Restricted(context.socketFactory, cipherSuites, namedGroups) else context.socketFactory)
         server.requireClientAuth()
         server.protocols = listOf(Protocol.HTTP_2, Protocol.HTTP_1_1)
         server.dispatcher = object : Dispatcher() {
@@ -65,6 +78,41 @@ internal class FakeApid(pki: TestPki, clientCa: TestPki = pki) : AutoCloseable {
     fun answer(method: String, vararg messages: Message<*, *>) = on(method) { ok(*messages) }
 
     override fun close() = server.close()
+
+    /**
+     * A server that accepts only these cipher suites or key exchange groups, as a node does whose hardware decides
+     * between AES and ChaCha20, or whose Go is older than the post-quantum key exchange.
+     */
+    private class Restricted(
+        private val delegate: SSLSocketFactory,
+        private val cipherSuites: List<String>?,
+        private val namedGroups: List<String>?,
+    ) : SSLSocketFactory() {
+        private fun Socket.restricted(): Socket = also { socket ->
+            if (cipherSuites != null) (socket as SSLSocket).enabledCipherSuites = cipherSuites.toTypedArray()
+            if (namedGroups != null) {
+                socket as BCSSLSocket
+                socket.parameters = socket.parameters.apply { namedGroups = this@Restricted.namedGroups.toTypedArray() }
+            }
+        }
+
+        override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+
+        override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
+
+        override fun createSocket(socket: Socket?, host: String?, port: Int, autoClose: Boolean): Socket =
+            delegate.createSocket(socket, host, port, autoClose).restricted()
+
+        override fun createSocket(host: String?, port: Int): Socket = delegate.createSocket(host, port).restricted()
+
+        override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
+            delegate.createSocket(host, port, localHost, localPort).restricted()
+
+        override fun createSocket(host: InetAddress?, port: Int): Socket = delegate.createSocket(host, port).restricted()
+
+        override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
+            delegate.createSocket(address, port, localAddress, localPort).restricted()
+    }
 
     private class ServerKeyManager(
         private val key: PrivateKey,

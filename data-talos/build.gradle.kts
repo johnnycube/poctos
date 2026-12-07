@@ -1,3 +1,4 @@
+import java.io.ByteArrayOutputStream
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // The Talos gateway: the only module that knows talos-kmp. It reads talosconfigs for the import review and builds the
@@ -37,7 +38,67 @@ kotlin {
     }
 }
 
+// MinifiedGatewayTest: the gateway and everything it runs on, shrunk by R8 with the rules of the release build and run on
+// the JVM. R8 is the one the Android Gradle plugin runs for the app: it ships inside the plugin's builder artifact, so
+// this needs no dependency the build does not already verify.
+val r8 = configurations.create("r8") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+dependencies {
+    r8("com.android.tools.build:builder:${libs.versions.agp.get()}")
+}
+
+val jvmCompilations = kotlin.jvm().compilations
+val minifiedProbeJar = tasks.register<Jar>("minifiedProbeJar") {
+    description = "The entry point of MinifiedGatewayTest, alone: the rest of the test classes must not reach R8."
+    archiveClassifier = "minified-probe"
+    from(jvmCompilations["test"].output.classesDirs) { include("**/MinifiedProbe*.class") }
+}
+val minifyGateway = tasks.register<JavaExec>("minifyGateway") {
+    group = "verification"
+    description = "Shrinks the gateway's runtime classpath with R8 and the release build's rules, for MinifiedGatewayTest."
+    val program = files(tasks.named("jvmJar"), jvmCompilations["main"].runtimeDependencyFiles, minifiedProbeJar)
+    val rules = files(rootProject.file("app-android/proguard-rules.pro"), "src/jvmTest/r8/probe.pro")
+    val jar = layout.buildDirectory.file("minified-gateway/r8.jar")
+    inputs.files(program).withPropertyName("program").withNormalizer(ClasspathNormalizer::class)
+    inputs.files(rules).withPropertyName("rules").withPathSensitivity(PathSensitivity.NONE)
+    outputs.file(jar).withPropertyName("jar")
+    classpath = r8
+    mainClass = "com.android.tools.r8.R8"
+    // R8 notes every rule that matches nothing here (android.util.Log) and every resource two jars share: its output is
+    // shown only when it fails.
+    val output = ByteArrayOutputStream()
+    standardOutput = output
+    errorOutput = output
+    isIgnoreExitValue = true
+    doLast {
+        if (executionResult.get().exitValue != 0) throw GradleException("R8 failed:\n$output")
+    }
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            // Class files out, not dex; the JDK that runs R8 is the library the classes are shrunk against.
+            listOf("--classfile", "--release", "--output", jar.get().asFile.path, "--lib", System.getProperty("java.home")) +
+                rules.files.flatMap { listOf("--pg-conf", it.path) } +
+                program.files.map { it.path }
+        },
+    )
+}
+val minifiedGatewayJar = tasks.register<Jar>("minifiedGatewayJar") {
+    description = "R8's output as the JVM can run it and as Android would see it."
+    destinationDirectory = layout.buildDirectory.dir("minified-gateway")
+    archiveFileName = "gateway.jar"
+    from(zipTree(minifyGateway.map { it.outputs.files.singleFile })) {
+        // R8 copies what is not a class. Bouncy Castle's jar signatures no longer match, and an APK has neither them nor
+        // the classes for newer JDKs, which would replace the shrunk ones on this JVM.
+        exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/MANIFEST.MF", "META-INF/versions/**")
+    }
+}
+
 tasks.withType<Test>().configureEach {
+    val jar = minifiedGatewayJar.flatMap { it.archiveFile }
+    inputs.files(jar).withPropertyName("minifiedGateway").withNormalizer(ClasspathNormalizer::class)
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dpoctos.minifiedGateway=${jar.get().asFile.path}") })
     // Live tests against a throwaway Talos cluster run only when this names its talosconfig (see LiveTalosTest).
     environment("POCTOS_IT_TALOSCONFIG", System.getenv("POCTOS_IT_TALOSCONFIG") ?: "")
 }
