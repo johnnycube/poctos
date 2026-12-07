@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,8 +51,10 @@ import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.layout.ActionBesideOrBelow
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
+import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.text.UntrustedText
@@ -90,22 +91,25 @@ fun HomeScreen(
     val wide = LocalLayoutClass.current != LayoutClass.COMPACT
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "title") {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(Res.string.home_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                TextAction(
-                    stringResource(Res.string.home_add_cluster),
-                    onClick = { onIntent(ShellIntent.AddCluster) },
-                    modifier = Modifier.testTag(HomeTags.ADD),
-                    leading = { Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp)) },
-                )
-            }
+            TitleWithActions(
+                title = {
+                    Text(
+                        stringResource(Res.string.home_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                },
+                actions = {
+                    TextAction(
+                        stringResource(Res.string.home_add_cluster),
+                        onClick = { onIntent(ShellIntent.AddCluster) },
+                        modifier = Modifier.testTag(HomeTags.ADD),
+                        leading = { Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp)) },
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+                actionsEndInset = 12.dp,
+            )
         }
         items(clusters, key = { it.badge.id.value }) { row ->
             ClusterLine(row, wide, onIntent)
@@ -130,33 +134,46 @@ private fun ClusterLine(row: ClusterRow, wide: Boolean, onIntent: (ShellIntent) 
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(PoctosIcons.Cluster, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(20.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            UntrustedText(badge.name, style = MaterialTheme.typography.titleMedium)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RoleMarker(badge.advice)
-                Text(
-                    roleAdviceText(badge.advice),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (badge.advice == RoleAdvice.READ_ONLY) colors.textMuted else colors.text,
-                )
-            }
-            if (!wide) UntrustedText(row.endpoints.joinToString(", "), style = PoctosTheme.type.monoSmall, color = colors.textMuted)
-            CertificateLine(row)
+        val remove = @Composable {
+            // An action inside a row: an outlined slab, never an underline, so it is told from the row by its form.
+            RowAction(
+                onClick = { onIntent(ShellIntent.RequestRemoval(badge.id)) },
+                label = colors.textMuted,
+                modifier = Modifier.testTag(HomeTags.remove(badge.name)),
+            ) { Text(stringResource(Res.string.home_remove)) }
         }
         if (wide) {
+            ClusterText(row, wide = true, Modifier.weight(1f))
             UntrustedText(
                 row.endpoints.joinToString(", "),
                 style = PoctosTheme.type.monoSmall,
                 color = colors.textMuted,
                 modifier = Modifier.weight(0.8f),
             )
+            remove()
+        } else {
+            // At a large font size on a phone, Remove moves below the text instead of squeezing it to a few letters.
+            ActionBesideOrBelow(action = remove, modifier = Modifier.weight(1f)) { ClusterText(row, wide = false) }
         }
-        // An action inside a row: an outlined slab, never an underline, so it is told from the row by its form.
-        RowAction(
-            onClick = { onIntent(ShellIntent.RequestRemoval(badge.id)) },
-            label = colors.textMuted,
-            modifier = Modifier.testTag(HomeTags.remove(badge.name)),
-        ) { Text(stringResource(Res.string.home_remove)) }
+    }
+}
+
+@Composable
+private fun ClusterText(row: ClusterRow, wide: Boolean, modifier: Modifier = Modifier) {
+    val colors = PoctosTheme.colors
+    val badge = row.badge
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        UntrustedText(badge.name, style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RoleMarker(badge.advice)
+            Text(
+                roleAdviceText(badge.advice),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (badge.advice == RoleAdvice.READ_ONLY) colors.textMuted else colors.text,
+            )
+        }
+        if (!wide) UntrustedText(row.endpoints.joinToString(", "), style = PoctosTheme.type.monoSmall, color = colors.textMuted)
+        CertificateLine(row)
     }
 }
 

@@ -57,6 +57,12 @@ class MachinesScreenshotTest {
                 MachineScreen(MachineSamples.longHostname, {})
             }
         }
+        ScreenshotMatrix.capture("members-large-font", phone, height = 1100, width = 320) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
+                MembersScreen(MachineSamples.membersFailed, {})
+            }
+        }
         ScreenshotMatrix.capture("machine-endless-hostname", phone, height = 640) { MachineScreen(MachineSamples.endlessHostname, {}) }
     }
 

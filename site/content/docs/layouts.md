@@ -30,6 +30,12 @@ windows.
 
 {{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout: a rail with Home, the clusters basement, edge-admin and homelab, and a plus button; the cluster list with role advice, certificate expiry and endpoints" caption="The rail on a tablet" >}}
 
+## Large text
+
+poctos follows the system's font size. When a title no longer fits beside its buttons, it moves below them; when a
+row's text would get too narrow beside **Remove**, the button moves below the text. Names and sentences stay whole
+instead of breaking after a few letters.
+
 ## Light and dark
 
 poctos follows the system's light or dark setting.

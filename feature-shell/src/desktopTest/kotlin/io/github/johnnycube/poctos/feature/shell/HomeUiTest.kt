@@ -1,8 +1,11 @@
 package io.github.johnnycube.poctos.feature.shell
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.ui.context.ContextTags
@@ -52,6 +55,29 @@ class HomeUiTest {
             listOf(HomeTags.ADD, HomeTags.remove("edge-admin"), HomeTags.remove("homelab"), HomeTags.CONFIRM_REMOVAL).forEach { tag ->
                 val target = onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
                 assertTrue(target.width >= minimum && target.height >= minimum, "$tag has a target of ${target.size}")
+            }
+        }
+    }
+
+    /**
+     * At twice the font size on a 320 dp phone, Remove goes below the cluster's text instead of squeezing it, and the
+     * title goes below Add cluster instead of breaking inside the word. At the normal size both stay beside.
+     */
+    @Test
+    fun aLargeFontMovesActionsBelowInsteadOfSqueezingTheText() {
+        listOf(1f to false, 2f to true).forEach { (fontScale, below) ->
+            ScreenshotMatrix.render(compact, width = 320, content = {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                    ShellScreen(ShellSamples.home, {})
+                }
+            }) {
+                val name = onNodeWithText("basement", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val remove = onNodeWithTag(HomeTags.remove("basement")).fetchSemanticsNode().boundsInRoot
+                val title = onNodeWithText("Clusters").fetchSemanticsNode().boundsInRoot
+                val add = onNodeWithTag(HomeTags.ADD).fetchSemanticsNode().boundsInRoot
+                assertEquals(below, remove.top >= name.bottom, "Remove below the name at font scale $fontScale")
+                assertEquals(below, title.top >= add.bottom, "Title below Add cluster at font scale $fontScale")
             }
         }
     }

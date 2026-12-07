@@ -78,8 +78,8 @@ object ScreenshotMatrix {
     /**
      * Captures [content] in every cell of [sizes] by [themes]. [height] overrides the window height for components that
      * do not need a whole screen; [width] overrides the size's width, for a phone narrower than the matrix's compact
-     * one, keeping the size's layout class. [interact] runs after the first composition, for states reached by input such as an
-     * open picker; it receives the cell so it can find size-specific nodes.
+     * one, keeping the size's layout class. [interact] runs after the first composition, for states reached by input
+     * such as an open picker; it receives the cell so it can find size-specific nodes.
      */
     fun capture(
         name: String,

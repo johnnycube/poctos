@@ -60,6 +60,7 @@ import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -83,24 +84,25 @@ fun MembersScreen(state: MembersState, onIntent: (MembersIntent) -> Unit, modifi
     var autoRefresh by rememberSaveable { mutableStateOf(false) }
     AutoRefresh(autoRefresh && state.failure == null) { onIntent(MembersIntent.Refresh) }
     Column(modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                stringResource(Res.string.members_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            AutoRefreshToggle(autoRefresh, { autoRefresh = it })
-            IconAction(
-                PoctosIcons.Refresh,
-                stringResource(Res.string.refresh),
-                { onIntent(MembersIntent.Refresh) },
-                Modifier.testTag(MembersTags.REFRESH),
-            )
-        }
+        TitleWithActions(
+            title = {
+                Text(
+                    stringResource(Res.string.members_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+            },
+            actions = {
+                AutoRefreshToggle(autoRefresh, { autoRefresh = it })
+                IconAction(
+                    PoctosIcons.Refresh,
+                    stringResource(Res.string.refresh),
+                    { onIntent(MembersIntent.Refresh) },
+                    Modifier.testTag(MembersTags.REFRESH),
+                )
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
         ActivityBar(
             active = state.loading || state.refreshing,
             description = stringResource(if (state.loading) Res.string.members_loading else Res.string.members_refreshing),
