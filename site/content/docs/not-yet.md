@@ -20,6 +20,6 @@ These are not in it:
 - **Android only.** There is no iOS, desktop or web app. The shared code is multiplatform, but the connection to the
   Talos API runs on the JVM for now.
 - **No store listing.** The APK is attached to each [GitHub Release](https://github.com/johnnycube/poctos/releases);
-  [Obtainium](../install/#obtainium) can follow them. F-Droid and Google Play are planned for 1.0.
+  [Obtainium](../install/#obtainium) can follow them. F-Droid is planned for 1.0; Google Play is not part of 1.0.
 
 What comes in which version, and what is not planned, is on the [Roadmap](../roadmap/) page.

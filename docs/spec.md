@@ -212,9 +212,11 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
 - **After 1.0 or never:** reset of a machine, and if it ever comes only with the typed hostname and a second
   confirmation; applying or patching a machine config; bootstrap; etcd operations (snapshot, defragmentation,
   removing a member); a Keystore-held Ed25519 key (P2-6, decision 0001); iOS and desktop apps (P2-12).
-- **Distribution:** GitHub Releases with Obtainium today, F-Droid and Google Play with 1.0. Google Play gets its own
-  signing key; the release key is never handed to Google, so an install from Play and one from GitHub or F-Droid
-  cannot update each other.
+- **Distribution:** GitHub Releases with Obtainium and F-Droid are the first-class channels, F-Droid with 1.0
+  through reproducible builds, and both carry the owner's signature. Google Play is not part of 1.0. It can follow
+  later with its own signing key and the same package name; the release key is never handed to Google, so there
+  are no updates across Play and the other channels.
+- **The repositories become public with 0.2.0,** poctos together with talos-kmp, after a history audit.
 
 ## Open questions
 

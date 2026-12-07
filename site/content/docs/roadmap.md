@@ -11,12 +11,12 @@ planned. The versions are an order, not dates, and nothing on this page is in th
 
 | Version | What it adds |
 | --- | --- |
-| 0.2 | **Proven on a phone.** A smaller download, full machine names on phones, Obtainium support, and the release build confirmed on real phones |
+| 0.2 | **Proven on a phone.** A smaller download, full machine names on phones, Obtainium confirmed, and the release build confirmed on real phones |
 | 0.3 | **Logs.** Logs and dmesg of a machine and of a service: follow, pause and filter |
 | 0.4 | **More to read.** Disks, network links, addresses and mounts as `talosctl get` shows them. Cluster health. Warnings when a certificate is about to expire and when machines run different versions |
 | 0.5 | **Bridges.** Open the same cluster in [pock8s](https://pock8s.johanneskueber.com). Import a talosconfig from a QR code. Omni and proxy endpoints: imported, or refused with a reason |
 | 0.6 | **Writes behind a window.** Reboot, shutdown and upgrade of a machine, and nothing else. Only inside a time-limited write window that you open with your fingerprint or device credential, and only with a certificate whose Talos role allows that call (`os:operator` or `os:admin`). With an `os:reader` certificate poctos stays a read-only browser |
-| 1.0 | **Release.** A full accessibility and tablet pass, a performance budget, a reproducible build, F-Droid and Google Play, and a guide that covers every feature |
+| 1.0 | **Release.** A full accessibility and tablet pass, a performance budget, a reproducible build, F-Droid, and a guide that covers every feature |
 
 1.0 is released only after independent security, usability and architecture reviews.
 
@@ -33,21 +33,23 @@ These come after 1.0 or never:
 - **A client key held by the Android Keystore.** Today the key is sealed in the vault; see
   [Lock and vault](../app-lock/).
 - **iOS and desktop apps.**
+- **Google Play.** See "Where to get it".
 
 ## Where to get it
 
 Today each release is one signed APK on GitHub Releases, which [Obtainium](../install/#obtainium) can follow.
-F-Droid and Google Play are planned for 1.0.
+F-Droid is planned for 1.0. Both carry the same signature, the project's own.
 
-The Google Play version will be signed with a different key than the one on GitHub Releases and F-Droid: the
+Google Play is not part of 1.0; it can follow later. A Google Play version would be signed with a different key: the
 project's release key is not handed to Google. Android does not let an app signed with one key update an app signed
-with another, so an install from Play and an install from GitHub cannot update each other. Moving from one to the
-other means uninstalling poctos, which deletes its vault and your clusters; you then import your talosconfigs again.
-An export and import for this is on the list, but not yet planned for a version.
+with another, so an install from Play and an install from GitHub or F-Droid could not update each other. Moving from
+one to the other would mean uninstalling poctos, which deletes its vault and your clusters; you would then import
+your talosconfigs again. An export and import is on the list, but not yet planned for a version.
 
 The plan in full is the repository's
 [roadmap](https://github.com/johnnycube/poctos/blob/main/docs/ROADMAP.md).
 
 {{< callout type="info" >}}
-While the repositories are private, the links to GitHub on this page need a GitHub account that can read them.
+While the repositories are private, the links to GitHub on this page need a GitHub account that can read them. They
+become public with 0.2.0.
 {{< /callout >}}

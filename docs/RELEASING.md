@@ -4,9 +4,10 @@ A release is a signed `v<version>` tag in this repository. Pushing it starts `.g
 tests, builds, signs and verifies the APK and publishes it as a GitHub Release. Obtainium can follow those releases.
 Nothing is published to a store.
 
-F-Droid and Google Play are planned for 1.0 (`docs/ROADMAP.md`, "Distribution and signing"). The release key below
-signs the GitHub and F-Droid builds only. Google Play gets its own key, Play App Signing with a key that Google
-generates plus a separate upload key; the release key is never uploaded to Google.
+F-Droid is planned for 1.0 and carries the same signature as the GitHub releases, through reproducible builds
+(`docs/ROADMAP.md`, "Distribution and signing"). Google Play is not part of 1.0. If it follows later, it gets its own
+key, Play App Signing with a key that Google generates plus a separate upload key; the release key below is never
+uploaded to Google.
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
 (for 0.1.0: `v0.1.1`), never against a branch.

@@ -17,14 +17,20 @@ version. `docs/RELEASING.md` has the steps for the tag and the release.
 | 0.4 | More to read | P3-1 to P3-6 | Disks, network links, addresses and mounts as `talosctl get` shows them. Cluster health. Warnings for certificates that expire and for version skew | talos-kmp: resource get and list |
 | 0.5 | Bridges | P2-8, P2-4, P2-11 | Open the same cluster in pock8s. QR import of a talosconfig. Omni and proxy endpoints: imported, or refused with a reason | |
 | 0.6 | Writes behind a window | P2-3 | Reboot, shutdown and upgrade of a machine, and nothing else. Only inside a time-limited write window that a fresh authentication opens. Only with a certificate whose Talos role allows that call | Its own spec section. talos-kmp: the write calls reboot, shutdown and upgrade |
-| 1.0 | Release | P9-1 to P9-4 | The accessibility, large font and tablet pass. The performance budget. The reproducible build, the F-Droid metadata and the Play listing. The complete guide | talos-kmp 1.0. The gate below |
+| 1.0 | Release | P9-1 to P9-4, P9-3 without its Play listing | The accessibility, large font and tablet pass. The performance budget. The reproducible build and the F-Droid metadata. The complete guide | talos-kmp 1.0 (proposed). The gate below |
 
 Which Talos versions the app can talk to follows the library: see `../talos-kmp/docs/COMPATIBILITY.md`.
 
 Not placed in a version yet:
 
 - P2-9, the vault device test that fails on the emulator's software KeyMint.
-- P2-13, encrypted export and import of the clusters. See "Distribution and signing" for why it matters.
+- P2-13, encrypted export and import of the clusters.
+
+### 0.2
+
+Decided by the owner on 7 December 2026: the repositories become public with 0.2.0, poctos together with talos-kmp,
+after a history audit. The notes "while the repository is private" on the website stay until then and go with
+0.2.0.
 
 ### Writes
 
@@ -58,19 +64,25 @@ Decided by the owner. None of these is part of 1.0, and some may never come:
 | etcd operations: snapshot, defragmentation, removing a member | |
 | P2-6, Keystore-held Ed25519 keys | Waits for talos-kmp, where the signing comes after the library's 1.0, and for minSdk 33 (`docs/decisions/0001-talos-client-key-storage.md`) |
 | P2-12, iOS and desktop apps | |
+| P9-3, its Play listing only | Google Play. Not part of 1.0 by the owner's decision of 7 December 2026; it can follow later, see "Distribution and signing" |
 
 ## Distribution and signing
 
+Decided by the owner on 7 December 2026.
+
 | Channel | When | Signed with |
 | --- | --- | --- |
-| GitHub Releases, followed by Obtainium | Today; Obtainium is tried in 0.2 (P2-10) | poctos's release key (`docs/RELEASING.md`). It is not pock8s's key |
-| F-Droid | With 1.0 (P9-3) | The same release key. The build is reproducible, so F-Droid can build the app from source and ship the APK that carries the project's signature |
-| Google Play | With 1.0 (P9-3) | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
+| GitHub Releases, followed by Obtainium | Today; Obtainium is tried in 0.2 (P2-10) | The owner's release key for poctos (`docs/RELEASING.md`). It is not pock8s's key |
+| F-Droid | With 1.0 (P9-3) | The same release key. The build is reproducible, so F-Droid can build the app from source and ship the APK that carries the owner's signature |
+| Google Play | Not part of 1.0. It can follow later | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
 
-Decided by the owner: Google Play gets its own signing key. The release key is never handed to Google. The upload
-key is used for uploads to Play and for nothing else.
+GitHub Releases with Obtainium and F-Droid are the first-class channels. Both carry the owner's signature.
 
-What follows from two certificates:
+Google Play is not part of 1.0. If it follows, it gets its own signing key; the release key is never handed to
+Google, and the upload key is used for uploads to Play and for nothing else. The package name is the same as on the
+other channels, without a suffix. So there are no updates across Play and the other channels.
+
+What follows once there is a Play listing:
 
 - An install from Play and an install from GitHub, Obtainium or F-Droid cannot update each other. Android refuses an
   update that is signed with another certificate.
@@ -81,10 +93,15 @@ What follows from two certificates:
   lists every certificate: the release certificate and the Play app signing certificate. The upload key's
   certificate does not belong there; no installed app carries it.
 - `SECURITY.md` and the Security and install pages of the website say today that every release is signed with the
-  same key. With the Play listing they name both certificates and which channel uses which, and so does
+  same key. With a Play listing they name both certificates and which channel uses which, and so does
   `docs/RELEASING.md`.
 - Play takes an app bundle, and Google builds and signs the APKs from it. The check of P9-3, two independent builds
   giving identical APKs, is about the APK on GitHub and F-Droid.
+
+Android developer verification: the owner registers both package names, pock8s's and poctos's, before 1 March 2027.
+
+Imprint: one imprint page on johanneskueber.com serves the websites of pock8s and poctos. It does not exist yet. The
+footer keeps its placeholder, and the link changes when the page is live.
 
 ## The gate for 1.0
 
