@@ -1,6 +1,9 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
+import io.github.johnnycube.poctos.buildlogic.ApkLicences
+import io.github.johnnycube.poctos.buildlogic.LicenceAssets
 import io.github.johnnycube.poctos.buildlogic.ReleaseSigning
+import io.github.johnnycube.poctos.buildlogic.VerifyApkLicences
 import io.github.johnnycube.poctos.buildlogic.VerifyReleaseManifest
 import io.github.johnnycube.poctos.buildlogic.VerifySameCode
 import java.security.MessageDigest
@@ -135,6 +138,25 @@ androidComponents {
         check(!minified.isDebuggable && minified.isMinifyEnabled && minified.isShrinkResources) {
             "The minified build type must be built like release: R8 leaves its optimizations out of a debuggable build type."
         }
+    }
+
+    // The licence texts of the fonts and their glyph sets travel in every APK (P2-19): ui-kit/licenses, unchanged, as the
+    // assets under licenses/, where an in-app screen will show them (Q49). The repository keeps the one source.
+    val licenceSource = rootProject.layout.projectDirectory.dir(ApkLicences.SOURCE)
+    onVariants { variant ->
+        val copy = tasks.register<LicenceAssets>("${variant.name}LicenceAssets") { licences.set(licenceSource) }
+        variant.sources.assets?.addGeneratedSourceDirectory(copy, LicenceAssets::outputDir)
+    }
+    // The release APK is checked for them in `check`, so `./gradlew build` fails when a text is missing or changed.
+    onVariants(selector().withBuildType("release")) { variant ->
+        val verify = tasks.register<VerifyApkLicences>("verifyReleaseLicences") {
+            group = "verification"
+            description = "Fails unless the release APK holds every text of ui-kit/licenses, unchanged, under assets/licenses/."
+            apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
+            licences.set(licenceSource)
+            report.set(layout.buildDirectory.file("reports/release-licences.txt"))
+        }
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(verify) }
     }
 
     // The tests of src/test already run against debug and release; the minified build is the release code.

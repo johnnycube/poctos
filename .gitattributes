@@ -1,0 +1,2 @@
+# Licence texts are kept byte for byte, line ends included; FontLicencesTest checks their SHA-256.
+ui-kit/licenses/** -text

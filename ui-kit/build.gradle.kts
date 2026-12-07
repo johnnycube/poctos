@@ -64,10 +64,10 @@ class RootDirArgument(@get:Internal val rootDir: File) : CommandLineArgumentProv
 }
 
 // BundledGlyphsTest checks every character of ui-kit and the feature modules against the bundled fonts, and every UI
-// source set, tests included, for generic font families. Those sources are inputs, so a change in any of them reruns
-// the test instead of reusing a cached pass.
+// source set, tests included, for generic font families; FontLicencesTest checks the licence texts against the NOTICE.
+// Those sources and texts are inputs, so a change in any of them reruns the tests instead of reusing a cached pass.
 tasks.withType<Test>().matching { it.name == "desktopTest" }.configureEach {
-    inputs.files(fileTree(rootDir) { include("ui-kit/src/**", "ui-testing/src/**", "feature-*/src/**") })
+    inputs.files(fileTree(rootDir) { include("ui-kit/src/**", "ui-kit/licenses/**", "ui-testing/src/**", "feature-*/src/**") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("uiSources")
     jvmArgumentProviders += RootDirArgument(rootDir)

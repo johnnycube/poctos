@@ -25,32 +25,79 @@ JetBrains Mono
   The patched fonts keep this licence; their name table (IDs 0, 13 and 14) says so too, and the tool keeps it.
 
 Nerd Fonts (https://github.com/ryanoasis/nerd-fonts)
-  The font patcher and the project's own glyphs are under the MIT License. Its LICENSE file is not in the release
-  archive and was not available where this file was written: https://github.com/ryanoasis/nerd-fonts/blob/v3.4.0/LICENSE
+  Copyright (c) 2014 Ryan L McIntyre. The font patcher and the project's own glyphs are under the MIT License; full
+  text in NerdFonts-LICENSE.txt, the project's LICENSE at tag v3.4.0.
 
-The glyph sets that Nerd Fonts adds, each under its own licence, as the Nerd Fonts project lists them. "Text here"
-names the full licence text in this folder; "not here" means only the attribution and the licence's name and address
-are given, because the project's own licence file was not available.
+The glyph sets that Nerd Fonts adds, each under its own licence, as the Nerd Fonts project lists them
+(license-audit.md at tag v3.4.0). "Text" names the licence file in this folder.
 
   Set                                 Source                                            Licence          Text
-  Powerline Symbols                   https://github.com/powerline/powerline            MIT              not here
-  Powerline Extra Symbols             https://github.com/ryanoasis/powerline-extra-symbols  MIT          not here
-  IEC Power Symbols                   https://unicodepowersymbol.com/                   MIT              not here
-  Seti-UI and Custom                  https://github.com/jesseweed/seti-ui              MIT              not here
-  Devicons                            https://github.com/vorillaz/devicons              MIT              not here
-  Octicons, by GitHub                 https://github.com/primer/octicons                MIT              not here
-  Font Awesome Extension              https://github.com/AndreLZGava/font-awesome-extension  MIT         not here
+  Powerline Symbols                   https://github.com/powerline/powerline            MIT              PowerlineSymbols-MIT.txt
+  Powerline Extra Symbols             https://github.com/ryanoasis/powerline-extra-symbols  MIT          PowerlineExtraSymbols-MIT.txt
+  IEC Power Symbols                   https://unicodepowersymbol.com/                   MIT              IECPowerSymbols-MIT.txt
+  Seti-UI and Custom                  https://github.com/jesseweed/seti-ui              MIT              SetiUI-MIT.txt
+  Devicons                            https://github.com/devicons/devicon               MIT              Devicons-MIT.txt
+  Octicons, by GitHub                 https://github.com/primer/octicons                MIT              Octicons-MIT.txt
+  Font Awesome Extension              https://github.com/AndreLZGava/font-awesome-extension  MIT         FontAwesomeExtension-MIT.txt
   Font Awesome, by Fonticons, Inc.    https://github.com/FortAwesome/Font-Awesome       icons CC BY 4.0  CC-BY-4.0.txt
                                                                                         font OFL 1.1     JetBrainsMono-OFL.txt (same licence)
   Material Design Icons               https://github.com/Templarian/MaterialDesign      Apache 2.0       Apache-2.0.txt
+                                                                                                         MaterialDesignIcons-LICENSE.txt
   Weather Icons                       https://github.com/erikflowers/weather-icons      OFL 1.1          JetBrainsMono-OFL.txt (same licence)
   Pomicons                            https://github.com/gabrielelana/pomicons          OFL 1.1          JetBrainsMono-OFL.txt (same licence)
   Font Logos                          https://github.com/Lukas-W/font-logos             The Unlicense    Unlicense.txt
   Codicons, by Microsoft              https://github.com/microsoft/vscode-codicons      CC BY 4.0        CC-BY-4.0.txt
 
-The missing texts are a release gate (the maintainer's task list, P2-19): the Nerd Fonts LICENSE and the licence file of each
-MIT set above, taken from the nerd-fonts repository at tag v3.4.0, go into this folder with their SHA-256 here before
-the next poctos tag or the move to public, whichever comes first.
+The licence files of Nerd Fonts and of the MIT sets, unchanged, with the address each was taken from and its SHA-256
+(checked by FontLicencesTest). Where the nerd-fonts repository keeps a set's licence file (src/glyphs/<set>/), the file
+is taken from there at tag v3.4.0. For IEC Power Symbols, Seti-UI, Devicons and Font Awesome Extension the repository
+has none, so the file is the upstream project's: for Devicons at tag v2.16.0, the version that
+src/glyphs/devicons/README.md names; for the others at the commit that was the default branch's head on 2026-12-07.
+
+  NerdFonts-LICENSE.txt               SHA-256 1f6ad4edae6479aaace3112ede5279a23284ae54b2a34db66357aef5f64df160
+    https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.4.0/LICENSE
+  PowerlineSymbols-MIT.txt            SHA-256 46d5355e4734468135d8e4a30d0916292cc4df2b3ec30aa68c866f82497933be
+    https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.4.0/src/glyphs/powerline-symbols/LICENSE.txt
+  PowerlineExtraSymbols-MIT.txt       SHA-256 544307a58e6826c24145b2af1c3578b53e2e21ae0e6c67ab4c6abd544304d26a
+    https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.4.0/src/glyphs/powerline-extra/LICENSE
+  IECPowerSymbols-MIT.txt             SHA-256 11aef1cdf2d58d822e6857e2574870ccc59d4900052bf5c098e319d750e7ac3d
+    https://raw.githubusercontent.com/jloughry/Unicode/805536fb6f93604da985d80e0c6b099f98f8b4d9/LICENSE.txt
+    (jloughry/Unicode is the repository of unicodepowersymbol.com)
+  SetiUI-MIT.txt                      SHA-256 d4d2d888c6a0a220a7b0e2d6013cf37539b0e05ef937002b3b33bdb364575b88
+    https://raw.githubusercontent.com/jesseweed/seti-ui/2d6c5e68b4ded73c92dac291845ee44e1182d511/LICENSE.md
+  Devicons-MIT.txt                    SHA-256 121194741d4a915b9f5890fdd6dd95121f9b1f816517c792358d72d7c838d664
+    https://raw.githubusercontent.com/devicons/devicon/v2.16.0/LICENSE
+  Octicons-MIT.txt                    SHA-256 4f886642f9e8d99eeadd484acdac011c3fde8a338faf52f5ca1408c13b9a9b63
+    https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.4.0/src/glyphs/octicons/LICENSE
+  FontAwesomeExtension-MIT.txt        SHA-256 b47b15d771c4507a75ff65beca3a78168d6af4cca9b45177a1aa817139c64ba5
+    https://raw.githubusercontent.com/AndreLZGava/font-awesome-extension/09d80249058ee8018a45da30add4339289dbb466/LICENCE
+
+The licence file of Material Design Icons, unchanged, from the nerd-fonts repository at tag v3.4.0: the Pictogrammers
+Free License. It distributes the fonts under the Apache License 2.0 (full text in Apache-2.0.txt), and the icons under
+the Apache License 2.0 or the licence of the icon where it has its own.
+
+  MaterialDesignIcons-LICENSE.txt     SHA-256 3bae6305bcaa6d10219b999f65c342034c2d40b1c0e8567fa08605e73ccba829
+    https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.4.0/src/glyphs/materialdesign/LICENSE
+
+The standard texts in this folder, unchanged (where they come from is said at the end), and the licence of the app's
+other typeface, Atkinson Hyperlegible Next. Their sums are checked too.
+
+  JetBrainsMono-OFL.txt               SHA-256 30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad
+  CC-BY-4.0.txt                       SHA-256 cce5d01fa4a83b794271bd2c28cffdf99afd43c803e6ddefddae39b591ea7448
+  Apache-2.0.txt                      SHA-256 1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6
+    (CRLF line ends, as FlexSearch ships it)
+  Unlicense.txt                       SHA-256 2319c6e708bc2bf38a512b747582ee22822a85cfac9c1c9eb49635d5d3e4de9d
+  AtkinsonHyperlegibleNext-OFL.txt    SHA-256 aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030
+
+The copyright lines of the OFL sets, from their licence files in the nerd-fonts repository at tag v3.4.0: Font Awesome,
+"Copyright (c) 2022 Fonticons, Inc. (https://fontawesome.com) with Reserved Font Name: "Font Awesome"."
+(src/glyphs/font-awesome/LICENSE.txt, for the font files; the icons are under CC BY 4.0); Pomicons,
+"Copyright (c) 2021, Gabriele Lana gabriele.lana@gmail.com with Reserved Font Name Pomicons"
+(src/glyphs/pomicons/LICENSE); Weather Icons, Erik Flowers, whose file src/glyphs/weather-icons/OFL.txt keeps the
+template's placeholders for the dates and the address.
+
+Attribution for Material Design Icons: icons by Pictogrammers (https://pictogrammers.com), under the Apache License
+2.0, changed only in size and position by the Nerd Fonts patcher.
 
 Attribution for the CC BY 4.0 sets: icons from Font Awesome Free by Fonticons, Inc. (https://fontawesome.com) and
 from Codicons by Microsoft Corporation (https://github.com/microsoft/vscode-codicons), both under the Creative Commons
