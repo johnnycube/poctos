@@ -111,9 +111,12 @@ private repositories need a paid GitHub plan).
    build against it: `git -C ../talos-kmp tag -v v0.1.1` and a local `./gradlew build` with `../talos-kmp` checked
    out at the tag. A manual CI run can build against it too: `gh workflow run ci.yml -f talos-kmp-ref=v0.1.1`.
 
-3. **Push `main`** and wait until CI is green on the release commit (`gh run watch`).
+3. **Run the minified check** on an emulator if the release changes a dependency, the Kotlin or Android Gradle
+   plugin version, talos-kmp or `app-android/proguard-rules.pro` (see "The minified check").
 
-4. **Tag the app,** signed, at that commit, and push the tag:
+4. **Push `main`** and wait until CI is green on the release commit (`gh run watch`).
+
+5. **Tag the app,** signed, at that commit, and push the tag:
 
    ```
    git tag -s v0.1.0 -m "poctos 0.1.0"
@@ -121,7 +124,7 @@ private repositories need a paid GitHub plan).
    git push origin v0.1.0
    ```
 
-5. **CI does the rest** (`gh run watch`). The build job checks that the secrets exist and that the tag looks like
+6. **CI does the rest** (`gh run watch`). The build job checks that the secrets exist and that the tag looks like
    `v1.2.3`, checks out the app at the tag, reads `.github/talos-kmp-ref` (one line, a tag like `v1.2.3`, anything
    else fails the run), checks out talos-kmp at `refs/tags/<that tag>` and checks that its `build.gradle.kts` has the
    same version. Then it checks the release notes and `versionName`, and runs `./gradlew build` without the key, so
@@ -135,7 +138,7 @@ private repositories need a paid GitHub plan).
    a draft and not a prerelease, because Obtainium skips prereleases by default, and with the APK as the only `.apk`
    asset.
 
-6. **Check the published release:** download the APK and run the commands of "Verify" below.
+7. **Check the published release:** download the APK and run the commands of "Verify" below.
 
 A run that failed for a reason outside the code (a missing secret, a network error) can be repeated with
 `gh workflow run release.yml -f tag=v0.1.0`, as long as no release exists for the tag. A fix in the code needs a new
@@ -158,9 +161,50 @@ aapt2 dump badging poctos-0.1.0.apk | head -1
   it only checks what Android 11 and newer read, and they read v3; the second one, for older platforms, shows that
   the v2 signature is there and valid.
 - `aapt2`: `package: name='io.github.johnnycube.poctos' versionCode='1' versionName='0.1.0'`.
-- Install it on a real device, unlock, import a talosconfig and open a machine. The emulator is not enough: release
-  builds refuse its software-only Keystore, so the app stops at the lock screen there. That still shows that the
-  minified app starts; `adb logcat` must show no crash.
+- The emulator is not enough for the release APK: release builds refuse its software-only Keystore, so the app stops
+  at the lock screen there. "The minified check" runs the same code on an emulator; the signed APK with a hardware
+  Keystore still needs a real device.
+
+### The minified check
+
+R8 removes what the code does not call, and Bouncy Castle finds its algorithms by class name, which R8 cannot see.
+A keep rule that is missing shows only at run time: as a crash, or as a TLS handshake that offers less. Two checks
+cover that before a release.
+
+**In every build.** `MinifiedGatewayTest` (`./gradlew :data-talos:jvmTest`) shrinks the gateway with R8 and
+`app-android/proguard-rules.pro` and runs it on the JVM against the fake apid: an Ed25519, an ECDSA and an RSA
+identity, an ECDSA CA, AES-GCM and ChaCha20-Poly1305, and the X25519MLKEM768, X25519 and P-256 key exchanges. It also
+asks for what Bouncy Castle would replace without a word. A rule that is too narrow fails there with the missing
+class or algorithm. It runs on the JVM, not on Android.
+
+**On an emulator, before a release.** The build type `minified` is the release build for an emulator: the same
+sources, R8 run and rules, but its own application id (`io.github.johnnycube.poctos.minified`, "poctos minified" in
+the launcher), the debug signature, and `android:debuggable`, so the vault accepts the emulator's software Keystore
+and says so on the lock screen. `verifyMinifiedIsRelease`, part of `./gradlew build`, fails unless its dex files are
+byte for byte those of the release APK. It has no demo clusters, so it needs a throwaway cluster (`CONTRIBUTING.md`,
+"Commands": the docker cluster and its `os:reader` talosconfig).
+
+```
+./gradlew :app-android:assembleMinified
+adb install -r app-android/build/outputs/apk/minified/app-android-minified.apk
+adb push $D/reader /sdcard/Download/reader-talosconfig.yaml
+adb logcat -c
+```
+
+In the app: unlock, **Import a talosconfig**, **Open file**, review (role `os:reader`, the CA fingerprint), import,
+**Grant access** to the local network, wait for the members, open the control plane machine and scroll to etcd.
+Every part must show data, not a failure. Then:
+
+```
+adb logcat -d | grep -E 'FATAL EXCEPTION|ClassNotFoundException|NoClassDefFoundError|NoSuchAlgorithmException|NoSuchProviderException'
+adb uninstall io.github.johnnycube.poctos.minified
+adb shell rm /sdcard/Download/reader-talosconfig.yaml
+```
+
+The `grep` must print nothing. Destroy the cluster and its directory afterwards.
+
+Last run: 7 December 2026, API 37 emulator, Talos v1.14.7 in docker; members and a control plane machine with etcd
+loaded, nothing in logcat.
 
 ### Fallback: build and publish locally
 

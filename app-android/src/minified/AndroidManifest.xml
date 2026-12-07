@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The only difference between the minified check build and release (app-android/build.gradle.kts): the installed
+         app is debuggable, so the vault accepts an emulator's software Keystore and says so on the lock screen. The flag
+         is set here and not by the build type, which would make R8 skip its optimizations. This build has its own
+         application id and the debug signature; verifyReleaseManifest keeps the flag out of release. -->
+    <application
+        android:debuggable="true"
+        tools:ignore="HardcodedDebugMode" />
+</manifest>

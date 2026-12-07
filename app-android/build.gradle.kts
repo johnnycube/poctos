@@ -1,6 +1,8 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.HostTestBuilder
 import io.github.johnnycube.poctos.buildlogic.ReleaseSigning
 import io.github.johnnycube.poctos.buildlogic.VerifyReleaseManifest
+import io.github.johnnycube.poctos.buildlogic.VerifySameCode
 import java.security.MessageDigest
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -70,7 +72,22 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // The release build on an emulator (docs/RELEASING.md, "The minified check"): the same code, R8 run and rules as
+        // release, but an app of its own that is debuggable when installed, so the vault accepts the emulator's software
+        // Keystore. The build type itself is not debuggable: for a debuggable one R8 runs without its optimizations, and
+        // the check would prove a different app. The flag comes from src/minified/AndroidManifest.xml instead, and
+        // verifyMinifiedIsRelease compares the two R8 outputs. Never signed with the release key.
+        create("minified") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".minified"
+            versionNameSuffix = "-minified"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
+
+    // The minified build is the release code: it compiles src/release, not a copy of it.
+    sourceSets.getByName("minified").kotlin.directories += "src/release/kotlin"
 
     buildFeatures {
         compose = true
@@ -102,7 +119,32 @@ androidComponents {
     finalizeDsl { extension ->
         val release = extension.buildTypes.getByName("release")
         check(!release.isDebuggable && !release.isJniDebuggable) { "The release build type must not be debuggable." }
+        // The minified check build may be installed beside a release and must never pass for one or update one.
+        val minified = extension.buildTypes.getByName("minified")
+        check(minified.applicationIdSuffix == ".minified" && minified.signingConfig?.name == "debug") {
+            "The minified build type must keep its own application id and the debug signature."
+        }
+        check(!minified.isDebuggable && minified.isMinifyEnabled && minified.isShrinkResources) {
+            "The minified build type must be built like release: R8 leaves its optimizations out of a debuggable build type."
+        }
     }
+
+    // The tests of src/test already run against debug and release; the minified build is the release code.
+    beforeVariants(selector().withBuildType("minified")) { variant -> variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = false }
+
+    // The minified check on an emulator proves the release build only while both hold the same code.
+    val verifyMinified = tasks.register<VerifySameCode>("verifyMinifiedIsRelease") {
+        group = "verification"
+        description = "Fails unless the minified APK holds exactly the dex files of the release APK."
+        report.set(layout.buildDirectory.file("reports/minified-is-release.txt"))
+    }
+    onVariants(selector().withBuildType("release")) { variant ->
+        verifyMinified.configure { releaseApk.set(variant.artifacts.get(SingleArtifact.APK)) }
+    }
+    onVariants(selector().withBuildType("minified")) { variant ->
+        verifyMinified.configure { minifiedApk.set(variant.artifacts.get(SingleArtifact.APK)) }
+    }
+    tasks.matching { it.name == "check" }.configureEach { dependsOn(verifyMinified) }
 
     onVariants(selector().withBuildType("release")) { variant ->
         val taskName = "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest"
