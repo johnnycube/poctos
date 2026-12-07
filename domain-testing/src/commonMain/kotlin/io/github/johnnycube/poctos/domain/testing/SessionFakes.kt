@@ -180,7 +180,8 @@ class FakeClusterSessionFactory(
 /**
  * Sessions without a gate, for use cases and screens: [open] hands out [session] of the cluster (created on first use
  * and filled by [script]), or [failures] of the cluster. Records lock, resume and renew. [whileUnlocked] is the
- * registry's own ([UnlockedWork]): [disposeAll] cancels its work before it closes the sessions.
+ * registry's own ([UnlockedWork]): [disposeAll] cancels its work before it closes the sessions. Unlike the registry
+ * it starts unlocked, as the app is when a screen exists.
  */
 class FakeClusterSessions(private val script: (ClusterId, FakeClusterSession) -> Unit = { _, _ -> }) : ClusterSessions {
     private val sessions = mutableMapOf<ClusterId, FakeClusterSession>()
@@ -197,7 +198,7 @@ class FakeClusterSessions(private val script: (ClusterId, FakeClusterSession) ->
     var renewCount: Int = 0
         private set
     val disposed: MutableList<ClusterId> = mutableListOf()
-    private val work = UnlockedWork()
+    private val work = UnlockedWork(unlocked = true)
 
     override val live: StateFlow<List<ClusterSession>> = mutableLive.asStateFlow()
     override val revision: StateFlow<Long> = mutableRevision.asStateFlow()

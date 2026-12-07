@@ -16,10 +16,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * reaches a screen. The cancellation reaches each call in the gateway too, which ends it on the wire, so the sessions
  * close after their calls are gone: a closing session does not fail a call that a screen would then show as a failure.
  *
- * A new process starts with a period open: until the first unlock the vault is locked, and no session opens anyway.
+ * [unlocked] says whether it starts with a period open. The app starts locked in every process, so the registry starts
+ * without one, and the first unlock begins it; the fakes of screen tests start with one, as an unlocked app.
  */
-class UnlockedWork {
-    private val period = MutableStateFlow(Job())
+class UnlockedWork(unlocked: Boolean) {
+    private val period = MutableStateFlow(Job().apply { if (!unlocked) cancel() })
 
     /** The lock: cancels every [run] in progress at once, and every later one until [begin]. */
     fun end() {

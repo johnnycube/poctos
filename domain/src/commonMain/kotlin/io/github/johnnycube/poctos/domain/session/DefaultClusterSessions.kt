@@ -29,7 +29,11 @@ import kotlinx.coroutines.sync.withLock
  * on the local network (Android 17). Only then does the factory read the identity from the vault and build the client.
  *
  * A lock cancels the screens' work ([whileUnlocked]) before it closes anything: the calls end while their sessions are
- * still open, and an [open] that holds the registry for a vault read or a name lookup lets go of it at once.
+ * still open. An [open] that holds the registry is cancelled too and lets go of it once its running step returns, and
+ * the lock waits that long: a vault read decrypts on the IO dispatcher, briefly; a name lookup of the local network
+ * check blocks in `getaddrinfo`, which neither the cancellation nor Android's 3 s resolve timeout interrupts, so it
+ * holds the lock until the platform's resolver answers or gives up. A new process starts locked: no work runs before
+ * the first [resume].
  *
  * At most [maxLive] sessions stay open, least recently used closed first: switching between a few clusters does not
  * reconnect, and a phone does not keep connections to every cluster it knows.
@@ -47,7 +51,7 @@ class DefaultClusterSessions(
     private val sessions = MutableStateFlow<List<ManagedClusterSession>>(emptyList())
     private val mutableRevision = MutableStateFlow(0L)
     private var suspended = false
-    private val work = UnlockedWork()
+    private val work = UnlockedWork(unlocked = false)
 
     override val live: StateFlow<List<ClusterSession>> = sessions.asStateFlow()
 

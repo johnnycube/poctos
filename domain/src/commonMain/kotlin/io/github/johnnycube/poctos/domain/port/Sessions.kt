@@ -90,7 +90,8 @@ interface ClusterSessions {
     /**
      * Runs [work] of a screen until it is done or the app locks. [disposeAll] cancels it first, within its call, so
      * nothing a call answers after the lock reaches the screen, and a call that the closing session would fail is not
-     * shown as a failure. While locked, [work] does not start; the unlock moves [revision], and the screen loads again.
+     * shown as a failure. While locked, also in a new process before the first [resume], [work] does not start; the
+     * unlock moves [revision], and the screen loads again.
      */
     suspend fun whileUnlocked(work: suspend CoroutineScope.() -> Unit)
 

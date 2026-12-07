@@ -84,8 +84,20 @@ class DefaultClusterSessionsTest {
         assertTrue(reopened !== session)
     }
 
+    /** A new process starts locked, as the app lock does: no screen work runs before the first unlock resumes. */
+    @Test
+    fun aNewProcessRunsNoWorkUntilTheFirstUnlock() = runTest {
+        var runs = 0
+        sessions.whileUnlocked { runs++ }
+        assertEquals(0, runs)
+        sessions.resume()
+        sessions.whileUnlocked { runs++ }
+        assertEquals(1, runs)
+    }
+
     @Test
     fun aLockCancelsTheCallsInFlightBeforeItClosesTheirSession() = runTest {
+        sessions.resume()
         var answer: Outcome<*>? = null
         val load = launch {
             sessions.whileUnlocked {
@@ -126,7 +138,7 @@ class DefaultClusterSessionsTest {
             building.await()
             Outcome.Success<ManagedClusterSession>(FakeClusterSession(cluster.id).also { built += it })
         }
-        val sessions = DefaultClusterSessions(slow, clusters, vault, CheckLocalNetwork(access))
+        val sessions = DefaultClusterSessions(slow, clusters, vault, CheckLocalNetwork(access)).apply { resume() }
         val load = launch { sessions.whileUnlocked { sessions.open(remote.id) } }
         runCurrent()
 
