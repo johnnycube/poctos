@@ -334,8 +334,14 @@ calls and what the answers write into a screen's state are work of the unlocked 
 cancelled in the gateway, and its caller never resumes, so an answer that comes later reaches no screen, and the
 failure that a closed client would give a call that still ran is never shown. The load use cases also drop an answer
 for a caller that was cancelled, whatever the gateway does. Only then are the sessions closed, which closes their
-connections and lets go of the decrypted key, and new ones are refused until the unlock; while locked no work starts.
-`revision` moves on unlock and on a granted permission, and every screen loads again by itself.
+connections and lets go of the decrypted key, and new ones are refused until the unlock; while locked, and in a new
+process before the first unlock, no work starts. An unlock that a lock overtook during the prompt leaves the sessions
+closed. `revision` moves on unlock and on a granted permission, and every screen loads again by itself.
+
+The import's work is of the unlocked period too. A file from the picker is opened only inside `WhileUnlocked`, so a
+file picked while the app locked behind the picker is never read. A lock that cancels the import stores each context
+whole or not at all: its key goes into the vault and its row into the database without a cancellation between them,
+and the contexts after it are not started (P2-24).
 
 ### Transport
 
