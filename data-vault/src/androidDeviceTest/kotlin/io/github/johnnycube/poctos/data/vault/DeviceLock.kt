@@ -24,10 +24,16 @@ object DeviceLock {
         shell("locksettings set-pin $PIN")
     }
 
-    /** Changes the PIN from [from] to [to] without removing the screen lock in between. */
+    /** Changes the PIN from [from] to [to] without removing the screen lock in between; [isPin] tells whether it worked. */
     fun changePin(from: String, to: String) {
         shell("locksettings set-pin --old $from $to")
     }
+
+    /**
+     * Whether [pin] is the current PIN. `locksettings` reports a wrong credential only in its output, not in an exit
+     * code the instrumentation sees, so the success line is what counts.
+     */
+    fun isPin(pin: String): Boolean = shell("locksettings verify --old $pin").contains("verified successfully")
 
     /** Keys with `setUnlockedDeviceRequired` only work on an unlocked device; wake it and dismiss the keyguard. */
     fun ensureUnlocked() {

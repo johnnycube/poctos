@@ -142,9 +142,11 @@ class KeystoreVaultDeviceTest {
         key.encryptCipher()
         try {
             DeviceLock.changePin(DeviceLock.PIN, OTHER_PIN)
+            assertTrue(DeviceLock.isPin(OTHER_PIN), "the PIN was not changed, so the test proves nothing")
         } finally {
             DeviceLock.changePin(OTHER_PIN, DeviceLock.PIN)
         }
+        assertTrue(DeviceLock.isPin(DeviceLock.PIN), "the PIN ${DeviceLock.PIN} was not put back")
         DeviceLock.ensureUnlocked()
 
         key.decryptCipher(ByteArray(12))
