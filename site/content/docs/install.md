@@ -11,7 +11,8 @@ poctos is not in the Play Store or on F-Droid. Each release is one signed APK on
 - A screen lock (PIN, pattern or password). The vault refuses to work without one.
 - A Keystore in secure hardware. Release builds refuse devices whose Keystore is software only, and that includes
   the Android emulator.
-- Network access from the phone to port 50000 of your Talos machines (apid), directly or through a VPN.
+- Network access from the phone to the Talos API of your machines (apid, port 50000 unless your talosconfig names
+  another), directly or through a VPN.
 
 ## Download from GitHub Releases
 
@@ -24,7 +25,8 @@ A new version installs over the old one and keeps your clusters.
 ## Obtainium
 
 [Obtainium](https://github.com/ImranR98/Obtainium) installs apps from their release pages and keeps them up to date.
-Add poctos with this source URL:
+This has not been set up or tried with poctos yet; it is planned for 0.2 (see the [Roadmap](../roadmap/)). The
+source URL would be:
 
 ```
 https://github.com/johnnycube/poctos
@@ -69,5 +71,6 @@ sha256sum -c poctos-0.1.0.apk.sha256
 
 ## After the install
 
-Open poctos. It starts locked: unlock it with your fingerprint, face or device credential. Then
+Open poctos. It starts locked: unlock it with your fingerprint, with face unlock where the phone rates it as
+strong, or with the device credential. Then
 [add a cluster](../add-cluster/).

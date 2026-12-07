@@ -24,7 +24,8 @@ lock and the vault are the same as pock8s's.
 
 ## When the app locks
 
-poctos starts locked and asks for your fingerprint, face or device credential. The lock screen shows nothing about
+poctos starts locked and asks for your fingerprint, for face unlock where the phone rates it as strong (Android's
+class 3), or for the device credential. The lock screen shows nothing about
 your clusters. The app locks again:
 
 - after 60 seconds in the background,

@@ -9,8 +9,8 @@ weight: 9
 poctos could not complete a connection to the machine. Either it is not reachable from the phone, or the machine
 presented a certificate that the CA of your talosconfig did not sign, and poctos never trusts any other CA.
 
-- Check that the phone reaches the endpoint on port 50000: the same Wi-Fi, or the VPN that carries the cluster's
-  network, turned on.
+- Check that the phone reaches the endpoint on its port, 50000 unless the talosconfig names another: the same Wi-Fi,
+  or the VPN that carries the cluster's network, turned on.
 - On Android 17, check [local network access](../local-network/).
 - Check that the talosconfig belongs to this cluster. A cluster that was recreated has a new CA, and a talosconfig
   of the old one cannot connect. Import a talosconfig of the new cluster.

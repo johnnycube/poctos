@@ -5,7 +5,7 @@ description: A read-only browser for Talos Linux clusters on Android. Members, m
 # The home page is laid out by layouts/home.html from these values. Strings are inline Markdown; {version} becomes
 # params.version of hugo.yaml. Describe only what is built.
 
-statement: poctos is a read-only browser for Talos Linux clusters on Android.
+statement: poctos is a read‑only browser for Talos Linux clusters on Android.
 lead: >-
   Version {version} reads Talos machines through their API (apid) and never changes them: members, status, services
   and etcd.
@@ -24,9 +24,9 @@ facts:
   - term: Needs
     value: "A talosconfig, as a file or pasted. A certificate with the `os:reader` role is enough"
   - term: Talks to
-    value: Only the Talos machines you import, on port 50000
+    value: Only the endpoints of the talosconfigs you import, on port 50000 unless an endpoint names another
   - term: Get it from
-    value: GitHub Releases, or with Obtainium
+    value: GitHub Releases
   - term: Licence
     value: Apache License 2.0
 
@@ -65,7 +65,9 @@ rows:
     linkText: A machine
   - state: works
     name: Refresh
-    text: Pull down, tap the refresh button, or let an open screen ask again every 30 seconds.
+    text: >-
+      Pull down or tap the refresh button. "Every 30 s" lets an open screen ask again by itself; it is off until
+      you turn it on.
     link: docs/refresh/
     linkText: Refresh
   - state: notyet
@@ -112,7 +114,9 @@ screens:
       Tablet layout: a rail on the left with the clusters basement, edge-admin and homelab, and the cluster list with
       the role of each certificate and its endpoints: basement can change machines, edge-admin can reset the cluster
       and its certificate has expired, homelab is read-only
-    caption: Home on a tablet. Each cluster shows what its certificate could do, and when it expires.
+    caption: >-
+      Home on a tablet. Each cluster shows what its certificate could do and, where the app knows the date, when it
+      expires.
   strip:
     - shot: feature-machines/machine-control-plane/compact
       alt: >-
@@ -147,8 +151,9 @@ security:
       certificate with more rights than `os:reader` is imported only after a visible warning.
   - term: Server trust
     text: >-
-      Every connection is mutual TLS 1.3 to apid on port 50000. The CA of the talosconfig is the only trust anchor
-      for its cluster: no system CAs, no trust on first use, no "continue anyway".
+      Every connection is mutual TLS to apid, on port 50000 unless the talosconfig names another. The CA of the
+      talosconfig is the only trust anchor for its cluster: no system CAs, no trust on first use, no "continue
+      anyway".
   - term: Credentials
     text: >-
       The client certificate and its key live only in a vault encrypted with AES-256-GCM. Its key sits in the Android
@@ -166,13 +171,14 @@ security:
 install:
   needs: >-
     poctos needs Android 11 or newer, a screen lock, a Keystore in secure hardware, and network access from the phone
-    to port 50000 of your Talos machines. It is not in the Play Store or on F-Droid: each release is one signed APK.
+    to the Talos API of your machines (apid, port 50000 by default). It is not in the Play Store or on F-Droid: each
+    release is one signed APK.
   steps:
     - title: Download the APK
       text: >-
-        Get `poctos-{version}.apk` from [GitHub Releases](https://github.com/johnnycube/poctos/releases), or add the
-        source URL `https://github.com/johnnycube/poctos` to [Obtainium](https://github.com/ImranR98/Obtainium),
-        which keeps the app up to date.
+        Get `poctos-{version}.apk` from [GitHub Releases](https://github.com/johnnycube/poctos/releases).
+        [Obtainium](https://github.com/ImranR98/Obtainium) can follow that page, but this has not been set up or
+        tried with poctos yet.
     - title: Check the signature
       text: >-
         Every release is signed with the same key, poctos's own. Run
@@ -182,7 +188,7 @@ install:
       after: An APK signed with another key is not from this project. Do not install it.
     - title: Open it and add a cluster
       text: >-
-        poctos starts locked: unlock it with your fingerprint, face or device credential. Then
+        poctos starts locked: unlock it with your fingerprint, with face unlock where the phone rates it as strong,
+        or with the device credential. Then
         [add a cluster](/docs/add-cluster/).
-  note: While the repository is private, Obtainium needs a GitHub token that can read it.
 ---

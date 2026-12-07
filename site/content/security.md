@@ -19,8 +19,8 @@ pock8s's, minus what does not apply to a read-only Talos browser.
 
 ## Server trust
 
-- Every connection is mutual TLS 1.3 to apid on port 50000: poctos authenticates with the client certificate of the
-  talosconfig, and the machine with its server certificate.
+- Every connection is mutual TLS to apid, on port 50000 unless the talosconfig names another: poctos authenticates
+  with the client certificate of the talosconfig, and the machine with its server certificate.
 - The CA of the talosconfig is the only trust anchor for its cluster. System CAs and CAs installed by you or a device
   administrator are never trusted for a cluster, there is no trust on first use and no "continue anyway".
 - Before the import, the review shows the full SHA-256 fingerprint of the CA, so you can compare it.
