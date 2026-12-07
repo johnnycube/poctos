@@ -29,7 +29,7 @@ class FailureTextTest {
     /** Not the unreachable sentence: the network is fine, and a retry cannot help until the endpoint changes. */
     @Test
     fun anEndpointWithoutTls13SaysWhatAnswersThereInstead() = runComposeUiTest(testTimeout = 5.minutes) {
-        setContent { Text(failureText(TalosFailure.TlsVersionUnsupported("10.0.0.1:50000 does not speak TLS 1.3"))) }
+        setContent { Text(failureText(TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "10.0.0.1:50000 does not speak TLS 1.3"))) }
 
         onNodeWithText(TLS_VERSION).assertExists()
     }

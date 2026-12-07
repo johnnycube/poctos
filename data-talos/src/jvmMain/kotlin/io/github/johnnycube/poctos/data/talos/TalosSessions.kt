@@ -165,7 +165,7 @@ internal object TalosFailures {
     fun of(e: TalosException): TalosFailure = when (e) {
         // Before Unavailable, which it extends: talos-kmp reports it when no endpoint answered and one of them spoke an
         // older TLS, because that is a setup to fix and says more than an endpoint out of reach.
-        is TalosException.TlsVersionUnsupported -> TalosFailure.TlsVersionUnsupported(cap(e.message))
+        is TalosException.TlsVersionUnsupported -> TalosFailure.TlsVersionUnsupported(everyEndpointRefused(e), cap(e.message))
         is TalosException.Unavailable -> TalosFailure.Unreachable(cap(e.message))
         is TalosException.Unauthenticated -> TalosFailure.Unauthenticated
         is TalosException.PermissionDenied -> TalosFailure.PermissionDenied(cap(e.message))
@@ -174,6 +174,16 @@ internal object TalosFailures {
         is TalosException.Failed -> TalosFailure.Server(e.status, cap(e.message))
         is TalosException.Protocol -> TalosFailure.Protocol(cap(e.message))
     }
+
+    /**
+     * Whether no other endpoint failed for another reason: talos-kmp keeps their failures as suppressed exceptions of
+     * the one it reports. With kotlinx.coroutines' debug mode (assertions on) the exception that arrives may be its copy,
+     * with the one thrown as its cause and the suppressed ones there.
+     */
+    private fun everyEndpointRefused(e: TalosException.TlsVersionUnsupported): Boolean =
+        generateSequence<Throwable>(e) { it.cause as? TalosException.TlsVersionUnsupported }
+            .flatMap { it.suppressed.asSequence() }
+            .all { it is TalosException.TlsVersionUnsupported }
 
     private fun cap(message: String?): String = message.orEmpty().let { if (it.length > MAX_MESSAGE) it.take(MAX_MESSAGE) + "…" else it }
 }

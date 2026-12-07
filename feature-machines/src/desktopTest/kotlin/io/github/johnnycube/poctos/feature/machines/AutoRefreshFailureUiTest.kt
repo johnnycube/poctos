@@ -55,7 +55,7 @@ class AutoRefreshFailureUiTest {
 
     @Test
     fun aMachineBehindAnEndpointWithoutTls13IsNotAskedAgain() = runDesktopComposeUiTest(width = 400, height = 860) {
-        machineFailingWith(TalosFailure.TlsVersionUnsupported("10.20.0.11:50000 does not speak TLS 1.3"))
+        machineFailingWith(TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "10.20.0.11:50000 does not speak TLS 1.3"))
         mainClock.advanceTimeBy(2 * AutoRefreshPeriod.inWholeMilliseconds)
         waitForIdle()
         assertEquals(1, versionCalls(), "no poll")

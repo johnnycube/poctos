@@ -14,6 +14,6 @@ class FailureTest {
     /** The endpoint answered, in the wrong TLS: a failure of the setup, which the screens show as failed, not unknown. */
     @Test
     fun anEndpointWithoutTls13IsNotConnectivity() {
-        assertFalse(TalosFailure.TlsVersionUnsupported("10.0.0.1:50000 does not speak TLS 1.3").isConnectivity)
+        assertFalse(TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "10.0.0.1:50000 does not speak TLS 1.3").isConnectivity)
     }
 }

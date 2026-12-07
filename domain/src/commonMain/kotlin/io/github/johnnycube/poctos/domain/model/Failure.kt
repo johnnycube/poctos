@@ -32,8 +32,12 @@ sealed interface TalosFailure {
      * apid always speaks TLS 1.3, so something other than apid answers there, such as a proxy or load balancer that
      * ends TLS itself. Not a network problem: a retry fails the same way until the endpoint or the talosconfig
      * changes. [detail] is the library's short reason, never a credential.
+     *
+     * [everyEndpoint] says that every endpoint of the cluster refused for the TLS version. False when another one failed
+     * otherwise, for example out of reach while its node reboots: the library reports the TLS version first, but the
+     * other endpoint may answer again soon.
      */
-    data class TlsVersionUnsupported(val detail: String? = null) : TalosFailure
+    data class TlsVersionUnsupported(val everyEndpoint: Boolean, val detail: String? = null) : TalosFailure
 
     data object Timeout : TalosFailure
 

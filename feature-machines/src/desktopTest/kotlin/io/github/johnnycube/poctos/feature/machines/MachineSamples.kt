@@ -42,7 +42,10 @@ internal object MachineSamples {
     val membersFailed = MembersState(loading = false, failure = TalosFailure.Unreachable("connection refused"))
     val membersTlsVersion = MembersState(
         loading = false,
-        failure = TalosFailure.TlsVersionUnsupported("10.20.0.11:50000 does not speak TLS 1.3, the only version this client accepts"),
+        failure = TalosFailure.TlsVersionUnsupported(
+            everyEndpoint = true,
+            detail = "10.20.0.11:50000 does not speak TLS 1.3, the only version this client accepts",
+        ),
     )
     val membersLocalNetwork = MembersState(
         loading = false,

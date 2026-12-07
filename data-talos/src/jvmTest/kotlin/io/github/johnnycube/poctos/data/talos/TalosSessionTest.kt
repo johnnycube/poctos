@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
@@ -169,19 +170,33 @@ class TalosSessionTest {
             old.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
             val result = session(endpoints = listOf(old.endpoint)).use { it.version(null) }
             val detail = "${old.endpoint} does not speak TLS 1.3, the only version this client accepts"
-            assertEquals(Outcome.Failure(TalosFailure.TlsVersionUnsupported(detail)), result)
+            assertEquals(Outcome.Failure(TalosFailure.TlsVersionUnsupported(everyEndpoint = true, detail)), result)
             assertEquals(0, old.requests.size)
         }
     }
 
-    /** It says more than an endpoint out of reach, which may come back, in either order. */
+    /**
+     * It says more than an endpoint out of reach, in either order; but that endpoint may come back, a node that reboots
+     * behind a load balancer that ends TLS, so the failure says that not every endpoint refused for the TLS version.
+     */
     @Test
     fun theTlsVersionWinsOverAnEndpointOutOfReach() = runBlocking<Unit> {
         FakeApid(pki, protocols = listOf("TLSv1.2")).use { old ->
             val closed = "127.0.0.1:${ServerSocket(0).use { it.localPort }}"
             for (endpoints in listOf(listOf(old.endpoint, closed), listOf(closed, old.endpoint))) {
                 val result = session(endpoints = endpoints).use { it.version(null) }
-                assertIs<TalosFailure.TlsVersionUnsupported>((result as Outcome.Failure).failure, "$endpoints")
+                val failure = assertIs<TalosFailure.TlsVersionUnsupported>((result as Outcome.Failure).failure, "$endpoints")
+                assertFalse(failure.everyEndpoint, "$endpoints")
+            }
+        }
+    }
+
+    @Test
+    fun twoEndpointsThatSpeakOnlyTls12AreEveryEndpoint() = runBlocking<Unit> {
+        FakeApid(pki, protocols = listOf("TLSv1.2")).use { first ->
+            FakeApid(pki, protocols = listOf("TLSv1.2")).use { second ->
+                val result = session(endpoints = listOf(first.endpoint, second.endpoint)).use { it.version(null) }
+                assertTrue(assertIs<TalosFailure.TlsVersionUnsupported>((result as Outcome.Failure).failure).everyEndpoint)
             }
         }
     }
