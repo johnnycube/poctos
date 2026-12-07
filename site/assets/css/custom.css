@@ -240,6 +240,16 @@ a[target="_blank"]::after {
   width: 1px;
 }
 
+/* A table in the text fits the width of a phone: a long word, such as a file name, breaks in the cell instead of
+   pushing the last column past the edge. A heading stands over the start of its column, as the text below it. */
+.content table th,
+.content table td {
+  overflow-wrap: anywhere;
+}
+.content table th {
+  text-align: start;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
