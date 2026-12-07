@@ -95,8 +95,11 @@ The same words appear on Home and on the cluster chip, so you always see what th
 When you import one context, poctos opens that cluster's [members](../members/) right away; several go to Home.
 Home lists every cluster with its role advice, its endpoints and the date its certificate expires.
 
-To remove a cluster, tap **Remove** on Home and confirm. poctos deletes the cluster and its client certificate and key
-from the phone. The cluster itself is not touched.
+To remove a cluster, tap **Manage** on Home: every cluster then shows **Remove**. Tap it and confirm. poctos deletes
+the cluster and its client certificate and key from the phone. The cluster itself is not touched. **Done**, or Back,
+returns Home to its normal list, where a tap opens a cluster.
+
+{{< screenshot src="feature-shell/home-managing/compact-dark.png" alt="Home while managing: the title with Done and Add cluster, and the clusters basement, edge-admin and homelab, each with a Remove button" caption="Manage shows Remove on every cluster" >}}
 
 ## What is stored
 

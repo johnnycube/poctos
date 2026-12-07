@@ -8,7 +8,12 @@
     <string name="home_import">Import a talosconfig</string>
     <string name="home_certificate_valid">Certificate valid until %1$s</string>
     <string name="home_certificate_expired">Certificate expired on %1$s</string>
+    <string name="home_manage">Manage</string>
+    <string name="home_manage_done">Done</string>
+    <string name="home_managing">Managing: every cluster shows Remove</string>
+    <string name="home_managing_ended">Managing ended</string>
     <string name="home_remove">Remove</string>
+    <string name="home_remove_cluster">Remove %1$s</string>
     <string name="home_remove_title">Remove %1$s?</string>
     <string name="home_remove_body">poctos deletes this cluster and its client certificate and key from the phone. The cluster itself is not touched.</string>
     <string name="home_remove_cancel">Cancel</string>

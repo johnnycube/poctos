@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.feature.shell.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -15,7 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -23,14 +26,30 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.shell.ClusterRow
@@ -42,9 +61,14 @@ import io.github.johnnycube.poctos.feature.shell.resources.home_certificate_vali
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_body
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_title
 import io.github.johnnycube.poctos.feature.shell.resources.home_import
+import io.github.johnnycube.poctos.feature.shell.resources.home_manage
+import io.github.johnnycube.poctos.feature.shell.resources.home_manage_done
+import io.github.johnnycube.poctos.feature.shell.resources.home_managing
+import io.github.johnnycube.poctos.feature.shell.resources.home_managing_ended
 import io.github.johnnycube.poctos.feature.shell.resources.home_remove
 import io.github.johnnycube.poctos.feature.shell.resources.home_remove_body
 import io.github.johnnycube.poctos.feature.shell.resources.home_remove_cancel
+import io.github.johnnycube.poctos.feature.shell.resources.home_remove_cluster
 import io.github.johnnycube.poctos.feature.shell.resources.home_remove_title
 import io.github.johnnycube.poctos.feature.shell.resources.home_title
 import io.github.johnnycube.poctos.ui.chips.DestructiveButton
@@ -62,16 +86,20 @@ import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
+import io.github.johnnycube.poctos.ui.text.UntrustedString
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 object HomeTags {
     const val IMPORT = "home-import"
     const val ADD = "home-add-cluster"
+    const val MANAGE = "home-manage"
+    const val ANNOUNCEMENT = "home-announcement"
     const val CONFIRM_REMOVAL = "home-confirm-removal"
 
     fun cluster(name: String): String = "home-cluster-$name"
@@ -83,6 +111,10 @@ object HomeTags {
  * Home: the imported clusters, one tap from their machines. Each row says what its identity may do in words and with
  * the role marker, where it is reached, and how long its certificate lasts. Wider windows show the endpoints on the
  * same line instead of making rows bigger.
+ *
+ * Removing is out of the way, as in pock8s: Manage in the title turns Home into its Manage mode ([managing]), where
+ * each row shows Remove instead of opening its cluster, and Done turns it back. The list keeps its scroll position
+ * across the switch, because it stays the same list.
  */
 @Composable
 fun HomeScreen(
@@ -90,14 +122,131 @@ fun HomeScreen(
     ready: Boolean,
     onIntent: (ShellIntent) -> Unit,
     modifier: Modifier = Modifier,
+    managing: Boolean = false,
+    removeFocus: RemoveFocus = remember { RemoveFocus() },
 ) {
-    if (ready && clusters.isEmpty()) {
-        EmptyHome(onIntent, modifier)
-        return
+    val listState = rememberLazyListState()
+    val manageFocus = remember { FocusRequester() }
+    val importFocus = remember { FocusRequester() }
+    val switch = remember { ManageSwitch() }
+    FocusAfterRemove(managing, clusters, removeFocus, listState, manageFocus, importFocus)
+    Box(modifier.fillMaxSize()) {
+        if (ready && clusters.isEmpty()) {
+            EmptyHome(onIntent, importFocus)
+        } else {
+            ClusterList(clusters, managing, onIntent, listState, manageFocus, switch, removeFocus)
+        }
+        ModeAnnouncement(managing, switch)
     }
+}
+
+/**
+ * Where the keyboard focus was among the controls of Manage: on a Remove ([onRemove]), or in the question that a
+ * Remove opened, for the cluster [askedFor]. Plain fields, not state: nothing is drawn from them, they are only read
+ * when a Remove goes away. The shell shares one between Home and its [RemovalQuestion].
+ */
+class RemoveFocus {
+    internal var onRemove = false
+    internal var askedFor: ClusterId? = null
+}
+
+/** The mode that a tap on Manage or Done has asked for, until the mode is switched. */
+private class ManageSwitch {
+    var asked: Boolean? = null
+}
+
+/**
+ * With a keyboard, a Remove that has the focus can go away under it: the mode ends (Esc, Back) or its cluster is
+ * removed, also through the question it opened. The focus would then fall to nothing, so it goes to Manage, or to the
+ * import when no cluster is left. Only then: when the focus is elsewhere, on the rail for one, it stays there. Only in
+ * keyboard mode: a touch user gets no focus ring out of nowhere. Bringing Manage into view scrolls the list to the top,
+ * as moving the focus there by hand would.
+ */
+@Composable
+private fun FocusAfterRemove(
+    managing: Boolean,
+    clusters: List<ClusterRow>,
+    removeFocus: RemoveFocus,
+    listState: LazyListState,
+    manageFocus: FocusRequester,
+    importFocus: FocusRequester,
+) {
+    val inputModes = LocalInputModeManager.current
+    val count = clusters.size
+    val seen = remember { mutableStateOf(managing to count) }
+    // Read while composing the change, before a Remove that leaves takes its focus with it.
+    val onRemove = removeFocus.onRemove
+    val answered = removeFocus.askedFor?.let { id -> clusters.none { it.badge.id == id } } == true
+    LaunchedEffect(managing, count) {
+        val (wasManaging, before) = seen.value
+        seen.value = managing to count
+        val removeWentAway = wasManaging && (!managing || count < before)
+        if (!removeWentAway) return@LaunchedEffect
+        val hadFocus = onRemove || (answered && count < before)
+        removeFocus.onRemove = false
+        removeFocus.askedFor = null
+        if (!hadFocus || inputModes.inputMode != InputMode.Keyboard) return@LaunchedEffect
+        if (count == 0) {
+            // The empty Home lays out its import button a frame later (it measures before it composes).
+            withFrameNanos {}
+            importFocus.requestFocus()
+        } else {
+            if (listState.layoutInfo.visibleItemsInfo.none { it.key == TITLE_KEY }) {
+                listState.scrollToItem(0)
+                withFrameNanos {}
+            }
+            manageFocus.requestFocus()
+        }
+    }
+}
+
+/**
+ * Says a switch that Manage or Done did not make, such as Back, Esc or the last removal: one polite live region outside
+ * the list, so it speaks even when the title with Manage has scrolled out of the composition. Only on a change, never
+ * on first show or after a recreation. A tap on the action is not said here: the focused action says its new label
+ * and state description itself, and a second voice would repeat it. The text goes again after [ANNOUNCED_FOR_MILLIS],
+ * silently, so the region leaves no invisible stop for a screen reader's swipe.
+ */
+@Composable
+private fun ModeAnnouncement(managing: Boolean, switch: ManageSwitch) {
+    val on = stringResource(Res.string.home_managing)
+    val off = stringResource(Res.string.home_managing_ended)
+    val seen = remember { mutableStateOf(managing) }
+    var said by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(managing) {
+        if (seen.value == managing) return@LaunchedEffect
+        seen.value = managing
+        val byTheAction = switch.asked == managing
+        switch.asked = null
+        if (byTheAction) {
+            said = null
+            return@LaunchedEffect
+        }
+        said = if (managing) on else off
+        delay(ANNOUNCED_FOR_MILLIS)
+        said = null
+    }
+    Box(
+        Modifier.size(1.dp).testTag(HomeTags.ANNOUNCEMENT).semantics {
+            liveRegion = LiveRegionMode.Polite
+            said?.let { contentDescription = it }
+        },
+    )
+}
+
+@Composable
+private fun ClusterList(
+    clusters: List<ClusterRow>,
+    managing: Boolean,
+    onIntent: (ShellIntent) -> Unit,
+    listState: LazyListState,
+    manageFocus: FocusRequester,
+    switch: ManageSwitch,
+    removeFocus: RemoveFocus,
+) {
     val wide = LocalLayoutClass.current != LayoutClass.COMPACT
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item(key = "title") {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
+        item(key = TITLE_KEY) {
             TitleWithActions(
                 title = {
                     Text(
@@ -107,63 +256,116 @@ fun HomeScreen(
                     )
                 },
                 actions = {
-                    TextAction(
-                        stringResource(Res.string.home_add_cluster),
-                        onClick = { onIntent(ShellIntent.AddCluster) },
-                        modifier = Modifier.testTag(HomeTags.ADD),
-                        leading = {
-                            val size = 18.dp.scaledLikeText()
-                            Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(size))
-                        },
-                    )
+                    // The two wrap, Add cluster below Manage, when a large font leaves them no room side by side. No gap of
+                    // their own: each text button's padding already keeps 24 dp between the labels, and the title still
+                    // fits beside both on a 320 dp phone.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(0.dp, Alignment.End),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ManageAction(managing, onIntent, manageFocus, switch)
+                        TextAction(
+                            stringResource(Res.string.home_add_cluster),
+                            onClick = { onIntent(ShellIntent.AddCluster) },
+                            modifier = Modifier.testTag(HomeTags.ADD),
+                            leading = {
+                                val size = 18.dp.scaledLikeText()
+                                Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(size))
+                            },
+                        )
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
                 actionsEndInset = 12.dp,
             )
         }
         items(clusters, key = { it.badge.id.value }) { row ->
-            ClusterLine(row, wide, onIntent)
+            ClusterLine(row, wide, managing, onIntent, removeFocus)
             HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
         }
     }
 }
 
+/**
+ * Manage, or Done while managing, always as wide as the wider of the two: a second tap lands where the first did, and
+ * Add cluster beside it does not move. While managing, the mode is its state description; [ModeAnnouncement] says the
+ * switch.
+ */
 @Composable
-private fun ClusterLine(row: ClusterRow, wide: Boolean, onIntent: (ShellIntent) -> Unit) {
+private fun ManageAction(managing: Boolean, onIntent: (ShellIntent) -> Unit, focus: FocusRequester, switch: ManageSwitch) {
+    val state = stringResource(Res.string.home_managing)
+    val manage = stringResource(Res.string.home_manage)
+    val done = stringResource(Res.string.home_manage_done)
+    TextAction(
+        if (managing) done else manage,
+        onClick = {
+            switch.asked = !managing
+            onIntent(if (managing) ShellIntent.StopManaging else ShellIntent.StartManaging)
+        },
+        modifier = Modifier.testTag(HomeTags.MANAGE).focusRequester(focus).semantics {
+            if (managing) stateDescription = state
+        },
+        reserve = listOf(manage, done),
+    )
+}
+
+@Composable
+private fun ClusterLine(
+    row: ClusterRow,
+    wide: Boolean,
+    managing: Boolean,
+    onIntent: (ShellIntent) -> Unit,
+    removeFocus: RemoveFocus,
+) {
     val colors = PoctosTheme.colors
     val badge = row.badge
+    // A row opens its cluster; while managing it is text with Remove beside it, read as one before its Remove.
+    val target = if (managing) {
+        Modifier.semantics(mergeDescendants = true) {}
+    } else {
+        Modifier
+            .focusRing(colors.accent, RectangleShape, outset = 0.dp)
+            .clickable(role = Role.Button) { onIntent(ShellIntent.OpenCluster(badge.id)) }
+    }
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = Dimensions.ListRowMinHeight)
             .testTag(HomeTags.cluster(badge.name))
-            .focusRing(colors.accent, RectangleShape, outset = 0.dp)
-            .clickable(role = Role.Button) { onIntent(ShellIntent.OpenCluster(badge.id)) }
-            .padding(start = Dimensions.ScreenInset, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            .then(target)
+            // Remove brings its own margin inside its touch target; text alone keeps the screen inset.
+            .padding(start = Dimensions.ScreenInset, end = if (managing) 4.dp else Dimensions.ScreenInset, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(PoctosIcons.Cluster, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(20.dp))
         val remove = @Composable {
-            // An action inside a row: an outlined slab, never an underline, so it is told from the row by its form.
+            // An action inside a row: an outlined slab, never an underline, so it is told from the row by its form. A
+            // screen reader hears which cluster it removes; the name is shown with its escapes, as on screen.
+            val description = stringResource(Res.string.home_remove_cluster, UntrustedString.of(badge.name).visibleText)
             RowAction(
                 onClick = { onIntent(ShellIntent.RequestRemoval(badge.id)) },
                 label = colors.textMuted,
-                modifier = Modifier.testTag(HomeTags.remove(badge.name)),
+                modifier = Modifier
+                    .testTag(HomeTags.remove(badge.name))
+                    .semantics { contentDescription = description }
+                    .onFocusChanged { removeFocus.onRemove = it.hasFocus },
             ) { Text(stringResource(Res.string.home_remove)) }
         }
-        if (wide) {
-            ClusterText(row, wide = true, Modifier.weight(1f))
-            UntrustedText(
-                row.endpoints.joinToString(", "),
-                style = PoctosTheme.type.monoSmall,
-                color = colors.textMuted,
-                modifier = Modifier.weight(0.8f),
-            )
-            remove()
-        } else {
+        when {
+            wide -> {
+                ClusterText(row, wide = true, Modifier.weight(1f))
+                UntrustedText(
+                    row.endpoints.joinToString(", "),
+                    style = PoctosTheme.type.monoSmall,
+                    color = colors.textMuted,
+                    modifier = Modifier.weight(0.8f),
+                )
+                if (managing) remove()
+            }
             // At a large font size on a phone, Remove moves below the text instead of squeezing it to a few letters.
-            ActionBesideOrBelow(action = remove, modifier = Modifier.weight(1f)) { ClusterText(row, wide = false) }
+            managing -> ActionBesideOrBelow(action = remove, modifier = Modifier.weight(1f)) { ClusterText(row, wide = false) }
+            else -> ClusterText(row, wide = false, Modifier.weight(1f))
         }
     }
 }
@@ -220,12 +422,19 @@ private fun CertificateLine(row: ClusterRow) {
  * sheet on phones, a dialog on wide windows. Removing touches nothing on the cluster.
  */
 @Composable
-fun RemovalQuestion(row: ClusterRow, layoutClass: LayoutClass, onIntent: (ShellIntent) -> Unit) {
+fun RemovalQuestion(
+    row: ClusterRow,
+    layoutClass: LayoutClass,
+    onIntent: (ShellIntent) -> Unit,
+    removeFocus: RemoveFocus = remember { RemoveFocus() },
+) {
     val colors = PoctosTheme.colors
     Overlay(
         title = stringResource(Res.string.home_remove_title, row.badge.name),
         placement = OverlayPlacement.forPalette(layoutClass),
         onDismiss = { onIntent(ShellIntent.CancelRemoval) },
+        // With the focus in here, the answer takes the cluster's Remove away: Home then moves the focus to Manage.
+        modifier = Modifier.onFocusChanged { if (it.hasFocus) removeFocus.askedFor = row.badge.id },
     ) {
         Text(
             stringResource(Res.string.home_remove_body),
@@ -249,9 +458,9 @@ fun RemovalQuestion(row: ClusterRow, layoutClass: LayoutClass, onIntent: (ShellI
 }
 
 @Composable
-private fun EmptyHome(onIntent: (ShellIntent) -> Unit, modifier: Modifier) {
+private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequester) {
     // Centred while it fits; scrolls at a large font size, so the import button can always be reached.
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).fillMaxWidth().padding(24.dp),
             verticalArrangement = Arrangement.Center,
@@ -272,7 +481,10 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, modifier: Modifier) {
                     color = PoctosTheme.colors.textMuted,
                 )
                 Spacer(Modifier.size(4.dp))
-                PrimaryButton(onClick = { onIntent(ShellIntent.AddCluster) }, modifier = Modifier.testTag(HomeTags.IMPORT)) {
+                PrimaryButton(
+                    onClick = { onIntent(ShellIntent.AddCluster) },
+                    modifier = Modifier.testTag(HomeTags.IMPORT).focusRequester(importFocus),
+                ) {
                     Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
                     Text(stringResource(Res.string.home_import), modifier = Modifier.padding(start = 8.dp))
                 }
@@ -282,3 +494,7 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, modifier: Modifier) {
 }
 
 private const val DATE_LENGTH = 10
+private const val TITLE_KEY = "title"
+
+/** How long the announcement of a switch holds its text: long enough to be said, short enough to leave no stop. */
+private const val ANNOUNCED_FOR_MILLIS = 1_000L

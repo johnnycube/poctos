@@ -40,5 +40,9 @@ internal object ShellSamples {
 
     val members = home.copy(stack = DrillStack(Route.Members(homelab.badge.id)), bar = ContextBarState(homelab.badge))
 
-    val removal = home.copy(confirmRemoval = homelab)
+    /** Home in its Manage mode: every row shows Remove. */
+    val managing = home.copy(managing = true)
+
+    /** The question is asked from the Manage mode, so Home behind it shows Remove. */
+    val removal = managing.copy(confirmRemoval = homelab)
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import io.github.johnnycube.poctos.feature.shell.home.HomeScreen
 import io.github.johnnycube.poctos.feature.shell.home.RemovalQuestion
+import io.github.johnnycube.poctos.feature.shell.home.RemoveFocus
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.activity.LocalPaneHandoff
 import io.github.johnnycube.poctos.ui.activity.PaneHandoff
@@ -60,9 +61,14 @@ fun ShellScreen(
 ) {
     val layoutClass = LocalLayoutClass.current
     val focus = remember { FocusRequester() }
+    val removeFocus = remember { RemoveFocus() }
     val actions = remember(onIntent, state.bar.cluster?.id) { actionsOf(state, onIntent) }
     val content: @Composable (Route) -> Unit = { route ->
-        if (route == Route.Home) HomeScreen(state.clusters, state.ready, onIntent) else routeContent(route)
+        if (route == Route.Home) {
+            HomeScreen(state.clusters, state.ready, onIntent, managing = state.managing, removeFocus = removeFocus)
+        } else {
+            routeContent(route)
+        }
     }
     Box(
         modifier
@@ -89,7 +95,7 @@ fun ShellScreen(
                 ContextDock(state.bar, actions)
             }
         }
-        state.confirmRemoval?.let { RemovalQuestion(it, layoutClass, onIntent) }
+        state.confirmRemoval?.let { RemovalQuestion(it, layoutClass, onIntent, removeFocus) }
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }

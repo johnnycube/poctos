@@ -1,26 +1,63 @@
 package io.github.johnnycube.poctos.feature.shell
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.feature.shell.home.HomeScreen
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.ui.context.ContextTags
+import io.github.johnnycube.poctos.ui.context.RailState
+import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalTestApi::class)
 class HomeUiTest {
+    private companion object {
+        const val MAX_TABS = 24
+
+        /** How long the announcement holds its text: long enough to be read out, then it leaves no stop behind. */
+        const val ANNOUNCED_FOR_MILLIS = 1_000L
+    }
+
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
     private val expanded = ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.LIGHT)
 
@@ -36,10 +73,205 @@ class HomeUiTest {
         assertEquals(listOf<ShellIntent>(ShellIntent.OpenCluster(ClusterId("homelab"))), intents)
     }
 
+    /** As in pock8s, a row has no Remove of its own: removing is behind Manage, so a tap on a row never lands on it. */
+    @Test
+    fun homeShowsRemoveOnlyWhileManaging() {
+        val intents = mutableListOf<ShellIntent>()
+        ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.home, intents::add) }) {
+            ShellSamples.rows.forEach { onNodeWithTag(HomeTags.remove(it.badge.name)).assertDoesNotExist() }
+            onNodeWithTag(HomeTags.MANAGE).assertTextContains("Manage").performClick()
+        }
+        ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.managing, intents::add) }) {
+            ShellSamples.rows.forEach { row ->
+                onNodeWithTag(HomeTags.remove(row.badge.name)).assertExists()
+                val line = onNodeWithTag(HomeTags.cluster(row.badge.name)).fetchSemanticsNode()
+                assertNull(line.config.getOrNull(SemanticsActions.OnClick), "${row.badge.name} opens nothing while managing")
+            }
+            onNodeWithTag(HomeTags.MANAGE).assertTextContains("Done").performClick()
+        }
+        assertEquals(listOf<ShellIntent>(ShellIntent.StartManaging, ShellIntent.StopManaging), intents)
+    }
+
+    /**
+     * While managing, the action carries the mode as its state description; it is no live region itself, which would
+     * speak twice on the tap that changes it. Each Remove says which cluster it removes.
+     */
+    @Test
+    fun theModeAndEachRemoveAreSaidToAScreenReader() {
+        ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.home, {}) }) {
+            val manage = onNodeWithTag(HomeTags.MANAGE).fetchSemanticsNode().config
+            assertNull(manage.getOrNull(SemanticsProperties.LiveRegion))
+            assertNull(manage.getOrNull(SemanticsProperties.StateDescription))
+        }
+        ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.managing, {}) }) {
+            val done = onNodeWithTag(HomeTags.MANAGE).fetchSemanticsNode().config
+            assertNull(done.getOrNull(SemanticsProperties.LiveRegion))
+            assertEquals("Managing: every cluster shows Remove", done.getOrNull(SemanticsProperties.StateDescription))
+            onNodeWithTag(HomeTags.remove("edge-admin")).assert(hasContentDescription("Remove edge-admin"))
+        }
+    }
+
+    /**
+     * A switch that Manage or Done did not make (Back, Esc, the last removal) is announced by one polite live region
+     * outside the list, so it speaks even when the title has scrolled away. It says nothing on first show or after a
+     * recreation, and it empties again after a second: a description that stayed would be a silent stop for a screen
+     * reader's swipe, read before everything else.
+     */
+    @Test
+    fun aSwitchFromElsewhereIsAnnouncedOnceFromOutsideTheList() = runDesktopComposeUiTest(width = 400, height = 220) {
+        var managing by mutableStateOf(false)
+        val recreation = RecreationTester(this)
+        recreation.setContent { PoctosTheme { HomeScreen(ShellSamples.rows, ready = true, onIntent = {}, managing = managing) } }
+        assertNull(announcement(), "nothing is said on first show")
+        onNode(hasScrollAction()).performScrollToNode(hasTestTag(HomeTags.cluster("homelab")))
+        onNodeWithTag(HomeTags.MANAGE).assertDoesNotExist()
+        mainClock.autoAdvance = false
+        listOf(true to "Managing: every cluster shows Remove", false to "Managing ended").forEach { (on, said) ->
+            managing = on
+            mainClock.advanceTimeBy(ANNOUNCED_FOR_MILLIS / 2)
+            assertEquals(said, announcement())
+            mainClock.advanceTimeBy(ANNOUNCED_FOR_MILLIS)
+            assertNull(announcement(), "'$said' is gone after it was said")
+        }
+        mainClock.autoAdvance = true
+        managing = true
+        recreation.recreate()
+        assertNull(announcement(), "nothing is said again after a recreation")
+    }
+
+    /**
+     * A tap on Manage or Done is not announced: the action has the focus and says the new state itself (its label and
+     * state description), so the live region would say it a second time.
+     */
+    @Test
+    fun theActionsOwnSwitchIsNotAnnouncedTwice() = runDesktopComposeUiTest(width = 400, height = 860) {
+        var managing by mutableStateOf(false)
+        setContent {
+            PoctosTheme {
+                HomeScreen(ShellSamples.rows, ready = true, managing = managing, onIntent = { intent ->
+                    if (intent == ShellIntent.StartManaging) managing = true
+                    if (intent == ShellIntent.StopManaging) managing = false
+                })
+            }
+        }
+        mainClock.autoAdvance = false
+        repeat(2) {
+            onNodeWithTag(HomeTags.MANAGE).performClick()
+            mainClock.advanceTimeBy(ANNOUNCED_FOR_MILLIS / 2)
+            assertNull(announcement(), "a tap on the action itself is not announced (managing=$managing)")
+        }
+        mainClock.autoAdvance = true
+        assertFalse(managing)
+    }
+
+    private fun ComposeUiTest.announcement(): String? {
+        val node = onNodeWithTag(HomeTags.ANNOUNCEMENT, useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, node.config.getOrNull(SemanticsProperties.LiveRegion))
+        return node.config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
+    }
+
+    private fun ComposeUiTest.tabTo(tag: String) {
+        repeat(MAX_TABS) {
+            if (onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true) return
+            onRoot().performKeyInput { pressKey(Key.Tab) }
+        }
+        onNodeWithTag(tag).assertIsFocused()
+    }
+
+    /**
+     * With a keyboard, the focus does not fall out of the screen when the Remove that held it goes away: when the mode
+     * ends (Esc, Back) or its cluster is removed, the focus goes to Manage; when the last cluster is removed, to the
+     * import.
+     */
+    @Test
+    fun theFocusGoesToManageWhenItsRemoveGoesAway() = runDesktopComposeUiTest(width = 400, height = 860) {
+        var managing by mutableStateOf(true)
+        var rows by mutableStateOf(ShellSamples.rows)
+        setContent { PoctosTheme { HomeScreen(rows, ready = true, onIntent = {}, managing = managing) } }
+        tabTo(HomeTags.remove("edge-admin"))
+        runOnIdle { rows = rows.filterNot { it.badge.name == "edge-admin" } }
+        onNodeWithTag(HomeTags.MANAGE).assertIsFocused()
+
+        tabTo(HomeTags.remove("homelab"))
+        runOnIdle { managing = false }
+        onNodeWithTag(HomeTags.MANAGE).assertIsFocused()
+
+        runOnIdle {
+            managing = true
+            rows = rows.take(1)
+        }
+        tabTo(HomeTags.remove("basement"))
+        runOnIdle { rows = emptyList() }
+        onNodeWithTag(HomeTags.IMPORT).assertIsFocused()
+    }
+
+    /**
+     * Removing goes through the question: the focus moves from Remove into it, and when the question has removed the
+     * cluster, the focus goes to Manage.
+     */
+    @Test
+    fun theFocusGoesToManageAfterARemovalThroughTheQuestion() {
+        var state by mutableStateOf(ShellSamples.managing)
+        ScreenshotMatrix.render(compact, content = { ShellScreen(state, {}) }) {
+            tabTo(HomeTags.remove("edge-admin"))
+            val edge = state.clusters.first { it.badge.name == "edge-admin" }
+            runOnIdle { state = state.copy(confirmRemoval = edge) }
+            tabTo(HomeTags.CONFIRM_REMOVAL)
+            runOnIdle { state = state.copy(confirmRemoval = null) }
+            runOnIdle {
+                val rows = state.clusters - edge
+                state = state.copy(clusters = rows, rail = RailState(rows.map { it.badge }))
+            }
+            onNodeWithTag(HomeTags.MANAGE).assertIsFocused()
+        }
+    }
+
+    /** When the focus is elsewhere, on the rail here, the end of the mode leaves it there. */
+    @Test
+    fun theFocusStaysWhereItIsWhenNoRemoveHadIt() {
+        var state by mutableStateOf(ShellSamples.managing)
+        ScreenshotMatrix.render(expanded, content = { ShellScreen(state, {}) }) {
+            tabTo(HomeTags.remove("homelab"))
+            tabTo(ContextTags.railCluster("edge-admin"))
+            runOnIdle { state = state.copy(managing = false) }
+            onNodeWithTag(ContextTags.railCluster("edge-admin")).assertIsFocused()
+            onNodeWithTag(HomeTags.MANAGE).assertIsNotFocused()
+        }
+    }
+
+    /** Esc goes back, and the shell's Back leaves Manage before anything else (ShellViewModelTest). */
+    @Test
+    fun escapeAsksTheShellToGoBackWhileManaging() {
+        val intents = mutableListOf<ShellIntent>()
+        ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.managing, intents::add) }) {
+            onNodeWithTag(ShellTags.ROOT).performKeyInput { pressKey(Key.Escape) }
+        }
+        assertEquals(listOf<ShellIntent>(ShellIntent.Back), intents)
+    }
+
+    /**
+     * The mode is the shell's saved state; the list's scroll position is Home's own. Switching the mode keeps the
+     * position, and so does a recreation (rotation) in the middle of it.
+     */
+    @Test
+    fun manageKeepsTheScrollPositionAcrossTheSwitchAndARecreation() = runDesktopComposeUiTest(width = 400, height = 220) {
+        var managing by mutableStateOf(false)
+        val recreation = RecreationTester(this)
+        recreation.setContent { PoctosTheme { HomeScreen(ShellSamples.rows, ready = true, onIntent = {}, managing = managing) } }
+        onNode(hasScrollAction()).performScrollToNode(hasTestTag(HomeTags.cluster("homelab")))
+        val top = onNodeWithTag(HomeTags.cluster("homelab")).fetchSemanticsNode().boundsInRoot.top
+        runOnIdle { managing = true }
+        recreation.recreate()
+        onNodeWithTag(HomeTags.remove("homelab")).assertIsDisplayed()
+        val after = onNodeWithTag(HomeTags.cluster("homelab")).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(abs(after - top) < 1f, "homelab moved from $top to $after")
+        onNodeWithText("Clusters").assertDoesNotExist()
+    }
+
     @Test
     fun removalAsksBeforeItDeletes() {
         val intents = mutableListOf<ShellIntent>()
-        ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.home, intents::add) }) {
+        ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.managing, intents::add) }) {
             onNodeWithTag(HomeTags.remove("edge-admin")).performClick()
         }
         ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.removal, intents::add) }) {
@@ -66,12 +298,46 @@ class HomeUiTest {
         }
     }
 
+    /**
+     * Manage stays in the title, beside Add cluster, at every width and in both modes; at twice the font size on a
+     * 320 dp phone the two wrap, and both stay whole inside the window, above the first cluster.
+     */
+    @Test
+    fun manageFitsInTheTitleAtEveryWidth() {
+        val cases = ScreenshotSize.entries.map { Triple(ScreenshotVariant(it, ScreenshotTheme.LIGHT), it.width, 1f) } +
+            Triple(compact, 320, 2f)
+        cases.forEach { (variant, width, fontScale) ->
+            val places = listOf(ShellSamples.home, ShellSamples.managing).map { sample ->
+                var place: Pair<Rect, Rect>? = null
+                ScreenshotMatrix.render(variant, width = width, fontScale = fontScale, content = { ShellScreen(sample, {}) }) {
+                    val what = "${variant.size} at $width dp, font x$fontScale, managing=${sample.managing}"
+                    val pane = onNodeWithTag(ShellTags.PRIMARY_PANE).fetchSemanticsNode().boundsInRoot
+                    val manage = onNodeWithTag(HomeTags.MANAGE).fetchSemanticsNode().boundsInRoot
+                    val add = onNodeWithTag(HomeTags.ADD).fetchSemanticsNode().boundsInRoot
+                    val firstRow = onNodeWithTag(HomeTags.cluster("basement")).fetchSemanticsNode().boundsInRoot
+                    listOf("Manage" to manage, "Add cluster" to add).forEach { (name, box) ->
+                        assertTrue(box.left >= pane.left && box.right <= pane.right, "$name inside the pane: $what")
+                        assertTrue(box.bottom <= firstRow.top, "$name above the first cluster: $what")
+                    }
+                    if (fontScale == 1f) assertEquals(add.center.y, manage.center.y, 1f, "Manage beside Add cluster: $what")
+                    place = manage to add
+                }
+                checkNotNull(place)
+            }
+            // Manage and Done take the same room, so nothing moves under a second tap: Add cluster stays where it was.
+            val what = "${variant.size} at $width dp, font x$fontScale"
+            assertEquals(places[0].second, places[1].second, "Add cluster in both modes: $what")
+            assertEquals(places[0].first, places[1].first, "Manage and Done in both modes: $what")
+        }
+    }
+
     /** The row action is drawn smaller than a stand-alone button, but its target is not. */
     @Test
     fun everyActionOfHomeHasATouchTargetOf48Dp() {
         ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.removal, {}) }) {
             val minimum = with(density) { Dimensions.MinTouchTarget.toPx() }
-            listOf(HomeTags.ADD, HomeTags.remove("edge-admin"), HomeTags.remove("homelab"), HomeTags.CONFIRM_REMOVAL).forEach { tag ->
+            val tags = listOf(HomeTags.ADD, HomeTags.MANAGE, HomeTags.remove("edge-admin"), HomeTags.remove("homelab"), HomeTags.CONFIRM_REMOVAL)
+            tags.forEach { tag ->
                 val target = onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
                 assertTrue(target.width >= minimum && target.height >= minimum, "$tag has a target of ${target.size}")
             }
@@ -80,12 +346,12 @@ class HomeUiTest {
 
     /**
      * At twice the font size on a 320 dp phone, Remove goes below the cluster's text instead of squeezing it, and the
-     * title goes below Add cluster instead of breaking inside the word. At the normal size both stay beside.
+     * title goes below its actions instead of breaking inside the word. At the normal size both stay beside.
      */
     @Test
     fun aLargeFontMovesActionsBelowInsteadOfSqueezingTheText() {
         listOf(1f to false, 2f to true).forEach { (fontScale, below) ->
-            ScreenshotMatrix.render(compact, width = 320, fontScale = fontScale, content = { ShellScreen(ShellSamples.home, {}) }) {
+            ScreenshotMatrix.render(compact, width = 320, fontScale = fontScale, content = { ShellScreen(ShellSamples.managing, {}) }) {
                 val name = onNodeWithText("basement", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                 val remove = onNodeWithTag(HomeTags.remove("basement")).fetchSemanticsNode().boundsInRoot
                 val title = onNodeWithText("Clusters").fetchSemanticsNode().boundsInRoot

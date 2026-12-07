@@ -32,8 +32,9 @@ windows.
 
 ## Large text
 
-poctos follows the system's font size. When a title no longer fits beside its buttons, it moves below them; when a
-row's text would get too narrow beside **Remove**, the button moves below the text. Hostnames, addresses and service
+poctos follows the system's font size. When a title no longer fits beside its buttons, it moves below them, and the
+buttons wrap when they do not fit side by side; when a row's text would get too narrow beside **Remove**, the button
+moves below the text. Hostnames, addresses and service
 names wrap onto more lines instead of being cut, and a dialog's text scrolls so its buttons can always be reached. A
 long failure in a row shows its first lines and **Show all**.
 

@@ -19,6 +19,7 @@ This document describes milestone 1 as built and the decisions behind it. The ma
 | Same modules, same rules as pock8s | Two apps, one way of working: the owner moves between them without relearning |
 | Writes come in 0.6, and only three: reboot, shutdown, upgrade | Decided by the owner on 7 December 2026. Until 0.6 the first row holds as written. See "Decided for later versions" and `docs/ROADMAP.md` |
 | Sibling look: shared structure, own ink accent and squared forms | Decided by the owner on 7 December 2026. The apps read as one developer's through the mark, type, status vocabulary and structure; no accent hue, warm graphite and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
+| Removing a cluster is behind Manage on Home, as in pock8s | Decided by the owner on 7 December 2026 (Q47): poctos follows pock8s, which has no Remove on Home's rows. Both apps reach removal through **Manage** in Home's title. See "Routes" |
 
 ## Product scope
 
@@ -48,13 +49,28 @@ The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStat
 
 | Route | Screen |
 | --- | --- |
-| `Home` | The clusters: name, role advice, endpoints, certificate expiry; remove with a confirmation |
+| `Home` | The clusters: name, role advice, endpoints, certificate expiry; remove behind **Manage**, with a confirmation |
 | `AddCluster` | The import: source, contexts, review |
 | `Members(cluster)` | The machines of a cluster |
 | `Machine(cluster, node, hostname, controlPlane)` | One machine |
 
 Opening a machine from the list drills; opening another one while a machine is on top replaces it, so Back always
 returns to the list. A single imported cluster opens its members; several go to Home.
+
+Home's rows carry no Remove, as in pock8s (decided by the owner, Q47): **Manage** in the title, beside **Add
+cluster**, turns Home into its Manage mode, where every row shows **Remove** and opens nothing, and the action reads
+**Done**. Done, Back and Esc leave the mode; Back and Esc first close an open removal question. Removing asks first,
+as before, and the mode stays on for the next cluster until the last one is gone, however it went (a vault reset
+too). Opening a cluster, adding one or the Home button end the mode. It is saved with the drill stack, so rotation and
+process death keep it, and the list keeps its scroll position across the switch. Manage and Done take the same width,
+so nothing in the title moves under a second tap. While managing, the action has the mode as its state description,
+so a tap on Manage or Done is said by the action alone. A switch from elsewhere (Back, Esc, the last removal) is said
+once by a polite live region outside the list, also when the title has scrolled away; its text goes again after a
+second, so it leaves no silent stop for a screen reader's swipe. With a keyboard, when the Remove that has the focus
+goes away (the mode ends, or its cluster is removed, also through the question it opened), the focus goes to Manage,
+or to the import when no cluster is left. When the focus is anywhere else, on the rail for one, it stays there.
+pock8s's Manage opens a page of its own, the cluster list, from which a cluster's settings remove it; poctos has no
+cluster settings, so its Manage is a mode of Home with the same entry and the same confirmation.
 
 ### Import
 
@@ -145,8 +161,8 @@ difference says something, and nowhere else.
   and pills).
 - Actions told apart by form, not by colour: a primary action is an ink edge with a faint ink tint and a semibold
   label (`PrimaryButton`); a secondary one has the `outline` edge (`SecondaryButton`); an action inside a row is a
-  smaller outlined slab (`RowAction`); a stand-alone text action (Add cluster, Show all, Start over, Cancel in a
-  dialog) is underlined (`TextAction`), and nothing else is. Removing a cluster is the one filled button, in the
+  smaller outlined slab (`RowAction`); a stand-alone text action (Add cluster, Manage, Show all, Start over, Cancel in
+  a dialog) is underlined (`TextAction`), and nothing else is. Removing a cluster is the one filled button, in the
   failed colour (`DestructiveButton`).
 - A visible focus ring for keyboard and switch access: 2 dp of ink, 4 dp outside the control (`Modifier.focusRing`).
 - The monospace face is JetBrains Mono Nerd Font Mono, built without ligatures and with the slashed zero by
@@ -230,7 +246,8 @@ control.
   group, and copied as the fingerprint string.
 
 `UntrustedText` reports whether its line limit cut it, and the tests assert that the names they render are whole
-(`assertWhole`). Goldens at twice the size on a 320 dp phone: `home-large-font`, `home-removal-large-font`,
+(`assertWhole`). Goldens at twice the size on a 320 dp phone: `home-large-font`, `home-managing-large-font`,
+`home-removal-large-font`,
 `home-empty-large-font`, `lock-large-font`, `add-contexts-large-font`, `add-review-narrow-large-font`,
 `members-large-font`, `members-failed-large-font`, `machine-large-font`, `machine-long-hostname-large-font`.
 

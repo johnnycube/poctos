@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.ui.chips
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
@@ -11,8 +12,11 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -116,6 +120,9 @@ private fun Outlined(
 /**
  * A stand-alone text action: its label is underlined, because with ink as the accent colour alone no longer tells an
  * action from a label. Never inside a row or a list; use [RowAction] there. [text] is underlined; an icon may lead it.
+ *
+ * An action whose label changes (Manage and Done) passes every label it can show as [reserve]: it then always takes the
+ * room of the widest, so nothing beside it moves when the label changes. The reserved labels are invisible and silent.
  */
 @Composable
 fun TextAction(
@@ -124,6 +131,7 @@ fun TextAction(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leading: @Composable (() -> Unit)? = null,
+    reserve: List<String> = emptyList(),
 ) {
     val colors = PoctosTheme.colors
     TextButton(
@@ -135,7 +143,10 @@ fun TextAction(
     ) {
         leading?.invoke()
         val color = if (enabled) colors.accent else colors.text.copy(alpha = DISABLED_ALPHA)
-        Text(text, Modifier.actionUnderline(color))
+        Box(contentAlignment = Alignment.Center) {
+            reserve.forEach { Text(it, Modifier.alpha(0f).clearAndSetSemantics {}) }
+            Text(text, Modifier.actionUnderline(color))
+        }
     }
 }
 

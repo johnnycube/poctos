@@ -21,6 +21,9 @@ class ShellScreenshotTest {
     fun home() = ScreenshotMatrix.capture("home") { ShellScreen(ShellSamples.home, onIntent = {}) }
 
     @Test
+    fun homeManaging() = ScreenshotMatrix.capture("home-managing") { ShellScreen(ShellSamples.managing, onIntent = {}) }
+
+    @Test
     fun homeEmpty() = ScreenshotMatrix.capture("home-empty") { ShellScreen(ShellSamples.empty, onIntent = {}) }
 
     @Test
@@ -43,14 +46,18 @@ class ShellScreenshotTest {
     }
 
     /**
-     * Twice the font size on a 320 dp phone: Home with its row actions below the text, the removal sheet scrolled to
-     * its buttons, the empty Home, and the lock with its one action.
+     * Twice the font size on a 320 dp phone: Home with its title below Manage and Add cluster, Home while managing with
+     * Remove below each row's text, the removal sheet scrolled to its buttons, the empty Home, and the lock with its one
+     * action.
      */
     @Test
     fun largeFontOnANarrowPhone() {
         val phone = listOf(ScreenshotSize.COMPACT)
         ScreenshotMatrix.capture("home-large-font", phone, height = 900, width = 320, fontScale = 2f) {
             ShellScreen(ShellSamples.home, onIntent = {})
+        }
+        ScreenshotMatrix.capture("home-managing-large-font", phone, height = 900, width = 320, fontScale = 2f) {
+            ShellScreen(ShellSamples.managing, onIntent = {})
         }
         ScreenshotMatrix.capture(
             "home-removal-large-font",
