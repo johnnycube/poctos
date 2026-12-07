@@ -23,5 +23,5 @@
     <string name="lock_failed">Unlock failed. Try again.</string>
     <string name="lock_reset_vault">Reset vault</string>
     <string name="lock_obscured">Another app is drawing over poctos. Close it to unlock.</string>
-    <string name="lock_software_keys">This debug build keeps the vault key in software, not in secure hardware. Do not add real credentials.</string>
+    <string name="lock_software_keys">This build is debuggable and keeps the vault key in software, not in secure hardware. Do not add real credentials.</string>
 </resources>
