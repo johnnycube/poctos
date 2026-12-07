@@ -11,5 +11,5 @@
   TLS 1.3, which every Talos node speaks, so something other than the node answers there …". poctos 0.1.1 showed it
   as unreachable, and 0.1.0 still spoke TLS 1.2 with a server whose certificate the cluster CA signed. The failure is
   shown as failed, not as "cannot be reached", because the network works and a retry fails the same way;
-  **Every 30 s** stops asking a machine whose endpoint answers this way. With several endpoints poctos tries the next
-  one first. See Troubleshooting in the guide.
+  **Every 30 s** stops asking a machine when every endpoint answers this way. With several endpoints poctos tries the
+  next one first. See Troubleshooting in the guide.

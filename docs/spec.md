@@ -158,11 +158,12 @@ in the composition; the choice belongs to the screen's ViewModel and its saved s
 process death and a lock. The ViewModel belongs to the activity, so the choice also stays on when the user leaves
 the machine or the cluster and comes back, for as long as the app runs. A locked app shows the lock screen instead,
 so the timer stops and nothing polls behind it; a refresh that races the lock asks nothing. The timer also pauses
-while the member list or a machine's session failed, and on a machine while a part failed with
-`TlsVersionUnsupported`: every call to that endpoint fails the same way until the talosconfig or the endpoint
-changes. A refresh by hand still asks. After an unlock or a granted local network permission every screen loads
-again by itself, and polls on if the choice was on. A refresh keeps the shown content, dimmed, until the answer
-replaces it.
+while the member list as a whole or a machine's session failed, and on a machine while every part failed with
+`TlsVersionUnsupported` on every endpoint (`everyEndpoint`): that repeats on every call until the endpoint or the
+network changes. When another endpoint was only out of reach, such as a node that reboots behind a load balancer
+that ends TLS, or when a part answered, it polls on. A refresh by hand still asks. After an unlock or a granted
+local network permission every screen loads again by itself, and polls on if the choice was on. A refresh keeps the
+shown content, dimmed, until the answer replaces it.
 
 ### Context chrome and layout
 
@@ -359,11 +360,11 @@ messages are capped at 300 characters and shown as untrusted text.
 TLS 1.3 alone: the client offers no other version and only the three TLS 1.3 cipher suites of Go's TLS, which apid
 uses. An endpoint that speaks only TLS 1.2 or older, which is never apid but a proxy or load balancer that ends TLS
 or another service, is `TalosFailure.TlsVersionUnsupported`, not `Unreachable`: the network works, a retry fails the
-same way, and the screens show it as failed, not unknown, and do not poll it. With several endpoints the call moves
-on to the next one first; the failure stands when none answered (P2-15). The TLS 1.3-only client comes with
-talos-kmp v0.2.0, which poctos 0.1.1 is built against; 0.1.1 still shows the failure as `Unreachable`.
-talos-kmp v0.1.1, which poctos 0.1.0 was built against, offered TLS 1.2 too, and the app no longer compiles against
-it.
+same way, and the screens show it as failed, not unknown. With several endpoints the call moves on to the next one
+first; the failure stands when none answered, and says whether every endpoint refused for the TLS version (P2-15).
+The machine screen stops polling only then, see "Refresh". The TLS 1.3-only client comes with talos-kmp v0.2.0, which
+poctos 0.1.1 is built against; 0.1.1 still shows the failure as `Unreachable`. talos-kmp v0.1.1, which poctos 0.1.0
+was built against, offered TLS 1.2 too, and the app no longer compiles against it.
 
 ## Security model
 

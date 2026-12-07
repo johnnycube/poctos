@@ -31,16 +31,18 @@ data class MachineState(
     val autoRefresh: Boolean = false,
 ) {
     /**
-     * Whether "Every 30 s" asks again now. Not when the session could not be opened, and not while the endpoint does
-     * not speak TLS 1.3: that refuses every call the same way until the talosconfig or the endpoint changes, where a
-     * network failure may heal. A refresh by hand still asks.
+     * Whether "Every 30 s" asks again now. Not when the session could not be opened, and not while every part failed
+     * because every endpoint refused for the TLS version: that repeats on every call until the endpoint or the network
+     * changes. Anything less polls on, since a part that answered, or an endpoint out of reach (a node that reboots
+     * behind a load balancer that ends TLS), may answer again soon. A refresh by hand always asks.
      */
     val polls: Boolean
-        get() = autoRefresh && failure == null && detail?.refusesTls13() != true
+        get() = autoRefresh && failure == null && detail?.refusedForTlsOnEveryEndpoint() != true
 }
 
-private fun MachineDetail.refusesTls13(): Boolean = listOfNotNull(version, status, services, memory, load, etcd?.members, etcd?.status)
-    .any { it.failureOrNull() is TalosFailure.TlsVersionUnsupported }
+private fun MachineDetail.refusedForTlsOnEveryEndpoint(): Boolean =
+    listOfNotNull(version, status, services, memory, load, etcd?.members, etcd?.status)
+        .all { (it.failureOrNull() as? TalosFailure.TlsVersionUnsupported)?.everyEndpoint == true }
 
 sealed interface MachineIntent {
     data object Refresh : MachineIntent
