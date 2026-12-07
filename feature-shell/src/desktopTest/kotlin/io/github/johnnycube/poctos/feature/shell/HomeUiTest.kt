@@ -1,10 +1,16 @@
 package io.github.johnnycube.poctos.feature.shell
 
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -31,9 +37,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.feature.shell.home.HomeScreen
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
+import io.github.johnnycube.poctos.feature.shell.home.RemoveFocus
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.context.RailState
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
@@ -54,6 +62,7 @@ import kotlin.test.assertTrue
 class HomeUiTest {
     private companion object {
         const val MAX_TABS = 24
+        const val ELSEWHERE = "elsewhere"
 
         /** How long the announcement holds its text: long enough to be read out, then it leaves no stop behind. */
         const val ANNOUNCED_FOR_MILLIS = 1_000L
@@ -284,6 +293,34 @@ class HomeUiTest {
             onNodeWithTag(HomeTags.remove("edge-admin")).assertDoesNotExist()
             onNodeWithTag(ContextTags.railCluster("basement")).assertIsFocused()
         }
+    }
+
+    /** A Remove that had the focus when Home left is forgotten: back on Home, the end of the mode leaves the focus alone. */
+    @Test
+    fun aRemoveFocusedWhenHomeLeftIsForgotten() = runDesktopComposeUiTest(width = 400, height = 860) {
+        var managing by mutableStateOf(true)
+        var shown by mutableStateOf(true)
+        val removeFocus = RemoveFocus()
+        setContent {
+            PoctosTheme {
+                Column {
+                    Box(Modifier.size(48.dp).testTag(ELSEWHERE).focusable())
+                    if (shown) HomeScreen(ShellSamples.rows, ready = true, onIntent = {}, managing = managing, removeFocus = removeFocus)
+                }
+            }
+        }
+        tabTo(HomeTags.remove("homelab"))
+        runOnIdle {
+            shown = false
+            managing = false
+        }
+        runOnIdle {
+            shown = true
+            managing = true
+        }
+        tabTo(ELSEWHERE)
+        runOnIdle { managing = false }
+        onNodeWithTag(ELSEWHERE).assertIsFocused()
     }
 
     /** Esc goes back, and the shell's Back leaves Manage before anything else (ShellViewModelTest). */

@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -130,6 +131,13 @@ fun HomeScreen(
     val importFocus = remember { FocusRequester() }
     val switch = remember { ManageSwitch() }
     FocusAfterRemove(managing, clusters, removeFocus, listState, manageFocus, importFocus)
+    // Home can leave while a Remove has the focus; what it knew of that focus leaves with it.
+    DisposableEffect(removeFocus) {
+        onDispose {
+            removeFocus.onRemove = false
+            removeFocus.askedFor = null
+        }
+    }
     Box(modifier.fillMaxSize()) {
         if (ready && clusters.isEmpty()) {
             EmptyHome(onIntent, importFocus)
