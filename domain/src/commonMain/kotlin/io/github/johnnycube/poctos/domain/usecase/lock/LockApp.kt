@@ -5,9 +5,10 @@ import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 
 /**
- * Locks the app: on start, after 60 s in the background, on screen off. Sessions are closed first, which drops the
- * decrypted identities they hold, then the vault forgets its key material. No session opens again until [UnlockApp],
- * not even in the moment between the two steps.
+ * Locks the app: after 60 s in the background, on screen off and device lock. First the screens' work stops
+ * ([WhileUnlocked]): every call in flight is cancelled, and no answer reaches a screen any more. Then the sessions
+ * close, which closes their connections and lets go of the clients, the only holders of the decrypted keys; then the
+ * vault wipes its key material. No session opens again until [UnlockApp], not even in the moment between the steps.
  */
 @Inject
 class LockApp(

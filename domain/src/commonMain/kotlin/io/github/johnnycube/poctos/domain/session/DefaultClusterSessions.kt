@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckLocalNetwork
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,9 @@ import kotlinx.coroutines.sync.withLock
  * exists; the app is not locked (between `LockApp` and `UnlockApp` nothing opens, not even in the moment between closing
  * the sessions and locking the vault); the vault is unlocked; the local network permission allows every endpoint that is
  * on the local network (Android 17). Only then does the factory read the identity from the vault and build the client.
+ *
+ * A lock cancels the screens' work ([whileUnlocked]) before it closes anything: the calls end while their sessions are
+ * still open, and an [open] that holds the registry for a vault read or a name lookup lets go of it at once.
  *
  * At most [maxLive] sessions stay open, least recently used closed first: switching between a few clusters does not
  * reconnect, and a phone does not keep connections to every cluster it knows.
@@ -43,6 +47,7 @@ class DefaultClusterSessions(
     private val sessions = MutableStateFlow<List<ManagedClusterSession>>(emptyList())
     private val mutableRevision = MutableStateFlow(0L)
     private var suspended = false
+    private val work = UnlockedWork()
 
     override val live: StateFlow<List<ClusterSession>> = sessions.asStateFlow()
 
@@ -87,14 +92,21 @@ class DefaultClusterSessions(
         mutableRevision.value++
     }
 
-    override suspend fun disposeAll(): Unit = mutex.withLock {
-        suspended = true
-        sessions.value.forEach { it.close() }
-        sessions.value = emptyList()
+    override suspend fun whileUnlocked(work: suspend CoroutineScope.() -> Unit) = this.work.run(work)
+
+    override suspend fun disposeAll() {
+        // Before the mutex: an open() of a screen holds it, and must not hold up the lock.
+        work.end()
+        mutex.withLock {
+            suspended = true
+            sessions.value.forEach { it.close() }
+            sessions.value = emptyList()
+        }
     }
 
     override suspend fun resume() {
         mutex.withLock { suspended = false }
+        work.begin()
         mutableRevision.value++
     }
 

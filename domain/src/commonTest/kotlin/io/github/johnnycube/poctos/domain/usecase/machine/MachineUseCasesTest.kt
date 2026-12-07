@@ -10,9 +10,13 @@ import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeMachine
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -78,5 +82,26 @@ class MachineUseCasesTest {
         assertEquals(Outcome.Failure(TalosFailure.PermissionDenied("not authorized")), detail.services)
         assertTrue(detail.memory is Outcome.Success)
         assertTrue(detail.status is Outcome.Success)
+    }
+
+    /**
+     * A gateway that cannot stop its calls and answers on the caller's own thread after the caller was cancelled: the
+     * answers stop at the use cases, so no screen gets them.
+     */
+    @Test
+    fun noUseCaseHandsAnAnswerToACancelledCaller() = runTest {
+        session.hold()
+        session.ignoresCancellation = true
+        val answers = mutableListOf<Outcome<*>>()
+        val callers = Job()
+        launch(callers) { answers += LoadMembers(sessions, FakeClusterRepository(listOf(cluster)))(cluster.id) }
+        launch(callers) { answers += LoadMachineStatus(sessions)(cluster.id, "10.20.0.11") }
+        launch(callers) { answers += LoadMachine(sessions)(cluster.id, "10.20.0.11", controlPlane = true) }
+        runCurrent()
+        callers.cancel()
+        session.release()
+        runCurrent()
+        assertTrue(answers.isEmpty(), "answered: $answers")
+        assertFalse(callers.children.any { it.isActive })
     }
 }

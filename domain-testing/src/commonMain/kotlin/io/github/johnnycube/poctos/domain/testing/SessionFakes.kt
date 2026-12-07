@@ -17,10 +17,17 @@ import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
+import io.github.johnnycube.poctos.domain.session.UnlockedWork
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import kotlin.time.Duration
 
 /** The read calls of the Talos API, as names, so a test can make one call of one node fail. */
@@ -43,6 +50,11 @@ data class FakeMachine(
  * A live session over scripted machines. The member list is what [memberSource] (null: the endpoint) answers: every
  * machine's member entry. A node that is not scripted answers every call with `NotFound`, as apid does for an unknown
  * node. [latency] delays every call, for loading states. Every call is recorded with its node.
+ *
+ * [hold] keeps every call open until [release], as a server that has not answered yet: a closed session then fails
+ * the calls still waiting with `Unreachable`, as the gateway's client does. A cancelled call ends at once and is
+ * recorded in [cancelled], unless [ignoresCancellation] makes it wait for its answer anyway, as a gateway that cannot
+ * stop a call would.
  */
 class FakeClusterSession(
     override val clusterId: ClusterId,
@@ -56,13 +68,61 @@ class FakeClusterSession(
     /** Failures of whole calls, whatever the node: for example an endpoint that does not answer at all. */
     val failures: MutableMap<TalosCall, TalosFailure> = mutableMapOf()
 
+    private var held: CompletableDeferred<Unit>? = null
+    var ignoresCancellation: Boolean = false
+
+    /** Calls that waited for their answer when they were cancelled. */
+    val cancelled: MutableList<Pair<TalosCall, String?>> = mutableListOf()
+
+    /** Calls waiting for their answer now. */
+    var inFlight: Int = 0
+        private set
+
+    /** How many calls were still waiting for their answer when the session was closed; null while it is open. */
+    var inFlightAtClose: Int? = null
+        private set
+
+    /** Calls from now on wait for [release]. */
+    fun hold() {
+        if (held == null) held = CompletableDeferred()
+    }
+
+    /** Answers the calls that wait, and lets the next ones answer at once. */
+    fun release() {
+        held?.complete(Unit)
+        held = null
+    }
+
     override fun close() {
+        if (!closed) inFlightAtClose = inFlight
         closed = true
+        release()
     }
 
     private suspend fun <T> answer(call: TalosCall, node: String?, value: (FakeMachine) -> T?): Outcome<T> {
         calls += call to node
         if (latency > Duration.ZERO) delay(latency)
+        held?.let { wait ->
+            inFlight++
+            if (ignoresCancellation) {
+                withContext(NonCancellable) { wait.await() }
+                inFlight--
+            } else {
+                // Like an HTTP call: its cancellation handler runs within the cancel, before the caller unwinds.
+                suspendCancellableCoroutine<Unit> { continuation ->
+                    val answered = wait.invokeOnCompletion {
+                        inFlight--
+                        continuation.resume(Unit)
+                    }
+                    continuation.invokeOnCancellation {
+                        answered.dispose()
+                        inFlight--
+                        cancelled += call to node
+                    }
+                }
+            }
+            if (closed) return Outcome.Failure(TalosFailure.Unreachable("the client was closed"))
+        }
         failures[call]?.let { return Outcome.Failure(it) }
         val machine = (if (node == null) machines.values.firstOrNull() else machines[node])
             ?: return Outcome.Failure(TalosFailure.NotFound("node $node not found"))
@@ -117,7 +177,8 @@ class FakeClusterSessionFactory(
 
 /**
  * Sessions without a gate, for use cases and screens: [open] hands out [session] of the cluster (created on first use),
- * or [failures] of the cluster. Records lock, resume and renew.
+ * or [failures] of the cluster. Records lock, resume and renew. [whileUnlocked] is the registry's own
+ * ([UnlockedWork]): [disposeAll] cancels its work before it closes the sessions.
  */
 class FakeClusterSessions : ClusterSessions {
     private val sessions = mutableMapOf<ClusterId, FakeClusterSession>()
@@ -134,6 +195,7 @@ class FakeClusterSessions : ClusterSessions {
     var renewCount: Int = 0
         private set
     val disposed: MutableList<ClusterId> = mutableListOf()
+    private val work = UnlockedWork()
 
     override val live: StateFlow<List<ClusterSession>> = mutableLive.asStateFlow()
     override val revision: StateFlow<Long> = mutableRevision.asStateFlow()
@@ -159,8 +221,11 @@ class FakeClusterSessions : ClusterSessions {
         mutableRevision.value++
     }
 
+    override suspend fun whileUnlocked(work: suspend CoroutineScope.() -> Unit) = this.work.run(work)
+
     override suspend fun disposeAll() {
         disposeAllCount++
+        work.end()
         suspended = true
         sessions.values.forEach { it.close() }
         sessions.clear()
@@ -170,6 +235,7 @@ class FakeClusterSessions : ClusterSessions {
     override suspend fun resume() {
         resumeCount++
         suspended = false
+        work.begin()
         mutableRevision.value++
     }
 }

@@ -12,7 +12,16 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The answer of a load, for a caller that is still active. A cancelled caller (the app locked) never resumes from a
+ * suspension with a value, but a gateway call that ends without suspending again, or on the caller's own thread, would
+ * hand its answer back all the same: this check stops it at the use case, whatever the gateway does.
+ */
+private suspend fun <T> Outcome<T>.forActiveCaller(): Outcome<T> = also { currentCoroutineContext().ensureActive() }
 
 /**
  * The machines of a cluster, as its default node knows them from discovery. Sorted control plane first, then by
@@ -31,7 +40,7 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
             is Outcome.Success -> Outcome.Success(
                 members.value.sortedWith(compareBy<ClusterMember> { !it.machineType.isControlPlane }.thenBy { it.hostname }),
             )
-        }
+        }.forActiveCaller()
     }
 }
 
@@ -41,7 +50,7 @@ class LoadMachineStatus(private val sessions: ClusterSessions) {
     suspend operator fun invoke(cluster: ClusterId, node: String): Outcome<MachineStatus> = when (val opened = sessions.open(cluster)) {
         is Outcome.Failure -> opened
         is Outcome.Success -> opened.value.machineStatus(node)
-    }
+    }.forActiveCaller()
 }
 
 /**
@@ -55,7 +64,7 @@ class LoadMachine(private val sessions: ClusterSessions) {
             is Outcome.Failure -> return opened
             is Outcome.Success -> opened.value
         }
-        return coroutineScope {
+        val detail = coroutineScope {
             val version = async { session.version(node) }
             val status = async { session.machineStatus(node) }
             val services = async { session.services(node) }
@@ -74,6 +83,7 @@ class LoadMachine(private val sessions: ClusterSessions) {
                 ),
             )
         }
+        return detail.forActiveCaller()
     }
 }
 

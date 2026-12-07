@@ -12,6 +12,7 @@ import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.model.VaultSecret
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -86,7 +87,17 @@ interface ClusterSessions {
     /** Moves [revision], so screens load again: something that decided the gate changed. */
     suspend fun renew()
 
-    /** On lock: closes everything and refuses [open] with `VaultLocked` until [resume]. */
+    /**
+     * Runs [work] of a screen until it is done or the app locks. [disposeAll] cancels it first, within its call, so
+     * nothing a call answers after the lock reaches the screen, and a call that the closing session would fail is not
+     * shown as a failure. While locked, [work] does not start; the unlock moves [revision], and the screen loads again.
+     */
+    suspend fun whileUnlocked(work: suspend CoroutineScope.() -> Unit)
+
+    /**
+     * On lock: cancels the work of [whileUnlocked], then closes every session and refuses [open] with `VaultLocked`
+     * until [resume].
+     */
     suspend fun disposeAll()
 
     /** After unlock: sessions open again, and [revision] moves so every screen reloads. */

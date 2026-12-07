@@ -4,15 +4,24 @@ import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
+import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSession
+import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessionFactory
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckLocalNetwork
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -73,6 +82,60 @@ class DefaultClusterSessionsTest {
         assertEquals(before + 1, sessions.revision.value)
         val reopened = (sessions.open(remote.id) as Outcome.Success).value
         assertTrue(reopened !== session)
+    }
+
+    @Test
+    fun aLockCancelsTheCallsInFlightBeforeItClosesTheirSession() = runTest {
+        var answer: Outcome<*>? = null
+        val load = launch {
+            sessions.whileUnlocked {
+                val session = (sessions.open(remote.id) as Outcome.Success).value
+                (session as FakeClusterSession).hold()
+                answer = session.version(null)
+            }
+        }
+        runCurrent()
+        val session = factory.created.single()
+        assertEquals(1, session.inFlight)
+
+        sessions.disposeAll()
+        assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.VERSION to null), session.cancelled)
+        assertEquals(0, session.inFlightAtClose, "the call ended before its session closed")
+        assertTrue(session.closed)
+        runCurrent()
+        assertTrue(load.isCompleted)
+        assertNull(answer, "nothing reached the caller, not even the failure of the closed session")
+    }
+
+    @Test
+    fun whileLockedNoWorkStartsAndTheUnlockLetsItRunAgain() = runTest {
+        sessions.disposeAll()
+        var ran = false
+        sessions.whileUnlocked { ran = true }
+        assertFalse(ran)
+        sessions.resume()
+        sessions.whileUnlocked { ran = true }
+        assertTrue(ran)
+    }
+
+    @Test
+    fun aLockDoesNotWaitForAnOpenThatHoldsTheRegistry() = runTest {
+        val building = CompletableDeferred<Unit>()
+        val built = mutableListOf<FakeClusterSession>()
+        val slow = ClusterSessionFactory { cluster, _ ->
+            building.await()
+            Outcome.Success<ManagedClusterSession>(FakeClusterSession(cluster.id).also { built += it })
+        }
+        val sessions = DefaultClusterSessions(slow, clusters, vault, CheckLocalNetwork(access))
+        val load = launch { sessions.whileUnlocked { sessions.open(remote.id) } }
+        runCurrent()
+
+        val lock = launch { sessions.disposeAll() }
+        runCurrent()
+        assertTrue(lock.isCompleted, "the lock went ahead without waiting for the factory")
+        assertTrue(load.isCompleted)
+        assertTrue(built.isEmpty())
+        assertEquals(Outcome.Failure(TalosFailure.VaultLocked), sessions.open(remote.id))
     }
 
     @Test
