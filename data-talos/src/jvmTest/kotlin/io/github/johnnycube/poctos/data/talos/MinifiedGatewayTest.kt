@@ -198,6 +198,23 @@ class MinifiedGatewayTest {
         assertEquals(plain.copy(groups = plain.groups.filter { it !in FINITE_FIELD_GROUPS }), shrunk)
     }
 
+    /**
+     * TLS 1.3 alone, as apid speaks it (P2-15): `supported_versions` holds 0x0304 and nothing else, and the cipher suites
+     * are TLS 1.3's three of Go, in Go's order. Before and after R8, so the rules cannot let an older version back in.
+     *
+     * Not a case of the test above, which compares the two builds whatever they offer: this one needs talos-kmp from
+     * 27abe42 on, which the app needs anyway to compile (`TalosException.TlsVersionUnsupported`); `v0.1.1` offered TLS
+     * 1.2 and its suites too.
+     */
+    @Test
+    fun theGatewayOffersTls13Alone() {
+        for (shrunk in listOf(false, true)) {
+            val hello = clientHello(shrunk)
+            assertEquals(listOf(TLS_1_3), hello.versions, "supported_versions, shrunk=$shrunk")
+            assertEquals(listOf(0x1301, 0x1302, 0x1303), hello.cipherSuites, "cipher suites, shrunk=$shrunk")
+        }
+    }
+
     /** The parts of a ClientHello that do not change from one handshake to the next. */
     private data class ClientHello(
         val cipherSuites: List<Int>,
@@ -407,6 +424,8 @@ class MinifiedGatewayTest {
         const val SIGNATURE_ALGORITHMS = 13
         const val SUPPORTED_VERSIONS = 43
         const val KEY_SHARE = 51
+
+        const val TLS_1_3 = 0x0304
 
         const val ALERT = 21
         const val PROTOCOL_VERSION_ALERT = 70
