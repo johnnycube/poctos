@@ -225,8 +225,9 @@ androidComponents {
         tasks.register<Sync>("releaseApk") {
             group = "build"
             description = "Copies the signed release APK to build/outputs/release/$apkName with its SHA-256."
-            // What is published has passed the manifest check, also when nothing else of the invocation asks for it.
-            dependsOn(requireKey, "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest")
+            // What is published has passed the manifest and licence checks, also when nothing else of the invocation asks
+            // for them.
+            dependsOn(requireKey, "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest", "verifyReleaseLicences")
             from(variant.artifacts.get(SingleArtifact.APK)) {
                 include("*.apk")
                 // An unsigned build of the same variant may have left its APK in the directory.
