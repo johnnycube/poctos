@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.EtcdDetail
 import io.github.johnnycube.poctos.domain.model.LoadAverage
@@ -80,7 +81,11 @@ import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
+/** Enough for the longest DNS name, 253 characters, at the width of a phone. */
+private const val HOSTNAME_LINES = 10
+
 object MachineTags {
+    const val TITLE = "machine-title"
     const val REFRESH = "machine-refresh"
     const val SERVICES = "machine-services"
     const val ETCD = "machine-etcd"
@@ -100,24 +105,27 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
     AutoRefresh(autoRefresh && state.failure == null) { onIntent(MachineIntent.Refresh) }
     val route = state.route
     Column(modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            UntrustedText(
-                route.hostname,
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            AutoRefreshToggle(autoRefresh, { autoRefresh = it })
-            IconAction(
-                PoctosIcons.Refresh,
-                stringResource(Res.string.refresh),
-                { onIntent(MachineIntent.Refresh) },
-                Modifier.testTag(MachineTags.REFRESH),
-            )
-        }
+        TitleWithActions(
+            title = {
+                UntrustedText(
+                    route.hostname,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = HOSTNAME_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag(MachineTags.TITLE).semantics { heading() },
+                )
+            },
+            actions = {
+                AutoRefreshToggle(autoRefresh, { autoRefresh = it })
+                IconAction(
+                    PoctosIcons.Refresh,
+                    stringResource(Res.string.refresh),
+                    { onIntent(MachineIntent.Refresh) },
+                    Modifier.testTag(MachineTags.REFRESH),
+                )
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
         // On its own line, so the node address is never cut off by the actions beside the hostname.
         UntrustedText(
             "${stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)} · ${route.node}",

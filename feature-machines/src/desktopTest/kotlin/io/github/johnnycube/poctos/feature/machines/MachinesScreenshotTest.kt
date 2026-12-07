@@ -25,6 +25,10 @@ class MachinesScreenshotTest {
     @Test
     fun controlPlane() = ScreenshotMatrix.capture("machine-control-plane", height = 1500) { MachineScreen(MachineSamples.controlPlane, {}) }
 
+    /** The whole name, at every width: beside the actions where it fits, below them on a phone. */
+    @Test
+    fun longHostname() = ScreenshotMatrix.capture("machine-long-hostname") { MachineScreen(MachineSamples.longHostname, {}) }
+
     @Test
     fun troubledWorker() = ScreenshotMatrix.capture("machine-worker-trouble", height = 1300) {
         MachineScreen(MachineSamples.troubledWorker, {})

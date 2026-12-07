@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -74,6 +75,32 @@ class MachinesUiTest {
             onNodeWithTag(MachineTags.ETCD).performScrollTo().assertExists()
             onNodeWithText("This member follows 1a2b3c00").assertExists()
             onNodeWithText("this node").assertExists()
+        }
+    }
+
+    @Test
+    fun aHostnameThatFitsSharesTheLineWithTheActions() {
+        ScreenshotMatrix.render(compact, content = { MachineScreen(MachineSamples.controlPlane, {}) }) {
+            val title = onNodeWithTag(MachineTags.TITLE).getUnclippedBoundsInRoot()
+            val refresh = onNodeWithTag(MachineTags.REFRESH).getUnclippedBoundsInRoot()
+            assertTrue(title.top < refresh.bottom && title.bottom > refresh.top, "the title is on the line of the actions")
+            assertTrue(title.right < refresh.left, "the title ends before the actions")
+        }
+    }
+
+    /** A long hostname is not shortened to fit beside the actions: it gets the lines below them, at the full width. */
+    @Test
+    fun aLongHostnameIsShownWholeBelowTheActions() {
+        var oneLine = 0.dp
+        ScreenshotMatrix.render(compact, content = { MachineScreen(MachineSamples.controlPlane, {}) }) {
+            oneLine = onNodeWithTag(MachineTags.TITLE).getUnclippedBoundsInRoot().let { it.bottom - it.top }
+        }
+        ScreenshotMatrix.render(compact, content = { MachineScreen(MachineSamples.longHostname, {}) }) {
+            val title = onNodeWithTag(MachineTags.TITLE).getUnclippedBoundsInRoot()
+            val refresh = onNodeWithTag(MachineTags.REFRESH).getUnclippedBoundsInRoot()
+            assertTrue(title.top >= refresh.bottom, "the title starts below the actions")
+            assertTrue(title.right > refresh.left, "the title uses the width under the actions")
+            assertTrue(title.bottom - title.top > oneLine, "the title wraps instead of being cut")
         }
     }
 

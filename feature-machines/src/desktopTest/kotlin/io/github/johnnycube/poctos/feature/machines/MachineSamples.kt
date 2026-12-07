@@ -58,6 +58,10 @@ internal object MachineSamples {
 
     val controlPlane = MachineState(route(homelab[1]), loading = false, detail = detail(homelab[1], controlPlane = true))
 
+    /** A hostname as a cloud or a naming scheme makes them: longer than a phone is wide. */
+    const val LONG_HOSTNAME = "talos-prod-eu-central-1-controlplane-03"
+    val longHostname = controlPlane.copy(route = controlPlane.route.copy(hostname = LONG_HOSTNAME))
+
     /** A worker whose kubelet is unhealthy and whose memory call was refused: the rest still shows. */
     val troubledWorker = homelab[4].copy(failures = mapOf(TalosCall.MEMORY to TalosFailure.PermissionDenied("not authorized")))
         .let { MachineState(route(it), loading = false, detail = detail(it, controlPlane = false)) }
