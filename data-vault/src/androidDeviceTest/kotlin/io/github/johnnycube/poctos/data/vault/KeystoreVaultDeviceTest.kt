@@ -4,7 +4,6 @@ import android.content.Context
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
 import android.util.Log
-import androidx.biometric.BiometricManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.johnnycube.poctos.domain.model.ClusterId
@@ -103,10 +102,10 @@ class KeystoreVaultDeviceTest {
         assertTrue(info.isUserAuthenticationRequired)
         assertEquals(0, info.userAuthenticationValidityDurationSeconds, "authentication per use")
         assertEquals(KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL, info.userAuthenticationType)
-        // The Keystore binds the key to biometric enrolment only when a strong biometric is enrolled; with only a PIN
-        // (as on a fresh emulator) the flag reads false, and removing the PIN is what invalidates the key (tested below).
-        val biometrics = BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-        if (biometrics == BiometricManager.BIOMETRIC_SUCCESS) assertTrue(info.isInvalidatedByBiometricEnrollment)
+        // Not checked: info.isInvalidatedByBiometricEnrollment. The platform sets it for biometric-only keys alone
+        // (AndroidKeyStoreSecretKeyFactorySpi, API 37). A key that also accepts the device credential is bound to the
+        // screen lock's secure user id and not to the enrolled biometrics (KeyStore2ParameterUtils.addSids), so the flag
+        // reads false with or without a fingerprint: removing the screen lock is what invalidates this key (P2-14).
         DeviceKeys.assertMatchesHardware(level, info)
     }
 
