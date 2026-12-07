@@ -10,6 +10,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.nio.file.Files
 import java.security.KeyPair
+import java.security.cert.X509Certificate
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
@@ -46,20 +47,30 @@ class MinifiedGatewayTest {
     fun anRsaIdentityConnects() = assertConnects("RSA", TestPki.rsa()) { TestPki.pem(it) }
 
     /**
-     * Talos signs with Ed25519; a CA somebody made by hand may not. Each signs the server's certificate as Go does:
-     * ECDSA with the hash of its curve, RSA with SHA-256.
+     * Talos makes Ed25519 CAs, but siderolabs/crypto, which issues its certificates, makes ECDSA and RSA ones too: the
+     * server's and the client's keys are then of the CA's type, and the CA signs ECDSA with the hash of its curve and RSA
+     * with SHA-512. The server then signs the handshake with ECDSA or RSA-PSS too.
      */
     @Test
-    fun aClusterWithAnEcdsaCaConnects() = assertConnects("ED25519", pki = TestPki(caKeys = TestPki.p256()))
+    fun aTalosClusterWithAnEcdsaP256CaConnects() = assertTalosShapedClusterConnects("ECDSA") { TestPki.p256() }
 
     @Test
-    fun aClusterWithAnEcdsaP384CaConnects() = assertConnects("ED25519", pki = TestPki(caKeys = TestPki.ec("secp384r1")))
+    fun aTalosClusterWithAnEcdsaP384CaConnects() = assertTalosShapedClusterConnects("ECDSA") { TestPki.ec("secp384r1") }
 
     @Test
-    fun aClusterWithAnEcdsaP521CaConnects() = assertConnects("ED25519", pki = TestPki(caKeys = TestPki.ec("secp521r1")))
+    fun aTalosClusterWithAnEcdsaP521CaConnects() = assertTalosShapedClusterConnects("ECDSA") { TestPki.ec("secp521r1") }
 
     @Test
-    fun aClusterWithAnRsaCaConnects() = assertConnects("ED25519", pki = TestPki(caKeys = TestPki.rsa()))
+    fun aTalosClusterWithAnRsaCaConnects() = assertTalosShapedClusterConnects("RSA") { TestPki.rsa() }
+
+    /** A CA made by hand: Go and openssl sign with SHA-256 by default, `openssl -sha384` and Vault with SHA-384. */
+    @Test
+    fun aClusterWithAnRsaCaSigningWithSha256Connects() =
+        assertConnects("ED25519", pki = TestPki(caKeys = TestPki.rsa(), caSignature = "SHA256withRSA"))
+
+    @Test
+    fun aClusterWithAnRsaCaSigningWithSha384Connects() =
+        assertConnects("ED25519", pki = TestPki(caKeys = TestPki.rsa(), caSignature = "SHA384withRSA"))
 
     @Test
     fun aesGcmConnects() = assertConnects("ED25519", cipherSuite = "TLS_AES_256_GCM_SHA384")
@@ -101,7 +112,8 @@ class MinifiedGatewayTest {
 
     /**
      * Bouncy Castle replaces some of what it looks up by name without a word when R8 removed it. The connections above
-     * still work then, on other code than the one that was tested, so the probe asks for each of them.
+     * still work then, on other code than the one that was tested, so the probe asks for each of them, and for every
+     * certificate signature with Bouncy Castle alone.
      */
     @Test
     fun nothingIsQuietlyReplaced() {
@@ -219,15 +231,22 @@ class MinifiedGatewayTest {
         return ClientHello(cipherSuites, versions, groups, signatureSchemes, keyShares, extensions)
     }
 
+    /** A cluster whose CA, server and client have keys of one type, made by [keys] for each. */
+    private fun assertTalosShapedClusterConnects(algorithm: String, keys: () -> KeyPair) {
+        val pki = TestPki(caKeys = keys())
+        assertConnects(algorithm, keys(), pki, server = pki.server(keys = keys())) { TestPki.pem(it) }
+    }
+
     private fun assertConnects(
         algorithm: String,
         keys: KeyPair = TestPki.ed25519(),
         pki: TestPki = TestPki(),
         cipherSuite: String? = null,
         namedGroup: String? = null,
+        server: Pair<KeyPair, X509Certificate> = pki.server(),
         keyPem: (KeyPair) -> String = TestPki::goEd25519KeyPem,
     ) {
-        FakeApid(pki, cipherSuites = cipherSuite?.let(::listOf), namedGroups = namedGroup?.let(::listOf)).use { apid ->
+        FakeApid(pki, presented = server, cipherSuites = cipherSuite?.let(::listOf), namedGroups = namedGroup?.let(::listOf)).use { apid ->
             apid.answer(
                 "/machine.MachineService/Version",
                 VersionResponse(listOf(Version(metadata = Metadata(hostname = "cp-1"), version = VersionInfo(tag = "v1.14.7")))),

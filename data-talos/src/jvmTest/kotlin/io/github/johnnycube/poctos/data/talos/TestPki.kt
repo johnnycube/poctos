@@ -28,19 +28,25 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * A throwaway PKI shaped like a Talos cluster's, generated per test: an Ed25519 CA with O=talos (or the given key),
- * Ed25519 server and client certificates, the client's roles as subject organizations. No key of a real cluster is ever
- * used in a test.
+ * Ed25519 server and client certificates (or the given keys), the client's roles as subject organizations. No key of a
+ * real cluster is ever used in a test.
+ *
+ * The CA signs with [caSignature]; by default as Talos's siderolabs/crypto does: Ed25519 with Ed25519, ECDSA with the
+ * hash of its curve as Go picks it, RSA with SHA-512 (`signatureAlgorithmForCA`), not Go's SHA-256.
  */
-internal class TestPki(val caKeys: KeyPair = ed25519()) {
+internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature: String = talosSignature(caKeys)) {
     val ca: X509Certificate = issue(X500Name("O=talos"), caKeys, caKeys, ca = true)
 
+    /**
+     * The server's key and certificate. [keys] must be Bouncy Castle's: its JSSE server picks a credential by the key's
+     * algorithm name, and the JDK says "EdDSA".
+     */
     fun server(
         ip: String = "127.0.0.1",
         notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
         notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+        keys: KeyPair = KeyPairGenerator.getInstance("Ed25519", BouncyCastleProvider()).generateKeyPair(),
     ): Pair<KeyPair, X509Certificate> {
-        // Bouncy Castle's key: its JSSE server picks a credential by the key's algorithm name, and the JDK says "EdDSA".
-        val keys = KeyPairGenerator.getInstance("Ed25519", BouncyCastleProvider()).generateKeyPair()
         return keys to issue(X500Name("CN=talos-cp-1"), keys, caKeys, serverIp = ip, notBefore = notBefore, notAfter = notAfter)
     }
 
@@ -111,17 +117,7 @@ internal class TestPki(val caKeys: KeyPair = ed25519()) {
             builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
         }
         if (client) builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_clientAuth))
-        // What Go's crypto/x509 signs with for the issuer's key: the hash grows with the curve.
-        val algorithm = when (val key = issuerKeys.public) {
-            is ECPublicKey -> when (key.params.order.bitLength()) {
-                256 -> "SHA256withECDSA"
-                384 -> "SHA384withECDSA"
-                else -> "SHA512withECDSA"
-            }
-            is RSAPublicKey -> "SHA256withRSA"
-            else -> "Ed25519"
-        }
-        val signer = JcaContentSignerBuilder(algorithm).build(issuerKeys.private)
+        val signer = JcaContentSignerBuilder(caSignature).build(issuerKeys.private)
         return JcaX509CertificateConverter().setProvider(BouncyCastleProvider()).getCertificate(builder.build(signer))
     }
 
@@ -132,6 +128,17 @@ internal class TestPki(val caKeys: KeyPair = ed25519()) {
 
         fun p256(): KeyPair = ec("secp256r1")
 
+        /** What siderolabs/crypto signs with for a CA of [keys]: for ECDSA Go's hash of the curve, for RSA SHA-512. */
+        fun talosSignature(keys: KeyPair): String = when (val key = keys.public) {
+            is ECPublicKey -> when (key.params.order.bitLength()) {
+                256 -> "SHA256withECDSA"
+                384 -> "SHA384withECDSA"
+                else -> "SHA512withECDSA"
+            }
+            is RSAPublicKey -> "SHA512withRSA"
+            else -> "Ed25519"
+        }
+
         /**
          * An ECDSA key on [curve], one of the NIST curves Go's crypto/x509 writes. Bouncy Castle's key: its SEC1 form
          * names the curve inside the key, as Go's x509.MarshalECPrivateKey does.
@@ -140,7 +147,8 @@ internal class TestPki(val caKeys: KeyPair = ed25519()) {
             .apply { initialize(ECGenParameterSpec(curve)) }
             .generateKeyPair()
 
-        fun rsa(): KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        /** Bouncy Castle's key, so it serves as the server's key as well. */
+        fun rsa(): KeyPair = KeyPairGenerator.getInstance("RSA", BouncyCastleProvider()).apply { initialize(2048) }.generateKeyPair()
 
         fun pem(vararg items: Any): String = StringWriter().also { out ->
             JcaPEMWriter(out).use { writer -> items.forEach(writer::writeObject) }

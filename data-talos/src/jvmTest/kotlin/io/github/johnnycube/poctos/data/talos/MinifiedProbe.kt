@@ -20,6 +20,7 @@ import java.io.File
 import java.security.AlgorithmParameters
 import java.security.KeyStore
 import java.security.SecureRandom
+import java.security.Signature
 import java.security.cert.CertPathBuilder
 import java.security.cert.CertStore
 import java.security.cert.CollectionCertStoreParameters
@@ -109,6 +110,26 @@ object MinifiedProbe {
      * implementation, by a slower way, or by a lesser class of its own. No connection fails then, so each is asked for
      * here the way Bouncy Castle asks.
      */
+    /**
+     * The signatures of the certificates a talosconfig and a node may hold. A certificate Bouncy Castle parsed verifies
+     * itself with any provider when its own lacks the algorithm, so the TLS chain check would pass on the platform's
+     * code; only the import, which asks Bouncy Castle alone, would refuse the certificate, as not issued by the CA.
+     * Ed25519 and ECDSA as siderolabs/crypto signs, RSA with SHA-512 as it signs and with SHA-256 and SHA-384 as Go,
+     * openssl and Vault do, and RSA-PSS, which TLS 1.3 needs anyway.
+     */
+    private val CERTIFICATE_SIGNATURES = listOf(
+        "Ed25519",
+        "SHA256withECDSA",
+        "SHA384withECDSA",
+        "SHA512withECDSA",
+        "SHA256withRSA",
+        "SHA384withRSA",
+        "SHA512withRSA",
+        "SHA256withRSAandMGF1",
+        "SHA384withRSAandMGF1",
+        "SHA512withRSAandMGF1",
+    )
+
     private fun replacements(): String {
         val provider = BouncyCastleProvider()
         val jsse = BouncyCastleJsseProvider(provider)
@@ -129,7 +150,7 @@ object MinifiedProbe {
             // The trust manager and session the JSSE provider hands out know the endpoint only in these classes.
             "X509ExtendedTrustManager".takeIf { trustManager !is X509ExtendedTrustManager },
             "ExtendedSSLSession".takeIf { session !is ExtendedSSLSession },
-        )
+        ) + CERTIFICATE_SIGNATURES.filter { runCatching { Signature.getInstance(it, provider) }.isFailure }.map { "Signature $it" }
         return if (replaced.isEmpty()) "OK" else "FAILED replaced: $replaced"
     }
 }

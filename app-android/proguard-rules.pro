@@ -70,10 +70,14 @@
             org.bouncycastle.jcajce.provider.asymmetric.ec.AlgorithmParametersSpi { public <init>(); }
 
 # RSA: client keys and CAs that are not Talos's own Ed25519. TLS 1.3 signs with RSA-PSS and asks for all three hashes
-# before it offers them; a certificate of an RSA CA is verified with SHA-256, as Go signs it.
+# before it offers them. Certificates of an RSA CA: siderolabs/crypto, which issues Talos's certificates, signs them with
+# SHA-512 for an RSA CA (signatureAlgorithmForCA); Go and openssl sign with SHA-256 by default, `openssl -sha384` and
+# Vault with SHA-384. The import checks the signature with Bouncy Castle alone, and refuses a certificate it cannot check.
 -keep class org.bouncycastle.jcajce.provider.asymmetric.RSA$Mappings,
             org.bouncycastle.jcajce.provider.asymmetric.rsa.KeyFactorySpi,
             org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA256,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA384,
+            org.bouncycastle.jcajce.provider.asymmetric.rsa.DigestSignatureSpi$SHA512,
             org.bouncycastle.jcajce.provider.asymmetric.rsa.PSSSignatureSpi$SHA256withRSA,
             org.bouncycastle.jcajce.provider.asymmetric.rsa.PSSSignatureSpi$SHA384withRSA,
             org.bouncycastle.jcajce.provider.asymmetric.rsa.PSSSignatureSpi$SHA512withRSA,
