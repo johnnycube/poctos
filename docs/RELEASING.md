@@ -217,43 +217,84 @@ adb shell rm /sdcard/Download/reader-talosconfig.yaml
 The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
 Last run: 7 December 2026, API 37 emulator, Talos v1.14.7 in docker; members and a control plane machine with etcd
-loaded, nothing in logcat.
+loaded, nothing in logcat. That walk was built against talos-kmp `v0.1.1`. talos-kmp's `main` has since changed
+how a client closes its connections (backlog P2-16): the walk does not cover that, and it is due again for the tag
+that `.github/talos-kmp-ref` names at the next release.
 
 ### Check a release on a phone
 
-What no emulator shows: the signed APK with the vault key in secure hardware. With the phone on USB debugging and
-`$ANDROID_HOME/build-tools/37.0.0/` on the path:
+What no emulator shows: the signed APK with the vault key in secure hardware. A release build refuses a software
+Keystore, so an unlock that works there proves a hardware-backed key only indirectly, and it does not say whether
+the key sits in the TEE or in StrongBox. Best on a phone that has the previous release with a cluster in it. With
+the phone on USB debugging and `$ANDROID_HOME/build-tools/37.0.0/` on the path:
 
-1. Download and verify on the computer, then install. Over an installed release this keeps the clusters; a debug
-   build has another signature and must be uninstalled first, which deletes its vault.
-
-   ```
-   gh release download v0.1.0 --repo johnnycube/poctos --dir poctos-release && cd poctos-release
-   sha256sum -c poctos-0.1.0.apk.sha256
-   apksigner verify --print-certs poctos-0.1.0.apk | grep 'SHA-256'
-   adb install -r poctos-0.1.0.apk
-   ```
-
-   The digest must be `2e5bd25faf2c3e41106e89e50caa96c3ecd9f5b34aa7bf056cf32d9b82d4e357`. For an APK that was installed
-   on the phone itself (browser, Obtainium), check the installed file instead:
+1. Download, verify and install. Each line runs only if the one before it succeeded, so a wrong checksum or another
+   signer never reaches the phone; `INSTALLED` must be printed. Over the previous release this is an update that
+   keeps the clusters. A debug build has another signature and must be uninstalled first, which deletes its vault.
 
    ```
-   adb pull "$(adb shell pm path io.github.johnnycube.poctos | sed 's/^package://' | tr -d '\r')" installed.apk
-   apksigner verify --print-certs installed.apk | grep 'SHA-256'
+   V=0.2.0
+   CERT=2e5bd25faf2c3e41106e89e50caa96c3ecd9f5b34aa7bf056cf32d9b82d4e357
+   gh release download "v$V" --repo johnnycube/poctos --dir poctos-release && cd poctos-release &&
+     sha256sum -c "poctos-$V.apk.sha256" &&
+     test "$(apksigner verify --print-certs "poctos-$V.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)" = "$CERT" &&
+     adb install -r "poctos-$V.apk" && echo INSTALLED
    ```
 
-2. `adb logcat -c`, then open poctos. The lock screen must not show the note about a vault key in software. Unlock
-   with the fingerprint, lock the phone, unlock again with the PIN.
-3. Import an `os:reader` talosconfig of a cluster the phone can reach (`talosctl config new reader --roles
-   os:reader`, `adb push reader /sdcard/Download/`). The review must show the role `os:reader`, the key type, and the
-   CA fingerprint that `openssl x509 -noout -fingerprint -sha256` prints for the talosconfig's `ca`. Delete the file
-   from the phone after the import.
-4. On Android 17 **Grant access** to the local network. The member list must show every machine with its status;
+   For an APK that was installed on the phone itself (browser, Obtainium), check the installed file instead; `OK`
+   must be printed:
+
+   ```
+   adb pull "$(adb shell pm path io.github.johnnycube.poctos | sed 's/^package://' | tr -d '\r')" installed.apk &&
+     test "$(apksigner verify --print-certs installed.apk | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)" = "$CERT" &&
+     echo OK
+   ```
+
+2. What is installed: the first command must print `versionName=` with the version and no line with `DEBUGGABLE`.
+
+   ```
+   adb shell dumpsys package io.github.johnnycube.poctos | grep -E 'versionName|DEBUGGABLE'
+   adb logcat -c
+   ```
+
+3. Open poctos. The lock screen must not show the note about a vault key in software. Unlock with the fingerprint.
+   After an update the clusters of the previous release are still there and their machines load: the vault came
+   through. Lock the phone, unlock it, and unlock poctos with the PIN this time.
+4. Import a new `os:reader` talosconfig of a test cluster the phone can reach, valid for a day. Keep
+   `--talosconfig`: without it talosctl takes `$TALOSCONFIG` and then `~/.talos/config` with its current context,
+   which may be another cluster. Keep `--roles` and `--crt-ttl` too: the defaults are `os:admin` and one year
+   (`8760h`). The second command prints the CA fingerprint as the review shows it:
+
+   ```
+   talosctl --talosconfig <admin talosconfig of the test cluster> config new reader-talosconfig \
+     --roles os:reader --crt-ttl 24h
+   awk '$1 == "ca:" { print $2; exit }' reader-talosconfig | base64 -d | openssl x509 -noout -fingerprint -sha256 |
+     cut -d= -f2 | tr -d : | tr A-F a-f | fold -w4 | paste -sd' ' -
+   adb push reader-talosconfig /sdcard/Download/ && rm reader-talosconfig
+   ```
+
+   In the app: **Add a cluster**, **Open file**. The review must show the role `os:reader`, the key type `Ed25519`
+   and that fingerprint. After the import: `adb shell rm /sdcard/Download/reader-talosconfig`.
+5. On Android 17 **Grant access** to the local network. The member list must show every machine with its status;
    open a control plane machine and check status, version, memory and load, services and etcd; open a worker.
-5. Turn the screen off and on: the app is locked, and after the unlock the screen loads again.
-6. `adb logcat -d | grep -E 'FATAL EXCEPTION|AndroidRuntime'` must print nothing. A release build writes no log lines
-   of its own, so when something fails, save everything and read it before sharing it, since it holds lines of other
-   apps: `adb logcat -d > poctos-logcat.txt`. Note the Android version, the device and the step that failed.
+6. A second connection: turn the screen off and on. The app is locked, which closed the connection; after the
+   unlock the screen loads again. Then look at what poctos logged around the lock:
+
+   ```
+   adb logcat -d --pid "$(adb shell pidof io.github.johnnycube.poctos | tr -d '\r')"
+   ```
+
+   One warning is expected until talos-kmp closes its connections cleanly (backlog P2-16): Bouncy Castle's TLS
+   reports the closed socket, "raised fatal(2) internal_error(80) alert: Failed to read record", with
+   `SocketException: Socket closed`. It has been seen on the JVM; on Android nobody has looked yet, so note
+   whether it is there. Note every other line that comes from a library of the app (Bouncy Castle, OkHttp, gRPC),
+   and any line that holds an address, a hostname or a part of a certificate.
+7. Reboot the phone, unlock it, open poctos and unlock: the clusters are there and a machine loads.
+8. `adb logcat -d | grep -E 'FATAL EXCEPTION|AndroidRuntime'` must print nothing. poctos has no log calls of its
+   own, but its libraries have (step 6). When something fails, save everything and read it before sharing it, since
+   it holds lines of other apps too: `adb logcat -d > poctos-logcat.txt`. Note the Android version, the device and
+   the step that failed.
+9. Remove the test cluster in the app; its certificate ends after a day anyway.
 
 ### Fallback: build and publish locally
 

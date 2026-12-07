@@ -4,8 +4,10 @@ linkTitle: Not yet
 weight: 10
 ---
 
-poctos {{< version >}} is the first release: a read-only browser. The release build of 0.1.0 has not been confirmed
-on a real phone yet; 0.2 does that.
+poctos {{< version >}} is the first release: a read-only browser. It has run on a real phone
+against a real Talos cluster. The check of a release build on a phone, step by
+step, has not been run yet, so that the vault key sits in secure hardware there is known only indirectly: a release
+build refuses a key in software. 0.2 runs that check.
 
 These are not in it:
 
