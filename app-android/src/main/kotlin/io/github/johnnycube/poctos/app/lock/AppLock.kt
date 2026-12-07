@@ -98,7 +98,7 @@ class AppLock(
             // The vault's unlock holds its mutex through the prompt; a lock still closing sessions would wait behind it,
             // lock the vault right after the fingerprint and ask a second time.
             cleanup?.join()
-            val result = unlockApp()
+            val result = unlockApp(stillWanted = { started == epoch })
             when {
                 started != epoch -> lockApp()
                 result is Outcome.Failure -> mutableState.value = LockState.Locked(result.failure)

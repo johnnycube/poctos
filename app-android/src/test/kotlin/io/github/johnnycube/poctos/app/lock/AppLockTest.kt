@@ -183,6 +183,8 @@ class AppLockTest {
         runCurrent()
         assertEquals(LockState.Locked(), lock.state.value)
         assertEquals(VaultState.Locked, vault.state.value)
+        assertEquals(0, sessions.resumeCount, "the sessions never opened again, not even for a moment")
+        assertEquals(0L, sessions.revision.value, "and no screen was told to load")
     }
 
     /**

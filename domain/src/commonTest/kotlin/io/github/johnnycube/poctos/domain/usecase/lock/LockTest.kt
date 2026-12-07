@@ -37,6 +37,19 @@ class UnlockAppTest {
     }
 }
 
+class UnlockAppOvertakenTest {
+    @Test
+    fun anUnlockThatALockOvertookUnlocksTheVaultButLeavesTheSessionsClosed() = runTest {
+        val vault = FakeCredentialVault(unlocked = false)
+        val sessions = FakeClusterSessions()
+        sessions.disposeAll()
+        assertEquals(Outcome.Success(Unit), UnlockApp(vault, sessions)(stillWanted = { false }))
+        assertTrue(sessions.suspended)
+        assertEquals(0, sessions.resumeCount)
+        assertEquals(0L, sessions.revision.value)
+    }
+}
+
 class LockAppTest {
     @Test
     fun closesEverySessionBeforeLockingTheVault() = runTest {
