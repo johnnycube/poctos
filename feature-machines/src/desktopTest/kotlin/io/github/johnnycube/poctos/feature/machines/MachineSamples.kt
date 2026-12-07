@@ -91,14 +91,22 @@ internal object MachineSamples {
         )
     }
 
-    /** The last refresh failed with a long TLS message; the parts keep the answers of the one before. */
+    /**
+     * The last refresh failed with a TLS message of about the 300 characters the gateway lets through; the parts keep the
+     * answers of the one before. Its end names what to fix, so it must be shown.
+     */
     const val REFRESH_FAILURE_END = "not signed by the CA of this cluster's talosconfig"
-    val refreshFailed = controlPlane.copy(
-        failure = TalosFailure.Server(
-            "Unavailable",
-            "authentication handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown " +
-                "authority; the certificate of 10.20.0.12:50000 expired and was " + REFRESH_FAILURE_END,
-        ),
+    const val LONG_SERVER_MESSAGE: String = "rpc error: code = Unavailable desc = connection error: desc = \"transport: " +
+        "authentication handshake failed: tls: failed to verify certificate: x509: certificate signed by unknown authority\" " +
+        "at 10.20.0.12:50000; it expired on 2026-11-30 and was " + REFRESH_FAILURE_END
+    val refreshFailed = controlPlane.copy(failure = TalosFailure.Server("Unavailable", LONG_SERVER_MESSAGE))
+
+    /** A machine whose status call was refused with a message as long as the gateway lets through. */
+    val membersLongFailure = members.copy(
+        rows = members.rows.map { row ->
+            val failure = TalosFailure.PermissionDenied(LONG_SERVER_MESSAGE)
+            if (row.member.hostname == "talos-cp-3") row.copy(status = NodeStatus.Failed(failure)) else row
+        },
     )
 
     val loading = MachineState(route(homelab[0]))

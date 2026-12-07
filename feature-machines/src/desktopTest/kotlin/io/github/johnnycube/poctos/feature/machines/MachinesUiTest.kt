@@ -124,6 +124,7 @@ class MachinesUiTest {
      */
     @Test
     fun aRefreshFailureScrollsWithThePartsAndIsWhole() {
+        assertTrue(MachineSamples.LONG_SERVER_MESSAGE.length in 280..300, "about the gateway's cap of 300")
         val phone = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
         ScreenshotMatrix.render(phone, width = 320, fontScale = 2f, content = { MachineScreen(MachineSamples.refreshFailed, {}) }) {
             assertWholeContaining(MachineSamples.REFRESH_FAILURE_END)

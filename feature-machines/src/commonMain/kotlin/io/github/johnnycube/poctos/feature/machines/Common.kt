@@ -29,15 +29,16 @@ import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
-import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 
 /** How often a screen refreshes by itself while auto refresh is on and the screen is composed. */
 val AutoRefreshPeriod: Duration = 30.seconds
@@ -113,7 +114,8 @@ fun FailureBlock(
 /**
  * The failure sentence with the failed glyph; for a screen, a section or a row that cannot answer. It is shown whole,
  * at any font size, unless [collapsedLines] is given: then, for a row with little room, it folds to that many lines
- * and offers "Show all".
+ * and offers "Show all". Whole means past [UntrustedText]'s usual 256 code points: the gateway lets 300 characters of
+ * a server's message through, and the sentence around it adds more; the end of an x509 chain says what to fix.
  */
 @Composable
 fun FailureLine(failure: TalosFailure, modifier: Modifier = Modifier, collapsedLines: Int? = null) {
@@ -123,7 +125,14 @@ fun FailureLine(failure: TalosFailure, modifier: Modifier = Modifier, collapsedL
         val text = failureText(failure)
         val style = MaterialTheme.typography.bodyMedium
         if (collapsedLines == null) {
-            UntrustedText(text, style = style, color = PoctosTheme.colors.text, maxLines = Int.MAX_VALUE, allowLineBreaks = true)
+            UntrustedText(
+                text,
+                style = style,
+                color = PoctosTheme.colors.text,
+                maxLines = Int.MAX_VALUE,
+                allowLineBreaks = true,
+                maxLength = EXPANDABLE_MAX_LENGTH,
+            )
         } else {
             ExpandableUntrustedText(text, collapsedLines, style = style, color = PoctosTheme.colors.text)
         }

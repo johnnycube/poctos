@@ -102,6 +102,7 @@ import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
@@ -160,6 +161,8 @@ fun AddClusterScreen(
                         color = PoctosTheme.colors.status(HealthState.FAILED),
                         maxLines = 6,
                         allowLineBreaks = true,
+                        // Up to the gateway's 300 characters of a server's message and the sentence around it.
+                        maxLength = EXPANDABLE_MAX_LENGTH,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }

@@ -149,6 +149,15 @@ class MembersTableUiTest {
         assertEquals(listOf<MembersIntent>(MembersIntent.SortBy(MemberColumn.STATUS)), intents)
     }
 
+    /** A screen reader hears a node's failure as whole as Show all shows it, up to the gateway's 300 characters. */
+    @Test
+    fun aLongFailureIsReadWhole() {
+        ScreenshotMatrix.render(expanded, content = { MembersScreen(MachineSamples.membersLongFailure, {}) }) {
+            val sentence = description(MembersTags.member("talos-cp-3")).orEmpty()
+            assertTrue(MachineSamples.REFRESH_FAILURE_END in sentence, sentence)
+        }
+    }
+
     /** The chosen column says how it sorts and that choosing it again turns the order around. */
     @Test
     fun theSortSheetSaysThatChoosingAgainReverses() {

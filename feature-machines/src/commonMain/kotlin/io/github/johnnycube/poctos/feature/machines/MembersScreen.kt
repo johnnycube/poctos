@@ -105,6 +105,7 @@ import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.statusWord
+import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedString
 import io.github.johnnycube.poctos.ui.text.UntrustedText
@@ -480,10 +481,15 @@ private fun rowSentence(row: MemberRow): String {
 
 @Composable
 private fun statusWithReason(word: String, reason: String?): String =
-    if (reason.isNullOrBlank()) word else stringResource(Res.string.members_status_reason, word, spoken(reason, allowLineBreaks = true))
+    if (reason.isNullOrBlank()) {
+        word
+    } else {
+        // As long as Show all shows it: a node's failure carries up to 300 characters of the server's message.
+        stringResource(Res.string.members_status_reason, word, spoken(reason, allowLineBreaks = true, maxLength = EXPANDABLE_MAX_LENGTH))
+    }
 
-private fun spoken(value: String, allowLineBreaks: Boolean = false): String =
-    UntrustedString.of(value, allowLineBreaks = allowLineBreaks).visibleText
+private fun spoken(value: String, allowLineBreaks: Boolean = false, maxLength: Int = UntrustedString.DEFAULT_MAX_LENGTH): String =
+    UntrustedString.of(value, maxLength, allowLineBreaks).visibleText
 
 @Composable
 private fun columnName(column: MemberColumn): String = stringResource(
