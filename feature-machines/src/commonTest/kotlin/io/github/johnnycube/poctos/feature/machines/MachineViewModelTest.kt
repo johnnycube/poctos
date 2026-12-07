@@ -118,8 +118,8 @@ class MachineViewModelTest {
         assertTrue(parts.all { it is Outcome.Success })
         assertTrue(
             seen.none { state ->
-                state.failure != null ||
-                    state.detail?.let { listOf(it.version, it.status, it.services, it.memory, it.load) }.orEmpty().any { it is Outcome.Failure }
+                val detail = state.detail?.let { listOf(it.version, it.status, it.services, it.memory, it.load) }.orEmpty()
+                state.failure != null || detail.any { it is Outcome.Failure }
             },
             "seen: $seen",
         )
