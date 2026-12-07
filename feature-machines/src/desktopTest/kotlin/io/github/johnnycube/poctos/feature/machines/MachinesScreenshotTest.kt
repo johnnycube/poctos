@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import kotlin.test.Test
 
 class MachinesScreenshotTest {
@@ -21,6 +22,20 @@ class MachinesScreenshotTest {
         sizes = listOf(ScreenshotSize.COMPACT),
         interact = {
             onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").performSemanticsAction(SemanticsActions.OnClick)
+        },
+    ) { MembersScreen(MachineSamples.members, {}) }
+
+    /** The focus ring on the auto refresh chip, on: the accent edge of a selection and the ring outside it. */
+    @Test
+    fun focusAutoRefresh() = ScreenshotMatrix.capture(
+        "focus-auto-refresh",
+        height = 200,
+        sizes = listOf(ScreenshotSize.COMPACT),
+        themes = ScreenshotTheme.entries,
+        interact = {
+            val chip = onNodeWithContentDescription("Refresh every 30 seconds while this screen is open")
+            chip.performSemanticsAction(SemanticsActions.OnClick)
+            chip.performSemanticsAction(SemanticsActions.RequestFocus)
         },
     ) { MembersScreen(MachineSamples.members, {}) }
 

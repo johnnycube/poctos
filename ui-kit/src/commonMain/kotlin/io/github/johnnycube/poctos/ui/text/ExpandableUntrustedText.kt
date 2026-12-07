@@ -72,7 +72,7 @@ fun ExpandableUntrustedText(
                 stringResource(if (expanded) Res.string.text_show_less else Res.string.text_show_all),
                 Modifier
                     .minimumInteractiveComponentSize()
-                    .focusRing(PoctosTheme.colors.accent, PoctosShapes.control, outset = 0.dp)
+                    .focusRing(PoctosTheme.colors.accent, PoctosShapes.control)
                     .clickable(role = Role.Button) { expanded = !expanded }
                     .padding(vertical = 4.dp)
                     .actionUnderline(PoctosTheme.colors.accent),

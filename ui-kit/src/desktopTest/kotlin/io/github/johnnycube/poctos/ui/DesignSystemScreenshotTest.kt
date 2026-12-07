@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.SpanStyle
@@ -57,6 +59,7 @@ import io.github.johnnycube.poctos.ui.context.ContextBarState
 import io.github.johnnycube.poctos.ui.context.ContextBreadcrumb
 import io.github.johnnycube.poctos.ui.context.ContextDock
 import io.github.johnnycube.poctos.ui.context.ContextRail
+import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.context.NodeBadge
 import io.github.johnnycube.poctos.ui.context.RailState
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
@@ -67,6 +70,7 @@ import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -214,7 +218,7 @@ class DesignSystemScreenshotTest {
      */
     @Test
     fun focusRing() {
-        val kinds = listOf("primary", "secondary", "text-action", "row-action", "row", "chip", "icon")
+        val kinds = listOf("primary", "secondary", "text-action", "row-action", "row", "chip", "icon", "destructive")
         kinds.forEach { kind ->
             ScreenshotMatrix.capture(
                 "focus-$kind",
@@ -235,10 +239,43 @@ class DesignSystemScreenshotTest {
                         }
                         "row" -> SampleRow("talos-cp-1", "10.20.0.11", rowModifier = focused) {}
                         "chip" -> ContextChip(description = "homelab", onClick = {}, modifier = focused) { Text("homelab", style = PoctosTheme.type.code) }
+                        "destructive" -> DestructiveButton(onClick = {}, modifier = focused) { Text("Remove") }
                         else -> IconAction(PoctosIcons.Refresh, "Refresh", onClick = {}, modifier = focused)
                     }
                 }
             }
+        }
+    }
+
+    /** The ring on "Show all" under a folded failure: inside the text's bounds, like a row's. */
+    @Test
+    fun focusShowAll() = ScreenshotMatrix.capture(
+        "focus-show-all",
+        height = 160,
+        sizes = listOf(ScreenshotSize.COMPACT),
+        themes = ScreenshotTheme.entries,
+        interact = { onNode(hasText("Show all") and hasClickAction()).performSemanticsAction(SemanticsActions.RequestFocus) },
+    ) {
+        Box(Modifier.padding(16.dp)) {
+            ExpandableUntrustedText(
+                "rpc error: code = Unavailable desc = connection error: desc = \"transport: Error while dialing: dial tcp " +
+                    "10.20.0.13:50000: connect: connection refused\"; the node did not answer within 10 s",
+                collapsedLines = 2,
+            )
+        }
+    }
+
+    /** The ring on a cluster tile of the rail, the selected one beside it. */
+    @Test
+    fun focusRailTile() = ScreenshotMatrix.capture(
+        "focus-rail-tile",
+        height = 360,
+        sizes = listOf(ScreenshotSize.EXPANDED),
+        themes = ScreenshotTheme.entries,
+        interact = { onNodeWithTag(ContextTags.railCluster(edge.name)).performSemanticsAction(SemanticsActions.RequestFocus) },
+    ) {
+        Row(Modifier.fillMaxSize()) {
+            ContextRail(bars[0], RailState(listOf(homelab, edge, basement)), ContextBarActions())
         }
     }
 

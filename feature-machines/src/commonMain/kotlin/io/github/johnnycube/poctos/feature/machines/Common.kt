@@ -81,7 +81,8 @@ fun AutoRefreshToggle(enabled: Boolean, onToggle: (Boolean) -> Unit, modifier: M
             enabled = true,
             selected = enabled,
             borderColor = colors.outline,
-            selectedBorderColor = colors.outline,
+            // On the selected tint the outline falls to 2.2:1; a selection takes the accent for its edge (spec, "Contrast").
+            selectedBorderColor = colors.accent,
             selectedBorderWidth = 1.dp,
         ),
         modifier = modifier

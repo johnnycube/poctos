@@ -1,5 +1,8 @@
 package io.github.johnnycube.poctos.feature.clusters
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -14,6 +17,16 @@ class AddClusterScreenshotTest {
 
     @Test
     fun contexts() = ScreenshotMatrix.capture("add-contexts", height = 1100) { AddClusterScreen(AddClusterSamples.contexts, {}, {}, {}) }
+
+    /** The focus ring on a context choice, a container: 4 dp outside its 8 dp corner. */
+    @Test
+    fun focusContextChoice() = ScreenshotMatrix.capture(
+        "focus-context-choice",
+        height = 640,
+        sizes = listOf(ScreenshotSize.COMPACT),
+        themes = ScreenshotTheme.entries,
+        interact = { onNodeWithTag(AddClusterTags.context("homelab")).performSemanticsAction(SemanticsActions.RequestFocus) },
+    ) { AddClusterScreen(AddClusterSamples.contexts, {}, {}, {}) }
 
     @Test
     fun reviewReader() = ScreenshotMatrix.capture("add-review-reader") { AddClusterScreen(AddClusterSamples.reviewReader, {}, {}, {}) }
