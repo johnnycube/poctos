@@ -181,11 +181,15 @@ cover that before a release.
 
 **In every build.** `MinifiedGatewayTest` (`./gradlew :data-talos:jvmTest`) shrinks the gateway with R8 and
 `app-android/proguard-rules.pro` and runs it on the JVM against the fake apid: Ed25519, ECDSA P-256, P-384 and P-521
-and RSA identities; ECDSA P-256, P-384 and P-521 and RSA CAs, each signing as Go does; AES-GCM and ChaCha20-Poly1305;
-the X25519MLKEM768, X25519 and P-256 key exchanges; every connection in TLS 1.3. It refuses a server of another CA, an
-expired server certificate and a certificate for another address, and the shrunk gateway must fail there with the
-same failure and the same causes as the gateway before R8. It also asks for what Bouncy Castle would replace without
-a word, and compares the ClientHello before and after R8. A rule that is too narrow fails there with the missing
+and RSA identities; clusters whose CA, server and client keys are all ECDSA P-256, P-384 or P-521 or all RSA, signed
+as siderolabs/crypto signs Talos's certificates (RSA with SHA-512), and RSA CAs that sign with SHA-256 and SHA-384;
+AES-128-GCM, AES-256-GCM and ChaCha20-Poly1305; the X25519MLKEM768, X25519 and P-256 key exchanges; every connection
+in TLS 1.3, and the import of every talosconfig without an issue. It refuses a server of another CA, an expired server
+certificate and a certificate for another address, and the shrunk gateway must fail there with the same failure and
+the same causes as the gateway before R8. It also asks for what Bouncy Castle would replace without a word, asks
+Bouncy Castle alone for every certificate signature the app supports (a certificate verifies itself with the
+platform's code when Bouncy Castle lacks the algorithm, so only the import would notice), and compares the
+ClientHello before and after R8. A rule that is too narrow fails there with the missing
 class or algorithm. The rules name single classes, no patterns, and each has a case that fails without it. It runs on
 the JVM, not on Android.
 
