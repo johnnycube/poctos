@@ -356,9 +356,14 @@ Conscrypt has no Ed25519. Endpoints and nodes are routed as talosctl does: the r
 `node` metadata selects the machine. Every `TalosException` maps to one `TalosFailure` in `data-talos`; server
 messages are capped at 300 characters and shown as untrusted text.
 
-Met since talos-kmp v0.2.0, which poctos 0.1.1 is built against: the client offers TLS 1.3 alone and refuses a
-server that speaks only TLS 1.2 (P2-15). talos-kmp v0.1.1, which poctos 0.1.0 was built against, offered TLS 1.2 as
-well.
+TLS 1.3 alone: the client offers no other version and only the three TLS 1.3 cipher suites of Go's TLS, which apid
+uses. An endpoint that speaks only TLS 1.2 or older, which is never apid but a proxy or load balancer that ends TLS
+or another service, is `TalosFailure.TlsVersionUnsupported`, not `Unreachable`: the network works, a retry fails the
+same way, and the screens show it as failed, not unknown, and do not poll it. With several endpoints the call moves
+on to the next one first; the failure stands when none answered (P2-15). The TLS 1.3-only client comes with
+talos-kmp v0.2.0, which poctos 0.1.1 is built against; 0.1.1 still shows the failure as `Unreachable`.
+talos-kmp v0.1.1, which poctos 0.1.0 was built against, offered TLS 1.2 too, and the app no longer compiles against
+it.
 
 ## Security model
 
