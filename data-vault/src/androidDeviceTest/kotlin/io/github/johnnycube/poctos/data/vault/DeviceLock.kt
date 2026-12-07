@@ -24,6 +24,11 @@ object DeviceLock {
         shell("locksettings set-pin $PIN")
     }
 
+    /** Changes the PIN from [from] to [to] without removing the screen lock in between. */
+    fun changePin(from: String, to: String) {
+        shell("locksettings set-pin --old $from $to")
+    }
+
     /** Keys with `setUnlockedDeviceRequired` only work on an unlocked device; wake it and dismiss the keyguard. */
     fun ensureUnlocked() {
         shell("input keyevent KEYCODE_WAKEUP")

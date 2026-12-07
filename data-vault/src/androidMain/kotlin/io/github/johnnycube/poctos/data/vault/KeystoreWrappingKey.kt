@@ -27,9 +27,14 @@ import javax.crypto.spec.GCMParameterSpec
  * - `setUnlockedDeviceRequired(true)` for both keys: nothing decrypts while the device is locked, even with the app
  *   process alive.
  * - [userAuthentication] true (the vault key): the key works for one operation after a strong biometric or device
- *   credential prompt (`AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL`, timeout 0, API 30+), and is invalidated by a
- *   new biometric enrolment or by removing the screen lock, which [decryptCipher] reports as
- *   [WrappingKeyInvalidatedException].
+ *   credential prompt (`AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL`, timeout 0, API 30+). Because it also accepts
+ *   the device credential, the platform binds it to the secure user id of the screen lock alone, not to the enrolled
+ *   biometrics (`KeyStore2ParameterUtils.addSids`, API 37 source): enrolling or removing a fingerprint or face and
+ *   changing the PIN, pattern or password keep it; removing the screen lock invalidates it, which [decryptCipher]
+ *   reports as [WrappingKeyInvalidatedException]. `setInvalidatedByBiometricEnrollment` has no effect on such a key,
+ *   so it is not called and the builder's default (true) stays, unused. A key for biometrics alone, which a new
+ *   enrolment would invalidate, is rejected (owner, 7 December 2026): it loses the device credential as the way back
+ *   in and destroys the vault with every enrolment. A signal for a new enrolment is BACKLOG P2-17.
  * - [userAuthentication] false (the database key): no per-use authentication, by owner decision; the database holds no
  *   credentials and must open behind the lock screen.
  */
@@ -110,7 +115,6 @@ class KeystoreWrappingKey(
                 if (userAuthentication) {
                     setUserAuthenticationRequired(true)
                     setUserAuthenticationParameters(0, AUTHENTICATORS)
-                    setInvalidatedByBiometricEnrollment(true)
                 }
             }
             .build()
