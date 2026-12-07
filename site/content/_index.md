@@ -72,7 +72,9 @@ rows:
     linkText: Refresh
   - state: notyet
     name: Proven on a phone
-    text: The release build of 0.1.0 has not been confirmed on a real phone yet.
+    text: >-
+      The release build of 0.1.0 has run on a real phone against a real Talos cluster. The check of a
+      release on a phone, step by step, has not been run yet.
     link: docs/roadmap/
     linkText: Planned for 0.2
   - state: notyet

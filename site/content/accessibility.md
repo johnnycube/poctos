@@ -45,7 +45,8 @@ lists the full accessibility pass for 1.0.
 
 - No walk-through with TalkBack has been done yet, neither on a phone nor on a tablet.
 - Large font sizes, split screen and rotation have not been checked through all core flows.
-- The release build of 0.1.0 has not been confirmed on a real phone yet.
+- The release build of 0.1.0 has only been used on one phone; the check of a release on a phone,
+  step by step, has not been run yet.
 
 The first two are part of the accessibility, large font and tablet pass that is planned for 1.0; see the
 [Roadmap](/docs/roadmap/).
