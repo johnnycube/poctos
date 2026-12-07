@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,7 +78,9 @@ import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
+import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
@@ -132,6 +135,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
             "${stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)} · ${route.node}",
             style = PoctosTheme.type.monoSmall,
             color = PoctosTheme.colors.textMuted,
+            maxLines = detailLines(),
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
         )
         ActivityBar(
@@ -234,11 +238,12 @@ private fun StatusPart(status: Outcome<MachineStatus>) = Part(status) { value ->
 
 @Composable
 private fun VersionPart(version: Outcome<TalosVersion>) = Part(version) { value ->
-    UntrustedText(value.tag, style = PoctosTheme.type.mono)
+    UntrustedText(value.tag, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
     UntrustedText(
         stringResource(Res.string.machine_version_line, value.arch, value.platform, value.sha.take(SHORT_SHA)),
         style = PoctosTheme.type.monoSmall,
         color = PoctosTheme.colors.textMuted,
+        maxLines = detailLines(),
     )
 }
 
@@ -294,8 +299,11 @@ private fun ServiceLine(service: ServiceStatus) {
     Column(Modifier.fillMaxWidth().testTag(MachineTags.service(service.id)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatusGlyph(verdict.state)
-            UntrustedText(service.id, style = PoctosTheme.type.mono, modifier = Modifier.weight(1f, fill = false))
-            UntrustedText(service.state, style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
+            // The state goes below a name that leaves it no room, rather than cut the name.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                UntrustedText(service.id, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
+                UntrustedText(service.state, style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
+            }
         }
         if (service.healthMessage.isNotBlank() && verdict.state != HealthState.HEALTHY) {
             ExpandableUntrustedText(
@@ -347,8 +355,8 @@ private fun EtcdPart(etcd: EtcdDetail) {
     )
     Part(etcd.members) { members ->
         members.sortedBy { it.hostname }.forEach { member ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                UntrustedText(member.hostname, style = PoctosTheme.type.mono, modifier = Modifier.weight(1f, fill = false))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                UntrustedText(member.hostname, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
                 Text(Format.memberId(member.id), style = PoctosTheme.type.monoSmall, color = PoctosTheme.colors.textMuted)
                 if (member.isLearner) {
                     Text(stringResource(Res.string.machine_etcd_member_learner), style = MaterialTheme.typography.labelSmall)

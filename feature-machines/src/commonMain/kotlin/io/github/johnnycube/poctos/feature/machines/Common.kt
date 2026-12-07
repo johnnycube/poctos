@@ -29,6 +29,7 @@ import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
@@ -108,18 +109,22 @@ fun FailureBlock(
     }
 }
 
-/** The failure sentence with the failed glyph; for a row or a section that cannot answer. */
+/**
+ * The failure sentence with the failed glyph; for a screen, a section or a row that cannot answer. It is shown whole,
+ * at any font size, unless [collapsedLines] is given: then, for a row with little room, it folds to that many lines
+ * and offers "Show all".
+ */
 @Composable
-fun FailureLine(failure: TalosFailure, modifier: Modifier = Modifier, maxLines: Int = 4) {
+fun FailureLine(failure: TalosFailure, modifier: Modifier = Modifier, collapsedLines: Int? = null) {
     val state = if (failure.isConnectivity) HealthState.UNKNOWN else HealthState.FAILED
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(state, Modifier.padding(top = 2.dp))
-        UntrustedText(
-            failureText(failure),
-            style = MaterialTheme.typography.bodyMedium,
-            color = PoctosTheme.colors.text,
-            maxLines = maxLines,
-            allowLineBreaks = true,
-        )
+        val text = failureText(failure)
+        val style = MaterialTheme.typography.bodyMedium
+        if (collapsedLines == null) {
+            UntrustedText(text, style = style, color = PoctosTheme.colors.text, maxLines = Int.MAX_VALUE, allowLineBreaks = true)
+        } else {
+            ExpandableUntrustedText(text, collapsedLines, style = style, color = PoctosTheme.colors.text)
+        }
     }
 }

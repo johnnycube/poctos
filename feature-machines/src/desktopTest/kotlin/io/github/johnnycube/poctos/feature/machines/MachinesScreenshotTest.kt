@@ -1,11 +1,8 @@
 package io.github.johnnycube.poctos.feature.machines
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.unit.Density
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import kotlin.test.Test
@@ -51,19 +48,28 @@ class MachinesScreenshotTest {
     fun longHostnameOnAPhone() {
         val phone = listOf(ScreenshotSize.COMPACT)
         ScreenshotMatrix.capture("machine-unbroken-hostname", phone, height = 420) { MachineScreen(MachineSamples.unbrokenHostname, {}) }
-        ScreenshotMatrix.capture("machine-long-hostname-large-font", phone, height = 560) {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                MachineScreen(MachineSamples.longHostname, {})
-            }
-        }
-        ScreenshotMatrix.capture("members-large-font", phone, height = 1100, width = 320) {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                MembersScreen(MachineSamples.membersFailed, {})
-            }
+        ScreenshotMatrix.capture("machine-long-hostname-large-font", phone, height = 560, fontScale = 2f) {
+            MachineScreen(MachineSamples.longHostname, {})
         }
         ScreenshotMatrix.capture("machine-endless-hostname", phone, height = 640) { MachineScreen(MachineSamples.endlessHostname, {}) }
+    }
+
+    /**
+     * Twice the font size on a 320 dp phone: every hostname, address and service name whole, wrapped where it must, the
+     * machine type below a name that leaves it no room, and a screen's failure never cut.
+     */
+    @Test
+    fun largeFontOnANarrowPhone() {
+        val phone = listOf(ScreenshotSize.COMPACT)
+        ScreenshotMatrix.capture("members-large-font", phone, height = 1500, width = 320, fontScale = 2f) {
+            MembersScreen(MachineSamples.members, {})
+        }
+        ScreenshotMatrix.capture("members-failed-large-font", phone, height = 700, width = 320, fontScale = 2f) {
+            MembersScreen(MachineSamples.membersLocalNetwork, {})
+        }
+        ScreenshotMatrix.capture("machine-large-font", phone, height = 3000, width = 320, fontScale = 2f) {
+            MachineScreen(MachineSamples.controlPlane, {})
+        }
     }
 
     @Test

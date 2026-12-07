@@ -3,9 +3,13 @@ package io.github.johnnycube.poctos.ui.text
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -33,12 +37,15 @@ private const val SUPPLEMENTARY = 0x10000
 /**
  * The one renderer for strings from a cluster or a file (decision 0001). The value is isolated with FSI…PDI so a
  * right-to-left name cannot reorder the row around it, invisible and control characters show as `‹U+XXXX›` markers in
- * the accent tint, the length is capped with a visible count of what was cut, and the text is never a link.
+ * the muted colour on the escape tint, the length is capped with a visible count of what was cut, and the text is never
+ * a link.
  *
- * Screen readers and tests see the visible text without the isolation marks.
+ * Screen readers and tests see the visible text without the isolation marks. Tests also see [UntrustedTextCut]: whether
+ * [maxLines] cut the text off where it is drawn.
  *
- * [highlights] are ranges of [value] that matched a search, drawn in the accent colour and a heavier weight, so a match
- * reads without colour alone. They index the raw string; an escaped character counts as its own width.
+ * [highlights] are ranges of [value] that matched a search, drawn semibold in the accent, which in poctos is the text
+ * colour itself: the weight carries the match, not a colour. They index the raw string; an escaped character counts as
+ * its own width.
  *
  * [highlight] marks its matches within plain runs, for a filter the user typed, on a tinted background; a match never
  * spans an escape, so the marking cannot make an escaped character look like part of the text.
@@ -82,17 +89,28 @@ fun UntrustedText(
         render(value, escapeStyle, omittedText, highlights, highlightStyle, highlight, matchStyle)
     }
     val spoken = value.visibleText + (omittedText?.let { " $it" } ?: "")
+    var cut by remember { mutableStateOf(false) }
     Text(
         text = rendered,
-        modifier = modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
+        modifier = modifier.clearAndSetSemantics {
+            text = AnnotatedString(spoken)
+            this[UntrustedTextCut] = cut
+        },
         style = style,
         color = color,
         maxLines = maxLines,
-        overflow = overflow,
+        // A middle ellipsis exists for one line only; a wrapped value ends in an ellipsis after its last line instead.
+        overflow = if (maxLines > 1 && overflow == TextOverflow.MiddleEllipsis) TextOverflow.Ellipsis else overflow,
         softWrap = maxLines > 1,
-        onTextLayout = onTextLayout,
+        onTextLayout = {
+            cut = it.hasVisualOverflow
+            onTextLayout(it)
+        },
     )
 }
+
+/** Whether an [UntrustedText] is cut off by its line limit where it is drawn; for tests of large font sizes. */
+val UntrustedTextCut: SemanticsPropertyKey<Boolean> = SemanticsPropertyKey("UntrustedTextCut")
 
 private const val MATCH_ALPHA = 0.32f
 

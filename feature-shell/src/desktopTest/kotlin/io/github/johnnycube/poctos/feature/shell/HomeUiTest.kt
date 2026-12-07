@@ -1,11 +1,10 @@
 package io.github.johnnycube.poctos.feature.shell
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.performScrollTo
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.ui.context.ContextTags
@@ -66,12 +65,7 @@ class HomeUiTest {
     @Test
     fun aLargeFontMovesActionsBelowInsteadOfSqueezingTheText() {
         listOf(1f to false, 2f to true).forEach { (fontScale, below) ->
-            ScreenshotMatrix.render(compact, width = 320, content = {
-                val density = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                    ShellScreen(ShellSamples.home, {})
-                }
-            }) {
+            ScreenshotMatrix.render(compact, width = 320, fontScale = fontScale, content = { ShellScreen(ShellSamples.home, {}) }) {
                 val name = onNodeWithText("basement", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                 val remove = onNodeWithTag(HomeTags.remove("basement")).fetchSemanticsNode().boundsInRoot
                 val title = onNodeWithText("Clusters").fetchSemanticsNode().boundsInRoot
@@ -79,6 +73,23 @@ class HomeUiTest {
                 assertEquals(below, remove.top >= name.bottom, "Remove below the name at font scale $fontScale")
                 assertEquals(below, title.top >= add.bottom, "Title below Add cluster at font scale $fontScale")
             }
+        }
+    }
+
+    /** At twice the font size on a small phone, the sheet scrolls and both of its buttons can be reached. */
+    @Test
+    fun atTwiceTheFontSizeTheRemovalSheetReachesItsButtons() {
+        val intents = mutableListOf<ShellIntent>()
+        ScreenshotMatrix.render(compact, height = 640, width = 320, fontScale = 2f, content = { ShellScreen(ShellSamples.removal, intents::add) }) {
+            onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performScrollTo().assertIsDisplayed().performClick()
+        }
+        assertEquals(listOf<ShellIntent>(ShellIntent.ConfirmRemoval), intents)
+    }
+
+    @Test
+    fun atTwiceTheFontSizeTheEmptyHomeReachesTheImport() {
+        ScreenshotMatrix.render(compact, height = 640, width = 320, fontScale = 2f, content = { ShellScreen(ShellSamples.empty, {}) }) {
+            onNodeWithTag(HomeTags.IMPORT).performScrollTo().assertIsDisplayed()
         }
     }
 

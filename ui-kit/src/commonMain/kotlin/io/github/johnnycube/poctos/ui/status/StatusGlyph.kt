@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.math.PI
 import kotlin.math.cos
@@ -40,7 +41,7 @@ object StatusVocabulary {
  * falls back to an emoji. Decorative on its own: [StatusBadge] carries the word and the semantics.
  */
 @Composable
-fun StatusGlyph(state: HealthState, modifier: Modifier = Modifier, size: Dp = 16.dp) {
+fun StatusGlyph(state: HealthState, modifier: Modifier = Modifier, size: Dp = 16.dp.scaledLikeText()) {
     val colour = PoctosTheme.colors.status(state)
     val cutout = PoctosTheme.colors.surface
     Canvas(modifier.size(size)) {

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,7 +63,10 @@ import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusBadge
+import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.detailLines
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -177,14 +181,17 @@ private fun MemberLine(row: MemberRow, selected: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                UntrustedText(member.hostname, style = PoctosTheme.type.mono, modifier = Modifier.weight(1f, fill = false))
+            // The hostname is what tells the rows apart: it wraps whole, and the machine type goes to the next line
+            // when the two do not fit side by side.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                UntrustedText(member.hostname, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
                 Text(machineTypeText(member.machineType), style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
             }
             UntrustedText(
                 listOf(member.node, member.operatingSystem).filter { it.isNotBlank() }.joinToString(" · "),
                 style = PoctosTheme.type.monoSmall,
                 color = colors.textMuted,
+                maxLines = detailLines(),
             )
             StatusCell(row.status)
         }
@@ -196,7 +203,7 @@ private fun MemberLine(row: MemberRow, selected: Boolean, onClick: () -> Unit) {
 private fun StatusCell(status: NodeStatus) {
     when (status) {
         NodeStatus.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ActivitySpinner(Modifier.size(14.dp), color = PoctosTheme.colors.textMuted)
+            ActivitySpinner(Modifier.size(14.dp.scaledLikeText()), color = PoctosTheme.colors.textMuted)
             Text(
                 stringResource(Res.string.members_status_loading),
                 style = MaterialTheme.typography.labelMedium,
@@ -204,7 +211,7 @@ private fun StatusCell(status: NodeStatus) {
             )
         }
         is NodeStatus.Known -> StatusBadge(status.verdict.state, reason = status.verdict.reason)
-        is NodeStatus.Failed -> FailureLine(status.failure, maxLines = 2)
+        is NodeStatus.Failed -> FailureLine(status.failure, collapsedLines = 2)
     }
 }
 

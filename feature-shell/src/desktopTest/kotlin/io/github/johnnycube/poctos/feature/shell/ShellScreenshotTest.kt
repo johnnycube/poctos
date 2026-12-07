@@ -3,12 +3,11 @@ package io.github.johnnycube.poctos.feature.shell
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
+import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.feature.shell.lock.LockFailure
 import io.github.johnnycube.poctos.feature.shell.lock.LockScreen
 import io.github.johnnycube.poctos.feature.shell.lock.LockScreenState
@@ -43,21 +42,29 @@ class ShellScreenshotTest {
         LockScreen(LockScreenState(failure = LockFailure.KEY_INVALIDATED), onIntent = {})
     }
 
-    /** Twice the font size on a 320 dp phone: Home with its row actions, and the lock with its one action. */
+    /**
+     * Twice the font size on a 320 dp phone: Home with its row actions below the text, the removal sheet scrolled to
+     * its buttons, the empty Home, and the lock with its one action.
+     */
     @Test
     fun largeFontOnANarrowPhone() {
         val phone = listOf(ScreenshotSize.COMPACT)
-        ScreenshotMatrix.capture("home-large-font", phone, height = 900, width = 320) {
-            LargeFont { ShellScreen(ShellSamples.home, onIntent = {}) }
+        ScreenshotMatrix.capture("home-large-font", phone, height = 900, width = 320, fontScale = 2f) {
+            ShellScreen(ShellSamples.home, onIntent = {})
         }
-        ScreenshotMatrix.capture("lock-large-font", phone, ScreenshotTheme.entries, height = 900, width = 320) {
-            LargeFont { LockScreen(LockScreenState(softwareKeys = true), onIntent = {}) }
+        ScreenshotMatrix.capture(
+            "home-removal-large-font",
+            phone,
+            height = 640,
+            width = 320,
+            fontScale = 2f,
+            interact = { onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performScrollTo() },
+        ) { ShellScreen(ShellSamples.removal, onIntent = {}) }
+        ScreenshotMatrix.capture("home-empty-large-font", phone, height = 640, width = 320, fontScale = 2f) {
+            ShellScreen(ShellSamples.empty, onIntent = {})
         }
-    }
-
-    @Composable
-    private fun LargeFont(content: @Composable () -> Unit) {
-        val density = LocalDensity.current
-        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f), content = content)
+        ScreenshotMatrix.capture("lock-large-font", phone, ScreenshotTheme.entries, height = 900, width = 320, fontScale = 2f) {
+            LockScreen(LockScreenState(softwareKeys = true), onIntent = {})
+        }
     }
 }

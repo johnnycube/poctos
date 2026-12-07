@@ -1,8 +1,5 @@
 package io.github.johnnycube.poctos.feature.clusters
 
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -31,13 +28,20 @@ class AddClusterScreenshotTest {
         ScreenshotMatrix.capture("add-review-narrow", phone, ScreenshotTheme.entries, height = 760, width = 320) {
             AddClusterScreen(AddClusterSamples.reviewReader, {}, {}, {})
         }
-        ScreenshotMatrix.capture("add-review-narrow-large-font", phone, height = 1500, width = 320) {
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
-                AddClusterScreen(AddClusterSamples.reviewReader, {}, {}, {})
-            }
+        ScreenshotMatrix.capture("add-review-narrow-large-font", phone, height = 1500, width = 320, fontScale = 2f) {
+            AddClusterScreen(AddClusterSamples.reviewReader, {}, {}, {})
         }
     }
+
+    /** The contexts at twice the font size on a 320 dp phone: names and endpoints whole, Start over below Review. */
+    @Test
+    fun contextsOnANarrowPhoneAtALargeFont() = ScreenshotMatrix.capture(
+        "add-contexts-large-font",
+        listOf(ScreenshotSize.COMPACT),
+        height = 2400,
+        width = 320,
+        fontScale = 2f,
+    ) { AddClusterScreen(AddClusterSamples.contexts, {}, {}, {}) }
 
     /** The admin warning, an operator with non-blocking issues, and a certificate without any Talos role. */
     @Test

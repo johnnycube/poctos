@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.context_machines
 import io.github.johnnycube.poctos.ui.resources.context_no_cluster_hint
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -33,7 +34,7 @@ object ContextTags {
  * anything more. Never colour alone: the glyph differs and the chip's description says it in words.
  */
 @Composable
-fun RoleMarker(advice: RoleAdvice, modifier: Modifier = Modifier.size(15.dp)) {
+fun RoleMarker(advice: RoleAdvice, modifier: Modifier = Modifier.size(15.dp.scaledLikeText())) {
     val colors = PoctosTheme.colors
     when (advice) {
         RoleAdvice.READ_ONLY -> Icon(PoctosIcons.Lock, contentDescription = null, modifier = modifier, tint = colors.textMuted)

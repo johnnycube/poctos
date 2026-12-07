@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -94,7 +95,10 @@ import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.detailLines
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -226,7 +230,8 @@ private fun ColumnScope.ContextsStep(state: AddClusterState, onIntent: (AddClust
         color = colors.textMuted,
     )
     state.contexts.forEach { context -> ContextChoice(context, context.name in state.selected, onIntent) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Start over goes below Review when the two do not fit, instead of breaking its label.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         PrimaryButton(
             onClick = { onIntent(AddClusterIntent.Continue) },
             enabled = state.canContinue,
@@ -264,6 +269,7 @@ private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: 
                     context.name,
                     style = MaterialTheme.typography.titleMedium,
                     color = if (enabled) colors.text else colors.textMuted,
+                    maxLines = NAME_LINES,
                 )
                 if (context.certificate != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -272,7 +278,12 @@ private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: 
                     }
                 }
                 if (context.endpoints.isNotEmpty()) {
-                    UntrustedText(context.endpoints.joinToString(", "), style = PoctosTheme.type.monoSmall, color = colors.textMuted)
+                    UntrustedText(
+                        context.endpoints.joinToString(", "),
+                        style = PoctosTheme.type.monoSmall,
+                        color = colors.textMuted,
+                        maxLines = detailLines(),
+                    )
                 }
                 context.issues.forEach { IssueLine(it) }
             }
@@ -284,7 +295,7 @@ private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: 
 private fun IssueLine(issue: ImportIssue) {
     val state = if (issue.blocks) HealthState.FAILED else HealthState.WARNING
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        StatusGlyph(state, Modifier.padding(top = 2.dp), size = 14.dp)
+        StatusGlyph(state, Modifier.padding(top = 2.dp), size = 14.dp.scaledLikeText())
         Text(issueText(issue), style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -315,13 +326,13 @@ private fun ReviewCard(context: ContextPreview) {
         border = BorderStroke(1.dp, colors.line),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            UntrustedText(context.name, style = MaterialTheme.typography.titleMedium)
+            UntrustedText(context.name, style = MaterialTheme.typography.titleMedium, maxLines = NAME_LINES)
             RoleAdvice(context)
             Field(stringResource(Res.string.add_field_roles)) {
                 Text(context.roles.names.ifEmpty { listOf("–") }.joinToString(", "), style = PoctosTheme.type.mono)
             }
             Field(stringResource(Res.string.add_field_endpoints)) {
-                context.endpoints.forEach { UntrustedText(it, style = PoctosTheme.type.mono) }
+                context.endpoints.forEach { UntrustedText(it, style = PoctosTheme.type.mono, maxLines = NAME_LINES) }
             }
             Field(stringResource(Res.string.add_field_nodes)) {
                 if (context.nodes.isEmpty()) {
@@ -331,7 +342,7 @@ private fun ReviewCard(context: ContextPreview) {
                         color = colors.textMuted,
                     )
                 }
-                context.nodes.forEach { UntrustedText(it, style = PoctosTheme.type.mono) }
+                context.nodes.forEach { UntrustedText(it, style = PoctosTheme.type.mono, maxLines = NAME_LINES) }
             }
             context.caFingerprint?.let { fingerprint ->
                 Field(stringResource(Res.string.add_field_ca)) {

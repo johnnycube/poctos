@@ -20,6 +20,7 @@ import io.github.johnnycube.poctos.ui.resources.status_suspended
 import io.github.johnnycube.poctos.ui.resources.status_unknown
 import io.github.johnnycube.poctos.ui.resources.status_warning
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -59,7 +60,7 @@ fun StatusBadge(
         if (reason.isNullOrBlank()) {
             Text(word, style = style, color = PoctosTheme.colors.text)
         } else {
-            UntrustedText(reason, style = style, color = PoctosTheme.colors.text)
+            UntrustedText(reason, style = style, color = PoctosTheme.colors.text, maxLines = detailLines())
         }
     }
 }

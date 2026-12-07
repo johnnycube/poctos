@@ -24,6 +24,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.testing.assertWhole
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -31,6 +32,24 @@ import kotlin.test.assertEquals
 
 class AddClusterUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
+
+    /** At twice the font size on a 320 dp phone, every context name, endpoint and node is whole, wrapped where it must. */
+    @Test
+    fun atTwiceTheFontSizeEveryNameAndEndpointIsWhole() {
+        val contexts = AddClusterSamples.contexts.contexts
+        ScreenshotMatrix.render(compact, height = 4000, width = 320, fontScale = 2f, content = {
+            AddClusterScreen(AddClusterSamples.contexts, {}, {}, {})
+        }) {
+            assertWhole(*contexts.map { it.name }.toTypedArray())
+            assertWhole(*contexts.filter { it.endpoints.isNotEmpty() }.map { it.endpoints.joinToString(", ") }.toTypedArray())
+        }
+        val chosen = AddClusterSamples.reviewMixed.chosen
+        ScreenshotMatrix.render(compact, height = 6000, width = 320, fontScale = 2f, content = {
+            AddClusterScreen(AddClusterSamples.reviewMixed, {}, {}, {})
+        }) {
+            assertWhole(*chosen.flatMap { listOf(it.name) + it.endpoints + it.nodes }.distinct().toTypedArray())
+        }
+    }
 
     @Test
     fun fileAndPasteGoToThePlatform() {

@@ -2,7 +2,9 @@ package io.github.johnnycube.poctos.feature.shell.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +61,9 @@ import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
+import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
@@ -163,7 +169,7 @@ private fun ClusterText(row: ClusterRow, wide: Boolean, modifier: Modifier = Mod
     val colors = PoctosTheme.colors
     val badge = row.badge
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        UntrustedText(badge.name, style = MaterialTheme.typography.titleMedium)
+        UntrustedText(badge.name, style = MaterialTheme.typography.titleMedium, maxLines = NAME_LINES)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RoleMarker(badge.advice)
             Text(
@@ -172,7 +178,9 @@ private fun ClusterText(row: ClusterRow, wide: Boolean, modifier: Modifier = Mod
                 color = if (badge.advice == RoleAdvice.READ_ONLY) colors.textMuted else colors.text,
             )
         }
-        if (!wide) UntrustedText(row.endpoints.joinToString(", "), style = PoctosTheme.type.monoSmall, color = colors.textMuted)
+        if (!wide) {
+            UntrustedText(row.endpoints.joinToString(", "), style = PoctosTheme.type.monoSmall, color = colors.textMuted, maxLines = detailLines())
+        }
         CertificateLine(row)
     }
 }
@@ -204,7 +212,6 @@ fun RemovalQuestion(row: ClusterRow, layoutClass: LayoutClass, onIntent: (ShellI
         title = stringResource(Res.string.home_remove_title, row.badge.name),
         placement = OverlayPlacement.forPalette(layoutClass),
         onDismiss = { onIntent(ShellIntent.CancelRemoval) },
-        heightFraction = 0.4f,
     ) {
         Text(
             stringResource(Res.string.home_remove_body),
@@ -212,9 +219,11 @@ fun RemovalQuestion(row: ClusterRow, layoutClass: LayoutClass, onIntent: (ShellI
             color = colors.textMuted,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
         )
-        Row(
+        // Remove goes below Cancel, still at the end, when the two do not fit side by side.
+        FlowRow(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             TextAction(stringResource(Res.string.home_remove_cancel), onClick = { onIntent(ShellIntent.CancelRemoval) })
             DestructiveButton(
@@ -227,26 +236,32 @@ fun RemovalQuestion(row: ClusterRow, layoutClass: LayoutClass, onIntent: (ShellI
 
 @Composable
 private fun EmptyHome(onIntent: (ShellIntent) -> Unit, modifier: Modifier) {
-    Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+    // Centred while it fits; scrolls at a large font size, so the import button can always be reached.
+    BoxWithConstraints(modifier.fillMaxSize()) {
         Column(
-            Modifier.widthIn(max = Dimensions.ProseMaxWidth).align(Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).fillMaxWidth().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
-            Icon(PoctosIcons.Cluster, contentDescription = null, tint = PoctosTheme.colors.textMuted, modifier = Modifier.size(32.dp))
-            Text(
-                stringResource(Res.string.home_empty_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                stringResource(Res.string.home_empty_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = PoctosTheme.colors.textMuted,
-            )
-            Spacer(Modifier.size(4.dp))
-            PrimaryButton(onClick = { onIntent(ShellIntent.AddCluster) }, modifier = Modifier.testTag(HomeTags.IMPORT)) {
-                Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(Res.string.home_import), modifier = Modifier.padding(start = 8.dp))
+            Column(
+                Modifier.widthIn(max = Dimensions.ProseMaxWidth).align(Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(PoctosIcons.Cluster, contentDescription = null, tint = PoctosTheme.colors.textMuted, modifier = Modifier.size(32.dp))
+                Text(
+                    stringResource(Res.string.home_empty_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    stringResource(Res.string.home_empty_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PoctosTheme.colors.textMuted,
+                )
+                Spacer(Modifier.size(4.dp))
+                PrimaryButton(onClick = { onIntent(ShellIntent.AddCluster) }, modifier = Modifier.testTag(HomeTags.IMPORT)) {
+                    Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(Res.string.home_import), modifier = Modifier.padding(start = 8.dp))
+                }
             }
         }
     }

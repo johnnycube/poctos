@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -78,6 +80,9 @@ enum class OverlayPlacement {
  * button.
  *
  * [bottomInset] keeps an anchored sheet above the dock; [popoverOffset] places a popover under the breadcrumb.
+ *
+ * Below the title, [content] scrolls when it is taller than the panel, as at a large font size on a phone, so a
+ * sheet's buttons can always be reached. It therefore must not scroll lazily itself.
  */
 @Composable
 fun Overlay(
@@ -144,7 +149,7 @@ fun Overlay(
                         IconAction(PoctosIcons.Close, stringResource(Res.string.overlay_close), onDismiss, tint = colors.textMuted)
                     }
                 }
-                content()
+                Column(Modifier.verticalScroll(rememberScrollState())) { content() }
             }
         }
     }

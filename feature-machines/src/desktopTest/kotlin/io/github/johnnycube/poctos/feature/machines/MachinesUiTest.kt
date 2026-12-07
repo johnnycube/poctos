@@ -14,11 +14,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.testing.assertWhole
+import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +29,51 @@ import kotlin.test.assertTrue
 
 class MachinesUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
+
+    /**
+     * At twice the font size on a 320 dp phone, every name and address is whole, wrapped where it must: cut to one line,
+     * the three control planes all read "talo…".
+     */
+    @Test
+    fun atTwiceTheFontSizeTheMemberListShowsWholeNames() {
+        val rows = MachineSamples.members.rows.map { it.member }
+        ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = { MembersScreen(MachineSamples.members, {}) }) {
+            assertWhole(*rows.map { it.hostname }.toTypedArray())
+            assertWhole(*rows.map { listOf(it.node, it.operatingSystem).filter(String::isNotBlank).joinToString(" · ") }.toTypedArray())
+            assertWhole("nodeReady: kubelet is not healthy")
+        }
+    }
+
+    /**
+     * A failure that stands for the whole screen is never cut; a failure in a row folds to two lines and offers "Show
+     * all", as the row has room for little.
+     */
+    @Test
+    fun atTwiceTheFontSizeFailuresAreWholeOrOfferTheRest() {
+        ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = {
+            MembersScreen(MachineSamples.membersLocalNetwork, {})
+        }) {
+            assertWholeContaining("local network access")
+        }
+        ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = { MembersScreen(MachineSamples.members, {}) }) {
+            onNodeWithText("Show all").assertExists()
+        }
+    }
+
+    @Test
+    fun atTwiceTheFontSizeTheMachineShowsWholeNames() {
+        val state = MachineSamples.controlPlane
+        val detail = state.detail!!
+        val version = (detail.version as Outcome.Success).value
+        val services = (detail.services as Outcome.Success).value.map { it.id }
+        val members = (detail.etcd!!.members as Outcome.Success).value.map { it.hostname }
+        ScreenshotMatrix.render(compact, height = 4000, width = 320, fontScale = 2f, content = { MachineScreen(state, {}) }) {
+            assertWhole(state.route.hostname, "control plane · ${state.route.node}")
+            assertWhole("${version.arch} · ${version.platform} · ${version.sha.take(7)}")
+            assertWhole(*services.toTypedArray())
+            assertWhole(*members.toTypedArray())
+        }
+    }
 
     @Test
     fun tappingAMachineOpensItAndRefreshAsksAgain() {

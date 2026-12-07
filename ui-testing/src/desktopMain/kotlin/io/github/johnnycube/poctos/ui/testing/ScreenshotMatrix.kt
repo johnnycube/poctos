@@ -5,19 +5,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.ThresholdValidator
-import io.github.takahirom.roborazzi.captureRoboImage
 import io.github.johnnycube.poctos.ui.activity.ActivityTiming
 import io.github.johnnycube.poctos.ui.activity.LocalActivityTiming
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
+import io.github.takahirom.roborazzi.captureRoboImage
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -78,8 +80,9 @@ object ScreenshotMatrix {
     /**
      * Captures [content] in every cell of [sizes] by [themes]. [height] overrides the window height for components that
      * do not need a whole screen; [width] overrides the size's width, for a phone narrower than the matrix's compact
-     * one, keeping the size's layout class. [interact] runs after the first composition, for states reached by input
-     * such as an open picker; it receives the cell so it can find size-specific nodes.
+     * one, keeping the size's layout class; [fontScale] is the system font size, 2 for the largest Android offers.
+     * [interact] runs after the first composition, for states reached by input such as an open picker; it receives the
+     * cell so it can find size-specific nodes.
      */
     fun capture(
         name: String,
@@ -87,13 +90,14 @@ object ScreenshotMatrix {
         themes: List<ScreenshotTheme> = this.themes,
         height: Int? = null,
         width: Int? = null,
+        fontScale: Float = 1f,
         interact: DesktopComposeUiTest.(ScreenshotVariant) -> Unit = {},
         content: @Composable (ScreenshotVariant) -> Unit,
     ) {
         for (size in sizes) {
             for (theme in themes) {
                 val variant = ScreenshotVariant(size, theme)
-                render(variant, height ?: size.height, width ?: size.width, content = content) {
+                render(variant, height ?: size.height, width ?: size.width, fontScale, content = content) {
                     interact(variant)
                     waitForIdle()
                     onRoot().captureRoboImage("screenshots/$name/${variant.fileName}", roborazziOptions = options)
@@ -110,10 +114,16 @@ object ScreenshotMatrix {
         variant: ScreenshotVariant,
         height: Int = variant.size.height,
         width: Int = variant.size.width,
+        fontScale: Float = 1f,
         content: @Composable (ScreenshotVariant) -> Unit,
         block: DesktopComposeUiTest.() -> Unit,
     ) = runDesktopComposeUiTest(width = width, height = height, testTimeout = TEST_TIMEOUT) {
-        setContent { Themed(variant) { content(variant) } }
+        setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                Themed(variant) { content(variant) }
+            }
+        }
         waitForIdle()
         block()
     }
