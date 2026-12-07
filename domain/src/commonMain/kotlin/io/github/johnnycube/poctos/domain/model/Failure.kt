@@ -29,9 +29,9 @@ sealed interface TalosFailure {
 
     /**
      * The endpoint answered, but not in TLS 1.3: it refused the handshake for its version or offered an older one.
-     * apid always speaks TLS 1.3, so something other than apid answers there, such as a proxy or load balancer that
-     * ends TLS itself. Not a network problem: a retry fails the same way until the endpoint or the talosconfig
-     * changes. [detail] is the library's short reason, never a credential.
+     * apid always speaks TLS 1.3, so something other than apid answers there: a proxy or load balancer that ends TLS
+     * itself, or a firewall that inspects TLS, as some company and hotel networks have. Not a connection that may come
+     * back by itself: asking again fails the same way until the endpoint or the network changes. [detail] is the library's short reason, never a credential.
      *
      * [everyEndpoint] says that every endpoint of the cluster refused for the TLS version. False when another one failed
      * otherwise, for example out of reach while its node reboots: the library reports the TLS version first, but the
@@ -71,7 +71,7 @@ sealed interface TalosFailure {
 
     /**
      * True for failures where a retry may help on its own: the network, not the configuration. Not
-     * [TlsVersionUnsupported], which no retry heals.
+     * [TlsVersionUnsupported], which asking again does not heal.
      */
     val isConnectivity: Boolean get() = this is Unreachable || this == Timeout
 }

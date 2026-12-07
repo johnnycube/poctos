@@ -21,18 +21,20 @@ Only that node's row or screen shows the failure; the other machines still answe
 ## "The endpoint does not speak TLS 1.3, which every Talos node speaks, …"
 
 The full text: "The endpoint does not speak TLS 1.3, which every Talos node speaks, so something other than the node answers
-there: a proxy or load balancer that ends TLS, or another service on that address and port. Check the endpoints of
-the talosconfig."
+there: a proxy or load balancer that ends TLS, a firewall that inspects TLS, or another service on that address and
+port. Check the endpoints of the talosconfig, or try another network."
 
-Something answered at the endpoint, but only in TLS 1.2 or older. poctos speaks TLS 1.3 alone, as Talos does, so this
-is not a Talos node: the network works, and a retry fails the same way until the endpoint changes.
+Something answered at the endpoint, but only in TLS 1.2 or older. poctos speaks TLS 1.3 alone, as Talos does, so the
+answer did not come from a Talos node. Asking again fails the same way until the endpoint or the network changes.
 
 - Check the endpoints of the talosconfig (`talosctl config info` shows them). Each must be a Talos node's address on
-  the Talos API port, 50000 unless you changed it, not the Kubernetes API port or a web service on the same machine.
+  the Talos API port, 50000 unless you changed it.
 - If the endpoint is a proxy or load balancer, let it pass TCP through to the nodes (TLS passthrough) instead of
   ending TLS itself. The Talos API needs mutual TLS from the phone to the node, so nothing in between may terminate
   it.
-- After you fixed the endpoint, import the talosconfig again and remove the old cluster if the address changed.
+- On a company, school or hotel network, a firewall may inspect TLS and answer in its place. Try another network,
+  such as mobile data or the VPN that carries the cluster's network.
+- If the endpoint itself was wrong, import a corrected talosconfig and remove the old cluster.
 
 With several endpoints, poctos tries the next one first; you see this failure only when none of them answered.
 Pull down to refresh, or tap **Retry**, after you fixed the cause. **Every 30 s** stops asking a machine only when
