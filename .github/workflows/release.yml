@@ -29,7 +29,7 @@ defaults:
 jobs:
   build:
     name: Build, sign and verify the APK
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
@@ -296,7 +296,7 @@ jobs:
   publish:
     name: Publish the GitHub Release
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write # gh release create makes the release and uploads the APK
