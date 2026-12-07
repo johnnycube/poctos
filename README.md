@@ -12,7 +12,7 @@ A read-only admin browser for [Talos Linux](https://www.talos.dev) clusters on a
 quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath. Android first. Kotlin
 Multiplatform, Compose Multiplatform.
 
-## Status: 0.1.0
+## Status: 0.1.1
 
 poctos reads Talos machines through their API (apid); it never changes them. Signed APKs are attached to the
 [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium can follow them. Check the signing
@@ -32,18 +32,21 @@ What it does:
   ```
 
 - **Pinned CA, mutual TLS:** every connection trusts exactly the CA of the imported talosconfig and authenticates
-  with the client certificate. No system or user CA is ever trusted for a cluster. TLS 1.3 is preferred, and Talos
-  speaks it; a server that offers only TLS 1.2 is still accepted until TLS 1.3 becomes the minimum (backlog P2-15).
+  with the client certificate. No system or user CA is ever trusted for a cluster. TLS 1.3 only, as Talos speaks
+  it: a server that offers only TLS 1.2 is refused.
 - **Vault and app lock** exactly as in pock8s: the client key lives in an AES-256-GCM vault whose Keystore key needs
   strong biometrics or the device credential for every unlock. The local database is encrypted with SQLCipher. The
-  app starts locked and locks again after 60 seconds in the background and on screen off.
+  app starts locked and locks again after 60 seconds in the background and on screen off. A lock cancels every
+  request in flight and closes the connections; nothing starts again until you unlock.
 - **Machines:** a cluster's members from discovery, each with its own status. A machine shows its status and unmet
   conditions, Talos version, memory and load, its services with unhealthy ones on top, and on control plane nodes
   the etcd member status and member list. A node or a call that fails says so in its place; nothing is hidden.
 - **Refresh** by pulling down, by button, by itself after an unlock, and every 30 seconds while a screen is open if
   you turn that on.
-- **Adaptive shell:** a dock with the cluster and node on phones, a rail and breadcrumb on tablets, the machine
-  beside the member list on wide screens. Light and dark follow the system.
+- **Adaptive shell:** a dock with the cluster and node on phones, a rail and breadcrumb on tablets. Where there is
+  room the member list is a table you sort by its columns, and the machine opens beside it, in two columns where it
+  has the room. Light and dark follow the system.
+- **Manage on Home:** removing a cluster is behind **Manage**, and asks first.
 - **Secure by default:** no account, no analytics, no crash upload, screenshots and screen recording blocked, taps
   through overlays refused on the lock screen.
 

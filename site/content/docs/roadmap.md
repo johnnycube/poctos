@@ -11,7 +11,7 @@ planned. The versions are an order, not dates, and nothing on this page is in th
 
 | Version | What it adds |
 | --- | --- |
-| 0.2 | **Proven on a phone.** A smaller download, full machine names on phones, Obtainium confirmed, and the release build confirmed on real phones |
+| 0.2 | **Proven on a phone.** Obtainium confirmed, and the release build confirmed on real phones. The smaller download and full machine names on phones came early, in 0.1.1 |
 | 0.3 | **Logs.** Logs and dmesg of a machine and of a service: follow, pause and filter |
 | 0.4 | **More to read.** Disks, network links, addresses and mounts as `talosctl get` shows them. Cluster health. Warnings when a certificate is about to expire and when machines run different versions |
 | 0.5 | **Bridges.** Open the same cluster in [pock8s](https://pock8s.johanneskueber.com). Import a talosconfig from a QR code. Omni and proxy endpoints: imported, or refused with a reason |

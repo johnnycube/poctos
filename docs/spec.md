@@ -37,7 +37,9 @@ This document describes milestone 1 as built and the decisions behind it. The ma
 In: talosconfig import from file or clipboard, contexts, review with role advice; app lock and vault as in pock8s;
 Home with the clusters, member list, machine screen; refresh; dock, rail and breadcrumb; light and dark; debug demo
 clusters. Released as 0.1.0: a signed APK on GitHub Releases, built by the release workflow as in pock8s
-(`docs/RELEASING.md`).
+(`docs/RELEASING.md`). 0.1.1 adds what was done since: the tablet layouts, Home's Manage mode, the lock that cancels
+the requests in flight, the narrower keep rules, the licence texts in the APK, and TLS 1.3 alone through talos-kmp
+v0.2.0.
 
 Not in milestone 1: logs and dmesg, any write (reboot, upgrade, reset, apply config), Kubernetes integration, QR
 import, store listings, iOS, desktop and web apps.
@@ -351,8 +353,9 @@ Conscrypt has no Ed25519. Endpoints and nodes are routed as talosctl does: the r
 `node` metadata selects the machine. Every `TalosException` maps to one `TalosFailure` in `data-talos`; server
 messages are capped at 300 characters and shown as untrusted text.
 
-Not met yet: the client offers TLS 1.2 as well and completes a handshake with a TLS 1.2-only server; P2-15 makes
-TLS 1.3 the minimum.
+Met since talos-kmp v0.2.0, which poctos 0.1.1 is built against: the client offers TLS 1.3 alone and refuses a
+server that speaks only TLS 1.2 (P2-15). talos-kmp v0.1.1, which poctos 0.1.0 was built against, offered TLS 1.2 as
+well.
 
 ## Security model
 
@@ -399,14 +402,14 @@ removes the clusters too, because they cannot connect without their keys.
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
 SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric. talos-kmp as an included build, with Wire,
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
-0.1.0). minSdk 30, targetSdk 37.
+0.1.0, v0.2.0 for 0.1.1). minSdk 30, targetSdk 37.
 
 ## Decided for later versions
 
 Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the distribution plan and the gate for
 1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
 
-- **Logs and dmesg** come in 0.3 (P2-2), once talos-kmp follows streams.
+- **Logs and dmesg** come in 0.3 (P2-2), on the followed streams of talos-kmp v0.2.0.
 - **More to read** comes in 0.4 (P3-1 to P3-6): disks, network links, addresses and mounts as `talosctl get` shows
   them, cluster health, and warnings for expiring certificates and version skew.
 - **The link to pock8s, QR import, and Omni and proxy endpoints** come in 0.5 (P2-8, P2-4, P2-11).

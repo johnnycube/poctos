@@ -11,9 +11,9 @@ version. `docs/RELEASING.md` has the steps for the tag and the release.
 
 | Version | Theme | Backlog rows | What ships | Needs first |
 | --- | --- | --- | --- | --- |
-| 0.1 | Read-only browser | P1-1 to P1-17, R1-1 to R1-3 | Released as 0.1.0. Talosconfig import with role advice, vault and app lock, members, the machine screen with services and etcd, refresh | |
+| 0.1 | Read-only browser | P1-1 to P1-17, R1-1 to R1-3 | Released as 0.1.0. Talosconfig import with role advice, vault and app lock, members, the machine screen with services and etcd, refresh. 0.1.1, a release for testing on a phone, adds what was done since: the narrower keep rules and long machine titles of 0.2 (P2-5, P2-7), the sibling look (P2-18), the licence texts in the APK (P2-19), Home's Manage mode (P2-21), the tablet layouts (P2-22), the lock that cancels the requests in flight (P2-23), and TLS 1.3 alone through talos-kmp v0.2.0 (P2-15) | |
 | 0.2 | Proven on a phone | P2-1, P2-5, P2-7, P2-10 (the Obtainium part) | The release build checked on a real device with a hardware-backed Keystore. Narrower Bouncy Castle keep rules, so a smaller APK. Long machine titles shown whole on a phone. Obtainium set up and tried | |
-| 0.3 | Logs | P2-2 | Logs and dmesg of a machine and of a service: follow, pause, filter, a bounded buffer | talos-kmp: followed streams (logs, dmesg) |
+| 0.3 | Logs | P2-2 | Logs and dmesg of a machine and of a service: follow, pause, filter, a bounded buffer | talos-kmp: followed streams (logs, dmesg), in v0.2.0 |
 | 0.4 | More to read | P3-1 to P3-6 | Disks, network links, addresses and mounts as `talosctl get` shows them. Cluster health. Warnings for certificates that expire and for version skew | talos-kmp: resource get and list |
 | 0.5 | Bridges | P2-8, P2-4, P2-11 | Open the same cluster in pock8s. QR import of a talosconfig. Omni and proxy endpoints: imported, or refused with a reason | |
 | 0.6 | Writes behind a window | P2-3 | Reboot, shutdown and upgrade of a machine, and nothing else. Only inside a time-limited write window that a fresh authentication opens. Only with a certificate whose Talos role allows that call | Its own spec section. talos-kmp: the write calls reboot, shutdown and upgrade |

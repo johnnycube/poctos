@@ -56,7 +56,7 @@ With colons, as some tools print it:
 `apksigner` is part of the Android SDK build tools. Run:
 
 ```
-apksigner verify --print-certs poctos-0.1.0.apk
+apksigner verify --print-certs poctos-{{< version >}}.apk
 ```
 
 The line with `certificate SHA-256 digest:` must show the fingerprint above. Older build tools start that line with
@@ -66,7 +66,7 @@ not from this project. Do not install it.
 To check that the download is complete, compare it with the checksum file:
 
 ```
-sha256sum -c poctos-0.1.0.apk.sha256
+sha256sum -c poctos-{{< version >}}.apk.sha256
 ```
 
 ## After the install

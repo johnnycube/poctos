@@ -10,7 +10,7 @@ key, Play App Signing with a key that Google generates plus a separate upload ke
 uploaded to Google.
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
-(for 0.1.0: `v0.1.1`), never against a branch.
+(for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`), never against a branch.
 
 ## The release key
 
@@ -223,10 +223,17 @@ adb shell rm /sdcard/Download/reader-talosconfig.yaml
 
 The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
-Last run: 7 December 2026, API 37 emulator, Talos v1.14.7 in docker; members and a control plane machine with etcd
-loaded, nothing in logcat. That walk was built against talos-kmp `v0.1.1`. talos-kmp's `main` has since changed
-how a client closes its connections (backlog P2-16): the walk does not cover that, and it is due again for the tag
-that `.github/talos-kmp-ref` names at the next release.
+Last run: 7 December 2026, for 0.1.1, built against the release commit of talos-kmp `v0.2.0` (the code of its
+`main` at 12194ea), API 37 emulator, Talos v1.14.7 in docker with one control plane and one worker. The review
+showed `os:reader`, `Ed25519` and the CA fingerprint computed from the talosconfig; the members and the control plane
+machine with its services and etcd loaded. Then five locks: one by screen off on an idle machine, three by screen
+off right after a tap on Refresh of the machine and one right after a tap on Refresh of the member list; after each
+unlock the screen loaded again without a failure. Whether a call was still in flight at a lock cannot be seen from
+outside; the loads of the docker cluster take a fraction of a second. The `grep` printed nothing, and neither did one
+for `StrictMode`, `NetworkOnMainThreadException`, `internal_error` and `Failed to read record`. The app's process
+logged one line of a library: Bouncy Castle's warning `String security property [jdk.tls.disabledAlgorithms]
+defaulted to: ...` at the first connection, which names no address, host or certificate. The walk before, of 0.1.0
+with talos-kmp `v0.1.1`, saw nothing in logcat.
 
 ### Check a release on a phone
 
@@ -291,10 +298,10 @@ the phone on USB debugging and `$ANDROID_HOME/build-tools/37.0.0/` on the path:
    adb logcat -d --pid "$(adb shell pidof io.github.johnnycube.poctos | tr -d '\r')"
    ```
 
-   One warning is expected until talos-kmp closes its connections cleanly (backlog P2-16): Bouncy Castle's TLS
-   reports the closed socket, "raised fatal(2) internal_error(80) alert: Failed to read record", with
-   `SocketException: Socket closed`. It has been seen on the JVM; on Android nobody has looked yet, so note
-   whether it is there. A lock cancels the requests in flight on the main thread, so OkHttp's cancel handlers run
+   Since talos-kmp v0.2.0 a closed client ends its connections cleanly (backlog P2-16), so Bouncy Castle's
+   warning of a closed socket, "raised fatal(2) internal_error(80) alert: Failed to read record", with
+   `SocketException: Socket closed`, should not appear; the emulator walk of 0.1.1 saw none. Note whether it is
+   there. A lock cancels the requests in flight on the main thread, so OkHttp's cancel handlers run
    there: note any `StrictMode` line and any `NetworkOnMainThreadException`, and lock while a machine is loading at
    least once. Note every other line that comes from a library of the app (Bouncy Castle, OkHttp, gRPC), and any line
    that holds an address, a hostname or a part of a certificate.
