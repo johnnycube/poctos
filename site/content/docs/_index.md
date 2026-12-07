@@ -19,6 +19,7 @@ machine.
 8. [Phones and tablets](layouts/): the dock, the rail and two panes.
 9. [Troubleshooting and FAQ](troubleshooting/).
 10. [What poctos does not do yet](not-yet/).
+11. [Roadmap](roadmap/): what comes next and what is not planned.
 
 The security model is on its own page: [Security](/security/). For the Kubernetes side of the same cluster, see
 poctos's sibling [pock8s](https://pock8s.johanneskueber.com).
