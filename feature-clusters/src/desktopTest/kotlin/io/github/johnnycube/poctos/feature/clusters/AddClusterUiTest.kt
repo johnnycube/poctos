@@ -2,7 +2,9 @@ package io.github.johnnycube.poctos.feature.clusters
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,6 +34,22 @@ import kotlin.test.assertEquals
 
 class AddClusterUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
+
+    /**
+     * The fingerprint is one text, so selecting and copying it gives exactly the fingerprint, with single spaces between
+     * the groups and no line breaks, at every width and font size where it breaks into halves, quarters or pairs.
+     */
+    @Test
+    fun theFingerprintCopiesAsOneString() {
+        val fingerprint = AddClusterSamples.reviewReader.chosen.single().caFingerprint!!.display
+        listOf(ScreenshotSize.COMPACT.width to 1f, 320 to 1f, 320 to 2f, ScreenshotSize.EXPANDED.width to 1f).forEach { (width, scale) ->
+            ScreenshotMatrix.render(compact, height = 3000, width = width, fontScale = scale, content = {
+                AddClusterScreen(AddClusterSamples.reviewReader, {}, {}, {})
+            }) {
+                onAllNodesWithText(fingerprint, useUnmergedTree = true).assertCountEquals(1)
+            }
+        }
+    }
 
     /** At twice the font size on a 320 dp phone, every context name, endpoint and node is whole, wrapped where it must. */
     @Test

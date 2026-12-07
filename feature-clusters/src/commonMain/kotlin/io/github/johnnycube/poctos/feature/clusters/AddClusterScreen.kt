@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -24,16 +25,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import io.github.johnnycube.poctos.domain.model.ContextPreview
 import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
@@ -345,28 +352,7 @@ private fun ReviewCard(context: ContextPreview) {
                 context.nodes.forEach { UntrustedText(it, style = PoctosTheme.type.mono, maxLines = NAME_LINES) }
             }
             context.caFingerprint?.let { fingerprint ->
-                Field(stringResource(Res.string.add_field_ca)) {
-                    // Two halves of eight groups, side by side where the card is wide enough, else one below the other,
-                    // whatever the width of the face. Where a half does not fit one line (a narrow phone, a large font)
-                    // it breaks into quarters of four groups, and a quarter into pairs, and a larger gap keeps the
-                    // halves apart. A group is never split, and no line ends with a lone group.
-                    SelectionContainer {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val groups = fingerprint.display.split(' ')
-                            groups.chunked((groups.size + 1) / 2).forEach { half ->
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    half.chunked(FINGERPRINT_QUARTER).forEach { quarter ->
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            quarter.chunked(FINGERPRINT_QUARTER / 2).forEach { pair ->
-                                                Text(pair.joinToString(" "), style = PoctosTheme.type.fingerprint)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                Field(stringResource(Res.string.add_field_ca)) { Fingerprint(fingerprint.display) }
             }
             if (certificate != null) {
                 certificate.commonName?.let { name ->
@@ -446,5 +432,39 @@ internal fun issueText(issue: ImportIssue): String = stringResource(
     },
 )
 
-/** Groups of four hex digits on one line of a fingerprint that does not fit in halves. */
-private const val FINGERPRINT_QUARTER = 4
+/**
+ * The CA fingerprint as one text, so selecting and copying it gives the fingerprint exactly. Two halves of eight groups
+ * side by side where they fit, a wider space between them; else one half per line, then a quarter, then a pair, never
+ * a group split. The text is set exactly as wide as the line that fits, so the wrap falls between groups by itself and
+ * no line break enters the text.
+ */
+@Composable
+private fun Fingerprint(display: String) {
+    val style = PoctosTheme.type.fingerprint
+    val groups = remember(display) { display.split(' ') }
+    val half = (groups.size + 1) / 2
+    val text = remember(display) {
+        buildAnnotatedString {
+            append(display)
+            val middle = groups.take(half).sumOf { it.length + 1 } - 1
+            if (middle in display.indices) addStyle(SpanStyle(letterSpacing = FINGERPRINT_HALF_GAP), middle, middle + 1)
+        }
+    }
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available = constraints.maxWidth
+        val lineWidth = remember(text, style, available, measurer) {
+            generateSequence(groups.size) { if (it > 1) (it + 1) / 2 else null }
+                .map { count -> text.subSequence(0, groups.take(count).sumOf { it.length + 1 } - 1) }
+                .map { line -> measurer.measure(line, style, softWrap = false).size.width + 1 }
+                .firstOrNull { it <= available }
+                ?: available
+        }
+        SelectionContainer {
+            Text(text, style = style, modifier = Modifier.width(with(LocalDensity.current) { lineWidth.toDp() }))
+        }
+    }
+}
+
+/** The space between the two halves, wider than between groups, so the halves read apart on one line. */
+private val FINGERPRINT_HALF_GAP = 0.9.em
