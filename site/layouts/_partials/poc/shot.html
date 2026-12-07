@@ -1,6 +1,8 @@
 {{- /*
   A golden screenshot of the app in the visitor's theme: the light and the dark golden are both in the page, and
   custom.css shows the one that fits (.poc-light, .poc-dark). Lazy loading keeps the hidden one from being fetched.
+  An app that has one theme only names it in params.screenshotTheme of hugo.yaml ("light" or "dark"); its pictures
+  then show that theme whatever the page's theme is, because that is what the app looks like.
 
   shot     <module>/<name>/<size> under assets/screenshots (see module.mounts in hugo.yaml); "-light.png" and
            "-dark.png" are added here
@@ -8,19 +10,37 @@
   caption  optional caption (inline Markdown)
   ratio    optional "width/height", for example "400/640": shows only the top of the golden in that shape
   crop     optional "bottom": with a ratio, shows the bottom of the golden instead, for a screen that is a bottom sheet
+  full     optional true: a link to the whole picture under it, shown on screens too narrow to read a wide golden
   class    optional extra class of the figure
 */ -}}
 {{- $shot := .shot -}}
 {{- $size := cond (strings.Contains (path.Base $shot) "compact") "phone" "tablet" -}}
+{{- $themes := slice "light" "dark" -}}
+{{- with site.Params.screenshotTheme -}}
+  {{- if not (in $themes .) -}}
+    {{- errorf "params.screenshotTheme is %q; it must be light or dark, or be left out" . -}}
+  {{- end -}}
+  {{- $themes = slice . -}}
+{{- end -}}
+{{- $follows := eq (len $themes) 2 -}}
 <figure class="poc-shot {{ $size }}{{ with .class }} {{ . }}{{ end }}{{ with .ratio }} poc-crop{{ if eq $.crop "bottom" }} poc-crop-bottom{{ end }}{{ end }}">
-  {{- range $theme := slice "light" "dark" -}}
+  {{- range $theme := $themes -}}
     {{- $img := resources.Get (printf "screenshots/%s-%s.png" $shot $theme) -}}
     {{- if not $img -}}
       {{- errorf "screenshot %q has no %s golden under assets/screenshots" $shot $theme -}}
     {{- end }}
-  <img class="poc-{{ $theme }}" src="{{ $img.RelPermalink }}" width="{{ $img.Width }}" height="{{ $img.Height }}" alt="{{ $.alt }}" loading="lazy" decoding="async"{{ with $.ratio }} style="aspect-ratio: {{ . | safeCSS }}"{{ end }} />
+  <img{{ if $follows }} class="poc-{{ $theme }}"{{ end }} src="{{ $img.RelPermalink }}" width="{{ $img.Width }}" height="{{ $img.Height }}" alt="{{ $.alt }}" loading="lazy" decoding="async"{{ with $.ratio }} style="aspect-ratio: {{ . | safeCSS }}"{{ end }} />
   {{- end }}
-  {{- with .caption }}
-  <figcaption>{{ partial "poc/md.html" . }}</figcaption>
+  {{- if or .caption .full }}
+  <figcaption>
+    {{- with .caption }}{{ partial "poc/md.html" . }}{{ end -}}
+    {{- if .full -}}
+      {{- range $theme := $themes -}}
+        {{- with resources.Get (printf "screenshots/%s-%s.png" $shot $theme) }}
+    <a class="poc-full{{ if $follows }} poc-{{ $theme }}{{ end }}" href="{{ .RelPermalink }}">Open the picture in full size</a>
+        {{- end -}}
+      {{- end -}}
+    {{- end }}
+  </figcaption>
   {{- end }}
 </figure>

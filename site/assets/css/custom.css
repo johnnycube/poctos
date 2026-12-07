@@ -275,13 +275,26 @@ a[target="_blank"]::after {
   max-width: 40rem;
 }
 
-/* A screenshot that follows the theme has both goldens in the page (layouts/_partials/poc/shot.html). */
-.poc-shot img.poc-dark,
-.dark .poc-shot img.poc-light {
+/* A screenshot that follows the theme has both goldens in the page (layouts/_partials/poc/shot.html), and so has
+   the link to the full picture under a wide one. */
+.poc-shot .poc-dark,
+.dark .poc-shot .poc-light {
   display: none;
 }
 .dark .poc-shot img.poc-dark {
   display: block;
+}
+.dark .poc-shot a.poc-dark {
+  display: inline;
+}
+/* Under a wide screenshot, for a screen too narrow to read it. */
+.poc-shot .poc-full {
+  margin-inline-start: 0.5em;
+}
+@media (min-width: 60em) {
+  .poc-shot .poc-full {
+    display: none !important;
+  }
 }
 /* Only the top of a golden, in the shape its style attribute names. */
 .poc-shot.poc-crop img {
@@ -343,16 +356,17 @@ a[target="_blank"]::after {
   max-width: 40rem;
 }
 
-/* The heading, the status and the facts on the left, a screen on the right. */
+/* The heading, the status and the facts on the left, a screen on the right. On a narrow screen they stack, and
+   the screen comes before the facts, so that the first view shows the app. Only the place on the screen changes:
+   in the document the text stays together, and no link or button sits in the part that moves. */
 .poc-hero {
+  column-gap: 2rem;
   display: grid;
-  gap: 2.5rem 2rem;
+  grid-template-columns: minmax(0, 1fr);
   padding-block: 2rem 2.5rem;
 }
 .poc-hero-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  display: contents;
 }
 .poc-hero h1 {
   font-size: clamp(1.75rem, 1.15rem + 2.6vw, 2.75rem);
@@ -397,7 +411,8 @@ a[target="_blank"]::after {
   font-size: 0.9375rem;
 }
 .poc-facts {
-  margin-top: 3rem;
+  margin-top: 2.5rem;
+  order: 2;
 }
 .poc-facts > div,
 .poc-lines > div {
@@ -444,8 +459,10 @@ a[target="_blank"]::after {
 .poc-home .poc-shot.tablet img {
   width: 100%;
 }
-.poc-hero-shot {
+.poc-home .poc-hero-shot {
+  margin-top: 2rem;
   max-width: 400px;
+  order: 1;
   width: 100%;
 }
 
@@ -463,6 +480,7 @@ a[target="_blank"]::after {
   text-wrap: balance;
 }
 .poc-body {
+  container-type: inline-size; /* what is inside lays itself out by the width of this column */
   min-width: 0;
 }
 .poc-after {
@@ -554,7 +572,9 @@ a[target="_blank"]::after {
 .poc-steps p {
   margin-top: 0.25rem;
 }
-/* The fingerprint in groups of four, eight groups or four to a line, to compare it group by group. */
+/* The fingerprint in groups of four, eight groups or four to a line, to compare it group by group. The groups are
+   inline and touch, so the text is one run of 64 characters for a screen reader, a search and the clipboard; a
+   line breaks only between groups (the <wbr> of home.html). */
 .poc-steps .poc-fingerprint {
   background-color: var(--poc-inset);
   border: 1px solid var(--poc-line);
@@ -564,9 +584,8 @@ a[target="_blank"]::after {
   padding: 0.875rem 1rem;
   width: fit-content;
 }
-.poc-fingerprint-label {
+.poc-fingerprint dt {
   color: var(--poc-muted);
-  display: block;
   font-size: 0.8125rem;
   margin-bottom: 0.375rem;
 }
@@ -576,11 +595,10 @@ a[target="_blank"]::after {
   line-height: 1.6;
   max-width: 100%;
   white-space: normal;
-  width: 20ch;
+  width: 20.5ch;
 }
 .poc-fingerprint code span {
-  display: inline-block;
-  width: 5ch;
+  padding-inline-end: 1ch;
 }
 .poc-note {
   border-inline-start: 2px solid var(--poc-muted);
@@ -591,24 +609,31 @@ a[target="_blank"]::after {
 
 @media (min-width: 30em) {
   .poc-home .poc-fingerprint code {
-    width: 40ch;
+    width: 40.5ch;
   }
 }
 
-@media (min-width: 46em) {
-  /* Room enough to keep a command or a name on one line. */
-  .poc-home code {
-    white-space: nowrap;
+@media (min-width: 44em) {
+  .poc-hero {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+  .poc-hero-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .poc-facts {
+    margin-top: 3rem;
+  }
+  .poc-home .poc-hero-shot {
+    justify-self: end;
+    margin-top: 0;
   }
 }
 
 @media (min-width: 52em) {
   .poc-hero {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     padding-block: 3.5rem 3.5rem;
-  }
-  .poc-hero-shot {
-    justify-self: end;
   }
 }
 
@@ -627,10 +652,18 @@ a[target="_blank"]::after {
   }
 }
 
-@media (min-width: 75em) {
-  /* The rows become a table, as the lists of the app do on a tablet. */
+/* Room enough in the column to keep a command or a name on one line, whatever the text size. */
+@container (min-width: 34rem) {
+  .poc-home code {
+    white-space: nowrap;
+  }
+}
+
+/* The rows become a table, as the lists of the app do on a tablet: when their column has room for the four cells,
+   whatever the text size. 52rem is the cells' 42.5rem, the three gaps and some air. */
+@container (min-width: 52rem) {
   .poc-row {
-    grid-template-columns: 5.5rem 12.5rem minmax(0, 1fr) 10rem;
+    grid-template-columns: 5.5rem 12.5rem minmax(14rem, 1fr) 10rem;
   }
   .poc-row > * {
     grid-row: 1;

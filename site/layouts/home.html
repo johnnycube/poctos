@@ -13,7 +13,7 @@
     facts       list of term and value, shown under the version
     audience    who the app is for
     rows        list of state ("works" or "notyet"), name, text, link and linkText: one row per capability
-    screens     intro; tablet (shot, alt, caption, ratio); strip (list of shot, alt, caption, crop)
+    screens     intro; tablet (shot, alt, caption, ratio); strip (list of shot, alt, caption, ratio, crop)
     security    list of term and text
     install     needs; steps (list of title and text; fingerprint: true on the step that shows it); note
 */ -}}
@@ -91,7 +91,7 @@
         <h2 id="screens">On a phone and on a tablet</h2>
         <div class="poc-body">
           <p class="poc-prose">{{ partial "poc/md.html" $p.screens.intro }}</p>
-          {{ partial "poc/shot.html" (merge $p.screens.tablet (dict "class" "poc-tablet-shot")) }}
+          {{ partial "poc/shot.html" (merge $p.screens.tablet (dict "class" "poc-tablet-shot" "full" true)) }}
           <div class="poc-strip" tabindex="0" role="region" aria-label="More screenshots of {{ site.Title }}, scroll sideways">
             {{- range $p.screens.strip }}
             {{ partial "poc/shot.html" (merge (dict "ratio" "400/860") .) }}
@@ -125,14 +125,17 @@
               <h3>{{ .title }}</h3>
               <p>{{ partial "poc/md.html" .text }}</p>
               {{- if .fingerprint }}
-              <p class="poc-fingerprint">
-                <span class="poc-fingerprint-label">SHA-256 fingerprint of the signing certificate</span>
-                <code>
-                  {{- range seq 0 15 -}}
-                    <span>{{ substr $fingerprint (mul . 4) 4 }}</span>
-                  {{- end -}}
-                </code>
-              </p>
+              <dl class="poc-fingerprint">
+                <dt>SHA-256 fingerprint of the signing certificate</dt>
+                <dd>
+                  <code>
+                    {{- range seq 0 15 -}}
+                      {{- if . }}<wbr />{{ end -}}
+                      <span>{{ substr $fingerprint (mul . 4) 4 }}</span>
+                    {{- end -}}
+                  </code>
+                </dd>
+              </dl>
               {{- end }}
               {{- with .after }}
               <p>{{ partial "poc/md.html" . }}</p>
