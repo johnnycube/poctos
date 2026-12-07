@@ -65,6 +65,9 @@ class ImportClusters(
                 vault.put(cluster.vaultRef, VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem))
                     .also { if (it is Outcome.Success) clusters.save(cluster) }
             }
+            // NonCancellable returns without a check: a caller cancelled meanwhile (the import screen was reset by the
+            // lock) gets no failure to show after the unlock and no success to navigate on.
+            currentCoroutineContext().ensureActive()
             if (stored is Outcome.Failure) return stored
             imported += cluster.id
         }

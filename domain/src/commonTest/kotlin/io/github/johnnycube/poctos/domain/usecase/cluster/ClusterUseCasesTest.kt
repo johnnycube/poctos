@@ -107,6 +107,33 @@ class ImportClustersTest {
         assertEquals(listOf("lab"), rows.map { it.name })
         assertEquals(rows.map { it.vaultRef }.toSet(), vault.entries.keys)
     }
+
+    /**
+     * The lock resets the import screen, so whatever the last context's put answers must not reach it: neither a
+     * failure (the vault locked while the put waited for it), shown after the unlock, nor a success, which navigates.
+     */
+    @Test
+    fun aCallerCancelledDuringThePutGetsNoAnswer() = runTest {
+        for (lockedBeforeThePut in listOf(false, true)) {
+            val vault = FakeCredentialVault()
+            val waiting = CompletableDeferred<Unit>()
+            val slowVault = object : CredentialVault by vault {
+                override suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit> {
+                    waiting.await()
+                    return vault.put(ref, secret)
+                }
+            }
+            val import = ImportClusters(FakeClusterRepository(), slowVault, SequentialIds(), time)
+            var answer: Outcome<*>? = null
+            val running = launch { answer = import(listOf(Fixtures.context("lab"))) }
+            runCurrent()
+            running.cancel()
+            if (lockedBeforeThePut) vault.lock()
+            waiting.complete(Unit)
+            runCurrent()
+            assertNull(answer, "locked before the put: $lockedBeforeThePut")
+        }
+    }
 }
 
 class PreviewTalosconfigTest {
