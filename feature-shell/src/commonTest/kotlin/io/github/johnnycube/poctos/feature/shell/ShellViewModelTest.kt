@@ -118,6 +118,88 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun manageShowsRemovalUntilDoneOrBack() = runTest {
+        val shell = viewModel()
+        assertFalse(shell.state.value.managing)
+        shell.onIntent(ShellIntent.StartManaging)
+        assertTrue(shell.state.value.managing)
+        assertTrue(shell.state.value.consumesBack, "Back leaves Manage before the app closes")
+        shell.onIntent(ShellIntent.StopManaging)
+        assertFalse(shell.state.value.managing)
+
+        shell.onIntent(ShellIntent.StartManaging)
+        assertTrue(shell.back(), "back leaves Manage")
+        assertFalse(shell.state.value.managing)
+        assertEquals(DrillStack(Route.Home), shell.state.value.stack)
+        assertFalse(shell.back(), "then the app may close")
+    }
+
+    @Test
+    fun backClosesTheQuestionFirstThenLeavesManage() = runTest {
+        val shell = viewModel()
+        shell.onIntent(ShellIntent.StartManaging)
+        shell.onIntent(ShellIntent.RequestRemoval(lab.id))
+        shell.onIntent(ShellIntent.Back)
+        assertNull(shell.state.value.confirmRemoval)
+        assertTrue(shell.state.value.managing)
+        shell.onIntent(ShellIntent.Back)
+        assertFalse(shell.state.value.managing)
+    }
+
+    @Test
+    fun manageStaysOnWhileClustersAreRemovedAndEndsWithTheLast() = runTest {
+        val shell = viewModel()
+        shell.onIntent(ShellIntent.StartManaging)
+        shell.onIntent(ShellIntent.RequestRemoval(lab.id))
+        shell.onIntent(ShellIntent.ConfirmRemoval)
+        assertEquals(listOf("edge"), shell.state.value.clusters.map { it.badge.name })
+        assertTrue(shell.state.value.managing, "the next cluster can be removed without starting again")
+
+        shell.onIntent(ShellIntent.RequestRemoval(edge.id))
+        shell.onIntent(ShellIntent.ConfirmRemoval)
+        assertTrue(shell.state.value.clusters.isEmpty())
+        assertFalse(shell.state.value.managing, "nothing is left to manage")
+        assertFalse(shell.state.value.consumesBack)
+
+        clusters.save(lab)
+        assertFalse(shell.state.value.managing, "a cluster imported later shows on the normal Home")
+    }
+
+    /**
+     * A vault reset removes every cluster outside the shell (PoctosApp's onResetVault). The flag must not outlive the
+     * rows, or the next import would land on a Home that is still managing.
+     */
+    @Test
+    fun manageEndsWhenTheClustersGoAnotherWay() = runTest {
+        val shell = viewModel()
+        shell.onIntent(ShellIntent.StartManaging)
+        clusters.all.forEach { clusters.remove(it.id) }
+        assertFalse(shell.state.value.managing)
+        clusters.save(lab)
+        assertFalse(shell.state.value.managing, "an import after the reset shows the normal Home")
+    }
+
+    @Test
+    fun leavingHomeEndsManage() = runTest {
+        listOf(ShellIntent.OpenCluster(lab.id), ShellIntent.AddCluster, ShellIntent.GoHome).forEach { leave ->
+            val shell = viewModel()
+            shell.onIntent(ShellIntent.StartManaging)
+            shell.onIntent(leave)
+            shell.back()
+            assertEquals(Route.Home, shell.state.value.stack.top)
+            assertFalse(shell.state.value.managing, "after $leave Home shows its normal rows")
+        }
+    }
+
+    @Test
+    fun manageSurvivesProcessDeath() = runTest {
+        val saved = SavedStateHandle()
+        viewModel(saved).onIntent(ShellIntent.StartManaging)
+        val restored = viewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
+        assertTrue(restored.state.value.managing)
+    }
+
+    @Test
     fun theStackAndAnOpenQuestionSurviveProcessDeath() = runTest {
         val saved = SavedStateHandle()
         val first = viewModel(saved)

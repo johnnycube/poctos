@@ -21,9 +21,14 @@ data class ShellState(
     val stack: DrillStack = DrillStack(Route.Home),
     /** Set while Home asks whether to remove this cluster. */
     val confirmRemoval: ClusterRow? = null,
+    /** Home's Manage mode: each row shows Remove instead of opening its cluster. Only ever true on a Home with clusters. */
+    val managing: Boolean = false,
 ) {
-    /** True while Back has something to do here: close the question, pop a level or go Home. False lets the app close. */
-    val consumesBack: Boolean get() = confirmRemoval != null || stack.canPop || stack.top != Route.Home
+    /**
+     * True while Back has something to do here: close the question, leave Manage, pop a level or go Home. False lets
+     * the app close.
+     */
+    val consumesBack: Boolean get() = confirmRemoval != null || managing || stack.canPop || stack.top != Route.Home
 }
 
 /**
@@ -46,8 +51,14 @@ sealed interface ShellIntent {
 
     data class OpenCluster(val id: ClusterId) : ShellIntent
 
-    /** System back, Esc, the back arrow: closes the question first, then pops one level, then goes Home. */
+    /** System back, Esc, the back arrow: closes the question first, then leaves Manage, then pops one level, then goes Home. */
     data object Back : ShellIntent
+
+    /** Home's Manage: the rows show Remove. */
+    data object StartManaging : ShellIntent
+
+    /** Done: the rows open their clusters again. */
+    data object StopManaging : ShellIntent
 
     data class RequestRemoval(val id: ClusterId) : ShellIntent
 

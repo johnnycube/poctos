@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -26,8 +27,8 @@ import kotlin.time.Clock
 
 /**
  * State of the adaptive shell: the clusters for Home and the rail, the chrome's cluster and machine, and the drill
- * stack. App-scoped, so rotation keeps it; the stack and an open removal question live in the [SavedStateHandle] and
- * survive process death, everything else is re-derived from the use cases.
+ * stack. App-scoped, so rotation keeps it; the stack, Home's Manage mode and an open removal question live in the
+ * [SavedStateHandle] and survive process death, everything else is re-derived from the use cases.
  */
 class ShellViewModel(
     private val savedState: SavedStateHandle,
@@ -42,9 +43,14 @@ class ShellViewModel(
 
     private val removal = MutableStateFlow(savedState.get<String>(KEY_REMOVAL)?.let(::ClusterId))
 
-    private val clusters = useCases.observeClusters().onStart<List<TalosCluster>?> { emit(null) }
+    private val managing = MutableStateFlow(savedState.get<Boolean>(KEY_MANAGING) == true)
 
-    val state: StateFlow<ShellState> = combine(clusters, navigatorImpl.stack, removal) { clusters, stack, removing ->
+    // With no cluster left there is nothing to manage, however the rows went: Remove, or a vault reset outside the shell.
+    private val clusters = useCases.observeClusters()
+        .onEach { if (it.isEmpty()) setManaging(false) }
+        .onStart<List<TalosCluster>?> { emit(null) }
+
+    val state: StateFlow<ShellState> = combine(clusters, navigatorImpl.stack, removal, managing) { clusters, stack, removing, manage ->
         val rows = clusters.orEmpty().map(::row)
         val top = stack.top
         val cluster = (top as? ClusterRoute)?.cluster?.let { id -> rows.firstOrNull { it.badge.id == id }?.badge }
@@ -56,19 +62,33 @@ class ShellViewModel(
             clusters = rows,
             stack = stack,
             confirmRemoval = removing?.let { id -> rows.firstOrNull { it.badge.id == id } },
+            // The mode belongs to a Home with clusters; the intents that leave Home also end it.
+            managing = manage && top == Route.Home && rows.isNotEmpty(),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ShellState(stack = navigatorImpl.stack.value))
 
     fun onIntent(intent: ShellIntent) {
         when (intent) {
-            ShellIntent.GoHome -> navigatorImpl.navigate(Route.Home)
-            ShellIntent.AddCluster -> if (navigatorImpl.stack.value.top != Route.AddCluster) navigatorImpl.drill(Route.AddCluster)
-            is ShellIntent.OpenCluster -> navigatorImpl.navigate(Route.Members(intent.id))
+            ShellIntent.GoHome -> {
+                setManaging(false)
+                navigatorImpl.navigate(Route.Home)
+            }
+            ShellIntent.AddCluster -> {
+                setManaging(false)
+                if (navigatorImpl.stack.value.top != Route.AddCluster) navigatorImpl.drill(Route.AddCluster)
+            }
+            is ShellIntent.OpenCluster -> {
+                setManaging(false)
+                navigatorImpl.navigate(Route.Members(intent.id))
+            }
             ShellIntent.Back -> back()
+            ShellIntent.StartManaging -> setManaging(true)
+            ShellIntent.StopManaging -> setManaging(false)
             is ShellIntent.RequestRemoval -> setRemoval(intent.id)
             ShellIntent.CancelRemoval -> setRemoval(null)
             ShellIntent.ConfirmRemoval -> {
                 val id = removal.value ?: return
+                // Manage stays on for the next removal; the last one ends it with the rows (see clusters).
                 setRemoval(null)
                 viewModelScope.launch {
                     useCases.removeCluster(id)
@@ -78,16 +98,28 @@ class ShellViewModel(
         }
     }
 
-    /** Closes the question, else pops one level, else goes Home. Returns false only on Home, where the app may close. */
+    /**
+     * Closes the question, else leaves Manage, else pops one level, else goes Home. Returns false only on Home, where
+     * the app may close.
+     */
     fun back(): Boolean {
         if (removal.value != null) {
             setRemoval(null)
+            return true
+        }
+        if (state.value.managing) {
+            setManaging(false)
             return true
         }
         if (navigatorImpl.back()) return true
         if (navigatorImpl.stack.value.top == Route.Home) return false
         navigatorImpl.navigate(Route.Home)
         return true
+    }
+
+    private fun setManaging(on: Boolean) {
+        managing.value = on
+        savedState[KEY_MANAGING] = on
     }
 
     private fun setRemoval(id: ClusterId?) {
@@ -108,6 +140,7 @@ class ShellViewModel(
 
     companion object {
         private const val KEY_REMOVAL = "shell.removal"
+        private const val KEY_MANAGING = "shell.managing"
 
         fun badgeOf(cluster: TalosCluster): ClusterBadge =
             ClusterBadge(cluster.id, cluster.name, cluster.identity.roles.advice, cluster.identity.roles.names)
