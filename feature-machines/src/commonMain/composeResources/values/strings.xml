@@ -29,6 +29,8 @@
     <string name="refresh">Refresh</string>
     <string name="auto_refresh">Every 30 s</string>
     <string name="auto_refresh_description">Refresh every 30 seconds while this screen is open</string>
+    <string name="auto_refresh_paused_state">Paused</string>
+    <string name="auto_refresh_paused">Every 30 s is paused until a refresh gets an answer.</string>
 
     <!-- Machine. -->
     <string name="machine_loading">Loading this machine</string>

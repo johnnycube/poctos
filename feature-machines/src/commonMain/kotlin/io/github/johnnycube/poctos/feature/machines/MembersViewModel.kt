@@ -63,7 +63,13 @@ data class MembersState(
     val sort: MemberSort = MemberSort(),
     /** "Every 30 s": the screen refreshes by itself while it is shown. */
     val autoRefresh: Boolean = false,
-)
+) {
+    /** Whether "Every 30 s" asks again now: not while the list failed as a whole. A refresh by hand always asks. */
+    val polls: Boolean get() = autoRefresh && failure == null
+
+    /** The choice is on, but the screen does not ask now: it says so. */
+    val autoRefreshPaused: Boolean get() = autoRefresh && !polls
+}
 
 sealed interface MembersIntent {
     data object Refresh : MembersIntent

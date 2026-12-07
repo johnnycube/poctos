@@ -151,7 +151,7 @@ fun MembersScreen(
     listState: LazyListState = rememberLazyListState(),
 ) {
     var choosingSort by rememberSaveable { mutableStateOf(false) }
-    AutoRefresh(state.autoRefresh && state.failure == null) { onIntent(MembersIntent.Refresh) }
+    AutoRefresh(state.polls) { onIntent(MembersIntent.Refresh) }
     val layout = LocalLayoutClass.current
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -168,7 +168,7 @@ fun MembersScreen(
                     )
                 },
                 actions = {
-                    AutoRefreshToggle(state.autoRefresh, { onIntent(MembersIntent.AutoRefresh(it)) })
+                    AutoRefreshToggle(state.autoRefresh, { onIntent(MembersIntent.AutoRefresh(it)) }, paused = state.autoRefreshPaused)
                     IconAction(
                         PoctosIcons.Refresh,
                         stringResource(Res.string.refresh),
@@ -178,6 +178,9 @@ fun MembersScreen(
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
+            if (state.autoRefreshPaused) {
+                AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))
+            }
             // A table sorts by its header; rows have none, so a line above them offers the same choice. Not in the title,
             // whose actions do not wrap: three of them leave no room for a phone's title at a large font size.
             if (presentation == MembersPresentation.ROWS && state.rows.size > 1) {

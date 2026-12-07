@@ -171,6 +171,16 @@ class MachinesScreenshotTest {
     @Test
     fun loading() = ScreenshotMatrix.capture("machine-loading") { MachineScreen(MachineSamples.loading, {}) }
 
+    /** The machine behind an endpoint without TLS 1.3: each part's failure, and the line that says polling waits. */
+    @Test
+    fun tlsVersionPaused() {
+        ScreenshotMatrix.capture("machine-tls-version-paused", height = 1500) { MachineScreen(MachineSamples.tlsVersionPaused, {}) }
+        val phone = listOf(ScreenshotSize.COMPACT)
+        ScreenshotMatrix.capture("machine-tls-version-paused-large-font", phone, height = 3200, width = 320, fontScale = 2f) {
+            MachineScreen(MachineSamples.tlsVersionPaused, {})
+        }
+    }
+
     @Test
     fun failed() = ScreenshotMatrix.capture("machine-failed") { MachineScreen(MachineSamples.failed, {}) }
 }

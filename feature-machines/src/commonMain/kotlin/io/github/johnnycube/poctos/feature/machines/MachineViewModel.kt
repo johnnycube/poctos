@@ -38,6 +38,9 @@ data class MachineState(
      */
     val polls: Boolean
         get() = autoRefresh && failure == null && detail?.refusedForTlsOnEveryEndpoint() != true
+
+    /** The choice is on, but the screen does not ask now: it says so. */
+    val autoRefreshPaused: Boolean get() = autoRefresh && !polls
 }
 
 private fun MachineDetail.refusedForTlsOnEveryEndpoint(): Boolean =

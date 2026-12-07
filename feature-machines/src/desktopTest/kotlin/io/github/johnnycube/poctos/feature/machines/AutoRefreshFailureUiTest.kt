@@ -2,7 +2,11 @@ package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -11,6 +15,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.TalosCall
+import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +57,37 @@ class AutoRefreshFailureUiTest {
     fun aMachineOutOfReachIsAskedAgain() = runDesktopComposeUiTest(width = 400, height = 860) {
         machineFailingWith(TalosFailure.Unreachable("connection refused"))
         assertEquals(2, versionCalls())
+        onNodeWithText(PAUSED).assertDoesNotExist()
+        onNodeWithContentDescription(TOGGLE).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    /** A pause is never silent: the toggle still says on, so the screen says that it waits for a refresh. */
+    @Test
+    fun aPausedMachineSaysSo() = runDesktopComposeUiTest(width = 400, height = 860) {
+        machineFailingWith(TLS_ON_EVERY_ENDPOINT)
+        onNodeWithText(PAUSED).assertExists()
+        onNodeWithContentDescription(TOGGLE).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
+    }
+
+    /** The member list pauses when it failed as a whole, and says so the same way. */
+    @Test
+    fun aPausedMemberListSaysSo() = runDesktopComposeUiTest(width = 400, height = 860) {
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Unreachable("connection refused")
+        val cluster = DemoTalos.homelab.id
+        val navigator = RecordingNavigator(DrillStack(Route.Home).push(Route.Members(cluster)))
+        val members = MembersViewModel(cluster, harness.useCases, navigator, SavedStateHandle(), CoroutineScope(Dispatchers.Unconfined))
+        setContent {
+            PoctosTheme {
+                val state by members.state.collectAsState()
+                MembersScreen(state, members::onIntent)
+            }
+        }
+        waitForIdle()
+        onNodeWithText(PAUSED).assertDoesNotExist()
+        onNodeWithContentDescription(TOGGLE).performClick()
+        waitForIdle()
+        onNodeWithText(PAUSED).assertExists()
+        onNodeWithContentDescription(TOGGLE).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
     }
 
     @Test
@@ -83,6 +119,7 @@ class AutoRefreshFailureUiTest {
     private companion object {
         val TLS_ON_EVERY_ENDPOINT = TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "10.20.0.11:50000 does not speak TLS 1.3")
         const val TOGGLE = "Refresh every 30 seconds while this screen is open"
+        const val PAUSED = "Every 30 s is paused until a refresh gets an answer."
         const val REFRESH = "Refresh"
         const val FRAMES = 100L
     }

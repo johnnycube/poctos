@@ -161,9 +161,10 @@ so the timer stops and nothing polls behind it; a refresh that races the lock as
 while the member list as a whole or a machine's session failed, and on a machine while every part failed with
 `TlsVersionUnsupported` on every endpoint (`everyEndpoint`): that repeats on every call until the endpoint or the
 network changes. When another endpoint was only out of reach, such as a node that reboots behind a load balancer
-that ends TLS, or when a part answered, it polls on. A refresh by hand still asks. After an unlock or a granted
-local network permission every screen loads again by itself, and polls on if the choice was on. A refresh keeps the
-shown content, dimmed, until the answer replaces it.
+that ends TLS, or when a part answered, it polls on. A pause is never silent: the toggle stays on, says "Paused" to
+a screen reader, and a line under the title says that polling waits for a refresh that gets an answer. A refresh by
+hand still asks. After an unlock or a granted local network permission every screen loads again by itself, and polls
+on if the choice was on. A refresh keeps the shown content, dimmed, until the answer replaces it.
 
 ### Context chrome and layout
 

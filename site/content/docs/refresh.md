@@ -12,7 +12,8 @@ when you or the app want fresh answers:
   30 seconds. The choice belongs to the screen and survives a rotation, a resize and a lock. It also stays on when
   you leave the machine or the cluster and come back, for as long as the app runs. It pauses while the member list
   failed, and while no endpoint of a machine's cluster speaks TLS 1.3, which no retry fixes (see
-  [Troubleshooting](../troubleshooting/)); a refresh by hand still asks.
+  [Troubleshooting](../troubleshooting/)). The button stays on, and the screen says under its title that **Every 30 s**
+  is paused until a refresh gets an answer; a refresh by hand still asks.
 - **After an unlock** and **after you grant local network access**, every open screen loads again by itself; you do
   not need to retry.
 

@@ -150,7 +150,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                         )
                     },
                     actions = {
-                        AutoRefreshToggle(state.autoRefresh, { onIntent(MachineIntent.AutoRefresh(it)) })
+                        AutoRefreshToggle(state.autoRefresh, { onIntent(MachineIntent.AutoRefresh(it)) }, paused = state.autoRefreshPaused)
                         IconAction(
                             PoctosIcons.Refresh,
                             stringResource(Res.string.refresh),
@@ -169,6 +169,9 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                     maxLines = detailLines(),
                     modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
                 )
+                if (state.autoRefreshPaused) {
+                    AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))
+                }
             }
             ActivityBar(
                 active = state.loading || state.refreshing,

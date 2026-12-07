@@ -116,6 +116,13 @@ internal object MachineSamples {
         },
     )
 
+    /** Every part refused for the TLS version on every endpoint, with "Every 30 s" on: it says that it is paused. */
+    val tlsVersionPaused = homelab[0].let { machine ->
+        val failure = TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "10.20.0.11:50000 does not speak TLS 1.3")
+        val failing = machine.copy(failures = TalosCall.entries.associateWith { failure })
+        MachineState(route(failing), loading = false, detail = detail(failing, controlPlane = true), autoRefresh = true)
+    }
+
     val loading = MachineState(route(homelab[0]))
     val failed = MachineState(route(homelab[0]), loading = false, failure = TalosFailure.VaultLocked)
 }

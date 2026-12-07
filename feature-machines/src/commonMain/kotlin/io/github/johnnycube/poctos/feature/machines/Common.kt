@@ -18,12 +18,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_description
+import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_paused
+import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_paused_state
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
@@ -60,10 +63,15 @@ fun AutoRefresh(enabled: Boolean, onRefresh: () -> Unit) {
     }
 }
 
+/**
+ * The "Every 30 s" chip. [paused] says that the choice is on but the screen does not ask now ([AutoRefreshPaused]):
+ * the chip stays selected, as the choice is kept, and says "Paused" to a screen reader.
+ */
 @Composable
-fun AutoRefreshToggle(enabled: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun AutoRefreshToggle(enabled: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier, paused: Boolean = false) {
     val colors = PoctosTheme.colors
     val description = stringResource(Res.string.auto_refresh_description)
+    val pausedState = stringResource(Res.string.auto_refresh_paused_state)
     FilterChip(
         selected = enabled,
         onClick = { onToggle(!enabled) },
@@ -91,7 +99,24 @@ fun AutoRefreshToggle(enabled: Boolean, onToggle: (Boolean) -> Unit, modifier: M
         modifier = modifier
             .focusRing(colors.accent, PoctosShapes.control)
             .heightIn(min = Dimensions.MinTouchTarget)
-            .semantics { contentDescription = description },
+            .semantics {
+                contentDescription = description
+                if (paused) stateDescription = pausedState
+            },
+    )
+}
+
+/**
+ * The line that says "Every 30 s" waits: the choice is on, but the screen stopped asking because its last answer was a
+ * failure that asking again would only repeat. Nothing is paused silently; a refresh that gets an answer resumes it.
+ */
+@Composable
+fun AutoRefreshPaused(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(Res.string.auto_refresh_paused),
+        style = MaterialTheme.typography.bodySmall,
+        color = PoctosTheme.colors.textMuted,
+        modifier = modifier,
     )
 }
 
