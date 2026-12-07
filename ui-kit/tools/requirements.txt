@@ -1,0 +1,2 @@
+# The one dependency of mono_font.py, pinned; the script checks the version when it starts.
+fonttools==4.62.1

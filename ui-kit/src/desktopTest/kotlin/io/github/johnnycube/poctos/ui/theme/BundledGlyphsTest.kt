@@ -1,8 +1,10 @@
 package io.github.johnnycube.poctos.ui.theme
 
 import java.awt.Font
+import java.awt.font.FontRenderContext
 import java.io.File
 import java.nio.ByteBuffer
+import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -136,6 +138,36 @@ class BundledGlyphsTest {
         }
     }
 
+    /**
+     * The bundled mono files are the build that `ui-kit/tools/mono_font.py` records and makes from the pinned Nerd Fonts
+     * release; a font changed by hand, or built from other inputs, fails here. The sums are those of the NOTICE.
+     */
+    @Test
+    fun theMonoFontsAreTheRecordedBuild() {
+        BUILT_MONO_FONTS.forEach { (name, expected) ->
+            val digest = MessageDigest.getInstance("SHA-256").digest(File(File(root, FONT_DIR), name).readBytes())
+            assertEquals(expected, digest.joinToString("") { "%02x".format(it) }, "SHA-256 of $name")
+        }
+    }
+
+    /**
+     * The zero is the slashed one in both weights, not the dotted default of JetBrains Mono, so `0` and `O` differ by
+     * more than their width. Three points on the slash, inside the counter, are ink in `0` and empty in `O`.
+     */
+    @Test
+    fun theMonoZeroIsSlashed() {
+        fonts.filterKeys { it.startsWith(MONO_PREFIX) }.forEach { (name, font) ->
+            fun outline(character: String) = font.deriveFont(SAMPLE_SIZE)
+                .createGlyphVector(FontRenderContext(null, true, true), character).outline
+            val zero = outline("0")
+            val box = zero.bounds2D
+            val onTheSlash = listOf(0.35 to 0.6, 0.49 to 0.5, 0.63 to 0.4).map { (x, y) -> box.x + box.width * x to box.y + box.height * y }
+            assertTrue(onTheSlash.all { (x, y) -> zero.contains(x, y) }, "$name: the zero has no slash")
+            val letter = outline("O")
+            assertFalse(onTheSlash.any { (x, y) -> letter.contains(x, y) }, "$name: the points are not inside the counter")
+        }
+    }
+
     /** The feature tags of an OpenType font's GSUB table: table directory, then the GSUB header's FeatureList. */
     private fun substitutionFeatures(font: ByteArray): Set<String> {
         val data = ByteBuffer.wrap(font)
@@ -177,6 +209,11 @@ class BundledGlyphsTest {
         val XML_HEX_REFERENCE = Regex("""&#x([0-9A-Fa-f]{1,6});""")
         val XML_DECIMAL_REFERENCE = Regex("""&#([0-9]{1,7});""")
         const val MONO_PREFIX = "jetbrains_mono_nf_"
+        const val SAMPLE_SIZE = 200f
+        val BUILT_MONO_FONTS = mapOf(
+            "${MONO_PREFIX}regular.ttf" to "369c3ff3fd70b84dfe9f7f6b908cfe5f1e62d0298c885967adecaebf9bd974ce",
+            "${MONO_PREFIX}semibold.ttf" to "9a393e7f2fd3fa6305e3791044caf975eb34caed277e52be1ee4a2d537a5a2a6",
+        )
         val LIGATURE_FEATURES = setOf("liga", "calt", "clig", "dlig", "rlig")
         val TERMINAL_RANGES: Map<String, List<Int>> = mapOf(
             "box drawing" to (0x2500..0x257F).toList(),

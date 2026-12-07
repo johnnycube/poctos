@@ -1,31 +1,60 @@
 The monospace face of poctos
 
 ui-kit/src/commonMain/composeResources/font/jetbrains_mono_nf_regular.ttf and jetbrains_mono_nf_semibold.ttf are
-JetBrains Mono Nerd Font Mono, release 3.4.0 of Nerd Fonts (JetBrains Mono 2.304), modified by ui-kit/tools/mono_font.py:
-the ligature and alternate substitutions are removed, the slashed zero is the default zero, and the hinting is
-dropped. Every character of the source font is kept.
+JetBrains Mono Nerd Font Mono from Nerd Fonts release v3.4.0 (JetBrains Mono 2.304), modified by
+ui-kit/tools/mono_font.py: the ligature and alternate substitutions are removed, the slashed zero is the default zero,
+and the hinting is dropped. Every character of the source font is kept.
+
+The build, pinned in mono_font.py and checked by BundledGlyphsTest:
+
+  Nerd Fonts release   v3.4.0, archive JetBrainsMono.zip
+  sources              JetBrainsMonoNerdFontMono-Regular.ttf
+                         SHA-256 f01031f40e48dc29e1112e6b0b0450a2c6cd097f3f35cfff05c55cb311f8034c
+                       JetBrainsMonoNerdFontMono-SemiBold.ttf
+                         SHA-256 dab3a592048fc1a678dbb25434e4e2bb2a6358296dcfccb162cb8e0b8893e69a
+  fontTools            4.62.1 (ui-kit/tools/requirements.txt)
+  output               jetbrains_mono_nf_regular.ttf
+                         SHA-256 369c3ff3fd70b84dfe9f7f6b908cfe5f1e62d0298c885967adecaebf9bd974ce
+                       jetbrains_mono_nf_semibold.ttf
+                         SHA-256 9a393e7f2fd3fa6305e3791044caf975eb34caed277e52be1ee4a2d537a5a2a6
 
 JetBrains Mono
   Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
-  SIL Open Font License 1.1, the full text is in JetBrainsMono-OFL.txt beside this file.
-  JetBrains Mono declares no Reserved Font Name.
+  SIL Open Font License 1.1, full text in JetBrainsMono-OFL.txt. JetBrains Mono declares no Reserved Font Name.
+  The patched fonts keep this licence; their name table (IDs 0, 13 and 14) says so too, and the tool keeps it.
 
 Nerd Fonts (https://github.com/ryanoasis/nerd-fonts)
-  The patcher that added the glyph sets below is MIT licensed. A patched font keeps the licence of the font it was
-  made from, here the SIL Open Font License 1.1. The glyph sets come from these projects, under their own licences,
-  as the Nerd Fonts project lists them:
+  The font patcher and the project's own glyphs are under the MIT License. Its LICENSE file is not in the release
+  archive and was not available where this file was written: https://github.com/ryanoasis/nerd-fonts/blob/v3.4.0/LICENSE
 
-  Powerline Symbols and Powerline Extra Symbols   MIT
-  IEC Power Symbols                               MIT
-  Seti-UI and Custom                              MIT
-  Devicons                                        MIT
-  Octicons (GitHub)                               MIT
-  Font Awesome                                    SIL OFL 1.1 (font), CC BY 4.0 (icons)
-  Font Awesome Extension                          MIT
-  Material Design Icons                           Apache License 2.0
-  Weather Icons                                   SIL OFL 1.1
-  Font Logos                                      The Unlicense
-  Pomicons                                        SIL OFL 1.1
-  Codicons (Microsoft)                            CC BY 4.0
+The glyph sets that Nerd Fonts adds, each under its own licence, as the Nerd Fonts project lists them. "Text here"
+names the full licence text in this folder; "not here" means only the attribution and the licence's name and address
+are given, because the project's own licence file was not available.
 
-The copyright and licence lines are also in the fonts' own name table (IDs 0, 13 and 14), which the tool keeps.
+  Set                                 Source                                            Licence          Text
+  Powerline Symbols                   https://github.com/powerline/powerline            MIT              not here
+  Powerline Extra Symbols             https://github.com/ryanoasis/powerline-extra-symbols  MIT          not here
+  IEC Power Symbols                   https://unicodepowersymbol.com/                   MIT              not here
+  Seti-UI and Custom                  https://github.com/jesseweed/seti-ui              MIT              not here
+  Devicons                            https://github.com/vorillaz/devicons              MIT              not here
+  Octicons, by GitHub                 https://github.com/primer/octicons                MIT              not here
+  Font Awesome Extension              https://github.com/AndreLZGava/font-awesome-extension  MIT         not here
+  Font Awesome, by Fonticons, Inc.    https://github.com/FortAwesome/Font-Awesome       icons CC BY 4.0  CC-BY-4.0.txt
+                                                                                        font OFL 1.1     JetBrainsMono-OFL.txt (same licence)
+  Material Design Icons               https://github.com/Templarian/MaterialDesign      Apache 2.0       Apache-2.0.txt
+  Weather Icons                       https://github.com/erikflowers/weather-icons      OFL 1.1          JetBrainsMono-OFL.txt (same licence)
+  Pomicons                            https://github.com/gabrielelana/pomicons          OFL 1.1          JetBrainsMono-OFL.txt (same licence)
+  Font Logos                          https://github.com/Lukas-W/font-logos             The Unlicense    Unlicense.txt
+  Codicons, by Microsoft              https://github.com/microsoft/vscode-codicons      CC BY 4.0        CC-BY-4.0.txt
+
+Attribution for the CC BY 4.0 sets: icons from Font Awesome Free by Fonticons, Inc. (https://fontawesome.com) and
+from Codicons by Microsoft Corporation (https://github.com/microsoft/vscode-codicons), both under the Creative Commons
+Attribution 4.0 International licence (https://creativecommons.org/licenses/by/4.0/), changed only in size and
+position by the Nerd Fonts patcher.
+
+The MIT License: https://opensource.org/license/mit. The Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0.
+The Unlicense: https://unlicense.org/.
+
+Where the full texts here come from: CC-BY-4.0.txt is the legal code as Fedora ships it for libuv's documentation,
+Apache-2.0.txt the licence text that FlexSearch ships (site/assets/vendor/flexsearch/LICENSE), Unlicense.txt the text
+as Fedora ships it for assimp. Each is the unchanged standard text.
