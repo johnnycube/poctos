@@ -2,7 +2,8 @@
 
 poctos is a read-only admin browser for Talos Linux clusters on a phone. It is the sibling of pock8s and inherits
 its security model, its design language and its engineering rules; where this spec is silent, pock8s's spec applies.
-This document describes milestone 1 as built and the decisions behind it. The maintainer's task list tracks the tasks.
+This document describes milestone 1 as built and the decisions behind it. The maintainer's task list tracks the tasks, and
+`docs/ROADMAP.md` says what comes in which version on the way to 1.0.
 
 ## Summary and decision log
 
@@ -16,6 +17,7 @@ This document describes milestone 1 as built and the decisions behind it. The ma
 | One call per part of a screen | With `os:reader` some calls may be refused while others work; a refused etcd call must not blank the services |
 | Gateway on the JVM target | talos-kmp's TLS uses Bouncy Castle JSSE on the JVM; Android consumes the JVM target, like pock8s's `data-kube` |
 | Same modules, same rules as pock8s | Two apps, one way of working: the owner moves between them without relearning |
+| Writes come in 0.6, and only three: reboot, shutdown, upgrade | Decided by the owner on 7 December 2026. Until 0.6 the first row holds as written. See "Decided for later versions" and `docs/ROADMAP.md` |
 
 ## Product scope
 
@@ -194,10 +196,33 @@ SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric. talos-k
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
 0.1.0). minSdk 30, targetSdk 37.
 
+## Decided for later versions
+
+Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the distribution plan and the gate for
+1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
+
+- **Logs and dmesg** come in 0.3 (P2-2), once talos-kmp follows streams.
+- **More to read** comes in 0.4 (P3-1 to P3-6): disks, network links, addresses and mounts as `talosctl get` shows
+  them, cluster health, and warnings for expiring certificates and version skew.
+- **The link to pock8s, QR import, and Omni and proxy endpoints** come in 0.5 (P2-8, P2-4, P2-11).
+- **Writes** come in 0.6 (P2-3). The scope is reboot, shutdown and upgrade, and nothing else. A write is possible
+  only inside a time-limited write window that a fresh authentication opens, as in pock8s, and only with a
+  talosconfig whose role is `os:operator` or higher. Their spec section is written before any write code.
+- **After 1.0 or never:** reset of a machine, and if it ever comes only with the typed hostname and a second
+  confirmation; applying or patching a machine config; bootstrap; etcd operations (snapshot, defragmentation,
+  removing a member); a Keystore-held Ed25519 key (P2-6, decision 0001); iOS and desktop apps (P2-12).
+- **Distribution:** GitHub Releases with Obtainium today, F-Droid and Google Play with 1.0. Google Play gets its own
+  signing key; the release key is never handed to Google, so an install from Play and one from GitHub or F-Droid
+  cannot update each other.
+
 ## Open questions
 
-- Logs and dmesg: streaming calls, a log viewer like pock8s's, and how much to keep in memory.
-- A Keystore-held Ed25519 key once talos-kmp can sign with one and minSdk reaches 33 (decision 0001).
-- Which writes, if any, a later version offers, and behind which guard (pock8s's write window is the model).
-- Omni and talosconfigs whose contexts use proxy endpoints.
-- A link to pock8s for the Kubernetes view of the same cluster.
+- Logs and dmesg: how the viewer follows pock8s's, and how much to keep in memory.
+- Which of reboot, shutdown and upgrade Talos allows to `os:operator` and which only to `os:admin`; how long the
+  write window stays open (pock8s: 10 minutes).
+- Omni and talosconfigs whose contexts use proxy endpoints: import them, or refuse them with a reason.
+- How the link to pock8s names the same cluster there.
+- Cluster health: computed from what poctos already reads, or asked from the health check of the Talos API. The
+  warning period for certificates, and which version skews count.
+- Export and import of the clusters (P2-13): not specified and not placed in a version. It is what would move a
+  setup between an install from Google Play and one from GitHub or F-Droid.
