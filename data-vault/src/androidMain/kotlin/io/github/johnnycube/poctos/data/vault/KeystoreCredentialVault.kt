@@ -25,8 +25,9 @@ import kotlin.coroutines.CoroutineContext
  *
  * Two keys:
  * - the vault key, AES-256-GCM in the AndroidKeyStore ([KeystoreWrappingKey]): StrongBox or TEE, never software,
- *   `setUnlockedDeviceRequired`, invalidated by biometric enrolment, and usable only for one operation after a strong
- *   biometric or device credential prompt (`AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL`, timeout 0);
+ *   `setUnlockedDeviceRequired`, invalidated when the screen lock is removed (not by biometric enrolment), and usable
+ *   only for one operation after a strong biometric or device credential prompt
+ *   (`AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL`, timeout 0);
  * - a random 256-bit content key, stored only wrapped by the vault key, held in memory while unlocked.
  *
  * [unlock] passes the vault key's cipher through BiometricPrompt as a `CryptoObject` and unwraps the content key with

@@ -8,7 +8,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * A software stand-in for the Keystore key. It cannot enforce user authentication, which only a device can; the
- * instrumented tests prove that part. [invalidate] plays a new biometric enrolment or a removed screen lock.
+ * instrumented tests prove that part. [invalidate] plays a removed screen lock.
  */
 class SoftwareWrappingKey : WrappingKey {
     private var key: SecretKey? = null

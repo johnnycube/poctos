@@ -15,7 +15,10 @@ sealed interface TalosFailure {
     /** The user cancelled the biometric or device credential prompt. */
     data object AuthenticationCancelled : TalosFailure
 
-    /** The vault key is gone, typically after biometric enrolment changed. Talosconfigs must be imported again. */
+    /**
+     * The vault key can never be used again, typically because the screen lock was removed; enrolling biometrics or
+     * changing the PIN does not cause it. Talosconfigs must be imported again.
+     */
     data object VaultKeyInvalidated : TalosFailure
 
     /**
