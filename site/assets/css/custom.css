@@ -5,7 +5,7 @@
  *
  * 1. Fonts              the apps' own Atkinson Hyperlegible Next and Mono, served from /fonts
  * 2. Theme              Hextra's variables, set from the tokens; flat chrome
- * 3. Accessibility      focus outline, closed drawer, contrast, targets, links that open a new tab
+ * 3. Accessibility      focus outline, focus under the navbar, the drawer, contrast, targets, new-tab links
  * 4. Screenshots        single ones in the guide, the strip
  * 5. Home               the data sheet of layouts/home.html
  * 6. Not found          layouts/404.html
@@ -98,6 +98,27 @@ samp {
   background-color: transparent !important;
   border-top: 1px solid var(--poc-line);
 }
+/* One hairline over the footer is enough: none between the theme switch and the links. */
+.hextra-footer > hr {
+  display: none;
+}
+/* The search opens flat as well: a hairline around it, no shadow, and the page behind it dimmed but not blurred. */
+.hextra-search-dialog {
+  border-color: var(--poc-line);
+  box-shadow: none;
+}
+.hextra-search-dialog::backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* A page's heading starts where its text starts. */
+#content > h1 {
+  text-align: start;
+}
+/* A long word in a heading breaks instead of widening the page when the text is large on a small screen. */
+main :is(h1, h2, h3, h4) {
+  overflow-wrap: anywhere;
+}
 /* Hextra fades the page out above the sidebar's theme switch with a shadow in its own page colour. */
 [class*="shadow-[0_-12px_16px_"] {
   box-shadow: none !important;
@@ -121,18 +142,50 @@ samp {
   outline: none !important;
 }
 
-/* Below 768 px the closed navigation drawer is only moved out of view, so its links stayed in the tab order.
-   Hextra's menu script marks the closed drawer with aria-hidden. Hidden after the slide, shown before it. */
-@media (max-width: 767px) {
+/* The navbar is sticky. When focus moves to something the page has to scroll to, going backwards with Shift+Tab
+   or following a link to a heading, it stops below the navbar and not under it. */
+html {
+  scroll-padding-top: calc(var(--hextra-navbar-height) + 1rem);
+}
+
+/* Below Hextra's breakpoint the closed navigation drawer is only moved out of view, so its links stayed in the tab
+   order. Hextra's menu script swaps the class that moves the drawer; everything but the open state is closed, also
+   a drawer that no script ever touched. Hidden after the slide, shown before it. The breakpoint is the theme's own,
+   in rem: its script sets aria-hidden by a width in px, which is another width once the browser's font size is not
+   16 px, so these rules do not go by that attribute.
+   The open drawer covers the page, so the page and the footer leave the tab order while it is open. */
+@media (width < 48rem) {
   .hextra-sidebar-container {
     transition:
       transform 0.4s cubic-bezier(0.52, 0.16, 0.04, 1),
       visibility 0s;
   }
-  .hextra-sidebar-container[aria-hidden="true"] {
+  .hextra-sidebar-container:not([class*="translate3d(0,0,0)"]) {
     transition-delay: 0s, 0.4s;
     visibility: hidden;
   }
+  body:has(.hextra-sidebar-container[class*="translate3d(0,0,0)"]) :is(main, .hextra-footer) {
+    visibility: hidden;
+  }
+}
+
+/* Hextra's drawer reaches up to and including 48rem and its wide layout starts at 48rem. At exactly that width, a
+   small tablet held upright, the sidebar lay over the whole page with no button to close it. The wide layout wins. */
+@media (width: 48rem) {
+  .hextra-sidebar-container {
+    background-color: transparent;
+    bottom: auto;
+    padding-top: 0;
+    position: sticky;
+    width: 16rem;
+    z-index: auto;
+  }
+}
+
+/* A folded section of the sidebar only has no height, so its links stayed in the tab order and took the focus
+   where nothing shows it. */
+.hextra-sidebar-container li:not(.open) > .hextra-sidebar-children {
+  visibility: hidden;
 }
 
 /* The copy button of a code block is always shown (params.highlight.copy.display in hugo.yaml); this keeps it
@@ -150,8 +203,8 @@ samp {
   padding-inline-end: 3.5rem !important;
 }
 
-/* Contrast. Dark: the current sidebar item and a search match in the accent, the skip link in the accent's ink,
-   a lighter button under the pointer. Both themes: the search field's label and key hint. */
+/* Contrast. Dark: the current sidebar item and a search match in the accent, the skip link in the accent's ink.
+   Both themes: the search field's label, key hint and placeholder. */
 .dark .hextra-sidebar-active-item,
 .dark .hextra-search-match {
   color: var(--poc-accent);
@@ -159,16 +212,13 @@ samp {
 .dark a[href="#content"]:focus-visible {
   color: var(--poc-on-accent);
 }
-.dark .hextra-hero-button,
-.dark a.hx\:bg-primary-600 {
-  color: var(--poc-on-accent);
-}
-.dark a.hx\:bg-primary-600:hover {
-  background-color: var(--hx-color-primary-500);
-}
 .hextra-search-trigger,
 .hextra-search-trigger-kbd {
   color: var(--poc-muted);
+}
+.hextra-search-input::placeholder {
+  color: var(--poc-muted);
+  opacity: 1;
 }
 
 /* The arrow that folds a sidebar section is 18 px; this makes the place to hit 24 px without moving the arrow. */
@@ -178,7 +228,8 @@ samp {
   position: absolute;
 }
 
-/* A link that opens a new tab says so to a screen reader. The arrow of params.externalLinkDecoration shows it. */
+/* A link that opens a new tab says so to a screen reader. In the text, the arrow of params.externalLinkDecoration
+   shows it as well. */
 a[target="_blank"]::after {
   clip-path: inset(50%);
   content: " (opens in a new tab)";
