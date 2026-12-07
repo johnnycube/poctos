@@ -17,6 +17,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.johnnycube.poctos.app.clusters.SourceResult
+import io.github.johnnycube.poctos.app.clusters.readPickedFile
 import io.github.johnnycube.poctos.app.lock.LockGate
 import io.github.johnnycube.poctos.data.vault.KeySecurityLevel
 import io.github.johnnycube.poctos.feature.clusters.AddClusterIntent
@@ -43,8 +44,9 @@ import kotlinx.coroutines.launch
  * [LockGate] composes the shell only while [AppLock][io.github.johnnycube.poctos.app.lock.AppLock] says unlocked, so
  * the shell's ViewModels are created after the first unlock and nothing of a cluster is drawn before it. The ViewModels
  * belong to the activity's store, so rotation, resizing, split screen and a lock keep them; what must outlive the
- * process is in their `SavedStateHandle`. A lock removes their screens, and stops their loads itself (`WhileUnlocked`). [AdaptiveLayout] measures the window, not the screen, so a split-screen half gets the
- * layout of its own width. The theme follows the system's light or dark setting.
+ * process is in their `SavedStateHandle`. A lock removes their screens, and stops their loads itself (`WhileUnlocked`).
+ * [AdaptiveLayout] measures the window, not the screen, so a split-screen half gets the layout of its own width. The
+ * theme follows the system's light or dark setting.
  */
 @Composable
 fun PoctosApp(graph: AppGraph) {
@@ -122,8 +124,14 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
             AddClusterScreen(
                 state = addState,
                 onIntent = add::onIntent,
-                // In the ViewModel's scope, so the picker's answer still arrives after a rotation.
-                onOpenFile = { add.viewModelScope.launch { add.onIntent(sources.pickFile().toIntent(fromClipboard = false)) } },
+                // In the ViewModel's scope, so the picker's answer still arrives after a rotation; read only while unlocked.
+                onOpenFile = {
+                    add.viewModelScope.launch {
+                        readPickedFile(sources::pickFile, sources::read, graph.whileUnlocked) {
+                            add.onIntent(it.toIntent(fromClipboard = false))
+                        }
+                    }
+                },
                 onPaste = { add.onIntent(sources.pasteClipboard().toIntent(fromClipboard = true)) },
             )
         }

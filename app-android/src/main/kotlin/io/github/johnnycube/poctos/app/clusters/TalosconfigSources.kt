@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import io.github.johnnycube.poctos.domain.model.SecretValue
+import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,6 +26,36 @@ sealed interface SourceResult {
     data object Nothing : SourceResult
 
     data object Unreadable : SourceResult
+}
+
+/** What the system picker gave: a document, not read yet, or the result of a pick without one. */
+sealed interface PickedFile {
+    data class Document(val uri: Uri) : PickedFile
+
+    data class Without(val result: SourceResult) : PickedFile
+}
+
+/**
+ * The file import: [pick] shows the picker, and the picked file is read only inside [whileUnlocked], then [deliver]ed.
+ * The picker is another app; while it is in front poctos is in the background and may lock (60 s). A file picked then
+ * is never opened, so its key is never read into memory behind the lock screen, and nothing is delivered to the locked
+ * app: after the unlock the user picks it again.
+ */
+suspend fun readPickedFile(
+    pick: suspend () -> PickedFile,
+    read: suspend (Uri) -> SourceResult,
+    whileUnlocked: WhileUnlocked,
+    deliver: (SourceResult) -> Unit,
+) {
+    val picked = pick()
+    whileUnlocked {
+        deliver(
+            when (picked) {
+                is PickedFile.Document -> read(picked.uri)
+                is PickedFile.Without -> picked.result
+            },
+        )
+    }
 }
 
 /**
@@ -48,8 +79,9 @@ class TalosconfigSources(private val application: Application) {
         openDocument = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingFile?.complete(uri) }
     }
 
-    suspend fun pickFile(): SourceResult = withContext(Dispatchers.Main) {
-        val launcher = openDocument ?: return@withContext SourceResult.Unreadable
+    /** Shows the system picker and returns what was picked, unread: [read] opens it, see [readPickedFile]. */
+    suspend fun pickFile(): PickedFile = withContext(Dispatchers.Main) {
+        val launcher = openDocument ?: return@withContext PickedFile.Without(SourceResult.Unreadable)
         val result = CompletableDeferred<Uri?>()
         pendingFile?.cancel()
         pendingFile = result
@@ -57,10 +89,9 @@ class TalosconfigSources(private val application: Application) {
             // A talosconfig has no registered type and usually no extension.
             launcher.launch(arrayOf("*/*"))
         } catch (_: ActivityNotFoundException) {
-            return@withContext SourceResult.Unreadable
+            return@withContext PickedFile.Without(SourceResult.Unreadable)
         }
-        val uri = result.await() ?: return@withContext SourceResult.Nothing
-        read(uri)
+        result.await()?.let { PickedFile.Document(it) } ?: PickedFile.Without(SourceResult.Nothing)
     }
 
     /** Reads the clipboard's text and clears it. Call on the main thread while the app has focus, as Android requires. */
@@ -72,7 +103,8 @@ class TalosconfigSources(private val application: Application) {
         return if (text.isNullOrEmpty()) SourceResult.Nothing else talosconfigFromText(text)
     }
 
-    private suspend fun read(uri: Uri): SourceResult = withContext(Dispatchers.IO) {
+    /** Reads the picked file once; the text holds a private key. */
+    suspend fun read(uri: Uri): SourceResult = withContext(Dispatchers.IO) {
         try {
             val stream = application.contentResolver.openInputStream(uri) ?: return@withContext SourceResult.Unreadable
             talosconfigFromBytes(stream.use { it.readAtMost(MAX_BYTES + 1) })
