@@ -31,8 +31,8 @@ lists the full accessibility pass for 1.0.
 
 - **The question before a cluster is removed is not closed off for a screen reader.** It is drawn over Home, but
   TalkBack can still reach what lies behind it.
-- **Fixed heights.** The chips, the dock at the bottom and the breadcrumb have a fixed height. They do not grow
-  with the font size, so large text can be cut off.
+- **Fixed heights.** The chips, the dock at the bottom, the breadcrumb and, on a tablet, the cluster tiles of the
+  rail (56 dp) have a fixed height. They do not grow with the font size, so large text can be cut off.
 - **Services of a machine.** The glyph of a service has no text for a screen reader. The row reads the state that
   Talos reports, for example `Running`, and not the word of the app's own verdict.
 - **Keyboard focus is hard to see.** The focused element has no outline, only a faint tint with 1.2:1 to 1.3:1
