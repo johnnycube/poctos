@@ -1,0 +1,10 @@
+{{- /*
+  The site's identity: assets/css/tokens.css, the one stylesheet that differs between the pock8s and the poctos
+  site. It comes after the theme's bundle (which ends with assets/css/custom.css), so its values win.
+*/ -}}
+{{- with resources.Get "css/tokens.css" -}}
+  {{- $tokens := . | minify | fingerprint }}
+  <link href="{{ $tokens.RelPermalink }}" rel="stylesheet" integrity="{{ $tokens.Data.Integrity }}" />
+{{- else -}}
+  {{- errorf "assets/css/tokens.css is missing" -}}
+{{- end -}}

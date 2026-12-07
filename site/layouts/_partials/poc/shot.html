@@ -1,0 +1,26 @@
+{{- /*
+  A golden screenshot of the app in the visitor's theme: the light and the dark golden are both in the page, and
+  custom.css shows the one that fits (.poc-light, .poc-dark). Lazy loading keeps the hidden one from being fetched.
+
+  shot     <module>/<name>/<size> under assets/screenshots (see module.mounts in hugo.yaml); "-light.png" and
+           "-dark.png" are added here
+  alt      text alternative, valid for both themes
+  caption  optional caption (inline Markdown)
+  ratio    optional "width/height", for example "400/640": shows only the top of the golden in that shape
+  crop     optional "bottom": with a ratio, shows the bottom of the golden instead, for a screen that is a bottom sheet
+  class    optional extra class of the figure
+*/ -}}
+{{- $shot := .shot -}}
+{{- $size := cond (strings.Contains (path.Base $shot) "compact") "phone" "tablet" -}}
+<figure class="poc-shot {{ $size }}{{ with .class }} {{ . }}{{ end }}{{ with .ratio }} poc-crop{{ if eq $.crop "bottom" }} poc-crop-bottom{{ end }}{{ end }}">
+  {{- range $theme := slice "light" "dark" -}}
+    {{- $img := resources.Get (printf "screenshots/%s-%s.png" $shot $theme) -}}
+    {{- if not $img -}}
+      {{- errorf "screenshot %q has no %s golden under assets/screenshots" $shot $theme -}}
+    {{- end }}
+  <img class="poc-{{ $theme }}" src="{{ $img.RelPermalink }}" width="{{ $img.Width }}" height="{{ $img.Height }}" alt="{{ $.alt }}" loading="lazy" decoding="async"{{ with $.ratio }} style="aspect-ratio: {{ . | safeCSS }}"{{ end }} />
+  {{- end }}
+  {{- with .caption }}
+  <figcaption>{{ partial "poc/md.html" . }}</figcaption>
+  {{- end }}
+</figure>

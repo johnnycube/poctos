@@ -1,10 +1,18 @@
 /*
- * poctos look on top of Hextra. Hextra concatenates this file after its own CSS.
+ * The look of the pock8s and poctos sites on top of Hextra. Hextra concatenates this file after its own CSS.
+ * The same file in both repositories: it names no colour of its own, only the --poc-* values of
+ * assets/css/tokens.css, the stylesheet each site keeps for itself.
  *
- * Fonts: the app's own Atkinson Hyperlegible Next and Mono, served from /fonts (SIL Open Font License 1.1,
- * see /fonts/AtkinsonHyperlegibleNext-OFL.txt and /fonts/AtkinsonHyperlegibleMono-OFL.txt).
- * Colours: from PoctosColors in ui-kit. Accent violet #5B3FD0 (light) and #B9A4FF (dark), dark canvas #151B20.
+ * 1. Fonts              the apps' own Atkinson Hyperlegible Next and Mono, served from /fonts
+ * 2. Theme              Hextra's variables, set from the tokens; flat chrome
+ * 3. Screenshots        single ones in the guide, the strip
+ * 4. Home               the data sheet of layouts/home.html
+ * 5. Not found          layouts/404.html
+ * 6. Footer
  */
+
+/* 1. Fonts ---------------------------------------------------------------------------------------------------------
+   SIL Open Font License 1.1: /fonts/AtkinsonHyperlegibleNext-OFL.txt and /fonts/AtkinsonHyperlegibleMono-OFL.txt. */
 
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
@@ -49,34 +57,24 @@
   font-display: swap;
 }
 
+/* 2. Theme --------------------------------------------------------------------------------------------------------- */
+
 :root {
   --hx-font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
   --hx-font-mono: "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --hx-default-font-family: var(--hx-font-sans);
   --hx-default-mono-font-family: var(--hx-font-mono);
-
-  /* Light accent #5B3FD0: hsl(252 61% 53%). Hextra's links and buttons use the 600 shade, 0.9 × lightness. */
-  --primary-hue: 252deg;
-  --primary-saturation: 61%;
-  --primary-lightness: 56%;
 }
 
 .dark {
-  /* Dark accent #B9A4FF is hsl(254 100% 82%). Lower lightness here, so that the 600 shade of links and buttons
-     stays a soft violet that reads on the dark canvas. */
-  --primary-hue: 254deg;
-  --primary-saturation: 100%;
-  --primary-lightness: 80%;
-
-  /* Near-black blue-grey chrome of the app's dark theme instead of Hextra's neutral greys. */
-  --hx-color-dark: #151b20;
-  --hx-color-neutral-900: #1a2228;
-  --hx-color-neutral-800: #29343d;
-  --hx-color-neutral-700: #34414b;
+  /* The app's dark chrome instead of Hextra's neutral greys. */
+  --hx-color-dark: var(--poc-page);
+  --hx-color-neutral-900: var(--poc-inset);
+  --hx-color-neutral-800: var(--poc-raised);
+  --hx-color-neutral-700: var(--poc-line);
 }
 
-body,
-.hextra-feature-card {
+body {
   font-family: var(--hx-font-sans);
 }
 
@@ -87,91 +85,480 @@ samp {
   font-family: var(--hx-font-mono);
 }
 
-/* Buttons on the violet: dark ink in dark mode, as the app's primary buttons do. */
-.dark .hextra-hero-button,
-.dark a.hx\:bg-primary-600 {
-  color: #1d1440;
+/* Flat chrome, as in the apps: a hairline under the navbar and over the footer, no blur, no shadow, no band. */
+.hextra-nav-container-blur {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: var(--poc-page) !important;
+  border-bottom: 1px solid var(--poc-line);
+  box-shadow: none !important;
+}
+.hextra-footer {
+  background-color: transparent !important;
+  border-top: 1px solid var(--poc-line);
+}
+/* Hextra fades the page out above the sidebar's theme switch with a shadow in its own page colour. */
+[class*="shadow-[0_-12px_16px_"] {
+  box-shadow: none !important;
 }
 
-/* Screenshot strip on the landing page and single screenshots in the docs. */
-.poctos-strip {
+/* 3. Screenshots --------------------------------------------------------------------------------------------------- */
+
+.poc-shot {
+  margin: 1.5rem 0;
+}
+.poc-shot img {
+  border: 1px solid var(--poc-line);
+  border-radius: var(--poc-radius-screen);
+  display: block;
+  height: auto;
+}
+.poc-shot.phone img {
+  width: min(100%, 300px);
+}
+.poc-shot.tablet img {
+  width: min(100%, 720px);
+}
+.poc-shot figcaption {
+  color: var(--poc-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  margin-top: 0.5rem;
+  max-width: 40rem;
+}
+
+/* A screenshot that follows the theme has both goldens in the page (layouts/_partials/poc/shot.html). */
+.poc-shot img.poc-dark,
+.dark .poc-shot img.poc-light {
+  display: none;
+}
+.dark .poc-shot img.poc-dark {
+  display: block;
+}
+/* Only the top of a golden, in the shape its style attribute names. */
+.poc-shot.poc-crop img {
+  object-fit: cover;
+  object-position: top;
+}
+.poc-shot.poc-crop-bottom img {
+  object-position: bottom;
+}
+
+/* A row of screenshots that scrolls sideways. */
+.poc-strip {
   display: flex;
-  gap: 1rem;
+  gap: 1.5rem;
   overflow-x: auto;
-  padding: 0.5rem 0 1rem;
-  width: 100%;
+  padding: 0.25rem 0.25rem 1rem;
   scroll-snap-type: x proximity;
 }
-.poctos-strip figure {
+.poc-strip .poc-shot {
   flex: 0 0 auto;
   margin: 0;
   scroll-snap-align: start;
 }
-.poctos-strip img,
-.poctos-shot img {
-  border: 1px solid rgba(127, 140, 150, 0.35);
-  border-radius: 0.75rem;
-  display: block;
-  height: auto;
+.poc-strip .poc-shot.phone,
+.poc-strip .poc-shot.phone img {
+  width: 264px;
 }
-.poctos-strip figcaption,
-.poctos-shot figcaption {
-  color: #6b7780;
-  font-size: 0.85rem;
-  margin-top: 0.4rem;
-  max-width: 640px;
-}
-.poctos-shot {
-  margin: 1.5rem 0;
-}
-.poctos-shot.phone img {
-  width: min(100%, 300px);
-}
-.poctos-shot.tablet img {
-  width: min(100%, 720px);
-}
-
-.poctos-status {
-  font-size: 0.95rem;
-  margin-top: 1rem;
-  max-width: 44rem;
-}
-
-.poctos-footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  font-size: 0.875rem;
-  padding: 2rem 0;
-}
-.poctos-footer a {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.poctos-strip .poctos-shot {
-  margin: 0;
-}
-.poctos-strip .poctos-shot.phone img {
-  width: 220px;
-}
-.poctos-strip .poctos-shot.tablet img {
+.poc-strip .poc-shot.tablet,
+.poc-strip .poc-shot.tablet img {
   width: 640px;
 }
 
-/* Lists on the landing page, which has no prose styles. */
-.poctos-list ul {
-  list-style: disc;
-  padding-left: 1.25rem;
+/* 4. Home ---------------------------------------------------------------------------------------------------------- */
+
+.poc-home {
+  color: var(--poc-ink);
+  font-size: 1rem;
+  line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: break-word;
+  padding: 0 max(env(safe-area-inset-right), 1.5rem) 4rem max(env(safe-area-inset-left), 1.5rem);
+  width: 100%;
 }
-.poctos-list li {
-  margin: 0.25rem 0;
+.poc-home a:not(.poc-button) {
+  color: var(--poc-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.poc-home a:not(.poc-button):hover {
+  text-decoration-thickness: 2px;
+}
+.poc-home code {
+  font-family: var(--hx-font-mono);
+  font-size: 0.94em;
+  overflow-wrap: anywhere; /* a long command breaks where it must on a narrow screen */
+}
+.poc-prose {
+  max-width: 40rem;
 }
 
-/* A caption in the strip is as wide as its screenshot, so a long one does not widen the gap to the next. */
-.poctos-strip .poctos-shot.phone figcaption {
-  max-width: 220px;
+/* The heading, the status and the facts on the left, a screen on the right. */
+.poc-hero {
+  display: grid;
+  gap: 2.5rem 2rem;
+  padding-block: 2rem 2.5rem;
 }
-.poctos-strip .poctos-shot.tablet figcaption {
-  max-width: 640px;
+.poc-hero-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.poc-hero h1 {
+  font-size: clamp(1.75rem, 1.15rem + 2.6vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+  max-width: 17em;
+  text-wrap: balance;
+}
+.poc-lead {
+  font-size: 1.2rem;
+  line-height: 1.45;
+  margin-top: 1.25rem;
+  max-width: 32em;
+}
+.poc-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.75rem;
+}
+.poc-button {
+  align-items: center;
+  background-color: var(--poc-accent);
+  border: 1px solid transparent; /* an edge in forced colours */
+  border-radius: var(--poc-radius);
+  color: var(--poc-on-accent);
+  display: inline-flex;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+}
+.poc-button:hover {
+  background-color: var(--poc-accent-strong);
+}
+
+/* Term and value on one line, a hairline between the lines; the value moves under its term when it has no room. */
+.poc-facts,
+.poc-lines {
+  font-size: 0.9375rem;
+}
+.poc-facts {
+  margin-top: 3rem;
+}
+.poc-facts > div,
+.poc-lines > div {
+  border-top: 1px solid var(--poc-line);
+  column-gap: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  padding-block: 0.5625rem;
+}
+.poc-facts > div:last-child,
+.poc-lines > div:last-child {
+  border-bottom: 1px solid var(--poc-line);
+}
+.poc-facts dt,
+.poc-lines dt {
+  flex: 0 1 7rem;
+}
+.poc-facts dt {
+  color: var(--poc-muted);
+}
+.poc-lines dt {
+  font-weight: 600;
+}
+.poc-facts dd,
+.poc-lines dd {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.poc-lines > div {
+  padding-block: 0.75rem;
+}
+.poc-lines dt {
+  flex-basis: 9rem;
+}
+.poc-lines dd {
+  flex-basis: 18rem;
+  max-width: 40rem;
+}
+
+.poc-home .poc-shot {
+  margin: 0;
+}
+.poc-home .poc-shot.phone img,
+.poc-home .poc-shot.tablet img {
+  width: 100%;
+}
+.poc-hero-shot {
+  max-width: 400px;
+  width: 100%;
+}
+
+/* A section: its name in the left column, a hairline above. */
+.poc-section {
+  border-top: 1px solid var(--poc-line);
+  padding-block: 1.75rem 3rem;
+}
+.poc-section > h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
+  margin-bottom: 1rem;
+  text-wrap: balance;
+}
+.poc-body {
+  min-width: 0;
+}
+.poc-after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: 1.25rem;
+}
+
+/* One row per capability, as a list of the app: its state as glyph and word, never by colour alone. */
+.poc-count {
+  color: var(--poc-muted);
+  font-size: 0.9375rem;
+  margin-bottom: 0.75rem;
+}
+.poc-row {
+  border-top: 1px solid var(--poc-line);
+  column-gap: 1.5rem;
+  display: grid;
+  font-size: 0.9375rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: 0.875rem;
+}
+.poc-row:last-child {
+  border-bottom: 1px solid var(--poc-line);
+}
+.poc-row-works + .poc-row-notyet {
+  border-top-color: var(--poc-ink);
+}
+.poc-row h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.poc-state {
+  align-items: center;
+  display: flex;
+  font-weight: 500;
+  gap: 0.4rem;
+  height: 1.5rem;
+}
+.poc-row-works .poc-state {
+  color: var(--poc-works);
+}
+.poc-row-notyet .poc-state {
+  color: var(--poc-held);
+}
+.poc-glyph {
+  flex: none;
+  height: 1rem;
+  width: 1rem;
+}
+.poc-glyph .poc-cut {
+  stroke: var(--poc-page);
+}
+.poc-row-text,
+.poc-row-more {
+  grid-column: 1 / -1;
+  margin-top: 0.25rem;
+  max-width: 40rem;
+}
+
+/* The tablet screen and the strip of phone screens. */
+.poc-home .poc-tablet-shot {
+  margin-top: 1.5rem;
+}
+.poc-home .poc-strip {
+  margin-top: 2rem;
+}
+
+/* Install: numbered, because the order matters. */
+.poc-steps {
+  list-style: decimal;
+  margin-top: 1.25rem;
+  max-width: 40rem;
+  padding-inline-start: 1.5rem;
+}
+.poc-steps > li {
+  padding-block: 0.75rem;
+  padding-inline-start: 0.5rem;
+}
+.poc-steps > li::marker {
+  color: var(--poc-muted);
+  font-family: var(--hx-font-mono);
+}
+.poc-steps h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.poc-steps p {
+  margin-top: 0.25rem;
+}
+/* The fingerprint in groups of four, eight groups or four to a line, to compare it group by group. */
+.poc-steps .poc-fingerprint {
+  background-color: var(--poc-inset);
+  border: 1px solid var(--poc-line);
+  border-radius: var(--poc-radius);
+  margin-block: 0.875rem;
+  max-width: 100%;
+  padding: 0.875rem 1rem;
+  width: fit-content;
+}
+.poc-fingerprint-label {
+  color: var(--poc-muted);
+  display: block;
+  font-size: 0.8125rem;
+  margin-bottom: 0.375rem;
+}
+.poc-home .poc-fingerprint code {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.6;
+  max-width: 100%;
+  white-space: normal;
+  width: 20ch;
+}
+.poc-fingerprint code span {
+  display: inline-block;
+  width: 5ch;
+}
+.poc-note {
+  border-inline-start: 2px solid var(--poc-muted);
+  margin-top: 1rem;
+  max-width: 40rem;
+  padding-inline-start: 0.875rem;
+}
+
+@media (min-width: 30em) {
+  .poc-home .poc-fingerprint code {
+    width: 40ch;
+  }
+}
+
+@media (min-width: 46em) {
+  /* Room enough to keep a command or a name on one line. */
+  .poc-home code {
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 52em) {
+  .poc-hero {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    padding-block: 3.5rem 3.5rem;
+  }
+  .poc-hero-shot {
+    justify-self: end;
+  }
+}
+
+@media (min-width: 60em) {
+  .poc-section {
+    column-gap: 2rem;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+    padding-block: 2.25rem 4rem;
+  }
+  .poc-section > h2 {
+    align-self: start;
+    margin-bottom: 0;
+    position: sticky;
+    top: calc(var(--hextra-navbar-height) + 1.5rem);
+  }
+}
+
+@media (min-width: 75em) {
+  /* The rows become a table, as the lists of the app do on a tablet. */
+  .poc-row {
+    grid-template-columns: 5.5rem 12.5rem minmax(0, 1fr) 10rem;
+  }
+  .poc-row > * {
+    grid-row: 1;
+    margin-top: 0;
+  }
+  .poc-row .poc-state {
+    grid-column: 1;
+  }
+  .poc-row h3 {
+    grid-column: 2;
+  }
+  .poc-row .poc-row-text {
+    grid-column: 3;
+  }
+  .poc-row .poc-row-more {
+    grid-column: 4;
+  }
+}
+
+@media (forced-colors: active) {
+  .poc-glyph .poc-cut {
+    stroke: Canvas;
+  }
+}
+
+/* 5. Not found ----------------------------------------------------------------------------------------------------- */
+
+.poc-notfound {
+  min-height: calc(100vh - var(--hextra-navbar-height) - 12rem);
+  padding-block: 3.5rem 5rem;
+}
+.poc-notfound .poc-state {
+  color: var(--poc-held);
+}
+.poc-notfound h1 {
+  font-size: clamp(1.75rem, 1.15rem + 2.6vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+  margin-top: 0.75rem;
+}
+.poc-notfound p {
+  margin-top: 1rem;
+  max-width: 34rem;
+}
+.poc-notfound ul {
+  border-bottom: 1px solid var(--poc-line);
+  margin-top: 2rem;
+  max-width: 34rem;
+}
+.poc-notfound li {
+  border-top: 1px solid var(--poc-line);
+  padding-block: 0.625rem;
+}
+
+/* 6. Footer -------------------------------------------------------------------------------------------------------- */
+
+.poc-footer {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  gap: 0.25rem 2rem;
+  justify-content: space-between;
+  padding: 1.25rem 0 2rem;
+}
+.poc-footer p,
+.poc-footer a {
+  padding-block: 0.375rem;
+}
+.poc-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+.poc-footer a {
+  display: inline-block;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }

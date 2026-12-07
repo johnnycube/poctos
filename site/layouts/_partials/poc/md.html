@@ -1,0 +1,5 @@
+{{- /*
+  Inline Markdown of a front matter string, with {version} replaced by the site's version. Links go through the
+  theme's link render hook, so a link to another site opens a new tab and says so, as in the guide.
+*/ -}}
+{{- replace . "{version}" site.Params.version | markdownify -}}

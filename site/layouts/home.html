@@ -1,0 +1,151 @@
+{{- /*
+  The home page, laid out as a data sheet: what the app is, a screen of it, who it is for, what works and what
+  does not yet, more screens, the security stance and the install steps.
+
+  The same file in the pock8s and the poctos repository. What a site says is the front matter of content/_index.md;
+  what it looks like is assets/css/custom.css (shared) and assets/css/tokens.css (the site's own colours).
+  The signing fingerprint is read from content/docs/install.md, so it is written down in one place only.
+
+  Front matter of content/_index.md (strings are inline Markdown, {version} becomes params.version):
+    statement   the app in one sentence: the page's heading
+    lead        the status of this version
+    hero        shot, alt, caption, ratio: the screenshot beside the heading (see _partials/poc/shot.html)
+    facts       list of term and value, shown under the version
+    audience    who the app is for
+    rows        list of state ("works" or "notyet"), name, text, link and linkText: one row per capability
+    screens     intro; tablet (shot, alt, caption, ratio); strip (list of shot, alt, caption, crop)
+    security    list of term and text
+    install     needs; steps (list of title and text; fingerprint: true on the step that shows it); note
+*/ -}}
+{{ define "main" }}
+  {{- $p := .Params -}}
+  {{- $version := site.Params.version -}}
+  {{- $works := where $p.rows "state" "works" -}}
+  {{- $notyet := where $p.rows "state" "notyet" -}}
+  {{- if ne (add (len $works) (len $notyet)) (len $p.rows) -}}
+    {{- errorf "content/_index.md: every row needs state: works or state: notyet" -}}
+  {{- end -}}
+  {{- $fingerprint := "" -}}
+  {{- with site.GetPage "/docs/install" -}}
+    {{- with findRE `\b[0-9a-f]{64}\b` .RawContent 1 -}}
+      {{- $fingerprint = index . 0 -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $fingerprint -}}
+    {{- errorf "home.html: no SHA-256 fingerprint (64 lower-case hex digits) found in content/docs/install.md" -}}
+  {{- end -}}
+  <div class="hx:mx-auto hx:flex hextra-max-page-width">
+    {{ partial "sidebar.html" (dict "context" . "disableSidebar" true) }}
+    <main id="content" class="poc-home">
+      <header class="poc-hero">
+        <div class="poc-hero-text">
+          <h1>{{ $p.statement }}</h1>
+          <p class="poc-lead">{{ partial "poc/md.html" $p.lead }}</p>
+          <p class="poc-actions">
+            <a class="poc-button" href="{{ "docs/install/" | relURL }}">Install and verify</a>
+            <a href="{{ "docs/" | relURL }}">Read the guide</a>
+          </p>
+          <dl class="poc-facts">
+            <div>
+              <dt>Version</dt>
+              <dd>{{ $version }}, <a href="{{ printf "releases/v%s/" $version | relURL }}">release notes</a></dd>
+            </div>
+            {{- range $p.facts }}
+            <div>
+              <dt>{{ .term }}</dt>
+              <dd>{{ partial "poc/md.html" .value }}</dd>
+            </div>
+            {{- end }}
+          </dl>
+        </div>
+        {{ partial "poc/shot.html" (merge $p.hero (dict "class" "poc-hero-shot")) }}
+      </header>
+
+      <section class="poc-section" aria-labelledby="audience">
+        <h2 id="audience">Who it is for</h2>
+        <div class="poc-body poc-prose">
+          <p>{{ partial "poc/md.html" $p.audience }}</p>
+        </div>
+      </section>
+
+      <section class="poc-section" aria-labelledby="capabilities">
+        <h2 id="capabilities">What it does, and what not yet</h2>
+        <div class="poc-body">
+          <p class="poc-count">In version {{ $version }}: {{ len $works }} work, {{ len $notyet }} not yet.</p>
+          <ul class="poc-rows" role="list">
+            {{- range $p.rows }}
+            <li class="poc-row poc-row-{{ .state }}">
+              <h3>{{ .name }}</h3>
+              <p class="poc-state">{{ partial "poc/glyph.html" .state }}{{ cond (eq .state "works") "Works" "Not yet" }}</p>
+              <p class="poc-row-text">{{ partial "poc/md.html" .text }}</p>
+              {{- if .link }}
+              <p class="poc-row-more"><a href="{{ .link | relURL }}">{{ .linkText }}</a></p>
+              {{- end }}
+            </li>
+            {{- end }}
+          </ul>
+        </div>
+      </section>
+
+      <section class="poc-section" aria-labelledby="screens">
+        <h2 id="screens">On a phone and on a tablet</h2>
+        <div class="poc-body">
+          <p class="poc-prose">{{ partial "poc/md.html" $p.screens.intro }}</p>
+          {{ partial "poc/shot.html" (merge $p.screens.tablet (dict "class" "poc-tablet-shot")) }}
+          <div class="poc-strip" tabindex="0" role="region" aria-label="More screenshots of {{ site.Title }}, scroll sideways">
+            {{- range $p.screens.strip }}
+            {{ partial "poc/shot.html" (merge (dict "ratio" "400/860") .) }}
+            {{- end }}
+          </div>
+        </div>
+      </section>
+
+      <section class="poc-section" aria-labelledby="security">
+        <h2 id="security">Security</h2>
+        <div class="poc-body">
+          <dl class="poc-lines">
+            {{- range $p.security }}
+            <div>
+              <dt>{{ .term }}</dt>
+              <dd>{{ partial "poc/md.html" .text }}</dd>
+            </div>
+            {{- end }}
+          </dl>
+          <p class="poc-after"><a href="{{ "security/" | relURL }}">The whole security model</a> <a href="{{ "security/#report-a-vulnerability" | relURL }}">Report a vulnerability</a></p>
+        </div>
+      </section>
+
+      <section class="poc-section" aria-labelledby="install">
+        <h2 id="install">Install</h2>
+        <div class="poc-body">
+          <p class="poc-prose">{{ partial "poc/md.html" $p.install.needs }}</p>
+          <ol class="poc-steps">
+            {{- range $p.install.steps }}
+            <li>
+              <h3>{{ .title }}</h3>
+              <p>{{ partial "poc/md.html" .text }}</p>
+              {{- if .fingerprint }}
+              <p class="poc-fingerprint">
+                <span class="poc-fingerprint-label">SHA-256 fingerprint of the signing certificate</span>
+                <code>
+                  {{- range seq 0 15 -}}
+                    <span>{{ substr $fingerprint (mul . 4) 4 }}</span>
+                  {{- end -}}
+                </code>
+              </p>
+              {{- end }}
+              {{- with .after }}
+              <p>{{ partial "poc/md.html" . }}</p>
+              {{- end }}
+            </li>
+            {{- end }}
+          </ol>
+          {{- with $p.install.note }}
+          <p class="poc-note">{{ partial "poc/md.html" . }}</p>
+          {{- end }}
+          <p class="poc-after"><a href="{{ "docs/install/" | relURL }}">Install and verify, step by step</a></p>
+        </div>
+      </section>
+    </main>
+  </div>
+{{ end }}

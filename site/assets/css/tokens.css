@@ -1,0 +1,53 @@
+/*
+ * The identity of the poctos site: every colour and corner that is this app's own. This is the one stylesheet that
+ * differs between the pock8s and the poctos site; assets/css/custom.css is the same file in both and only uses the
+ * names below. To give a site another look, change the values here and nothing else.
+ *
+ * The values come from PoctosColors in ui-kit, which today are those of pock8s: cool slate with a violet accent.
+ * When poctos gets a palette of its own, this file is the place for it: both blocks below, and the measured
+ * contrast in their comments. Contrast is against --poc-page; check-offline.sh measures it again in the built site.
+ */
+
+:root {
+  --poc-page: #ffffff; /* behind everything: the app's light surface */
+  --poc-inset: #edf1f3; /* set-in blocks such as the fingerprint: the app's light canvas */
+  --poc-raised: #f7f9fa; /* the app's raised chrome */
+  --poc-line: #c9d3d9; /* hairlines */
+  --poc-ink: #172027; /* text, 16.5:1 */
+  --poc-muted: #52606a; /* captions and labels, 6.5:1 */
+  --poc-accent: #5b3fd0; /* links and the main button, 6.85:1 */
+  --poc-accent-strong: #4a31b3; /* the main button under the pointer */
+  --poc-on-accent: #ffffff; /* text on the accent */
+  --poc-focus: #5b3fd0; /* the focus outline, 6.85:1 */
+  --poc-works: #1b7f50; /* the glyph and word of "Works": the app's Healthy */
+  --poc-held: #5f6b74; /* the glyph and word of "Not yet": the app's Suspended and Unknown */
+  --poc-radius: 0.5rem; /* buttons and set-in blocks */
+  --poc-radius-screen: 0.75rem; /* screenshots */
+
+  /* Hextra builds its primary scale (links in the guide, the current sidebar item) from the accent as hsl:
+     #5b3fd0 is hsl(252 61% 53%), and links use the 600 shade, 0.9 times this lightness. */
+  --primary-hue: 252deg;
+  --primary-saturation: 61%;
+  --primary-lightness: 56%;
+}
+
+.dark {
+  --poc-page: #151b20; /* the app's dark canvas */
+  --poc-inset: #1a2228; /* the app's dark surface */
+  --poc-raised: #29343d;
+  --poc-line: #34414b;
+  --poc-ink: #e4eaee; /* 14.3:1 */
+  --poc-muted: #9aa5ae; /* 6.9:1 */
+  --poc-accent: #b9a4ff; /* 8.12:1 */
+  --poc-accent-strong: #cdbdff;
+  --poc-on-accent: #1d1440;
+  --poc-focus: #b9a4ff; /* 8.12:1 */
+  --poc-works: #4fc48c;
+  --poc-held: #a3adb5;
+
+  /* #b9a4ff is hsl(254 100% 82%). The lightness is lower here, so that the 600 shade of links stays a soft violet
+     that reads on the dark page. */
+  --primary-hue: 254deg;
+  --primary-saturation: 100%;
+  --primary-lightness: 80%;
+}

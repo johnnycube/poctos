@@ -1,0 +1,20 @@
+{{- /*
+  The page for an address that does not exist. It replaces Hextra's 404, which has no title, no viewport and none
+  of the site around it. The same file in the pock8s and the poctos repository.
+*/ -}}
+{{ define "main" }}
+  <div class="hx:mx-auto hx:flex hextra-max-page-width">
+    {{ partial "sidebar.html" (dict "context" . "disableSidebar" true) }}
+    <main id="content" class="poc-home poc-notfound">
+      <p class="poc-state">{{ partial "poc/glyph.html" "unknown" }}Not found</p>
+      <h1>This page does not exist.</h1>
+      <p>The address may be mistyped, or the page has moved. Nothing is wrong with your app or your clusters.</p>
+      <ul role="list">
+        <li><a href="{{ "" | relURL }}">Home</a></li>
+        <li><a href="{{ "docs/" | relURL }}">The guide</a></li>
+        <li><a href="{{ "docs/install/" | relURL }}">Install and verify</a></li>
+        <li><a href="{{ "releases/" | relURL }}">Release notes</a></li>
+      </ul>
+    </main>
+  </div>
+{{ end }}

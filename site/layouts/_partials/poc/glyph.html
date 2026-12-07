@@ -1,0 +1,18 @@
+{{- /*
+  A status glyph of the apps, drawn as in ui-kit's StatusGlyph.kt (16 grid): never from a font, never an emoji.
+  Decorative: the word beside it carries the meaning, so the glyph is hidden from assistive technology.
+
+  Call with the state: "works" (check in a circle, the app's Healthy), "notyet" (pause, the app's Suspended) or
+  "unknown" (question mark in a diamond). The colour is the element's `color`; `.poc-cut` is cut out of the fill.
+*/ -}}
+<svg class="poc-glyph" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+  {{- if eq . "works" -}}
+    <circle cx="8" cy="8" r="7.5" fill="currentColor" /><path class="poc-cut" d="M4.6 8.3 7 10.6l4.4-5" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  {{- else if eq . "notyet" -}}
+    <rect x="3.2" y="2" width="3.4" height="12" rx="1" fill="currentColor" /><rect x="9.4" y="2" width="3.4" height="12" rx="1" fill="currentColor" />
+  {{- else if eq . "unknown" -}}
+    <path d="M8 .9 15.1 8 8 15.1.9 8Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><path d="M6.1 6.4c0-2 3.8-2 3.8 0 0 1.4-1.9 1.5-1.9 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /><circle cx="8" cy="11.4" r=".95" fill="currentColor" />
+  {{- else -}}
+    {{- errorf "poc/glyph.html: unknown state %q" . -}}
+  {{- end -}}
+</svg>

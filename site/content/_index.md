@@ -1,97 +1,188 @@
 ---
 title: poctos
-layout: hextra-home
 description: A read-only browser for Talos Linux clusters on Android. Members, machine status, services and etcd, with a read-only certificate and a strict security model.
----
 
-{{< hextra/hero-badge link="/releases/v0.1.0/" >}}
-  Version {{< version >}}: read the release notes
-{{< /hextra/hero-badge >}}
+# The home page is laid out by layouts/home.html from these values. Strings are inline Markdown; {version} becomes
+# params.version of hugo.yaml. Describe only what is built.
 
-<div class="hx:mt-6 hx:mb-6">
-{{< hextra/hero-headline >}}
-  Your Talos machines on your phone,&nbsp;<br class="hx:sm:block hx:hidden" />read-only
-{{< /hextra/hero-headline >}}
-</div>
+statement: poctos is a read-only browser for Talos Linux clusters on Android.
+lead: >-
+  Version {version} reads Talos machines through their API (apid) and never changes them: members, status, services
+  and etcd.
 
-<div class="hx:mb-8">
-{{< hextra/hero-subtitle >}}
-  poctos is an open source browser for Talos Linux clusters on Android.&nbsp;<br class="hx:sm:block hx:hidden" />Members, status, services and etcd, straight from the Talos API.
-{{< /hextra/hero-subtitle >}}
-</div>
+hero:
+  shot: feature-machines/members/compact
+  ratio: "400/520"
+  alt: >-
+    Machines of a cluster on a phone: three control plane nodes and two workers, each with address, Talos version and
+    its own status: Ready, a node that cannot be reached, Asking, and a warning that kubelet is not healthy
+  caption: The machines of a cluster on a phone. Each one answers for itself; a failure stays in its row.
 
-<div class="hx:mb-4 hx:flex hx:flex-wrap hx:gap-3">
-{{< hextra/hero-button text="Get it on GitHub Releases" link="https://github.com/johnnycube/poctos/releases/latest" >}}
-{{< hextra/hero-button text="Install with Obtainium" link="/docs/install/#obtainium" style="background: transparent; color: inherit; border: 1px solid currentColor;" >}}
-</div>
+facts:
+  - term: Runs on
+    value: Android 11 and newer, phones and tablets
+  - term: Needs
+    value: "A talosconfig, as a file or pasted. A certificate with the `os:reader` role is enough"
+  - term: Talks to
+    value: Only the Talos machines you import, on port 50000
+  - term: Get it from
+    value: GitHub Releases, or with Obtainium
+  - term: Licence
+    value: Apache License 2.0
 
-<p class="poctos-status">
-  <strong>Status:</strong> poctos {{< version >}} is a read-only browser. It reads Talos machines through their API
-  (apid) and never changes them. It runs on Android 11 and newer only; there is no iOS, desktop or web app yet.
-  <a class="hx:underline" href="/docs/">Read the guide</a>.
-</p>
-
-<div class="hx:mt-12 hx:mb-4">
-<h2 class="hx:text-2xl hx:font-semibold">Why poctos</h2>
-<p class="hx:mt-2 hx:text-gray-600 hx:dark:text-gray-400">
-  poctos is the sibling of <a class="hx:underline" href="https://pock8s.johanneskueber.com">pock8s</a>, with the same
+audience: >-
+  For people who run Talos Linux. When a node is in trouble, you want to see it from your phone without carrying a
+  key that could wipe the cluster. poctos is the sibling of [pock8s](https://pock8s.johanneskueber.com), with the same
   security model and the same design: pock8s looks at Kubernetes, poctos looks at the Talos machines underneath.
-  When a node is in trouble, you want to see it from your phone without carrying a key that could wipe the cluster.
-</p>
-</div>
 
-{{< hextra/feature-grid cols="2" >}}
-  {{< hextra/feature-card
-    title="Read-only, by design"
-    icon="eye"
-    link="/docs/add-cluster/#create-a-read-only-talosconfig"
-    subtitle="The app has no write call of the Talos API at all. So a certificate with the `os:reader` role is all it needs, and the import recommends one. An admin talosconfig still imports, after a visible warning."
-  >}}
-  {{< hextra/feature-card
-    title="Every machine, its own status"
-    icon="server"
-    link="/docs/members/"
-    subtitle="The members from discovery, each asked for its own status. A machine shows its stage and unmet conditions, Talos version, memory and load, its services with unhealthy ones on top, and etcd on control plane nodes."
-  >}}
-  {{< hextra/feature-card
-    title="Nothing hidden"
-    icon="status-online"
-    link="/docs/machine/"
-    subtitle="Each part of a screen is its own call. A node that cannot be reached or a call your certificate may not make shows its failure in its place; the other parts still show."
-  >}}
-  {{< hextra/feature-card
-    title="Security model"
-    icon="shield-check"
-    link="/security/"
-    subtitle="Mutual TLS 1.3 with the talosconfig's CA as the only trust anchor. The client key in a vault behind strong biometrics or the device credential, an encrypted database, an app lock, screenshots blocked. No account, no analytics, no crash upload."
-  >}}
-{{< /hextra/feature-grid >}}
+rows:
+  - state: works
+    name: Read-only import
+    text: >-
+      A certificate with the `os:reader` role is all poctos needs, and the import recommends one. An admin
+      talosconfig still imports, after a visible warning.
+    link: docs/add-cluster/#create-a-read-only-talosconfig
+    linkText: Add a cluster
+  - state: works
+    name: Members
+    text: >-
+      The machines from cluster discovery, as `talosctl get members` lists them, each asked for its own status.
+    link: docs/members/
+    linkText: Members
+  - state: works
+    name: A machine
+    text: >-
+      Its stage and unmet conditions, the Talos version, memory and load, its services with unhealthy ones on top,
+      and etcd on control plane nodes.
+    link: docs/machine/
+    linkText: A machine
+  - state: works
+    name: Failures in place
+    text: >-
+      Each part of a screen is its own call. A node that cannot be reached, or a call your certificate may not make,
+      shows its failure in its place; the other parts still show.
+    link: docs/machine/
+    linkText: A machine
+  - state: works
+    name: Refresh
+    text: Pull down, tap the refresh button, or let an open screen ask again every 30 seconds.
+    link: docs/refresh/
+    linkText: Refresh
+  - state: notyet
+    name: Proven on a phone
+    text: The release build of 0.1.0 has not been confirmed on a real phone yet.
+    link: docs/roadmap/
+    linkText: Planned for 0.2
+  - state: notyet
+    name: Logs and dmesg
+    text: No logs and no dmesg.
+    link: docs/roadmap/
+    linkText: Planned for 0.3
+  - state: notyet
+    name: QR import
+    text: No import of a talosconfig from a QR code. Import a file or paste the text.
+    link: docs/roadmap/
+    linkText: Planned for 0.5
+  - state: notyet
+    name: Writes
+    text: >-
+      No reboot, shutdown or upgrade: no write call of the Talos API exists in the app. Reset and changes to the
+      machine config are not planned.
+    link: docs/roadmap/
+    linkText: Planned for 0.6
+  - state: notyet
+    name: Kubernetes view
+    text: None. That is what [pock8s](https://pock8s.johanneskueber.com) is for.
+    link: docs/not-yet/
+    linkText: Not yet, in full
+  - state: notyet
+    name: Store listing
+    text: No Play Store or F-Droid listing. The APK is attached to each GitHub Release.
+    link: docs/roadmap/#where-to-get-it
+    linkText: F-Droid planned for 1.0
 
-<div class="hx:mt-12 hx:mb-2">
-<h2 class="hx:text-2xl hx:font-semibold">Screenshots</h2>
-<p class="hx:mt-2 hx:text-gray-600 hx:dark:text-gray-400">From the app's screenshot tests, with made-up clusters. Scroll sideways for more.</p>
-</div>
+screens:
+  intro: >-
+    The layout follows the window, not the device: a dock at the bottom of a phone, a rail and two panes on a tablet.
+    The pictures come from the app's screenshot tests, with made-up clusters.
+  tablet:
+    shot: feature-shell/home/expanded
+    ratio: "1280/400"
+    alt: >-
+      Tablet layout: a rail on the left with the clusters basement, edge-admin and homelab, and the cluster list with
+      the role of each certificate and its endpoints: basement can change machines, edge-admin can reset the cluster
+      and its certificate has expired, homelab is read-only
+    caption: Home on a tablet. Each cluster shows what its certificate could do, and when it expires.
+  strip:
+    - shot: feature-machines/machine-control-plane/compact
+      alt: >-
+        A control plane machine: Running and ready, version v1.14.7, memory 2.1 GiB of 4.0 GiB used and the load
+        averages, nine running services, and etcd
+      caption: A control plane machine
+    - shot: feature-machines/machine-worker-trouble/compact
+      alt: >-
+        A worker with a warning, waiting for nodeReady; the memory part refused because the certificate's roles do
+        not allow it; and a failed health check of kubelet on top of the services
+      caption: Trouble on top, failures in place
+    - shot: feature-clusters/add-source/compact
+      alt: >-
+        Add a Talos cluster: the advice to use a read-only certificate with the talosctl command, and the choices
+        Open file and Paste from clipboard
+      caption: Import a talosconfig
+    - shot: feature-clusters/add-review-reader/compact
+      alt: >-
+        Review before import of a context with the role os:reader: Recommended, this certificate can only read;
+        endpoints, nodes, the SHA-256 fingerprint of the CA, the certificate, its expiry and the Ed25519 key
+      caption: Review before import
+    - shot: feature-shell/home/compact
+      alt: >-
+        Clusters on Home: basement can change machines, edge-admin can reset the cluster and has an expired
+        certificate, homelab is read-only
+      caption: Home, with the role of each certificate
 
-{{< screenshot-strip >}}
-{{< screenshot src="feature-machines/members/compact-dark.png" alt="Machines of a cluster: three control plane nodes and two workers, each with address, Talos version and its own status: Ready, a node that cannot be reached, Asking, and a warning that kubelet is not healthy" caption="Members, each with its own status" >}}
-{{< screenshot src="feature-machines/machine-control-plane/compact-dark.png" alt="A control plane machine: Running and ready, version v1.14.7, memory 2.1 GiB of 4.0 GiB used and load averages, eight running services, and etcd with this member following the leader" caption="A control plane machine" >}}
-{{< screenshot src="feature-machines/machine-worker-trouble/compact-dark.png" alt="A worker with a warning waiting for nodeReady, a memory part refused because the certificate's roles do not allow it, and a failed kubelet health check on top of the services" caption="Trouble on top, failures in place" >}}
-{{< screenshot src="feature-clusters/add-review-reader/compact-dark.png" alt="Review before import of an os:reader context: Recommended, this certificate can only read; endpoints, nodes, the CA fingerprint, the certificate, its expiry and the Ed25519 key" caption="Review before import" >}}
-{{< screenshot src="feature-clusters/add-source/compact-light.png" alt="Add a Talos cluster in the light theme: the advice to use a read-only certificate with the talosctl command, Open file and Paste from clipboard" caption="Import, light theme" >}}
-{{< screenshot src="feature-shell/home/compact-dark.png" alt="Clusters on Home: basement can change machines, edge-admin can reset the cluster and has an expired certificate, homelab is read-only" caption="Home with the role of each certificate" >}}
-{{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout with a rail of clusters on the left and the cluster list with endpoints" caption="Tablet: the rail" >}}
-{{< screenshot src="feature-machines/members-selected/medium-light.png" alt="Member list on a medium window in the light theme with the selected worker highlighted" caption="Medium window, light theme" >}}
-{{< /screenshot-strip >}}
+security:
+  - term: Read-only
+    text: >-
+      poctos has no write call of the Talos API at all. Even an admin key cannot be misused through the app, and a
+      certificate with more rights than `os:reader` is imported only after a visible warning.
+  - term: Server trust
+    text: >-
+      Every connection is mutual TLS 1.3 to apid on port 50000. The CA of the talosconfig is the only trust anchor
+      for its cluster: no system CAs, no trust on first use, no "continue anyway".
+  - term: Credentials
+    text: >-
+      The client certificate and its key live only in a vault encrypted with AES-256-GCM. Its key sits in the Android
+      Keystore and opens after strong biometrics or the device credential, for every unlock.
+  - term: App lock
+    text: >-
+      poctos starts locked and locks again after 60 seconds in the background, when the screen turns off and when the
+      device locks. Locking closes every connection.
+  - term: On the screen
+    text: >-
+      Every window sets `FLAG_SECURE`: screenshots, screen recording and the preview in the recent apps are blocked.
+  - term: No backend
+    text: No account, no analytics, no telemetry, no crash upload, no relay server.
 
-<div class="hx:mt-12 hx:mb-2">
-<h2 class="hx:text-2xl hx:font-semibold">Not yet</h2>
-</div>
-
-<div class="poctos-list hx:max-w-3xl hx:text-gray-700 hx:dark:text-gray-300">
-
-- No logs and no dmesg.
-- No writes of any kind: no reboot, upgrade, reset or apply config.
-- No QR import, and no Kubernetes view; that is what pock8s is for.
-- Android only. No Play Store or F-Droid listing; the APK is attached to each GitHub Release.
-
-</div>
+install:
+  needs: >-
+    poctos needs Android 11 or newer, a screen lock, a Keystore in secure hardware, and network access from the phone
+    to port 50000 of your Talos machines. It is not in the Play Store or on F-Droid: each release is one signed APK.
+  steps:
+    - title: Download the APK
+      text: >-
+        Get `poctos-{version}.apk` from [GitHub Releases](https://github.com/johnnycube/poctos/releases), or add the
+        source URL `https://github.com/johnnycube/poctos` to [Obtainium](https://github.com/ImranR98/Obtainium),
+        which keeps the app up to date.
+    - title: Check the signature
+      text: >-
+        Every release is signed with the same key, poctos's own. Run
+        `apksigner verify --print-certs poctos-{version}.apk`; the line `Signer #1 certificate SHA-256 digest` must
+        show this fingerprint.
+      fingerprint: true
+      after: An APK signed with another key is not from this project. Do not install it.
+    - title: Open it and add a cluster
+      text: >-
+        poctos starts locked: unlock it with your fingerprint, face or device credential. Then
+        [add a cluster](/docs/add-cluster/).
+  note: While the repository is private, Obtainium needs a GitHub token that can read it.
+---
