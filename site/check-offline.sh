@@ -40,7 +40,8 @@ ALLOW=(
 
 # Hugo skips a mount whose source is missing without a word, so check the sources from outside site/ and the licence
 # texts first.
-for source in licenses/hextra-MIT.txt assets/vendor/flexsearch/LICENSE ../docs/releases ../branding/poctos-mark.svg ../branding/poctos-lockup.svg ../branding/poctos-lockup-dark.svg \
+for source in licenses/hextra-MIT.txt licenses/tailwindcss-MIT.txt licenses/heroicons-MIT.txt assets/vendor/flexsearch/LICENSE \
+  ../docs/releases ../branding/poctos-mark.svg ../branding/poctos-lockup.svg ../branding/poctos-lockup-dark.svg \
   ../branding/png/favicon.ico ../branding/png/apple-touch-icon.png ../branding/png/social-preview.png \
   ../feature-clusters/screenshots ../feature-machines/screenshots ../feature-shell/screenshots; do
   if [[ ! -e "$source" ]]; then

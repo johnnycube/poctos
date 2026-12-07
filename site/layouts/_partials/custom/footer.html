@@ -1,17 +1,21 @@
 {{- /*
   Footer: licence, then every part of the site, the source and the imprint. The links repeat the navbar on purpose:
-  on a small screen the navbar's menu needs JavaScript, the footer does not.
+  on a small screen the navbar's menu needs JavaScript, the footer does not. The list has no bullets, so role="list"
+  keeps it a list for every screen reader.
 */ -}}
 {{- $repo := site.Params.repoURL -}}
 <div class="poc-footer">
   <p>{{ site.Title }} is open source under the <a href="{{ $repo }}/blob/main/LICENSE">Apache License 2.0</a>.</p>
-  <ul>
-    <li><a href="{{ "docs/" | relURL }}">Guide</a></li>
-    <li><a href="{{ "security/" | relURL }}">Security</a></li>
-    <li><a href="{{ "privacy/" | relURL }}">Privacy</a></li>
-    <li><a href="{{ "accessibility/" | relURL }}">Accessibility</a></li>
-    <li><a href="{{ "releases/" | relURL }}">Releases</a></li>
-    <li><a href="{{ $repo }}">Source on GitHub</a></li>
-    <li><a href="{{ site.Params.imprintURL }}">Imprint</a></li>
-  </ul>
+  <nav aria-label="Footer">
+    <ul role="list">
+      <li><a href="{{ "docs/" | relURL }}">Guide</a></li>
+      <li><a href="{{ "security/" | relURL }}">Security</a></li>
+      <li><a href="{{ "privacy/" | relURL }}">Privacy</a></li>
+      <li><a href="{{ "accessibility/" | relURL }}">Accessibility</a></li>
+      <li><a href="{{ "releases/" | relURL }}">Releases</a></li>
+      <li><a href="{{ $repo }}">Source on GitHub</a></li>
+      <li><a href="{{ "licences/" | relURL }}">Licences</a></li>
+      <li><a href="{{ site.Params.imprintURL }}">Imprint</a></li>
+    </ul>
+  </nav>
 </div>
