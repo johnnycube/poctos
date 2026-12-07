@@ -73,6 +73,9 @@ class MinifiedGatewayTest {
         assertConnects("ED25519", pki = TestPki(caKeys = TestPki.rsa(), caSignature = "SHA384withRSA"))
 
     @Test
+    fun aes128GcmConnects() = assertConnects("ED25519", cipherSuite = "TLS_AES_128_GCM_SHA256")
+
+    @Test
     fun aesGcmConnects() = assertConnects("ED25519", cipherSuite = "TLS_AES_256_GCM_SHA384")
 
     /** What a node without AES hardware prefers. */
