@@ -35,9 +35,15 @@ import io.github.johnnycube.taloskmp.client.MachineType as TalosMachineType
 import io.github.johnnycube.taloskmp.client.ServiceHealth as TalosServiceHealth
 
 /**
- * Builds cluster sessions on talos-kmp: TLS 1.3 through Bouncy Castle's JSSE, the cluster's pinned CA as the only trust
- * anchor, hostname verification on, and the client identity from the vault as PEM (decision 0001). The identity is
- * read only here, at the moment the session is built, and lives in the client until the session closes.
+ * Builds cluster sessions on talos-kmp: mutual TLS through Bouncy Castle's JSSE, the cluster's pinned CA as the only
+ * trust anchor, hostname verification on, and the client identity from the vault as PEM (decision 0001). The identity
+ * is read only here, at the moment the session is built, and lives in the client until the session closes and the app
+ * lets go of it; it is not overwritten (see `AppLock`).
+ *
+ * TLS 1.3 alone, as apid speaks it, holds with talos-kmp from commit 27abe42 on, which `main` has: the client offers
+ * no other version and refuses a server that answers with an older one (`TalosException.TlsVersionUnsupported`, here
+ * [TalosFailure.Unreachable]). talos-kmp `v0.1.1`, the tag in `.github/talos-kmp-ref` that poctos 0.1.0 was built
+ * against, still offers TLS 1.2 as well (P2-15).
  */
 class TalosSessionFactory internal constructor(
     private val ioContext: CoroutineContext,

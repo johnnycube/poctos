@@ -48,9 +48,16 @@ interface LockSignals {
  *   the vault cannot disagree.
  * - Locks after [backgroundTimeout] in the background on the monotonic clock that counts deep sleep, checked when the
  *   app returns and by a timer while it is away; at once on screen off and device lock.
- * - On lock: the state flips synchronously, before the next frame; then `LockApp` disposes every cluster session, which
- *   drops the decrypted client keys they hold, and wipes the vault's key material, and [onLock] clears the clipboard.
- *   An unlock waits until that cleanup is done, so a lock never takes effect after the unlock that followed it.
+ * - On lock, in this order: the state flips synchronously, so the next frame shows the lock screen. Then `LockApp`
+ *   cancels the screens' work (`WhileUnlocked`): every request in flight is cancelled, and no answer or failure of one
+ *   reaches a screen. [scope] is `Dispatchers.Main.immediate`, so this happens within [lockNow], or right after the
+ *   coroutine that called it, before the main looper's next message; if the cleanup of an earlier lock still runs, that
+ *   one has done it already. Then it closes every cluster session: the client closes its connections, and the app lets
+ *   go of the clients, which alone hold the decrypted client keys. The keys are not overwritten: talos-kmp takes them
+ *   as PEM strings and Bouncy Castle keeps its own key objects, neither of which can be wiped, so their memory is freed
+ *   by the garbage collector later. Then the vault overwrites its content key with zeros and drops it, and [onLock]
+ *   clears what the app copied to the clipboard. An unlock waits until that cleanup is done, so a lock never takes
+ *   effect after the unlock that followed it.
  *
  * Call it from the main thread; [scope] runs on the main dispatcher.
  */
