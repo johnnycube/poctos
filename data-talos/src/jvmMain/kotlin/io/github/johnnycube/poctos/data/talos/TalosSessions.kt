@@ -42,8 +42,8 @@ import io.github.johnnycube.taloskmp.client.ServiceHealth as TalosServiceHealth
  *
  * TLS 1.3 alone, as apid speaks it, holds with talos-kmp `v0.2.0`, the tag in `.github/talos-kmp-ref` that poctos
  * 0.1.1 is built against: the client offers no other version and refuses a server that answers with an older one
- * (`TalosException.TlsVersionUnsupported`, here [TalosFailure.Unreachable]). talos-kmp `v0.1.1`, which poctos 0.1.0
- * was built against, still offered TLS 1.2 as well (P2-15).
+ * ([TalosFailure.TlsVersionUnsupported]). talos-kmp `v0.1.1`, which poctos 0.1.0 was built against, still offered
+ * TLS 1.2 as well and has no such type (P2-15).
  */
 class TalosSessionFactory internal constructor(
     private val ioContext: CoroutineContext,
@@ -163,6 +163,9 @@ internal object TalosFailures {
     private const val MAX_MESSAGE = 300
 
     fun of(e: TalosException): TalosFailure = when (e) {
+        // Before Unavailable, which it extends: talos-kmp reports it when no endpoint answered and one of them spoke an
+        // older TLS, because that is a setup to fix and says more than an endpoint out of reach.
+        is TalosException.TlsVersionUnsupported -> TalosFailure.TlsVersionUnsupported(cap(e.message))
         is TalosException.Unavailable -> TalosFailure.Unreachable(cap(e.message))
         is TalosException.Unauthenticated -> TalosFailure.Unauthenticated
         is TalosException.PermissionDenied -> TalosFailure.PermissionDenied(cap(e.message))

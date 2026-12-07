@@ -29,6 +29,8 @@ import javax.net.ssl.X509ExtendedKeyManager
 /**
  * A gRPC server over HTTP/2 and TLS with an Ed25519 key that requires a client certificate from the test CA, like
  * apid; the same approach as talos-kmp's own tests. Answers per full method name ("/machine.MachineService/Version").
+ * [protocols] restricts the TLS versions it speaks, for example to `TLSv1.2` alone, as a proxy that ends TLS might;
+ * by default it speaks what Bouncy Castle's "TLSv1.3" context enables.
  */
 internal class FakeApid(
     pki: TestPki,
@@ -37,6 +39,7 @@ internal class FakeApid(
     presented: Pair<KeyPair, X509Certificate> = pki.server(),
     cipherSuites: List<String>? = null,
     namedGroups: List<String>? = null,
+    protocols: List<String>? = null,
 ) : AutoCloseable {
     private val handlers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
     val requests = CopyOnWriteArrayList<RecordedRequest>()
@@ -61,8 +64,8 @@ internal class FakeApid(
         }
         val trustManagers = TrustManagerFactory.getInstance("PKIX", jsse).apply { init(trustStore) }.trustManagers
         val context = SSLContext.getInstance("TLSv1.3", jsse).apply { init(keyManagers, trustManagers, SecureRandom()) }
-        val restricted = cipherSuites != null || namedGroups != null
-        server.useHttps(if (restricted) Restricted(context.socketFactory, cipherSuites, namedGroups) else context.socketFactory)
+        val restricted = cipherSuites != null || namedGroups != null || protocols != null
+        server.useHttps(if (restricted) Restricted(context.socketFactory, cipherSuites, namedGroups, protocols) else context.socketFactory)
         server.requireClientAuth()
         server.protocols = listOf(Protocol.HTTP_2, Protocol.HTTP_1_1)
         server.dispatcher = object : Dispatcher() {
@@ -87,14 +90,17 @@ internal class FakeApid(
 
     /**
      * A server that accepts only these cipher suites or key exchange groups, as a node does whose hardware decides
-     * between AES and ChaCha20, or whose Go is older than the post-quantum key exchange.
+     * between AES and ChaCha20, or whose Go is older than the post-quantum key exchange; or only these TLS versions,
+     * as a server that is not apid.
      */
     private class Restricted(
         private val delegate: SSLSocketFactory,
         private val cipherSuites: List<String>?,
         private val namedGroups: List<String>?,
+        private val protocols: List<String>?,
     ) : SSLSocketFactory() {
         private fun Socket.restricted(): Socket = also { socket ->
+            if (protocols != null) (socket as SSLSocket).enabledProtocols = protocols.toTypedArray()
             if (cipherSuites != null) (socket as SSLSocket).enabledCipherSuites = cipherSuites.toTypedArray()
             if (namedGroups != null) {
                 socket as BCSSLSocket

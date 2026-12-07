@@ -162,6 +162,39 @@ class TalosSessionTest {
         assertIs<TalosFailure.Unreachable>((result as Outcome.Failure).failure)
     }
 
+    /** A server that is not apid, such as a proxy that ends TLS: not a network problem, so not [TalosFailure.Unreachable]. */
+    @Test
+    fun aServerThatSpeaksOnlyTls12IsItsOwnFailure() = runBlocking<Unit> {
+        FakeApid(pki, protocols = listOf("TLSv1.2")).use { old ->
+            old.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+            val result = session(endpoints = listOf(old.endpoint)).use { it.version(null) }
+            val detail = "${old.endpoint} does not speak TLS 1.3, the only version this client accepts"
+            assertEquals(Outcome.Failure(TalosFailure.TlsVersionUnsupported(detail)), result)
+            assertEquals(0, old.requests.size)
+        }
+    }
+
+    /** It says more than an endpoint out of reach, which may come back, in either order. */
+    @Test
+    fun theTlsVersionWinsOverAnEndpointOutOfReach() = runBlocking<Unit> {
+        FakeApid(pki, protocols = listOf("TLSv1.2")).use { old ->
+            val closed = "127.0.0.1:${ServerSocket(0).use { it.localPort }}"
+            for (endpoints in listOf(listOf(old.endpoint, closed), listOf(closed, old.endpoint))) {
+                val result = session(endpoints = endpoints).use { it.version(null) }
+                assertIs<TalosFailure.TlsVersionUnsupported>((result as Outcome.Failure).failure, "$endpoints")
+            }
+        }
+    }
+
+    @Test
+    fun aCallMovesOnFromATls12EndpointToApid() = runBlocking<Unit> {
+        FakeApid(pki, protocols = listOf("TLSv1.2")).use { old ->
+            apid.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+            val result = session(endpoints = listOf(old.endpoint, apid.endpoint)).use { it.version(null) }
+            assertEquals("v1", (result as Outcome.Success).value.tag)
+        }
+    }
+
     @Test
     fun aVaultFailureStopsTheSessionBeforeAnyConnection() = runBlocking<Unit> {
         val result = factory.create(Fixtures.cluster(endpoints = listOf(apid.endpoint))) { Outcome.Failure(TalosFailure.VaultLocked) }
