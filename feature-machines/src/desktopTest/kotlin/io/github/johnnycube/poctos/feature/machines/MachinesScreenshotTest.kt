@@ -81,6 +81,16 @@ class MachinesScreenshotTest {
     @Test
     fun membersFailed() = ScreenshotMatrix.capture("members-failed") { MembersScreen(MachineSamples.membersFailed, {}) }
 
+    /** An endpoint that is not apid: a failed glyph, not the unknown one of a network failure, and the whole sentence. */
+    @Test
+    fun membersTlsVersion() {
+        ScreenshotMatrix.capture("members-tls-version") { MembersScreen(MachineSamples.membersTlsVersion, {}) }
+        val phone = listOf(ScreenshotSize.COMPACT)
+        ScreenshotMatrix.capture("members-tls-version-large-font", phone, height = 1000, width = 320, fontScale = 2f) {
+            MembersScreen(MachineSamples.membersTlsVersion, {})
+        }
+    }
+
     @Test
     fun membersLocalNetwork() = ScreenshotMatrix.capture("members-local-network") { MembersScreen(MachineSamples.membersLocalNetwork, {}) }
 
