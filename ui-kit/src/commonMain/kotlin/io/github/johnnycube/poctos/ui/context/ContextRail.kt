@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,7 +73,10 @@ fun ContextRail(state: ContextBarState, rail: RailState, actions: ContextBarActi
                     modifier = Modifier.padding(top = 4.dp, bottom = 2.dp).semantics { heading() },
                 )
                 rail.clusters.forEach { cluster ->
-                    RailCluster(cluster, active = cluster.id == state.cluster?.id) { actions.onSelectCluster(cluster.id) }
+                    // Keyed, so a tile and its focus belong to the cluster, not to a place another cluster moves into.
+                    key(cluster.id) {
+                        RailCluster(cluster, active = cluster.id == state.cluster?.id) { actions.onSelectCluster(cluster.id) }
+                    }
                 }
             }
             IconAction(
