@@ -53,6 +53,7 @@ layouts/404.html                        layouts/_partials/poc/md.html
 layouts/_partials/custom/head-end.html  layouts/_partials/poc/shot.html
 layouts/_partials/custom/footer.html    layouts/_shortcodes/screenshot.html
 assets/css/custom.css                   layouts/_shortcodes/screenshot-strip.html
+licenses/hextra-MIT.txt
 ```
 
 What makes a site its own is in `hugo.yaml`, `content/`, `assets/css/tokens.css` and the logo from `branding/`.
@@ -76,6 +77,10 @@ Then update the commit in the comment in `hugo.yaml` and here. Look in the diff 
 and new CDN defaults; the offline check fails on them, but it is easier to see them in the diff. If the theme's
 default FlexSearch version changed (`site.Params.search.flexsearch.version` in
 `_vendor/github.com/imfing/hextra/layouts/_partials/scripts/search.html`), update the vendored copy too.
+
+`THIRD-PARTY.md` lists what the site ships that the project did not write, with licence and licence text. Hugo
+vendors only the folders a build needs, so the theme's `LICENSE` is not in `_vendor/`; its text is in
+`licenses/hextra-MIT.txt`. Compare it with the release's `LICENSE` file when the theme is updated.
 
 ## FlexSearch, pinned
 

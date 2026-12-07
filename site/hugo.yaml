@@ -25,6 +25,9 @@ module:
     - { source: layouts, target: layouts }
     - { source: assets, target: assets }
     - { source: static, target: static }
+    # Licence texts of what the site ships (THIRD-PARTY.md), served under /licenses/.
+    - { source: licenses, target: static/licenses }
+    - { source: assets/vendor/flexsearch/LICENSE, target: static/licenses/flexsearch-Apache-2.0.txt }
     - { source: data, target: data }
     - { source: i18n, target: i18n }
     # Release notes: one source, docs/releases/*.md, turned into pages by content/releases/_content.gotmpl.

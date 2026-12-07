@@ -30,11 +30,13 @@ ALLOW=(
   "openfontlicense.org"                         # SIL OFL text in fonts/*-OFL.txt
   "github.com/googlefonts/atkinson-hyperlegible-next"  # copyright line of the font licences
   "github.com/nextapps-de/flexsearch"           # licence header inside the vendored FlexSearch file
+  "www.apache.org/licenses/"                    # FlexSearch's licence text in licenses/flexsearch-Apache-2.0.txt
   "johanneskueber.com/imprint/"                 # the imprint page, linked from the footer and the accessibility page
 )
 
-# Hugo skips a mount whose source is missing without a word, so check the sources from outside site/ first.
-for source in ../docs/releases ../branding/poctos-mark.svg ../branding/poctos-lockup.svg ../branding/poctos-lockup-dark.svg \
+# Hugo skips a mount whose source is missing without a word, so check the sources from outside site/ and the licence
+# texts first.
+for source in licenses/hextra-MIT.txt assets/vendor/flexsearch/LICENSE ../docs/releases ../branding/poctos-mark.svg ../branding/poctos-lockup.svg ../branding/poctos-lockup-dark.svg \
   ../branding/png/favicon.ico ../branding/png/apple-touch-icon.png ../branding/png/social-preview.png \
   ../feature-clusters/screenshots ../feature-machines/screenshots ../feature-shell/screenshots; do
   if [[ ! -e "$source" ]]; then
