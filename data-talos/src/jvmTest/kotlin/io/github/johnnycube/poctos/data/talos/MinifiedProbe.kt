@@ -8,6 +8,10 @@ import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosconfigText
 import io.github.johnnycube.poctos.domain.model.VaultSecret
+import io.github.johnnycube.taloskmp.client.TalosClients
+import io.github.johnnycube.taloskmp.client.TalosEndpoint
+import io.github.johnnycube.taloskmp.client.TalosException
+import io.github.johnnycube.taloskmp.client.TalosIdentity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.bouncycastle.jce.provider.BouncyCastleProvider
@@ -38,8 +42,8 @@ object MinifiedProbe {
     @JvmStatic
     fun main(args: Array<String>) {
         val line = if (args.single() == REPLACEMENTS) replacements() else connect(File(args.single()))
-        // Marked: a thread that is still closing its socket may log after this line.
-        println(VERDICT + line)
+        // Marked: a thread that is still closing its socket may log after this line. One line, whatever the messages hold.
+        println(VERDICT + line.lines().joinToString(" | ") { it.trim() })
         // OkHttp's threads would keep the process for a minute.
         exitProcess(if (line.startsWith("OK")) 0 else 1)
     }
@@ -70,12 +74,33 @@ object MinifiedProbe {
             }
             try {
                 when (val version = session.version(null)) {
-                    is Outcome.Failure -> "FAILED version: ${version.failure}"
+                    is Outcome.Failure -> "FAILED version: ${version.failure} because: ${why(cluster, identity)}"
                     is Outcome.Success -> "OK key=${certificate.keyAlgorithm} issues=${preview.issues} version=${version.value.tag}"
                 }
             } finally {
                 session.close()
             }
+        }
+    }
+
+    /**
+     * Why the call failed, below the failure the app shows: the messages of the causes the gateway does not pass on, from
+     * the same call through talos-kmp. A server of another CA and an expired server certificate both end in the same TLS
+     * alert; the causes say which check refused it, and whether it was a check at all and not a class R8 removed.
+     */
+    private suspend fun why(cluster: TalosCluster, identity: VaultSecret.TalosIdentity): String {
+        val client = TalosClients.create(
+            cluster.endpoints.map(TalosEndpoint::parse),
+            cluster.caPem,
+            TalosIdentity.Pem(identity.certificatePem, identity.privateKeyPem.reveal()),
+        )
+        return try {
+            client.version(null)
+            "it worked the second time"
+        } catch (e: TalosException) {
+            generateSequence<Throwable>(e) { it.cause }.joinToString(" <- ") { it.message?.lineSequence()?.first() ?: "(no message)" }
+        } finally {
+            client.close()
         }
     }
 

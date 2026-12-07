@@ -10,7 +10,8 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.nio.file.Files
 import java.security.KeyPair
-import java.security.KeyPairGenerator
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.Test
@@ -34,15 +35,31 @@ class MinifiedGatewayTest {
     @Test
     fun anEcdsaIdentityConnects() = assertConnects("ECDSA", TestPki.p256()) { keys -> TestPki.pem(keys) }
 
+    /** Each curve signs the handshake with its own hash: P-384 with SHA-384, P-521 with SHA-512. */
     @Test
-    fun anRsaIdentityConnects() {
-        val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-        assertConnects("RSA", keys) { TestPki.pem(it) }
-    }
+    fun anEcdsaP384IdentityConnects() = assertConnects("ECDSA", TestPki.ec("secp384r1")) { keys -> TestPki.pem(keys) }
 
-    /** Talos signs with Ed25519; a CA somebody made by hand may not. */
+    @Test
+    fun anEcdsaP521IdentityConnects() = assertConnects("ECDSA", TestPki.ec("secp521r1")) { keys -> TestPki.pem(keys) }
+
+    @Test
+    fun anRsaIdentityConnects() = assertConnects("RSA", TestPki.rsa()) { TestPki.pem(it) }
+
+    /**
+     * Talos signs with Ed25519; a CA somebody made by hand may not. Each signs the server's certificate as Go does:
+     * ECDSA with the hash of its curve, RSA with SHA-256.
+     */
     @Test
     fun aClusterWithAnEcdsaCaConnects() = assertConnects("ED25519", pki = TestPki(caKeys = TestPki.p256()))
+
+    @Test
+    fun aClusterWithAnEcdsaP384CaConnects() = assertConnects("ED25519", pki = TestPki(caKeys = TestPki.ec("secp384r1")))
+
+    @Test
+    fun aClusterWithAnEcdsaP521CaConnects() = assertConnects("ED25519", pki = TestPki(caKeys = TestPki.ec("secp521r1")))
+
+    @Test
+    fun aClusterWithAnRsaCaConnects() = assertConnects("ED25519", pki = TestPki(caKeys = TestPki.rsa()))
 
     @Test
     fun aesGcmConnects() = assertConnects("ED25519", cipherSuite = "TLS_AES_256_GCM_SHA384")
@@ -60,6 +77,27 @@ class MinifiedGatewayTest {
 
     @Test
     fun theP256KeyExchangeConnects() = assertConnects("ED25519", namedGroup = "secp256r1")
+
+    /**
+     * The cluster's CA is the only trust anchor. The shrunk gateway refuses a server of another CA, and for the same
+     * reason as the plain one: a refusal for a class R8 removed would read differently.
+     */
+    @Test
+    fun aServerOfAnotherCaIsRefused() = assertRefusedAlike("Unable to find certificate chain") { pki ->
+        FakeApid(TestPki(), clientCa = pki)
+    }
+
+    @Test
+    fun anExpiredServerCertificateIsRefused() = assertRefusedAlike("certificate expired on") { pki ->
+        val now = Instant.now()
+        FakeApid(pki, presented = pki.server(notBefore = now.minus(2, ChronoUnit.DAYS), notAfter = now.minus(1, ChronoUnit.DAYS)))
+    }
+
+    /** OkHttp checks the address after the handshake, on the certificate Bouncy Castle parsed. */
+    @Test
+    fun aServerCertificateForAnotherAddressIsRefused() = assertRefusedAlike("Hostname 127.0.0.1 not verified") { pki ->
+        FakeApid(pki, presented = pki.server(ip = "192.0.2.1"))
+    }
 
     /**
      * Bouncy Castle replaces some of what it looks up by name without a word when R8 removed it. The connections above
@@ -208,6 +246,32 @@ class MinifiedGatewayTest {
             assertEquals(0, exit, output)
             assertEquals(1, apid.requests.size)
             if (cipherSuite != null) assertEquals(listOf(cipherSuite), apid.negotiatedCipherSuites)
+            assertEquals(listOf("TLSv1.3"), apid.negotiatedTlsVersions)
+        }
+    }
+
+    /**
+     * Connects with a valid identity of a fresh cluster to the server [apid] makes for it, once with the shrunk gateway
+     * and once with the plain one: both must fail before any request, with the same failure and causes, and the causes
+     * must name [reason]. A class that R8 removed from the check would fail the handshake too, but for another reason.
+     */
+    private fun assertRefusedAlike(reason: String, apid: (TestPki) -> FakeApid) {
+        val pki = TestPki()
+        apid(pki).use { server ->
+            server.answer(
+                "/machine.MachineService/Version",
+                VersionResponse(listOf(Version(metadata = Metadata(hostname = "cp-1"), version = VersionInfo(tag = "v1.14.7")))),
+            )
+            val talosconfig = pki.talosconfig("probe", pki.context("probe", server.endpoint))
+            val (plainExit, plainOutput) = probe(talosconfig, shrunk = false)
+            val (exit, output) = probe(talosconfig)
+            val plain = verdict(plainOutput)
+            assertTrue(plain.orEmpty().startsWith("FAILED version: Unreachable("), plainOutput)
+            assertTrue(plain.orEmpty().substringAfter(" because: ").contains(reason), plainOutput)
+            assertEquals(plain, verdict(output), "plain:\n$plainOutput\nshrunk:\n$output")
+            assertEquals(1, plainExit, plainOutput)
+            assertEquals(1, exit, output)
+            assertEquals(0, server.requests.size)
         }
     }
 

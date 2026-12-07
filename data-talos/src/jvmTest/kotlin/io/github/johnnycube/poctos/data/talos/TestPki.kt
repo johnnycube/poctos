@@ -17,6 +17,8 @@ import java.math.BigInteger
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.cert.X509Certificate
+import java.security.interfaces.ECPublicKey
+import java.security.interfaces.RSAPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -32,10 +34,14 @@ import java.util.concurrent.atomic.AtomicLong
 internal class TestPki(val caKeys: KeyPair = ed25519()) {
     val ca: X509Certificate = issue(X500Name("O=talos"), caKeys, caKeys, ca = true)
 
-    fun server(ip: String = "127.0.0.1"): Pair<KeyPair, X509Certificate> {
+    fun server(
+        ip: String = "127.0.0.1",
+        notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
+        notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+    ): Pair<KeyPair, X509Certificate> {
         // Bouncy Castle's key: its JSSE server picks a credential by the key's algorithm name, and the JDK says "EdDSA".
         val keys = KeyPairGenerator.getInstance("Ed25519", BouncyCastleProvider()).generateKeyPair()
-        return keys to issue(X500Name("CN=talos-cp-1"), keys, caKeys, serverIp = ip)
+        return keys to issue(X500Name("CN=talos-cp-1"), keys, caKeys, serverIp = ip, notBefore = notBefore, notAfter = notAfter)
     }
 
     fun client(
@@ -105,7 +111,16 @@ internal class TestPki(val caKeys: KeyPair = ed25519()) {
             builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
         }
         if (client) builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_clientAuth))
-        val algorithm = if (issuerKeys.private.algorithm == "EC") "SHA256withECDSA" else "Ed25519"
+        // What Go's crypto/x509 signs with for the issuer's key: the hash grows with the curve.
+        val algorithm = when (val key = issuerKeys.public) {
+            is ECPublicKey -> when (key.params.order.bitLength()) {
+                256 -> "SHA256withECDSA"
+                384 -> "SHA384withECDSA"
+                else -> "SHA512withECDSA"
+            }
+            is RSAPublicKey -> "SHA256withRSA"
+            else -> "Ed25519"
+        }
         val signer = JcaContentSignerBuilder(algorithm).build(issuerKeys.private)
         return JcaX509CertificateConverter().setProvider(BouncyCastleProvider()).getCertificate(builder.build(signer))
     }
@@ -115,10 +130,17 @@ internal class TestPki(val caKeys: KeyPair = ed25519()) {
 
         fun ed25519(): KeyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
 
-        /** Bouncy Castle's key: its SEC1 form names the curve inside the key, as Go's x509.MarshalECPrivateKey does. */
-        fun p256(): KeyPair = KeyPairGenerator.getInstance("EC", BouncyCastleProvider())
-            .apply { initialize(ECGenParameterSpec("secp256r1")) }
+        fun p256(): KeyPair = ec("secp256r1")
+
+        /**
+         * An ECDSA key on [curve], one of the NIST curves Go's crypto/x509 writes. Bouncy Castle's key: its SEC1 form
+         * names the curve inside the key, as Go's x509.MarshalECPrivateKey does.
+         */
+        fun ec(curve: String): KeyPair = KeyPairGenerator.getInstance("EC", BouncyCastleProvider())
+            .apply { initialize(ECGenParameterSpec(curve)) }
             .generateKeyPair()
+
+        fun rsa(): KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
 
         fun pem(vararg items: Any): String = StringWriter().also { out ->
             JcaPEMWriter(out).use { writer -> items.forEach(writer::writeObject) }

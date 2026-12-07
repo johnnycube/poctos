@@ -12,6 +12,7 @@ import org.bouncycastle.jsse.BCSSLSocket
 import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
 import java.net.InetAddress
 import java.net.Socket
+import java.security.KeyPair
 import java.security.KeyStore
 import java.security.Principal
 import java.security.PrivateKey
@@ -32,6 +33,8 @@ import javax.net.ssl.X509ExtendedKeyManager
 internal class FakeApid(
     pki: TestPki,
     clientCa: TestPki = pki,
+    /** The key and certificate the server presents, with [pki]'s CA after it. */
+    presented: Pair<KeyPair, X509Certificate> = pki.server(),
     cipherSuites: List<String>? = null,
     namedGroups: List<String>? = null,
 ) : AutoCloseable {
@@ -40,13 +43,16 @@ internal class FakeApid(
 
     /** The cipher suite of every request's connection, in the order of [requests]. */
     val negotiatedCipherSuites: List<String> get() = requests.mapNotNull { it.handshake?.cipherSuite?.javaName }
+
+    /** The TLS version of every request's connection, in the order of [requests]. */
+    val negotiatedTlsVersions: List<String> get() = requests.mapNotNull { it.handshake?.tlsVersion?.javaName }
     private val server = MockWebServer()
 
     init {
         // All Bouncy Castle on the server side, key and crypto: it stands in for Go's TLS in apid. The client under test
         // runs with the platform crypto, as in production.
         val jsse = BouncyCastleJsseProvider(org.bouncycastle.jce.provider.BouncyCastleProvider())
-        val (keys, certificate) = pki.server()
+        val (keys, certificate) = presented
         // The key object goes to the handshake as is: a key store would re-encode it and hand back the JDK's key.
         val keyManagers = arrayOf(ServerKeyManager(keys.private, arrayOf(certificate, pki.ca)))
         val trustStore = KeyStore.getInstance("PKCS12").apply {
