@@ -2,20 +2,28 @@
 // Accessibility checks of the built site in public/, run by check-offline.sh. The same file in the pock8s and the
 // poctos repository.
 //
-// 1. Contrast: every visible text of every page, in light and dark, against its composited background.
-//    WCAG 2.x: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold).
-// 2. Focus: Tab through the home page and a guide page with real key events, in light, dark and forced colours,
-//    at desktop and at phone width. Every stop must be on the screen, outside anything hidden or aria-hidden (the
-//    closed navigation drawer on a phone), and show a solid outline of at least 2 px with 3:1 against what is
-//    around it.
-// 3. The home page does not scroll sideways at 320 px, and scrolling regions with a tab stop have a name.
+// 1. Pages: every page loads, has text, and asks for nothing that the site does not have.
+// 2. Contrast: every visible text of every page, in light and dark, against its composited background: text nodes,
+//    the text of ::before and ::after, and placeholders. Once more with the search open.
+//    WCAG 2.x: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold). Text over a background image is not measured.
+// 3. Focus: Tab through the home page and a guide page with real key events, forwards and then backwards with
+//    Shift+Tab, in light and dark, at desktop and at phone width, and forwards in forced colours. Every stop must be
+//    on the screen, outside anything hidden or aria-hidden, not covered by something else (the sticky navbar), and
+//    show a solid outline of at least 2 px with 3:1 against what is around it. A forced-colours walk first proves
+//    that the browser really forces colours.
+// 4. Drawer: at phone width with the navigation drawer open, no stop lies in the page behind it, and Escape brings
+//    the page back.
+// 5. Without JavaScript, at phone width, the same walk: the closed drawer adds no stop.
+// 6. Reflow: no page scrolls sideways at 320 px, and scrolling regions with a tab stop have a name.
 //
 // It serves public/ on 127.0.0.1 and drives a headless Chromium over the DevTools protocol. The browser gets a fresh
-// profile, no background networking, and a resolver that knows 127.0.0.1 only. Nothing leaves the machine.
+// profile in a temporary directory of this script, which is removed after the browser has exited, no background
+// networking, and a resolver that knows 127.0.0.1 only. Nothing leaves the machine.
 //
 // Usage: node a11y-check.mjs [--walk] [directory]
 //        Needs Node 22 or newer and Chromium (CHROME=/path/to/chromium overrides).
 //        --walk prints every tab stop of the home page; directory is the built site, public/ beside this file if left out
+//        A11Y=require in the environment makes a missing Node feature or Chromium a failure instead of a skip.
 // Exit:  0 passed, 1 a check failed, 77 skipped because Chromium or a new enough Node is missing
 
 import { spawn, spawnSync } from "node:child_process";
@@ -26,19 +34,27 @@ import { dirname, extname, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SKIP = 77;
+const required = process.env.A11Y === "require";
 const walk = process.argv.includes("--walk");
 const root = process.argv.slice(2).find((argument) => !argument.startsWith("--")) ?? join(dirname(fileURLToPath(import.meta.url)), "public");
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Without a browser there is nothing to check: a skip, or a failure where the caller asked for the checks.
+const missing = (why) => {
+  console.log(required ? `   FAIL: ${why} (A11Y=require)` : `   SKIPPED: ${why}`);
+  return required ? 1 : SKIP;
+};
 
 if (typeof WebSocket === "undefined") {
-  console.log(`   SKIPPED: Node ${process.versions.node} has no WebSocket; the checks need Node 22 or newer`);
-  process.exit(SKIP);
+  process.exit(missing(`Node ${process.versions.node} has no WebSocket; the checks need Node 22 or newer`));
 }
-const chrome = [process.env.CHROME, "chromium-browser", "chromium", "google-chrome", "google-chrome-stable"]
-  .filter(Boolean)
-  .find((name) => spawnSync(name, ["--version"], { stdio: "ignore" }).status === 0);
+// A browser named in CHROME is the only one tried: falling back to another one would hide a wrong path.
+const candidates = process.env.CHROME ? [process.env.CHROME] : ["chromium-browser", "chromium", "google-chrome", "google-chrome-stable"];
+const chrome = candidates.find((name) => spawnSync(name, ["--version"], { stdio: "ignore" }).status === 0);
 if (!chrome) {
-  console.log("   SKIPPED: no Chromium found (chromium-browser, chromium, google-chrome; or set CHROME)");
-  process.exit(SKIP);
+  process.exit(missing(process.env.CHROME
+    ? `CHROME=${process.env.CHROME} does not run`
+    : "no Chromium found (chromium-browser, chromium, google-chrome; or set CHROME)"));
 }
 if (!existsSync(join(root, "index.html"))) {
   console.log(`   FAIL: ${join(root, "index.html")} is missing; build the site first`);
@@ -51,49 +67,79 @@ const types = {
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".ttf": "font/ttf", ".txt": "text/plain",
   ".xml": "application/xml", ".webmanifest": "application/manifest+json",
 };
+const notFound = new Set();
 const server = createServer((request, response) => {
-  let file = normalize(join(root, decodeURIComponent(new URL(request.url, "http://x").pathname)));
+  const path = decodeURIComponent(new URL(request.url, "http://x").pathname);
+  let file = normalize(join(root, path));
   if (file !== root && !file.startsWith(root + sep)) file = root;
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
-  if (!existsSync(file)) { response.writeHead(404).end(); return; }
+  if (!existsSync(file)) { notFound.add(path); response.writeHead(404).end(); return; }
   response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
 // ---- the browser ----------------------------------------------------------------------------------------------------
-const profile = mkdtempSync(join(tmpdir(), "a11y-check-"));
+// Everything the browser writes goes below `work`: its profile, and through TMPDIR the directory of its singleton
+// socket, which a browser that is stopped by a signal leaves behind. `work` is removed only after the browser has
+// exited: a browser that still runs writes its profile again.
+// The socket's path may be about 100 characters long, so a deep temporary directory gives way to /tmp.
+const work = mkdtempSync(join(tmpdir().length <= 36 || !existsSync("/tmp") ? tmpdir() : "/tmp", "a11y-check-"));
 const flags = [
-  "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--disable-gpu",
+  "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${join(work, "profile")}`, "--no-first-run", "--disable-gpu",
   "--no-default-browser-check", "--disable-background-networking", "--disable-component-update", "--disable-sync",
   "--disable-default-apps", "--disable-extensions", "--hide-scrollbars",
   "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
 ];
 // Chromium refuses its sandbox as root, which is what CI containers run as. It only ever loads our own pages here.
 if (process.getuid?.() === 0) flags.push("--no-sandbox");
-const browser = spawn(chrome, [...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
-const cleanup = () => {
-  try { browser.kill(); } catch {}
+const browser = spawn(chrome, [...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], env: { ...process.env, TMPDIR: work } });
+const exited = new Promise((resolve) => browser.once("exit", resolve));
+let socket;
+let closing;
+const running = () => browser.exitCode === null && browser.signalCode === null;
+const shutdown = () => closing ??= (async () => {
+  // Ask the browser to close, so that it tidies up after itself; stop it if it does not.
+  if (running() && socket?.readyState === 1) {
+    try { socket.send(JSON.stringify({ id: 0, method: "Browser.close" })); } catch {}
+    await Promise.race([exited, sleep(3000)]);
+  }
+  try { socket?.close(); } catch {}
   server.close();
-  try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {}
-};
+  server.closeAllConnections?.();
+  if (running()) {
+    browser.kill("SIGTERM");
+    const hard = setTimeout(() => browser.kill("SIGKILL"), 5000);
+    await exited;
+    clearTimeout(hard);
+  }
+  // A helper process of the browser may write one more file after the main process is gone: remove, look again.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try { rmSync(work, { recursive: true, force: true }); } catch {}
+    await sleep(150);
+    if (!existsSync(work)) return;
+  }
+  console.log(`   note: could not remove ${work}`);
+})();
+const finish = async (code) => { await shutdown(); process.exit(code); };
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => finish(1));
+
+let log = "";
 const endpoint = await new Promise((resolve) => {
-  let log = "";
   const timer = setTimeout(() => resolve(null), 20000);
   browser.stderr.on("data", (chunk) => {
     log += chunk;
     const found = log.match(/DevTools listening on (ws:\/\/\S+)/);
     if (found) { clearTimeout(timer); resolve(found[1]); }
   });
-  browser.on("exit", () => { clearTimeout(timer); resolve(null); });
+  exited.then(() => { clearTimeout(timer); resolve(null); });
 });
 if (!endpoint) {
-  cleanup();
-  console.log(`   SKIPPED: ${chrome} did not start in headless mode`);
-  process.exit(SKIP);
+  const said = log.trim().split("\n").pop().slice(0, 200);
+  await finish(missing(`${chrome} did not start in headless mode${said ? `: ${said}` : ""}`));
 }
 
-const socket = new WebSocket(endpoint);
+socket = new WebSocket(endpoint);
 await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
 let lastId = 0;
 const pending = new Map();
@@ -114,16 +160,14 @@ const send = (method, params = {}, toBrowser = false) => new Promise((resolve, r
   pending.set(id, { resolve, reject });
   socket.send(JSON.stringify({ id, method, params, ...(toBrowser ? {} : { sessionId: session }) }));
 });
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const { targetId } = await send("Target.createTarget", { url: "about:blank" }, true);
 session = (await send("Target.attachToTarget", { targetId, flatten: true }, true)).sessionId;
 await send("Page.enable");
 await send("Runtime.enable");
-// Colours are read right after a key press, so they must not be half-way through a transition.
-await send("Page.addScriptToEvaluateOnNewDocument", {
-  source: `addEventListener("DOMContentLoaded", () => { const style = document.createElement("style");
-    style.textContent = "*, ::before, ::after { transition: none !important; }"; document.head.append(style); });`,
-});
+// Colours and places are read right after a key press, so nothing may be half-way through a transition or a scroll.
+// Added from here after the load, so that it is also there when the page's own scripts are off.
+const STILL = `(() => { const style = document.createElement("style");
+  style.textContent = "*, ::before, ::after { transition: none !important; scroll-behavior: auto !important; }"; document.head.append(style); })()`;
 
 const page = {
   async size(width, height) {
@@ -134,13 +178,22 @@ const page = {
       features: [{ name: "prefers-color-scheme", value: scheme }, { name: "forced-colors", value: forced ? "active" : "none" }],
     });
   },
+  async scripts(on) {
+    await send("Emulation.setScriptExecutionDisabled", { value: !on });
+  },
+  // Throws when the page does not load: a navigation error, a timeout, or a file the site does not have.
   async open(path) {
     const loaded = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`timeout loading ${path}`)), 20000);
+      const timer = setTimeout(() => reject(new Error(`${path} did not load within 20 s`)), 20000);
       waiters.push({ method: "Page.loadEventFired", resolve: () => { clearTimeout(timer); resolve(); } });
     });
-    await send("Page.navigate", { url: origin + path });
+    loaded.catch(() => {});
+    notFound.delete(path);
+    const navigation = await send("Page.navigate", { url: origin + path });
+    if (navigation.errorText) throw new Error(`${path} did not load: ${navigation.errorText}`);
     await loaded;
+    if (notFound.has(path)) throw new Error(`${path} did not load: the site has no such file`);
+    await this.run(STILL);
     await this.run(`document.fonts.ready.then(() => 1)`);
     await sleep(120);
   },
@@ -149,11 +202,11 @@ const page = {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? "evaluation failed");
     return result.result.value;
   },
-  async tab() {
-    const key = { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 };
-    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...key });
-    await send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
-    await sleep(40);
+  async key(key, code, shift = false) {
+    const event = { key, code: key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, modifiers: shift ? 8 : 0 };
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...event });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+    await sleep(30);
   },
 };
 
@@ -180,43 +233,71 @@ const COLOUR = String.raw`
     return classes.length ? s + "." + classes.join(".") : s; };
 `;
 
+// Text nodes, the text of ::before and ::after, and the placeholder of an empty field.
 const CONTRAST = String.raw`(() => { ${COLOUR}
+  const tiny = (s) => s.position === "absolute" && s.overflow === "hidden" && parseFloat(s.width) <= 1 && parseFloat(s.height) <= 1; // only for screen readers
   const shown = (element) => { for (let n = element; n && n.nodeType === 1; n = n.parentElement) { const s = getComputedStyle(n);
-      if (s.display === "none" || s.visibility !== "visible") return false;
-      if (s.position === "absolute" && s.overflow === "hidden" && parseFloat(s.width) <= 1 && parseFloat(s.height) <= 1) return false; }
+      if (s.display === "none" || s.visibility !== "visible" || tiny(s)) return false; }
     const r = element.getBoundingClientRect(); return r.width >= 1 && r.height >= 1; };
   const opacity = (element) => { let o = 1; for (let n = element; n && n.nodeType === 1; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity); return o; };
   const failures = new Map(); let texts = 0;
+  const measure = (element, style, text, kind) => {
+    const alpha = opacity(element) * (parseFloat(style.opacity) || 1); if (alpha === 0) return; // faded out until needed, such as "Scroll to top"
+    const background = behind(element);
+    const colour = parse(style.color); const ink = over([colour[0], colour[1], colour[2], colour[3] * alpha], background);
+    const size = parseFloat(style.fontSize), weight = parseInt(style.fontWeight, 10) || 400;
+    const need = size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5; const got = ratio(ink, background); texts++;
+    if (got < need) { const where = (element.closest("nav,aside,footer,main,dialog") ? name(element.closest("nav,aside,footer,main,dialog")) + " > " : "") + name(element) + kind;
+      const key = where + hex(ink) + hex(background);
+      if (!failures.has(key)) failures.set(key, got.toFixed(2) + ":1, needs " + need + ": " + hex(ink) + " on " + hex(background) + " in " + where + ' "' + text.slice(0, 40) + '"'); }
+  };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.nodeValue.replace(/\s+/g, " ").trim(); const element = node.parentElement;
     if (!text || !element || ["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(element.tagName) || !shown(element)) continue;
-    const alpha = opacity(element); if (alpha === 0) continue; // faded out until needed, such as "Scroll to top"
-    const style = getComputedStyle(element); const background = behind(element);
-    const colour = parse(style.color); const ink = over([colour[0], colour[1], colour[2], colour[3] * alpha], background);
-    const size = parseFloat(style.fontSize), weight = parseInt(style.fontWeight, 10) || 400;
-    const need = size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5; const got = ratio(ink, background); texts++;
-    if (got < need) { const where = (element.closest("nav,aside,footer,main,dialog") ? name(element.closest("nav,aside,footer,main,dialog")) + " > " : "") + name(element);
-      const key = where + hex(ink) + hex(background);
-      if (!failures.has(key)) failures.set(key, got.toFixed(2) + ":1, needs " + need + ": " + hex(ink) + " on " + hex(background) + " in " + where + ' "' + text.slice(0, 40) + '"'); }
+    measure(element, getComputedStyle(element), text, "");
+  }
+  for (const element of document.body.querySelectorAll("*")) {
+    if (["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(element.tagName) || !shown(element)) continue;
+    for (const pseudo of ["::before", "::after"]) {
+      const style = getComputedStyle(element, pseudo); const content = style.content;
+      if (!content || content === "none" || content === "normal" || style.display === "none" || style.visibility !== "visible" || tiny(style)) continue;
+      const text = [...content.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join("").replace(/\s+/g, " ").trim();
+      if (text) measure(element, style, text, pseudo);
+    }
+    if ((element.tagName === "INPUT" || element.tagName === "TEXTAREA") && element.placeholder && !element.value) {
+      measure(element, getComputedStyle(element, "::placeholder"), element.placeholder, "::placeholder");
+    }
   }
   return { texts, failures: [...failures.values()] };
 })()`;
 
-const STOP = String.raw`(() => { ${COLOUR}
-  const element = document.activeElement; if (!element || element === document.body) return null;
-  if (element.dataset.a11ySeen) return null; // the walk is back at the first stop
-  element.dataset.a11ySeen = "1";
+// The element that has focus after a key press, or why the walk is over. `mark` tells the walks apart.
+const stopOf = (mark) => String.raw`(() => { ${COLOUR}
+  const element = document.activeElement; if (!element || element === document.body || element === document.documentElement) return { end: "nothing has focus" };
+  if (element.dataset[${JSON.stringify(mark)}]) return { end: "back at a stop of this walk" };
+  element.dataset[${JSON.stringify(mark)}] = "1";
   const style = getComputedStyle(element); const r = element.getBoundingClientRect();
   let hidden = ""; for (let n = element; n && n.nodeType === 1; n = n.parentElement) { const s = getComputedStyle(n);
     if (s.visibility === "hidden" || parseFloat(s.opacity) === 0 || n.getAttribute("aria-hidden") === "true" || n.inert) { hidden = name(n); break; } }
+  const width = document.documentElement.clientWidth, height = innerHeight;
+  const onScreen = r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < height && r.left < width;
+  // What lies on top of the middle of the part that is on the screen: the element, something inside it, or something else.
+  let covered = "";
+  if (onScreen) { const x = (Math.max(r.left, 0) + Math.min(r.right, width)) / 2, y = (Math.max(r.top, 0) + Math.min(r.bottom, height)) / 2;
+    const top = document.elementFromPoint(x, y);
+    if (top && top !== element && !element.contains(top) && !top.contains(element)) covered = name(top.closest("nav,aside,footer,main,dialog,[class*=hextra-nav-container]") || top); }
   const around = element.parentElement ? behind(element.parentElement) : pageColour();
   const outline = over(parse(style.outlineColor), around);
   const label = (element.getAttribute("aria-label") || element.innerText || element.getAttribute("title") || (element.querySelector("img") || {}).alt || "").replace(/\s+/g, " ").trim().slice(0, 48);
   return { what: name(element) + (label ? ' "' + label + '"' : ""), named: !!label, region: element.getAttribute("role") === "region",
-    onScreen: r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth, hidden,
+    onScreen, hidden, covered, behindDrawer: !!element.closest("main, .hextra-footer"),
     style: style.outlineStyle, width: parseFloat(style.outlineWidth), colour: hex(outline), contrast: +ratio(outline, around).toFixed(2), around: hex(around) };
 })()`;
+
+// An author colour that survives means that the browser does not force colours, whatever the media query says.
+const FORCED = String.raw`(() => { const probe = document.createElement("p"); probe.style.color = "rgb(1, 2, 3)"; document.body.append(probe);
+  const kept = getComputedStyle(probe).color === "rgb(1, 2, 3)"; probe.remove(); return matchMedia("(forced-colors: active)").matches && !kept; })()`;
 
 // ---- the checks -----------------------------------------------------------------------------------------------------
 const failures = [];
@@ -232,64 +313,126 @@ const pages = [];
 pages.sort();
 const guide = pages.includes("/docs/install/") ? "/docs/install/" : pages.find((p) => p.startsWith("/docs/")) ?? "/";
 
+let walks = 0, stops = 0;
+// One walk from where the focus is: Tab or Shift+Tab until it is back at a stop it has seen.
+async function tabWalk(view, { back = false, print = false, forced = false, drawer = false } = {}) {
+  const mark = `a11y${++walks}`; let count = 0, idle = 0;
+  if (print) console.log(`   tab order${back ? ", backwards" : ""}, ${view}:`);
+  for (let i = 0; i < 300; i++) {
+    await page.key("Tab", 9, back);
+    const stop = await page.run(stopOf(mark));
+    // Between the last and the first stop the focus may rest on the browser's own controls once.
+    if (stop.end) { if (stop.end === "nothing has focus" && ++idle < 3) continue; break; }
+    count++; stops++;
+    const where = `focus${back ? ", backwards" : ""}, ${view}: ${stop.what}`;
+    if (print) console.log(`     ${String(count).padStart(2)}. ${stop.what}  [outline ${stop.style} ${stop.width}px ${stop.colour}, ${stop.contrast}:1]`);
+    if (!stop.onScreen) failures.push(`${where} takes focus off the screen`);
+    else if (stop.covered) failures.push(`${where} takes focus under ${stop.covered}`);
+    if (stop.hidden) failures.push(`${where} takes focus inside hidden ${stop.hidden}`);
+    if (drawer && stop.behindDrawer) failures.push(`${where} takes focus in the page behind the open drawer`);
+    if (stop.style === "none" || stop.width < 2) failures.push(`${where} shows no outline (${stop.style} ${stop.width}px)`);
+    else if (stop.contrast < 3) failures.push(`${where}: outline ${stop.colour} has ${stop.contrast}:1 against ${stop.around}, needs 3${forced ? " (forced colours)" : ""}`);
+    if (stop.region && !stop.named) failures.push(`${where}: scrolling region has no name`);
+  }
+  if (count < 5) failures.push(`focus${back ? ", backwards" : ""}, ${view}: only ${count} tab stops, the walk did not work`);
+}
+
+// A page that does not load fails its view and the checks go on with the next one.
+async function view(label, path, check) {
+  try {
+    await page.open(path);
+    await check();
+  } catch (error) {
+    failures.push(`${label}, ${path}: ${error.message}`);
+  }
+}
+
 try {
-  // 1. Contrast
+  // 1 and 2. Pages and contrast
   let texts = 0, views = 0;
+  const contrast = (label, path) => async () => {
+    const result = await page.run(CONTRAST);
+    texts += result.texts; views++;
+    if (result.texts === 0) failures.push(`${label}, ${path}: no text on the page`);
+    for (const failure of result.failures) failures.push(`${label}, ${path}: ${failure}`);
+  };
   for (const [scheme, width] of [["light", 1280], ["dark", 1280], ["light", 360], ["dark", 360]]) {
     await page.size(width, 900);
     await page.media(scheme);
-    for (const path of width === 360 ? ["/", guide] : pages) {
-      await page.open(path);
-      const result = await page.run(CONTRAST);
-      texts += result.texts; views++;
-      for (const failure of result.failures) failures.push(`contrast, ${scheme} at ${width} px, ${path}: ${failure}`);
+    const label = `contrast, ${scheme} at ${width} px`;
+    for (const path of width === 360 ? ["/", guide] : pages) await view(label, path, contrast(label, path));
+    if (width === 1280) {
+      const open = `contrast, ${scheme} at ${width} px, search open`;
+      await view(open, "/", async () => {
+        const opened = await page.run(`(() => { const trigger = document.querySelector(".hextra-search-trigger"); if (!trigger) return "none"; trigger.click();
+          const dialog = document.getElementById("hextra-search-dialog"); return dialog && dialog.open ? "open" : "closed"; })()`);
+        if (opened === "closed") { failures.push(`${open}: the search did not open`); return; }
+        if (opened === "none") return; // a site without search
+        await sleep(400);
+        await contrast(open, "/")();
+      });
     }
   }
-  console.log(`   contrast: ${texts} texts in ${views} views of ${pages.length} pages, light and dark`);
+  console.log(`   contrast: ${texts} texts in ${views} views of ${pages.length} pages, light and dark; pseudo-elements, placeholders, search open`);
 
-  // 2. Focus
-  let stops = 0, walks = 0;
-  const views2 = [["light", false, 1280], ["dark", false, 1280], ["light", true, 1280], ["dark", true, 1280], ["light", false, 360], ["dark", false, 360]];
-  for (const [scheme, forced, width] of views2) {
+  // 3. Focus
+  for (const [scheme, forced, width] of [["light", false, 1280], ["dark", false, 1280], ["light", true, 1280], ["dark", true, 1280], ["light", false, 768], ["light", false, 360], ["dark", false, 360]]) {
     await page.size(width, width === 360 ? 740 : 900);
     await page.media(scheme, forced);
     for (const path of ["/", guide]) {
-      await page.open(path);
-      let count = 0; const view = `${scheme}${forced ? ", forced colours" : ""} at ${width} px, ${path}`; walks++;
-      if (walk && path === "/") console.log(`   tab order, ${view}:`);
-      for (let i = 0; i < 200; i++) {
-        await page.tab();
-        const stop = await page.run(STOP);
-        if (!stop) break;
-        count++; stops++;
-        if (walk && path === "/") console.log(`     ${String(count).padStart(2)}. ${stop.what}  [outline ${stop.style} ${stop.width}px ${stop.colour}, ${stop.contrast}:1]`);
-        if (!stop.onScreen) failures.push(`focus, ${view}: ${stop.what} takes focus off the screen`);
-        if (stop.hidden) failures.push(`focus, ${view}: ${stop.what} takes focus inside hidden ${stop.hidden}`);
-        if (stop.style === "none" || stop.width < 2) failures.push(`focus, ${view}: ${stop.what} shows no outline (${stop.style} ${stop.width}px)`);
-        else if (!forced && stop.contrast < 3) failures.push(`focus, ${view}: outline ${stop.colour} of ${stop.what} has ${stop.contrast}:1 against ${stop.around}, needs 3`);
-        if (stop.region && !stop.named) failures.push(`focus, ${view}: scrolling region ${stop.what} has no name`);
-      }
-      if (count < 5) failures.push(`focus, ${view}: only ${count} tab stops, the walk did not work`);
+      const label = `${scheme}${forced ? ", forced colours" : ""} at ${width} px`;
+      await view(`focus, ${label}`, path, async () => {
+        if (forced && !(await page.run(FORCED))) { failures.push(`focus, ${label}, ${path}: this browser does not force colours, so the view was not checked`); return; }
+        await tabWalk(`${label}, ${path}`, { forced, print: walk && path === "/" });
+        if (!forced) await tabWalk(`${label}, ${path}`, { back: true });
+      });
     }
   }
-  console.log(`   focus: ${stops} tab stops in ${walks} walks: light, dark, forced colours, 1280 and 360 px`);
 
-  // 3. Reflow
+  // 4. The open drawer
+  await page.size(360, 740);
   await page.media("light");
-  for (const width of [320, 360]) {
-    await page.size(width, 740);
-    for (const path of ["/", guide, "/404.html"]) {
-      await page.open(path);
-      const wide = await page.run(`document.documentElement.scrollWidth`);
-      if (wide > width) failures.push(`reflow: ${path} is ${wide} px wide in a ${width} px window`);
-    }
+  for (const path of ["/", guide]) {
+    await view("drawer at 360 px", path, async () => {
+      const label = `drawer open at 360 px, ${path}`;
+      const state = `(() => { const drawer = document.querySelector(".hextra-sidebar-container"), main = document.querySelector("main");
+        return (drawer ? drawer.getAttribute("aria-hidden") : "none") + " " + (main ? getComputedStyle(main).visibility : "none"); })()`;
+      const before = await page.run(state);
+      if (before.startsWith("none")) return; // a site without drawer
+      await page.run(`document.querySelector(".hextra-hamburger-menu").click()`);
+      await sleep(100);
+      const opened = await page.run(state);
+      if (!opened.startsWith("false")) { failures.push(`${label}: the menu button did not open the drawer (${opened})`); return; }
+      await tabWalk(label, { drawer: true });
+      await page.key("Escape", 27);
+      await sleep(100);
+      const closed = await page.run(state);
+      if (closed !== "true visible") failures.push(`${label}: after Escape the drawer and the page are "${closed}", not closed and visible`);
+    });
   }
-  console.log("   reflow: no sideways scrolling of the page at 320 and 360 px");
+
+  // 5. Without JavaScript
+  await page.scripts(false);
+  for (const path of ["/", guide]) {
+    await view("focus without JavaScript at 360 px", path, () => tabWalk(`without JavaScript at 360 px, ${path}`));
+  }
+  await page.scripts(true);
+  console.log(`   focus: ${stops} tab stops in ${walks} walks: forwards and backwards, light and dark, forced colours, 1280, 768 and 360 px, drawer open, without JavaScript`);
+
+  // 6. Reflow. With a phone's viewport the layout grows with content that is too wide, so both widths are read.
+  await page.size(320, 740);
+  for (const path of pages) {
+    await view("reflow", path, async () => {
+      const wide = await page.run(`Math.max(document.documentElement.scrollWidth, document.documentElement.clientWidth)`);
+      if (wide > 320) failures.push(`reflow: ${path} is ${wide} px wide in a 320 px window`);
+    });
+  }
+  console.log(`   reflow: ${pages.length} pages at 320 px`);
+
+  for (const path of [...notFound].sort()) failures.push(`pages: something asks for ${path}, which the site does not have`);
 } catch (error) {
   failures.push(`the checks did not run to the end: ${error.message}`);
 }
 
-socket.close();
-cleanup();
 for (const failure of failures) console.log(`   FAIL: ${failure}`);
-process.exit(failures.length ? 1 : 0);
+await finish(failures.length ? 1 : 0);

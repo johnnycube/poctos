@@ -10,11 +10,13 @@
 #    @import, url(, <iframe>, <embed>, <object>) must point to this site. Every other absolute URL must be on our own
 #    host or match the allow-list below: plain links and identifiers that a browser never fetches by itself.
 #
-# 4. Runs a11y-check.mjs on public/: contrast of every text, a visible focus outline on every tab stop, no tab stop
-#    in a hidden part, no sideways scrolling at 320 px. It needs Node 22 or newer and Chromium and serves public/ on
-#    127.0.0.1. Where one of them is missing, the step is skipped with a message and the result says so.
+# 4. Runs a11y-check.mjs on public/: every page loads and has text, contrast of every text, a visible focus outline
+#    on every tab stop forwards and backwards, no tab stop in a hidden or covered part, no sideways scrolling at
+#    320 px. It needs Node 22 or newer and Chromium and serves public/ on 127.0.0.1. Where one of them is missing,
+#    the step is skipped with a message and the result says so; with A11Y=require it fails instead.
 #
-# Usage: ./check-offline.sh        (from any directory; needs hugo, grep with -P; node and chromium for step 4)
+# Usage: ./check-offline.sh                 (from any directory; needs hugo, grep with -P; node and chromium for step 4)
+#        A11Y=require ./check-offline.sh    before a merge: a pass then always includes the accessibility checks
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -134,7 +136,12 @@ for url in "${!seen[@]}"; do printf '   %4d  %s\n' "${seen[$url]}" "$url"; done 
 echo "== Accessibility: contrast, focus outline and reflow of the built pages (a11y-check.mjs)"
 a11y="checked"
 if ! node -e 0 >/dev/null 2>&1; then
-  echo "   SKIPPED: node does not run here; the checks need Node 22 or newer and Chromium"
+  if [[ "${A11Y:-}" == "require" ]]; then
+    echo "   FAIL: node does not run here; the checks need Node 22 or newer and Chromium (A11Y=require)"
+    fail=1
+  else
+    echo "   SKIPPED: node does not run here; the checks need Node 22 or newer and Chromium"
+  fi
   a11y="NOT checked"
 else
   status=0
