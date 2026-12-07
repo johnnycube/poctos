@@ -121,13 +121,17 @@ params:
     remote:
       enable: false
 
+  # Marks a link that opens a new tab with an arrow; custom.css adds the words for screen readers.
+  externalLinkDecoration: true
+
   editURL:
     enable: false
   displayUpdatedDate: false
   highlight:
     copy:
       enable: true
-      display: hover
+      # Always shown: a button that appears on hover is invisible on keyboard focus and on touch screens.
+      display: always
   imageZoom:
     enable: false
   comments:

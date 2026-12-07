@@ -1,2 +1,7 @@
-{{- /* A horizontally scrolling row of screenshot shortcodes. */ -}}
-<div class="poc-strip not-prose">{{ .Inner }}</div>
+{{- /*
+  A horizontally scrolling row of screenshot shortcodes. It is a named region that takes keyboard focus, so it can
+  be scrolled with the arrow keys.
+
+  label  optional accessible name of the region
+*/ -}}
+<div class="poc-strip not-prose" tabindex="0" role="region" aria-label="{{ .Get "label" | default "Screenshots, scroll sideways for more" }}">{{ .Inner }}</div>

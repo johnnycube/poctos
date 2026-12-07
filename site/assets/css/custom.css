@@ -5,10 +5,11 @@
  *
  * 1. Fonts              the apps' own Atkinson Hyperlegible Next and Mono, served from /fonts
  * 2. Theme              Hextra's variables, set from the tokens; flat chrome
- * 3. Screenshots        single ones in the guide, the strip
- * 4. Home               the data sheet of layouts/home.html
- * 5. Not found          layouts/404.html
- * 6. Footer
+ * 3. Accessibility      focus outline, closed drawer, contrast, targets, links that open a new tab
+ * 4. Screenshots        single ones in the guide, the strip
+ * 5. Home               the data sheet of layouts/home.html
+ * 6. Not found          layouts/404.html
+ * 7. Footer
  */
 
 /* 1. Fonts ---------------------------------------------------------------------------------------------------------
@@ -102,7 +103,103 @@ samp {
   box-shadow: none !important;
 }
 
-/* 3. Screenshots --------------------------------------------------------------------------------------------------- */
+/* 3. Accessibility ------------------------------------------------------------------------------------------------- */
+
+/* A real outline instead of Hextra's box-shadow rings, which forced colours remove. Where Hextra draws its ring
+   inside the element, because a clipping parent would cut an outer one, the outline goes inside too. */
+:focus-visible {
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+  outline: 2px solid var(--poc-focus) !important;
+  outline-offset: 2px;
+}
+.hx\:hextra-focus-visible-inset:focus-visible {
+  outline-offset: -2px;
+}
+/* The search field fills its dialog and shows a caret; an outline would be cut off by the dialog's edge. */
+.hextra-search-input:focus-visible {
+  outline: none !important;
+}
+
+/* Below 768 px the closed navigation drawer is only moved out of view, so its links stayed in the tab order.
+   Hextra's menu script marks the closed drawer with aria-hidden. Hidden after the slide, shown before it. */
+@media (max-width: 767px) {
+  .hextra-sidebar-container {
+    transition:
+      transform 0.4s cubic-bezier(0.52, 0.16, 0.04, 1),
+      visibility 0s;
+  }
+  .hextra-sidebar-container[aria-hidden="true"] {
+    transition-delay: 0s, 0.4s;
+    visibility: hidden;
+  }
+}
+
+/* The copy button of a code block is always shown (params.highlight.copy.display in hugo.yaml); this keeps it
+   shown on keyboard focus if that setting ever goes back to "hover". */
+.hextra-code-copy-btn-container:focus-within {
+  opacity: 1;
+}
+/* The button is always there, so it is opaque, and a long line ends before it: scrolled to its end, the line shows
+   its last characters beside the button, not under it. */
+.hextra-code-copy-btn {
+  background-color: var(--poc-raised) !important;
+  border-color: var(--poc-line) !important;
+}
+.hextra-code-block pre > code {
+  padding-inline-end: 3.5rem !important;
+}
+
+/* Contrast. Dark: the current sidebar item and a search match in the accent, the skip link in the accent's ink,
+   a lighter button under the pointer. Both themes: the search field's label and key hint. */
+.dark .hextra-sidebar-active-item,
+.dark .hextra-search-match {
+  color: var(--poc-accent);
+}
+.dark a[href="#content"]:focus-visible {
+  color: var(--poc-on-accent);
+}
+.dark .hextra-hero-button,
+.dark a.hx\:bg-primary-600 {
+  color: var(--poc-on-accent);
+}
+.dark a.hx\:bg-primary-600:hover {
+  background-color: var(--hx-color-primary-500);
+}
+.hextra-search-trigger,
+.hextra-search-trigger-kbd {
+  color: var(--poc-muted);
+}
+
+/* The arrow that folds a sidebar section is 18 px; this makes the place to hit 24 px without moving the arrow. */
+.hextra-sidebar-collapsible-button::before {
+  content: "";
+  inset: -3px;
+  position: absolute;
+}
+
+/* A link that opens a new tab says so to a screen reader. The arrow of params.externalLinkDecoration shows it. */
+a[target="_blank"]::after {
+  clip-path: inset(50%);
+  content: " (opens in a new tab)";
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* 4. Screenshots --------------------------------------------------------------------------------------------------- */
 
 .poc-shot {
   margin: 1.5rem 0;
@@ -166,7 +263,7 @@ samp {
   width: 640px;
 }
 
-/* 4. Home ---------------------------------------------------------------------------------------------------------- */
+/* 5. Home ---------------------------------------------------------------------------------------------------------- */
 
 .poc-home {
   color: var(--poc-ink);
@@ -508,7 +605,7 @@ samp {
   }
 }
 
-/* 5. Not found ----------------------------------------------------------------------------------------------------- */
+/* 6. Not found ----------------------------------------------------------------------------------------------------- */
 
 .poc-notfound {
   min-height: calc(100vh - var(--hextra-navbar-height) - 12rem);
@@ -538,7 +635,7 @@ samp {
   padding-block: 0.625rem;
 }
 
-/* 6. Footer -------------------------------------------------------------------------------------------------------- */
+/* 7. Footer -------------------------------------------------------------------------------------------------------- */
 
 .poc-footer {
   display: flex;
