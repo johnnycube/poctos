@@ -35,7 +35,8 @@ is not a Talos node: the network works, and a retry fails the same way until the
 - After you fixed the endpoint, import the talosconfig again and remove the old cluster if the address changed.
 
 With several endpoints, poctos tries the next one first; you see this failure only when none of them answered.
-Pull down to refresh, or tap **Retry**, after you fixed the cause.
+Pull down to refresh, or tap **Retry**, after you fixed the cause. **Every 30 s** does not ask a machine again while
+its endpoint answers this way.
 
 ## "The node did not answer in time."
 

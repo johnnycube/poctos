@@ -126,7 +126,7 @@ object MachineTags {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifier: Modifier = Modifier) {
-    AutoRefresh(state.autoRefresh && state.failure == null) { onIntent(MachineIntent.Refresh) }
+    AutoRefresh(state.polls) { onIntent(MachineIntent.Refresh) }
     val route = state.route
     // Both columns keep their scroll position; the first is also the one column's, so a resize keeps that place.
     val firstScroll = rememberScrollState()

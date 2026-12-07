@@ -10,7 +10,9 @@ when you or the app want fresh answers:
 - **Tap the refresh button** at the top right of either screen.
 - **Every 30 s:** turn it on with the button beside the refresh button. While the screen is open, it asks again every
   30 seconds. The choice belongs to the screen and survives a rotation, a resize and a lock. It also stays on when
-  you leave the machine or the cluster and come back, for as long as the app runs.
+  you leave the machine or the cluster and come back, for as long as the app runs. It pauses while the member list
+  failed, and while a machine's endpoint does not speak TLS 1.3, which no retry fixes (see
+  [Troubleshooting](../troubleshooting/)); a refresh by hand still asks.
 - **After an unlock** and **after you grant local network access**, every open screen loads again by itself; you do
   not need to retry.
 

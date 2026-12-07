@@ -157,9 +157,12 @@ Pull to refresh and a refresh button on both screens. "Every 30 s" turns on a pe
 in the composition; the choice belongs to the screen's ViewModel and its saved state, so it survives recreation,
 process death and a lock. The ViewModel belongs to the activity, so the choice also stays on when the user leaves
 the machine or the cluster and comes back, for as long as the app runs. A locked app shows the lock screen instead,
-so the timer stops and nothing polls behind it; a refresh that races the lock asks nothing. After an unlock or a
-granted local network permission every screen loads again by itself, and polls on if the choice was on. A refresh
-keeps the shown content, dimmed, until the answer replaces it.
+so the timer stops and nothing polls behind it; a refresh that races the lock asks nothing. The timer also pauses
+while the member list or a machine's session failed, and on a machine while a part failed with
+`TlsVersionUnsupported`: every call to that endpoint fails the same way until the talosconfig or the endpoint
+changes. A refresh by hand still asks. After an unlock or a granted local network permission every screen loads
+again by itself, and polls on if the choice was on. A refresh keeps the shown content, dimmed, until the answer
+replaces it.
 
 ### Context chrome and layout
 
