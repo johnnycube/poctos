@@ -17,7 +17,10 @@ This is about poctos {{< version >}}.
 - **Themes.** The app follows the light or dark setting of Android.
 - **Font size.** All text follows the font size you set in Android. Some parts around it do not grow yet; see below.
 - **Screen readers.** A status badge announces the word of its state, also when it shows what the machine reports.
-  Loading indicators have a description.
+  Loading indicators have a description. On a tablet, the headers of the member table are announced as headings
+  with the way the list is sorted, and each row is read as one sentence, hostname first.
+- **Keyboard.** In the member table Tab goes through the headers into the rows, and the arrow keys move from row to
+  row; Tab goes on from the list to the machine beside it.
 - **Touch targets.** The design system sets 48 dp as the smallest touch target.
 - **Reduced motion.** With animations turned off in Android, the activity bar and the spinner stand still and stay
   visible.

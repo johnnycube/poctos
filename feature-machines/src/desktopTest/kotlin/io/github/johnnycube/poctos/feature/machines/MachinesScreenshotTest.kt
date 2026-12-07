@@ -1,8 +1,16 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import io.github.johnnycube.poctos.ui.layout.LayoutClass
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performSemanticsAction
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
@@ -28,6 +36,24 @@ class MachinesScreenshotTest {
         sizes = listOf(ScreenshotSize.COMPACT),
         interact = { onNodeWithTag(MembersTags.SORT).performClick() },
     ) { MembersScreen(MachineSamples.members, {}) }
+
+    /**
+     * The member list with the machine beside it, split as the shell splits a medium and an expanded window (the shell
+     * cannot show feature screens in its own tests): rows beside the machine on medium, a narrower table on expanded,
+     * and the machine in two columns where it has the room.
+     */
+    @Test
+    fun listAndMachine() = ScreenshotMatrix.capture(
+        "members-and-machine",
+        sizes = listOf(ScreenshotSize.MEDIUM, ScreenshotSize.EXPANDED),
+    ) { variant ->
+        val listShare = if (variant.layoutClass == LayoutClass.MEDIUM) 0.45f else 0.38f
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(listShare).fillMaxHeight()) { MembersScreen(MachineSamples.membersSelected, {}) }
+            VerticalDivider(color = PoctosTheme.colors.line)
+            Box(Modifier.weight(1f - listShare).fillMaxHeight()) { MachineScreen(MachineSamples.troubledWorker, {}) }
+        }
+    }
 
     /** Auto refresh on: the selected chip with its check. */
     @Test
@@ -103,13 +129,16 @@ class MachinesScreenshotTest {
 
     /**
      * Twice the font size on wider windows: the rows on a medium one, where a table would break every name, a table on
-     * an expanded one.
+     * an expanded one; the machine in one column on a medium window and in two on an expanded one.
      */
     @Test
     fun largeFontOnWiderWindows() {
         val wider = listOf(ScreenshotSize.MEDIUM, ScreenshotSize.EXPANDED)
         ScreenshotMatrix.capture("members-wide-large-font", wider, height = 1400, fontScale = 2f) {
             MembersScreen(MachineSamples.members, {})
+        }
+        ScreenshotMatrix.capture("machine-wide-large-font", wider, height = 2400, fontScale = 2f) {
+            MachineScreen(MachineSamples.controlPlane, {})
         }
     }
 

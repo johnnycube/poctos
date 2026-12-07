@@ -8,6 +8,10 @@ hostname that does not fit beside the refresh actions moves below them and wraps
 of more than 256 characters is shortened, with the number of characters left out; and at a very large font size a
 name that needs more than ten lines ends in an ellipsis.
 
+On a tablet the machine reads in two columns: status, version, memory and load on the left, services and etcd on the
+right, each scrolling on its own. Where it has less room, beside the member list on a foldable for example, it is one
+column. See [Phones and tablets](../layouts/).
+
 Each section is its own call to the machine, with its own answer or failure. A call that fails, for example because
 the certificate's roles do not allow it or because a service does not answer in time, shows its failure in its
 section; the other sections still show. Every call has a 10 second timeout.

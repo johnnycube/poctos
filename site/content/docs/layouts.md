@@ -28,10 +28,19 @@ marked.
 ## Tablets: rail and breadcrumb
 
 On large windows a rail on the left holds Home, your clusters and **+** to add one; a cluster in the rail is one tap
-away. A breadcrumb on top shows the open cluster and machine, and stays empty until you open one. The machine opens beside the member list, as on medium
-windows.
+away. A breadcrumb on top shows the open cluster and machine, and stays empty until you open one.
+
+The member list is a table with every column, Version included. The machine opens beside the list, as on medium
+windows, and where it has the room it reads in two columns: status, version, memory and load on the left, services and
+etcd on the right. Each column scrolls on its own. The list beside it shows its rows, or a table where the list still
+has the room, as on a larger tablet or a desktop window.
+
+{{< screenshot src="feature-machines/members-and-machine/expanded-dark.png" alt="A tablet with the member list on the left, talos-worker-2 marked, and the machine talos-worker-2 on the right in two columns: status, version, memory and load beside the services" caption="The machine beside the member list" >}}
 
 {{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout: a rail with Home, the clusters basement, edge-admin and homelab, and a plus button; the cluster list with role advice, certificate expiry and endpoints" caption="The rail on a tablet" >}}
+
+Rotating, resizing and split screen keep the open machine, the sort of the list and its scroll position. With a
+keyboard, Tab goes from the list to the machine beside it.
 
 ## Large text
 
@@ -39,7 +48,8 @@ poctos follows the system's font size. When a title no longer fits beside its bu
 buttons wrap when they do not fit side by side; when a row's text would get too narrow beside **Remove**, the button
 moves below the text. Hostnames, addresses and service
 names wrap onto more lines instead of being cut, and a dialog's text scrolls so its buttons can always be reached. A
-long failure in a row shows its first lines and **Show all**.
+long failure in a row shows its first lines and **Show all**. Tables and the machine's two columns need more room as
+the text grows: at twice the size a foldable shows the member list as rows and the machine in one column.
 
 ## Light and dark
 

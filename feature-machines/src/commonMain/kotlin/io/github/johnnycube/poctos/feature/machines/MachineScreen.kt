@@ -1,6 +1,10 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.VerticalDivider
+import io.github.johnnycube.poctos.domain.model.MachineDetail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -89,12 +94,24 @@ import org.jetbrains.compose.resources.stringResource
 /** Enough for the longest DNS name, 253 characters, at the width of a phone. */
 private const val HOSTNAME_LINES = 10
 
-/** The machine's header and parts keep to a readable width on wide windows. */
+/** In one column, the machine's header and parts keep to a readable width. */
 private val ContentMaxWidth = 760.dp
+
+/**
+ * From this width of its own the machine reads in two columns, as pock8s's detail does on wide windows. It is the
+ * machine's width, not the window's: beside the member list on a 1280 dp tablet the machine has about 740 dp, room for
+ * two columns of 360 dp; beside it on a medium window, about 400 dp, one column. The width grows with the font size.
+ */
+internal val TwoColumnsMinWidth = 640.dp
+
+/** Two columns keep to lines of a readable length each. */
+private val TwoColumnsMaxWidth = 1200.dp
 
 object MachineTags {
     const val TITLE = "machine-title"
     const val REFRESH = "machine-refresh"
+    const val STATUS = "machine-status"
+    const val RESOURCES = "machine-resources"
     const val SERVICES = "machine-services"
     const val ETCD = "machine-etcd"
 
@@ -105,6 +122,9 @@ object MachineTags {
  * One machine, stateless. Every part answers for itself: a part whose call failed shows that failure in its place and
  * the rest stays. Services are sorted worst first, so an unhealthy one is the first thing seen. etcd appears only on a
  * control plane node.
+ *
+ * With [TwoColumnsMinWidth] of its own, the machine reads in two columns that scroll on their own, as pock8s's detail
+ * puts its summary beside its field trees: what the machine is beside what runs on it. Narrower, one column.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,65 +132,67 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
     var autoRefresh by rememberSaveable { mutableStateOf(false) }
     AutoRefresh(autoRefresh && state.failure == null) { onIntent(MachineIntent.Refresh) }
     val route = state.route
-    Column(modifier.fillMaxSize()) {
-        // The header keeps to the content's column, so on a wide window the actions end where the content ends.
-        Column(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()) {
-            TitleWithActions(
-                title = {
-                    UntrustedText(
-                        route.hostname,
-                        style = MaterialTheme.typography.headlineSmall,
-                        maxLines = HOSTNAME_LINES,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag(MachineTags.TITLE).semantics { heading() },
-                    )
-                },
-                actions = {
-                    AutoRefreshToggle(autoRefresh, { autoRefresh = it })
-                    IconAction(
-                        PoctosIcons.Refresh,
-                        stringResource(Res.string.refresh),
-                        { onIntent(MachineIntent.Refresh) },
-                        Modifier.testTag(MachineTags.REFRESH),
-                    )
-                },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    // Both columns keep their scroll position; the first is also the one column's, so a resize keeps that place.
+    val firstScroll = rememberScrollState()
+    val secondScroll = rememberScrollState()
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // The room grows with the font size, as the member table's: twice the size keeps one column on a medium window.
+        val twoColumns = maxWidth >= TwoColumnsMinWidth * fontScale.coerceAtLeast(1f)
+        val contentWidth = if (twoColumns) TwoColumnsMaxWidth else ContentMaxWidth
+        Column(Modifier.fillMaxSize()) {
+            // The header keeps to the content's width, so on a wide window the actions end where the content ends.
+            Column(Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
+                TitleWithActions(
+                    title = {
+                        UntrustedText(
+                            route.hostname,
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = HOSTNAME_LINES,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag(MachineTags.TITLE).semantics { heading() },
+                        )
+                    },
+                    actions = {
+                        AutoRefreshToggle(autoRefresh, { autoRefresh = it })
+                        IconAction(
+                            PoctosIcons.Refresh,
+                            stringResource(Res.string.refresh),
+                            { onIntent(MachineIntent.Refresh) },
+                            Modifier.testTag(MachineTags.REFRESH),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                // On its own line, so the node address is never cut off by the actions beside the hostname.
+                val kind = stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
+                UntrustedText(
+                    "$kind · ${route.node}",
+                    style = PoctosTheme.type.monoSmall,
+                    color = PoctosTheme.colors.textMuted,
+                    maxLines = detailLines(),
+                    modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
+                )
+            }
+            ActivityBar(
+                active = state.loading || state.refreshing,
+                description = stringResource(if (state.loading) Res.string.machine_loading else Res.string.machine_refreshing),
             )
-            // On its own line, so the node address is never cut off by the actions beside the hostname.
-            val kind = stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
-            UntrustedText(
-                "$kind · ${route.node}",
-                style = PoctosTheme.type.monoSmall,
-                color = PoctosTheme.colors.textMuted,
-                maxLines = detailLines(),
-                modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
-            )
-        }
-        ActivityBar(
-            active = state.loading || state.refreshing,
-            description = stringResource(if (state.loading) Res.string.machine_loading else Res.string.machine_refreshing),
-        )
-        PullToRefreshBox(
-            isRefreshing = false,
-            onRefresh = { onIntent(MachineIntent.Refresh) },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-        ) {
-            val failure = state.failure
-            val detail = state.detail
-            when {
-                failure != null && detail == null -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
-                    FailureBlock(failure, onRetry = { onIntent(MachineIntent.Refresh) }, onResolve = { onIntent(MachineIntent.Resolve) })
-                }
-                detail == null -> MachineSkeleton()
-                else -> StaleContent(state.refreshing, stringResource(Res.string.machine_refreshing)) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
-                        Column(
-                            Modifier
-                                .widthIn(max = ContentMaxWidth)
-                                .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
-                                .padding(bottom = 24.dp),
-                        ) {
+            PullToRefreshBox(
+                isRefreshing = false,
+                onRefresh = { onIntent(MachineIntent.Refresh) },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                val failure = state.failure
+                val detail = state.detail
+                when {
+                    failure != null && detail == null -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
+                        FailureBlock(failure, onRetry = { onIntent(MachineIntent.Refresh) }, onResolve = { onIntent(MachineIntent.Resolve) })
+                    }
+                    detail == null -> MachineSkeleton()
+                    else -> StaleContent(state.refreshing, stringResource(Res.string.machine_refreshing)) {
+                        Column(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
+                            // A failure of the whole refresh stands above both columns; the parts keep their last answers.
                             failure?.let {
                                 FailureBlock(
                                     it,
@@ -179,23 +201,48 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                                     modifier = Modifier.padding(Dimensions.ScreenInset),
                                 )
                             }
-                            Section(stringResource(Res.string.machine_status)) { StatusPart(detail.status) }
-                            Section(stringResource(Res.string.machine_version)) { VersionPart(detail.version) }
-                            Section(stringResource(Res.string.machine_resources)) {
-                                MemoryPart(detail.memory)
-                                LoadPart(detail.load)
-                            }
-                            Section(stringResource(Res.string.machine_services), Modifier.testTag(MachineTags.SERVICES)) {
-                                ServicesPart(detail.services)
-                            }
-                            detail.etcd?.let { etcd ->
-                                Section(stringResource(Res.string.machine_etcd), Modifier.testTag(MachineTags.ETCD)) { EtcdPart(etcd) }
+                            if (twoColumns) {
+                                Row(Modifier.weight(1f).fillMaxWidth()) {
+                                    PartsColumn(firstScroll, Modifier.weight(1f)) { WhatItIs(detail) }
+                                    VerticalDivider(color = PoctosTheme.colors.line)
+                                    PartsColumn(secondScroll, Modifier.weight(1f)) { WhatRunsOnIt(detail) }
+                                }
+                            } else {
+                                PartsColumn(firstScroll, Modifier.weight(1f)) {
+                                    WhatItIs(detail)
+                                    WhatRunsOnIt(detail)
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PartsColumn(scroll: ScrollState, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxHeight().verticalScroll(scroll).padding(bottom = 24.dp), content = content)
+}
+
+/** The machine itself: its status, its release, its memory and load. The first column on a wide window. */
+@Composable
+private fun WhatItIs(detail: MachineDetail) {
+    Section(stringResource(Res.string.machine_status), Modifier.testTag(MachineTags.STATUS)) { StatusPart(detail.status) }
+    Section(stringResource(Res.string.machine_version)) { VersionPart(detail.version) }
+    Section(stringResource(Res.string.machine_resources), Modifier.testTag(MachineTags.RESOURCES)) {
+        MemoryPart(detail.memory)
+        LoadPart(detail.load)
+    }
+}
+
+/** What runs on the machine: its services and, on a control plane node, etcd. The second column on a wide window. */
+@Composable
+private fun WhatRunsOnIt(detail: MachineDetail) {
+    Section(stringResource(Res.string.machine_services), Modifier.testTag(MachineTags.SERVICES)) { ServicesPart(detail.services) }
+    detail.etcd?.let { etcd ->
+        Section(stringResource(Res.string.machine_etcd), Modifier.testTag(MachineTags.ETCD)) { EtcdPart(etcd) }
     }
 }
 

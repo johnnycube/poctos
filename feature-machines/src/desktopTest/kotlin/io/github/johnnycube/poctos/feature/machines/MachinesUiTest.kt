@@ -31,18 +31,55 @@ class MachinesUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
 
     /**
-     * On a wide window the machine's content stops at 760 dp, so the content reads in lines of a readable length. Its
-     * actions stay with it: refresh ends where the content ends, not at the far edge of the window.
+     * On an expanded window the machine reads in two columns, as pock8s's detail: what the machine is (status, version,
+     * memory and load) beside what runs on it (services, etcd). A phone stacks them in one. The actions end where the
+     * content ends, not at the far edge of a wider window.
      */
     @Test
-    fun onAWideWindowTheActionsStayInTheContentColumn() {
+    fun onAnExpandedWindowTheMachineHasTwoColumns() {
         val expanded = ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.DARK)
         ScreenshotMatrix.render(expanded, content = { MachineScreen(MachineSamples.controlPlane, {}) }) {
-            val column = with(density) { 760.dp.toPx() }
-            val refresh = onNodeWithTag(MachineTags.REFRESH).fetchSemanticsNode().boundsInRoot
-            val services = onNodeWithTag(MachineTags.SERVICES).fetchSemanticsNode().boundsInRoot
-            assertTrue(refresh.right <= column, "refresh ends at ${refresh.right} px, the column at $column px")
-            assertTrue(refresh.right <= services.right, "refresh ends at ${refresh.right} px, the services at ${services.right} px")
+            val status = onNodeWithTag(MachineTags.STATUS).getUnclippedBoundsInRoot()
+            val resources = onNodeWithTag(MachineTags.RESOURCES).getUnclippedBoundsInRoot()
+            val services = onNodeWithTag(MachineTags.SERVICES).getUnclippedBoundsInRoot()
+            val etcd = onNodeWithTag(MachineTags.ETCD).getUnclippedBoundsInRoot()
+            val refresh = onNodeWithTag(MachineTags.REFRESH).getUnclippedBoundsInRoot()
+            assertTrue(services.left >= status.right, "the services stand beside the status")
+            assertEquals(status.top, services.top, "both columns start at the same height")
+            assertTrue(etcd.left >= resources.right && etcd.top > services.top, "etcd follows the services in their column")
+            assertTrue(refresh.right <= services.right, "refresh ends at ${refresh.right}, the content at ${services.right}")
+        }
+        ScreenshotMatrix.render(compact, height = 1500, content = { MachineScreen(MachineSamples.controlPlane, {}) }) {
+            val status = onNodeWithTag(MachineTags.STATUS).getUnclippedBoundsInRoot()
+            val services = onNodeWithTag(MachineTags.SERVICES).getUnclippedBoundsInRoot()
+            assertTrue(services.top >= status.bottom && services.left == status.left, "a phone has one column")
+        }
+    }
+
+    /** The two columns need room: in the pane beside the member list on a medium window the machine keeps one. */
+    @Test
+    fun aNarrowPaneKeepsOneColumn() {
+        val medium = ScreenshotVariant(ScreenshotSize.MEDIUM, ScreenshotTheme.DARK)
+        ScreenshotMatrix.render(medium, width = 400, height = 1500, content = { MachineScreen(MachineSamples.controlPlane, {}) }) {
+            val status = onNodeWithTag(MachineTags.STATUS).getUnclippedBoundsInRoot()
+            val services = onNodeWithTag(MachineTags.SERVICES).getUnclippedBoundsInRoot()
+            assertTrue(services.top >= status.bottom, "the services below the status")
+        }
+    }
+
+    /** Twice the font size at medium width: one column again, every name whole. */
+    @Test
+    fun atTwiceTheFontSizeAtMediumWidthTheMachineShowsWholeNames() {
+        val medium = ScreenshotVariant(ScreenshotSize.MEDIUM, ScreenshotTheme.DARK)
+        val state = MachineSamples.controlPlane
+        val services = (state.detail!!.services as Outcome.Success).value.map { it.id }
+        val members = (state.detail.etcd!!.members as Outcome.Success).value.map { it.hostname }
+        ScreenshotMatrix.render(medium, height = 2400, fontScale = 2f, content = { MachineScreen(state, {}) }) {
+            val status = onNodeWithTag(MachineTags.STATUS).getUnclippedBoundsInRoot()
+            assertTrue(onNodeWithTag(MachineTags.SERVICES).getUnclippedBoundsInRoot().top >= status.bottom, "one column")
+            assertWhole(state.route.hostname, "control plane · ${state.route.node}")
+            assertWhole(*services.toTypedArray())
+            assertWhole(*members.toTypedArray())
         }
     }
 

@@ -20,7 +20,7 @@ This document describes milestone 1 as built and the decisions behind it. The ma
 | Writes come in 0.6, and only three: reboot, shutdown, upgrade | Decided by the owner on 7 December 2026. Until 0.6 the first row holds as written. See "Decided for later versions" and `docs/ROADMAP.md` |
 | Sibling look: shared structure, own ink accent and squared forms | Decided by the owner on 7 December 2026. The apps read as one developer's through the mark, type, status vocabulary and structure; no accent hue, warm graphite and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
 | Removing a cluster is behind Manage on Home, as in pock8s | Decided by the owner on 7 December 2026 (Q47): poctos follows pock8s, which has no Remove on Home's rows. Both apps reach removal through **Manage** in Home's title. See "Routes" |
-| Tablet layouts as in pock8s: a table for lists, a detail in two columns | Decided by the owner on 7 December 2026 (Q50). A stretched phone layout is a defect in both apps. See "Member list" and "Look: the sibling contract" |
+| Tablet layouts as in pock8s: a table for lists, a detail in two columns | Decided by the owner on 7 December 2026 (Q50). A stretched phone layout is a defect in both apps. See "Member list", "Machine screen" and "Look: the sibling contract" |
 
 ## Product scope
 
@@ -139,6 +139,13 @@ services (unhealthy first, with the health message), and on control plane nodes 
 or follower or learner, database size, raft index and term, alarms, and the member list). A worker is never asked
 for etcd.
 
+With 640 dp of its own the machine reads in two columns, as pock8s's detail does on wide windows (Q50): status,
+version, memory and load on the left; services and etcd on the right. Each column scrolls on its own and keeps its
+place; the left one is the single column's, so a resize between one and two columns keeps that place. The width is
+the machine's, not the window's, and grows with the font size: beside the member list on a 1280 dp tablet the machine
+has about 740 dp and two columns; beside it on a medium window about 400 dp and one. In one column the content keeps
+to 760 dp, in two to 1200 dp, and the title's actions end where the content ends.
+
 ### Refresh
 
 Pull to refresh and a refresh button on both screens. "Every 30 s" turns on a periodic refresh while the screen is
@@ -150,8 +157,11 @@ by itself. A refresh keeps the shown content, dimmed, until the answer replaces 
 
 As in pock8s, with the cluster and the node as the two context values: a dock with a home button, the cluster chip
 (with its role marker) and the node chip on compact and medium windows; a rail with the clusters and a breadcrumb on
-expanded ones. Medium and expanded windows show the machine beside the member list. The status language, the
-activity indicator (400 ms delay, 500 ms minimum, placeholders in the rows' geometry) are pock8s's; the look is
+expanded ones. Medium and expanded windows show the machine beside the member list it was opened from: the list takes
+45 % of a medium window's content and 38 % of an expanded one's, the machine the rest. The open machine is the
+selection; it lives on the drill stack, which is saved, so rotation, resizing and process death keep it. Compact shows
+the machine alone, and Back returns to the list. Tab goes from the list's pane to the machine's. The status language,
+the activity indicator (400 ms delay, 500 ms minimum, placeholders in the rows' geometry) are pock8s's; the look is
 poctos's own (next section). The app follows the system's light or dark setting and offers true black.
 
 ### Look: the sibling contract
@@ -170,8 +180,8 @@ difference says something, and nowhere else.
 - Structure: a dock with the home button on phones, a rail and a breadcrumb on wide windows, the title with its
   actions at the top of a screen, rows of name, second line and status.
 - Tablets (Q50): a list is a table where it has the room, with a header whose names sort, a chevron on the sorted
-  column and its state said; a phone's rows get a **Sort** control instead. The open item is marked in the list
-  beside it.
+  column and its state said; a phone's rows get a **Sort** control instead. A detail reads in two columns on a wide
+  window: what the object is beside what it holds. The open item is marked in the list beside it.
 - Spacing: a 4 dp grid; a screen inset of 20 dp between the window's edge and titles, rows and sections
   (`Dimensions.ScreenInset`); 48 dp touch targets at every size; the dock 64 dp high, the rail 88 dp wide, the
   breadcrumb 56 dp high.
@@ -212,6 +222,7 @@ at ab9df73.
 | Action forms | told apart by form (above) | Material's filled, outlined and text buttons, the filled and text ones in violet | follows from having no accent hue |
 | `terminal` style | 12 sp on a whole-pixel cell | none | box drawing and TUIs in logs need cells that meet without seams |
 | When a list is a table | by the list's own width: 520 dp for the table, 840 dp for every column, both times the font scale | by the window size class and whether the detail pane is open | poctos's list beside a machine is narrower than pock8s's (38 % against 58 %); four columns at 450 dp broke every hostname, and so did a table at twice the font size |
+| When a detail has two columns | from 640 dp of its own, times the font scale | from 840 dp of its own | poctos's parts are short; on a 1280 dp tablet the machine beside the list has about 740 dp, so 840 dp would never show the columns |
 | Table rows | at least 48 dp, growing with their content | 48 dp | a node's failure and a status reason wrap in their cell, and the text grows with the font size |
 | Sorted header | ink and semibold, with the chevron | violet, with the chevron | no accent hue |
 | Two targets per row | none: a row opens its machine | body drills, info zone opens the detail | a machine has nothing to drill into |
@@ -221,7 +232,8 @@ at ab9df73.
 screens are put next to each other, poctos beside pock8s, at the same size and theme: Home (`home`), a list (poctos
 `members`, pock8s its resource list), a detail (`machine`, pock8s its detail screen) and the lock (`lock`), each at
 compact and expanded width in light and dark, and Home and the lock at twice the font size. For the tablet layouts
-also the list at medium width (`members`, pock8s `list-pods`). The pairs are composed
+also the list at medium width (`members`, pock8s `list-pods`) and the list beside its detail (`members-and-machine`,
+pock8s `list-pods-detail`), medium and expanded. The pairs are composed
 from both repositories' `screenshots/` folders, not kept in either. What to look for: the same structure, inset, row
 rhythm, type sizes and status marks, and a difference only where the table above has one.
 
@@ -282,7 +294,7 @@ control.
 `home-removal-large-font`,
 `home-empty-large-font`, `lock-large-font`, `add-contexts-large-font`, `add-review-narrow-large-font`,
 `members-large-font`, `members-failed-large-font`, `machine-large-font`, `machine-long-hostname-large-font`; on wider
-windows `members-wide-large-font` (medium and expanded).
+windows `members-wide-large-font` and `machine-wide-large-font` (medium and expanded).
 
 ## Architecture
 
