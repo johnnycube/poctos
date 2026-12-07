@@ -9,6 +9,7 @@ import io.github.johnnycube.poctos.domain.model.VaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
+import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.navigation.Navigator
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
@@ -28,7 +29,9 @@ import kotlinx.coroutines.launch
  * The import of a talosconfig. The text is read once and dropped; the preview with the keys stays in memory until the
  * import, never in a SavedStateHandle. The ViewModel outlives its screen (it belongs to the activity, so a rotation or
  * a trip to the file picker keeps the flow), so it forgets the preview by itself when the app locks or the import
- * leaves the navigation stack: no private key waits in memory for a screen that is gone.
+ * leaves the navigation stack: no private key waits in memory for a screen that is gone. A talosconfig that arrives
+ * while the app is locked (the file picker can answer behind the lock) is read only through [WhileUnlocked], so it is
+ * dropped; a lock also cancels a read that is still running.
  *
  * One context is preselected: the talosconfig's current context when it can be imported, else the only importable
  * one. A single imported cluster opens straight to its machines; several go to Home.
@@ -37,6 +40,7 @@ class AddClusterViewModel(
     private val preview: PreviewTalosconfig,
     private val importClusters: ImportClusters,
     observeVaultState: ObserveVaultState,
+    private val whileUnlocked: WhileUnlocked,
     private val navigator: Navigator,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
@@ -95,19 +99,21 @@ class AddClusterViewModel(
             mutableState.update { it.copy(reading = false, clipboardEmpty = intent.fromClipboard, failure = null) }
             return
         }
-        mutableState.update { it.copy(reading = true, failure = null, clipboardEmpty = false) }
         work = viewModelScope.launch {
-            when (val read = preview(TalosconfigText(text))) {
-                is Outcome.Failure -> mutableState.update { it.copy(reading = false, failure = read.failure) }
-                is Outcome.Success -> {
-                    val contexts = read.value.contexts
-                    val importable = contexts.filter { it.importable }
-                    val preselected = importable.firstOrNull { it.name == read.value.currentContext } ?: importable.singleOrNull()
-                    mutableState.value = AddClusterState(
-                        step = AddClusterStep.CONTEXTS,
-                        contexts = contexts,
-                        selected = setOfNotNull(preselected?.name),
-                    )
+            whileUnlocked {
+                mutableState.update { it.copy(reading = true, failure = null, clipboardEmpty = false) }
+                when (val read = preview(TalosconfigText(text))) {
+                    is Outcome.Failure -> mutableState.update { it.copy(reading = false, failure = read.failure) }
+                    is Outcome.Success -> {
+                        val contexts = read.value.contexts
+                        val importable = contexts.filter { it.importable }
+                        val preselected = importable.firstOrNull { it.name == read.value.currentContext } ?: importable.singleOrNull()
+                        mutableState.value = AddClusterState(
+                            step = AddClusterStep.CONTEXTS,
+                            contexts = contexts,
+                            selected = setOfNotNull(preselected?.name),
+                        )
+                    }
                 }
             }
         }

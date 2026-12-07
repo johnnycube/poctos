@@ -70,6 +70,7 @@ interface AppGraph {
     val previewTalosconfig: PreviewTalosconfig
     val importClusters: ImportClusters
     val observeVaultState: ObserveVaultState
+    val whileUnlocked: WhileUnlocked
     val talosconfigSources: TalosconfigSources
     val localNetworkAccess: AndroidLocalNetworkAccess
     val clusterRepository: ClusterRepository

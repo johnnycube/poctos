@@ -106,7 +106,13 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
     when (route) {
         Route.AddCluster -> {
             val add = viewModel {
-                AddClusterViewModel(graph.previewTalosconfig, graph.importClusters, graph.observeVaultState, shell.navigator)
+                AddClusterViewModel(
+                    graph.previewTalosconfig,
+                    graph.importClusters,
+                    graph.observeVaultState,
+                    graph.whileUnlocked,
+                    shell.navigator,
+                )
             }
             val addState by add.state.collectAsStateWithLifecycle()
             // Composed after the shell's handler, so it wins while enabled: Back steps back through the flow, and on the

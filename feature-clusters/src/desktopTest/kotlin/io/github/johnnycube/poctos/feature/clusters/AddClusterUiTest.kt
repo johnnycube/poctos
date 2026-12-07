@@ -14,6 +14,7 @@ import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
@@ -21,6 +22,7 @@ import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
+import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -131,6 +133,7 @@ class AddClusterUiTest {
             PreviewTalosconfig(reader, clusters),
             ImportClusters(clusters, vault, SequentialIds("id-"), TestTime()),
             ObserveVaultState(vault),
+            WhileUnlocked(FakeClusterSessions()),
             RecordingNavigator(),
             kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined),
         )

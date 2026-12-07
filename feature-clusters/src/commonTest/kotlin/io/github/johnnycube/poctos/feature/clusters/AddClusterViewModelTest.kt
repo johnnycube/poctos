@@ -10,6 +10,7 @@ import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
 import io.github.johnnycube.poctos.domain.model.VaultRef
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
 import io.github.johnnycube.poctos.domain.testing.Fixtures
@@ -18,6 +19,8 @@ import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
+import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,6 +38,7 @@ class AddClusterViewModelTest {
     private val reader = FakeTalosconfigReader()
     private val clusters = FakeClusterRepository()
     private val vault = FakeCredentialVault()
+    private val sessions = FakeClusterSessions()
     private val navigator = RecordingNavigator()
     private val text = SecretValue("context: lab\ncontexts: {}")
 
@@ -46,9 +50,12 @@ class AddClusterViewModelTest {
         PreviewTalosconfig(reader, clusters),
         ImportClusters(clusters, vault, SequentialIds("id-"), TestTime()),
         ObserveVaultState(vault),
+        WhileUnlocked(sessions),
         navigator,
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     )
+
+    private suspend fun lock() = LockApp(sessions, vault)()
 
     @Test
     fun aTalosconfigLeadsToItsContextsWithTheCurrentOneChosen() = runTest {
@@ -158,6 +165,20 @@ class AddClusterViewModelTest {
         add.onIntent(AddClusterIntent.Continue)
         vault.lock()
         assertEquals(AddClusterState(), add.state.value)
+    }
+
+    /**
+     * The file picker can answer after the app locked behind it (60 s in the background). A talosconfig that arrives
+     * then is not read: its key would wait in memory behind the lock screen. After the unlock the user picks it again.
+     */
+    @Test
+    fun aTalosconfigThatArrivesAfterTheLockIsNotRead() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        lock()
+        add.onIntent(AddClusterIntent.Loaded(text))
+        assertEquals(AddClusterState(), add.state.value)
+        assertTrue(reader.reads.isEmpty())
     }
 
     @Test

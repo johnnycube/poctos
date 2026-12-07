@@ -110,4 +110,4 @@ returns Home to its normal list, where a tap opens a cluster.
 | Nowhere | The talosconfig as a whole, and every context you did not choose |
 
 The talosconfig is held in memory during the import only. poctos forgets it when the app locks or when you leave the
-import.
+import. A file you pick while the app locks behind the file picker is not read: unlock, then pick it again.
