@@ -10,7 +10,11 @@
 #    @import, url(, <iframe>, <embed>, <object>) must point to this site. Every other absolute URL must be on our own
 #    host or match the allow-list below: plain links and identifiers that a browser never fetches by itself.
 #
-# Usage: ./check-offline.sh        (from any directory; needs hugo, grep with -P)
+# 4. Runs a11y-check.mjs on public/: contrast of every text, a visible focus outline on every tab stop, no tab stop
+#    in a hidden part, no sideways scrolling at 320 px. It needs Node 22 or newer and Chromium and serves public/ on
+#    127.0.0.1. Where one of them is missing, the step is skipped with a message and the result says so.
+#
+# Usage: ./check-offline.sh        (from any directory; needs hugo, grep with -P; node and chromium for step 4)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -126,8 +130,23 @@ done < <(grep -oP 'https?://[^\s"'"'"'<>()\\`,;*]+' "${files[@]}" 2>/dev/null ||
 echo "== External references (allow-listed, none of them loaded by the page):"
 for url in "${!seen[@]}"; do printf '   %4d  %s\n' "${seen[$url]}" "$url"; done | sort -k2
 
+echo "== Accessibility: contrast, focus outline and reflow of the built pages (a11y-check.mjs)"
+a11y="checked"
+if ! node -e 0 >/dev/null 2>&1; then
+  echo "   SKIPPED: node does not run here; the checks need Node 22 or newer and Chromium"
+  a11y="NOT checked"
+else
+  status=0
+  node a11y-check.mjs public || status=$?
+  case $status in
+    0) ;;
+    77) a11y="NOT checked" ;;
+    *) fail=1 ;;
+  esac
+fi
+
 if [[ $fail -ne 0 ]]; then
   echo "== FAIL"
   exit 1
 fi
-echo "== PASS: built offline; nothing in public/ loads from a host other than $SITE_HOST"
+echo "== PASS: built offline; nothing in public/ loads from a host other than $SITE_HOST; accessibility $a11y"

@@ -14,7 +14,7 @@ Needs Hugo (developed with v0.171.0). Go is only needed to update the theme.
 cd site
 hugo server            # http://localhost:1313, live reload
 hugo --minify          # the site in public/
-./check-offline.sh     # build without network and check public/ for anything remote
+./check-offline.sh     # build without network, check public/ for anything remote, check accessibility
 ```
 
 `check-offline.sh` builds with `hugo --minify` inside `unshare -rn` (a user namespace without network), with
@@ -22,6 +22,13 @@ hugo --minify          # the site in public/
 `public/`: anything that loads a resource (`src=`, `srcset=`, `<link href=`, `@import`, `url(`, iframes) must be
 on this site, and every other absolute URL must be on the allow-list at the top of the script. Where unprivileged
 user namespaces are not available, it falls back to the environment variables alone and says so.
+
+Its last step runs `a11y-check.mjs` on `public/` in a headless Chromium: the contrast of every text on every page in
+light and dark, a Tab walk through the home page and a guide page that wants a visible outline on every stop and no
+stop inside anything hidden (light, dark, forced colours, 1280 and 360 px), and no sideways scrolling at 320 px. It
+needs Node 22 or newer and Chromium (`CHROME=/path` overrides the lookup), serves `public/` on 127.0.0.1 and lets the
+browser resolve no other host. Where Node or Chromium is missing, the step is skipped with a message, and the last
+line says "accessibility NOT checked". `node a11y-check.mjs --walk` prints the tab order of the home page.
 
 ## Where the content comes from
 
@@ -53,7 +60,7 @@ layouts/404.html                        layouts/_partials/poc/md.html
 layouts/_partials/custom/head-end.html  layouts/_partials/poc/shot.html
 layouts/_partials/custom/footer.html    layouts/_shortcodes/screenshot.html
 assets/css/custom.css                   layouts/_shortcodes/screenshot-strip.html
-licenses/hextra-MIT.txt
+a11y-check.mjs                          licenses/hextra-MIT.txt
 ```
 
 What makes a site its own is in `hugo.yaml`, `content/`, `assets/css/tokens.css` and the logo from `branding/`.
