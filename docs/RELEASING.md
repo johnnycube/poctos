@@ -175,7 +175,8 @@ cover that before a release.
 `app-android/proguard-rules.pro` and runs it on the JVM against the fake apid: an Ed25519, an ECDSA and an RSA
 identity, an ECDSA CA, AES-GCM and ChaCha20-Poly1305, and the X25519MLKEM768, X25519 and P-256 key exchanges. It also
 asks for what Bouncy Castle would replace without a word. A rule that is too narrow fails there with the missing
-class or algorithm. It runs on the JVM, not on Android.
+class or algorithm; every class pattern of the rules has a case that fails without it. It runs on the JVM, not on
+Android.
 
 **On an emulator, before a release.** The build type `minified` is the release build for an emulator: the same
 sources, R8 run and rules, but its own application id (`io.github.johnnycube.poctos.minified`, "poctos minified" in
