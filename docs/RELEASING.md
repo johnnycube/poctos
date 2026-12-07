@@ -294,8 +294,10 @@ the phone on USB debugging and `$ANDROID_HOME/build-tools/37.0.0/` on the path:
    One warning is expected until talos-kmp closes its connections cleanly (backlog P2-16): Bouncy Castle's TLS
    reports the closed socket, "raised fatal(2) internal_error(80) alert: Failed to read record", with
    `SocketException: Socket closed`. It has been seen on the JVM; on Android nobody has looked yet, so note
-   whether it is there. Note every other line that comes from a library of the app (Bouncy Castle, OkHttp, gRPC),
-   and any line that holds an address, a hostname or a part of a certificate.
+   whether it is there. A lock cancels the requests in flight on the main thread, so OkHttp's cancel handlers run
+   there: note any `StrictMode` line and any `NetworkOnMainThreadException`, and lock while a machine is loading at
+   least once. Note every other line that comes from a library of the app (Bouncy Castle, OkHttp, gRPC), and any line
+   that holds an address, a hostname or a part of a certificate.
 7. Reboot the phone, unlock it, open poctos and unlock: the clusters are there and a machine loads.
 8. `adb logcat -d | grep -E 'FATAL EXCEPTION|AndroidRuntime'` must print nothing. poctos has no log calls of its
    own, but its libraries have (step 6). When something fails, save everything and read it before sharing it, since
