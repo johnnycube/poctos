@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.pressKey
@@ -164,6 +165,33 @@ class HomeUiTest {
         assertFalse(managing)
     }
 
+    /**
+     * The shell's removal as the view model does it: Remove opens the question, its answer closes it at once, and the
+     * cluster goes when the store has removed it ([finishRemoval]).
+     */
+    private class RemovingShell {
+        var state by mutableStateOf(ShellSamples.managing)
+        private var confirmed: ClusterRow? = null
+
+        fun onIntent(intent: ShellIntent) {
+            when (intent) {
+                is ShellIntent.RequestRemoval -> state = state.copy(confirmRemoval = state.clusters.first { it.badge.id == intent.id })
+                ShellIntent.CancelRemoval -> state = state.copy(confirmRemoval = null)
+                ShellIntent.ConfirmRemoval -> {
+                    confirmed = state.confirmRemoval
+                    state = state.copy(confirmRemoval = null)
+                }
+                else -> Unit
+            }
+        }
+
+        fun finishRemoval() {
+            val rows = state.clusters - checkNotNull(confirmed)
+            state = state.copy(clusters = rows, rail = RailState(rows.map { it.badge }))
+            confirmed = null
+        }
+    }
+
     private fun ComposeUiTest.announcement(): String? {
         val node = onNodeWithTag(HomeTags.ANNOUNCEMENT, useUnmergedTree = true).fetchSemanticsNode()
         assertEquals(LiveRegionMode.Polite, node.config.getOrNull(SemanticsProperties.LiveRegion))
@@ -211,17 +239,14 @@ class HomeUiTest {
      */
     @Test
     fun theFocusGoesToManageAfterARemovalThroughTheQuestion() {
-        var state by mutableStateOf(ShellSamples.managing)
-        ScreenshotMatrix.render(compact, content = { ShellScreen(state, {}) }) {
+        val shell = RemovingShell()
+        ScreenshotMatrix.render(compact, content = { ShellScreen(shell.state, shell::onIntent) }) {
             tabTo(HomeTags.remove("edge-admin"))
-            val edge = state.clusters.first { it.badge.name == "edge-admin" }
-            runOnIdle { state = state.copy(confirmRemoval = edge) }
+            onRoot().performKeyInput { pressKey(Key.Enter) }
             tabTo(HomeTags.CONFIRM_REMOVAL)
-            runOnIdle { state = state.copy(confirmRemoval = null) }
-            runOnIdle {
-                val rows = state.clusters - edge
-                state = state.copy(clusters = rows, rail = RailState(rows.map { it.badge }))
-            }
+            onRoot().performKeyInput { pressKey(Key.Enter) }
+            runOnIdle { shell.finishRemoval() }
+            onNodeWithTag(HomeTags.remove("edge-admin")).assertDoesNotExist()
             onNodeWithTag(HomeTags.MANAGE).assertIsFocused()
         }
     }
@@ -236,6 +261,28 @@ class HomeUiTest {
             runOnIdle { state = state.copy(managing = false) }
             onNodeWithTag(ContextTags.railCluster("edge-admin")).assertIsFocused()
             onNodeWithTag(HomeTags.MANAGE).assertIsNotFocused()
+        }
+    }
+
+    /**
+     * A question that was cancelled is forgotten: when a later one is answered with the mouse while the keyboard focus
+     * is on the rail, the focus stays on the rail.
+     */
+    @Test
+    fun aCancelledQuestionDoesNotPullTheFocusLater() {
+        val shell = RemovingShell()
+        ScreenshotMatrix.render(expanded, content = { ShellScreen(shell.state, shell::onIntent) }) {
+            tabTo(HomeTags.remove("edge-admin"))
+            onRoot().performKeyInput { pressKey(Key.Enter) }
+            tabTo(HomeTags.CONFIRM_REMOVAL)
+            onNodeWithText("Cancel").performSemanticsAction(SemanticsActions.OnClick)
+            tabTo(ContextTags.railCluster("basement"))
+            // Clicks that do not move the focus, as a touch or a screen reader's double tap.
+            onNodeWithTag(HomeTags.remove("edge-admin")).performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performSemanticsAction(SemanticsActions.OnClick)
+            runOnIdle { shell.finishRemoval() }
+            onNodeWithTag(HomeTags.remove("edge-admin")).assertDoesNotExist()
+            onNodeWithTag(ContextTags.railCluster("basement")).assertIsFocused()
         }
     }
 

@@ -142,7 +142,7 @@ fun HomeScreen(
 
 /**
  * Where the keyboard focus was among the controls of Manage: on a Remove ([onRemove]), or in the question that a
- * Remove opened, for the cluster [askedFor]. Plain fields, not state: nothing is drawn from them, they are only read
+ * Remove opened when it was answered with Remove, for the cluster [askedFor]. Plain fields, not state: nothing is drawn from them, they are only read
  * when a Remove goes away. The shell shares one between Home and its [RemovalQuestion].
  */
 class RemoveFocus {
@@ -429,12 +429,13 @@ fun RemovalQuestion(
     removeFocus: RemoveFocus = remember { RemoveFocus() },
 ) {
     val colors = PoctosTheme.colors
+    // Read only when Remove is pressed, so a question left by Cancel, the scrim, Esc or Back is never recorded.
+    val focusInside = remember { mutableStateOf(false) }
     Overlay(
         title = stringResource(Res.string.home_remove_title, row.badge.name),
         placement = OverlayPlacement.forPalette(layoutClass),
         onDismiss = { onIntent(ShellIntent.CancelRemoval) },
-        // With the focus in here, the answer takes the cluster's Remove away: Home then moves the focus to Manage.
-        modifier = Modifier.onFocusChanged { if (it.hasFocus) removeFocus.askedFor = row.badge.id },
+        modifier = Modifier.onFocusChanged { focusInside.value = it.hasFocus },
     ) {
         Text(
             stringResource(Res.string.home_remove_body),
@@ -450,7 +451,11 @@ fun RemovalQuestion(
         ) {
             TextAction(stringResource(Res.string.home_remove_cancel), onClick = { onIntent(ShellIntent.CancelRemoval) })
             DestructiveButton(
-                onClick = { onIntent(ShellIntent.ConfirmRemoval) },
+                onClick = {
+                    // Answered with the focus in here, the cluster's Remove goes away: Home then moves the focus to Manage.
+                    removeFocus.askedFor = row.badge.id.takeIf { focusInside.value }
+                    onIntent(ShellIntent.ConfirmRemoval)
+                },
                 modifier = Modifier.testTag(HomeTags.CONFIRM_REMOVAL),
             ) { Text(stringResource(Res.string.home_remove)) }
         }
