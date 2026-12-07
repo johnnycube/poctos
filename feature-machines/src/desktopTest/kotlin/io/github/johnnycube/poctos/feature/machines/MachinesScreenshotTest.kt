@@ -86,7 +86,7 @@ class MachinesScreenshotTest {
     fun membersTlsVersion() {
         ScreenshotMatrix.capture("members-tls-version") { MembersScreen(MachineSamples.membersTlsVersion, {}) }
         val phone = listOf(ScreenshotSize.COMPACT)
-        ScreenshotMatrix.capture("members-tls-version-large-font", phone, height = 1000, width = 320, fontScale = 2f) {
+        ScreenshotMatrix.capture("members-tls-version-large-font", phone, height = 1100, width = 320, fontScale = 2f) {
             MembersScreen(MachineSamples.membersTlsVersion, {})
         }
     }

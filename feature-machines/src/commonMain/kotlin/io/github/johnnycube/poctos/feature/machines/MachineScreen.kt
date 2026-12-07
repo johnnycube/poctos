@@ -185,7 +185,10 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                 val failure = state.failure
                 val detail = state.detail
                 when {
-                    failure != null && detail == null -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
+                    // Scrolls: a long failure at a large font size is taller than a phone, and it is shown whole.
+                    failure != null && detail == null -> Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimensions.ScreenInset),
+                    ) {
                         FailureBlock(
                             failure,
                             onRetry = { onIntent(MachineIntent.Refresh) },

@@ -20,9 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -197,7 +199,10 @@ fun MembersScreen(
             ) {
                 val failure = state.failure
                 when {
-                    failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().padding(Dimensions.ScreenInset)) {
+                    // Scrolls: a long failure at a large font size is taller than a phone, and it is shown whole.
+                    failure != null && state.rows.isEmpty() -> Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimensions.ScreenInset),
+                    ) {
                         FailureBlock(
                             failure,
                             onRetry = { onIntent(MembersIntent.Refresh) },
