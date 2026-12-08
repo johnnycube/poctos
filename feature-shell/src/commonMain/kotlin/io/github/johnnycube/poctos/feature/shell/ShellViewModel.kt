@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.shell
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.navigation.ClusterRoute
@@ -13,6 +14,7 @@ import io.github.johnnycube.poctos.ui.context.ClusterBadge
 import io.github.johnnycube.poctos.ui.context.ContextBarState
 import io.github.johnnycube.poctos.ui.context.NodeBadge
 import io.github.johnnycube.poctos.ui.context.RailState
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -29,10 +33,14 @@ import kotlinx.coroutines.launch
  * State of the adaptive shell: the clusters for Home and the rail, the chrome's cluster and machine, and the drill
  * stack. App-scoped, so rotation keeps it; the stack, Home's Manage mode and an open removal question live in the
  * [SavedStateHandle] and survive process death, everything else is re-derived from the use cases.
+ *
+ * The certificate notices are worked out on [computation]: reading a CA's date parses its certificate, which is no
+ * work for the main thread. Home shows the clusters at once and their notices as soon as they are known.
  */
 class ShellViewModel(
     private val savedState: SavedStateHandle,
     private val useCases: ShellUseCases,
+    computation: CoroutineDispatcher = Dispatchers.Default,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
     private val navigatorImpl = ShellNavigator(savedState)
@@ -49,8 +57,19 @@ class ShellViewModel(
         .onEach { if (it.isEmpty()) setManaging(false) }
         .onStart<List<TalosCluster>?> { emit(null) }
 
-    val state: StateFlow<ShellState> = combine(clusters, navigatorImpl.stack, removal, managing) { clusters, stack, removing, manage ->
-        val rows = clusters.orEmpty().map(::row)
+    private val notices = useCases.observeClusters()
+        .map { clusters -> clusters.associate { it.id to useCases.checkCertificates(it) } }
+        .flowOn(computation)
+        .onStart { emit(emptyMap()) }
+
+    val state: StateFlow<ShellState> = combine(
+        clusters,
+        navigatorImpl.stack,
+        removal,
+        managing,
+        notices,
+    ) { clusters, stack, removing, manage, notices ->
+        val rows = clusters.orEmpty().map { row(it, notices[it.id].orEmpty()) }
         val top = stack.top
         val cluster = (top as? ClusterRoute)?.cluster?.let { id -> rows.firstOrNull { it.badge.id == id }?.badge }
         val machine = when (top) {
@@ -131,12 +150,12 @@ class ShellViewModel(
         savedState[KEY_REMOVAL] = id?.value
     }
 
-    private fun row(cluster: TalosCluster): ClusterRow = ClusterRow(
+    private fun row(cluster: TalosCluster, notices: List<CertificateNotice>): ClusterRow = ClusterRow(
         badge = badgeOf(cluster),
         endpoints = cluster.endpoints,
         nodes = cluster.nodes,
         certificateNotAfter = cluster.identity.notAfter,
-        certificateNotices = useCases.checkCertificates(cluster),
+        certificateNotices = notices,
     )
 
     companion object {

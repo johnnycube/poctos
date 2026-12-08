@@ -43,6 +43,7 @@ class ShellViewModelTest {
     private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()) = ShellViewModel(
         saved,
         ShellUseCases(ObserveClusters(clusters), RemoveCluster(clusters, vault, sessions), CheckCertificates(caDates, time)),
+        UnconfinedTestDispatcher(testScheduler),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     )
 

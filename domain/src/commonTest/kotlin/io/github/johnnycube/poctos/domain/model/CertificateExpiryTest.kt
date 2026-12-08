@@ -45,4 +45,12 @@ class CertificateExpiryTest {
     fun theLastSecondIsStillValid() {
         assertEquals(false, CertificateExpiry.notices(now, null, now).single().expired)
     }
+
+    /** Each has its own period: both 30 days for now, so the CA's edge falls where the client's does. */
+    @Test
+    fun theCaHasItsOwnPeriod() {
+        val period = CertificateExpiry.CaWarningPeriod
+        assertEquals(CertificateKind.CA, CertificateExpiry.notices(null, now + period, now).single().kind)
+        assertEquals(emptyList(), CertificateExpiry.notices(null, now + period + 1.seconds, now))
+    }
 }

@@ -27,7 +27,8 @@ import kotlin.time.toKotlinInstant
  * and every failure is a plain [IllegalArgumentException] without input text.
  */
 internal object Certificates {
-    private val provider = BouncyCastleProvider()
+    /** Made on first use, not when Home first reads a date: building the provider takes a while, and dates need none. */
+    private val provider by lazy { BouncyCastleProvider() }
 
     fun certificates(pem: String): List<X509CertificateHolder> = PEMParser(StringReader(pem)).use { parser ->
         generateSequence { parser.readObject() }.filterIsInstance<X509CertificateHolder>().toList()
@@ -125,13 +126,35 @@ internal object Certificates {
 }
 
 /**
- * When the first certificate of a PEM text ends, read with Bouncy Castle as at the import: the CA that the member list
- * and Home warn about before it expires (P3-5). A text that holds no readable certificate has no date.
+ * When a PEM text's certificates end, read with Bouncy Castle as at the import: the CA that the member list and Home
+ * warn about before it expires (P3-5). A text that holds no readable certificate has no date.
+ *
+ * A CA bundle holds more than one certificate while the CA is rotated: the old and the new one, and the nodes accept
+ * both until the rotation is done. Its date is the latest end of all: the talosconfig works as long as one of them is
+ * valid, and the old one's end, which the rotation is there to get past, is no reason to warn. Lines before the PEM
+ * text are skipped, as `talosctl` does.
+ *
+ * Each text is parsed once: Home asks again whenever a cluster changes, the member list on every refresh. The few
+ * texts of the last clusters asked are kept with their dates, public certificates only, in memory.
  */
 class TalosCertificateDates : CertificateDates {
-    override fun notAfter(pem: String): Instant? = try {
-        Certificates.certificates(pem).firstOrNull()?.notAfter?.toInstant()?.toKotlinInstant()
-    } catch (_: Exception) {
-        null
+    private val dates = object : LinkedHashMap<String, Instant?>(KEPT, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Instant?>): Boolean = size > KEPT
+    }
+
+    override fun notAfter(pem: String): Instant? {
+        synchronized(dates) { if (pem in dates) return dates[pem] }
+        val date = try {
+            Certificates.certificates(pem).maxOfOrNull { it.notAfter.toInstant().toKotlinInstant() }
+        } catch (_: Exception) {
+            null
+        }
+        synchronized(dates) { dates[pem] = date }
+        return date
+    }
+
+    private companion object {
+        /** More clusters than anyone keeps on a phone. */
+        const val KEPT = 32
     }
 }

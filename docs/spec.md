@@ -143,9 +143,11 @@ Above the rows, scrolling with them, the list says what it found about the clust
 - **Certificates (P3-5).** The client certificate of the talosconfig and its CA: a warning with the date from 30 days
   before the end, a failure with the date once it has ended (`CertificateExpiry`, the clock through `CheckCertificates`).
   Only these two count (Q57): `os:reader` may not read the machines' certificates. The client certificate's date is
-  the one stored at the import; the CA's is read from the stored CA through the port `CertificateDates`. Home shows
-  the same notices on the cluster's row. Below a list that failed the notices stay, since an expired certificate is
-  often why.
+  the one stored at the import; the CA's is read from the stored CA through the port `CertificateDates`, the latest
+  end of the bundle: during a CA rotation it holds the old CA and the new one, and the talosconfig works while one of
+  them is valid. The CA has its own period, `CaWarningPeriod`, 30 days like the client's for now. Home shows the same
+  notices on the cluster's row, worked out off the main thread; each CA text is parsed once. Below a list that failed
+  the notices stay, since an expired certificate is often why.
 - **Version skew (P3-6).** One warning when the members' Talos versions differ, from what discovery reports, naming
   each version, oldest first, with the count of its machines. Every difference counts, a patch release too. A skew
   between Talos and Kubernetes is not counted.
@@ -589,7 +591,10 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
   write window stays open (pock8s: 10 minutes).
 - Omni and talosconfigs whose contexts use proxy endpoints: import them, or refuse them with a reason.
 - How the link to pock8s names the same cluster there.
-- The warning period for certificates: 30 days is the default, not decided by the owner.
+- The warning period for certificates: 30 days is the default for the client certificate, not decided by the owner.
+  The CA has a constant of its own, also 30 days; whether it should warn 90 days ahead is asked of the owner.
+- A CA bundle's date is its latest certificate's end. If the nodes still serve only the old CA's chain, its end
+  matters too; poctos cannot tell from the talosconfig alone.
 - Version skew: whether a skew between Talos and Kubernetes should count; today it does not, and every Talos
   difference does, a patch release too.
 - Export and import of the clusters (P2-13): not specified and not placed in a version. It is what would move a

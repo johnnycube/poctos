@@ -23,17 +23,27 @@ data class CertificateNotice(val kind: CertificateKind, val notAfter: Instant, v
  * them (Q57).
  */
 object CertificateExpiry {
+    /** The client certificate's warning period. */
     val WarningPeriod: Duration = 30.days
+
+    /**
+     * The CA's, on its own: a new CA means new certificates for every machine, which takes longer than a new client
+     * certificate, so it may get a longer period. 30 days for now, as the client's; whether 90 is better is open.
+     */
+    val CaWarningPeriod: Duration = 30.days
 
     /** The notices of a client certificate and a CA valid until the given dates at [now], expired first, client first. */
     fun notices(clientNotAfter: Instant?, caNotAfter: Instant?, now: Instant): List<CertificateNotice> =
-        listOfNotNull(notice(CertificateKind.CLIENT, clientNotAfter, now), notice(CertificateKind.CA, caNotAfter, now))
+        listOfNotNull(
+            notice(CertificateKind.CLIENT, clientNotAfter, now, WarningPeriod),
+            notice(CertificateKind.CA, caNotAfter, now, CaWarningPeriod),
+        )
             .sortedBy { !it.expired }
 
-    private fun notice(kind: CertificateKind, notAfter: Instant?, now: Instant): CertificateNotice? = when {
+    private fun notice(kind: CertificateKind, notAfter: Instant?, now: Instant, period: Duration): CertificateNotice? = when {
         notAfter == null -> null
         now > notAfter -> CertificateNotice(kind, notAfter, expired = true)
-        notAfter - now <= WarningPeriod -> CertificateNotice(kind, notAfter, expired = false)
+        notAfter - now <= period -> CertificateNotice(kind, notAfter, expired = false)
         else -> null
     }
 }
