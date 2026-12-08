@@ -116,6 +116,18 @@ class MembersViewModelTest {
         assertEquals(before + 1, harness.homelab.calls.count { it.first == TalosCall.MEMBERS })
     }
 
+    /** L5: a list no longer on the stack asks nothing on an unlock; opened again, it loads what it missed. */
+    @Test
+    fun aClosedListDoesNotLoadOnAnUnlock() = runTest {
+        viewModel()
+        val before = harness.homelab.calls.count { it.first == TalosCall.MEMBERS }
+        navigator.navigate(Route.Home)
+        harness.sessions.renew()
+        assertEquals(before, harness.homelab.calls.count { it.first == TalosCall.MEMBERS })
+        navigator.navigate(membersRoute)
+        assertEquals(before + 1, harness.homelab.calls.count { it.first == TalosCall.MEMBERS })
+    }
+
     @Test
     fun aLockCancelsTheLoadAndNothingItAnswersReachesTheState() = runTest {
         val members = viewModel()

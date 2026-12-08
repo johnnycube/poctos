@@ -41,14 +41,14 @@ data class MachineState(
     val openArea: MachineArea? = null,
 ) {
     /**
-     * Whether "Every 30 s" asks again now. Not when the session could not be opened, and not while every part failed
-     * with what asking again repeats until something changes ([TalosFailure.repeatsUntilFixed]): every endpoint
-     * refused for the TLS version, or the node refused the certificate. Anything less polls on, since a part that
-     * answered, or an endpoint out of reach (a node that reboots behind a load balancer that ends TLS), may answer
-     * again soon. A refresh by hand always asks.
+     * Whether "Every 30 s" asks again now, by the rule of the member list and the areas (Q56): it pauses only on what
+     * asking again repeats until something changes ([TalosFailure.repeatsUntilFixed]), every endpoint refused for the
+     * TLS version or the node refused the certificate: when the session could not be opened, for that failure, else
+     * when every part failed so. Anything less polls on, since a part that answered, or an endpoint out of reach (a node
+     * that reboots behind a load balancer that ends TLS), may answer again soon. A refresh by hand always asks.
      */
     val polls: Boolean
-        get() = autoRefresh && failure == null && detail?.failedUntilFixed() != true
+        get() = autoRefresh && if (failure != null) !failure.repeatsUntilFixed else detail?.failedUntilFixed() != true
 
     /** The choice is on, but the screen does not ask now: it says so. */
     val autoRefreshPaused: Boolean get() = autoRefresh && !polls
@@ -77,6 +77,8 @@ sealed interface MachineIntent {
  * open on their own. All calls go to this node
  * at once; each part keeps its own answer or failure, so a refused etcd call never hides the services.
  *
+ * Loads again by itself after an unlock or a granted permission while the machine is on the stack ([loadOnReloads]).
+ *
  * The auto refresh choice is kept in [savedState]: rotation, process death and a lock keep it, as the member list's.
  */
 class MachineViewModel(
@@ -94,7 +96,7 @@ class MachineViewModel(
     private var loadJob: Job? = null
 
     init {
-        viewModelScope.launch { useCases.observeReloads().collect { load() } }
+        viewModelScope.launch { loadOnReloads(useCases.observeReloads(), navigator.stack, route) { load() } }
     }
 
     fun onIntent(intent: MachineIntent) {
