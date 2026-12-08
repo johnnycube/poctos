@@ -36,6 +36,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_no_lea
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_not_asked
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_not_healthy
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_quorum
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_quorum_unknown
 import io.github.johnnycube.poctos.feature.machines.resources.health_healthy
 import io.github.johnnycube.poctos.feature.machines.resources.health_machine
 import io.github.johnnycube.poctos.feature.machines.resources.health_machine_unreachable
@@ -189,8 +190,9 @@ private fun findingText(finding: HealthFinding): String = when (finding) {
     is HealthFinding.EtcdNotAsked -> stringResource(Res.string.health_etcd_not_asked, finding.hostname, failureText(finding.failure))
     is HealthFinding.EtcdMembersNotAsked ->
         stringResource(Res.string.health_etcd_members_not_asked, finding.hostname, failureText(finding.failure))
-    is HealthFinding.EtcdQuorumLost ->
-        stringResource(Res.string.health_etcd_quorum, finding.withLeader.toString(), finding.voting.toString(), finding.needed.toString())
+    is HealthFinding.EtcdQuorumLost -> stringResource(Res.string.health_etcd_quorum, finding.answered.toString())
+    is HealthFinding.EtcdQuorumUnknown ->
+        stringResource(Res.string.health_etcd_quorum_unknown, finding.notAnswered.toString(), finding.controlPlanes.toString())
 }
 
 @Composable

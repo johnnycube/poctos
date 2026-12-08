@@ -192,14 +192,52 @@ Above the rows, scrolling with them, the list says what it found about the clust
   answered; a node out of reach has no say. Answers kept from the poll before never count, and a fresh answer with a
   leader ends it); a voting member of the member list that is neither healthy nor one of the control plane nodes
   discovery lists (`EtcdMemberNotSeen`, a warning); an etcd status or member list not asked; a cluster with members
-  but no control plane node (`NoControlPlane`, unknown); and a lost quorum, judged only once every control plane
-  answered. For the quorum a voting member that follows a leader has its vote, alarms or not: etcd's alarms are the
-  cluster's and every member lists them, so each is a finding of its own (a warning), never a lost quorum. Only a
+  but no control plane node (`NoControlPlane`, unknown); and the quorum, judged only once every control plane node
+  answered or failed (see "The quorum when only some nodes answer"). etcd's alarms are the cluster's and every member
+  lists them, so each is a finding of its own (a warning), never a lost quorum. Only a
   voting member's leader ends a `NoLeaderWatch`: a learner never campaigns and keeps an outdated leader id. A part
   that could not be asked never counts as healthy, and fewer healthy members than voting ones is never healthy. While
   machines are asked the report counts them and is progressing; none holds the others back. While the member list
   itself failed the health is not shown: the rows are the last answer. The report is worked out once per state, when
   the screen reads it. Findings sort worst first and fold after three with **Show all**.
+
+#### The quorum when only some nodes answer
+
+Decided by the owner on 8 December 2026 (Q70). The phone sees the cluster from outside, and often only part of it: a
+VPN that reaches one subnet, a node that is down, a firewall. A member that does not answer may be down, or merely
+out of the phone's reach, so it says nothing about the quorum. The voting members that answer decide; learners do
+not:
+
+| What the voting members that answered show | Finding |
+| --- | --- |
+| At least one reports a leader | The quorum stands; no finding, however many did not answer |
+| None reports a leader, for less than 10 s (`NoLeaderWatch.Lasts`) of complete, fresh polls | An election: each is "no leader at the moment", unknown; no alarm |
+| None reports a leader, for 10 s or more of complete, fresh polls | `EtcdQuorumLost`, a failure: "etcd has lost its quorum: none of the 1 voting members that answered has had a leader for 10 seconds or more." |
+| No voting member answered: every control plane node failed, or only learners answered | `EtcdQuorumUnknown`, unknown: "Whether etcd has its quorum cannot be judged: 2 of 3 control plane nodes did not answer, and no voting member did." |
+
+Why a single reported leader is enough, from etcd's Raft (`go.etcd.io/raft/v3`, `raft.go`, as etcd 3.5 and 3.6 run
+it):
+
+- etcd starts Raft with `CheckQuorum: true` (`etcdserver/raft.go`). A leader that has not heard from a quorum within
+  an election timeout steps down to follower with no leader (`stepLeader`, `MsgCheckQuorum`: `becomeFollower(r.Term,
+  None)`).
+- A follower that hears nothing from its leader for an election timeout campaigns (`tickElection`, `MsgHup`), and
+  `becomePreCandidate` and `becomeCandidate` both set `r.lead = None`. So a member cut off from the quorum reports
+  leader 0 within one to two election timeouts: 1 to 2 s with etcd's default `--election-timeout` of 1000 ms, which
+  Talos keeps.
+- The maintenance `Status` call reports that leader id, and adds the error "etcdserver: no leader" when it is 0
+  (`v3rpc/maintenance.go`).
+- A learner is not promotable and never campaigns (`hup` returns early), so it keeps the last leader it heard of, for
+  as long as it is cut off. Its leader id proves nothing.
+
+A voting member that reports a leader therefore heard from a leader that had a quorum within about an election
+timeout, far less than a poll's age. The reverse does not hold: no leader for a second or two is an ordinary
+election, which is why it must last 10 s of complete polls of fresh answers (`NoLeaderWatch`) before it is a lost
+quorum. Members out of reach have no say either way, so a real outage of two of three is lost once the one that
+answers has had no leader for 10 s, and a phone that reaches only one healthy member sees the quorum stand. Tested in
+`ClusterHealthTest` and `MembersViewModelTest`: a phone cut off from two of three with a leader on the third, the
+outage of two of three once no leader lasts, a brief no-leader under 10 s, only a learner reachable, nothing
+reachable.
 
 Each notice has its glyph and its sentence as one stop with the state as its state description. The table's header
 sticks to the top while the rows scroll.

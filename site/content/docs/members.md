@@ -52,14 +52,21 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   such as `NOSPACE`, is etcd's for the whole cluster, so every member shows it; it does not mean the quorum is lost,
   but `NOSPACE` means etcd refuses writes across the cluster, so Kubernetes stops changing until space is freed);
   an etcd member that has no leader at the moment, as unknown, since an ordinary leader election looks the same for a
-  second or two, even though etcd reports it as the error "etcdserver: no leader"; when no member that answers has had
-  a leader for 10 seconds or more, a warning on each, and etcd has lost its quorum; a voting etcd member that
-  discovery does not show, such as a machine that was wiped without leaving etcd; an etcd that has lost its quorum; a
-  cluster whose discovery shows no control plane node, so etcd could not be judged; and a part that could not be
-  asked, for example because the certificate's roles do not allow it. None of these counts as healthy, and neither do
-  fewer healthy etcd members than voting ones. The worst come first; after three, **Show all** shows the rest. While
-  machines are still being asked, the health says how many and shows as progressing; a machine that does not answer
-  holds nothing back. When the list itself cannot be loaded, the rows stay as they last answered and the health is not
+  second or two, even though etcd reports it as the error "etcdserver: no leader"; when no voting member that answers
+  has had a leader for 10 seconds or more, a warning on each, and etcd has lost its quorum; a voting etcd member that
+  discovery does not show, such as a machine that was wiped without leaving etcd; when no voting member answers at
+  all, that the quorum cannot be judged; a cluster whose discovery shows no control plane node, so etcd could not be
+  judged; and a part that could not be asked, for example because the certificate's roles do not allow it. None of
+  these counts as healthy, and neither do fewer healthy etcd members than voting ones. The worst come first; after
+  three, **Show all** shows the rest.
+
+  poctos judges etcd's quorum from the members it can reach, since your phone may be the one cut off. One voting
+  member that reports a leader is enough: etcd's leader steps down within about a second once it loses its quorum,
+  and a member cut off from its leader drops it as quickly. A learner does not count, since it can keep naming a
+  leader that is long gone. Members out of reach say nothing either way.
+
+  While machines are still being asked, the health says how many and shows as progressing; a machine that does not
+  answer holds nothing back. When the list itself cannot be loaded, the rows stay as they last answered and the health is not
   shown, since it would only repeat the last answer. poctos computes the health from the answers it already reads
   (each machine's status, the etcd status of every control plane node and the etcd member list of the first control
   plane node that answers it); it does not run the checks of `talosctl health`, which need more rights than

@@ -421,6 +421,43 @@ class MembersViewModelTest {
     }
 
     /**
+     * Q70: the phone reaches one control plane node of three, which follows a leader; the other two cannot be reached.
+     * Poll after poll that shows the quorum, whatever is out of reach: the phone may be the one cut off.
+     */
+    @Test
+    fun aPhoneCutOffFromTwoControlPlanesSeesTheQuorumThroughTheThird() = runTest {
+        controlPlanes.drop(1).forEach { node ->
+            val machine = harness.homelab.machines.getValue(node)
+            harness.homelab.machines[node] = machine.copy(failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host")))
+        }
+        val members = viewModel()
+        repeat(3) {
+            testScheduler.advanceTimeBy(30.seconds)
+            members.onIntent(MembersIntent.Refresh)
+        }
+        val health = assertNotNull(members.state.value.health)
+        assertTrue(health.findings.none { it is HealthFinding.EtcdQuorumLost || it is HealthFinding.EtcdQuorumUnknown })
+        assertEquals(emptyList(), members.noLeader())
+    }
+
+    /** Q70: only a learner answers, naming a leader it may keep long after it is gone: the quorum cannot be judged. */
+    @Test
+    fun onlyALearnerReachableCannotJudgeTheQuorum() = runTest {
+        controlPlanes.drop(1).forEach { node ->
+            val machine = harness.homelab.machines.getValue(node)
+            harness.homelab.machines[node] = machine.copy(failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host")))
+        }
+        val cp1 = harness.homelab.machines.getValue(controlPlanes[0])
+        harness.homelab.machines[controlPlanes[0]] = cp1.copy(etcdStatus = cp1.etcdStatus!!.copy(isLearner = true))
+        val members = viewModel()
+        testScheduler.advanceTimeBy(30.seconds)
+        members.onIntent(MembersIntent.Refresh)
+        val health = assertNotNull(members.state.value.health)
+        assertTrue(HealthFinding.EtcdQuorumUnknown(notAnswered = 2, controlPlanes = 3) in health.findings)
+        assertFalse(members.quorumLost())
+    }
+
+    /**
      * Review N1: the answers of the poll before stay on screen until the new ones come, and never count as a second
      * poll. Late enough, a refresh whose etcd answers are still on their way is not lasting; their fresh answers decide.
      */

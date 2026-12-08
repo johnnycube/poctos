@@ -36,9 +36,9 @@ sealed interface HealthFinding {
     /**
      * The etcd member of a control plane node has no leader at the moment ([EtcdMemberStatus.hasNoLeader]). Most
      * often an ordinary election runs, which ends within a second or two, so it is unknown, neither healthy nor lost.
-     * [lasting]: no control plane node that answered has had a leader for [NoLeaderWatch.Lasts] or longer, in complete
-     * polls of fresh answers ([NoLeaderWatch]), which an election does not explain; a warning, and the quorum counts the
-     * member as lost.
+     * [lasting]: no voting member that answered has had a leader for [NoLeaderWatch.Lasts] or longer, in complete polls
+     * of fresh answers ([NoLeaderWatch]), which an election does not explain; a warning, and the quorum is lost
+     * ([EtcdQuorumLost]).
      */
     data class EtcdNoLeader(val hostname: String, val lasting: Boolean = false) : HealthFinding {
         override val state: HealthState get() = if (lasting) HealthState.WARNING else HealthState.UNKNOWN
@@ -68,12 +68,19 @@ sealed interface HealthFinding {
     }
 
     /**
-     * Fewer voting members that follow a leader ([withLeader]) than a quorum needs: etcd cannot write, and Kubernetes
-     * stops with it. Alarms do not take a member's vote away; they are findings of their own.
+     * Every voting member that answered, [answered] of them, has had no leader for [NoLeaderWatch.Lasts] or longer, in
+     * complete polls of fresh answers: etcd cannot write, and Kubernetes stops with it (Q70, see [ClusterHealth.of]).
      */
-    data class EtcdQuorumLost(val withLeader: Int, val voting: Int) : HealthFinding {
-        val needed: Int get() = voting / 2 + 1
+    data class EtcdQuorumLost(val answered: Int) : HealthFinding {
         override val state: HealthState get() = HealthState.FAILED
+    }
+
+    /**
+     * No voting member answered its etcd status: [notAnswered] of the [controlPlanes] control plane nodes did not, and
+     * the others are learners. Whether etcd has its quorum cannot be judged from here; the phone may be the one cut off.
+     */
+    data class EtcdQuorumUnknown(val notAnswered: Int, val controlPlanes: Int) : HealthFinding {
+        override val state: HealthState get() = HealthState.UNKNOWN
     }
 
     private companion object {
@@ -165,12 +172,6 @@ object ClusterHealth {
         }
         if (members.isNotEmpty() && controlPlanes.isEmpty()) findings += HealthFinding.NoControlPlane
         val healthyMembers = mutableSetOf<ULong>()
-        // Voting members that follow a leader have their vote, alarms or not: etcd's alarms are the cluster's, listed by
-        // every member alike, and say nothing of the raft. Each alarm stays a finding of its own.
-        val withVote = mutableSetOf<ULong>()
-        // Members in an election, alarms or not: unknown, counted neither as having their vote nor as lost, until it
-        // lasts too long for one.
-        val withoutLeader = mutableSetOf<ULong>()
         val lasting = noLeaderLasting && noMemberHasALeader(controlPlanes, etcd)
         // Members whose state a finding of their own already says, or that are still asked, by id and by hostname.
         val coveredIds = mutableSetOf<ULong>()
@@ -183,9 +184,6 @@ object ClusterHealth {
                     val status = answer.value
                     coveredIds += status.memberId
                     val verdict = TalosHealth.of(status)
-                    if (!status.isLearner) {
-                        if (status.leaderId == 0UL) withoutLeader += status.memberId else withVote += status.memberId
-                    }
                     when {
                         verdict.state == HealthState.HEALTHY -> healthyMembers += status.memberId
                         status.hasNoLeader -> findings += HealthFinding.EtcdNoLeader(member.hostname, lasting)
@@ -221,17 +219,9 @@ object ClusterHealth {
                         findings += HealthFinding.EtcdMemberNotSeen(member.hostname)
                     }
                 }
-                // Counted only once every control plane node answered, so a slow one is not taken for a lost member,
-                // and a member in an election may still have its vote: lost only when even those would not do. Once
-                // no leader has lasted too long for an election, those members are lost too.
-                val allAnswered = controlPlanes.all { it.node in etcd }
-                val votes = voting.count { it.id in withVote }
-                val maybe = if (lasting) 0 else voting.count { it.id in withoutLeader }
-                if (allAnswered && voting.isNotEmpty() && votes + maybe < voting.size / 2 + 1) {
-                    findings += HealthFinding.EtcdQuorumLost(votes, voting.size)
-                }
             }
         }
+        quorum(controlPlanes, etcd, lasting)?.let { findings += it }
         return ClusterHealthReport(
             findings = findings.sortedByDescending { it.state.severity },
             asking = asking,
@@ -240,6 +230,31 @@ object ClusterHealth {
             etcdHealthy = etcdHealthy,
             etcdVoting = etcdVoting,
         )
+    }
+
+    /**
+     * The quorum as far as the voting members that answered show it (Q70, decided by the owner on 8 December 2026),
+     * judged once every control plane node has answered or failed, so a slow one is not taken for a lost member:
+     *
+     * - A voting member that reports a leader shows the quorum: etcd runs Raft with CheckQuorum, so a leader that loses
+     *   touch with a quorum steps down within an election timeout (1 s by default), and a follower that loses its
+     *   leader campaigns after one and has no leader while it does (`becomePreCandidate`, `becomeCandidate`). A
+     *   reported leader is therefore at most about an election timeout old. Members out of reach do not change that: the
+     *   phone may be the one cut off.
+     * - Learners have no say: they never campaign, so they can report a leader that is long gone.
+     * - Every voting member that answered reports no leader ([noMemberHasALeader]): an election, unless it has lasted
+     *   [NoLeaderWatch.Lasts] in complete polls of fresh answers ([lasting]); then the quorum is lost.
+     * - No voting member answered: it cannot be judged.
+     */
+    private fun quorum(controlPlanes: List<ClusterMember>, etcd: Map<String, Outcome<EtcdMemberStatus>>, lasting: Boolean): HealthFinding? {
+        if (controlPlanes.isEmpty() || !controlPlanes.all { it.node in etcd }) return null
+        val voters = controlPlanes.mapNotNull { etcd[it.node]?.getOrNull() }.filter { !it.isLearner }
+        return when {
+            voters.isEmpty() -> HealthFinding.EtcdQuorumUnknown(controlPlanes.count { etcd[it.node] is Outcome.Failure }, controlPlanes.size)
+            voters.any { it.leaderId != 0UL } -> null
+            lasting -> HealthFinding.EtcdQuorumLost(voters.size)
+            else -> null
+        }
     }
 
     /**

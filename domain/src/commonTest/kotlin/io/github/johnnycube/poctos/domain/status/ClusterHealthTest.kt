@@ -72,20 +72,51 @@ class ClusterHealthTest {
         val refused = Outcome.Failure(TalosFailure.PermissionDenied("not authorized"))
         val health = report(etcd = cps.associate { it.node to refused }, list = cps[0] to refused)
         assertEquals(HealthState.UNKNOWN, health.state)
-        assertEquals(4, health.findings.size)
+        assertEquals(5, health.findings.size)
         assertTrue(health.findings.all { it.state == HealthState.UNKNOWN })
-        assertTrue(health.findings.last() is HealthFinding.EtcdMembersNotAsked)
+        assertEquals(1, health.findings.count { it is HealthFinding.EtcdMembersNotAsked })
+        // No voting member answered, so the quorum cannot be judged.
+        assertEquals(HealthFinding.EtcdQuorumUnknown(notAnswered = 3, controlPlanes = 3), health.findings.last())
     }
 
+    /**
+     * Q70: the phone reaches one control plane node of three, whose member follows a leader. With CheckQuorum a leader
+     * without a quorum steps down within an election timeout, so the quorum stands: the phone is the one cut off.
+     */
     @Test
-    fun aQuorumLostIsAFailure() {
+    fun aPhoneCutOffFromTwoOfThreeSeesTheQuorumThroughTheThird() {
         val down = Outcome.Failure(TalosFailure.Timeout)
         val machines = allReady() + (cps[1].node to down) + (cps[2].node to down)
         val etcd = etcdHealthy() + (cps[1].node to down) + (cps[2].node to down)
-        val health = report(machines = machines, etcd = etcd)
-        assertEquals(HealthFinding.EtcdQuorumLost(withLeader = 1, voting = 3), health.findings.first())
-        assertEquals(2, (health.findings.first() as HealthFinding.EtcdQuorumLost).needed)
-        assertEquals(HealthState.FAILED, health.state)
+        for (lasting in listOf(false, true)) {
+            val health = ClusterHealth.of(members, machines, etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderLasting = lasting)
+            assertTrue(health.findings.none { it is HealthFinding.EtcdQuorumLost || it is HealthFinding.EtcdQuorumUnknown })
+            assertEquals(2, health.findings.count { it is HealthFinding.MachineUnreachable })
+            assertEquals(HealthState.UNKNOWN, health.state)
+        }
+    }
+
+    /** Q70: only a learner answers. It never campaigns, so the leader it names may be long gone: not judged. */
+    @Test
+    fun onlyALearnerReachableCannotJudgeTheQuorum() {
+        val down = Outcome.Failure(TalosFailure.Unreachable("no route to host"))
+        val learner = Fixtures.etcdStatus(1UL, 2UL).copy(isLearner = true)
+        val etcd = mapOf(cps[0].node to Outcome.Success(learner), cps[1].node to down, cps[2].node to down)
+        val machines = allReady() + (cps[1].node to down) + (cps[2].node to down)
+        for (lasting in listOf(false, true)) {
+            val health = ClusterHealth.of(members, machines, etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderLasting = lasting)
+            assertTrue(HealthFinding.EtcdQuorumUnknown(notAnswered = 2, controlPlanes = 3) in health.findings)
+            assertTrue(health.findings.none { it is HealthFinding.EtcdQuorumLost })
+        }
+    }
+
+    /** Q70: the phone reaches no control plane node at all. */
+    @Test
+    fun noControlPlaneNodeReachableCannotJudgeTheQuorum() {
+        val down = Outcome.Failure(TalosFailure.Unreachable("no route to host"))
+        val health = report(machines = members.associate { it.node to down }, etcd = cps.associate { it.node to down }, list = cps[0] to down)
+        assertTrue(HealthFinding.EtcdQuorumUnknown(notAnswered = 3, controlPlanes = 3) in health.findings)
+        assertEquals(HealthState.UNKNOWN, health.state)
     }
 
     /** It never waits for the slowest machine: what answered is judged now, the rest is counted as asked. */
@@ -177,15 +208,22 @@ class ClusterHealthTest {
         assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
     }
 
-    /** Review R4: cp-2 and cp-3 answer, their etcd does not, and cp-1 knows no leader: the quorum is lost. */
+    /**
+     * Review R4, Q70: a real outage of two of three. cp-2 and cp-3 answer, their etcd does not, and cp-1 knows no
+     * leader. For less than [NoLeaderWatch.Lasts] that may be an election: no alarm. Once it lasts, the quorum is lost.
+     */
     @Test
-    fun etcdDownOnTwoNodesLosesTheQuorum() {
+    fun etcdDownOnTwoNodesLosesTheQuorumOnceNoLeaderLasts() {
         val down = Outcome.Failure(TalosFailure.Unreachable("etcd: connection refused"))
         val etcd = mapOf(cps[0].node to Outcome.Success(Fixtures.etcdNoLeader(1UL)), cps[1].node to down, cps[2].node to down)
-        val health = report(etcd = etcd)
-        assertEquals(HealthFinding.EtcdQuorumLost(withLeader = 0, voting = 3), health.findings.first())
-        assertTrue(HealthFinding.EtcdNoLeader("cp-1") in health.findings)
-        assertEquals(2, health.findings.count { it is HealthFinding.EtcdNotAsked })
+        val brief = report(etcd = etcd)
+        assertTrue(brief.findings.none { it is HealthFinding.EtcdQuorumLost || it is HealthFinding.EtcdQuorumUnknown })
+        assertTrue(HealthFinding.EtcdNoLeader("cp-1") in brief.findings)
+        assertEquals(2, brief.findings.count { it is HealthFinding.EtcdNotAsked })
+        assertTrue(ClusterHealth.noMemberHasALeader(cps, etcd))
+        val health = ClusterHealth.of(members, allReady(), etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderLasting = true)
+        assertEquals(HealthFinding.EtcdQuorumLost(answered = 1), health.findings.first())
+        assertTrue(HealthFinding.EtcdNoLeader("cp-1", lasting = true) in health.findings)
         assertEquals(HealthState.FAILED, health.state)
     }
 
@@ -218,7 +256,7 @@ class ClusterHealthTest {
         assertTrue(ClusterHealth.noMemberHasALeader(cps, etcd))
         val health = ClusterHealth.of(members, allReady(), etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderLasting = true)
         assertEquals(
-            listOf<HealthFinding>(HealthFinding.EtcdQuorumLost(0, 3)) + cps.map { HealthFinding.EtcdNoLeader(it.hostname, lasting = true) },
+            listOf<HealthFinding>(HealthFinding.EtcdQuorumLost(answered = 3)) + cps.map { HealthFinding.EtcdNoLeader(it.hostname, lasting = true) },
             health.findings,
         )
         assertEquals(HealthState.FAILED, health.state)
@@ -292,7 +330,7 @@ class ClusterHealthTest {
         )
         assertTrue(ClusterHealth.noMemberHasALeader(cps, etcd))
         val health = ClusterHealth.of(members, allReady(), etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderLasting = true)
-        assertEquals(HealthFinding.EtcdQuorumLost(withLeader = 0, voting = 3), health.findings.first())
+        assertEquals(HealthFinding.EtcdQuorumLost(answered = 3), health.findings.first())
         assertEquals(2, health.findings.count { it is HealthFinding.EtcdNoLeader && it.lasting })
         assertEquals(HealthState.FAILED, health.state)
     }
@@ -321,7 +359,7 @@ class ClusterHealthTest {
         val election = ClusterHealth.of(this.members, machines, etcd, members)
         assertTrue(election.findings.none { it is HealthFinding.EtcdQuorumLost })
         val lasting = ClusterHealth.of(this.members, machines, etcd, members, noLeaderLasting = true)
-        assertEquals(HealthFinding.EtcdQuorumLost(withLeader = 0, voting = 3), lasting.findings.first())
+        assertEquals(HealthFinding.EtcdQuorumLost(answered = 2), lasting.findings.first())
         assertEquals(2, lasting.findings.count { it is HealthFinding.EtcdNoLeader && it.lasting })
         assertEquals(HealthState.FAILED, lasting.state)
     }
