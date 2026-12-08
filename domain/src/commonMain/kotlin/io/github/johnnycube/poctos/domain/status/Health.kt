@@ -92,14 +92,16 @@ object TalosHealth {
     }
 
     /**
-     * A link that is up is healthy. Down, its lower layer down or not present is a warning, told by glyph and word: an
-     * unplugged cable looks the same as a port left unused, and every Talos node has tunnel links that stay down, so it
-     * is not a failure. Dormant is suspended, testing is progress. Unknown is what the kernel says of a loopback and of
-     * most virtual links, which work.
+     * A link that is up is healthy. Down, its lower layer down or not present is a warning, told by glyph and word, only
+     * where it means something is cut off: a physical port ([NetworkLink.isPhysical]), or a link that carries an
+     * address ([addressed]). Any other link that is down is suspended: every Talos node has tunnel links such as
+     * `tunl0` and `sit0` that stay down, and a warning on each would teach to ignore warnings. Dormant is suspended,
+     * testing is progress. Unknown is what the kernel says of a loopback and of most virtual links, which work.
      */
-    fun of(link: NetworkLink): HealthState = when (link.state) {
+    fun of(link: NetworkLink, addressed: Boolean): HealthState = when (link.state) {
         LinkState.UP -> HealthState.HEALTHY
-        LinkState.DOWN, LinkState.LOWER_LAYER_DOWN, LinkState.NOT_PRESENT -> HealthState.WARNING
+        LinkState.DOWN, LinkState.LOWER_LAYER_DOWN, LinkState.NOT_PRESENT ->
+            if (link.isPhysical || addressed) HealthState.WARNING else HealthState.SUSPENDED
         LinkState.DORMANT -> HealthState.SUSPENDED
         LinkState.TESTING -> HealthState.PROGRESSING
         LinkState.UNKNOWN -> HealthState.UNKNOWN

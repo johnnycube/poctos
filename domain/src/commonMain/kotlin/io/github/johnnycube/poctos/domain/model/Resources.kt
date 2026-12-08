@@ -89,6 +89,10 @@ data class NetworkLink(
     val speedMegabits: Long?,
 ) {
     val hardware: HardwareType get() = HardwareType.of(hardwareType)
+
+    /** A port with a cable or a card behind it: Ethernet or InfiniBand hardware and no virtual kind. */
+    val isPhysical: Boolean
+        get() = kind.isBlank() && (hardware == HardwareType.ETHERNET || hardware == HardwareType.INFINIBAND)
 }
 
 /** Where an address is valid, as the kernel scopes it. */

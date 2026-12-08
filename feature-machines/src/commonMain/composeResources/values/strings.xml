@@ -116,6 +116,8 @@
     <string name="area_mount_volume">volume %1$s</string>
     <string name="area_mount_read_only">read-only</string>
     <string name="area_mount_encrypted">encrypted</string>
+    <!-- Under a list cut at 500 items: "1,234 more not shown". -->
+    <string name="area_more_not_shown">%1$s more not shown. talosctl get lists them all.</string>
     <string name="link_up">Up</string>
     <string name="link_down">Down</string>
     <string name="link_lower_layer_down">Lower layer down</string>

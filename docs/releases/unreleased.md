@@ -17,7 +17,9 @@
 - **Disks, mounts and network.** A machine's new section **Storage and network** opens its disks, its mounts and its
   network links and addresses, each on its own screen and beside the machine on a tablet, as `talosctl get disks`,
   `talosctl get mountstatus`, `talosctl get links` and `talosctl get addresses` show them. A link's state is told by
-  glyph and word, its hardware type in words. A machine whose Talos version lacks one of them says so in its place.
+  glyph and word, its hardware type in words; a link that is down is a warning on a physical port or when it carries
+  an address, while the tunnels every node keeps down, such as `tunl0`, are not. Each list shows its first 500 items
+  and says how many more there are. A machine whose Talos version lacks one of them says so in its place.
   All of it works with an `os:reader` talosconfig. See A machine in the guide.
 - **Cluster health.** The member list says above its machines how the cluster is: how many machines are ready and how
   many etcd members are healthy, and a finding for each machine that is not ready or cannot be reached, each etcd

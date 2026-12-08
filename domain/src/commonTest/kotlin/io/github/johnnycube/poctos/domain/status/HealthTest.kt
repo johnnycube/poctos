@@ -60,13 +60,26 @@ class HealthTest {
     }
 
     @Test
-    fun aLinkThatIsDownIsAWarningAndOneThatIsUpIsHealthy() {
+    fun aPhysicalLinkThatIsDownIsAWarningAndOneThatIsUpIsHealthy() {
         val link = Fixtures.links().first { it.id == "eth0" }
-        assertEquals(HealthState.HEALTHY, TalosHealth.of(link))
-        assertEquals(HealthState.WARNING, TalosHealth.of(link.copy(state = LinkState.DOWN)))
-        assertEquals(HealthState.WARNING, TalosHealth.of(link.copy(state = LinkState.LOWER_LAYER_DOWN)))
-        assertEquals(HealthState.UNKNOWN, TalosHealth.of(link.copy(state = LinkState.UNKNOWN)))
-        assertEquals(HealthState.SUSPENDED, TalosHealth.of(link.copy(state = LinkState.DORMANT)))
+        assertEquals(HealthState.HEALTHY, TalosHealth.of(link, addressed = true))
+        assertEquals(HealthState.WARNING, TalosHealth.of(link.copy(state = LinkState.DOWN), addressed = false))
+        assertEquals(HealthState.WARNING, TalosHealth.of(link.copy(state = LinkState.LOWER_LAYER_DOWN), addressed = false))
+        assertEquals(HealthState.WARNING, TalosHealth.of(link.copy(state = LinkState.NOT_PRESENT, hardwareType = 32), addressed = false))
+        assertEquals(HealthState.UNKNOWN, TalosHealth.of(link.copy(state = LinkState.UNKNOWN), addressed = true))
+        assertEquals(HealthState.SUSPENDED, TalosHealth.of(link.copy(state = LinkState.DORMANT), addressed = true))
+        assertEquals(HealthState.PROGRESSING, TalosHealth.of(link.copy(state = LinkState.TESTING), addressed = true))
+    }
+
+    /** Q3: tunnels that stay down on every node are not a warning; a virtual link that carries an address is. */
+    @Test
+    fun aVirtualLinkThatIsDownIsAWarningOnlyWithAnAddress() {
+        val links = Fixtures.links().associateBy { it.id }
+        assertEquals(HealthState.SUSPENDED, TalosHealth.of(links.getValue("tunl0"), addressed = false))
+        assertEquals(HealthState.SUSPENDED, TalosHealth.of(links.getValue("sit0"), addressed = false))
+        val bridge = links.getValue("cni0").copy(state = LinkState.DOWN)
+        assertEquals(HealthState.SUSPENDED, TalosHealth.of(bridge, addressed = false))
+        assertEquals(HealthState.WARNING, TalosHealth.of(bridge, addressed = true))
     }
 
     @Test

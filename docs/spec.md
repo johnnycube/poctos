@@ -259,14 +259,19 @@ node.
 - **Mounts** (`talosctl get mountstatus`, `MountStatuses.block.talos.dev`, Q58): target, source, filesystem, volume,
   read-only and encrypted; sorted by target.
 - **Network** (`talosctl get links` and `addresses`): two calls, failing apart. A link with its operational state
-  by glyph and word (up healthy; down, lower layer down and not present a warning, since every node keeps tunnel links
-  that stay down; dormant suspended; testing progressing; unknown, as the kernel reports a loopback, unknown), its
+  by glyph and word (up healthy; down, lower layer down and not present a warning on a physical port, Ethernet or
+  InfiniBand without a kind, or on a link that carries an address, and suspended on any other link, since every node
+  keeps tunnel links such as `tunl0` and `sit0` that stay down; dormant suspended; testing progressing; unknown, as the
+  kernel reports a loopback, unknown), its
   hardware type as a word from its ARPHRD number (1 Ethernet, 32 InfiniBand, 768 IP-in-IP, 769 IPv6 tunnel, 772
   loopback, 776 IPv6-in-IPv4, 778 GRE, 823 GRE over IPv6, 65534 no hardware header: the types Talos nodes show;
   others say their number), its kind, hardware address, MTU and speed. An address with its link and scope. With
   640 dp of its own, links and addresses stand in two columns.
 
-A failed call shows its failure in the list's place with the action that can help. A node whose Talos lacks the
+Each list is lazy, with a stable key per item, and keeps the first 500 items (`AREA_ITEMS_SHOWN`), then says how many
+more the node listed: a node with many pods has thousands of links. A detail part longer than 64 characters is cut
+on its own, so a long model or kind never pushes the MTU, speed or serial out. A failed call shows its failure in the
+list's place with the action that can help. A node whose Talos lacks the
 resource type answers `UnknownResourceType`, said calmly ("This machine's Talos version does not have …"). Every text
 from the node goes through `UntrustedText`. Each area has its own refresh and "Every 30 s", kept in its saved state.
 

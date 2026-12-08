@@ -4,12 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
+import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
+import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -25,8 +29,13 @@ class AreaViewModelTest {
     private val harness = Harness()
     private val worker = Route.Machine(DemoTalos.homelab.id, "10.20.0.22", "talos-worker-2", controlPlane = false)
 
-    private fun TestScope.viewModel(area: MachineArea, savedState: SavedStateHandle = SavedStateHandle()) =
-        AreaViewModel(Route.Area.of(worker, area), harness.useCases, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+    private val stack = MutableStateFlow(DrillStack(Route.Members(DemoTalos.homelab.id)).push(worker))
+
+    private fun TestScope.viewModel(area: MachineArea, savedState: SavedStateHandle = SavedStateHandle()): AreaViewModel {
+        val route = Route.Area.of(worker, area)
+        stack.value = stack.value.push(route)
+        return AreaViewModel(route, harness.useCases, stack, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+    }
 
     private fun calls() = harness.homelab.calls.map { it.first }
 
@@ -35,15 +44,15 @@ class AreaViewModelTest {
         val state = viewModel(MachineArea.DISKS).state.value
         assertFalse(state.loading)
         val disks = assertIs<AreaContent.Disks>(state.content)
-        assertEquals(listOf("nvme0n1", "sda"), disks.disks.getOrNull()?.map { it.id })
+        assertEquals(listOf("nvme0n1", "sda"), disks.disks.getOrNull()?.items?.map { it.id })
         assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.DISKS to "10.20.0.22"), harness.homelab.calls)
     }
 
     @Test
     fun theNetworkAreaAsksForLinksAndAddresses() = runTest {
         val network = assertIs<AreaContent.Network>(viewModel(MachineArea.NETWORK).state.value.content)
-        assertIs<Outcome.Success<*>>(network.detail.links)
-        assertIs<Outcome.Success<*>>(network.detail.addresses)
+        assertIs<Outcome.Success<*>>(network.links)
+        assertIs<Outcome.Success<*>>(network.addresses)
         assertEquals(setOf(TalosCall.LINKS, TalosCall.ADDRESSES), calls().toSet())
     }
 
@@ -65,8 +74,40 @@ class AreaViewModelTest {
     fun refusedAddressesLeaveTheLinksShown() = runTest {
         harness.homelab.failures[TalosCall.ADDRESSES] = TalosFailure.PermissionDenied("not authorized")
         val network = assertIs<AreaContent.Network>(viewModel(MachineArea.NETWORK).state.value.content)
-        assertIs<Outcome.Success<*>>(network.detail.links)
-        assertIs<Outcome.Failure>(network.detail.addresses)
+        assertIs<Outcome.Success<*>>(network.links)
+        assertIs<Outcome.Failure>(network.addresses)
+    }
+
+    /** Q3: a down port or a down link with an address is a warning; the tunnels every node keeps down are not. */
+    @Test
+    fun aDownLinkIsAWarningOnlyWhereItMatters() = runTest {
+        val network = assertIs<AreaContent.Network>(viewModel(MachineArea.NETWORK).state.value.content)
+        val states = network.links.getOrNull()!!.items.associate { it.link.id to it.state }
+        assertEquals(HealthState.WARNING, states["eth1"])
+        assertEquals(HealthState.SUSPENDED, states["tunl0"])
+        assertEquals(HealthState.SUSPENDED, states["sit0"])
+        assertEquals(HealthState.HEALTHY, states["eth0"])
+    }
+
+    /** M4: a node with thousands of links costs the first 500 only, and the area says how many more there are. */
+    @Test
+    fun onlyTheFirstItemsAreKept() = runTest {
+        val machine = harness.homelab.machines.getValue(worker.node)
+        val links = (0 until 10_000).map { Fixtures.links().first().copy(id = "veth$it", kind = "veth") }
+        harness.homelab.machines[worker.node] = machine.copy(links = links)
+        val network = assertIs<AreaContent.Network>(viewModel(MachineArea.NETWORK).state.value.content)
+        val shown = network.links.getOrNull()!!
+        assertEquals(AREA_ITEMS_SHOWN, shown.items.size)
+        assertEquals(10_000 - AREA_ITEMS_SHOWN, shown.notShown)
+        assertEquals(shown.keys.size, shown.keys.toSet().size)
+    }
+
+    /** One address on two links, or a node that lists an item twice: every key of the lazy list is still its own. */
+    @Test
+    fun keysStayUniqueWhenTheNodeRepeatsAnItem() {
+        val shown = Shown.of(listOf("a", "b", "a", "a"), { it })
+        assertEquals(listOf("a", "b", "a#1", "a#2"), shown.keys)
+        assertEquals(0, shown.notShown)
     }
 
     @Test
@@ -88,6 +129,18 @@ class AreaViewModelTest {
     fun anUnlockLoadsAgain() = runTest {
         viewModel(MachineArea.MOUNTS)
         harness.sessions.renew()
+        assertEquals(2, calls().count { it == TalosCall.MOUNTS })
+    }
+
+    /** L5: a closed area asks nothing on an unlock; opened again, it loads what it missed. */
+    @Test
+    fun aClosedAreaDoesNotLoadOnAnUnlock() = runTest {
+        viewModel(MachineArea.MOUNTS)
+        val open = stack.value
+        stack.value = DrillStack(Route.Members(DemoTalos.homelab.id))
+        harness.sessions.renew()
+        assertEquals(1, calls().count { it == TalosCall.MOUNTS })
+        stack.value = open
         assertEquals(2, calls().count { it == TalosCall.MOUNTS })
     }
 

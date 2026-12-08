@@ -322,7 +322,7 @@ private fun WhatRunsOnIt(detail: MachineDetail, openLog: LogSource?, onIntent: (
 }
 
 @Composable
-internal fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth()) {
         HorizontalDivider(color = PoctosTheme.colors.line)
         Column(Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -339,7 +339,7 @@ internal fun Section(title: String, modifier: Modifier = Modifier, content: @Com
 
 /** The part's content on success, its failure in its place otherwise. */
 @Composable
-internal fun <T> Part(outcome: Outcome<T>, content: @Composable (T) -> Unit) {
+private fun <T> Part(outcome: Outcome<T>, content: @Composable (T) -> Unit) {
     when (outcome) {
         is Outcome.Success -> content(outcome.value)
         is Outcome.Failure -> FailureLine(outcome.failure)

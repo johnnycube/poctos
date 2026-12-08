@@ -2,9 +2,11 @@ package io.github.johnnycube.poctos.feature.machines
 
 import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
+import io.github.johnnycube.poctos.domain.model.Disk
 import io.github.johnnycube.poctos.domain.model.EtcdDetail
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.MachineDetail
+import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkDetail
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -166,18 +168,18 @@ internal object MachineSamples {
     val troubledWorkerNetworkOpen = troubledWorker.copy(openArea = MachineArea.NETWORK)
 
     private val workerArea = { area: MachineArea -> Route.Area.of(troubledWorker.route, area) }
-    val disks = AreaState(workerArea(MachineArea.DISKS), loading = false, content = AreaContent.Disks(Outcome.Success(homelab[4].disks)))
+    val disks = AreaState(workerArea(MachineArea.DISKS), loading = false, content = AreaContent.Disks(Outcome.Success(Shown.of(homelab[4].disks, Disk::id))))
     val network = AreaState(
         workerArea(MachineArea.NETWORK),
         loading = false,
-        content = AreaContent.Network(NetworkDetail(Outcome.Success(homelab[4].links), Outcome.Success(homelab[4].addresses))),
+        content = AreaContent.Network.of(NetworkDetail(Outcome.Success(homelab[4].links), Outcome.Success(homelab[4].addresses))),
     )
     val mounts =
-        AreaState(workerArea(MachineArea.MOUNTS), loading = false, content = AreaContent.Mounts(Outcome.Success(homelab[4].mounts)))
+        AreaState(workerArea(MachineArea.MOUNTS), loading = false, content = AreaContent.Mounts(Outcome.Success(Shown.of(homelab[4].mounts, Mount::id))))
 
     /** The addresses refused for the certificate's roles: the links still show. */
     val networkAddressesRefused = network.copy(
-        content = AreaContent.Network(
+        content = AreaContent.Network.of(
             NetworkDetail(Outcome.Success(homelab[4].links), Outcome.Failure(TalosFailure.PermissionDenied("not authorized"))),
         ),
     )
@@ -186,7 +188,7 @@ internal object MachineSamples {
     val mountsUnknownType = mounts.copy(
         content = AreaContent.Mounts(Outcome.Failure(TalosFailure.UnknownResourceType("MountStatuses.block.talos.dev"))),
     )
-    val disksNone = disks.copy(content = AreaContent.Disks(Outcome.Success(emptyList())))
+    val disksNone = disks.copy(content = AreaContent.Disks(Outcome.Success(Shown.of(emptyList(), Disk::id))))
     val areaLoading = AreaState(workerArea(MachineArea.DISKS))
 
     val loading = MachineState(route(homelab[0]))

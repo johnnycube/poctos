@@ -161,7 +161,7 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
         }
         is Route.Area -> {
             val area = viewModel(key = "area:$route") {
-                AreaViewModel(route, graph.machineUseCases, createSavedStateHandle())
+                AreaViewModel(route, graph.machineUseCases, shell.navigator.stack, createSavedStateHandle())
             }
             val areaState by area.state.collectAsStateWithLifecycle()
             AreaScreen(areaState, area::onIntent)

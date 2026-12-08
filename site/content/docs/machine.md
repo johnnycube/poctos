@@ -52,13 +52,18 @@ replaces it, so Back always returns to the machine. Each row names the `talosctl
 - **Mounts**, the mount statuses of `talosctl get mountstatus`: where each is mounted, then the source, the filesystem
   and the volume, and whether it is read-only or encrypted.
 - **Network**, as `talosctl get links` and `talosctl get addresses` show them. Each link with its state by glyph and
-  word (**Up** is ready; **Down**, **Lower layer down** and **Not present** are warnings; a loopback or a virtual link
-  that the kernel does not report on says **State unknown**), its hardware type in words, such as Ethernet, Loopback
-  or IPv6-in-IPv4 tunnel, and its kind (`bridge`, `vxlan`), its hardware address, its MTU and its speed. Then each
-  address with its link and its scope. Links and addresses are asked apart: if one is refused, the other still shows.
-  On a tablet they stand in two columns.
+  word, its hardware type in words, such as Ethernet, Loopback or IPv6-in-IPv4 tunnel, and its kind (`bridge`,
+  `vxlan`), its hardware address, its MTU and its speed. Then each address with its link and its scope. Links and
+  addresses are asked apart: if one is refused, the other still shows. On a tablet they stand in two columns.
 
-Talos keeps several tunnel links on every node, such as `tunl0` and `sit0`, that stay down; their warning is expected.
+A link that is **Up** is ready. **Down**, **Lower layer down** and **Not present** are a warning only where they mean
+something is cut off: on a physical port (Ethernet or InfiniBand without a virtual kind) or on a link that carries an
+address. Any other link that is down shows as suspended: Talos keeps several tunnel links on every node, such as
+`tunl0` and `sit0`, that stay down, and they are not a problem. A loopback or a virtual link that the kernel does not
+report on says **State unknown**.
+
+Each list shows its first 500 items and then says how many more there are; `talosctl get` lists them all. A node with
+many pods can have thousands of links.
 
 A Talos version that does not have one of these resources yet says so in its place ("This machine's Talos version
 does not have …"); everything else on the machine still shows. All of them need only the `os:reader` role.

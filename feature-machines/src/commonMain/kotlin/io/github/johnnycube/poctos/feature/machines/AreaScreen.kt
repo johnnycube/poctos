@@ -1,19 +1,22 @@
 package io.github.johnnycube.poctos.feature.machines
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.AddressScope
 import io.github.johnnycube.poctos.domain.model.Disk
@@ -35,10 +39,9 @@ import io.github.johnnycube.poctos.domain.model.HardwareType
 import io.github.johnnycube.poctos.domain.model.LinkState
 import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkAddress
-import io.github.johnnycube.poctos.domain.model.NetworkDetail
 import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.Outcome
-import io.github.johnnycube.poctos.domain.status.TalosHealth
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.area_addresses
 import io.github.johnnycube.poctos.feature.machines.resources.area_addresses_none
@@ -55,6 +58,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.area_links
 import io.github.johnnycube.poctos.feature.machines.resources.area_links_none
 import io.github.johnnycube.poctos.feature.machines.resources.area_loading
 import io.github.johnnycube.poctos.feature.machines.resources.area_machine
+import io.github.johnnycube.poctos.feature.machines.resources.area_more_not_shown
 import io.github.johnnycube.poctos.feature.machines.resources.area_mount_encrypted
 import io.github.johnnycube.poctos.feature.machines.resources.area_mount_read_only
 import io.github.johnnycube.poctos.feature.machines.resources.area_mount_volume
@@ -74,8 +78,8 @@ import io.github.johnnycube.poctos.feature.machines.resources.hardware_loopback
 import io.github.johnnycube.poctos.feature.machines.resources.hardware_none
 import io.github.johnnycube.poctos.feature.machines.resources.hardware_other
 import io.github.johnnycube.poctos.feature.machines.resources.hardware_sit
-import io.github.johnnycube.poctos.feature.machines.resources.link_down
 import io.github.johnnycube.poctos.feature.machines.resources.link_dormant
+import io.github.johnnycube.poctos.feature.machines.resources.link_down
 import io.github.johnnycube.poctos.feature.machines.resources.link_lower_layer_down
 import io.github.johnnycube.poctos.feature.machines.resources.link_not_present
 import io.github.johnnycube.poctos.feature.machines.resources.link_testing
@@ -102,6 +106,7 @@ import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 object AreaTags {
@@ -110,6 +115,10 @@ object AreaTags {
     const val LINKS = "area-links"
     const val ADDRESSES = "area-addresses"
 
+    /** The area's list; with two columns, the left one. */
+    const val LIST = "area-list"
+    const val ADDRESSES_LIST = "area-addresses-list"
+
     fun disk(id: String): String = "disk-$id"
 
     fun link(id: String): String = "link-$id"
@@ -117,6 +126,9 @@ object AreaTags {
     fun address(address: String): String = "address-$address"
 
     fun mount(id: String): String = "mount-$id"
+
+    /** "N more not shown" under a list longer than [AREA_ITEMS_SHOWN]. */
+    fun more(part: String): String = "area-more-$part"
 }
 
 /** Every area's content keeps to a readable width, as the machine's one column does. */
@@ -136,8 +148,8 @@ private val AreaTwoColumnsMaxWidth = 1200.dp
 fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modifier = Modifier) {
     AutoRefresh(state.polls) { onIntent(AreaIntent.Refresh) }
     val route = state.route
-    val firstScroll = rememberScrollState()
-    val secondScroll = rememberScrollState()
+    val firstList = rememberLazyListState()
+    val secondList = rememberLazyListState()
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxSize()) {
         val twoColumns = route.area == MachineArea.NETWORK && machineHasTwoColumns(maxWidth, fontScale)
@@ -186,44 +198,36 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
             ) {
                 val content = state.content
                 val failure = state.failure
-                val failureBlock: @Composable () -> Unit = {
-                    failure?.let {
-                        FailureBlock(
-                            it,
-                            onRetry = { onIntent(AreaIntent.Refresh) },
-                            onResolve = { onIntent(AreaIntent.Resolve) },
-                            modifier = Modifier.padding(Dimensions.ScreenInset),
-                        )
-                    }
-                }
+                val actions = PartActions({ onIntent(AreaIntent.Refresh) }, { onIntent(AreaIntent.Resolve) })
+                val oneColumn = Modifier.widthIn(max = contentWidth).fillMaxWidth()
                 when {
-                    content == null && failure != null -> AreaColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
-                        failureBlock()
-                    }
+                    content == null && failure != null -> AreaList(firstList, oneColumn) { failureItem(failure, actions) }
                     content == null -> AreaSkeleton(Modifier.widthIn(max = contentWidth))
                     else -> StaleContent(state.refreshing, stringResource(Res.string.area_refreshing)) {
                         when (content) {
                             is AreaContent.Network -> if (twoColumns) {
                                 Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
-                                    AreaColumn(firstScroll, Modifier.weight(1f)) {
-                                        failureBlock()
-                                        LinksPart(content.detail)
+                                    AreaList(firstList, Modifier.weight(1f)) {
+                                        failure?.let { failureItem(it, actions) }
+                                        links(content.links, actions)
                                     }
                                     VerticalDivider(color = PoctosTheme.colors.line)
-                                    AreaColumn(secondScroll, Modifier.weight(1f)) { AddressesPart(content.detail) }
+                                    AreaList(secondList, Modifier.weight(1f), tag = AreaTags.ADDRESSES_LIST) {
+                                        addresses(content.addresses, actions)
+                                    }
                                 }
                             } else {
-                                AreaColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
-                                    failureBlock()
-                                    LinksPart(content.detail)
-                                    AddressesPart(content.detail)
+                                AreaList(firstList, oneColumn) {
+                                    failure?.let { failureItem(it, actions) }
+                                    links(content.links, actions)
+                                    addresses(content.addresses, actions)
                                 }
                             }
-                            is AreaContent.Disks -> AreaColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
-                                AreaPart(content.disks, stringResource(Res.string.area_disks_none), onIntent) { DiskLine(it) }
+                            is AreaContent.Disks -> AreaList(firstList, oneColumn) {
+                                areaItems("disk", content.disks, Res.string.area_disks_none, actions, ItemSpacing) { DiskLine(it) }
                             }
-                            is AreaContent.Mounts -> AreaColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
-                                AreaPart(content.mounts, stringResource(Res.string.area_mounts_none), onIntent) { MountLine(it) }
+                            is AreaContent.Mounts -> AreaList(firstList, oneColumn) {
+                                areaItems("mount", content.mounts, Res.string.area_mounts_none, actions, ItemSpacing) { MountLine(it) }
                             }
                         }
                     }
@@ -252,33 +256,92 @@ internal fun areaCommand(area: MachineArea): String = stringResource(
     },
 )
 
+/** What a failed part offers: ask again, or the permission it needs. */
+private class PartActions(val retry: () -> Unit, val resolve: () -> Unit)
+
+/** The space around the line between two disks or mounts; a section's items sit closer. */
+private val ItemSpacing = 10.dp
+private val SectionItemSpacing = 2.dp
+
+/**
+ * An area's items, lazy: only the rows on screen are composed, so the first [AREA_ITEMS_SHOWN] of a node with
+ * thousands of links scroll as smoothly as a few.
+ */
 @Composable
-private fun AreaColumn(scroll: ScrollState, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxHeight().verticalScroll(scroll).padding(bottom = 24.dp), content = content)
+private fun AreaList(state: LazyListState, modifier: Modifier, tag: String = AreaTags.LIST, content: LazyListScope.() -> Unit) {
+    LazyColumn(modifier.fillMaxHeight().testTag(tag), state = state, contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp), content = content)
+}
+
+/** The failure of a call in its place, with the action that can help, as a screen's failure. */
+private fun LazyListScope.failureItem(failure: TalosFailure, actions: PartActions, key: String = "failure") {
+    item(key = key) {
+        FailureBlock(
+            failure,
+            onRetry = actions.retry,
+            onResolve = actions.resolve,
+            modifier = Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 10.dp),
+        )
+    }
 }
 
 /**
- * The one list of an area: each item with a line between, what the machine reports when it has none, or the failure
- * of its one call in its place, with the action that can help, as a screen's failure.
+ * The items of one list of an area, each under a stable key with a line between them: what the machine reports when
+ * it has none, the failure of its call in its place, and how many more the node listed past [AREA_ITEMS_SHOWN].
  */
-@Composable
-private fun <T> AreaPart(outcome: Outcome<List<T>>, none: String, onIntent: (AreaIntent) -> Unit, item: @Composable (T) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = Dimensions.ScreenInset, vertical = 14.dp)) {
-        when (outcome) {
-            is Outcome.Failure -> FailureBlock(
-                outcome.failure,
-                onRetry = { onIntent(AreaIntent.Refresh) },
-                onResolve = { onIntent(AreaIntent.Resolve) },
-            )
-            is Outcome.Success -> {
-                if (outcome.value.isEmpty()) {
-                    Text(none, style = MaterialTheme.typography.bodyMedium, color = PoctosTheme.colors.textMuted)
+private fun <T> LazyListScope.areaItems(
+    part: String,
+    outcome: Outcome<Shown<T>>,
+    none: StringResource,
+    actions: PartActions,
+    spacing: Dp,
+    item: @Composable (T) -> Unit,
+) {
+    when (outcome) {
+        is Outcome.Failure -> failureItem(outcome.failure, actions, key = "$part-failure")
+        is Outcome.Success -> {
+            val shown = outcome.value
+            if (shown.items.isEmpty()) {
+                item(key = "$part-none") {
+                    Text(
+                        stringResource(none),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PoctosTheme.colors.textMuted,
+                        modifier = Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 10.dp),
+                    )
                 }
-                outcome.value.forEachIndexed { index, value ->
-                    if (index > 0) HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(vertical = 10.dp))
+            }
+            itemsIndexed(shown.items, key = { index, _ -> "$part:${shown.keys[index]}" }) { index, value ->
+                Column(Modifier.padding(horizontal = Dimensions.ScreenInset).padding(top = if (index == 0) 10.dp else 0.dp)) {
+                    if (index > 0) HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(vertical = spacing))
                     item(value)
                 }
             }
+            if (shown.notShown > 0) {
+                item(key = "$part-more") {
+                    Text(
+                        stringResource(Res.string.area_more_not_shown, shown.notShown.toString()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PoctosTheme.colors.textMuted,
+                        modifier = Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 12.dp).testTag(AreaTags.more(part)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A section's heading as an item of its own, with the line above it that a [Section] draws. */
+private fun LazyListScope.sectionHeading(key: String, title: StringResource, tag: String) {
+    item(key = key) {
+        Column(Modifier.fillMaxWidth().testTag(tag)) {
+            HorizontalDivider(color = PoctosTheme.colors.line)
+            Text(
+                stringResource(title),
+                style = MaterialTheme.typography.titleSmall,
+                color = PoctosTheme.colors.textMuted,
+                modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, top = 14.dp)
+                    .semantics { heading() },
+            )
         }
     }
 }
@@ -305,10 +368,12 @@ private fun NameLine(name: String, words: List<String>) {
 /**
  * A second line of what the node said, joined with dots; nothing when every part is empty. It wraps, unlike a list
  * row's detail: the details are what an area is opened for, and a speed or an MTU cut off at the end says nothing.
+ * Each part is cut on its own first, so a long model or kind from the node cannot push the MTU, the speed or the
+ * serial out of the lines it has.
  */
 @Composable
 private fun DetailLine(parts: List<String>) {
-    val text = parts.filter { it.isNotBlank() }.joinToString(" · ")
+    val text = parts.filter { it.isNotBlank() }.joinToString(" · ") { capped(it) }
     if (text.isNotEmpty()) {
         UntrustedText(text, style = PoctosTheme.type.monoSmall, color = PoctosTheme.colors.textMuted, maxLines = DETAIL_LINES)
     }
@@ -316,6 +381,11 @@ private fun DetailLine(parts: List<String>) {
 
 /** Enough for a link's every detail at twice the font size on a 320 dp phone; only a node's nonsense goes past it. */
 private const val DETAIL_LINES = 8
+
+/** Longer than any model, kind or source Talos reports; past it a part ends in an ellipsis. */
+internal const val DETAIL_PART_CHARS = 64
+
+internal fun capped(part: String): String = if (part.length <= DETAIL_PART_CHARS) part else part.take(DETAIL_PART_CHARS - 1) + "…"
 
 @Composable
 private fun DiskLine(disk: Disk) = ItemColumn(AreaTags.disk(disk.id)) {
@@ -331,36 +401,23 @@ private fun DiskLine(disk: Disk) = ItemColumn(AreaTags.disk(disk.id)) {
     if (disk.serial.isNotBlank()) DetailLine(listOf(stringResource(Res.string.area_disk_serial, disk.serial)))
 }
 
-@Composable
-private fun LinksPart(network: NetworkDetail) {
-    Section(stringResource(Res.string.area_links), Modifier.testTag(AreaTags.LINKS)) {
-        ItemsOf(network.links, stringResource(Res.string.area_links_none)) { LinkLine(it) }
-    }
+private fun LazyListScope.links(links: Outcome<Shown<LinkRow>>, actions: PartActions) {
+    sectionHeading("links-heading", Res.string.area_links, AreaTags.LINKS)
+    areaItems("link", links, Res.string.area_links_none, actions, SectionItemSpacing) { LinkLine(it) }
 }
 
-@Composable
-private fun AddressesPart(network: NetworkDetail) {
-    Section(stringResource(Res.string.area_addresses), Modifier.testTag(AreaTags.ADDRESSES)) {
-        ItemsOf(network.addresses, stringResource(Res.string.area_addresses_none)) { AddressLine(it) }
-    }
-}
-
-/** The items of a part inside a [Section], with a line between them. */
-@Composable
-private fun <T> ItemsOf(outcome: Outcome<List<T>>, none: String, item: @Composable (T) -> Unit) = Part(outcome) { items ->
-    if (items.isEmpty()) Text(none, style = MaterialTheme.typography.bodyMedium, color = PoctosTheme.colors.textMuted)
-    items.forEachIndexed { index, value ->
-        if (index > 0) HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(vertical = 2.dp))
-        item(value)
-    }
+private fun LazyListScope.addresses(addresses: Outcome<Shown<NetworkAddress>>, actions: PartActions) {
+    sectionHeading("addresses-heading", Res.string.area_addresses, AreaTags.ADDRESSES)
+    areaItems("address", addresses, Res.string.area_addresses_none, actions, SectionItemSpacing) { AddressLine(it) }
 }
 
 /** A link with its state by glyph and word, never by colour alone, then its kind, hardware address, MTU and speed. */
 @Composable
-private fun LinkLine(link: NetworkLink) = ItemColumn(AreaTags.link(link.id)) {
+private fun LinkLine(row: LinkRow) = ItemColumn(AreaTags.link(row.link.id)) {
+    val link = row.link
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         UntrustedText(link.id, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
-        StatusBadge(TalosHealth.of(link), reason = linkStateWord(link.state))
+        StatusBadge(row.state, reason = linkStateWord(link.state))
     }
     val kind = listOf(hardwareWord(link), link.kind).filter { it.isNotBlank() }.joinToString(", ")
     DetailLine(
