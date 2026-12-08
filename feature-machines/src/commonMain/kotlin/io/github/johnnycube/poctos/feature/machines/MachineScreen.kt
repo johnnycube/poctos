@@ -99,6 +99,7 @@ import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
+import io.github.johnnycube.poctos.ui.text.UntrustedString
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -415,7 +416,7 @@ private fun ServicesPart(
 private fun ServiceLine(service: ServiceStatus, selected: Boolean, onOpenLog: () -> Unit) {
     val verdict = TalosHealth.of(service)
     Column(Modifier.fillMaxWidth().testTag(MachineTags.service(service.id)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        LogTarget(selected, onOpenLog, label = stringResource(Res.string.machine_service_open_log, service.id)) {
+        LogTarget(selected, onOpenLog, label = stringResource(Res.string.machine_service_open_log, UntrustedString.of(service.id).visibleText)) {
             StatusGlyph(verdict.state)
             // The state goes below a name that leaves it no room, rather than cut the name.
             FlowRow(

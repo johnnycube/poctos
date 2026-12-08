@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -19,7 +20,8 @@ import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 /**
  * A choice that is on or off, such as "Every 30 s" or a log's "Follow": the label, and when on a check, the selected
  * tint and the accent edge. On is said by the check as well as by the fill, which alone is a tint of about 1.3:1.
- * [description] replaces the label for a screen reader where the short label needs more words.
+ * [description] replaces the label for a screen reader where the short label needs more words; [state] adds a state
+ * the selection does not say, such as "Paused" for a choice that is on but waits.
  */
 @Composable
 fun ToggleChip(
@@ -28,6 +30,7 @@ fun ToggleChip(
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
+    state: String? = null,
 ) {
     val colors = PoctosTheme.colors
     FilterChip(
@@ -56,6 +59,9 @@ fun ToggleChip(
         modifier = modifier
             .focusRing(colors.accent, PoctosShapes.control)
             .heightIn(min = Dimensions.MinTouchTarget)
-            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
+            .semantics {
+                if (description != null) contentDescription = description
+                if (state != null) stateDescription = state
+            },
     )
 }
