@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -78,8 +79,18 @@ class LogsViewModel(
     /** The newest snapshot, which a new follow continues. */
     private val latest = MutableStateFlow<LogFollow?>(null)
 
-    private val follow: Flow<LogFollow> = combine(useCases.observeReloads(), attempts) { revision, attempt -> revision to attempt }
-        .flatMapLatest {
+    /** Whether the route is on the stack: a closed log follows nothing, even within the grace of [STOP_TIMEOUT_MILLIS]. */
+    private val open: Flow<Boolean> = stack.map { route in it.routes }.distinctUntilChanged()
+
+    private val follow: Flow<LogFollow> = combine(useCases.observeReloads(), attempts, open) { _, _, open -> open }
+        .flatMapLatest { open ->
+            if (!open) {
+                // flatMapLatest has cancelled the stream, and its buffer with it: only now is nothing left to write.
+                return@flatMapLatest flow {
+                    forget()
+                    emit(LogFollow())
+                }
+            }
             channelFlow {
                 useCases.whileUnlocked {
                     val follow = useCases.followLog(route.cluster, route.node, route.source, resume = latest.value, limits = limits)
@@ -99,9 +110,8 @@ class LogsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS, replayExpirationMillis = 0), initial())
 
     init {
-        viewModelScope.launch {
-            stack.map { route in it.routes }.distinctUntilChanged().filter { open -> !open }.collect { forget() }
-        }
+        // Also when no screen collects: then no stream runs, and the lines kept go at once.
+        viewModelScope.launch { open.filter { open -> !open }.collect { forget() } }
     }
 
     fun onIntent(intent: LogsIntent) {

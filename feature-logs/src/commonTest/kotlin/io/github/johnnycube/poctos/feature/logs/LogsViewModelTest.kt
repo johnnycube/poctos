@@ -260,6 +260,33 @@ class LogsViewModelTest {
         assertTrue(logs.state.rows.none { it is LogRow.Marker })
     }
 
+    /**
+     * Closed while shown, the stream ends at once, not after the screen's grace: a line the node writes after the close
+     * is never kept, and opening the same log again starts with a new tail.
+     */
+    @Test
+    fun aLogClosedWhileShownKeepsNothingWrittenAfter() = runTest {
+        val logs = shown()
+        val first = stream
+        stack.value = stack.value.pop()
+        runCurrent()
+        assertTrue(first.cancelled, "the stream ends with the route")
+        assertEquals(0, logs.state.bufferedLines)
+        first.line("SECRET after close")
+        advanceTimeBy(FollowLog.BATCH)
+        runCurrent()
+        logs.screen.cancel()
+        advanceTimeBy(6_000)
+        runCurrent()
+
+        stack.value = stack.value.push(kubelet)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { logs.viewModel.state.collect {} }
+        runCurrent()
+        assertTrue(logs.state.texts().none { "SECRET" in it })
+        assertEquals(LogLimits.DEFAULT_TAIL_LINES, stream.tailLines)
+        assertTrue(logs.state.rows.none { it is LogRow.Marker })
+    }
+
     @Test
     fun anOpenLineStaysWhenTheBufferLetsGoOfIt() = runTest {
         val logs = shown(limits = LogLimits(maxLines = 5, tailLines = 5))
