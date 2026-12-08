@@ -59,10 +59,10 @@ sealed interface Route {
         val hostname: String,
         val controlPlane: Boolean,
         val service: String? = null,
-    ) : ClusterRoute {
+    ) : MachineChild {
         val source: LogSource get() = service?.let(LogSource::Service) ?: LogSource.Kernel
 
-        val machine: Machine get() = Machine(cluster, node, hostname, controlPlane)
+        override val machine: Machine get() = Machine(cluster, node, hostname, controlPlane)
 
         companion object {
             fun of(machine: Machine, source: LogSource): Logs = Logs(
@@ -74,6 +74,49 @@ sealed interface Route {
             )
         }
     }
+
+    /**
+     * One area of a machine with a screen of its own (since 0.4): its disks, its network or its mounts. Like a log it
+     * carries the machine's route, so the machine is shown beside it and the chrome names the node; nothing the node
+     * answered.
+     */
+    @Serializable
+    @SerialName("area")
+    data class Area(
+        @Serializable(with = ClusterIdSerializer::class) override val cluster: ClusterId,
+        val node: String,
+        val hostname: String,
+        val controlPlane: Boolean,
+        val area: MachineArea,
+    ) : MachineChild {
+        override val machine: Machine get() = Machine(cluster, node, hostname, controlPlane)
+
+        companion object {
+            fun of(machine: Machine, area: MachineArea): Area =
+                Area(machine.cluster, machine.node, machine.hostname, machine.controlPlane, area)
+        }
+    }
+}
+
+/** The areas of a machine that open on their own, each as `talosctl get` shows it. The serial names are saved. */
+@Serializable
+enum class MachineArea {
+    @SerialName("disks")
+    DISKS,
+
+    @SerialName("mounts")
+    MOUNTS,
+
+    @SerialName("network")
+    NETWORK,
+}
+
+/**
+ * A route opened from one machine: a log or an area. It drills from the machine, another one of the same machine
+ * replaces it, and on a wide window it is shown beside the machine.
+ */
+sealed interface MachineChild : ClusterRoute {
+    val machine: Route.Machine
 }
 
 /** A route inside one cluster. Removing the cluster drops every such route. */

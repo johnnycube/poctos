@@ -47,9 +47,12 @@ import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.logs.FollowLog
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadDisks
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachine
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadMounts
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadNetwork
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
 import io.github.johnnycube.poctos.feature.logs.LogsUseCases
 import io.github.johnnycube.poctos.feature.machines.MachineUseCases
@@ -103,8 +106,20 @@ interface AppGraph {
         observeReloads: ObserveReloads,
         requestLocalNetworkAccess: RequestLocalNetworkAccess,
         whileUnlocked: WhileUnlocked,
-    ): MachineUseCases =
-        MachineUseCases(loadMembers, loadMachineStatus, loadMachine, observeReloads, requestLocalNetworkAccess, whileUnlocked)
+        loadDisks: LoadDisks,
+        loadNetwork: LoadNetwork,
+        loadMounts: LoadMounts,
+    ): MachineUseCases = MachineUseCases(
+        loadMembers,
+        loadMachineStatus,
+        loadMachine,
+        observeReloads,
+        requestLocalNetworkAccess,
+        whileUnlocked,
+        loadDisks,
+        loadNetwork,
+        loadMounts,
+    )
 
     @Provides
     fun provideLogsUseCases(

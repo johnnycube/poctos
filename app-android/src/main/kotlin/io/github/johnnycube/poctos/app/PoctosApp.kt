@@ -27,6 +27,8 @@ import io.github.johnnycube.poctos.feature.clusters.AddClusterStep
 import io.github.johnnycube.poctos.feature.clusters.AddClusterViewModel
 import io.github.johnnycube.poctos.feature.logs.LogsScreen
 import io.github.johnnycube.poctos.feature.logs.LogsViewModel
+import io.github.johnnycube.poctos.feature.machines.AreaScreen
+import io.github.johnnycube.poctos.feature.machines.AreaViewModel
 import io.github.johnnycube.poctos.feature.machines.MachineScreen
 import io.github.johnnycube.poctos.feature.machines.MachineViewModel
 import io.github.johnnycube.poctos.feature.machines.MembersScreen
@@ -103,8 +105,9 @@ private fun Unlocked(graph: AppGraph) {
 }
 
 /**
- * The screens behind the shell's routes. The member list, the machine screen and a log get one ViewModel per route, so
- * the machine beside a list on a tablet and the list itself keep their own state, and Back returns to a list as it was.
+ * The screens behind the shell's routes. The member list, the machine screen, an area and a log get one ViewModel per
+ * route, so the machine beside a list on a tablet and the list itself keep their own state, and Back returns to a list
+ * as it was.
  * A log's ViewModel lets go of its lines once its route left the stack.
  *
  * The import's ViewModel is not keyed, so a picked file survives a rotation; it forgets the talosconfig by itself when
@@ -155,6 +158,13 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
             }
             val machineState by machine.state.collectAsStateWithLifecycle()
             MachineScreen(machineState, machine::onIntent)
+        }
+        is Route.Area -> {
+            val area = viewModel(key = "area:$route") {
+                AreaViewModel(route, graph.machineUseCases, createSavedStateHandle())
+            }
+            val areaState by area.state.collectAsStateWithLifecycle()
+            AreaScreen(areaState, area::onIntent)
         }
         is Route.Logs -> {
             val logs = viewModel(key = "logs:$route") {

@@ -8,6 +8,8 @@ import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineDetail
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.navigation.MachineArea
+import io.github.johnnycube.poctos.navigation.MachineChild
 import io.github.johnnycube.poctos.navigation.Navigator
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +37,8 @@ data class MachineState(
     val autoRefresh: Boolean = false,
     /** The log of this machine that is open above it, beside it on a wide window: its row is marked as selected. */
     val openLog: LogSource? = null,
+    /** The area of this machine (disks, network, mounts) that is open above it, marked as the open log is. */
+    val openArea: MachineArea? = null,
 ) {
     /**
      * Whether "Every 30 s" asks again now. Not when the session could not be opened, and not while every part failed
@@ -63,10 +67,14 @@ sealed interface MachineIntent {
 
     /** Follow a service's log or the kernel log of this machine. */
     data class OpenLog(val source: LogSource) : MachineIntent
+
+    /** Open the disks, the network or the mounts of this machine. */
+    data class OpenArea(val area: MachineArea) : MachineIntent
 }
 
 /**
- * One machine: version, status, services, memory, load and, on a control plane node, etcd. All calls go to this node
+ * One machine: version, status, services, memory, load and, on a control plane node, etcd; its disks, network and mounts
+ * open on their own. All calls go to this node
  * at once; each part keeps its own answer or failure, so a refused etcd call never hides the services.
  *
  * The auto refresh choice is kept in [savedState]: rotation, process death and a lock keep it, as the member list's.
@@ -80,7 +88,8 @@ class MachineViewModel(
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(MachineState(route, autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
     val state: StateFlow<MachineState> = combine(mutableState, navigator.stack) { state, stack ->
-        state.copy(openLog = (stack.top as? Route.Logs)?.takeIf { it.machine == state.route }?.source)
+        val child = (stack.top as? MachineChild)?.takeIf { it.machine == state.route }
+        state.copy(openLog = (child as? Route.Logs)?.source, openArea = (child as? Route.Area)?.area)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value)
     private var loadJob: Job? = null
 
@@ -96,16 +105,18 @@ class MachineViewModel(
                 savedState[AUTO_REFRESH] = intent.on
                 mutableState.update { it.copy(autoRefresh = intent.on) }
             }
-            is MachineIntent.OpenLog -> openLog(intent.source)
+            is MachineIntent.OpenLog -> open(Route.Logs.of(mutableState.value.route, intent.source))
+            is MachineIntent.OpenArea -> open(Route.Area.of(mutableState.value.route, intent.area))
         }
     }
 
-    /** One log above the machine at a time: another log replaces the one open, as another member replaces a machine. */
-    private fun openLog(source: LogSource) {
-        val machine = mutableState.value.route
-        val route = Route.Logs.of(machine, source)
+    /**
+     * One log or area above the machine at a time: another one replaces the one open, as another member replaces a
+     * machine, so Back always returns to the machine.
+     */
+    private fun open(route: MachineChild) {
         val top = navigator.stack.value.top
-        if (top is Route.Logs && top.machine == machine) navigator.replaceTop(route) else navigator.drill(route)
+        if (top is MachineChild && top.machine == route.machine) navigator.replaceTop(route) else navigator.drill(route)
     }
 
     /** Within [MachineUseCases.whileUnlocked]: a lock cancels every part, and nothing of it lands after. */

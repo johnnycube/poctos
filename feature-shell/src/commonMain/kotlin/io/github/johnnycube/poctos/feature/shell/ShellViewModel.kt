@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.navigation.ClusterRoute
+import io.github.johnnycube.poctos.navigation.MachineChild
 import io.github.johnnycube.poctos.navigation.Navigator
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.ClusterBadge
@@ -54,7 +55,7 @@ class ShellViewModel(
         val cluster = (top as? ClusterRoute)?.cluster?.let { id -> rows.firstOrNull { it.badge.id == id }?.badge }
         val machine = when (top) {
             is Route.Machine -> top
-            is Route.Logs -> top.machine
+            is MachineChild -> top.machine
             else -> null
         }
         val node = machine?.let { NodeBadge(it.node, it.hostname, it.controlPlane) }

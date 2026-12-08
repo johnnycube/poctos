@@ -7,6 +7,7 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.navigation.DrillStack
+import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -155,6 +156,33 @@ class MachineViewModelTest {
 
         navigator.back()
         assertNull(machine.state.value.openLog)
+    }
+
+    /** An area replaces a log above the machine and the other way round, so Back always returns to the machine. */
+    @Test
+    fun anAreaOpensAboveTheMachineAndReplacesALog() = runTest {
+        val machine = viewModel(worker)
+        machine.onIntent(MachineIntent.OpenLog(LogSource.Kernel))
+        machine.onIntent(MachineIntent.OpenArea(MachineArea.DISKS))
+        val disks = Route.Area.of(worker, MachineArea.DISKS)
+        assertEquals(listOf(Route.Members(DemoTalos.homelab.id), worker, disks), navigator.stack.value.routes)
+        assertEquals(MachineArea.DISKS, machine.state.value.openArea)
+        assertNull(machine.state.value.openLog)
+
+        machine.onIntent(MachineIntent.OpenArea(MachineArea.NETWORK))
+        assertEquals(Route.Area.of(worker, MachineArea.NETWORK), navigator.stack.value.top)
+        assertEquals(3, navigator.stack.value.routes.size)
+
+        navigator.back()
+        assertNull(machine.state.value.openArea)
+    }
+
+    /** The machine screen asks nothing of an area; only the area does, when it is open. */
+    @Test
+    fun theMachineAsksForNoArea() = runTest {
+        viewModel(worker)
+        val areaCalls = setOf(TalosCall.DISKS, TalosCall.LINKS, TalosCall.ADDRESSES, TalosCall.MOUNTS)
+        assertTrue(harness.homelab.calls.none { it.first in areaCalls })
     }
 
     /** A certificate the node refuses is refused on every call, so "Every 30 s" pauses as for TLS on every endpoint. */

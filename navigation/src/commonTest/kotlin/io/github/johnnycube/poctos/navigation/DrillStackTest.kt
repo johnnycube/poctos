@@ -80,4 +80,22 @@ class DrillStackTest {
         val withKernel = DrillStack(members, listOf(cp1, kernel))
         assertEquals(withKernel, Json.decodeFromString(DrillStack.serializer(), Json.encodeToString(DrillStack.serializer(), withKernel)))
     }
+
+    @Test
+    fun anAreaRouteNamesItsMachineAndItsAreaAndNothingTheNodeAnswered() {
+        val disks = Route.Area.of(cp1, MachineArea.DISKS)
+        assertEquals(cp1, disks.machine)
+        val json = Json.encodeToString(DrillStack.serializer(), DrillStack(members, listOf(cp1, disks)))
+        assertTrue(
+            json.endsWith(
+                """{"type":"area","cluster":"lab","node":"10.20.0.11","hostname":"talos-cp-1","controlPlane":true,""" +
+                    """"area":"disks"}]}""",
+            ),
+            json,
+        )
+        MachineArea.entries.forEach { area ->
+            val stack = DrillStack(members, listOf(worker, Route.Area.of(worker, area)))
+            assertEquals(stack, Json.decodeFromString(DrillStack.serializer(), Json.encodeToString(DrillStack.serializer(), stack)))
+        }
+    }
 }

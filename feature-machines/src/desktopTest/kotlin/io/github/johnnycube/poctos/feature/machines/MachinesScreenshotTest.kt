@@ -196,4 +196,49 @@ class MachinesScreenshotTest {
 
     @Test
     fun failed() = ScreenshotMatrix.capture("machine-failed") { MachineScreen(MachineSamples.failed, {}) }
+
+    /** The machine in the first pane with its network beside it: the area's row is selected. */
+    @Test
+    fun machineWithAnAreaOpen() = ScreenshotMatrix.capture("machine-area-open", listOf(ScreenshotSize.MEDIUM), width = 324) {
+        MachineScreen(MachineSamples.troubledWorkerNetworkOpen, {})
+    }
+
+    @Test
+    fun areaDisks() = ScreenshotMatrix.capture("area-disks") { AreaScreen(MachineSamples.disks, {}) }
+
+    /** Links and addresses in one column on a phone and a medium window, side by side on an expanded one. */
+    @Test
+    fun areaNetwork() = ScreenshotMatrix.capture("area-network", height = 1400) { AreaScreen(MachineSamples.network, {}) }
+
+    @Test
+    fun areaMounts() = ScreenshotMatrix.capture("area-mounts", height = 1100) { AreaScreen(MachineSamples.mounts, {}) }
+
+    @Test
+    fun areaFailures() {
+        val phone = listOf(ScreenshotSize.COMPACT)
+        ScreenshotMatrix.capture("area-network-addresses-refused", phone, height = 1400) {
+            AreaScreen(MachineSamples.networkAddressesRefused, {})
+        }
+        ScreenshotMatrix.capture("area-mounts-unknown-type", phone) { AreaScreen(MachineSamples.mountsUnknownType, {}) }
+        ScreenshotMatrix.capture("area-disks-none", phone) { AreaScreen(MachineSamples.disksNone, {}) }
+        ScreenshotMatrix.capture("area-loading", phone) { AreaScreen(MachineSamples.areaLoading, {}) }
+    }
+
+    /** Twice the font size on a 320 dp phone and on wider windows: every name, address and flag whole. */
+    @Test
+    fun areasLargeFont() {
+        val phone = listOf(ScreenshotSize.COMPACT)
+        ScreenshotMatrix.capture("area-network-large-font", phone, height = 3600, width = 320, fontScale = 2f) {
+            AreaScreen(MachineSamples.network, {})
+        }
+        ScreenshotMatrix.capture("area-disks-large-font", phone, height = 1400, width = 320, fontScale = 2f) {
+            AreaScreen(MachineSamples.disks, {})
+        }
+        ScreenshotMatrix.capture("area-mounts-large-font", phone, height = 2600, width = 320, fontScale = 2f) {
+            AreaScreen(MachineSamples.mounts, {})
+        }
+        ScreenshotMatrix.capture("area-network-wide-large-font", listOf(ScreenshotSize.EXPANDED), height = 2400, fontScale = 2f) {
+            AreaScreen(MachineSamples.network, {})
+        }
+    }
 }

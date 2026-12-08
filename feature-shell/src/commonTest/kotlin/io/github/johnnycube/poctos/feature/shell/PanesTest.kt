@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.shell
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.navigation.DrillStack
+import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import kotlin.test.Test
@@ -32,6 +33,16 @@ class PanesTest {
         val ofAnotherMachine = Route.Logs.of(machine.copy(node = "10.0.0.2"), LogSource.Kernel)
         val stray = DrillStack(members).push(machine).push(ofAnotherMachine)
         assertEquals(Panes(ofAnotherMachine), PaneLayout.panesFor(stray, LayoutClass.EXPANDED))
+    }
+
+    /** An area (disks, network, mounts) sits beside its machine as a log does. */
+    @Test
+    fun anAreaSitsBesideItsMachineFromMediumOn() {
+        val disks = Route.Area.of(machine, MachineArea.DISKS)
+        val stack = DrillStack(members).push(machine).push(disks)
+        assertEquals(Panes(disks), PaneLayout.panesFor(stack, LayoutClass.COMPACT))
+        assertEquals(Panes(machine, disks), PaneLayout.panesFor(stack, LayoutClass.MEDIUM))
+        assertEquals(Panes(machine, disks), PaneLayout.panesFor(stack, LayoutClass.EXPANDED))
     }
 
     @Test

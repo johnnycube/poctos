@@ -6,8 +6,8 @@ weight: 6
 The Talos API answers single requests; poctos keeps no stream open but that of a [log](../logs/) you follow. A
 screen asks when it opens, and again when you or the app want fresh answers:
 
-- **Pull down** on the member list or the machine screen.
-- **Tap the refresh button** at the top right of either screen.
+- **Pull down** on the member list, the machine screen, or its disks, mounts or network.
+- **Tap the refresh button** at the top right of each of them.
 - **Every 30 s:** turn it on with the button beside the refresh button. While the screen is open, it asks again every
   30 seconds. The choice belongs to the screen and survives a rotation, a resize and a lock. It also stays on when
   you leave the machine or the cluster and come back, for as long as the app runs. It keeps asking when a node cannot be

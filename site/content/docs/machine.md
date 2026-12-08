@@ -8,8 +8,8 @@ hostname that does not fit beside the refresh actions moves below them and wraps
 of more than 256 characters is shortened, with the number of characters left out; and at a very large font size a
 name that needs more than ten lines ends in an ellipsis.
 
-On a tablet the machine reads in two columns: status, version, memory and load on the left, services and etcd on the
-right, each scrolling on its own. Where it has less room, beside the member list on a foldable for example, it is one
+On a tablet the machine reads in two columns: status, version, memory and load, storage and network, and the logs on
+the left, services and etcd on the right, each scrolling on its own. Where it has less room, beside the member list on a foldable for example, it is one
 column. See [Phones and tablets](../layouts/).
 
 Each section is its own call to the machine, with its own answer or failure. A call that fails, for example because
@@ -39,6 +39,36 @@ service that has a failing health check or is in the `Failed` state is failed; `
 service that has `Finished` counts as suspended, not as failed. Tap a service to follow its log; see
 [Logs](../logs/).
 
+## Storage and network
+
+**Disks**, **Mounts** and **Network** each open on their own screen, as a log does: a node with many pods has a
+network link and a mount for each, which would make the machine screen endless on a phone, and poctos asks for them
+only when you open them. On a tablet or a foldable the screen opens beside its machine; opening another one, or a log,
+replaces it, so Back always returns to the machine. Each row names the `talosctl` command whose answer it shows.
+
+- **Disks**, as `talosctl get disks` shows them: the device, such as `/dev/nvme0n1`, its size in decimal units as on
+  its label, the transport (`nvme`, `sata`, `usb`, `virtio`), the model and the serial number, and whether it is
+  read-only, rotational or an optical drive. A machine in a container has none, and says so.
+- **Mounts**, the mount statuses of `talosctl get mountstatus`: where each is mounted, then the source, the filesystem
+  and the volume, and whether it is read-only or encrypted.
+- **Network**, as `talosctl get links` and `talosctl get addresses` show them. Each link with its state by glyph and
+  word (**Up** is ready; **Down**, **Lower layer down** and **Not present** are warnings; a loopback or a virtual link
+  that the kernel does not report on says **State unknown**), its hardware type in words, such as Ethernet, Loopback
+  or IPv6-in-IPv4 tunnel, and its kind (`bridge`, `vxlan`), its hardware address, its MTU and its speed. Then each
+  address with its link and its scope. Links and addresses are asked apart: if one is refused, the other still shows.
+  On a tablet they stand in two columns.
+
+Talos keeps several tunnel links on every node, such as `tunl0` and `sit0`, that stay down; their warning is expected.
+
+A Talos version that does not have one of these resources yet says so in its place ("This machine's Talos version
+does not have …"); everything else on the machine still shows. All of them need only the `os:reader` role.
+
+Each of these screens has its own refresh and its own **Every 30 s**.
+
+{{< screenshot src="feature-machines/area-network/compact-dark.png" alt="Network of talos-worker-2: links cni0 bridge up, eth0 Ethernet up at 1000 Mbit/s, eth1 down, flannel.1 vxlan, lo loopback, sit0 and tunl0 tunnels down, then the addresses with their links and scopes" caption="A machine's network" >}}
+
+{{< screenshot src="feature-machines/area-disks/compact-dark.png" alt="Disks of talos-worker-2: /dev/nvme0n1, 1.0 TB on nvme, a WD Red, and /dev/sda, 500.1 GB on sata, a Samsung SSD, each with its serial" caption="A machine's disks" >}}
+
 ## Logs
 
 **Kernel log** opens the machine's kernel messages, as `talosctl dmesg` shows them. See [Logs](../logs/).
@@ -60,7 +90,7 @@ Only on control plane nodes; poctos never asks a worker for etcd.
 
 ## Text from the machine
 
-Hostnames, service messages, conditions and etcd alarms come from the machine and are treated as untrusted: they are
+Hostnames, service messages, conditions, etcd alarms, disk models, link and mount names come from the machine and are treated as untrusted: they are
 drawn as plain text, never as markup or links. A long message folds to a few lines, with **Show all** to read the
 rest. Invisible and control characters are shown as visible markers, and right-to-left text cannot reorder the row
 around it, so a name cannot pretend to be another one.

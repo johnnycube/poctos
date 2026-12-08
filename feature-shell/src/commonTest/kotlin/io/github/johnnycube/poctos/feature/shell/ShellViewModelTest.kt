@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 import io.github.johnnycube.poctos.navigation.DrillStack
+import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.NodeBadge
 import kotlinx.coroutines.CoroutineScope
@@ -100,8 +101,10 @@ class ShellViewModelTest {
         assertEquals(2, shell.state.value.stack.size)
         assertEquals("talos-worker-1", shell.state.value.bar.node?.hostname)
 
-        // A log of the machine keeps its node in the chrome.
+        // A log of the machine keeps its node in the chrome, and so does an area.
         shell.navigator.drill(Route.Logs(lab.id, "192.168.10.21", "talos-worker-1", controlPlane = false, service = "kubelet"))
+        assertEquals(NodeBadge("192.168.10.21", "talos-worker-1", controlPlane = false), shell.state.value.bar.node)
+        shell.navigator.replaceTop(Route.Area(lab.id, "192.168.10.21", "talos-worker-1", controlPlane = false, MachineArea.MOUNTS))
         assertEquals(NodeBadge("192.168.10.21", "talos-worker-1", controlPlane = false), shell.state.value.bar.node)
     }
 

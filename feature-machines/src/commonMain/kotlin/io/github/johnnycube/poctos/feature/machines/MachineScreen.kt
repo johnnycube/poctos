@@ -57,7 +57,9 @@ import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.status.TalosHealth
+import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.feature.machines.resources.Res
+import io.github.johnnycube.poctos.feature.machines.resources.machine_areas
 import io.github.johnnycube.poctos.feature.machines.resources.machine_control_plane
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_db
@@ -131,6 +133,9 @@ object MachineTags {
     const val SERVICES = "machine-services"
     const val ETCD = "machine-etcd"
     const val KERNEL_LOG = "machine-kernel-log"
+    const val AREAS = "machine-areas"
+
+    fun area(area: MachineArea): String = "machine-area-${area.name.lowercase()}"
 
     fun service(id: String): String = "service-$id"
 }
@@ -233,7 +238,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                             Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
                                 PartsColumn(firstScroll, Modifier.weight(1f)) {
                                     refreshFailure()
-                                    WhatItIs(detail, state.openLog, onIntent)
+                                    WhatItIs(detail, state, onIntent)
                                 }
                                 VerticalDivider(color = PoctosTheme.colors.line)
                                 PartsColumn(secondScroll, Modifier.weight(1f)) { WhatRunsOnIt(detail, state.openLog, onIntent) }
@@ -241,7 +246,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                         } else {
                             PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
                                 refreshFailure()
-                                WhatItIs(detail, state.openLog, onIntent)
+                                WhatItIs(detail, state, onIntent)
                                 WhatRunsOnIt(detail, state.openLog, onIntent)
                             }
                         }
@@ -261,20 +266,36 @@ private fun PartsColumn(scroll: ScrollState, modifier: Modifier, content: @Compo
 }
 
 /**
- * The machine itself: its status, its release, its memory and load, and its kernel log. The first column on a wide
- * window.
+ * The machine itself: its status, its release, its memory and load, its disks, network and mounts, and its kernel log.
+ * The first column on a wide window.
  */
 @Composable
-private fun WhatItIs(detail: MachineDetail, openLog: LogSource?, onIntent: (MachineIntent) -> Unit) {
+private fun WhatItIs(detail: MachineDetail, state: MachineState, onIntent: (MachineIntent) -> Unit) {
     Section(stringResource(Res.string.machine_status), Modifier.testTag(MachineTags.STATUS)) { StatusPart(detail.status) }
     Section(stringResource(Res.string.machine_version)) { VersionPart(detail.version) }
     Section(stringResource(Res.string.machine_resources), Modifier.testTag(MachineTags.RESOURCES)) {
         MemoryPart(detail.memory)
         LoadPart(detail.load)
     }
+    // Each opens on its own, as a log does: a node with pods has a link and addresses per pod and a mount per volume,
+    // which would make a phone's machine screen endless, and each is asked only when it is looked at.
+    Section(stringResource(Res.string.machine_areas), Modifier.testTag(MachineTags.AREAS)) {
+        MachineArea.entries.forEach { area ->
+            LogTarget(
+                selected = state.openArea == area,
+                onClick = { onIntent(MachineIntent.OpenArea(area)) },
+                modifier = Modifier.testTag(MachineTags.area(area)),
+            ) {
+                Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(areaTitle(area), style = MaterialTheme.typography.bodyLarge)
+                    Text(areaCommand(area), style = PoctosTheme.type.monoSmall, color = PoctosTheme.colors.textMuted)
+                }
+            }
+        }
+    }
     Section(stringResource(Res.string.machine_logs)) {
         LogTarget(
-            selected = openLog == LogSource.Kernel,
+            selected = state.openLog == LogSource.Kernel,
             onClick = { onIntent(MachineIntent.OpenLog(LogSource.Kernel)) },
             modifier = Modifier.testTag(MachineTags.KERNEL_LOG),
         ) {
@@ -300,7 +321,7 @@ private fun WhatRunsOnIt(detail: MachineDetail, openLog: LogSource?, onIntent: (
 }
 
 @Composable
-private fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth()) {
         HorizontalDivider(color = PoctosTheme.colors.line)
         Column(Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,7 +338,7 @@ private fun Section(title: String, modifier: Modifier = Modifier, content: @Comp
 
 /** The part's content on success, its failure in its place otherwise. */
 @Composable
-private fun <T> Part(outcome: Outcome<T>, content: @Composable (T) -> Unit) {
+internal fun <T> Part(outcome: Outcome<T>, content: @Composable (T) -> Unit) {
     when (outcome) {
         is Outcome.Success -> content(outcome.value)
         is Outcome.Failure -> FailureLine(outcome.failure)
@@ -440,9 +461,9 @@ private fun ServiceLine(service: ServiceStatus, selected: Boolean, onOpenLog: ()
 }
 
 /**
- * A row that opens a log, as a member row opens its machine: the whole width of the section, a chevron at the end, and
- * while its log is open beside the machine, the selected tint with the accent bar and the selected state for a screen
- * reader. [label] is what a screen reader says the tap does.
+ * A row that opens a log or an area, as a member row opens its machine: the whole width of the section, a chevron at
+ * the end, and while what it opens is beside the machine, the selected tint with the accent bar and the selected state
+ * for a screen reader. [label] is what a screen reader says the tap does.
  */
 @Composable
 private fun LogTarget(

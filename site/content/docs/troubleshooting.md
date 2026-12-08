@@ -62,6 +62,11 @@ From 30 days before, Home warns with the date the certificate expires; the same 
 Talos client certificates from `talosctl config new` are valid for one year by default. Create a new one with your
 admin talosconfig, import it, and remove the old cluster from Home.
 
+## "This machine's Talos version does not have …"
+
+The machine runs a Talos version that does not have this resource, so poctos cannot show its disks, mounts or network
+there. The rest of the machine still shows. Upgrading the machine brings it; nothing is wrong with your certificate.
+
 The import also warns about a certificate that is not valid yet. Then check the phone's clock.
 
 ## "poctos needs local network access to reach clusters on your LAN"

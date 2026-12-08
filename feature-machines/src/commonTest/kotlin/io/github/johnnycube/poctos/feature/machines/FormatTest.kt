@@ -24,4 +24,12 @@ class FormatTest {
     fun memberIdsAreHex() {
         assertEquals("1a2b3c00", Format.memberId(0x1a2b3c00u))
     }
+
+    /** As `talosctl get disks` and the label: decimal units. */
+    @Test
+    fun diskSizesAreDecimal() {
+        assertEquals("512.1 GB", Format.diskSize(512_110_190_592))
+        assertEquals("1.0 TB", Format.diskSize(1_000_204_886_016))
+        assertEquals("999 B", Format.diskSize(999))
+    }
 }

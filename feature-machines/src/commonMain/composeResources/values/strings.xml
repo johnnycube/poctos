@@ -60,4 +60,55 @@
     <string name="machine_etcd_members">Members</string>
     <string name="machine_etcd_member_learner">learner</string>
     <string name="machine_etcd_member_self">this node</string>
+    <string name="machine_areas">Storage and network</string>
+
+    <!-- A machine's areas, each on its own screen. The commands are what talosctl reads. -->
+    <string name="area_disks">Disks</string>
+    <string name="area_disks_command">talosctl get disks</string>
+    <string name="area_mounts">Mounts</string>
+    <string name="area_mounts_command">talosctl get mountstatus</string>
+    <string name="area_network">Network</string>
+    <string name="area_network_command">talosctl get links, addresses</string>
+    <string name="area_loading">Loading</string>
+    <string name="area_refreshing">Refreshing</string>
+    <!-- Under an area's title: "talos-worker-1 · 10.20.0.21". -->
+    <string name="area_machine">%1$s · %2$s</string>
+    <string name="area_disks_none">This machine reports no disks. A machine in a container has none.</string>
+    <string name="area_disk_serial">Serial %1$s</string>
+    <string name="area_disk_read_only">read-only</string>
+    <string name="area_disk_rotational">rotational</string>
+    <string name="area_disk_cdrom">optical drive</string>
+    <string name="area_links">Links</string>
+    <string name="area_links_none">This machine reports no links.</string>
+    <string name="area_link_mtu">MTU %1$s</string>
+    <string name="area_link_speed">%1$s Mbit/s</string>
+    <string name="area_addresses">Addresses</string>
+    <string name="area_addresses_none">This machine reports no addresses.</string>
+    <string name="area_mounts_none">This machine reports no mounts.</string>
+    <string name="area_mount_volume">volume %1$s</string>
+    <string name="area_mount_read_only">read-only</string>
+    <string name="area_mount_encrypted">encrypted</string>
+    <string name="link_up">Up</string>
+    <string name="link_down">Down</string>
+    <string name="link_lower_layer_down">Lower layer down</string>
+    <string name="link_dormant">Dormant</string>
+    <string name="link_testing">Testing</string>
+    <string name="link_not_present">Not present</string>
+    <string name="link_unknown">State unknown</string>
+    <string name="hardware_ethernet">Ethernet</string>
+    <string name="hardware_loopback">Loopback</string>
+    <string name="hardware_none">No hardware header</string>
+    <string name="hardware_ipip">IP-in-IP tunnel</string>
+    <string name="hardware_ip6">IPv6 tunnel</string>
+    <string name="hardware_sit">IPv6-in-IPv4 tunnel</string>
+    <string name="hardware_gre">GRE tunnel</string>
+    <string name="hardware_gre6">GRE over IPv6 tunnel</string>
+    <string name="hardware_infiniband">InfiniBand</string>
+    <string name="hardware_other">Hardware type %1$s</string>
+    <string name="scope_global">global</string>
+    <string name="scope_site">site</string>
+    <string name="scope_link">link-local</string>
+    <string name="scope_host">host only</string>
+    <string name="scope_nowhere">nowhere</string>
+    <string name="scope_unknown">unknown scope</string>
 </resources>

@@ -23,6 +23,23 @@ internal object Format {
         return "${decimals(scaled, 1)} ${units[unit]}"
     }
 
+    private val decimalUnits = listOf("B", "kB", "MB", "GB", "TB", "PB")
+
+    /**
+     * A disk's size in decimal units, `512 GB`, `1.0 TB`, as `talosctl get disks` and the label on the disk say it. One
+     * decimal from kB up.
+     */
+    fun diskSize(value: Long): String {
+        if (value < 1000) return "$value B"
+        var scaled = value.toDouble()
+        var unit = 0
+        while (scaled >= 1000 && unit < decimalUnits.lastIndex) {
+            scaled /= 1000
+            unit++
+        }
+        return "${decimals(scaled, 1)} ${decimalUnits[unit]}"
+    }
+
     /** A load average with two decimals: `0.42`. */
     fun load(value: Double): String = decimals(value, 2)
 
