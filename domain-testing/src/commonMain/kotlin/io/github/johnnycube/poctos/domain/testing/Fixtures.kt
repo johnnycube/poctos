@@ -132,6 +132,9 @@ object Fixtures {
             clientUrls = listOf("https://$address:2379"),
         )
 
+    /** A member during an election or cut off, as a real etcd reports it: leader 0, and its "no leader" error. */
+    fun etcdNoLeader(memberId: ULong): EtcdMemberStatus = etcdStatus(memberId, 0UL, listOf(EtcdMemberStatus.NO_LEADER_ERROR))
+
     fun etcdStatus(memberId: ULong, leaderId: ULong, errors: List<String> = emptyList()): EtcdMemberStatus = EtcdMemberStatus(
         memberId = memberId,
         leaderId = leaderId,

@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.domain.status
 
+import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.HardwareType
 import io.github.johnnycube.poctos.domain.model.LinkState
 import io.github.johnnycube.poctos.domain.model.MachineStage
@@ -94,6 +95,10 @@ class HealthTest {
     @Test
     fun anEtcdMemberWithNoLeaderAtTheMomentIsUnknown() {
         assertEquals(HealthState.UNKNOWN, TalosHealth.of(Fixtures.etcdStatus(1UL, 0UL)).state)
+        // As a real etcd reports it: its "no leader" error is the missing leader, not an alarm (review G1).
+        assertEquals(HealthVerdict(HealthState.UNKNOWN), TalosHealth.of(Fixtures.etcdNoLeader(1UL)))
+        val alarm = TalosHealth.of(Fixtures.etcdStatus(1UL, 0UL, listOf(EtcdMemberStatus.NO_LEADER_ERROR, "NOSPACE")))
+        assertEquals(HealthVerdict(HealthState.WARNING, "NOSPACE"), alarm)
         assertEquals(HealthState.HEALTHY, TalosHealth.of(Fixtures.etcdStatus(1UL, 2UL)).state)
     }
 }

@@ -50,7 +50,7 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   etcd members are healthy, then a finding for each thing that is not right: a machine that is not ready, with its
   first reason; a machine that cannot be reached, as unknown; an etcd member that is not healthy, with its alarm; an
   etcd member that has no leader at the moment, as unknown, since an ordinary leader election looks the same for a
-  second or two; when no member has had a leader for 10 seconds or more, in fresh answers from every control plane
+  second or two, even though etcd reports it as the error "etcdserver: no leader"; when no member has had a leader for 10 seconds or more, in fresh answers from every control plane
   node, a warning on each, and etcd has lost its quorum; a voting etcd member that discovery does not show, such as a
   machine that was wiped without leaving etcd; an etcd that has lost its quorum; a cluster whose discovery shows no control plane node, so etcd could
   not be judged; and a part that could not be asked, for example because the certificate's roles do not allow it.

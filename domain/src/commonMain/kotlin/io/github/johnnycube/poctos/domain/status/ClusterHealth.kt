@@ -34,7 +34,7 @@ sealed interface HealthFinding {
     }
 
     /**
-     * The etcd member of a control plane node has no leader at the moment (leader id 0) and reports no alarm. Most
+     * The etcd member of a control plane node has no leader at the moment ([EtcdMemberStatus.hasNoLeader]). Most
      * often an ordinary election runs, which ends within a second or two, so it is unknown, neither healthy nor lost.
      * [lasting]: no control plane node's member has had a leader for [NoLeaderWatch.Lasts] or longer, in fresh answers
      * from all of them ([NoLeaderWatch]), which an election does not explain; a warning, and the quorum counts the
@@ -243,6 +243,3 @@ object ClusterHealth {
 }
 
 private fun Outcome<HealthVerdict>?.isUnreachable(): Boolean = this?.failureOrNull()?.isConnectivity == true
-
-/** No leader at the moment, and nothing else wrong: no alarm, not a learner. */
-private val EtcdMemberStatus.hasNoLeader: Boolean get() = errors.isEmpty() && !isLearner && leaderId == 0UL

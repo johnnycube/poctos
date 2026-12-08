@@ -86,6 +86,23 @@ data class EtcdMemberStatus(
     val errors: List<String>,
 ) {
     val isLeader: Boolean get() = memberId != 0UL && memberId == leaderId
+
+    /**
+     * No leader at the moment (leader id 0), a voting member, and no error but the one etcd adds for that: an ordinary
+     * election looks so for a second or two. A member with an alarm of its own is not merely without a leader.
+     */
+    val hasNoLeader: Boolean get() = leaderId == 0UL && !isLearner && errors.all { it == NO_LEADER_ERROR }
+
+    /** The errors other than [NO_LEADER_ERROR]: alarms and the like, each a reason of its own. */
+    val otherErrors: List<String> get() = errors.filter { it != NO_LEADER_ERROR }
+
+    companion object {
+        /**
+         * What etcd's Status adds to a member's errors whenever it has no leader (etcd 3.6, `v3rpc/maintenance.go`),
+         * passed through by Talos: the missing leader again, not an alarm.
+         */
+        const val NO_LEADER_ERROR: String = "etcdserver: no leader"
+    }
 }
 
 /**

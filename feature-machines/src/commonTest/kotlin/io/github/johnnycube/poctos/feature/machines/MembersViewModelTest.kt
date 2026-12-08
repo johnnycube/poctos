@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.machines
 import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
+import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.HealthFinding
@@ -271,14 +272,31 @@ class MembersViewModelTest {
 
     private val controlPlanes = listOf("10.20.0.11", "10.20.0.12", "10.20.0.13")
 
-    private fun leader(of: ULong) = controlPlanes.forEach { node ->
+    /** Leader [of] on [nodes]; without one, with the error a real etcd then reports (review G1). */
+    private fun leader(of: ULong, nodes: List<String> = controlPlanes) = nodes.forEach { node ->
         val machine = harness.homelab.machines.getValue(node)
-        harness.homelab.machines[node] = machine.copy(etcdStatus = machine.etcdStatus!!.copy(leaderId = of))
+        val errors = if (of == 0UL) listOf(EtcdMemberStatus.NO_LEADER_ERROR) else emptyList()
+        harness.homelab.machines[node] = machine.copy(etcdStatus = machine.etcdStatus!!.copy(leaderId = of, errors = errors))
     }
 
     private fun MembersViewModel.noLeader() = assertNotNull(state.value.health).findings.filterIsInstance<HealthFinding.EtcdNoLeader>()
 
     private fun MembersViewModel.quorumLost() = assertNotNull(state.value.health).findings.any { it is HealthFinding.EtcdQuorumLost }
+
+    /**
+     * Review N3: one poll during an election, as a real etcd answers it, each member with its "no leader" error. That
+     * error is the missing leader, not an alarm: unknown, not a failure, and the quorum is not lost.
+     */
+    @Test
+    fun anElectionAsARealEtcdReportsItIsUnknown() = runTest {
+        leader(0UL)
+        val members = viewModel()
+        val health = assertNotNull(members.state.value.health)
+        assertEquals(3, members.noLeader().count { it.state == HealthState.UNKNOWN })
+        assertTrue(health.findings.none { it is HealthFinding.EtcdNotHealthy || it is HealthFinding.EtcdQuorumLost })
+        // The demo's worker-2 is not ready: a warning, not a failure.
+        assertEquals(HealthState.WARNING, health.state)
+    }
 
     /**
      * A poll during an ordinary leader election finds no member with a leader: unknown, never a lost quorum. Two polls

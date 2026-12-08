@@ -511,8 +511,9 @@ private fun EtcdPart(etcd: EtcdDetail) {
     val self = (etcd.status as? Outcome.Success)?.value?.memberId
     Part(etcd.status) { status ->
         val verdict = TalosHealth.of(status)
-        // Alarms are listed below; the badge then says only the state word.
-        StatusBadge(verdict.state, reason = verdict.reason.takeIf { status.errors.isEmpty() })
+        // Alarms are listed below; the badge then says only the state word. etcd's "no leader" error is not one: the
+        // line below says it in words.
+        StatusBadge(verdict.state, reason = verdict.reason.takeIf { status.otherErrors.isEmpty() })
         Text(
             when {
                 status.isLearner -> stringResource(Res.string.machine_etcd_learner)
@@ -531,7 +532,7 @@ private fun EtcdPart(etcd: EtcdDetail) {
             style = PoctosTheme.type.monoSmall,
             color = PoctosTheme.colors.textMuted,
         )
-        status.errors.forEach { error ->
+        status.otherErrors.forEach { error ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp))
                 UntrustedText(error, style = MaterialTheme.typography.bodyMedium, maxLines = 3, allowLineBreaks = true)

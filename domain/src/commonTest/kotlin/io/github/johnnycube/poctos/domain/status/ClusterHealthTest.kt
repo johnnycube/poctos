@@ -181,7 +181,7 @@ class ClusterHealthTest {
     @Test
     fun etcdDownOnTwoNodesLosesTheQuorum() {
         val down = Outcome.Failure(TalosFailure.Unreachable("etcd: connection refused"))
-        val etcd = mapOf(cps[0].node to Outcome.Success(Fixtures.etcdStatus(1UL, 0UL)), cps[1].node to down, cps[2].node to down)
+        val etcd = mapOf(cps[0].node to Outcome.Success(Fixtures.etcdNoLeader(1UL)), cps[1].node to down, cps[2].node to down)
         val health = report(etcd = etcd)
         assertEquals(HealthFinding.EtcdQuorumLost(healthy = 0, voting = 3), health.findings.first())
         assertTrue(HealthFinding.EtcdNoLeader("cp-1") in health.findings)
@@ -189,10 +189,13 @@ class ClusterHealthTest {
         assertEquals(HealthState.FAILED, health.state)
     }
 
-    /** Review R5: no member has a leader in one answer. An ordinary election looks so: unknown, not a lost quorum. */
+    /**
+     * Review R5, N3: no member has a leader in one answer, each with the error a real etcd adds then. An ordinary
+     * election looks so: unknown, not a lost quorum, and not a failure.
+     */
     @Test
     fun membersWithoutALeaderAreUnknownNotLost() {
-        val etcd = cps.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdStatus((index + 1).toULong(), 0UL)) }.toMap()
+        val etcd = cps.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdNoLeader((index + 1).toULong())) }.toMap()
         val health = report(etcd = etcd)
         assertEquals(cps.map { HealthFinding.EtcdNoLeader(it.hostname) }, health.findings)
         assertTrue(health.findings.none { it is HealthFinding.EtcdQuorumLost })
@@ -203,7 +206,7 @@ class ClusterHealthTest {
     /** One member in an election and two healthy: the quorum stands, and nothing is called healthy before it ends. */
     @Test
     fun oneMemberInAnElectionIsUnknown() {
-        val health = report(etcd = etcdHealthy() + (cps[2].node to Outcome.Success(Fixtures.etcdStatus(3UL, 0UL))))
+        val health = report(etcd = etcdHealthy() + (cps[2].node to Outcome.Success(Fixtures.etcdNoLeader(3UL))))
         assertEquals(listOf<HealthFinding>(HealthFinding.EtcdNoLeader("cp-3")), health.findings)
         assertEquals(HealthState.UNKNOWN, health.state)
     }
@@ -211,7 +214,7 @@ class ClusterHealthTest {
     /** Review N2: no leader anywhere for longer than an election is a warning on each member, and a lost quorum. */
     @Test
     fun noLeaderThatLastsLosesTheQuorum() {
-        val etcd = cps.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdStatus((index + 1).toULong(), 0UL)) }.toMap()
+        val etcd = cps.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdNoLeader((index + 1).toULong())) }.toMap()
         assertTrue(ClusterHealth.noMemberHasALeader(cps, etcd))
         val health = ClusterHealth.of(members, allReady(), etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderLasting = true)
         assertEquals(
@@ -224,7 +227,7 @@ class ClusterHealthTest {
     /** One member with a leader, or one that did not answer, is not "no leader anywhere". */
     @Test
     fun aLeaderAnywhereOrAMissingAnswerIsNotNoLeaderAnywhere() {
-        val noLeader = cps.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdStatus((index + 1).toULong(), 0UL)) }.toMap()
+        val noLeader = cps.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdNoLeader((index + 1).toULong())) }.toMap()
         assertFalse(ClusterHealth.noMemberHasALeader(cps, noLeader + (cps[1].node to Outcome.Success(Fixtures.etcdStatus(2UL, 1UL)))))
         assertFalse(ClusterHealth.noMemberHasALeader(cps, noLeader - cps[1].node))
         assertFalse(ClusterHealth.noMemberHasALeader(emptyList(), noLeader))
@@ -237,6 +240,15 @@ class ClusterHealthTest {
         )
         assertEquals(listOf<HealthFinding>(HealthFinding.EtcdNoLeader("cp-1"), HealthFinding.EtcdNoLeader("cp-3")), health.findings)
         assertEquals(HealthState.UNKNOWN, health.state)
+    }
+
+    /** Review G1: the "no leader" error with an alarm beside it is the alarm's: not healthy, not an election. */
+    @Test
+    fun anAlarmBesideNoLeaderIsNotAnElection() {
+        val alarm = Fixtures.etcdStatus(3UL, 0UL, listOf(EtcdMemberStatus.NO_LEADER_ERROR, "NOSPACE"))
+        val health = report(etcd = etcdHealthy() + (cps[2].node to Outcome.Success(alarm)))
+        assertEquals(listOf<HealthFinding>(HealthFinding.EtcdNotHealthy("cp-3", TalosHealth.of(alarm))), health.findings)
+        assertEquals("NOSPACE", TalosHealth.of(alarm).reason)
     }
 
     @Test
