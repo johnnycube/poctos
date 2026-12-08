@@ -1,0 +1,244 @@
+package io.github.johnnycube.poctos.feature.logs
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.LogMarker
+import io.github.johnnycube.poctos.feature.logs.resources.Res
+import io.github.johnnycube.poctos.feature.logs.resources.logs_dropped
+import io.github.johnnycube.poctos.feature.logs.resources.logs_jump
+import io.github.johnnycube.poctos.feature.logs.resources.logs_jump_description
+import io.github.johnnycube.poctos.feature.logs.resources.logs_marker_followed_again
+import io.github.johnnycube.poctos.feature.logs.resources.logs_marker_skipped
+import io.github.johnnycube.poctos.feature.logs.resources.logs_new_lines
+import io.github.johnnycube.poctos.feature.logs.resources.logs_open_line
+import io.github.johnnycube.poctos.ui.chips.focusRing
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
+import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+const val LOG_LIST_TAG = "log-list"
+const val FOLLOW_PILL_TAG = "log-follow-pill"
+
+internal fun logRowTag(key: Long): String = "log:$key"
+
+/** Longest part of a line one row draws. The sheet shows all of it; a 16 KiB line must not be laid out on every frame. */
+internal const val ROW_LENGTH: Int = 2_000
+
+private const val DROPPED_KEY = "dropped"
+
+/** Key of the spacer after the last row: following scrolls to it, so a tall wrapped last line shows its end. */
+private const val END_KEY = "end"
+
+/**
+ * The log, oldest line first and the newest at the bottom, as pock8s's. While following, every batch scrolls to the end.
+ * Scrolling towards older lines by hand pauses follow; the pill counts what arrived since and jumps back, and so does
+ * scrolling to the very end or the toolbar's Follow. Only user input pauses: the list's own scrolling never reaches the
+ * nested scroll connection. With wrap off, the whole list scrolls sideways as one.
+ */
+@Composable
+internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boolean, listState: LazyListState) {
+    // Set at once on the user's scroll, before the ViewModel's state comes back, so a batch in between does not pull the
+    // list back to the end under the user's finger.
+    var pausedHere by remember { mutableStateOf(false) }
+    // Follow from the toolbar or the restored state ends a pause made here.
+    LaunchedEffect(state.following) { if (state.following) pausedHere = false }
+    val following = state.following && !pausedHere
+    val currentIntent by rememberUpdatedState(onIntent)
+    val currentFollowing by rememberUpdatedState(following)
+    val connection = remember(listState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f && currentFollowing) {
+                    pausedHere = true
+                    currentIntent(LogsIntent.Pause)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val towardsEnd = consumed.y + available.y < 0f
+                if (source == NestedScrollSource.UserInput && towardsEnd && !currentFollowing && !listState.canScrollForward) {
+                    pausedHere = false
+                    currentIntent(LogsIntent.Follow)
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    val dropped = state.dropped > 0 && state.filter.isBlank()
+    // The end spacer's index: the rows, after the dropped note when there is one.
+    val end = state.rows.size + if (dropped) 1 else 0
+    LaunchedEffect(following, state.rows.lastOrNull()?.key, end) {
+        if (following) listState.scrollToItem(end)
+    }
+    val highlight = remember(state.filter) {
+        state.filter.trim().takeIf { it.isNotEmpty() }?.let { Regex(Regex.escape(it), RegexOption.IGNORE_CASE) }
+    }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(connection)) {
+            val viewport = maxWidth
+            val sideways = if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState())
+            Box(Modifier.fillMaxSize().then(sideways)) {
+                LazyColumn(Modifier.fillMaxHeight().widthIn(min = viewport).testTag(LOG_LIST_TAG), state = listState) {
+                    if (dropped) {
+                        item(key = DROPPED_KEY) {
+                            Note(
+                                pluralStringResource(Res.plurals.logs_dropped, state.dropped.toInt(), state.dropped, state.maxLines),
+                                wrap,
+                                Modifier.widthIn(min = viewport).fillMaxWidth(),
+                            )
+                        }
+                    }
+                    items(state.rows, key = { it.key }, contentType = { if (it is LogRow.Line) 0 else 1 }) { row ->
+                        val rowModifier = Modifier.widthIn(min = viewport).fillMaxWidth().testTag(logRowTag(row.key))
+                        when (row) {
+                            is LogRow.Line -> LineRow(row, wrap, highlight, onIntent, rowModifier)
+                            is LogRow.Marker -> Note(markerText(row.marker), wrap, rowModifier)
+                        }
+                    }
+                    item(key = END_KEY) { Spacer(Modifier.height(8.dp)) }
+                }
+            }
+        }
+        if (!following) {
+            FollowPill(
+                state.newLines,
+                onClick = {
+                    pausedHere = false
+                    onIntent(LogsIntent.Follow)
+                    scope.launch { listState.scrollToItem(end) }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+            )
+        }
+    }
+}
+
+/** A line of the node, in the terminal face: untrusted, cut for the row at [ROW_LENGTH], opened whole by a tap. */
+@Composable
+private fun LineRow(row: LogRow.Line, wrap: Boolean, highlight: Regex?, onIntent: (LogsIntent) -> Unit, modifier: Modifier) {
+    val open = stringResource(Res.string.logs_open_line)
+    Row(
+        modifier
+            .clickable(onClickLabel = open) { onIntent(LogsIntent.OpenLine(row.key)) }
+            .padding(horizontal = Dimensions.ScreenInset, vertical = 1.dp),
+    ) {
+        UntrustedText(
+            row.line.text,
+            if (wrap) Modifier.weight(1f) else Modifier,
+            style = PoctosTheme.type.terminal,
+            maxLength = ROW_LENGTH,
+            maxLines = if (wrap) Int.MAX_VALUE else 1,
+            overflow = TextOverflow.Clip,
+            highlight = highlight,
+        )
+    }
+}
+
+/** A note of the app between the lines: muted, with the info glyph, in the app's face, so it never reads as the log's. */
+@Composable
+private fun Note(text: String, wrap: Boolean, modifier: Modifier) {
+    val muted = PoctosTheme.colors.textMuted
+    Row(
+        modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(PoctosIcons.Info, contentDescription = null, tint = muted, modifier = Modifier.size(14.dp.scaledLikeText()))
+        Text(
+            text,
+            if (wrap) Modifier.weight(1f) else Modifier,
+            style = MaterialTheme.typography.bodySmall,
+            color = muted,
+            maxLines = if (wrap) Int.MAX_VALUE else 1,
+        )
+    }
+}
+
+@Composable
+private fun markerText(marker: LogMarker): String = when (marker) {
+    LogMarker.FollowedAgain -> stringResource(Res.string.logs_marker_followed_again)
+    is LogMarker.Skipped -> pluralStringResource(Res.plurals.logs_marker_skipped, marker.count, marker.count)
+}
+
+@Composable
+private fun FollowPill(newLines: Int, onClick: () -> Unit, modifier: Modifier) {
+    val colors = PoctosTheme.colors
+    val shape = RoundedCornerShape(24.dp)
+    val description = stringResource(Res.string.logs_jump_description)
+    Surface(
+        shape = shape,
+        color = colors.accent,
+        contentColor = colors.onAccent,
+        shadowElevation = 6.dp,
+        modifier = modifier.testTag(FOLLOW_PILL_TAG),
+    ) {
+        Row(
+            Modifier
+                .focusRing(colors.text, shape)
+                .clip(shape)
+                .clickable(onClickLabel = description, role = Role.Button, onClick = onClick)
+                .heightIn(min = Dimensions.MinTouchTarget)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(PoctosIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                if (newLines > 0) {
+                    pluralStringResource(Res.plurals.logs_new_lines, newLines, newLines)
+                } else {
+                    stringResource(Res.string.logs_jump)
+                },
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}

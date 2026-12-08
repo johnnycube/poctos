@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The title: a service's id comes from the machine; the kernel log has a name of its own. -->
+    <string name="logs_kernel_title">Kernel log</string>
+    <!-- Under the title: "service log · talos-worker-1 · 10.20.0.21". -->
+    <string name="logs_subtitle_service">service log · %1$s · %2$s</string>
+    <string name="logs_subtitle_kernel">dmesg · %1$s · %2$s</string>
+    <plurals name="logs_lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <string name="logs_lines_filtered">%1$d of %2$d lines</string>
+
+    <!-- The toolbar. -->
+    <string name="logs_filter_placeholder">Filter lines</string>
+    <string name="logs_filter_clear">Clear the filter</string>
+    <string name="logs_follow">Follow</string>
+    <string name="logs_follow_description">Follow: keep the newest line in view</string>
+    <string name="logs_wrap">Wrap</string>
+    <string name="logs_wrap_description">Wrap long lines</string>
+    <string name="logs_copy">Copy</string>
+    <string name="logs_copy_description">Copy the lines shown</string>
+    <plurals name="logs_copied">
+        <item quantity="one">Copied %1$d line. poctos takes it off the clipboard when it locks.</item>
+        <item quantity="other">Copied %1$d lines. poctos takes them off the clipboard when it locks.</item>
+    </plurals>
+    <string name="logs_copied_newest">Copied the newest %1$d of %2$d lines, as much as the clipboard holds. poctos takes them off the clipboard when it locks.</string>
+
+    <!-- States of the log. -->
+    <string name="logs_opening">Opening the log of %1$s on %2$s</string>
+    <string name="logs_waiting">No lines yet. New lines appear here as the node writes them.</string>
+    <string name="logs_filtered_empty">No line in the buffer matches the filter.</string>
+    <string name="logs_ended_empty">The node ended the log without a line.</string>
+    <string name="logs_ended">The node ended the stream. The lines read so far stay.</string>
+    <string name="logs_stopped">The log stopped. The lines read so far stay.</string>
+    <string name="logs_follow_again">Follow again</string>
+    <plurals name="logs_dropped">
+        <item quantity="one">%1$d older line is no longer kept: poctos keeps the newest %2$d.</item>
+        <item quantity="other">%1$d older lines are no longer kept: poctos keeps the newest %2$d.</item>
+    </plurals>
+
+    <!-- Pause and follow. -->
+    <plurals name="logs_new_lines">
+        <item quantity="one">%1$d new line</item>
+        <item quantity="other">%1$d new lines</item>
+    </plurals>
+    <string name="logs_jump">Follow</string>
+    <string name="logs_jump_description">Jump to the newest line and follow</string>
+
+    <!-- Notes poctos puts between the lines: the app's words, never the log's. -->
+    <string name="logs_marker_followed_again">Followed again. Lines written while the log was not followed are not shown.</string>
+    <plurals name="logs_marker_skipped">
+        <item quantity="one">%1$d line left out here: it came faster than poctos could take it.</item>
+        <item quantity="other">%1$d lines left out here: they came faster than poctos could take them.</item>
+    </plurals>
+
+    <!-- One line in full. -->
+    <string name="logs_open_line">Open the line</string>
+    <string name="logs_line_title">Log line</string>
+    <string name="logs_line_cut">The line was longer than poctos keeps; this is its beginning.</string>
+    <string name="logs_copy_line">Copy line</string>
+</resources>

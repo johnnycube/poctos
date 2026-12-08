@@ -34,5 +34,6 @@ include(
     ":feature-shell",
     ":feature-clusters",
     ":feature-machines",
+    ":feature-logs",
     ":app-android",
 )
