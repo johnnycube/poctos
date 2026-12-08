@@ -735,40 +735,61 @@ under way or followed, that node's actions are disabled.
 
 Only `SendMachineWrite` touches a session's `MachineWrites`, only the window mints tickets, only `OpenWriteWindow` opens
 a window, and only the gateway's `TalosMachineWrites` calls `reboot`, `shutdown` or `upgrade` of talos-kmp, with any
-receiver and in any shape (a reference, `with`, `run`, `let`, backticks, a string template). Architecture tests in
-`domain` and `data-talos` check it as the compiler reads the sources (`KotlinSource`, as pock8s's: no comments, no
-backticks, the code in string templates included), on every Kotlin file of the repository outside the projects' build
-output and the test source sets, wherever it lies (`ShippedSources`). No module may suppress Kotlin's visibility
-checks: every Kotlin compilation raises `ERROR_SUPPRESSION` to an error (root build file), which catches a suppressed
-`INVISIBLE_REFERENCE` however its name is spelled, and the domain's scan keeps that flag in place, keeps the flags that
-undo it out, and asks every `@Suppress` for plain literals. No source may use reflection, which reaches what `internal`
-hides, since an internal member is public in the bytecode: no class by name, no methods, constructors, fields or nested
-classes of a class by property, by getter (called or as a function reference, `Class<*>::getMethods`) or in a scope
-function, no reference to them (`::members`), no `Class<…>` or `KClass<…>` as a type, no new instance, no access
-override, no method handles, no `Unsafe`, no `ServiceLoader`, nothing of `java.lang.reflect`, `java.lang.invoke`,
-`kotlin.reflect`, `sun.misc` or `jdk.internal`, and a class object only as an argument or for its name (pock8s's rule
-set, the same in both apps). No shipped folder holds a `META-INF/services` file, which would let `ServiceLoader` build
-a class by name. There are no Java sources, which do not see `internal` at all.
+receiver and in any shape (a reference, `with`, `run`, `let`, backticks, a string template). Outside `domain` and its
+fakes, no main code names a port of a session (`writes`; in pock8s also `exec`) but the uses the test lists.
+Architecture tests in `domain` and `data-talos` check it as the compiler reads the sources (`KotlinSource`, as pock8s's:
+no comments, no backticks, the code in string templates included), on every Kotlin file of the repository outside the
+projects' build output and the test source sets, wherever it lies (`ShippedSources`). No module may suppress Kotlin's
+visibility checks: every Kotlin compilation raises `ERROR_SUPPRESSION` to an error (root build file), which catches a
+suppressed `INVISIBLE_REFERENCE` however its name is spelled, and the domain's scan keeps that flag in place, keeps the
+flags that undo it out, and asks every `@Suppress` for plain literals. No main code reflects, the build logic's
+included: no class by name or by a class loader; no methods, constructors, fields or nested classes of a class by
+property, by getter (called or as a function reference, `Class<*>::getMethods`) or in a scope function, and no reference
+to them (`::members`); no `Class<…>` or `KClass<…>` as a type or in a cast; no new instance; no access override, no
+method handles, no `Unsafe`, no `ServiceLoader`; nothing of `java.lang.reflect`, `java.lang.invoke`, `kotlin.reflect`,
+`kotlin.jvm.internal`, `sun.misc` or `jdk.internal`; no JavaBeans (`java.beans`, the `Introspector` and its
+descriptors), no `javax.script`, no `ObjectInputStream`; and a class object only as an argument or for its name. No
+shipped folder holds a `META-INF/services` file, which would let `ServiceLoader` build a class by name, and there are no
+Java sources: `internal` is public in the bytecode and invisible to Java, so either would reach a ticket's constructor
+or a window's `open` past every other rule. To end the list, main code names only the Java platform classes it uses
+today, by import or fully qualified, from an exact list in the test, and nothing of `jdk`, `sun` or `com.sun`: a new one
+fails the test until the list changes in a reviewed commit. The rules, their names and their shapes are the same in
+pock8s and poctos; only the domain's own rules and the lists of today's legitimate uses differ.
 
-Main code must come from where the scans read. `checkSourceFolders` (build-logic, wired in the root build file, part
-of `check`) collects what every main compilation reads, its source sets' directories and its compile task's sources,
-and each Android variant's Kotlin and Java directories, and fails on anything outside the module, in a folder named
-like a test set (`…Test`, `test…`) or like a skipped one (`build`, a dot folder), or in the build output but the
-generated code it lists (Compose resource accessors, SQLDelight's queries), for main sets only; and on a module with a
-Kotlin or Android plugin whose check read nothing. It is tamper-evident: the root build file gives every check the id
-of the build, new in every build, which the report carries and ends in `OK`; the domain's `jvmTest` runs after every
-module's check with the same id, counts every build and properties file as an input, and its
-`everyModuleChecksItsSourceFolders` fails unless every module's report is of this build and `OK`. A check switched off,
-skipped or left out cannot pass unseen. As a stopgap in text, no build file adds a directory to a source set or sources
-to a compilation (`srcDir`, `srcDirs`, `setSrcDirs`, `directories`, `source(…)`, `sources.from`, the variant API's
-`add…SourceDirectory`), creates a source set or makes one depend on another (`::dependsOn` included), names a set, a
-build type or a flavour like a test, or touches a task's running (`enabled =`, `onlyIf`, the task graph) or the check,
-but the three uses the domain's scan lists with their reasons; the root build file, which wires the check, is held to
-the `srcDir` rule only.
+The scans read every file of the repository outside the projects' build output, the tooling folders and the test source
+sets (a fixed list of their names), wherever it lies (`ShippedSources`, domain-testing), the build logic included: a
+folder a build file added to a source set is read like `src/commonMain`, and so is a folder named `build` that is not a
+project's output. As a stopgap in text, no build file adds a directory to a source set or sources to a compilation
+(`srcDir`, `srcDirs`, `setSrcDirs`, `directories`, `source(…)`, `sources`, the variant API's `add…SourceDirectory`),
+creates a source set, uses `dependsOn`, names a set, a build type or a flavour like a test, touches a task's running
+(`enabled =`, `onlyIf`, the task graph) or its actions (`actions`, `doFirst`, `doLast`), the check, its inputs or its
+report, reaches another project (`rootProject`, `project(":x").…`, `allprojects`, `parent`) or calls by name
+(`withGroovyBuilder`, `invokeMethod`, `javaClass`, `getMethod`), but the uses the domain's test lists line by line with
+their reasons. Every `.kts` and `.gradle` file counts; the root build file, which wires the check and is reviewed by
+hand, and the build logic's Kotlin are held to the `srcDir` rule only.
 
-The residual risk is the build scripts themselves. They are trusted code: a deliberately obscured one can defeat the
-text rules, which do not chase names split over strings. The compile tasks' sources, judged by `checkSourceFolders`,
-and its tamper-evident report are the authority, and every change to a build file needs a human review.
+Main code must come from where the scans read. `checkSourceFolders` (build-logic, wired in the root build file, part of
+`check` in every module) collects what every main compilation reads, its source sets' folders and its compile tasks'
+sources (so `source(…)` on a compile task counts), and each Android variant's Kotlin and Java folders and compilers, in
+every module with a Kotlin or Android plugin, and judges every file in them. It fails on a file outside the module, in a
+folder named like a test set (`test…`, `…Test…`) or like a skipped one (`build`, `build-logic`, `node_modules`, a dot
+folder), or in the build output but the generated code of Compose resources and SQLDelight for a main set; and on a
+module with such a plugin whose check read nothing. It is tamper-evident and content-hashed: the root build file gives
+every check the id of the build, new in every build and kept in the root script only, and the check writes it into its
+report with the fingerprint (count and SHA-256) of the files it judged, then `OK`. The domain's `jvmTest` runs after
+every check and gets the id, the root's list of modules (so a module with a Groovy or renamed build file counts) and the
+root's own copy of what each module compiles; its `everyModuleChecksItsSourceFolders` collects those files itself, fails
+unless every module's report is of this build, holds the same fingerprint and says `OK`, and judges the files itself. A
+check switched off, skipped, left out, fed another map or replaced cannot pass unseen. The test runs in every build, as
+the id is new in every build.
+
+Residual risk: build scripts are trusted code. A deliberately obscured build file can defeat the text rules, which do
+not chase names split over strings, and it can still feed `checkSourceFolders` another map or replace its work. The
+authority is therefore the compile-task check with its tamper-evident, content-hashed report, as the domain's test
+recomputes and judges it; a build file that reached the root build file's wiring or the domain's test task could still
+defeat that too, so every change to a build file needs a human review. The long-term answer is a structural write
+wrapper, so that no write compiles outside it whatever the scans read: pock8s's backlog row M4-5; poctos has no such row
+yet.
 
 ### The action log
 

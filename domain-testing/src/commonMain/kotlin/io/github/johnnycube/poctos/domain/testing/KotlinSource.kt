@@ -2,8 +2,8 @@ package io.github.johnnycube.poctos.domain.testing
 
 /**
  * The code of a Kotlin source as the architecture tests scan it (`WriteGateArchitectureTest`, `WritesArchitectureTest`):
- * a rule that matches a name must see every use of the name, and nothing that only talks about it. The same as
- * pock8s's, so the two apps scan alike.
+ * a rule that matches a name must see every use of the name, and nothing that only talks about it. The same in
+ * pock8s and poctos, so the two apps scan alike.
  *
  * - Comments go, nested block comments included, so a KDoc that names a call is not one.
  * - A string literal becomes `""`, but the code of its templates stays: `"${client.reboot(node)}"` and `"$writes"` run
