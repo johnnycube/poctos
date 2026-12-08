@@ -76,6 +76,10 @@ class ShellViewModelTest {
         shell.navigator.replaceTop(Route.Machine(lab.id, "192.168.10.21", "talos-worker-1", controlPlane = false))
         assertEquals(2, shell.state.value.stack.size)
         assertEquals("talos-worker-1", shell.state.value.bar.node?.hostname)
+
+        // A log of the machine keeps its node in the chrome.
+        shell.navigator.drill(Route.Logs(lab.id, "192.168.10.21", "talos-worker-1", controlPlane = false, service = "kubelet"))
+        assertEquals(NodeBadge("192.168.10.21", "talos-worker-1", controlPlane = false), shell.state.value.bar.node)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.shell
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
@@ -18,6 +19,19 @@ class PanesTest {
         assertEquals(Panes(machine), PaneLayout.panesFor(stack, LayoutClass.COMPACT))
         assertEquals(Panes(members, machine), PaneLayout.panesFor(stack, LayoutClass.MEDIUM))
         assertEquals(Panes(members, machine), PaneLayout.panesFor(stack, LayoutClass.EXPANDED))
+    }
+
+    /** A log sits beside its machine, as the machine beside its list: the services on the left, the log on the right. */
+    @Test
+    fun aLogSitsBesideItsMachineFromMediumOn() {
+        val log = Route.Logs.of(machine, LogSource.Service("kubelet"))
+        val stack = DrillStack(members).push(machine).push(log)
+        assertEquals(Panes(log), PaneLayout.panesFor(stack, LayoutClass.COMPACT))
+        assertEquals(Panes(machine, log), PaneLayout.panesFor(stack, LayoutClass.MEDIUM))
+        assertEquals(Panes(machine, log), PaneLayout.panesFor(stack, LayoutClass.EXPANDED))
+        val ofAnotherMachine = Route.Logs.of(machine.copy(node = "10.0.0.2"), LogSource.Kernel)
+        val stray = DrillStack(members).push(machine).push(ofAnotherMachine)
+        assertEquals(Panes(ofAnotherMachine), PaneLayout.panesFor(stray, LayoutClass.EXPANDED))
     }
 
     @Test

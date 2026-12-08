@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.navigation
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.LogSource
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -44,6 +45,35 @@ sealed interface Route {
         val hostname: String,
         val controlPlane: Boolean,
     ) : ClusterRoute
+
+    /**
+     * One log of a machine, followed: a system service's log, [service] by its id, or the kernel log for null. It
+     * carries the machine's route, so the machine can be shown beside its log and the chrome names the node. Never
+     * a line of the log: routes are saved, and a log may hold a secret.
+     */
+    @Serializable
+    @SerialName("logs")
+    data class Logs(
+        @Serializable(with = ClusterIdSerializer::class) override val cluster: ClusterId,
+        val node: String,
+        val hostname: String,
+        val controlPlane: Boolean,
+        val service: String? = null,
+    ) : ClusterRoute {
+        val source: LogSource get() = service?.let(LogSource::Service) ?: LogSource.Kernel
+
+        val machine: Machine get() = Machine(cluster, node, hostname, controlPlane)
+
+        companion object {
+            fun of(machine: Machine, source: LogSource): Logs = Logs(
+                machine.cluster,
+                machine.node,
+                machine.hostname,
+                machine.controlPlane,
+                (source as? LogSource.Service)?.id,
+            )
+        }
+    }
 }
 
 /** A route inside one cluster. Removing the cluster drops every such route. */

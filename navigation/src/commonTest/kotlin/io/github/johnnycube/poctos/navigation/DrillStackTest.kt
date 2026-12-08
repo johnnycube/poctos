@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.navigation
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.LogSource
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,5 +60,24 @@ class DrillStackTest {
                 """"hostname":"talos-cp-1","controlPlane":true}]}""",
             json,
         )
+    }
+
+    @Test
+    fun aLogRouteNamesItsMachineAndItsSourceAndNothingOfTheLog() {
+        val kubelet = Route.Logs.of(cp1, LogSource.Service("kubelet"))
+        val kernel = Route.Logs.of(cp1, LogSource.Kernel)
+        assertEquals(cp1, kubelet.machine)
+        assertEquals(LogSource.Service("kubelet"), kubelet.source)
+        assertEquals(LogSource.Kernel, kernel.source)
+        val json = Json.encodeToString(DrillStack.serializer(), DrillStack(members, listOf(cp1, kubelet)))
+        assertTrue(
+            json.endsWith(
+                """{"type":"logs","cluster":"lab","node":"10.20.0.11","hostname":"talos-cp-1","controlPlane":true,""" +
+                    """"service":"kubelet"}]}""",
+            ),
+            json,
+        )
+        val withKernel = DrillStack(members, listOf(cp1, kernel))
+        assertEquals(withKernel, Json.decodeFromString(DrillStack.serializer(), Json.encodeToString(DrillStack.serializer(), withKernel)))
     }
 }

@@ -54,7 +54,12 @@ class ShellViewModel(
         val rows = clusters.orEmpty().map(::row)
         val top = stack.top
         val cluster = (top as? ClusterRoute)?.cluster?.let { id -> rows.firstOrNull { it.badge.id == id }?.badge }
-        val node = (top as? Route.Machine)?.let { NodeBadge(it.node, it.hostname, it.controlPlane) }
+        val machine = when (top) {
+            is Route.Machine -> top
+            is Route.Logs -> top.machine
+            else -> null
+        }
+        val node = machine?.let { NodeBadge(it.node, it.hostname, it.controlPlane) }
         ShellState(
             ready = clusters != null,
             bar = ContextBarState(cluster, node),
