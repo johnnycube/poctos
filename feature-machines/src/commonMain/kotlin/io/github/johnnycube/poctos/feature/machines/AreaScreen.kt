@@ -269,7 +269,12 @@ private val SectionItemSpacing = 2.dp
  */
 @Composable
 private fun AreaList(state: LazyListState, modifier: Modifier, tag: String = AreaTags.LIST, content: LazyListScope.() -> Unit) {
-    LazyColumn(modifier.fillMaxHeight().testTag(tag), state = state, contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp), content = content)
+    LazyColumn(
+        modifier.fillMaxHeight().testTag(tag),
+        state = state,
+        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+        content = content,
+    )
 }
 
 /** The failure of a call in its place, with the action that can help, as a screen's failure. */
