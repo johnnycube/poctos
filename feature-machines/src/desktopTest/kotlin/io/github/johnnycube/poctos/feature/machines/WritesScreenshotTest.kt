@@ -64,6 +64,9 @@ class WritesScreenshotTest {
     fun quorumSheet() = over("write-sheet-quorum", WriteSamples.controlPlaneQuorum, phone, machine = MachineSamples.controlPlane)
 
     @Test
+    fun onlyControlPlaneSheet() = over("write-sheet-only-control-plane", WriteSamples.onlyControlPlane, phone, machine = MachineSamples.controlPlane)
+
+    @Test
     fun sheetAfterUnknown() = over("write-sheet-after-unknown", WriteSamples.afterUnknown)
 
     @Test
@@ -110,6 +113,9 @@ class WritesScreenshotTest {
 
     @Test
     fun progressNotSent() = over("write-progress-not-sent", WriteSamples.notSent, phone)
+
+    @Test
+    fun progressNotSentForEtcd() = over("write-progress-not-sent-etcd", WriteSamples.etcdNotSent, phone, machine = MachineSamples.controlPlane)
 
     @Test
     fun progressLargeFont() {

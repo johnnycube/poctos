@@ -9,6 +9,7 @@ import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.write.WriteFriction
@@ -43,33 +44,133 @@ class PlanMachineWriteTest {
 
 
     @Test
-    fun aControlPlaneNodeSaysWhatRemainsOfEtcd() = runTest {
+    fun aControlPlaneNodeOfAHealthyClusterSaysWhatRemainsOfEtcd() = runTest {
         kit.openWindow()
         val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT))
-        assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 2, quorumLost = false), ready.etcd)
+        assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 2), ready.etcd)
+        val cps = listOf("10.20.0.11", "10.20.0.12", "10.20.0.13")
         assertEquals(
-            listOf<Pair<TalosCall, String?>>(TalosCall.IDENTITY to WriteKit.controlPlane.node, TalosCall.ETCD_MEMBERS to WriteKit.controlPlane.node),
-            kit.session.calls,
+            setOf<Pair<TalosCall, String?>>(TalosCall.IDENTITY to WriteKit.controlPlane.node, TalosCall.MEMBERS to WriteKit.controlPlane.node) +
+                cps.map { TalosCall.ETCD_STATUS to it } + (TalosCall.ETCD_MEMBERS to WriteKit.controlPlane.node),
+            kit.session.calls.toSet(),
         )
     }
 
+    /** Q67: one of three members is down already; rebooting a second would leave one of three, below the quorum of two. */
     @Test
-    fun etcdRisksAreCountedFromTheVotingMembers() {
-        val one = Fixtures.etcdMember(1u, "cp-1", "10.0.0.1")
-        val two = Fixtures.etcdMember(2u, "cp-2", "10.0.0.2")
-        val three = Fixtures.etcdMember(3u, "cp-3", "10.0.0.3")
-        assertEquals(EtcdRisk.OnlyControlPlane, EtcdRisk.of(listOf(one)))
-        assertEquals(EtcdRisk.OnlyControlPlane, EtcdRisk.of(listOf(one, two.copy(isLearner = true))))
-        assertEquals(EtcdRisk.Remaining(2, 1, quorumLost = true), EtcdRisk.of(listOf(one, two)))
-        assertEquals(EtcdRisk.Remaining(3, 2, quorumLost = false), EtcdRisk.of(listOf(one, two, three)))
+    fun aSecondControlPlaneNodeOfThreeIsRefusedWhileOneIsDown() = runTest {
+        kit.openWindow()
+        down("10.20.0.13")
+        assertEquals(
+            WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)),
+            plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT),
+        )
+        // A member that answers without a leader does not count either: it is cut off, or in an election.
+        kit.session.machines["10.20.0.13"] = kit.session.machines.getValue("10.20.0.13").copy(
+            failures = emptyMap(),
+            etcdStatus = Fixtures.etcdNoLeader(0x1a2b3c02uL),
+        )
+        assertEquals(
+            WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)),
+            plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.SHUTDOWN),
+        )
+    }
+
+    /** The node that is down already takes nothing more away: the other two keep the quorum. */
+    @Test
+    fun theControlPlaneNodeThatIsDownMayBeRebooted() = runTest {
+        kit.openWindow()
+        val third = WriteTarget("10.20.0.13", "talos-cp-3", controlPlane = true)
+        kit.session.machines[third.node] = kit.session.machines.getValue(third.node).copy(
+            failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Server("Unavailable", "etcd is not running")),
+        )
+        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, third, MachineActionKind.REBOOT))
+        assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 2), ready.etcd)
     }
 
     @Test
-    fun anUnreadableMemberListIsSaid() = runTest {
+    fun theOnlyControlPlaneNodeIsRefused() = runTest {
+        kit.openWindow()
+        onlyFirstControlPlane()
+        for (action in MachineActionKind.entries) {
+            assertEquals(WritePlan.Refused(EtcdRisk.OnlyControlPlane), plan(kit.cluster.id, WriteKit.controlPlane, action))
+        }
+    }
+
+    /**
+     * A learner does not vote, so it neither counts towards the quorum nor makes it larger: two voters and a learner
+     * that follows the leader still lose the quorum without one voter. Rebooting the learner takes no vote away.
+     */
+    @Test
+    fun aLearnerIsNoVoter() = runTest {
+        kit.openWindow()
+        learner("10.20.0.13", 0x1a2b3c02uL)
+        assertEquals(
+            WritePlan.Refused(EtcdRisk.Remaining(voting = 2, remaining = 1)),
+            plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT),
+        )
+        val third = WriteTarget("10.20.0.13", "talos-cp-3", controlPlane = true)
+        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, third, MachineActionKind.REBOOT))
+        assertEquals(EtcdRisk.Remaining(voting = 2, remaining = 2), ready.etcd)
+    }
+
+    /** A single voter beside a learner is still the only control plane node that counts. */
+    @Test
+    fun theOnlyVoterBesideALearnerIsTheOnlyControlPlane() = runTest {
+        kit.openWindow()
+        learner("10.20.0.12", 0x1a2b3c01uL)
+        learner("10.20.0.13", 0x1a2b3c02uL)
+        assertEquals(WritePlan.Refused(EtcdRisk.OnlyControlPlane), plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT))
+    }
+
+    /** What remains cannot be counted, so nothing is offered to confirm. */
+    @Test
+    fun anUnreadableMemberListIsRefused() = runTest {
         kit.openWindow()
         kit.session.failures[TalosCall.ETCD_MEMBERS] = TalosFailure.Timeout
-        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.SHUTDOWN))
-        assertEquals(EtcdRisk.Unreadable(TalosFailure.Timeout), ready.etcd)
+        assertEquals(
+            WritePlan.Refused(EtcdRisk.Unreadable(TalosFailure.Timeout)),
+            plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.SHUTDOWN),
+        )
+        kit.session.failures.clear()
+        kit.session.failures[TalosCall.MEMBERS] = TalosFailure.Timeout
+        assertEquals(
+            WritePlan.Refused(EtcdRisk.Unreadable(TalosFailure.Timeout)),
+            plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT),
+        )
+    }
+
+    /** The target cannot answer its member list, the next control plane node can. */
+    @Test
+    fun theMemberListComesFromAnotherNodeWhenTheTargetCannotSay() = runTest {
+        kit.openWindow()
+        kit.session.machines[WriteKit.controlPlane.node] = kit.session.machines.getValue(WriteKit.controlPlane.node).copy(
+            failures = mapOf(TalosCall.ETCD_MEMBERS to TalosFailure.Timeout),
+        )
+        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT))
+        assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 2), ready.etcd)
+    }
+
+    private fun down(node: String) {
+        kit.session.machines[node] = kit.session.machines.getValue(node).copy(
+            failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host"), TalosCall.ETCD_MEMBERS to TalosFailure.Unreachable("no route to host")),
+        )
+    }
+
+    private fun learner(node: String, id: ULong) {
+        val machines = kit.session.machines
+        machines.keys.toList().forEach { key ->
+            val machine = machines.getValue(key)
+            machines[key] = machine.copy(etcdMembers = machine.etcdMembers.map { if (it.id == id) it.copy(isLearner = true) else it })
+        }
+        machines[node] = machines.getValue(node).let { it.copy(etcdStatus = it.etcdStatus?.copy(isLearner = true)) }
+    }
+
+    private fun onlyFirstControlPlane() {
+        val machines = kit.session.machines
+        machines.remove("10.20.0.12")
+        machines.remove("10.20.0.13")
+        machines[WriteKit.controlPlane.node] = machines.getValue(WriteKit.controlPlane.node).let { it.copy(etcdMembers = it.etcdMembers.take(1)) }
     }
 
     /** Without a session the node cannot be asked who it is, so there is no sheet to confirm. */
@@ -143,7 +244,7 @@ class PlanMachineWriteTest {
         val shown = WriteKit.controlPlane.copy(controlPlane = false)
         val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, shown, MachineActionKind.REBOOT))
         assertEquals(true, ready.target.controlPlane)
-        assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 2, quorumLost = false), ready.etcd)
+        assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 2), ready.etcd)
     }
 
     @Test
@@ -152,7 +253,8 @@ class PlanMachineWriteTest {
         nodeSays(WriteKit.worker.node, NodeIdentity("talos-worker-1", MachineType.UNKNOWN))
         val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
         assertEquals(true, ready.target.controlPlane)
-        assertIs<EtcdRisk>(ready.etcd)
+        // It is no etcd member, so all three remain.
+        assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 3), ready.etcd)
     }
 
     @Test

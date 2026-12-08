@@ -197,6 +197,23 @@ class SendMachineWriteTest {
         assertEquals(listOf(ActionOutcome.NOT_SENT to "UNVERIFIED_TIMEOUT"), kit.log.all.map { it.outcome to it.detail })
     }
 
+    /**
+     * Q67: the plan judged etcd minutes ago; by the send a second control plane node may be down. Judged again right
+     * before the ticket is claimed, a write that would leave etcd without its quorum is not sent.
+     */
+    @Test
+    fun aControlPlaneNodeIsJudgedAgainRightBeforeTheSend() = runTest {
+        kit.openWindow()
+        kit.session.machines["10.20.0.13"] = kit.session.machines.getValue("10.20.0.13").copy(
+            failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host")),
+        )
+        assertEquals(WriteResult.NotSent(NotSentReason.ETCD_QUORUM), reboot(target = WriteKit.controlPlane))
+        assertTrue(writes.sent.isEmpty())
+        assertEquals(listOf(ActionOutcome.NOT_SENT to "ETCD_QUORUM"), kit.log.all.map { it.outcome to it.detail })
+        kit.session.machines["10.20.0.13"] = kit.session.machines.getValue("10.20.0.13").copy(failures = emptyMap())
+        assertEquals(WriteResult.Accepted("actor-1", ""), reboot(target = WriteKit.controlPlane))
+    }
+
     @Test
     fun withoutTheStartedRowNothingIsSent() = runTest {
         kit.openWindow()

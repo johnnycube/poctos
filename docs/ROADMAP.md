@@ -43,6 +43,9 @@ Decided by the owner:
   the owner took it out on 8 December 2026 (Q66): "this is a potential for disaster...put it in the backlog after
   v1.0.0, we need more experience before implementation of such a function". It is under "After 1.0 or never".
 - Force, the staged upgrade and the power cycle are not part of 1.0 either (Q68, 8 December 2026): "backlog after 1.0".
+- A reboot or shutdown that would leave etcd without its quorum, or that takes the only control plane node away, is
+  refused with its reason and nothing to confirm (Q67, 8 December 2026: "same as q66"). Allowing it after a warning
+  is under "After 1.0 or never".
 - One write window per cluster (Q64); a reboot is held for a second, a shutdown confirmed by typing the full hostname
   with its domain, as the list shows it (Q65). Both decided on 8 December 2026, as built.
 - A write is possible only inside a write window. The window is time-limited and opens with a fresh authentication,
@@ -65,6 +68,7 @@ Decided by the owner. None of these is part of 1.0, and some may never come:
 | --- | --- |
 | P2-26, upgrade of a machine | After 1.0. Decided by the owner on 8 December 2026 (Q66): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function". Built in P2-3 and taken out before any release |
 | P2-27, force, staged upgrade, power cycle | After 1.0. Decided by the owner on 8 December 2026 (Q68) |
+| P2-28, a write that breaks etcd's quorum or takes the only control plane node, after a warning | After 1.0. Refused until then; decided by the owner on 8 December 2026 (Q67): "same as q66" |
 | Reset of a machine | If it ever comes: only with the typed hostname and a second confirmation, never one tap |
 | Applying or patching a machine config | |
 | Bootstrap | |

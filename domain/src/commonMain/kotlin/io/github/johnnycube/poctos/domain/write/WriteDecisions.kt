@@ -8,7 +8,8 @@ import kotlin.time.Duration.Companion.minutes
 
 /**
  * The product decisions of the writes, each in one place (spec, "Writes"). One window per cluster (Q64) is the shape of
- * [WriteWindow]; no force, staged upgrade or power cycle (Q68) is that `MachineAction` has no such field.
+ * [WriteWindow]; no force, staged upgrade or power cycle (Q68) is that `MachineAction` has no such field; refusing a write
+ * that etcd's quorum or the only control plane node would not survive (Q67) is `EtcdRisk.refused`.
  */
 object WriteDecisions {
     /** Decided by the owner on 8 December 2026. */
@@ -22,9 +23,6 @@ object WriteDecisions {
         MachineActionKind.REBOOT -> WriteFriction.Hold
         MachineActionKind.SHUTDOWN -> WriteFriction.TypedHostname(target.hostname)
     }
-
-    /** Question 4, as recommended: a write that takes etcd below quorum, or the only control plane node, is warned about. */
-    const val REFUSE_ETCD_RISK: Boolean = false
 }
 
 /** What the user must do before a write is sent. */

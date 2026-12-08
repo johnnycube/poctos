@@ -30,6 +30,8 @@ These come after 1.0 or never:
 - **Upgrading a machine.** It comes after 1.0 at the earliest, once there is more experience with what can go wrong:
   the installer image of an Image Factory schematic, a skipped minor release, a downgrade. Use `talosctl upgrade`.
 - **Force, a staged upgrade and the power-cycle reboot.**
+- **A reboot or shutdown that takes etcd below its quorum, or of the only control plane node.** poctos refuses it;
+  allowing it after a warning comes after 1.0 at the earliest.
 - **Reset of a machine.** If it ever comes, only with the typed hostname and a second confirmation, never one tap.
 - **Applying or patching a machine config.**
 - **Bootstrap and etcd operations:** snapshot, defragmentation, removing a member.

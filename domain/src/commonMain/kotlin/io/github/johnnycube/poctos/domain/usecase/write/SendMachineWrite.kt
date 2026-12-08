@@ -50,7 +50,9 @@ import kotlin.time.Duration.Companion.seconds
  * 2. Asks the window for a [WriteTicket], bound to the lock epoch and to the window open now. No window, no ticket.
  * 3. Opens the session and asks the node again what it is, as [PlanMachineWrite] did: minutes may have passed since,
  *    and the address may belong to another machine now. A node that names another machine, or cannot say, gets
- *    nothing. A cancel up to here sends nothing and logs it.
+ *    nothing. A control plane node is judged again as the plan judged it ([EtcdRisk]): a member may have gone down
+ *    since, and a write that etcd's quorum or the only control plane node would not survive is not sent (Q67). A
+ *    cancel up to here sends nothing and logs it.
  * 4. Without interruption: checks the ticket, writes the started row, hands the ticket to the session's `MachineWrites`,
  *    which claims it and sends, and writes the outcome row. The send is bounded by [SEND_BOUND], longer than the
  *    library's own wait, and ends when its session closes, as at a lock: either is [WriteResult.Unknown], logged. So the step
@@ -97,6 +99,12 @@ class SendMachineWrite(
                         record.append(ActionOutcome.NOT_SENT, NotSentReason.OTHER_MACHINE.name)
                         WriteResult.NotSent(NotSentReason.OTHER_MACHINE)
                     }
+                }
+            }
+            if (target.controlPlane && EtcdRisk.of(session, target).refused) {
+                return withContext(NonCancellable) {
+                    record.append(ActionOutcome.NOT_SENT, NotSentReason.ETCD_QUORUM.name)
+                    WriteResult.NotSent(NotSentReason.ETCD_QUORUM)
                 }
             }
             session

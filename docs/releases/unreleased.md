@@ -12,7 +12,8 @@
   nothing changes. Before the sheet and again right before the send, the machine is asked who it is, and an address
   that now answers as another machine gets no write. A reboot is confirmed by holding its button for a second, a
   shutdown by typing the hostname as shown, with its domain if it has one. A control plane node says what etcd keeps
-  while it is away. After the write poctos follows the machine until it is back, or off (or, when it never answered,
+  while it is away, and a write that would leave etcd without its quorum, or that takes the only control plane node
+  away, is refused, with nothing to confirm. After the write poctos follows the machine until it is back, or off (or, when it never answered,
   may be off), and an answer that never came is shown as an unknown outcome, without a retry. Every write is recorded
   before and after the call in an action log in the encrypted database. Upgrading a machine is not in poctos: it
   waits for after 1.0 (the owner's decision of 8 December 2026); use `talosctl upgrade`. See Writes in the guide.

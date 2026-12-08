@@ -2,7 +2,6 @@ package io.github.johnnycube.poctos.domain.usecase.write
 
 import dev.zacsweers.metro.Inject
 import io.github.johnnycube.poctos.domain.model.ClusterId
-import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.LastWrite
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.MachineType
@@ -19,29 +18,6 @@ import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
-
-/** What taking a control plane node away does to etcd, from that node's member list. */
-sealed interface EtcdRisk {
-    /** [voting] members (learners do not vote); while this one is away, [remaining] remain, fewer than a quorum if [quorumLost]. */
-    data class Remaining(val voting: Int, val remaining: Int, val quorumLost: Boolean) : EtcdRisk
-
-    /** The only voting member, so the only control plane node: the Kubernetes API is down until it is back. */
-    data object OnlyControlPlane : EtcdRisk
-
-    /** The member list could not be read; the sheet says so instead of guessing. */
-    data class Unreadable(val failure: TalosFailure) : EtcdRisk
-
-    val severe: Boolean get() = this == OnlyControlPlane || (this is Remaining && quorumLost)
-
-    companion object {
-        fun of(members: List<EtcdMember>): EtcdRisk {
-            val voting = members.count { !it.isLearner }
-            if (voting <= 1) return OnlyControlPlane
-            val remaining = voting - 1
-            return Remaining(voting, remaining, quorumLost = remaining < voting / 2 + 1)
-        }
-    }
-}
 
 /** What the confirmation sheet of a write shows, or why there is none. */
 sealed interface WritePlan {
@@ -64,7 +40,10 @@ sealed interface WritePlan {
      */
     data class OtherMachine(val node: String, val expected: String, val actual: String) : WritePlan
 
-    /** Only with [WriteDecisions.REFUSE_ETCD_RISK]: the action would take etcd below quorum. */
+    /**
+     * The write would take etcd below its quorum, or the only control plane node away, or poctos cannot tell
+     * ([EtcdRisk.refused]): refused, with nothing to confirm (Q67).
+     */
     data class Refused(val risk: EtcdRisk) : WritePlan
 
     data class Ready(
@@ -73,8 +52,8 @@ sealed interface WritePlan {
         val target: WriteTarget,
         val action: MachineActionKind,
         val friction: WriteFriction,
-        /** Control plane nodes only. */
-        val etcd: EtcdRisk?,
+        /** Control plane nodes only: what remains of etcd, a quorum still. */
+        val etcd: EtcdRisk.Remaining?,
         /** The last write to this machine, when its outcome is unknown: the sheet names it, the confirmation carries it. */
         val previousUnknown: LastWrite?,
     ) : WritePlan {
@@ -88,8 +67,10 @@ sealed interface WritePlan {
 
 /**
  * Prepares the confirmation of a write (spec, "Before the write"): the role, the window, that the node is the machine
- * shown, the friction, the etcd warning of a control plane node and an earlier unknown outcome. `SendMachineWrite` checks the role, the friction, the window and the unknown outcome again; the
- * caller sends to [WritePlan.Ready.target], the machine as its node described itself.
+ * shown, the friction, what etcd keeps without a control plane node, and an earlier unknown outcome. A write that etcd's
+ * quorum or the only control plane node would not survive is [WritePlan.Refused] (Q67). `SendMachineWrite` checks the
+ * role, the friction, the window, the unknown outcome and etcd again; the caller sends to [WritePlan.Ready.target], the
+ * machine as its node described itself.
  */
 @Inject
 class PlanMachineWrite(
@@ -100,9 +81,10 @@ class PlanMachineWrite(
 ) {
     /**
      * [shown] is the machine as the screen shows it, from discovery. The node at its address is asked who it is: a
-     * hostname other than the one shown is [WritePlan.OtherMachine], and the type it reports decides the etcd warning,
-     * whatever discovery says. A type the node does not name counts as a control plane node, so the sheet warns rather
-     * than not. [WritePlan.Ready.target] is the machine as the node described itself: the write is sent with it.
+     * hostname other than the one shown is [WritePlan.OtherMachine], and the type it reports decides whether etcd is
+     * judged ([EtcdRisk.of]), whatever discovery says. A type the node does not name counts as a control plane node, so
+     * etcd is judged rather than not. [WritePlan.Ready.target] is the machine as the node described itself: the write is
+     * sent with it.
      */
     suspend operator fun invoke(cluster: ClusterId, shown: WriteTarget, action: MachineActionKind): WritePlan {
         val config = clusters.find(cluster) ?: return WritePlan.Failed(TalosFailure.UnknownCluster(cluster))
@@ -122,26 +104,21 @@ class PlanMachineWrite(
         }
         val target = WriteTarget(shown.node, identity.hostname, controlPlane = identity.machineType != MachineType.WORKER)
         val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())?.takeIf { it.unknown }
-        val etcd = if (target.controlPlane) {
-            when (val answer = session.etcdMembers(target.node)) {
-                is Outcome.Success -> EtcdRisk.of(answer.value)
-                is Outcome.Failure -> EtcdRisk.Unreadable(answer.failure)
-            }
-        } else {
-            null
-        }
+        val etcd = if (target.controlPlane) EtcdRisk.of(session, target) else null
         currentCoroutineContext().ensureActive()
-        if (refuseEtcdRisk && etcd?.severe == true) return WritePlan.Refused(etcd)
+        val remaining = when (etcd) {
+            null -> null
+            is EtcdRisk.Remaining -> if (etcd.refused) return WritePlan.Refused(etcd) else etcd
+            EtcdRisk.OnlyControlPlane, is EtcdRisk.Unreadable -> return WritePlan.Refused(etcd)
+        }
         return WritePlan.Ready(
             clusterName = config.name,
             roles = roles.names,
             target = target,
             action = action,
             friction = WriteDecisions.friction(action, target),
-            etcd = etcd,
+            etcd = remaining,
             previousUnknown = previous,
         )
     }
-
-    private val refuseEtcdRisk: Boolean get() = WriteDecisions.REFUSE_ETCD_RISK
 }

@@ -24,12 +24,14 @@ import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckLocalNetwork
+import io.github.johnnycube.poctos.domain.usecase.write.EtcdRisk
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
+import io.github.johnnycube.poctos.domain.write.WriteDecisions
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +53,9 @@ import kotlin.time.TimeSource
  * in docker. Prints the outcomes, never the talosconfig.
  *
  * Each write is planned (the node is asked who it is) and sent with the confirmation its friction asks for. A role that
- * allows it gets "not supported in container mode". A role that does not is refused by the gate before anything is
+ * allows it gets "not supported in container mode", unless etcd would not survive it (Q67): on a cluster of one
+ * control plane node, as `talosctl cluster create docker` makes by default, that node's plan is refused as the only
+ * control plane, and its send is not sent. A role that does not is refused by the gate before anything is
  * sent, and, sent once more as if the certificate were `os:admin`, refused by Talos with `PERMISSION_DENIED`: Talos
  * enforces the role whatever poctos believes it to be.
  *
@@ -99,6 +103,7 @@ class LiveTalosWritesTest {
                 val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(cluster.id)) as Outcome.Success).value
                 assertIs<OpenWriteWindow.Result.Opened>(OpenWriteWindow(window, reauth)(cluster.id, proof))
 
+                val controlPlanes = members.count { it.machineType.isControlPlane }
                 for (member in members) {
                     val shown = WriteTarget(member.node, member.hostname, controlPlane = true)
                     for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
@@ -112,12 +117,18 @@ class LiveTalosWritesTest {
                             println("$label: not allowed by the gate, nothing sent")
                             continue
                         }
-                        val ready = assertIs<WritePlan.Ready>(planned, label)
-                        val confirmation = when (val friction = ready.friction) {
-                            WriteFriction.Hold -> Confirmation.Held()
-                            is WriteFriction.TypedHostname -> Confirmation.Typed(friction.hostname)
+                        if (planned is WritePlan.Refused) {
+                            // Q67: etcd would not survive it; on a cluster of one control plane node that is the only one.
+                            assertEquals(true, member.machineType.isControlPlane, label)
+                            if (controlPlanes == 1) assertEquals(WritePlan.Refused(EtcdRisk.OnlyControlPlane), planned, label)
+                            val notSent = send(cluster.id, shown, action, confirmationFor(WriteDecisions.friction(action.kind, shown)))
+                            assertEquals(WriteResult.NotSent(NotSentReason.ETCD_QUORUM), notSent, label)
+                            assertEquals(ActionOutcome.NOT_SENT, log.all.last().outcome, label)
+                            println("$label: refused for etcd (${planned.risk}), nothing sent")
+                            continue
                         }
-                        val result = send(cluster.id, ready.target, action, confirmation)
+                        val ready = assertIs<WritePlan.Ready>(planned, label)
+                        val result = send(cluster.id, ready.target, action, confirmationFor(ready.friction))
                         println("$label: $result")
                         val failure = assertIs<WriteResult.Refused>(result, label).failure
                         if (certificateAllows) {
@@ -132,5 +143,10 @@ class LiveTalosWritesTest {
                 sessions.disposeAll()
             }
         }
+    }
+
+    private fun confirmationFor(friction: WriteFriction): Confirmation = when (friction) {
+        WriteFriction.Hold -> Confirmation.Held()
+        is WriteFriction.TypedHostname -> Confirmation.Typed(friction.hostname)
     }
 }

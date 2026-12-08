@@ -67,12 +67,24 @@ one is **Keep running**.
   (`talos-worker-2.lan`). The sheet says that the machine stays off until someone powers it on, at
   the machine, its BMC or its hypervisor.
 
-On a control plane node the sheet also says what etcd keeps while this node is away, from the node's etcd member list:
-how many voting members remain, that etcd loses its quorum and the Kubernetes API stops until the node is back, or
-that this is the only control plane node. If the list cannot be read, the sheet says so. poctos warns and lets you
-decide.
+On a control plane node poctos first counts what etcd keeps while this node is away. It asks every control plane
+node for its etcd status and reads etcd's member list. A member counts only when it answers as a voting member that
+follows a leader; learners do not vote. When enough remain for etcd's quorum, the sheet says so: "etcd has 3 voting
+members; while this one is away, the 2 that answered with a leader remain, and its quorum needs 2."
+
+poctos refuses, with the reason and nothing to confirm:
+
+- a write that would leave etcd without its quorum, for example rebooting a second control plane node of three
+  while the third is down,
+- a write to the only control plane node,
+- a write to a control plane node when poctos cannot read the machines or etcd's members, so it cannot tell.
+
+Bring the other control plane nodes back first, or use `talosctl`. poctos counts again right before the write leaves,
+and sends nothing if a member went down in the meantime.
 
 {{< screenshot src="feature-machines/write-sheet-control-plane/compact-dark.png" alt="Reboot machine sheet for talos-cp-2 of homelab: the consequence in words, the cluster and certificate role, the etcd note that 2 of 3 voting members remain, and the hold button Reboot talos-cp-2 beside Keep running" caption="Rebooting a control plane node" >}}
+
+{{< screenshot src="feature-machines/write-sheet-quorum/compact-dark.png" alt="Shut down machine sheet for talos-cp-2, refused: without talos-cp-2, 1 of etcd's 3 voting members answered with a leader, and its quorum needs 2. Bring the other control plane nodes back first. No button to confirm" caption="A write etcd would not survive is refused" >}}
 
 ## After the write
 
@@ -89,8 +101,9 @@ such:
 - **Outcome unknown.** The answer never came, or the connection closed while the write was on its way. poctos cannot
   tell whether the machine received it, says so with its own symbol, a question mark in a broken circle, and keeps
   looking at the machine so you can see what it does. There is no retry button.
-- **Not sent.** The window closed, the app locked, the connection could not be opened, or the machine at the address
-  answered as another machine or not at all right before the write left, and poctos says that nothing was sent.
+- **Not sent.** The window closed, the app locked, the connection could not be opened, the machine at the address
+  answered as another machine or not at all right before the write left, or etcd could no longer be shown to keep
+  its quorum, and poctos says that nothing was sent.
 
 Following is a read: it goes on after the window closed, pauses while poctos is locked and continues after you unlock.
 
@@ -113,4 +126,5 @@ another.", and confirming it acknowledges that. There is no export yet.
 Upgrading a machine is not part of poctos. The owner decided on 8 December 2026 that it waits until after 1.0: an
 upgrade can go wrong in more ways than a reboot (the installer image of an Image Factory schematic, a skipped minor
 release, a downgrade), and it needs more experience first. Use `talosctl upgrade`. Force, a staged upgrade and the
-power-cycle reboot wait for after 1.0 too.
+power-cycle reboot wait for after 1.0 too, and so does allowing a write that etcd's quorum or the only control plane
+node would not survive.

@@ -84,6 +84,12 @@ enum class NotSentReason {
 
     /** Right before the send, the node could not say what it is. */
     UNVERIFIED,
+
+    /**
+     * Right before the send, etcd's quorum or the only control plane node would not have survived the write, or poctos
+     * could not tell (Q67).
+     */
+    ETCD_QUORUM,
 }
 
 /** One row of the action log. Rows are appended, never changed. */

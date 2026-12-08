@@ -33,10 +33,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy
-import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_only
-import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_quorum
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_remaining
-import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_unreadable
 import io.github.johnnycube.poctos.feature.machines.resources.write_keep_running
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_shutdown
@@ -47,6 +44,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_log
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_other
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_other_machine
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_session
+import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_etcd
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_unverified
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_window
 import io.github.johnnycube.poctos.feature.machines.resources.write_outcome_accepted
@@ -54,7 +52,9 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_outcome_not_
 import io.github.johnnycube.poctos.feature.machines.resources.write_outcome_refused
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_nameless
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_other_machine
-import io.github.johnnycube.poctos.feature.machines.resources.write_plan_refused
+import io.github.johnnycube.poctos.feature.machines.resources.write_refused_only
+import io.github.johnnycube.poctos.feature.machines.resources.write_refused_quorum
+import io.github.johnnycube.poctos.feature.machines.resources.write_refused_unreadable
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_unverified
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_window
 import io.github.johnnycube.poctos.feature.machines.resources.write_previous_unknown
@@ -261,7 +261,7 @@ private fun SheetContent(route: Route.Machine, sheet: WriteSheet, onIntent: (Wri
             is WritePlan.Failed -> FailureLine(plan.failure)
             is WritePlan.NotAllowed -> Text(roleLine(plan.roles, sheet.action), style = MaterialTheme.typography.bodyMedium)
             WritePlan.RequiresWindow -> Text(stringResource(Res.string.write_plan_window), style = MaterialTheme.typography.bodyMedium)
-            is WritePlan.Refused -> Text(stringResource(Res.string.write_plan_refused), style = MaterialTheme.typography.bodyMedium)
+            is WritePlan.Refused -> PlanStop(refusal(plan.risk, route.hostname))
             is WritePlan.Unverified -> PlanStop(stringResource(Res.string.write_plan_unverified, route.node, failureText(plan.failure)))
             is WritePlan.OtherMachine -> PlanStop(
                 if (plan.actual.isBlank()) {
@@ -280,7 +280,8 @@ private fun SheetContent(route: Route.Machine, sheet: WriteSheet, onIntent: (Wri
 private fun PlanStop(text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(HealthState.FAILED, Modifier.padding(top = 2.dp))
-        UntrustedText(text, style = MaterialTheme.typography.bodyMedium, maxLength = 1024, maxLines = 10, allowLineBreaks = true)
+        // Room for an etcd refusal at twice the font size on a phone, whole.
+        UntrustedText(text, style = MaterialTheme.typography.bodyMedium, maxLength = 1024, maxLines = 16, allowLineBreaks = true)
     }
 }
 
@@ -344,22 +345,26 @@ private fun ReadySheet(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (Writ
     )
 }
 
-/** Warned, never refused (owner question 4). The quorum and the only control plane are failures in colour and word. */
+/** What remains of etcd while a control plane node is away: a quorum still, or the sheet would be a refusal (Q67). */
 @Composable
-private fun EtcdWarning(risk: EtcdRisk) {
-    val (state, text) = when (risk) {
-        is EtcdRisk.Remaining -> if (risk.quorumLost) {
-            HealthState.FAILED to stringResource(Res.string.write_etcd_quorum)
-        } else {
-            HealthState.WARNING to stringResource(Res.string.write_etcd_remaining, risk.voting, risk.remaining)
-        }
-        EtcdRisk.OnlyControlPlane -> HealthState.FAILED to stringResource(Res.string.write_etcd_only)
-        is EtcdRisk.Unreadable -> HealthState.UNKNOWN to stringResource(Res.string.write_etcd_unreadable, failureText(risk.failure))
-    }
+private fun EtcdWarning(risk: EtcdRisk.Remaining) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-        StatusGlyph(state, Modifier.padding(top = 2.dp))
-        UntrustedText(text, style = MaterialTheme.typography.bodyMedium, maxLines = 8, allowLineBreaks = true)
+        StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp))
+        UntrustedText(
+            stringResource(Res.string.write_etcd_remaining, risk.voting, risk.remaining, risk.needed),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 8,
+            allowLineBreaks = true,
+        )
     }
+}
+
+/** Why a write to a control plane node is refused (Q67): nothing to confirm, and no way around it in the app. */
+@Composable
+private fun refusal(risk: EtcdRisk, hostname: String): String = when (risk) {
+    is EtcdRisk.Remaining -> stringResource(Res.string.write_refused_quorum, hostname, risk.remaining, risk.voting, risk.needed)
+    EtcdRisk.OnlyControlPlane -> stringResource(Res.string.write_refused_only, hostname)
+    is EtcdRisk.Unreadable -> stringResource(Res.string.write_refused_unreadable, hostname, failureText(risk.failure))
 }
 
 @Composable
@@ -456,6 +461,7 @@ private fun notSentWords(reason: NotSentReason): String = stringResource(
         NotSentReason.LOG_UNAVAILABLE -> Res.string.write_not_sent_log
         NotSentReason.OTHER_MACHINE -> Res.string.write_not_sent_other_machine
         NotSentReason.UNVERIFIED -> Res.string.write_not_sent_unverified
+        NotSentReason.ETCD_QUORUM -> Res.string.write_not_sent_etcd
         NotSentReason.NOT_ALLOWED, NotSentReason.NOT_CONFIRMED, NotSentReason.TICKET_REFUSED -> Res.string.write_not_sent_other
     },
 )

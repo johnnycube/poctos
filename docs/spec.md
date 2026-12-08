@@ -611,7 +611,7 @@ The questions P2-3 left to the owner, decided on 8 December 2026. Each lives in 
 | Q64. One write window per cluster, or one for the app? | Per cluster, as built | `WriteWindow`, keyed by cluster |
 | Q65. The friction per action | As built: reboot, hold for one second; shutdown, the full hostname typed, with its domain, as the list shows it | `WriteDecisions.friction` |
 | Q66. The upgrade | Out of the app, into the backlog for after 1.0 (P2-26): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function" | `MachineAction` has no upgrade; `WritesArchitectureTest` keeps talos-kmp's `upgrade` unreachable |
-| Q67. A write that takes etcd below quorum, or the only control plane node | Warned about, not refused | `WriteDecisions.REFUSE_ETCD_RISK` |
+| Q67. A write that takes etcd below quorum, or the only control plane node | Refused, with the reason and nothing to confirm; also when poctos cannot tell. The owner: "same as q66": allowing them after a warning goes to the backlog for after 1.0 (P2-28) | `EtcdRisk.of` and `EtcdRisk.refused`, in `PlanMachineWrite` and again in `SendMachineWrite` |
 | Q68. Force, staged upgrade, power cycle | None before 1.0, "backlog after 1.0" (P2-27): the library's defaults are sent | `MachineAction` has no such field; `WritesArchitectureTest` holds the adapter to `reboot(node)` and `shutdown(node)` |
 
 What P2-3 had built for the upgrade, and what it taught, is kept for when it comes back (the code is in the history
@@ -677,7 +677,8 @@ the user sees, and never sending a write twice.
   name other than the screen's gets "The node at 10.20.0.22 says it is talos-cp-1, not talos-worker-2", and nothing to
   confirm. A node without a name gets nothing to confirm either, since typing nothing would confirm it; nor does a
   node that cannot be asked, or whose `HostnameStatus` poctos cannot read, with no other name to fall back on. The
-  node's type, not discovery's, decides the etcd warning, and a type it does not name counts as a control plane node.
+  node's type, not discovery's, decides whether etcd is judged, and a type it does not name counts as a control plane
+  node.
   The write is sent to the machine as the node described itself, and the node is asked again right before the send
   (see "Sending"). A name with characters beyond printable ASCII is shown as it is, with "compare it letter by
   letter": some of them look like others.
@@ -685,11 +686,28 @@ the user sees, and never sending a write twice.
   machine's hostname, address and type, and the action and its consequence in words: "Reboot talos-worker-2
   (10.20.0.22) of homelab. Its pods stop and it restarts; it is back in about a minute." The confirming button names
   the outcome ("Reboot talos-worker-2"), the other one is **Keep running**. Never a bare "OK".
-- **A control plane node** gets a warning from `etcdMembers` of that node: "etcd has 3 voting members; while this one
-  is away, 2 remain." When the rest would be fewer than a quorum: "etcd loses its quorum while this one is away: the
-  Kubernetes API stops until it is back." With a single control plane node: "This is the only control plane node: the
-  Kubernetes API is down until it is back." When the member list cannot be read, the sheet says so. Warned, not
-  refused (question 4).
+- **etcd's quorum and the only control plane** (Q67, decided by the owner on 8 December 2026: refused, "same as
+  q66"). Before the sheet of a control plane node, `EtcdRisk.of` asks discovery (of that node) for the control plane
+  nodes, the etcd status of each of them at once, and etcd's member list, from the node itself or else from the first
+  other control plane node that answers it. It counts as the cluster health does: the voting members are the
+  members of the list that are not learners, and a quorum needs `voting / 2 + 1`. A member counts as remaining only
+  on its own fresh answer, as a voting member that follows a leader (leader id not 0), and the node itself never
+  counts. A member that does not answer, has no leader or is a learner does not count, so a member that is down
+  already is never counted twice, and a learner neither adds a vote nor makes the quorum larger.
+  - Enough remain: the sheet says "etcd has 3 voting members; while this one is away, the 2 that answered with a
+    leader remain, and its quorum needs 2."
+  - Too few would remain, for example a second member of three while one is down: refused, with the failed glyph and
+    nothing to confirm: "poctos does not send this. Without talos-cp-2, 1 of etcd's 3 voting members answered with
+    a leader, and its quorum needs 2: etcd and the Kubernetes API would stop. Bring the other control plane nodes
+    back first."
+  - The only voting member, the only control plane node: refused, "talos-cp-1 is the only control plane node:
+    without it etcd and the Kubernetes API stop." A node that is a learner takes no vote away and is never the only
+    one.
+  - Discovery or the member list cannot be read: refused, since what remains cannot be counted.
+
+  The refusal is the sheet that sends nothing, as for a node that answers as another machine. It also refuses the
+  reboot that would bring back a cluster that has lost its quorum already; `talosctl` can do that. Allowing these
+  writes after a warning, as P2-3 first built it, waits for after 1.0 (BACKLOG P2-28).
 - **Friction by action** (Q65):
 
   | Action | Confirmation |
@@ -719,7 +737,9 @@ the user sees, and never sending a write twice.
 3. It opens the session and asks the node again what it is, as the sheet did: the confirmation may be minutes old, and
    the address may belong to another machine by now (a DHCP lease, a DNS name that resolves elsewhere). A node that
    names another machine, by name or type, is not sent the write (`OTHER_MACHINE`), and neither is one that cannot
-   say (`UNVERIFIED`): nothing was sent, so the outcome is "not sent", never unknown. Then, without interruption
+   say (`UNVERIFIED`): nothing was sent, so the outcome is "not sent", never unknown. A control plane node is judged
+   again as the sheet judged it, since a member may have gone down since: a write that etcd's quorum or the only
+   control plane node would not survive, or that poctos cannot judge, is not sent (`ETCD_QUORUM`). Then, without interruption
    (`NonCancellable`): it checks the ticket, writes the "started" row of the action log, hands the ticket to the
    session's `MachineWrites`, and writes the outcome row. The gateway
    claims the ticket before anything else; `claim()` refuses it after any lock or background since the confirmation,
@@ -838,7 +858,9 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   accepted write, a timeout and a broken call (unknown outcome), the mapping of each result, a used ticket, a ticket
   of another cluster. `WritesArchitectureTest` scans every module, for the upgrade the adapter too.
 - `domain`: the window, the ticket, the proofs, the gate (role, friction, window, lock, one write per confirmation,
-  the log rows, the bound, a session that closes), the etcd warnings, the follower.
+  the log rows, the bound, a session that closes), the etcd judgement and its refusals (Q67: one of three down
+  refuses a second, the only control plane node, a learner is no voter, a healthy cluster of three is allowed, and
+  again right before the send), the follower.
   `WriteGateArchitectureTest` keeps the domain's side narrow.
 - ViewModel: the window (opens only with a fresh authentication, closes on time, background and lock, checked at send
   time), one write per confirmation, no retry after an unknown outcome, the progress from a scripted `machineStatus`
@@ -884,7 +906,8 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
 
 - **The link to pock8s, QR import, and Omni and proxy endpoints** come in 0.5 (P2-8, P2-4, P2-11).
 - **Writes** come in 0.6 (P2-3): reboot and shutdown, and nothing else. Built; see "Writes".
-- **After 1.0:** the upgrade (Q66, P2-26); force, the staged upgrade and the power cycle (Q68, P2-27).
+- **After 1.0:** the upgrade (Q66, P2-26); force, the staged upgrade and the power cycle (Q68, P2-27); a write that
+  etcd's quorum or the only control plane node would not survive, allowed after a warning (Q67, P2-28).
 - **After 1.0 or never:** reset of a machine, and if it ever comes only with the typed hostname and a second
   confirmation; applying or patching a machine config; bootstrap; etcd operations (snapshot, defragmentation,
   removing a member); a Keystore-held Ed25519 key (P2-6, decision 0001); iOS and desktop apps (P2-12).
