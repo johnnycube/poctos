@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -142,6 +143,22 @@ class AreaViewModelTest {
         assertEquals(1, calls().count { it == TalosCall.MOUNTS })
         stack.value = open
         assertEquals(2, calls().count { it == TalosCall.MOUNTS })
+    }
+
+    /** A reopened area refreshes at once: its last answer shows as being refreshed, never as if it were current. */
+    @Test
+    fun aReopenedAreaRefreshesAtOnce() = runTest {
+        val area = viewModel(MachineArea.DISKS)
+        val open = stack.value
+        stack.value = DrillStack(Route.Members(DemoTalos.homelab.id))
+        assertEquals(1, calls().count { it == TalosCall.DISKS })
+        harness.homelab.hold()
+        stack.value = open
+        assertTrue(area.state.value.refreshing)
+        assertNotNull(area.state.value.content)
+        harness.homelab.release()
+        assertFalse(area.state.value.refreshing)
+        assertEquals(2, calls().count { it == TalosCall.DISKS })
     }
 
     @Test

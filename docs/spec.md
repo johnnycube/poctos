@@ -290,7 +290,8 @@ it could not be asked at all for that reason, or when every one of its parts fai
 that reboots, comes back, and a part that answered may answer again. A pause is never silent: the toggle stays on, says "Paused" to
 a screen reader, and a line under the title says that polling waits for a refresh that gets an answer. A refresh by
 hand still asks. After an unlock or a granted local network permission every screen on the stack loads again by
-itself, and polls on if the choice was on; a ViewModel whose route was closed loads only once it is opened again. A refresh keeps the shown content, dimmed, until the answer replaces it.
+itself, and polls on if the choice was on; a ViewModel whose route was closed loads nothing until it is opened again,
+and then refreshes at once, its last answer dimmed as any refresh's. A refresh keeps the shown content, dimmed, until the answer replaces it.
 
 ### Context chrome and layout
 
