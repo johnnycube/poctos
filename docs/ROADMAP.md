@@ -34,8 +34,8 @@ after a history audit. The notes "while the repository is private" on the websit
 
 ### Writes
 
-0.6 is the first version that changes a machine. Until then the product rule stands: no write call of the Talos API
-exists in the app.
+0.6 is the first version that changes a machine. Before it, no write call of the Talos API existed in the app. The
+spec section "Writes" in `docs/spec.md` settles what follows.
 
 Decided by the owner:
 
