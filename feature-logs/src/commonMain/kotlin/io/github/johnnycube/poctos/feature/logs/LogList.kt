@@ -41,8 +41,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import io.github.johnnycube.poctos.domain.model.LogMarker
 import io.github.johnnycube.poctos.feature.logs.resources.Res
 import io.github.johnnycube.poctos.feature.logs.resources.logs_dropped
@@ -71,6 +73,9 @@ internal fun logRowTag(key: Long): String = "log:$key"
 internal const val ROW_LENGTH: Int = 2_000
 
 private const val DROPPED_KEY = "dropped"
+
+/** About two cells of the terminal face. */
+private val HANGING_INDENT = 1.2.em
 
 /** Key of the spacer after the last row: following scrolls to it, so a tall wrapped last line shows its end. */
 private const val END_KEY = "end"
@@ -161,19 +166,24 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
     }
 }
 
-/** A line of the node, in the terminal face: untrusted, cut for the row at [ROW_LENGTH], opened whole by a tap. */
+/**
+ * A line of the node, in the terminal face: untrusted, cut for the row at [ROW_LENGTH], opened whole by a tap. A wrapped
+ * line hangs its continuation by [HANGING_INDENT], so where one line ends and the next begins stays visible.
+ */
 @Composable
 private fun LineRow(row: LogRow.Line, wrap: Boolean, highlight: Regex?, onIntent: (LogsIntent) -> Unit, modifier: Modifier) {
     val open = stringResource(Res.string.logs_open_line)
+    val terminal = PoctosTheme.type.terminal
+    val style = remember(terminal, wrap) { if (wrap) terminal.copy(textIndent = TextIndent(restLine = HANGING_INDENT)) else terminal }
     Row(
         modifier
             .clickable(onClickLabel = open) { onIntent(LogsIntent.OpenLine(row.key)) }
-            .padding(horizontal = Dimensions.ScreenInset, vertical = 1.dp),
+            .padding(horizontal = Dimensions.ScreenInset, vertical = 2.dp),
     ) {
         UntrustedText(
             row.line.text,
             if (wrap) Modifier.weight(1f) else Modifier,
-            style = PoctosTheme.type.terminal,
+            style = style,
             maxLength = ROW_LENGTH,
             maxLines = if (wrap) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Clip,

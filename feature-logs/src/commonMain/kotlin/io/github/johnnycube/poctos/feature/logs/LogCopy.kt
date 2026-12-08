@@ -22,7 +22,22 @@ object LogCopy {
             chars += size
             taken++
         }
-        val text = lines.takeLast(taken).joinToString("\n") { it.line.text }
+        val text = lines.takeLast(taken).joinToString("\n") { clean(it.line.text) }
         return LogCopyText(text, taken, lines.size)
     }
+
+    /**
+     * The line without control characters but the tab: a carriage return, an escape or a backspace pasted into a
+     * terminal can hide or run what the reader did not see (paste-jacking). The screen shows them as escapes; the
+     * clipboard gets nothing in their place.
+     */
+    fun clean(text: String): String =
+        if (text.none(::isControl)) text else text.filterNot(::isControl)
+
+    /** C0 but the tab, DEL and C1, by code: the characters themselves are not for the source. */
+    private fun isControl(char: Char): Boolean = char != '\t' && (char.code < SPACE || char.code in DEL..LAST_C1)
+
+    private const val SPACE = 0x20
+    private const val DEL = 0x7F
+    private const val LAST_C1 = 0x9F
 }

@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +54,7 @@ import io.github.johnnycube.poctos.feature.logs.resources.logs_copied
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copied_newest
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copy
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copy_description
+import io.github.johnnycube.poctos.feature.logs.resources.logs_broke
 import io.github.johnnycube.poctos.feature.logs.resources.logs_ended
 import io.github.johnnycube.poctos.feature.logs.resources.logs_ended_empty
 import io.github.johnnycube.poctos.feature.logs.resources.logs_filter_clear
@@ -66,6 +69,7 @@ import io.github.johnnycube.poctos.feature.logs.resources.logs_lines_filtered
 import io.github.johnnycube.poctos.feature.logs.resources.logs_opening
 import io.github.johnnycube.poctos.feature.logs.resources.logs_stopped
 import io.github.johnnycube.poctos.feature.logs.resources.logs_subtitle_kernel
+import io.github.johnnycube.poctos.feature.logs.resources.logs_subtitle_machine
 import io.github.johnnycube.poctos.feature.logs.resources.logs_subtitle_service
 import io.github.johnnycube.poctos.feature.logs.resources.logs_waiting
 import io.github.johnnycube.poctos.feature.logs.resources.logs_wrap
@@ -78,12 +82,11 @@ import io.github.johnnycube.poctos.ui.chips.ToggleChip
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
-import io.github.johnnycube.poctos.ui.layout.LayoutClass
-import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.LARGE_FONT_SCALE
+import io.github.johnnycube.poctos.ui.text.UntrustedString
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.text.detailLines
@@ -108,6 +111,9 @@ object LogsTags {
 /** How long the copy notice stays. Long enough to read twice; the polite live region says it once. */
 private const val COPIED_SHOWN_MILLIS = 6_000L
 
+/** How long the activity runs for a log without a line. */
+internal const val QUIET_AFTER_MILLIS = 5_000L
+
 /** The share of the screen's height a stopped stream's banner may take before it scrolls. */
 private const val BANNER_SHARE = 0.35f
 
@@ -115,14 +121,21 @@ private const val BANNER_SHARE = 0.35f
 private val FilterMaxWidth = 520.dp
 
 /**
+ * The width from which a line keeps to one row by default and the filter stands beside the toggles: the log's own width,
+ * not the window's, since beside its machine a log has about 400 dp of a medium window. It grows with the font size.
+ */
+internal val WideLogMinWidth = 600.dp
+
+/**
  * The log of a service or the kernel log of one machine (backlog P2-2; spec, "Logs"). Stateless: [state] in, [onIntent]
  * out. [onCopy] takes lines of the node: a line holds a token more often than it should, so the app copies them as
  * sensitive, flagged for the keyboard and cleared on lock.
  *
  * Laid out as pock8s's log viewer, so the two read alike: a title over the target, the filter with the toggles, the
- * activity on the hairline, then the log, oldest line first, in the terminal face. Compact windows wrap long lines and
- * stack the filter over the toggles; wider ones keep a line to a row, scrolled sideways, with the filter beside the
- * toggles. A large font stacks them at every width.
+ * activity on the hairline, then the log, oldest line first, in the terminal face. Narrower than [WideLogMinWidth]
+ * (times the font scale), as on a phone or beside the machine on a medium window, long lines wrap and the filter stands
+ * over the toggles; wider, a line keeps to a row, scrolled sideways, with the filter beside the toggles. A large font
+ * wraps by default at every width, and moves Copy into the title as an icon, so the log keeps its room on a phone.
  */
 @Composable
 fun LogsScreen(
@@ -132,8 +145,6 @@ fun LogsScreen(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    val layout = LocalLayoutClass.current
-    val wrap = state.wrap ?: (layout == LayoutClass.COMPACT)
     // The field keeps its own text so typing never waits for the ViewModel; both are saved, so they agree after recreation.
     var filter by rememberSaveable { mutableStateOf(state.filter) }
     val setFilter: (String) -> Unit = { text ->
@@ -147,14 +158,20 @@ fun LogsScreen(
             onIntent(LogsIntent.Copied(taken.lines, taken.of))
         }
     }
+    val fontScale = LocalDensity.current.fontScale
+    val largeFont = fontScale >= LARGE_FONT_SCALE
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // A long failure at a large font must not push the log off a phone: the banner scrolls within a third of it.
+        val wide = maxWidth >= WideLogMinWidth * fontScale
+        val wrap = state.wrap ?: (!wide || largeFont)
+        // A long failure at a large font must not push the log off a phone: the banner's text scrolls within a third of it.
         val bannerMax = maxHeight * BANNER_SHARE
         Column(Modifier.fillMaxSize()) {
-            Header(state)
-            Toolbar(state, onIntent, filter, setFilter, wrap, layout, copy)
+            Header(state, copyInTitle = largeFont, copy = copy)
+            Toolbar(state, onIntent, filter, setFilter, wrap, stacked = !wide, withCopy = !largeFont, copy = copy)
             CopiedNotice(state.copied, onIntent)
-            ActivityBar(state.opening, stringResource(Res.string.logs_opening, sourceName(state.route.source), state.route.hostname))
+            // Said, not drawn: the service id goes through the same escaping as the text on screen.
+            val opening = stringResource(Res.string.logs_opening, spoken(sourceName(state.route.source)), spoken(state.route.hostname))
+            ActivityBar(state.opening && !quietFor(state), opening)
             HorizontalDivider(color = PoctosTheme.colors.line)
             if (state.stoppedWithLines) StoppedBanner(state, onIntent, bannerMax)
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -181,15 +198,39 @@ fun LogsScreen(
     }
 }
 
+/**
+ * Whether the log has been waiting for its first line for [QUIET_AFTER_MILLIS]. Talos says nothing when a stream opens,
+ * so a log the node does not write to looks like one still opening: after that long the activity stops, and "No lines
+ * yet" says what is known. A line, a failure or another attempt starts it over.
+ */
+@Composable
+private fun quietFor(state: LogsState): Boolean {
+    var quiet by remember { mutableStateOf(false) }
+    LaunchedEffect(state.opening) {
+        quiet = false
+        if (state.opening) {
+            delay(QUIET_AFTER_MILLIS)
+            quiet = true
+        }
+    }
+    return quiet
+}
+
 @Composable
 internal fun sourceName(source: LogSource): String = when (source) {
     is LogSource.Service -> source.id
     LogSource.Kernel -> stringResource(Res.string.logs_kernel_title)
 }
 
-/** The source as the title, the machine under it, and how many lines there are; the actions sit in the toolbar. */
+/** Text of a machine as a screen reader should say it: with the escapes `UntrustedText` draws, never raw. */
+internal fun spoken(raw: String): String = UntrustedString.of(raw).visibleText
+
+/**
+ * The source as the title, the machine under it, and how many lines there are. The actions sit in the toolbar, but for
+ * Copy at a large font, which moves here as an icon.
+ */
 @Composable
-private fun Header(state: LogsState) {
+private fun Header(state: LogsState, copyInTitle: Boolean, copy: () -> Unit) {
     val route = state.route
     TitleWithActions(
         title = {
@@ -202,12 +243,23 @@ private fun Header(state: LogsState) {
                 modifier = Modifier.testTag(LogsTags.TITLE).semantics { heading() },
             )
         },
-        actions = {},
+        actions = {
+            if (copyInTitle) {
+                IconAction(
+                    PoctosIcons.Paste,
+                    stringResource(Res.string.logs_copy_description),
+                    { if (state.lineRows > 0) copy() },
+                    Modifier.testTag(LogsTags.COPY),
+                )
+            }
+        },
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     )
-    val subtitle = when (route.source) {
-        is LogSource.Service -> stringResource(Res.string.logs_subtitle_service, route.hostname, route.node)
-        LogSource.Kernel -> stringResource(Res.string.logs_subtitle_kernel, route.hostname, route.node)
+    // At a large font the kind of log goes, so the machine takes a line less and the log keeps its room.
+    val subtitle = when {
+        copyInTitle -> stringResource(Res.string.logs_subtitle_machine, route.hostname, route.node)
+        route.source is LogSource.Service -> stringResource(Res.string.logs_subtitle_service, route.hostname, route.node)
+        else -> stringResource(Res.string.logs_subtitle_kernel, route.hostname, route.node)
     }
     UntrustedText(
         subtitle,
@@ -238,7 +290,8 @@ private fun Toolbar(
     filter: String,
     setFilter: (String) -> Unit,
     wrap: Boolean,
-    layout: LayoutClass,
+    stacked: Boolean,
+    withCopy: Boolean,
     copy: () -> Unit,
 ) {
     val toggles: @Composable () -> Unit = {
@@ -256,15 +309,17 @@ private fun Toolbar(
             description = stringResource(Res.string.logs_wrap_description),
             modifier = Modifier.testTag(LogsTags.WRAP),
         )
-        TextAction(
-            stringResource(Res.string.logs_copy),
-            onClick = copy,
-            enabled = state.lineRows > 0,
-            modifier = Modifier.testTag(LogsTags.COPY),
-            leading = { Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText())) },
-        )
+        if (withCopy) {
+            val description = stringResource(Res.string.logs_copy_description)
+            TextAction(
+                stringResource(Res.string.logs_copy),
+                onClick = copy,
+                enabled = state.lineRows > 0,
+                modifier = Modifier.testTag(LogsTags.COPY).semantics { contentDescription = description },
+                leading = { Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText())) },
+            )
+        }
     }
-    val stacked = layout == LayoutClass.COMPACT || LocalDensity.current.fontScale >= LARGE_FONT_SCALE
     val padding = Modifier.fillMaxWidth().padding(horizontal = Dimensions.ScreenInset, vertical = 6.dp)
     if (stacked) {
         Column(padding, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -341,14 +396,18 @@ private fun StoppedBanner(state: LogsState, onIntent: (LogsIntent) -> Unit, maxH
     val failure = state.failure
     Surface(color = PoctosTheme.colors.raised, modifier = Modifier.fillMaxWidth().testTag(LogsTags.STOPPED)) {
         Column(
-            Modifier
-                .heightIn(max = maxHeight)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Dimensions.ScreenInset, vertical = 8.dp),
+            Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                if (failure != null) {
+            // Only the text scrolls: Follow again stays in reach at any font size.
+            Box(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()).semantics { liveRegion = LiveRegionMode.Polite }) {
+                if (failure is TalosFailure.Unreachable) {
+                    // The stream had lines, so the node was reached through the cluster's CA: it broke, nothing more.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                        StatusGlyph(HealthState.UNKNOWN, Modifier.padding(top = 2.dp))
+                        Text(stringResource(Res.string.logs_broke), style = MaterialTheme.typography.bodyMedium)
+                    }
+                } else if (failure != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Muted(stringResource(Res.string.logs_stopped))
                         FailureSentence(failure)

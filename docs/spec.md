@@ -164,8 +164,10 @@ A service's log (`talosctl logs <service>`) or the kernel log (`talosctl dmesg`)
 viewer is pock8s's, so the two apps read alike: the source as the title with the machine under it and the number of
 lines, a filter field, the toggles and **Copy**, then the log, oldest line first, in the `terminal` face. Compact
 windows wrap long lines and put the filter over the toggles; medium and expanded windows keep a line to a row,
-scrolled sideways as one, and put the filter beside the toggles; a large font (1.3 and more) stacks them at every
-width. On medium and expanded windows the log sits beside its machine, as the machine beside its member list
+scrolled sideways as one, and put the filter beside the toggles. The log decides by its own width, not the window's:
+below 600 dp times the font scale, as beside its machine on a medium window, it wraps and stacks like a phone. A large
+font (1.3 and more) wraps by default at every width, moves **Copy** into the title as an icon, and drops the kind of
+log from the line under the title. A wrapped line hangs its continuation by about two cells. On medium and expanded windows the log sits beside its machine, as the machine beside its member list
 (`PaneLayout`).
 
 - **Follow and pause.** While following, each batch scrolls to the newest line. Scrolling back pauses at once; a
@@ -174,13 +176,15 @@ width. On medium and expanded windows the log sits beside its machine, as the ma
   gesture. **Wrap** follows the window until the user chooses.
 - **Filter.** Case-insensitive text, matches highlighted. The app's notes between the lines are hidden while
   filtering, and "No line in the buffer matches" offers to clear it.
-- **A line in full.** A tap opens the line in a sheet (a popover on wider windows), selectable, with **Copy line**
-  and, for a line the gateway cut at 16 KiB, a note that it is the beginning.
+- **A line in full.** A tap opens the line in a sheet (a popover on wider windows), with **Copy line** and, for a
+  line the gateway cut at 16 KiB, a note that it is the beginning. Unlike pock8s's, the text is not selectable: the
+  system's Copy of a selection would bypass the sensitive clipboard.
 - **Copy** takes the lines shown, without the app's notes. Lines of a node hold a token more often than they should,
   so both copies go through the sensitive clipboard: the clip is flagged sensitive, which hides it from the clipboard
   preview and keyboards, and the lock clears it if it is still the app's. pock8s also clears it after 60 seconds;
   poctos does not yet. A copy holds at most 200,000 characters, the newest whole lines, so it fits Android's Binder
   limit; the screen says when it took fewer than it shows and that the lock takes the copy off the clipboard.
+  Control characters but the tab are left out of a copy, so a pasted line cannot hide or run text (paste-jacking).
 - **Memory.** A ring of 5,000 lines and 2,000,000 characters, oldest first out; a note at the top says how many lines
   it let go. A new follow starts with the last 500 lines of a service and the whole kernel buffer. A line arrives
   through talos-kmp's `LogLimits` (lines up to 16 KiB, 4 MiB buffered); lines that came faster than the app took
@@ -190,12 +194,18 @@ width. On medium and expanded windows the log sits beside its machine, as the ma
   lock ends it before the sessions close and no failure of the closed client is shown. Coming back, an unlock, a
   granted permission and **Retry** follow again from the lines kept, asking only for new lines, with the note
   "Followed again" where lines may be missing. A stream that ends or breaks keeps its lines under a banner that says
-  why, calm, with **Follow again**; a failure before the first line (refused, unreachable, TLS, local network) takes
+  why, calm, with **Follow again** outside its scrolling text; a stream that breaks after lines came says only that
+  the connection broke, not the unreachable text with its CA hint, since the node was reached. A log the node does not
+  write to looks like one still opening, as Talos does not say when a stream opened: the activity stops after five
+  seconds, and "No lines yet" stays. A failure before the first line (refused, unreachable, TLS, local network) takes
   the log's place, with **Retry** or **Grant access**. A log the machine does not have fails as the node's answer.
 - **Nothing of a log is saved.** Saved state holds the filter, follow and wrap. Lines live in the ViewModel's memory
-  only; once the route left the stack and the stream stopped, the ViewModel lets go of them and of the choices.
-- **Untrusted.** Every line, the service id and the failure text go through `UntrustedText`; a row draws at most
-  2,000 characters of a line, the sheet the whole line.
+  only. Closing the log (its route leaves the stack) ends the stream at once and lets go of the lines and the choices.
+  A lock keeps them in memory, as it keeps the machine's answers: the lock screen and `FLAG_SECURE` hide them, and
+  reading a process's memory is outside the threat model.
+- **Untrusted.** Every line, the service id and the failure text go through `UntrustedText`, and labels a screen
+  reader says (the service row's action, the opening activity) use its escaped text; a row draws at most 2,000
+  characters of a line, the sheet the whole line.
 
 ### Refresh
 
@@ -486,8 +496,7 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
 
 ## Open questions
 
-- Logs: whether a copy is also cleared after 60 seconds, as in pock8s; whether a lock should drop the lines kept
-  in memory; whether to offer the other logs a machine lists (`logIds`) that are not services.
+- Logs: whether to offer the other logs a machine lists (`logIds`) that are not services.
 - Which of reboot, shutdown and upgrade Talos allows to `os:operator` and which only to `os:admin`; how long the
   write window stays open (pock8s: 10 minutes).
 - Omni and talosconfigs whose contexts use proxy endpoints: import them, or refuse them with a reason.

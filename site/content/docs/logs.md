@@ -18,9 +18,10 @@ as the node writes them, and the newest line stays in view while **Follow** is o
 - **Scroll back** to read older lines: following pauses at once. A button at the bottom counts the lines that came
   since; tap it, or scroll to the very end, to follow again.
 - **Follow** in the toolbar does the same without a gesture, for a keyboard or a screen reader.
-- **Wrap** breaks long lines on a phone. On wider windows a line keeps to one row, and the log scrolls sideways as a
-  whole; turn **Wrap** on to break them there too.
-- **Tap a line** to read it whole, select part of it, or copy it.
+- **Wrap** breaks long lines where the log is narrow: on a phone, beside its machine on a foldable, and at a large
+  font size. A wrapped line indents its continuation, so you can tell where the next line begins. Where the log is
+  wide, a line keeps to one row and the log scrolls sideways as a whole; turn **Wrap** on to break them there too.
+- **Tap a line** to read it whole or copy it.
 
 {{< screenshot src="feature-logs/logs-paused/compact-light.png" alt="The log of etcd, paused: Follow is off, a note that 1200 older lines are no longer kept, JSON lines, and a button at the bottom with 3 new lines" caption="Paused, with three new lines below" >}}
 
@@ -32,8 +33,13 @@ resize the window.
 
 ## Copy
 
+At a large font size **Copy** moves next to the title, as an icon, and the kind of log leaves the line under the
+title, so the log keeps its room.
+
 **Copy** puts the lines shown on the clipboard, one per line: all lines, or the matching ones while a filter is on.
-**Copy line** in a line's sheet copies that line. A log holds a token or a password more often than it should, so
+**Copy line** in a line's sheet copies that line. These are the only ways to copy a log: its text cannot be selected,
+so nothing of it reaches the clipboard without the protection below. Control characters, such as a carriage return or
+an escape, are left out of a copy, so a pasted line cannot hide or run anything you did not see. A log holds a token or a password more often than it should, so
 poctos copies log lines as sensitive: Android does not show them in the clipboard preview, and keyboards do not
 suggest them. When poctos locks and the clipboard still holds what it copied, poctos clears it. A copy holds at most
 200,000 characters; when the lines shown are more, poctos copies the newest lines that fit and says how many.
@@ -51,6 +57,9 @@ poctos follows a log only while you look at it. A few seconds after you leave it
 when you come back, it follows again from the lines it kept and asks only for new ones, with the note "Followed
 again" where lines may be missing. The same happens after the app locked and you unlock it. Rotating or resizing does
 not reconnect.
+
+A log the node does not write to shows "No lines yet"; its activity indicator stops after a few seconds, since Talos
+does not say when a stream has opened.
 
 When the node ends the stream, or the connection breaks, the lines read so far stay, and a banner above them says why,
 with **Follow again**. When the log cannot be opened at all, because the node cannot be reached, the certificate's

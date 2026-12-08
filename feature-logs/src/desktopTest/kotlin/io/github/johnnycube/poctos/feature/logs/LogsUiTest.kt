@@ -1,20 +1,33 @@
 package io.github.johnnycube.poctos.feature.logs
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.withKeyDown
 import io.github.johnnycube.poctos.domain.model.LogLine
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
@@ -91,12 +104,48 @@ class LogsUiTest {
         assertEquals(listOf("kern: info: a line"), copied)
     }
 
+    /**
+     * Copy line is the only way out of the sheet: no text selection, whose system Copy would put the line on the
+     * clipboard unflagged and leave it there after the lock.
+     */
+    @Test
+    fun theSheetOffersNoCopyButTheSensitiveOne() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val line = LogRow.Line(0, LogLine("kern: info: token=abc"))
+        val platform = RecordingClipboard()
+        setContent {
+            CompositionLocalProvider(LocalClipboard provides platform) {
+                Themed(compact) { LogsScreen(LogSamples.kernel.copy(selected = line), {}, {}) }
+            }
+        }
+        val text = onNode(hasAnyAncestor(hasTestTag(LINE_SHEET_TAG)) and hasText("token=abc", substring = true))
+        text.performTouchInput { doubleClick() }
+        text.performKeyInput {
+            withKeyDown(Key.CtrlLeft) {
+                pressKey(Key.A)
+                pressKey(Key.C)
+            }
+        }
+        text.performTouchInput { longClick() }
+        waitForIdle()
+        assertEquals(0, platform.set, "nothing of the sheet reaches the platform clipboard unflagged")
+    }
+
+    private class RecordingClipboard : Clipboard {
+        var set = 0
+
+        override suspend fun getClipEntry(): ClipEntry? = null
+
+        override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+            set++
+        }
+    }
+
     /** A stream that stopped keeps its lines under the banner; Follow again asks again. */
     @Test
     fun aStoppedStreamOffersToFollowAgain() {
         val intents = mutableListOf<LogsIntent>()
         ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.broke, intents::add, {}) }) {
-            onNodeWithText("cannot be reached", substring = true).assertExists()
+            onNodeWithText("connection to the node broke", substring = true).assertExists()
             onNodeWithTag(logRowTag(39)).assertExists()
             onNodeWithText("Follow again").performClick()
         }
@@ -110,6 +159,18 @@ class LogsUiTest {
             onNodeWithText("Grant access").performClick()
         }
         assertEquals(LogsIntent.Resolve, intents.single())
+    }
+
+    /** A log without a line shows its activity for a while, then says it has no lines yet and stops. */
+    @Test
+    fun aQuietLogStopsItsActivity() = runDesktopComposeUiTest(width = 400, height = 860) {
+        mainClock.autoAdvance = false
+        setContent { Themed(compact) { LogsScreen(LogSamples.waiting, {}, {}) } }
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithContentDescription("Opening the log of kubelet", substring = true).assertExists()
+        onNodeWithText("No lines yet", substring = true).assertExists()
+        mainClock.advanceTimeBy(QUIET_AFTER_MILLIS)
+        onNodeWithContentDescription("Opening the log of kubelet", substring = true).assertDoesNotExist()
     }
 
     /** The filter's text survives a rotation, typed or not yet answered by the ViewModel. */

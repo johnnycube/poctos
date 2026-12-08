@@ -5,6 +5,7 @@
     <!-- Under the title: "service log · talos-worker-1 · 10.20.0.21". -->
     <string name="logs_subtitle_service">service log · %1$s · %2$s</string>
     <string name="logs_subtitle_kernel">dmesg · %1$s · %2$s</string>
+    <string name="logs_subtitle_machine">%1$s · %2$s</string>
     <plurals name="logs_lines">
         <item quantity="one">%1$d line</item>
         <item quantity="other">%1$d lines</item>
@@ -33,6 +34,7 @@
     <string name="logs_ended_empty">The node ended the log without a line.</string>
     <string name="logs_ended">The node ended the stream. The lines read so far stay.</string>
     <string name="logs_stopped">The log stopped. The lines read so far stay.</string>
+    <string name="logs_broke">The connection to the node broke. The lines read so far stay.</string>
     <string name="logs_follow_again">Follow again</string>
     <plurals name="logs_dropped">
         <item quantity="one">%1$d older line is no longer kept: poctos keeps the newest %2$d.</item>
