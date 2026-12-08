@@ -7,6 +7,7 @@ import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
@@ -22,13 +23,17 @@ import java.io.File
  * - every module of the classpath is covered by an entry, so no library ships without its licence shown;
  * - every module pattern still matches a module, so the index does not keep what was dropped;
  * - every text named exists, and every text of the folders is named by an entry;
- * - Bouncy Castle, Wire and the Talos protocol definitions are listed.
+ * - Bouncy Castle, Wire, talos-kmp and the Talos protocol definitions are listed, and every library entry covers a module;
+ * - the app's NOTICE text equals the root `NOTICE`, and talos-kmp's equals the sibling's file.
  *
  * A pattern is `group:artifact`, `group:*`, or `group.*:*`, which covers the group and every group below it.
  */
 object LicenceIndex {
     const val FILE = "index.json"
-    val REQUIRED = listOf("bouncycastle", "wire", "talos-protos")
+    val REQUIRED = listOf("bouncycastle", "wire", "talos-protos", "talos-kmp")
+
+    /** The `group` values of the index, in the order that the screen draws them (an empty group is not drawn). */
+    val GROUPS = listOf("app", "fonts", "glyphs", "libraries", "protocol")
 
     data class Entry(val id: String, val group: String, val texts: List<String>, val modules: List<String>)
 
@@ -57,9 +62,27 @@ object LicenceIndex {
         }
     }
 
-    /** One line per disagreement; empty when the index, the classpath [modules] (`group:artifact`) and [textNames] agree. */
-    fun problems(entries: List<Entry>, modules: Set<String>, textNames: Set<String>): List<String> {
+    /**
+     * One line per disagreement; empty when the index, the classpath [modules] (`group:artifact`) and [textNames] agree.
+     * [notices] are the NOTICE texts that are copies of a file elsewhere (the app's root `NOTICE`, a sibling library's
+     * `NOTICE`), by the name they have in the licence folders: each is named by an entry and equals its original.
+     */
+    fun problems(
+        entries: List<Entry>,
+        modules: Set<String>,
+        textNames: Set<String>,
+        texts: Map<String, ByteArray> = emptyMap(),
+        notices: Map<String, ByteArray> = emptyMap(),
+    ): List<String> {
         val problems = mutableListOf<String>()
+        entries.filter { it.group !in GROUPS }.forEach { problems += "Entry ${it.id} is in the group ${it.group}, which the screen does not know." }
+        entries.filter { it.group == "libraries" && it.modules.isEmpty() }.forEach { problems += "Library entry ${it.id} covers no module." }
+        notices.forEach { (name, original) ->
+            when {
+                entries.none { name in it.texts } -> problems += "No entry names $name, the copy of a NOTICE."
+                texts[name]?.contentEquals(original) != true -> problems += "$name differs from the NOTICE it copies."
+            }
+        }
         entries.groupBy { it.id }.filterValues { it.size > 1 }.keys.forEach { problems += "Entry id $it is used twice." }
         REQUIRED.filter { id -> entries.none { it.id == id } }.forEach { problems += "Entry $it is missing." }
         entries.forEach { entry ->
@@ -78,6 +101,16 @@ object LicenceIndex {
 
 /** Fails the build when `index.json` and the release runtime classpath or the licence folders disagree ([LicenceIndex]). */
 abstract class VerifyLicenceIndex : DefaultTask() {
+    /** The root `NOTICE` of the app, which `poctos-NOTICE.txt` copies. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val appNotice: RegularFileProperty
+
+    /** The `NOTICE` of the sibling library talos-kmp, which `talos-kmp-NOTICE.txt` copies. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val talosNotice: RegularFileProperty
+
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val licences: ConfigurableFileCollection
@@ -94,7 +127,13 @@ abstract class VerifyLicenceIndex : DefaultTask() {
         val texts = ApkLicences.texts(licences.files.toList())
         val index = texts[LicenceIndex.FILE] ?: throw GradleException("${ApkLicences.LIBRARY_SOURCE}/${LicenceIndex.FILE} is missing.")
         val entries = LicenceIndex.parse(index.decodeToString())
-        val problems = LicenceIndex.problems(entries, modules.get(), texts.keys)
+        val problems = LicenceIndex.problems(
+            entries,
+            modules.get(),
+            texts.keys,
+            texts,
+            mapOf("poctos-NOTICE.txt" to appNotice.get().asFile.readBytes(), "talos-kmp-NOTICE.txt" to talosNotice.get().asFile.readBytes()),
+        )
         val reportFile: File = report.get().asFile
         reportFile.parentFile.mkdirs()
         reportFile.writeText(problems.joinToString(separator = "\n", postfix = "\n").ifBlank { "OK: ${entries.size} entries, ${modules.get().size} modules\n" })

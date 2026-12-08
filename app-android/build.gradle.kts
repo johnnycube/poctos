@@ -8,10 +8,7 @@ import io.github.johnnycube.poctos.buildlogic.VerifyLicenceIndex
 import io.github.johnnycube.poctos.buildlogic.VerifyReleaseManifest
 import io.github.johnnycube.poctos.buildlogic.VerifySameCode
 import java.security.MessageDigest
-import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
-import org.gradle.api.artifacts.result.ResolvedComponentResult
-import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -157,7 +154,7 @@ androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         val verify = tasks.register<VerifyApkLicences>("verifyReleaseLicences") {
             group = "verification"
-            description = "Fails unless the release APK holds every text of ui-kit/licenses, unchanged, under assets/licenses/."
+            description = "Fails unless the release APK holds every text of the licence folders, unchanged, under assets/licenses/ (ui-kit/licenses and app-android/licenses)."
             apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
             licences.from(licenceSource)
             report.set(layout.buildDirectory.file("reports/release-licences.txt"))
@@ -167,23 +164,21 @@ androidComponents {
             group = "verification"
             description = "Fails unless every library of the release runtime classpath has its licence in the index of the licence screen."
             licences.from(licenceSource)
+            // The root NOTICE and the sibling library's NOTICE, which the index copies unchanged.
+            appNotice.set(rootProject.layout.projectDirectory.file("NOTICE"))
+            talosNotice.set(rootProject.layout.projectDirectory.file("../talos-kmp/NOTICE"))
+            // The module's group and name, as for pock8s: the included talos-kmp appears as `io.github.johnnycube:talos-kmp-*`,
+            // the same as from Maven. The root build's own projects are not libraries.
+            val resolution = variant.runtimeConfiguration.incoming.resolutionResult
             modules.set(
-                variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root ->
-                    val found = sortedSetOf<String>()
-                    val seen = mutableSetOf<ResolvedComponentResult>()
-                    fun walk(component: ResolvedComponentResult) {
-                        if (!seen.add(component)) return
-                        when (val id = component.id) {
-                            is ModuleComponentIdentifier -> found += "${id.group}:${id.module}"
-                            // A library built beside this repository (talos-kmp): `:talos-kmp:talos-kmp-api` is `talos-kmp:talos-kmp-api`.
-                            is ProjectComponentIdentifier -> id.buildTreePath.split(":").filter { it.isNotEmpty() }
-                                .takeIf { it.size >= 2 }?.let { found += "${it.first()}:${it.last()}" }
-                            else -> Unit
+                resolution.rootComponent.map {
+                    resolution.allComponents
+                        .filter { component ->
+                            val id = component.id
+                            !(id is ProjectComponentIdentifier && id.build.buildPath == ":")
                         }
-                        component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { walk(it.selected) }
-                    }
-                    walk(root)
-                    found
+                        .mapNotNull { component -> component.moduleVersion?.let { "${it.group}:${it.name}" } }
+                        .toSortedSet()
                 },
             )
             report.set(layout.buildDirectory.file("reports/licence-index.txt"))
