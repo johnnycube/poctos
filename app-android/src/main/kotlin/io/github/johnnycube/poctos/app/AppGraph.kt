@@ -16,6 +16,7 @@ import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.Storage
 import io.github.johnnycube.poctos.data.db.PoctosDatabase
 import io.github.johnnycube.poctos.data.db.SqlClusterRepository
+import io.github.johnnycube.poctos.data.talos.TalosCertificateDates
 import io.github.johnnycube.poctos.data.talos.TalosSessionFactory
 import io.github.johnnycube.poctos.data.talos.TalosconfigImport
 import io.github.johnnycube.poctos.data.vault.AuthPrompt
@@ -26,6 +27,7 @@ import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
 import io.github.johnnycube.poctos.data.vault.UserAuthenticator
 import io.github.johnnycube.poctos.data.vault.WrappingKey
+import io.github.johnnycube.poctos.domain.port.CertificateDates
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
@@ -34,6 +36,7 @@ import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.port.LocalNetworkAccess
 import io.github.johnnycube.poctos.domain.port.TalosconfigReader
 import io.github.johnnycube.poctos.domain.session.DefaultClusterSessions
+import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
@@ -79,7 +82,6 @@ interface AppGraph {
     val talosconfigSources: TalosconfigSources
     val localNetworkAccess: AndroidLocalNetworkAccess
     val clusterRepository: ClusterRepository
-    val clock: Clock
 
     @DependencyGraph.Factory
     fun interface Factory {
@@ -87,8 +89,11 @@ interface AppGraph {
     }
 
     @Provides
-    fun provideShellUseCases(observeClusters: ObserveClusters, removeCluster: RemoveCluster): ShellUseCases =
-        ShellUseCases(observeClusters, removeCluster)
+    fun provideShellUseCases(
+        observeClusters: ObserveClusters,
+        removeCluster: RemoveCluster,
+        checkCertificates: CheckCertificates,
+    ): ShellUseCases = ShellUseCases(observeClusters, removeCluster, checkCertificates)
 
     @Provides
     fun provideMachineUseCases(
@@ -196,6 +201,10 @@ interface AppGraph {
     /** The client key leaves the vault only when a session opens, and lives as long as that session. */
     @Provides
     fun provideClusterSessionFactory(): ClusterSessionFactory = BuildVariant.clusterSessionFactory(TalosSessionFactory(Dispatchers.IO))
+
+    /** The CA's end date for the certificate warnings, read with Bouncy Castle as at the import. */
+    @Provides
+    fun provideCertificateDates(): CertificateDates = TalosCertificateDates()
 
     @Provides
     fun provideTalosconfigReader(clock: Clock): TalosconfigReader = TalosconfigImport(clock, Dispatchers.Default)

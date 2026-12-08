@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.shell
 
 import androidx.compose.runtime.Immutable
+import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
@@ -41,7 +42,8 @@ data class ClusterRow(
     val endpoints: List<String>,
     val nodes: List<String>,
     val certificateNotAfter: Instant?,
-    val certificateExpired: Boolean,
+    /** The client certificate or the CA inside the warning period or expired (P3-5); empty when both last. */
+    val certificateNotices: List<CertificateNotice> = emptyList(),
 )
 
 sealed interface ShellIntent {

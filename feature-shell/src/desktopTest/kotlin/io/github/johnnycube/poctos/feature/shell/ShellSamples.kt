@@ -1,5 +1,7 @@
 package io.github.johnnycube.poctos.feature.shell
 
+import io.github.johnnycube.poctos.domain.model.CertificateKind
+import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.navigation.DrillStack
@@ -16,21 +18,23 @@ internal object ShellSamples {
         endpoints = listOf("192.168.10.11", "192.168.10.12", "192.168.10.13"),
         nodes = listOf("192.168.10.11"),
         certificateNotAfter = Instant.parse("2027-12-01T09:00:00Z"),
-        certificateExpired = false,
     )
     private val edge = ClusterRow(
         ClusterBadge(ClusterId("edge"), "edge-admin", RoleAdvice.ADMIN, listOf("os:admin")),
         endpoints = listOf("edge.example.invalid:50000"),
         nodes = listOf("10.40.0.11"),
         certificateNotAfter = Instant.parse("2026-11-30T09:00:00Z"),
-        certificateExpired = true,
+        certificateNotices = listOf(
+            CertificateNotice(CertificateKind.CLIENT, Instant.parse("2026-11-30T09:00:00Z"), expired = true),
+            CertificateNotice(CertificateKind.CA, Instant.parse("2027-01-02T09:00:00Z"), expired = false),
+        ),
     )
     private val basement = ClusterRow(
         ClusterBadge(ClusterId("basement"), "basement", RoleAdvice.MORE_THAN_READ, listOf("os:operator")),
         endpoints = listOf("[fd00:10::11]:50000"),
         nodes = emptyList(),
-        certificateNotAfter = null,
-        certificateExpired = false,
+        certificateNotAfter = Instant.parse("2026-12-20T09:00:00Z"),
+        certificateNotices = listOf(CertificateNotice(CertificateKind.CLIENT, Instant.parse("2026-12-20T09:00:00Z"), expired = false)),
     )
     val rows = listOf(basement, edge, homelab)
 

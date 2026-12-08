@@ -9,6 +9,7 @@ import io.github.johnnycube.poctos.domain.model.TalosconfigText
 import io.github.johnnycube.poctos.domain.model.VaultRef
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.model.VaultState
+import io.github.johnnycube.poctos.domain.port.CertificateDates
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.IdGenerator
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlin.time.Instant
 
 class FakeClusterRepository(initial: List<TalosCluster> = emptyList()) : ClusterRepository {
     private val clusters = MutableStateFlow(initial.associateBy { it.id })
@@ -97,4 +99,9 @@ class SequentialIds(private val prefix: String = "id-") : IdGenerator {
     private var next = 1
 
     override fun newId(): String = prefix + next++
+}
+
+/** The CA dates by PEM text; a text not in [byPem] has none, as a PEM that is not a certificate. */
+class FakeCertificateDates(var byPem: Map<String, Instant> = emptyMap()) : CertificateDates {
+    override fun notAfter(pem: String): Instant? = byPem[pem]
 }

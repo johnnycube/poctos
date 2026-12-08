@@ -10,6 +10,7 @@ import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.model.VaultState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Instant
 
 // App-scoped outbound ports. One instance each in AppGraph. Adapters implement them; tests use the hand-written fakes of
 // `domain-testing`, never mocks. No port writes to a cluster: poctos is read-only.
@@ -58,6 +59,14 @@ interface CredentialVault {
 fun interface TalosconfigReader {
     /** Fails with `InvalidTalosconfig` when the text is not a talosconfig at all. */
     suspend fun read(source: TalosconfigText): Outcome<TalosconfigPreview>
+}
+
+/**
+ * Reads when a certificate in PEM ends. X.509 lives in the gateway (`data-talos`), not in the domain. A text that is not
+ * a certificate has no date: null, never a failure, since the date only decides whether to warn.
+ */
+fun interface CertificateDates {
+    fun notAfter(pem: String): Instant?
 }
 
 /** Random identifiers for clusters. A port so tests get stable ids. */

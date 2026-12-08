@@ -451,7 +451,9 @@ class HomeUiTest {
                 val remove = onNodeWithTag(HomeTags.remove("basement")).fetchSemanticsNode().boundsInRoot
                 val title = onNodeWithText("Clusters").fetchSemanticsNode().boundsInRoot
                 val add = onNodeWithTag(HomeTags.ADD).fetchSemanticsNode().boundsInRoot
-                assertEquals(below, remove.top >= name.bottom, "Remove below the name at font scale $fontScale")
+                // Below starts at the text's start; beside, it starts after the text. Its height says nothing: a row with a
+                // certificate notice is tall enough that Remove, centred beside it, starts below the name's line.
+                assertEquals(below, remove.left < name.right, "Remove below the name at font scale $fontScale")
                 assertEquals(below, title.top >= add.bottom, "Title below Add cluster at font scale $fontScale")
             }
         }

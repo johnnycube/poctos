@@ -50,6 +50,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.CertificateKind
+import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -57,7 +59,10 @@ import io.github.johnnycube.poctos.feature.shell.ClusterRow
 import io.github.johnnycube.poctos.feature.shell.ShellIntent
 import io.github.johnnycube.poctos.feature.shell.resources.Res
 import io.github.johnnycube.poctos.feature.shell.resources.home_add_cluster
+import io.github.johnnycube.poctos.feature.shell.resources.home_ca_expired
+import io.github.johnnycube.poctos.feature.shell.resources.home_ca_expires
 import io.github.johnnycube.poctos.feature.shell.resources.home_certificate_expired
+import io.github.johnnycube.poctos.feature.shell.resources.home_certificate_expires
 import io.github.johnnycube.poctos.feature.shell.resources.home_certificate_valid
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_body
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_title
@@ -86,6 +91,7 @@ import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
+import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedString
 import io.github.johnnycube.poctos.ui.text.UntrustedText
@@ -94,6 +100,7 @@ import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlinx.coroutines.delay
+import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
 
 object HomeTags {
@@ -418,24 +425,39 @@ private fun ClusterText(row: ClusterRow, wide: Boolean, modifier: Modifier = Mod
 
 @Composable
 private fun CertificateLine(row: ClusterRow) {
-    val notAfter = row.certificateNotAfter ?: return
     val colors = PoctosTheme.colors
-    // ISO date in UTC: unambiguous in every locale, and what talosctl and openssl show.
-    val date = notAfter.toString().take(DATE_LENGTH)
-    if (row.certificateExpired) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(
-                PoctosIcons.Insecure,
-                contentDescription = null,
-                tint = colors.status(HealthState.FAILED),
-                modifier = Modifier.size(14.dp.scaledLikeText()),
-            )
-            Text(stringResource(Res.string.home_certificate_expired, date), style = MaterialTheme.typography.bodySmall, color = colors.text)
+    val notAfter = row.certificateNotAfter
+    if (notAfter != null && row.certificateNotices.none { it.kind == CertificateKind.CLIENT }) {
+        Text(
+            stringResource(Res.string.home_certificate_valid, isoDate(notAfter)),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textMuted,
+        )
+    }
+    row.certificateNotices.forEach { notice ->
+        // The sentence says it in words; the glyph is the state, so neither colour nor the glyph carries it alone.
+        val state = if (notice.expired) HealthState.FAILED else HealthState.WARNING
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            StatusGlyph(state, size = 14.dp.scaledLikeText())
+            Text(certificateNoticeText(notice), style = MaterialTheme.typography.bodySmall, color = colors.text)
         }
-    } else {
-        Text(stringResource(Res.string.home_certificate_valid, date), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
     }
 }
+
+@Composable
+private fun certificateNoticeText(notice: CertificateNotice): String = stringResource(
+    when (notice.kind) {
+        CertificateKind.CLIENT -> if (notice.expired) Res.string.home_certificate_expired else Res.string.home_certificate_expires
+        CertificateKind.CA -> if (notice.expired) Res.string.home_ca_expired else Res.string.home_ca_expires
+    },
+    isoDate(notice.notAfter),
+)
+
+/** ISO date in UTC: unambiguous in every locale, and what talosctl and openssl show. */
+private fun isoDate(instant: Instant): String = instant.toString().take(DATE_LENGTH)
 
 /**
  * Asks before a cluster and its key leave the phone. Drawn by the shell over everything, as an in-window overlay: a

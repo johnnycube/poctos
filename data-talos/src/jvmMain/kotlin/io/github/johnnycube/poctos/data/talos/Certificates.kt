@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.data.talos
 
 import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
+import io.github.johnnycube.poctos.domain.port.CertificateDates
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
 import org.bouncycastle.asn1.x500.style.BCStyle
 import org.bouncycastle.asn1.x500.style.IETFUtils
@@ -17,6 +18,8 @@ import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
+import kotlin.time.Instant
+import kotlin.time.toKotlinInstant
 
 /**
  * Reading the certificates and keys of a talosconfig, with Bouncy Castle's provider as talos-kmp does: it parses
@@ -119,4 +122,16 @@ internal object Certificates {
     }
 
     private fun ByteArray.toHex(): String = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+}
+
+/**
+ * When the first certificate of a PEM text ends, read with Bouncy Castle as at the import: the CA that the member list
+ * and Home warn about before it expires (P3-5). A text that holds no readable certificate has no date.
+ */
+class TalosCertificateDates : CertificateDates {
+    override fun notAfter(pem: String): Instant? = try {
+        Certificates.certificates(pem).firstOrNull()?.notAfter?.toInstant()?.toKotlinInstant()
+    } catch (_: Exception) {
+        null
+    }
 }

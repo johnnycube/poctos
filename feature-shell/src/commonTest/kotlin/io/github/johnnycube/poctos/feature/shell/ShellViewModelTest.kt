@@ -1,13 +1,17 @@
 package io.github.johnnycube.poctos.feature.shell
 
 import androidx.lifecycle.SavedStateHandle
+import io.github.johnnycube.poctos.domain.model.CertificateKind
+import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.testing.FakeCertificateDates
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 import io.github.johnnycube.poctos.navigation.DrillStack
@@ -33,11 +37,11 @@ class ShellViewModelTest {
     private val vault = FakeCredentialVault()
     private val sessions = FakeClusterSessions()
     private val time = TestTime(Instant.parse("2026-12-05T10:00:00Z"))
+    private val caDates = FakeCertificateDates()
 
     private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()) = ShellViewModel(
         saved,
-        ShellUseCases(ObserveClusters(clusters), RemoveCluster(clusters, vault, sessions)),
-        time,
+        ShellUseCases(ObserveClusters(clusters), RemoveCluster(clusters, vault, sessions), CheckCertificates(caDates, time)),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     )
 
@@ -49,7 +53,7 @@ class ShellViewModelTest {
         assertEquals(listOf("edge", "homelab"), state.clusters.map { it.badge.name })
         assertEquals(listOf(RoleAdvice.ADMIN, RoleAdvice.READ_ONLY), state.clusters.map { it.badge.advice })
         assertEquals(listOf("os:reader"), state.clusters[1].badge.roles)
-        assertFalse(state.clusters[1].certificateExpired)
+        assertEquals(emptyList(), state.clusters[1].certificateNotices)
         assertNull(state.bar.cluster)
         assertFalse(state.consumesBack)
     }
@@ -59,7 +63,26 @@ class ShellViewModelTest {
         val shell = viewModel()
         time.jumpWallClock(Instant.parse("2028-01-01T00:00:00Z"))
         clusters.save(lab.copy(name = "homelab-2"))
-        assertTrue(shell.state.value.clusters.first { it.badge.id == lab.id }.certificateExpired)
+        assertEquals(
+            listOf(CertificateNotice(CertificateKind.CLIENT, lab.identity.notAfter!!, expired = true)),
+            shell.state.value.clusters.first { it.badge.id == lab.id }.certificateNotices,
+        )
+    }
+
+    /** P3-5 with a fixed clock: nothing before the warning period, a warning inside it, for the CA as well. */
+    @Test
+    fun aCertificateOrCaThatExpiresSoonIsAWarning() = runTest {
+        val caNotAfter = Instant.parse("2026-12-30T00:00:00Z")
+        caDates.byPem = mapOf(lab.caPem to caNotAfter)
+        time.jumpWallClock(Instant.parse("2026-11-29T00:00:00Z"))
+        val shell = viewModel()
+        assertEquals(emptyList(), shell.state.value.clusters.first { it.badge.id == lab.id }.certificateNotices)
+        time.jumpWallClock(Instant.parse("2026-12-01T00:00:00Z"))
+        clusters.save(lab.copy(name = "homelab-2"))
+        assertEquals(
+            listOf(CertificateNotice(CertificateKind.CA, caNotAfter, expired = false)),
+            shell.state.value.clusters.first { it.badge.id == lab.id }.certificateNotices,
+        )
     }
 
     @Test

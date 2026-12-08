@@ -92,7 +92,7 @@ fun PoctosApp(graph: AppGraph) {
 
 @Composable
 private fun Unlocked(graph: AppGraph) {
-    val shell = viewModel { ShellViewModel(createSavedStateHandle(), graph.shellUseCases, graph.clock) }
+    val shell = viewModel { ShellViewModel(createSavedStateHandle(), graph.shellUseCases) }
     val state by shell.state.collectAsStateWithLifecycle()
     BackHandler(enabled = state.consumesBack) { shell.back() }
     ShellScreen(

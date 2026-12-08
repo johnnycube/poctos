@@ -8,6 +8,9 @@
     <string name="home_import">Import a talosconfig</string>
     <string name="home_certificate_valid">Certificate valid until %1$s</string>
     <string name="home_certificate_expired">Certificate expired on %1$s</string>
+    <string name="home_certificate_expires">Certificate expires on %1$s</string>
+    <string name="home_ca_expired">CA expired on %1$s</string>
+    <string name="home_ca_expires">CA expires on %1$s</string>
     <string name="home_manage">Manage</string>
     <string name="home_manage_done">Done</string>
     <string name="home_managing">Managing: every cluster shows Remove</string>

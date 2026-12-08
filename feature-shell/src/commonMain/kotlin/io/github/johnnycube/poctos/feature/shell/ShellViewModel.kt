@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.time.Clock
 
 /**
  * State of the adaptive shell: the clusters for Home and the rail, the chrome's cluster and machine, and the drill
@@ -33,7 +32,6 @@ import kotlin.time.Clock
 class ShellViewModel(
     private val savedState: SavedStateHandle,
     private val useCases: ShellUseCases,
-    private val clock: Clock,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
     private val navigatorImpl = ShellNavigator(savedState)
@@ -132,16 +130,13 @@ class ShellViewModel(
         savedState[KEY_REMOVAL] = id?.value
     }
 
-    private fun row(cluster: TalosCluster): ClusterRow {
-        val notAfter = cluster.identity.notAfter
-        return ClusterRow(
-            badge = badgeOf(cluster),
-            endpoints = cluster.endpoints,
-            nodes = cluster.nodes,
-            certificateNotAfter = notAfter,
-            certificateExpired = notAfter != null && clock.now() > notAfter,
-        )
-    }
+    private fun row(cluster: TalosCluster): ClusterRow = ClusterRow(
+        badge = badgeOf(cluster),
+        endpoints = cluster.endpoints,
+        nodes = cluster.nodes,
+        certificateNotAfter = cluster.identity.notAfter,
+        certificateNotices = useCases.checkCertificates(cluster),
+    )
 
     companion object {
         private const val KEY_REMOVAL = "shell.removal"

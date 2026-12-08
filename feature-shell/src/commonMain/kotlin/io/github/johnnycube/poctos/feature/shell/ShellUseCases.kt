@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.feature.shell
 
+import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 
@@ -7,4 +8,5 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 class ShellUseCases(
     val observeClusters: ObserveClusters,
     val removeCluster: RemoveCluster,
+    val checkCertificates: CheckCertificates,
 )
