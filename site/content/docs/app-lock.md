@@ -42,6 +42,22 @@ without overwriting it. No request starts until you unlock, and the connections 
 open until it timed out, five minutes at most. An import in progress forgets the talosconfig. After you unlock, the
 screens you had open come back and load again by themselves, and **Every 30 s** goes on where it was on.
 
+## The clipboard
+
+poctos copies in two ways: **Copy** and **Copy line** in a [log](../logs/#copy), and text you select and copy
+yourself, such as the `talosctl` command and the CA fingerprint when you [add a cluster](../add-cluster/), or the text
+in a log's filter field. All of it is copied as sensitive: on Android 13 and newer the clipboard preview hides it, and
+keyboards that honour the flag keep it out of their clipboard history. poctos takes the copy off the clipboard after
+60 seconds and when it locks, but only while the clipboard still holds it: what you copied since, in poctos or in
+another app, stays. If poctos is in the background or the screen is off at that moment, Android does not let it look,
+so it clears the copy when you come back to it. If Android ends poctos in the meantime, or you swipe it away, the next
+start clears the copy, or lets the rest of its 60 seconds run out.
+
+A log line can carry terminal control codes, such as the escape sequences that colour or hide text. poctos leaves
+them out of every copy: tabs and line breaks stay, a Windows line end becomes a line break, and a carriage return on
+its own becomes a space, so the words on either side stay apart. So when you paste into a terminal, a hidden sequence
+or a carriage return cannot act there.
+
 ## When the screen lock is removed
 
 Android invalidates the vault key when you remove the screen lock, that is, set it to None or Swipe. In rare cases

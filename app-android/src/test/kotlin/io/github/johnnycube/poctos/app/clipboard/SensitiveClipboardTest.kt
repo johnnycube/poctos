@@ -58,6 +58,15 @@ class SensitiveClipboardTest {
     }
 
     @Test
+    fun everyCopyLosesTheControlCharactersATerminalActsOn() = runTest {
+        val clipboard = clipboard()
+        clipboard.copy("\u001B[31mERROR\u001B[0m token=abc\r\n", sensitive = true)
+        assertEquals("[31mERROR[0m token=abc\n", port.clip?.text)
+        clipboard.copy("talosctl dmesg\u001B]0;x\u0007", sensitive = false)
+        assertEquals("talosctl dmesg]0;x", port.clip?.text)
+    }
+
+    @Test
     fun aSensitiveCopyIsClearedAfterSixtySeconds() = runTest {
         clipboard().copy("password: hunter2", sensitive = true)
         advanceTimeBy(59.seconds)

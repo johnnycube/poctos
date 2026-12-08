@@ -17,6 +17,10 @@
 
 ## Changed
 
+- **Copies leave out terminal control codes.** A log line can hold escape sequences that colour, retitle or hide
+  text, and a carriage return that lets the rest of a line overwrite its start. Every copy, from a Copy button or of
+  text you select, leaves out the control characters other than tabs and line breaks; a carriage return on its own
+  becomes a space.
 - **TLS 1.3 only.** poctos offers TLS 1.3 and nothing older, as Talos speaks it. An endpoint that answers only in
   TLS 1.2 or older is not a Talos node but something in between: a proxy or load balancer that ends TLS, a firewall
   that inspects TLS, as some company and hotel networks have, or another service on that address. poctos refuses it,

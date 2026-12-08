@@ -183,7 +183,9 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   so both copies are sensitive (see "Clipboard"). A copy holds at most 200,000 characters, the newest whole lines, so
   it fits Android's Binder limit; the screen says when it took fewer than it shows, and when the copy leaves the
   clipboard.
-  Control characters but the tab are left out of a copy, so a pasted line cannot hide or run text (paste-jacking).
+  The control characters a terminal acts on are left out of a copy, as of every copy of the app ("Clipboard"), so a
+  pasted line cannot hide or run text (paste-jacking); a line stays one line, so a line break inside it becomes a
+  space, as a lone carriage return does.
 - **Memory.** A ring of 5,000 lines and 2,000,000 characters, oldest first out; a note at the top says how many lines
   it let go. A new follow starts with the last 500 lines of a service and the whole kernel buffer. A line arrives
   through talos-kmp's `LogLimits` (lines up to 16 KiB, 4 MiB buffered); lines that came faster than the app took
@@ -459,7 +461,12 @@ never by its text or a fixed label, so a later copy, in poctos or elsewhere, is 
 the lock comes while Android hides the clipboard from the app (in the background, with the screen off), the clear
 waits until the app's window has focus again and then removes only its own clip. A new process adopts a flagged clip
 of an ended one by the marker key and the copy time on the monotonic clock, and clears it when its 60 seconds are up.
-A plain copy is never cleared. Today the log viewer is the only place that copies.
+A plain copy is never cleared. Today every copy is sensitive: the log viewer's buttons, and what the user selects and
+copies (the `talosctl` command and the CA fingerprint of the import, the log's filter field).
+
+Every copy, plain or sensitive, loses DEL, the C1 controls and every C0 control except tab and line feed, so an escape
+sequence or a carriage return from a log line cannot act in the terminal it is pasted into (`pasteSafe` in `ui-kit`,
+ported from pock8s); a CR LF becomes a line feed and a lone CR a space, so the words around it stay apart.
 
 ## Persistence
 

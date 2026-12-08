@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.app.clipboard
 
 import io.github.johnnycube.poctos.ui.clipboard.TextCopier
+import io.github.johnnycube.poctos.ui.clipboard.pasteSafe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -57,6 +58,9 @@ sealed interface ClipMarker {
  *
  * A plain copy (a name, a command) replaces the clip like any other copy and is never cleared.
  *
+ * Every copy, plain or sensitive, from a button or from Compose's own copy, loses the control characters a terminal
+ * acts on ([pasteSafe]).
+ *
  * Call it from the main thread; [scope] runs the timer on it.
  */
 class SensitiveClipboard(
@@ -77,7 +81,7 @@ class SensitiveClipboard(
 
     override fun copy(text: String, sensitive: Boolean) {
         val marker = newMarker()
-        port.put(text, sensitive, marker)
+        port.put(pasteSafe(text), sensitive, marker)
         forget()
         orphanChecked = true
         if (sensitive) track(marker, clearAfter)

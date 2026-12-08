@@ -56,6 +56,20 @@ class CopyTextTest {
     }
 
     @Test
+    fun withoutACopierTheCopyStillLosesTheControlCharacters() = runComposeUiTest(testTimeout = 5.minutes) {
+        val clipboard = RecordingClipboard()
+        setContent {
+            CompositionLocalProvider(LocalClipboardManager provides clipboard) {
+                val copySensitive = rememberCopySensitiveText()
+                Button(onClick = { copySensitive("\u001B[31mERROR\u001B[0m payment declined\r\n") }) { Text("Copy line") }
+            }
+        }
+
+        onNodeWithText("Copy line").performClick()
+        assertEquals("[31mERROR[0m payment declined\n", clipboard.copied?.text)
+    }
+
+    @Test
     fun theAppsCopierLearnsWhichCopiesMayHoldASecret() = runComposeUiTest(testTimeout = 5.minutes) {
         val clipboard = RecordingClipboard()
         val copier = RecordingCopier()

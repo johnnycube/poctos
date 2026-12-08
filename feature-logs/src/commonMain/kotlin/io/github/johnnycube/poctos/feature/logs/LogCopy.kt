@@ -1,5 +1,7 @@
 package io.github.johnnycube.poctos.feature.logs
 
+import io.github.johnnycube.poctos.ui.clipboard.pasteSafe
+
 /** What Copy puts on the clipboard: the text, and how many of the lines shown it holds. */
 data class LogCopyText(val text: String, val lines: Int, val of: Int)
 
@@ -27,17 +29,10 @@ object LogCopy {
     }
 
     /**
-     * The line without control characters but the tab: a carriage return, an escape or a backspace pasted into a
-     * terminal can hide or run what the reader did not see (paste-jacking). The screen shows them as escapes; the
-     * clipboard gets nothing in their place.
+     * One line for the clipboard, without the control characters a terminal acts on ([pasteSafe]): a carriage return,
+     * an escape or a backspace pasted into a terminal can hide or run what the reader did not see (paste-jacking). The
+     * screen shows them as escapes. A line stays one line, so a line break inside it becomes a space, as a lone carriage
+     * return does, and the words on either side stay apart.
      */
-    fun clean(text: String): String =
-        if (text.none(::isControl)) text else text.filterNot(::isControl)
-
-    /** C0 but the tab, DEL and C1, by code: the characters themselves are not for the source. */
-    private fun isControl(char: Char): Boolean = char != '\t' && (char.code < SPACE || char.code in DEL..LAST_C1)
-
-    private const val SPACE = 0x20
-    private const val DEL = 0x7F
-    private const val LAST_C1 = 0x9F
+    fun clean(text: String): String = pasteSafe(text).replace('\n', ' ')
 }

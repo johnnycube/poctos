@@ -26,11 +26,14 @@ class LogCopyTest {
         assertEquals(LogCopyText("", lines = 0, of = 1), LogCopy.of(listOf(line(0, "x".repeat(30))), maxChars = 20))
     }
 
-    /** A carriage return, an escape or a newline inside a line could hide or run text when pasted into a terminal. */
+    /**
+     * A carriage return, an escape or a newline inside a line could hide or run text when pasted into a terminal. They
+     * go as in every copy of the app; a lone carriage return and a line break inside a line become a space.
+     */
     @Test
-    fun controlCharactersButTheTabStayOffTheClipboard() {
-        val rows = listOf(line(0, "safe\rrm -rf ~\u001b[2K\tok\u009b1m"), line(1, "two\nlines"))
-        assertEquals("saferm -rf ~[2K\tok1m\ntwolines", LogCopy.of(rows).text)
+    fun theControlCharactersATerminalActsOnStayOffTheClipboard() {
+        val rows = listOf(line(0, "safe\rrm -rf ~\u001b[2K\tok\u009b1m"), line(1, "two\nlines"), line(2, "crlf\r\nend\r"))
+        assertEquals("safe rm -rf ~[2K\tok1m\ntwo lines\ncrlf end ", LogCopy.of(rows).text)
         assertEquals("plain line", LogCopy.clean("plain line"))
     }
 }

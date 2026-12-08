@@ -38,13 +38,15 @@ title, so the log keeps its room.
 
 **Copy** puts the lines shown on the clipboard, one per line: all lines, or the matching ones while a filter is on.
 **Copy line** in a line's sheet copies that line. These are the only ways to copy a log: its text cannot be selected,
-so nothing of it reaches the clipboard without the protection below. Control characters, such as a carriage return or
-an escape, are left out of a copy, so a pasted line cannot hide or run anything you did not see. A log holds a token or a password more often than it should, so
-poctos copies log lines as sensitive: Android does not show them in the clipboard preview, and keyboards do not
-suggest them. poctos takes the copy off the clipboard after a minute and when it locks, but only while the clipboard
-still holds that copy: what you copied since, in poctos or in another app, stays. If poctos is in the background
-then, Android does not let it look, so it clears the copy when you return to it. A copy holds at most
-200,000 characters; when the lines shown are more, poctos copies the newest lines that fit and says how many.
+so nothing of it reaches the clipboard without the protection below. Control characters, such as an escape, are left
+out of a copy, so a pasted line cannot hide or run anything you did not see; a carriage return or a line break inside
+a line becomes a space, so the words on either side stay apart, and tabs stay. A log holds a token or a password more
+often than it should, so poctos copies log lines as sensitive: Android does not show them in the clipboard preview,
+and keyboards do not suggest them. poctos takes the copy off the clipboard after a minute and when it locks, but only
+while the clipboard still holds that copy: what you copied since, in poctos or in another app, stays. If poctos is in
+the background then, Android does not let it look, so it clears the copy when you return to it. A copy holds at most
+200,000 characters; when the lines shown are more, poctos copies the newest lines that fit and says how many. See
+[The clipboard](../app-lock/#the-clipboard).
 
 ## What poctos keeps
 
