@@ -89,7 +89,8 @@ class AutoRefreshLockUiTest {
     @Test
     fun theMachineStopsPollingOnLockAndResumesAfterTheUnlock() = runDesktopComposeUiTest(width = 400, height = 860) {
         val route = Route.Machine(cluster, "10.20.0.22", "talos-worker-2", controlPlane = false)
-        val machine = MachineViewModel(route, harness.useCases, SavedStateHandle(), CoroutineScope(Dispatchers.Unconfined))
+        val machine =
+            MachineViewModel(route, harness.useCases, RecordingNavigator(), SavedStateHandle(), CoroutineScope(Dispatchers.Unconfined))
         mainClock.autoAdvance = false
         setContent {
             PoctosTheme {

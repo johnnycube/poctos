@@ -1,42 +1,55 @@
 package io.github.johnnycube.poctos.feature.machines
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.material3.VerticalDivider
-import io.github.johnnycube.poctos.domain.model.MachineDetail
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.EtcdDetail
 import io.github.johnnycube.poctos.domain.model.LoadAverage
+import io.github.johnnycube.poctos.domain.model.LogSource
+import io.github.johnnycube.poctos.domain.model.MachineDetail
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MemoryUsage
 import io.github.johnnycube.poctos.domain.model.Outcome
@@ -55,12 +68,16 @@ import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_membe
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_member_self
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_members
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_raft
+import io.github.johnnycube.poctos.feature.machines.resources.machine_kernel_log
+import io.github.johnnycube.poctos.feature.machines.resources.machine_kernel_log_hint
 import io.github.johnnycube.poctos.feature.machines.resources.machine_load
 import io.github.johnnycube.poctos.feature.machines.resources.machine_load_hint
 import io.github.johnnycube.poctos.feature.machines.resources.machine_loading
+import io.github.johnnycube.poctos.feature.machines.resources.machine_logs
 import io.github.johnnycube.poctos.feature.machines.resources.machine_memory
 import io.github.johnnycube.poctos.feature.machines.resources.machine_refreshing
 import io.github.johnnycube.poctos.feature.machines.resources.machine_resources
+import io.github.johnnycube.poctos.feature.machines.resources.machine_service_open_log
 import io.github.johnnycube.poctos.feature.machines.resources.machine_services
 import io.github.johnnycube.poctos.feature.machines.resources.machine_services_none
 import io.github.johnnycube.poctos.feature.machines.resources.machine_stage_ready
@@ -75,6 +92,7 @@ import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusBadge
@@ -111,6 +129,7 @@ object MachineTags {
     const val RESOURCES = "machine-resources"
     const val SERVICES = "machine-services"
     const val ETCD = "machine-etcd"
+    const val KERNEL_LOG = "machine-kernel-log"
 
     fun service(id: String): String = "service-$id"
 }
@@ -213,16 +232,16 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                             Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
                                 PartsColumn(firstScroll, Modifier.weight(1f)) {
                                     refreshFailure()
-                                    WhatItIs(detail)
+                                    WhatItIs(detail, state.openLog, onIntent)
                                 }
                                 VerticalDivider(color = PoctosTheme.colors.line)
-                                PartsColumn(secondScroll, Modifier.weight(1f)) { WhatRunsOnIt(detail) }
+                                PartsColumn(secondScroll, Modifier.weight(1f)) { WhatRunsOnIt(detail, state.openLog, onIntent) }
                             }
                         } else {
                             PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
                                 refreshFailure()
-                                WhatItIs(detail)
-                                WhatRunsOnIt(detail)
+                                WhatItIs(detail, state.openLog, onIntent)
+                                WhatRunsOnIt(detail, state.openLog, onIntent)
                             }
                         }
                     }
@@ -240,21 +259,40 @@ private fun PartsColumn(scroll: ScrollState, modifier: Modifier, content: @Compo
     Column(modifier.fillMaxHeight().verticalScroll(scroll).padding(bottom = 24.dp), content = content)
 }
 
-/** The machine itself: its status, its release, its memory and load. The first column on a wide window. */
+/**
+ * The machine itself: its status, its release, its memory and load, and its kernel log. The first column on a wide
+ * window.
+ */
 @Composable
-private fun WhatItIs(detail: MachineDetail) {
+private fun WhatItIs(detail: MachineDetail, openLog: LogSource?, onIntent: (MachineIntent) -> Unit) {
     Section(stringResource(Res.string.machine_status), Modifier.testTag(MachineTags.STATUS)) { StatusPart(detail.status) }
     Section(stringResource(Res.string.machine_version)) { VersionPart(detail.version) }
     Section(stringResource(Res.string.machine_resources), Modifier.testTag(MachineTags.RESOURCES)) {
         MemoryPart(detail.memory)
         LoadPart(detail.load)
     }
+    Section(stringResource(Res.string.machine_logs)) {
+        LogTarget(
+            selected = openLog == LogSource.Kernel,
+            onClick = { onIntent(MachineIntent.OpenLog(LogSource.Kernel)) },
+            modifier = Modifier.testTag(MachineTags.KERNEL_LOG),
+        ) {
+            Text(stringResource(Res.string.machine_kernel_log), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        }
+        Text(
+            stringResource(Res.string.machine_kernel_log_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = PoctosTheme.colors.textMuted,
+        )
+    }
 }
 
 /** What runs on the machine: its services and, on a control plane node, etcd. The second column on a wide window. */
 @Composable
-private fun WhatRunsOnIt(detail: MachineDetail) {
-    Section(stringResource(Res.string.machine_services), Modifier.testTag(MachineTags.SERVICES)) { ServicesPart(detail.services) }
+private fun WhatRunsOnIt(detail: MachineDetail, openLog: LogSource?, onIntent: (MachineIntent) -> Unit) {
+    Section(stringResource(Res.string.machine_services), Modifier.testTag(MachineTags.SERVICES)) {
+        ServicesPart(detail.services, openLog) { onIntent(MachineIntent.OpenLog(LogSource.Service(it))) }
+    }
     detail.etcd?.let { etcd ->
         Section(stringResource(Res.string.machine_etcd), Modifier.testTag(MachineTags.ETCD)) { EtcdPart(etcd) }
     }
@@ -355,7 +393,11 @@ private fun LoadPart(load: Outcome<LoadAverage>) = Part(load) { value ->
 }
 
 @Composable
-private fun ServicesPart(services: Outcome<List<ServiceStatus>>) = Part(services) { value ->
+private fun ServicesPart(
+    services: Outcome<List<ServiceStatus>>,
+    openLog: LogSource?,
+    onOpenLog: (String) -> Unit,
+) = Part(services) { value ->
     if (value.isEmpty()) {
         Text(
             stringResource(Res.string.machine_services_none),
@@ -363,17 +405,24 @@ private fun ServicesPart(services: Outcome<List<ServiceStatus>>) = Part(services
             color = PoctosTheme.colors.textMuted,
         )
     }
-    TalosHealth.sorted(value).forEach { service -> ServiceLine(service) }
+    TalosHealth.sorted(value).forEach { service ->
+        ServiceLine(service, selected = openLog == LogSource.Service(service.id)) { onOpenLog(service.id) }
+    }
 }
 
+/** A service and its state; a tap follows its log. The health message stays outside the target, with its own Show all. */
 @Composable
-private fun ServiceLine(service: ServiceStatus) {
+private fun ServiceLine(service: ServiceStatus, selected: Boolean, onOpenLog: () -> Unit) {
     val verdict = TalosHealth.of(service)
     Column(Modifier.fillMaxWidth().testTag(MachineTags.service(service.id)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LogTarget(selected, onOpenLog, label = stringResource(Res.string.machine_service_open_log, service.id)) {
             StatusGlyph(verdict.state)
             // The state goes below a name that leaves it no room, rather than cut the name.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 UntrustedText(service.id, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
                 UntrustedText(service.state, style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
             }
@@ -388,6 +437,51 @@ private fun ServiceLine(service: ServiceStatus) {
         }
     }
 }
+
+/**
+ * A row that opens a log, as a member row opens its machine: the whole width of the section, a chevron at the end, and
+ * while its log is open beside the machine, the selected tint with the accent bar and the selected state for a screen
+ * reader. [label] is what a screen reader says the tap does.
+ */
+@Composable
+private fun LogTarget(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = PoctosTheme.colors
+    Row(
+        modifier
+            .bleed(Dimensions.ScreenInset)
+            .background(if (selected) colors.selected else Color.Transparent)
+            .drawBehind { if (selected) drawRect(colors.accent, size = Size(SelectedBarWidth.toPx(), size.height)) }
+            .semantics { this.selected = selected }
+            .focusRing(colors.accent, RectangleShape, outset = 0.dp)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .heightIn(min = Dimensions.MinTouchTarget)
+            .padding(horizontal = Dimensions.ScreenInset),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        content()
+        Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Widens a row by [inset] on both sides, past the section's padding, so its tint and its target reach the edges. */
+private fun Modifier.bleed(inset: Dp): Modifier = layout { measurable, constraints ->
+    val extra = inset.roundToPx()
+    val wide = constraints.copy(
+        minWidth = constraints.minWidth + 2 * extra,
+        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * extra else constraints.maxWidth,
+    )
+    val placeable = measurable.measure(wide)
+    layout(placeable.width - 2 * extra, placeable.height) { placeable.place(-extra, 0) }
+}
+
+private val SelectedBarWidth = 3.dp
 
 @Composable
 private fun EtcdPart(etcd: EtcdDetail) {

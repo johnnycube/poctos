@@ -1,6 +1,6 @@
 ---
 title: Phones and tablets
-weight: 8
+weight: 9
 ---
 
 poctos keeps two values in view: the **cluster** and the **machine**. The layout follows the window size, not the
@@ -38,6 +38,11 @@ has the room, as on a larger tablet or a desktop window.
 {{< screenshot src="feature-machines/members-and-machine/expanded-dark.png" alt="A tablet with the member list on the left, talos-worker-2 marked, and the machine talos-worker-2 on the right in two columns: status, version, memory and load beside the services" caption="The machine beside the member list" >}}
 
 {{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout: a rail with Home, the clusters basement, edge-admin and homelab, and a plus button; the cluster list with role advice, certificate expiry and endpoints" caption="The rail on a tablet" >}}
+
+A log opens beside its machine in the same way: the machine moves to the left, with the row of the open log marked,
+and the log takes the right. Back returns to the machine beside the member list.
+
+{{< screenshot src="feature-logs/logs-pane-expanded/expanded-dark.png" alt="The log of etcd at the width of the pane beside its machine on a tablet: paused, a line to a row, and a button for 3 new lines" caption="A log as it shows beside its machine" >}}
 
 Rotating, resizing and split screen keep the open machine, the sort of the list and its scroll position. With a
 keyboard, Tab goes from the list to the machine beside it.

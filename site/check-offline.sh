@@ -45,7 +45,7 @@ ALLOW=(
 for source in licenses/hextra-MIT.txt licenses/tailwindcss-MIT.txt licenses/heroicons-MIT.txt assets/vendor/flexsearch/LICENSE \
   ../docs/releases ../branding/poctos-mark.svg ../branding/poctos-lockup.svg ../branding/poctos-lockup-dark.svg \
   ../branding/png/favicon.ico ../branding/png/apple-touch-icon.png ../branding/png/social-preview.png \
-  ../feature-clusters/screenshots ../feature-machines/screenshots ../feature-shell/screenshots; do
+  ../feature-clusters/screenshots ../feature-logs/screenshots ../feature-machines/screenshots ../feature-shell/screenshots; do
   if [[ ! -e "$source" ]]; then
     echo "FAIL: mount source $source is missing (see module.mounts in hugo.yaml)"
     exit 1

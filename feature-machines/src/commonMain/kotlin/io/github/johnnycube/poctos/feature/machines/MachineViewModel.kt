@@ -4,9 +4,11 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineDetail
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.navigation.Navigator
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,7 +16,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,6 +33,8 @@ data class MachineState(
     val failure: TalosFailure? = null,
     /** "Every 30 s": the screen refreshes by itself while it is shown. */
     val autoRefresh: Boolean = false,
+    /** The log of this machine that is open above it, beside it on a wide window: its row is marked as selected. */
+    val openLog: LogSource? = null,
 ) {
     /**
      * Whether "Every 30 s" asks again now. Not when the session could not be opened, and not while every part failed
@@ -53,6 +59,9 @@ sealed interface MachineIntent {
     data object Resolve : MachineIntent
 
     data class AutoRefresh(val on: Boolean) : MachineIntent
+
+    /** Follow a service's log or the kernel log of this machine. */
+    data class OpenLog(val source: LogSource) : MachineIntent
 }
 
 /**
@@ -64,11 +73,14 @@ sealed interface MachineIntent {
 class MachineViewModel(
     route: Route.Machine,
     private val useCases: MachineUseCases,
+    private val navigator: Navigator,
     private val savedState: SavedStateHandle = SavedStateHandle(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(MachineState(route, autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
-    val state: StateFlow<MachineState> = mutableState.asStateFlow()
+    val state: StateFlow<MachineState> = combine(mutableState, navigator.stack) { state, stack ->
+        state.copy(openLog = (stack.top as? Route.Logs)?.takeIf { it.machine == state.route }?.source)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value)
     private var loadJob: Job? = null
 
     init {
@@ -83,7 +95,16 @@ class MachineViewModel(
                 savedState[AUTO_REFRESH] = intent.on
                 mutableState.update { it.copy(autoRefresh = intent.on) }
             }
+            is MachineIntent.OpenLog -> openLog(intent.source)
         }
+    }
+
+    /** One log above the machine at a time: another log replaces the one open, as another member replaces a machine. */
+    private fun openLog(source: LogSource) {
+        val machine = mutableState.value.route
+        val route = Route.Logs.of(machine, source)
+        val top = navigator.stack.value.top
+        if (top is Route.Logs && top.machine == machine) navigator.replaceTop(route) else navigator.drill(route)
     }
 
     /** Within [MachineUseCases.whileUnlocked]: a lock cancels every part, and nothing of it lands after. */

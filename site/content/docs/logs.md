@@ -1,0 +1,66 @@
+---
+title: Logs
+weight: 5
+---
+
+poctos follows the log of a system service, as `talosctl logs <service>` does, and the kernel log of a machine, as
+`talosctl dmesg` does. Open a machine, then tap a service under **Services** for its log, or **Kernel log** under
+**Logs** for the kernel's messages. On a tablet or a foldable the log opens beside the machine, and the row of the
+open log is marked; tap another service to switch. Back returns to the machine.
+
+{{< screenshot src="feature-logs/logs/compact-dark.png" alt="The log of kubelet on talos-worker-2, 10.20.0.22: 40 lines, a filter field, Follow and Wrap turned on, Copy, and kubelet's lines wrapped to the width of the phone" caption="Following kubelet's log on a phone" >}}
+
+## Following and pausing
+
+A log opens with its last 500 lines; the kernel log with what the kernel still holds. New lines appear at the bottom
+as the node writes them, and the newest line stays in view while **Follow** is on.
+
+- **Scroll back** to read older lines: following pauses at once. A button at the bottom counts the lines that came
+  since; tap it, or scroll to the very end, to follow again.
+- **Follow** in the toolbar does the same without a gesture, for a keyboard or a screen reader.
+- **Wrap** breaks long lines on a phone. On wider windows a line keeps to one row, and the log scrolls sideways as a
+  whole; turn **Wrap** on to break them there too.
+- **Tap a line** to read it whole, select part of it, or copy it.
+
+{{< screenshot src="feature-logs/logs-paused/compact-light.png" alt="The log of etcd, paused: Follow is off, a note that 1200 older lines are no longer kept, JSON lines, and a button at the bottom with 3 new lines" caption="Paused, with three new lines below" >}}
+
+## Filter
+
+Type in **Filter lines** to keep only the lines that contain the text, whatever their case; the matches are
+highlighted. The count under the title says how many of the lines kept match. The filter stays when you rotate or
+resize the window.
+
+## Copy
+
+**Copy** puts the lines shown on the clipboard, one per line: all lines, or the matching ones while a filter is on.
+**Copy line** in a line's sheet copies that line. A log holds a token or a password more often than it should, so
+poctos copies log lines as sensitive: Android does not show them in the clipboard preview, and keyboards do not
+suggest them. When poctos locks and the clipboard still holds what it copied, poctos clears it. A copy holds at most
+200,000 characters; when the lines shown are more, poctos copies the newest lines that fit and says how many.
+
+## What poctos keeps
+
+poctos keeps the newest 5,000 lines of a log, and at most 2 million characters, in memory only. A note at the top
+says how many older lines it let go. Lines are never written to storage; when you close the log, poctos lets go of
+them. Lines that came faster than poctos could take them are marked where they are missing, and so is a line longer
+than 16 KiB, of which poctos keeps the beginning.
+
+## When the log stops
+
+poctos follows a log only while you look at it. A few seconds after you leave it or switch to another app, it stops;
+when you come back, it follows again from the lines it kept and asks only for new ones, with the note "Followed
+again" where lines may be missing. The same happens after the app locked and you unlock it. Rotating or resizing does
+not reconnect.
+
+When the node ends the stream, or the connection breaks, the lines read so far stay, and a banner above them says why,
+with **Follow again**. When the log cannot be opened at all, because the node cannot be reached, the certificate's
+roles do not allow it, the endpoint does not speak TLS 1.3, or local network access is missing, the failure takes the
+log's place, with **Retry** or **Grant access**. See [Troubleshooting](../troubleshooting/).
+
+{{< screenshot src="feature-logs/logs-broke/compact-dark.png" alt="The log of kubelet with a banner: The log stopped. The lines read so far stay. The node cannot be reached, or its certificate is not from the cluster CA. A button Follow again, and the lines below" caption="A stream that broke keeps its lines" >}}
+
+## Text from the machine
+
+Every line is drawn as plain text, never as markup or links. Invisible and control characters show as visible
+markers, and right-to-left text cannot reorder the line around it. A row shows the first 2,000 characters of a line;
+its sheet shows the whole line.

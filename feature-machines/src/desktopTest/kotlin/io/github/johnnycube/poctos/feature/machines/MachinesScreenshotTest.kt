@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -53,6 +54,18 @@ class MachinesScreenshotTest {
             VerticalDivider(color = PoctosTheme.colors.line)
             Box(Modifier.weight(1f - listShare).fillMaxHeight()) { MachineScreen(MachineSamples.troubledWorker, {}) }
         }
+    }
+
+    /**
+     * The machine in the first pane with a service's log beside it, at the width the shell gives it: the row of the open
+     * log is selected, as the member row of an open machine.
+     */
+    @Test
+    fun machineWithItsLogOpen() {
+        val kubelet = MachineSamples.troubledWorker.copy(openLog = LogSource.Service("kubelet"))
+        ScreenshotMatrix.capture("machine-log-open", listOf(ScreenshotSize.MEDIUM), width = 324) { MachineScreen(kubelet, {}) }
+        val kernel = MachineSamples.troubledWorker.copy(openLog = LogSource.Kernel)
+        ScreenshotMatrix.capture("machine-kernel-log-open", listOf(ScreenshotSize.EXPANDED), width = 486) { MachineScreen(kernel, {}) }
     }
 
     /** Auto refresh on: the selected chip with its check. */

@@ -48,7 +48,7 @@ import, store listings, iOS, desktop and web apps.
 
 ### Routes
 
-The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStateHandle`) with four routes:
+The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStateHandle`) with five routes:
 
 | Route | Screen |
 | --- | --- |
@@ -56,9 +56,11 @@ The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStat
 | `AddCluster` | The import: source, contexts, review |
 | `Members(cluster)` | The machines of a cluster |
 | `Machine(cluster, node, hostname, controlPlane)` | One machine |
+| `Logs(cluster, node, hostname, controlPlane, service)` | A service's log of one machine, or its kernel log when `service` is absent (since 0.3) |
 
 Opening a machine from the list drills; opening another one while a machine is on top replaces it, so Back always
-returns to the list. A single imported cluster opens its members; several go to Home.
+returns to the list. A log drills from its machine the same way, and another log of that machine replaces it, so Back
+returns to the machine. A route never carries a line of a log. A single imported cluster opens its members; several go to Home.
 
 Home's rows carry no Remove, as in pock8s (decided by the owner, Q47): **Manage** in the title, beside **Add
 cluster**, turns Home into its Manage mode, where every row shows **Remove** and opens nothing, and the action reads
@@ -150,6 +152,50 @@ machine's, not the window's, and grows with the font size: beside the member lis
 about 740 dp and two columns; beside it on a medium window about 400 dp and one. In one column the content keeps to
 760 dp, in two to 1200 dp, and the title's actions end where the content ends. A failed refresh leads the first column
 and scrolls with it, above the last answers, so a long TLS message never takes the parts' room or is cut.
+
+Since 0.3 every service row opens that service's log, and a **Logs** section under memory and load opens the kernel
+log. These rows are targets as the member rows are: the whole width, a chevron, and while their log is open beside the
+machine, the selected tint with the accent bar and the selected state for a screen reader. A service's health message
+stays outside the target, with its own **Show all**.
+
+### Logs
+
+A service's log (`talosctl logs <service>`) or the kernel log (`talosctl dmesg`) of one machine, followed (P2-2). The
+viewer is pock8s's, so the two apps read alike: the source as the title with the machine under it and the number of
+lines, a filter field, the toggles and **Copy**, then the log, oldest line first, in the `terminal` face. Compact
+windows wrap long lines and put the filter over the toggles; medium and expanded windows keep a line to a row,
+scrolled sideways as one, and put the filter beside the toggles; a large font (1.3 and more) stacks them at every
+width. On medium and expanded windows the log sits beside its machine, as the machine beside its member list
+(`PaneLayout`).
+
+- **Follow and pause.** While following, each batch scrolls to the newest line. Scrolling back pauses at once; a
+  pill counts the lines that arrived since and jumps back, and so does scrolling to the very end. Unlike pock8s,
+  **Follow** is also a toggle in the toolbar, so a keyboard or a screen reader can pause and follow without a
+  gesture. **Wrap** follows the window until the user chooses.
+- **Filter.** Case-insensitive text, matches highlighted. The app's notes between the lines are hidden while
+  filtering, and "No line in the buffer matches" offers to clear it.
+- **A line in full.** A tap opens the line in a sheet (a popover on wider windows), selectable, with **Copy line**
+  and, for a line the gateway cut at 16 KiB, a note that it is the beginning.
+- **Copy** takes the lines shown, without the app's notes. Lines of a node hold a token more often than they should,
+  so both copies go through the sensitive clipboard: the clip is flagged sensitive, which hides it from the clipboard
+  preview and keyboards, and the lock clears it if it is still the app's. pock8s also clears it after 60 seconds;
+  poctos does not yet. A copy holds at most 200,000 characters, the newest whole lines, so it fits Android's Binder
+  limit; the screen says when it took fewer than it shows and that the lock takes the copy off the clipboard.
+- **Memory.** A ring of 5,000 lines and 2,000,000 characters, oldest first out; a note at the top says how many lines
+  it let go. A new follow starts with the last 500 lines of a service and the whole kernel buffer. A line arrives
+  through talos-kmp's `LogLimits` (lines up to 16 KiB, 4 MiB buffered); lines that came faster than the app took
+  them are marked where they are missing. The screen gets a snapshot at most every 100 ms.
+- **When it stops.** The stream runs only while the screen is shown, as pock8s's: five seconds after the screen left
+  (Back, the app in the background) it ends, and a rotation does not reconnect. It runs through `WhileUnlocked`, so a
+  lock ends it before the sessions close and no failure of the closed client is shown. Coming back, an unlock, a
+  granted permission and **Retry** follow again from the lines kept, asking only for new lines, with the note
+  "Followed again" where lines may be missing. A stream that ends or breaks keeps its lines under a banner that says
+  why, calm, with **Follow again**; a failure before the first line (refused, unreachable, TLS, local network) takes
+  the log's place, with **Retry** or **Grant access**. A log the machine does not have fails as the node's answer.
+- **Nothing of a log is saved.** Saved state holds the filter, follow and wrap. Lines live in the ViewModel's memory
+  only; once the route left the stack and the stream stopped, the ViewModel lets go of them and of the choices.
+- **Untrusted.** Every line, the service id and the failure text go through `UntrustedText`; a row draws at most
+  2,000 characters of a line, the sheet the whole line.
 
 ### Refresh
 
@@ -380,6 +426,7 @@ pock8s's model, minus what does not apply to a read-only Talos browser:
 | A key that can do too much | Read-only app; `os:reader` recommended at the first step; admin and operator certificates warned in the review |
 | Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway" |
 | Shoulder surfing and screenshots | `FLAG_SECURE` on every window; the recents preview is blank |
+| Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared on lock if still the app's |
 | The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock |
 | Cloud and device backups | Android backup and device transfer excluded for all app data |
 | Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
@@ -421,7 +468,6 @@ OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.gith
 Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the distribution plan and the gate for
 1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
 
-- **Logs and dmesg** come in 0.3 (P2-2), on the followed streams of talos-kmp v0.2.0.
 - **More to read** comes in 0.4 (P3-1 to P3-6): disks, network links, addresses and mounts as `talosctl get` shows
   them, cluster health, and warnings for expiring certificates and version skew.
 - **The link to pock8s, QR import, and Omni and proxy endpoints** come in 0.5 (P2-8, P2-4, P2-11).
@@ -440,7 +486,8 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
 
 ## Open questions
 
-- Logs and dmesg: how the viewer follows pock8s's, and how much to keep in memory.
+- Logs: whether a copy is also cleared after 60 seconds, as in pock8s; whether a lock should drop the lines kept
+  in memory; whether to offer the other logs a machine lists (`logIds`) that are not services.
 - Which of reboot, shutdown and upgrade Talos allows to `os:operator` and which only to `os:admin`; how long the
   write window stays open (pock8s: 10 minutes).
 - Omni and talosconfigs whose contexts use proxy endpoints: import them, or refuse them with a reason.

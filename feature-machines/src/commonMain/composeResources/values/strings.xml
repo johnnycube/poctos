@@ -46,6 +46,11 @@
     <string name="machine_load_hint">1, 5 and 15 minute averages</string>
     <string name="machine_services">Services</string>
     <string name="machine_services_none">This node runs no services it reports.</string>
+    <!-- Said for a service row: "Open the log of kubelet". -->
+    <string name="machine_service_open_log">Open the log of %1$s</string>
+    <string name="machine_logs">Logs</string>
+    <string name="machine_kernel_log">Kernel log</string>
+    <string name="machine_kernel_log_hint">The kernel's messages, as dmesg shows them. A service's log opens from its row under Services.</string>
     <string name="machine_etcd">etcd</string>
     <string name="machine_etcd_leader">This member leads</string>
     <string name="machine_etcd_follower">This member follows %1$s</string>

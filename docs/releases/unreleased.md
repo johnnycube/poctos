@@ -3,6 +3,17 @@
   only v*.md.
 -->
 
+## Added
+
+- **Logs.** Tap a service on a machine to follow its log, or **Kernel log** for the kernel's messages, as
+  `talosctl logs` and `talosctl dmesg` show them. The viewer works as pock8s's: new lines at the bottom while
+  **Follow** is on, scroll back to pause, a button with the count of new lines to follow again, a filter that
+  highlights its matches, **Wrap**, and a tap on a line to read it whole. On a tablet or a foldable the log opens
+  beside its machine. poctos keeps the newest 5,000 lines in memory only and follows only while the log is shown;
+  coming back or unlocking follows again and marks where lines may be missing. **Copy** puts the lines shown on the
+  clipboard as sensitive, hidden from the clipboard preview and keyboards, and the lock clears them. See Logs in the
+  guide.
+
 ## Changed
 
 - **TLS 1.3 only.** poctos offers TLS 1.3 and nothing older, as Talos speaks it. An endpoint that answers only in

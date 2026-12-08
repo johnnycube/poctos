@@ -42,22 +42,24 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAcc
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
+import io.github.johnnycube.poctos.domain.usecase.logs.FollowLog
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachine
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
+import io.github.johnnycube.poctos.feature.logs.LogsUseCases
 import io.github.johnnycube.poctos.feature.machines.MachineUseCases
 import io.github.johnnycube.poctos.feature.shell.ShellUseCases
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * Singletons of the app: clocks, the persistence, vault and gateway adapters behind the domain's ports, the app lock,
- * and the use cases of the shell, the import and the machine screens. The session factory goes through [BuildVariant]:
+ * and the use cases of the shell, the import, the machine screens and the log viewer. The session factory goes through [BuildVariant]:
  * the gateway's own in release, the demo clusters in front of it in debug.
  */
 @DependencyGraph(AppScope::class)
@@ -67,6 +69,8 @@ interface AppGraph {
     val foregroundActivities: ForegroundActivities
     val shellUseCases: ShellUseCases
     val machineUseCases: MachineUseCases
+    val logsUseCases: LogsUseCases
+    val sensitiveClipboard: SensitiveClipboard
     val previewTalosconfig: PreviewTalosconfig
     val importClusters: ImportClusters
     val observeVaultState: ObserveVaultState
@@ -95,6 +99,14 @@ interface AppGraph {
         whileUnlocked: WhileUnlocked,
     ): MachineUseCases =
         MachineUseCases(loadMembers, loadMachineStatus, loadMachine, observeReloads, requestLocalNetworkAccess, whileUnlocked)
+
+    @Provides
+    fun provideLogsUseCases(
+        followLog: FollowLog,
+        observeReloads: ObserveReloads,
+        requestLocalNetworkAccess: RequestLocalNetworkAccess,
+        whileUnlocked: WhileUnlocked,
+    ): LogsUseCases = LogsUseCases(followLog, observeReloads, requestLocalNetworkAccess, whileUnlocked)
 
     /** Android 17's local network permission; app-scoped so an answer that arrives after a rotation finds its waiter. */
     @Provides

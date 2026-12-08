@@ -1,6 +1,6 @@
 ---
 title: Lock and vault
-weight: 6
+weight: 7
 ---
 
 poctos keeps every client key in a vault and locks itself whenever you might not be the one holding the phone. The

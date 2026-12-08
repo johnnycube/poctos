@@ -24,6 +24,8 @@ import io.github.johnnycube.poctos.feature.clusters.AddClusterIntent
 import io.github.johnnycube.poctos.feature.clusters.AddClusterScreen
 import io.github.johnnycube.poctos.feature.clusters.AddClusterStep
 import io.github.johnnycube.poctos.feature.clusters.AddClusterViewModel
+import io.github.johnnycube.poctos.feature.logs.LogsScreen
+import io.github.johnnycube.poctos.feature.logs.LogsViewModel
 import io.github.johnnycube.poctos.feature.machines.MachineScreen
 import io.github.johnnycube.poctos.feature.machines.MachineViewModel
 import io.github.johnnycube.poctos.feature.machines.MembersScreen
@@ -97,8 +99,9 @@ private fun Unlocked(graph: AppGraph) {
 }
 
 /**
- * The screens behind the shell's routes. The member list and the machine screen get one ViewModel per route, so the
- * machine beside a list on a tablet and the list itself keep their own state, and Back returns to a list as it was.
+ * The screens behind the shell's routes. The member list, the machine screen and a log get one ViewModel per route, so
+ * the machine beside a list on a tablet and the list itself keep their own state, and Back returns to a list as it was.
+ * A log's ViewModel lets go of its lines once its route left the stack.
  *
  * The import's ViewModel is not keyed, so a picked file survives a rotation; it forgets the talosconfig by itself when
  * the app locks or the import leaves the stack.
@@ -143,9 +146,19 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
             MembersScreen(membersState, members::onIntent)
         }
         is Route.Machine -> {
-            val machine = viewModel(key = "machine:$route") { MachineViewModel(route, graph.machineUseCases, createSavedStateHandle()) }
+            val machine = viewModel(key = "machine:$route") {
+                MachineViewModel(route, graph.machineUseCases, shell.navigator, createSavedStateHandle())
+            }
             val machineState by machine.state.collectAsStateWithLifecycle()
             MachineScreen(machineState, machine::onIntent)
+        }
+        is Route.Logs -> {
+            val logs = viewModel(key = "logs:$route") {
+                LogsViewModel(route, graph.logsUseCases, shell.navigator.stack, createSavedStateHandle())
+            }
+            val logsState by logs.state.collectAsStateWithLifecycle()
+            // Lines of a node may hold a token: copied as sensitive, and taken off the clipboard on lock.
+            LogsScreen(logsState, logs::onIntent, onCopy = graph.sensitiveClipboard::copy)
         }
         Route.Home -> Unit
     }

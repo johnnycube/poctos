@@ -8,6 +8,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import io.github.johnnycube.poctos.domain.model.LogSource
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -179,6 +184,21 @@ class MachinesUiTest {
             onNodeWithText("Asking").assertExists()
             onNodeWithText("nodeReady", substring = true).assertExists()
         }
+    }
+
+    /** A service row follows its log, the kernel row the kernel log; the row of the log open beside is selected. */
+    @Test
+    fun aServiceRowAndTheKernelRowOpenTheirLogs() {
+        val intents = mutableListOf<MachineIntent>()
+        val state = MachineSamples.troubledWorker.copy(openLog = LogSource.Service("kubelet"))
+        ScreenshotMatrix.render(compact, height = 2000, content = { MachineScreen(state, intents::add) }) {
+            onNodeWithTag(MachineTags.service("apid")).onChildren().filterToOne(hasClickAction()).performScrollTo().performClick()
+            onNodeWithTag(MachineTags.KERNEL_LOG).performScrollTo().performClick()
+            onNodeWithTag(MachineTags.service("kubelet")).onChildren().filterToOne(hasClickAction()).assertIsSelected()
+            onNodeWithTag(MachineTags.KERNEL_LOG).assertIsNotSelected()
+        }
+        val expected = listOf(MachineIntent.OpenLog(LogSource.Service("apid")), MachineIntent.OpenLog(LogSource.Kernel))
+        assertEquals<List<MachineIntent>>(expected, intents)
     }
 
     @Test

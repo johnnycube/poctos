@@ -1,10 +1,12 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.lifecycle.SavedStateHandle
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.TalosCall
+import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,9 +27,10 @@ class MachineViewModelTest {
     private val harness = Harness()
     private val controlPlane = Route.Machine(DemoTalos.homelab.id, "10.20.0.12", "talos-cp-2", controlPlane = true)
     private val worker = Route.Machine(DemoTalos.homelab.id, "10.20.0.22", "talos-worker-2", controlPlane = false)
+    private val navigator = RecordingNavigator(DrillStack(Route.Members(DemoTalos.homelab.id)).push(worker))
 
     private fun TestScope.viewModel(route: Route.Machine, savedState: SavedStateHandle = SavedStateHandle()) =
-        MachineViewModel(route, harness.useCases, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        MachineViewModel(route, harness.useCases, navigator, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
 
     @Test
     fun aControlPlaneNodeAlsoShowsEtcd() = runTest {
@@ -134,5 +137,23 @@ class MachineViewModelTest {
         viewModel(worker, savedState).onIntent(MachineIntent.AutoRefresh(true))
         assertTrue(viewModel(worker, savedState).state.value.autoRefresh)
         assertEquals(setOf("machine.autoRefresh"), savedState.keys())
+    }
+
+    /** A log opens above its machine; another log of the same machine replaces it, and its row is marked while open. */
+    @Test
+    fun aServiceOrTheKernelLogOpensAboveTheMachineOneAtATime() = runTest {
+        val machine = viewModel(worker)
+        machine.onIntent(MachineIntent.OpenLog(LogSource.Service("kubelet")))
+        val kubelet = Route.Logs.of(worker, LogSource.Service("kubelet"))
+        assertEquals(kubelet, navigator.stack.value.top)
+        assertEquals(LogSource.Service("kubelet"), machine.state.value.openLog)
+
+        machine.onIntent(MachineIntent.OpenLog(LogSource.Kernel))
+        val kernel = Route.Logs.of(worker, LogSource.Kernel)
+        assertEquals(listOf(Route.Members(DemoTalos.homelab.id), worker, kernel), navigator.stack.value.routes)
+        assertEquals(LogSource.Kernel, machine.state.value.openLog)
+
+        navigator.back()
+        assertNull(machine.state.value.openLog)
     }
 }

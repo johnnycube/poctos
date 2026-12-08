@@ -36,7 +36,12 @@ Below it the load averages over 1, 5 and 15 minutes.
 Every system service the node reports, such as `apid`, `containerd`, `etcd`, `kubelet`, `machined` and `trustd`,
 with its state. Unhealthy services come first, with the message of their health check; then the rest by name. A
 service that has a failing health check or is in the `Failed` state is failed; `Running` is healthy; a one-shot
-service that has `Finished` counts as suspended, not as failed.
+service that has `Finished` counts as suspended, not as failed. Tap a service to follow its log; see
+[Logs](../logs/).
+
+## Logs
+
+**Kernel log** opens the machine's kernel messages, as `talosctl dmesg` shows them. See [Logs](../logs/).
 
 ## etcd
 

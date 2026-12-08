@@ -38,7 +38,8 @@ class AutoRefreshFailureUiTest {
 
     private fun ComposeUiTest.machineFailingWith(failure: TalosFailure, calls: List<TalosCall> = TalosCall.entries) {
         harness.homelab.failures.putAll(calls.associateWith { failure })
-        val machine = MachineViewModel(route, harness.useCases, SavedStateHandle(), CoroutineScope(Dispatchers.Unconfined))
+        val machine =
+            MachineViewModel(route, harness.useCases, RecordingNavigator(), SavedStateHandle(), CoroutineScope(Dispatchers.Unconfined))
         mainClock.autoAdvance = false
         setContent {
             PoctosTheme {

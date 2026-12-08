@@ -1,7 +1,7 @@
 ---
 title: Troubleshooting and FAQ
 linkTitle: Troubleshooting
-weight: 9
+weight: 10
 ---
 
 ## "The node cannot be reached, or its certificate is not from the cluster CA."

@@ -1,10 +1,10 @@
 ---
 title: Refresh
-weight: 5
+weight: 6
 ---
 
-The Talos API answers single requests; poctos does not keep a stream open. A screen asks when it opens, and again
-when you or the app want fresh answers:
+The Talos API answers single requests; poctos keeps no stream open but that of a [log](../logs/) you follow. A
+screen asks when it opens, and again when you or the app want fresh answers:
 
 - **Pull down** on the member list or the machine screen.
 - **Tap the refresh button** at the top right of either screen.

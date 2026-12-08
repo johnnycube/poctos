@@ -276,6 +276,7 @@ dependencies {
     implementation(project(":feature-shell"))
     implementation(project(":feature-clusters"))
     implementation(project(":feature-machines"))
+    implementation(project(":feature-logs"))
     implementation(project(":data-db"))
     implementation(project(":data-vault"))
     implementation(project(":data-talos"))
