@@ -36,7 +36,7 @@ class FontLicencesTest {
         assertTrue(missing.isEmpty(), "No SHA-256 recorded in $NOTICE for $missing")
     }
 
-    /** The standard texts too (CC BY, Apache with its CRLF line ends, Unlicense, both OFL files): every byte is held. */
+    /** The standard texts too (CC BY, Apache, Unlicense, both OFL files): every byte is held. */
     @Test
     fun everyTextInTheFolderHasARecordedSum() {
         val texts = folder.listFiles { file -> file.isFile && file.name != NOTICE }.orEmpty().map { it.name }.toSet()
@@ -44,8 +44,13 @@ class FontLicencesTest {
         assertTrue(missing.isEmpty(), "No SHA-256 recorded in $NOTICE for $missing")
     }
 
+    @Test
+    fun theApacheTextIsTheRepositoriesOwnLicenceByteForByte() {
+        assertEquals(File(root, "LICENSE").readBytes().toList(), File(folder, "Apache-2.0.txt").readBytes().toList())
+    }
+
     /**
-     * Git and editors leave the texts as they are: no line-end conversion on checkout (Apache-2.0.txt has CRLF), no
+     * Git and editors leave the texts as they are: no line-end conversion on checkout, no
      * trimmed spaces and no added final newline. Otherwise a fresh clone on another system fails the sums above.
      */
     @Test

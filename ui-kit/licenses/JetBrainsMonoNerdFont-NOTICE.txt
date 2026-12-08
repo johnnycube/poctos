@@ -84,7 +84,7 @@ other typeface, Atkinson Hyperlegible Next. Their sums are checked too.
 
   JetBrainsMono-OFL.txt               SHA-256 30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad
   CC-BY-4.0.txt                       SHA-256 cce5d01fa4a83b794271bd2c28cffdf99afd43c803e6ddefddae39b591ea7448
-  Apache-2.0.txt                      SHA-256 1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6
+  Apache-2.0.txt                      SHA-256 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
     (CRLF line ends, as FlexSearch ships it)
   Unlicense.txt                       SHA-256 2319c6e708bc2bf38a512b747582ee22822a85cfac9c1c9eb49635d5d3e4de9d
   AtkinsonHyperlegibleNext-OFL.txt    SHA-256 aca6a428580965d2297d1b718042dd427c2a9443ece3b0d02d758e161e0c4030
