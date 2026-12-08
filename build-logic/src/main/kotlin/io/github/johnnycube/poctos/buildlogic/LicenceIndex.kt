@@ -16,24 +16,28 @@ import org.gradle.api.tasks.TaskAction
 import java.io.File
 
 /**
- * The index of the in-app licence screen (P2-20): `app-android/licenses/index.json` lists what the screen shows, each
- * entry with the texts that it opens and, for libraries, the modules it covers. The screen is only as honest as the
- * index, so the build holds it against the release runtime classpath and the folders:
+ * The index of the in-app Licences screen: `app-android/licenses/index.json` lists what the screen shows, each entry with
+ * the texts that it opens and, for libraries, the modules it covers. The screen is only as honest as the index, so the
+ * build holds it against the release runtime classpath and the folders:
  *
  * - every module of the classpath is covered by an entry, so no library ships without its licence shown;
  * - every module pattern still matches a module, so the index does not keep what was dropped;
- * - every text named exists, and every text of the folders is named by an entry;
- * - Bouncy Castle, Wire, talos-kmp and the Talos protocol definitions are listed, and every library entry covers a module;
- * - the app's NOTICE text equals the root `NOTICE`, and talos-kmp's equals the sibling's file.
+ * - every library entry has modules, every text named exists, and every text of the folders is named by an entry;
+ * - Bouncy Castle, Wire, talos-kmp and the Talos protocol definitions are listed;
+ * - the app's notice is the `NOTICE` of the repository, and the notice of talos-kmp is the one of its repository.
  *
- * A pattern is `group:artifact`, `group:*`, or `group.*:*`, which covers the group and every group below it.
+ * A pattern is `group:artifact`, `group:*` or `group.*:*`, which covers the group and every group below it. A pattern is
+ * as narrow as the libraries allow: no `com.squareup.*`, and the modules of a library of this project are listed one by one.
  */
 object LicenceIndex {
     const val FILE = "index.json"
     val REQUIRED = listOf("bouncycastle", "wire", "talos-protos", "talos-kmp")
-
-    /** The `group` values of the index, in the order that the screen draws them (an empty group is not drawn). */
+    const val APP_ID = "poctos"
+    const val APP_NOTICE = "poctos-NOTICE.txt"
     val GROUPS = listOf("app", "fonts", "glyphs", "libraries", "protocol")
+
+    /** A library of this project whose repository's `NOTICE` the index carries, by entry id. */
+    val LIBRARY_NOTICES = mapOf("talos-kmp" to "talos-kmp-NOTICE.txt")
 
     data class Entry(val id: String, val group: String, val texts: List<String>, val modules: List<String>)
 
@@ -63,61 +67,66 @@ object LicenceIndex {
     }
 
     /**
-     * One line per disagreement; empty when the index, the classpath [modules] (`group:artifact`) and [textNames] agree.
-     * [notices] are the NOTICE texts that are copies of a file elsewhere (the app's root `NOTICE`, a sibling library's
-     * `NOTICE`), by the name they have in the licence folders: each is named by an entry and equals its original.
+     * One line per disagreement; empty when the index, the classpath [modules] (`group:artifact`), the [texts] of the
+     * folders and the notices agree. [notices] are the files the notices must equal, by text name; a missing file is a
+     * problem of its own.
      */
-    fun problems(
-        entries: List<Entry>,
-        modules: Set<String>,
-        textNames: Set<String>,
-        texts: Map<String, ByteArray> = emptyMap(),
-        notices: Map<String, ByteArray> = emptyMap(),
-    ): List<String> {
+    fun problems(entries: List<Entry>, modules: Set<String>, texts: Map<String, ByteArray>, notices: Map<String, ByteArray?>): List<String> {
         val problems = mutableListOf<String>()
-        entries.filter { it.group !in GROUPS }.forEach { problems += "Entry ${it.id} is in the group ${it.group}, which the screen does not know." }
-        entries.filter { it.group == "libraries" && it.modules.isEmpty() }.forEach { problems += "Library entry ${it.id} covers no module." }
-        notices.forEach { (name, original) ->
-            when {
-                entries.none { name in it.texts } -> problems += "No entry names $name, the copy of a NOTICE."
-                texts[name]?.contentEquals(original) != true -> problems += "$name differs from the NOTICE it copies."
-            }
-        }
         entries.groupBy { it.id }.filterValues { it.size > 1 }.keys.forEach { problems += "Entry id $it is used twice." }
         REQUIRED.filter { id -> entries.none { it.id == id } }.forEach { problems += "Entry $it is missing." }
         entries.forEach { entry ->
+            if (entry.group !in GROUPS) problems += "Entry ${entry.id} is in the group ${entry.group}, which the screen does not know."
             if (entry.texts.isEmpty()) problems += "Entry ${entry.id} names no text."
-            entry.texts.filter { it !in textNames }.forEach { problems += "Entry ${entry.id} names $it, which is in no licence folder." }
+            entry.texts.filter { it !in texts }.forEach { problems += "Entry ${entry.id} names $it, which is in no licence folder." }
+            if (entry.group == "libraries" && entry.modules.isEmpty()) problems += "Library entry ${entry.id} covers no module."
             entry.modules.filter { pattern -> modules.none { matches(pattern, it) } }
                 .forEach { problems += "Entry ${entry.id} covers $it, which no module of the release runtime classpath matches." }
         }
         modules.sorted().filter { module -> entries.none { entry -> entry.modules.any { matches(it, module) } } }
             .forEach { problems += "No entry covers $it, which the release runtime classpath holds." }
         val named = entries.flatMap { it.texts }.toSet()
-        (textNames - named - FILE).sorted().forEach { problems += "$it is in a licence folder and in no entry." }
+        (texts.keys - named - FILE).sorted().forEach { problems += "$it is in a licence folder and in no entry." }
+        problems += noticeProblems(entries, texts, notices)
+        return problems
+    }
+
+    private fun noticeProblems(entries: List<Entry>, texts: Map<String, ByteArray>, notices: Map<String, ByteArray?>): List<String> {
+        val problems = mutableListOf<String>()
+        val wanted = mapOf(APP_ID to APP_NOTICE) + LIBRARY_NOTICES
+        wanted.forEach { (id, notice) ->
+            val entry = entries.firstOrNull { it.id == id } ?: return@forEach
+            if (notice !in entry.texts) problems += "Entry $id does not name its notice $notice."
+            val source = notices[notice]
+            val packaged = texts[notice]
+            when {
+                source == null -> problems += "The notice that $notice must equal is missing."
+                packaged != null && !packaged.contentEquals(source) -> problems += "$notice differs from its source."
+            }
+        }
         return problems
     }
 }
 
 /** Fails the build when `index.json` and the release runtime classpath or the licence folders disagree ([LicenceIndex]). */
 abstract class VerifyLicenceIndex : DefaultTask() {
-    /** The root `NOTICE` of the app, which `poctos-NOTICE.txt` copies. */
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val appNotice: RegularFileProperty
-
-    /** The `NOTICE` of the sibling library talos-kmp, which `talos-kmp-NOTICE.txt` copies. */
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NONE)
-    abstract val talosNotice: RegularFileProperty
-
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val licences: ConfigurableFileCollection
 
-    /** `group:artifact` of every module of the release runtime classpath. */
+    /** `group:artifact` of every module of the release runtime classpath that is not a module of this build. */
     @get:Input
     abstract val modules: SetProperty<String>
+
+    /** The `NOTICE` of this repository, which `poctos-NOTICE.txt` must equal. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val appNotice: RegularFileProperty
+
+    /** The `NOTICE` of the library of this project, beside this repository, which its copy in the folders must equal. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val libraryNotice: ConfigurableFileCollection
 
     @get:OutputFile
     abstract val report: RegularFileProperty
@@ -127,16 +136,16 @@ abstract class VerifyLicenceIndex : DefaultTask() {
         val texts = ApkLicences.texts(licences.files.toList())
         val index = texts[LicenceIndex.FILE] ?: throw GradleException("${ApkLicences.LIBRARY_SOURCE}/${LicenceIndex.FILE} is missing.")
         val entries = LicenceIndex.parse(index.decodeToString())
-        val problems = LicenceIndex.problems(
-            entries,
-            modules.get(),
-            texts.keys,
-            texts,
-            mapOf("poctos-NOTICE.txt" to appNotice.get().asFile.readBytes(), "talos-kmp-NOTICE.txt" to talosNotice.get().asFile.readBytes()),
+        val notices = mapOf(
+            LicenceIndex.APP_NOTICE to appNotice.get().asFile.readBytes(),
+            LicenceIndex.LIBRARY_NOTICES.values.single() to libraryNotice.files.firstOrNull { it.isFile }?.readBytes(),
         )
+        val problems = LicenceIndex.problems(entries, modules.get(), texts, notices)
         val reportFile: File = report.get().asFile
         reportFile.parentFile.mkdirs()
-        reportFile.writeText(problems.joinToString(separator = "\n", postfix = "\n").ifBlank { "OK: ${entries.size} entries, ${modules.get().size} modules\n" })
+        reportFile.writeText(
+            problems.joinToString(separator = "\n", postfix = "\n").ifBlank { "OK: ${entries.size} entries, ${modules.get().size} modules\n" },
+        )
         if (problems.isNotEmpty()) {
             throw GradleException("The licence index:\n" + problems.joinToString(separator = "\n") { "  - $it" })
         }

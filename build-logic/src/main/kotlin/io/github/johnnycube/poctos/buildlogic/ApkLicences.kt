@@ -62,7 +62,6 @@ object ApkLicences {
         if (licences.isEmpty()) return listOf("${SOURCES.joinToString(" and ")} hold no licence text.")
         val expected = licences.mapKeys { (name, _) -> APK_PREFIX + name }
         return (expected.keys + packaged.keys).sorted().mapNotNull { entry ->
-            val name = entry.removePrefix(APK_PREFIX)
             when {
                 entry !in packaged -> "$entry is missing."
                 entry !in expected -> "$entry is not in ${SOURCES.joinToString(" or ")}."

@@ -150,11 +150,12 @@ androidComponents {
         val copy = tasks.register<LicenceAssets>("${variant.name}LicenceAssets") { licences.from(licenceSource) }
         variant.sources.assets?.addGeneratedSourceDirectory(copy, LicenceAssets::outputDir)
     }
-    // The release APK is checked for them in `check`, so `./gradlew build` fails when a text is missing or changed.
+    // The release APK and the index are checked in `check`, so `./gradlew build` fails when a text is missing or changed
+    // or a library ships without its licence; releaseApk depends on both checks, whatever else the invocation names.
     onVariants(selector().withBuildType("release")) { variant ->
         val verify = tasks.register<VerifyApkLicences>("verifyReleaseLicences") {
             group = "verification"
-            description = "Fails unless the release APK holds every text of the licence folders, unchanged, under assets/licenses/ (ui-kit/licenses and app-android/licenses)."
+            description = "Fails unless the release APK holds every text of the licence folders, unchanged, under assets/licenses/."
             apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
             licences.from(licenceSource)
             report.set(layout.buildDirectory.file("reports/release-licences.txt"))
@@ -164,11 +165,12 @@ androidComponents {
             group = "verification"
             description = "Fails unless every library of the release runtime classpath has its licence in the index of the licence screen."
             licences.from(licenceSource)
-            // The root NOTICE and the sibling library's NOTICE, which the index copies unchanged.
+            // The root NOTICE, which the index copies unchanged.
             appNotice.set(rootProject.layout.projectDirectory.file("NOTICE"))
-            talosNotice.set(rootProject.layout.projectDirectory.file("../talos-kmp/NOTICE"))
-            // The module's group and name, as for pock8s: the included talos-kmp appears as `io.github.johnnycube:talos-kmp-*`,
-            // the same as from Maven. The root build's own projects are not libraries.
+            // The NOTICE of the library of this project, which the index copies unchanged.
+            libraryNotice.from(rootProject.layout.projectDirectory.file("../talos-kmp/NOTICE"))
+            // The module's group and name: an included build such as the sibling library appears as it does from Maven. The
+            // root build's own projects are not libraries.
             val resolution = variant.runtimeConfiguration.incoming.resolutionResult
             modules.set(
                 resolution.rootComponent.map {
