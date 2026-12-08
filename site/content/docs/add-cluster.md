@@ -95,7 +95,8 @@ The same words appear on Home and on the cluster chip, so you always see what th
 When you import one context, poctos opens that cluster's [members](../members/) right away; several go to Home.
 Home lists every cluster with its role advice, its endpoints and the date its certificate expires. From 30 days
 before the client certificate or the CA of the talosconfig ends, the row warns with the date; once it has ended, it
-shows a failure with the date.
+shows a failure with the date. Right after the app starts, the certificate line can take a moment to appear: poctos
+says nothing about the certificate until it has checked both.
 
 To remove a cluster, tap **Manage** on Home: every cluster then shows **Remove**. Tap it and confirm. poctos deletes
 the cluster and its client certificate and key from the phone. The cluster itself is not touched. **Done**, or Back,

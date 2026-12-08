@@ -146,8 +146,8 @@ Above the rows, scrolling with them, the list says what it found about the clust
   the one stored at the import; the CA's is read from the stored CA through the port `CertificateDates`, the latest
   end of the bundle: during a CA rotation it holds the old CA and the new one, and the talosconfig works while one of
   them is valid. The CA has its own period, `CaWarningPeriod`, 30 days like the client's for now. Home shows the same
-  notices on the cluster's row, worked out off the main thread; one `CertificateDates` for the app parses each CA text
-  once, off the main thread. Below a list that failed
+  notices on the cluster's row, worked out off the main thread, and no certificate line until they are known; one
+  `CertificateDates` for the app parses each CA text once, off the main thread. Below a list that failed
   the notices stay, since an expired certificate is often why.
 - **Version skew (P3-6).** One warning when the members' Talos versions differ, from what discovery reports, naming
   each version, oldest first, with the count of its machines. Every difference counts, a patch release too. A skew

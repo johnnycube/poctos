@@ -20,8 +20,10 @@ import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.NodeBadge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,6 +60,21 @@ class ShellViewModelTest {
         assertEquals(emptyList(), state.clusters[1].certificateNotices)
         assertNull(state.bar.cluster)
         assertFalse(state.consumesBack)
+    }
+
+    /** The notices are worked out apart from the rows; until then a row has none, not "none to say". */
+    @Test
+    fun aRowHasNoNoticesUntilTheyAreKnown() = runTest {
+        val computation = StandardTestDispatcher(testScheduler)
+        val shell = ShellViewModel(
+            SavedStateHandle(),
+            ShellUseCases(ObserveClusters(clusters), RemoveCluster(clusters, vault, sessions), CheckCertificates(caDates, time)),
+            computation,
+            CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        )
+        assertEquals(listOf(null, null), shell.state.value.clusters.map { it.certificateNotices })
+        advanceUntilIdle()
+        assertEquals(listOf(emptyList<CertificateNotice>(), emptyList()), shell.state.value.clusters.map { it.certificateNotices })
     }
 
     @Test

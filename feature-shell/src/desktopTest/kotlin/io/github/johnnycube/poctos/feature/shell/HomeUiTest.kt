@@ -71,6 +71,21 @@ class HomeUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
     private val expanded = ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.LIGHT)
 
+    /** Before its notices are known a row says nothing of its certificate, not "valid until" a date already past. */
+    @Test
+    fun aCertificateLineWaitsForItsNotices() = runDesktopComposeUiTest(width = 400, height = 860) {
+        var rows by mutableStateOf(ShellSamples.rows.map { it.copy(certificateNotices = null) })
+        setContent { PoctosTheme { HomeScreen(rows, ready = true, onIntent = {}) } }
+        onNodeWithText("Certificate valid until", substring = true).assertDoesNotExist()
+        onNodeWithText("Certificate expired on", substring = true).assertDoesNotExist()
+        onNodeWithText("edge-admin").assertExists()
+
+        rows = ShellSamples.rows
+        waitForIdle()
+        onNodeWithText("Certificate expired on 2026-11-30").assertExists()
+        onNodeWithText("Certificate valid until 2027-12-01").assertExists()
+    }
+
     @Test
     fun aRowOpensItsClusterAndTheRoleIsSaidInWords() {
         val intents = mutableListOf<ShellIntent>()

@@ -426,15 +426,17 @@ private fun ClusterText(row: ClusterRow, wide: Boolean, modifier: Modifier = Mod
 @Composable
 private fun CertificateLine(row: ClusterRow) {
     val colors = PoctosTheme.colors
+    // Not known yet: nothing, rather than "valid until" a date that may have passed.
+    val notices = row.certificateNotices ?: return
     val notAfter = row.certificateNotAfter
-    if (notAfter != null && row.certificateNotices.none { it.kind == CertificateKind.CLIENT }) {
+    if (notAfter != null && notices.none { it.kind == CertificateKind.CLIENT }) {
         Text(
             stringResource(Res.string.home_certificate_valid, isoDate(notAfter)),
             style = MaterialTheme.typography.bodySmall,
             color = colors.textMuted,
         )
     }
-    row.certificateNotices.forEach { notice ->
+    notices.forEach { notice ->
         // The sentence says it in words; the glyph is the state, so neither colour nor the glyph carries it alone.
         val state = if (notice.expired) HealthState.FAILED else HealthState.WARNING
         Row(

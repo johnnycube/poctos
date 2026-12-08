@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * [SavedStateHandle] and survive process death, everything else is re-derived from the use cases.
  *
  * The certificate notices are worked out on [computation]: reading a CA's date parses its certificate, which is no
- * work for the main thread. Home shows the clusters at once and their notices as soon as they are known.
+ * work for the main thread. Home shows the clusters at once and their certificate line as soon as it is known.
  */
 class ShellViewModel(
     private val savedState: SavedStateHandle,
@@ -58,7 +58,7 @@ class ShellViewModel(
         .onStart<List<TalosCluster>?> { emit(null) }
 
     private val notices = useCases.observeClusters()
-        .map { clusters -> clusters.associate { it.id to useCases.checkCertificates(it) } }
+        .map { clusters -> clusters.associate { it.id to (it to useCases.checkCertificates(it)) } }
         .flowOn(computation)
         .onStart { emit(emptyMap()) }
 
@@ -69,7 +69,8 @@ class ShellViewModel(
         managing,
         notices,
     ) { clusters, stack, removing, manage, notices ->
-        val rows = clusters.orEmpty().map { row(it, notices[it.id].orEmpty()) }
+        // Only notices worked out for the cluster as it is now: a cluster imported again has another certificate.
+        val rows = clusters.orEmpty().map { cluster -> row(cluster, notices[cluster.id]?.takeIf { it.first == cluster }?.second) }
         val top = stack.top
         val cluster = (top as? ClusterRoute)?.cluster?.let { id -> rows.firstOrNull { it.badge.id == id }?.badge }
         val machine = when (top) {
@@ -150,7 +151,7 @@ class ShellViewModel(
         savedState[KEY_REMOVAL] = id?.value
     }
 
-    private fun row(cluster: TalosCluster, notices: List<CertificateNotice>): ClusterRow = ClusterRow(
+    private fun row(cluster: TalosCluster, notices: List<CertificateNotice>?): ClusterRow = ClusterRow(
         badge = badgeOf(cluster),
         endpoints = cluster.endpoints,
         nodes = cluster.nodes,
