@@ -959,7 +959,8 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
   through reproducible builds, and both carry the owner's signature. Google Play is not part of 1.0. It can follow
   later with its own signing key and the same package name; the release key is never handed to Google, so there
   are no updates across Play and the other channels.
-- **The repositories become public with 0.2.0,** poctos together with talos-kmp, after a history audit.
+- **The repositories stay private** (Q84, 8 December 2026: "nothing goes public. Stay private"), poctos and talos-kmp
+  alike. The decision of 7 December 2026 to make them public with 0.2.0 is superseded.
 
 ## Open questions
 

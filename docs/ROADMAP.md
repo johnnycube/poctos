@@ -28,9 +28,9 @@ Not placed in a version yet:
 
 ### 0.2
 
-Decided by the owner on 7 December 2026: the repositories become public with 0.2.0, poctos together with talos-kmp,
-after a history audit. The notes "while the repository is private" on the website stay until then and go with
-0.2.0.
+The repositories stay private (Q84, decided by the owner on 8 December 2026: "nothing goes public. Stay private").
+This supersedes the decision of 7 December 2026 that they would become public with 0.2.0. The notes "while the
+repository is private" on the website stay.
 
 ### Writes
 

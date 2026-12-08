@@ -55,6 +55,5 @@ The plan in full is the repository's
 [roadmap](https://github.com/johnnycube/poctos/blob/main/docs/ROADMAP.md).
 
 {{< callout type="info" >}}
-While the repositories are private, the links to GitHub on this page need a GitHub account that can read them. They
-become public with 0.2.0.
+The repositories are private, so the links to GitHub on this page need a GitHub account that can read them.
 {{< /callout >}}

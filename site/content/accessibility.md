@@ -88,5 +88,5 @@ Open an issue in the project's repository:
 [github.com/johnnycube/poctos/issues](https://github.com/johnnycube/poctos/issues). Say what you tried, what
 happened, and which device, Android version and assistive technology you use.
 
-While the repository is private, its issues are closed to the public. Until then, use the contact on the
+While the repository is private, its issues are closed to the public. Use the contact on the
 [imprint page](https://johanneskueber.com/imprint/).
