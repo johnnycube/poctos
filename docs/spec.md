@@ -169,11 +169,12 @@ Above the rows, scrolling with them, the list says what it found about the clust
   discovery lists (`EtcdMemberNotSeen`, a warning); an etcd status or member list not asked; a cluster with members
   but no control plane node (`NoControlPlane`, unknown); and a lost quorum, judged only once every control plane
   answered. For the quorum a voting member that follows a leader has its vote, alarms or not: etcd's alarms are the
-  cluster's and every member lists them, so each is a finding of its own (a warning), never a lost quorum. A part that could not be asked never counts as healthy, and fewer healthy members
-  than voting ones is never healthy. While machines are asked the report counts them and is progressing; none holds
-  the others back. While the member list itself failed the health is not shown: the rows are the last answer. The
-  report is worked out once per state, when the screen reads it. Findings sort worst first and fold after three with
-  **Show all**.
+  cluster's and every member lists them, so each is a finding of its own (a warning), never a lost quorum. Only a
+  voting member's leader ends a `NoLeaderWatch`: a learner never campaigns and keeps an outdated leader id. A part
+  that could not be asked never counts as healthy, and fewer healthy members than voting ones is never healthy. While
+  machines are asked the report counts them and is progressing; none holds the others back. While the member list
+  itself failed the health is not shown: the rows are the last answer. The report is worked out once per state, when
+  the screen reads it. Findings sort worst first and fold after three with **Show all**.
 
 Each notice has its glyph and its sentence as one stop with the state as its state description. The table's header
 sticks to the top while the rows scroll.

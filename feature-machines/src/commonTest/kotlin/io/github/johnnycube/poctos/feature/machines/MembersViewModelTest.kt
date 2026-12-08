@@ -379,6 +379,25 @@ class MembersViewModelTest {
     }
 
     /**
+     * Review N8: cp-3 is a learner that still names an old leader, which a learner keeps since it never campaigns; the
+     * two voters have no leader for a minute. The learner's leader id ends nothing: lasting, and the quorum is lost.
+     */
+    @Test
+    fun aLearnersOutdatedLeaderDoesNotEndTheWatch() = runTest {
+        leader(0UL, nodes = controlPlanes.take(2))
+        val cp3 = harness.homelab.machines.getValue(controlPlanes[2])
+        harness.homelab.machines[controlPlanes[2]] = cp3.copy(etcdStatus = cp3.etcdStatus!!.copy(leaderId = 1UL, isLearner = true))
+        val members = viewModel()
+        repeat(2) {
+            testScheduler.advanceTimeBy(30.seconds)
+            members.onIntent(MembersIntent.Refresh)
+        }
+        assertEquals(2, members.noLeader().count { it.lasting })
+        assertTrue(members.quorumLost())
+        assertEquals(HealthState.FAILED, assertNotNull(members.state.value.health).state)
+    }
+
+    /**
      * The owner's rule: a control plane out of reach has no say. Two that answer without a leader for 10 s or more
      * have lost the quorum with it; two with a leader hold it.
      */

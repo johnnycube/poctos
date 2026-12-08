@@ -242,8 +242,10 @@ class MembersViewModel(
     }
 
     /**
-     * One control plane node's etcd status. A fresh answer with a leader ends a [NoLeaderWatch] at once; the last of a
-     * poll's answers tells it whether this poll found no leader anywhere. Answers kept from the poll before never do.
+     * One control plane node's etcd status. A voting member's fresh answer with a leader ends a [NoLeaderWatch] at once;
+     * a learner's does not, since a learner never campaigns and keeps an outdated leader id for as long as no leader
+     * reaches it. The last of a poll's answers tells the watch whether this poll found no leader anywhere. Answers kept
+     * from the poll before never do.
      */
     private suspend fun etcdStatus(member: ClusterMember, controlPlanes: List<ClusterMember>) {
         val answer = useCases.loadEtcdStatus(cluster, member.node)
@@ -252,7 +254,8 @@ class MembersViewModel(
             val etcd = state.etcd + (member.node to answer)
             val fresh = state.etcdFresh + member.node
             val noLeader = when {
-                (answer as? Outcome.Success)?.value?.leaderId?.let { it != 0UL } == true -> state.noLeader.leaderSeen()
+                (answer as? Outcome.Success)?.value?.let { it.leaderId != 0UL && !it.isLearner } == true ->
+                    state.noLeader.leaderSeen()
                 controlPlanes.all { it.node in fresh } ->
                     state.noLeader.polled(ClusterHealth.noMemberHasALeader(controlPlanes, etcd), now)
                 else -> state.noLeader

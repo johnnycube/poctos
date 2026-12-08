@@ -49,7 +49,8 @@ Above the rows the list says what it found about the cluster as a whole. It scro
 - **Cluster health.** One state for the cluster, by glyph and word, with how many machines are ready and how many etcd
   members are healthy, then a finding for each thing that is not right: a machine that is not ready, with its first
   reason; a machine that cannot be reached, as unknown; an etcd member that is not healthy, with its alarm (an alarm,
-  such as `NOSPACE`, is etcd's for the whole cluster, so every member shows it; it does not mean the quorum is lost);
+  such as `NOSPACE`, is etcd's for the whole cluster, so every member shows it; it does not mean the quorum is lost,
+  but `NOSPACE` means etcd refuses writes across the cluster, so Kubernetes stops changing until space is freed);
   an etcd member that has no leader at the moment, as unknown, since an ordinary leader election looks the same for a
   second or two, even though etcd reports it as the error "etcdserver: no leader"; when no member that answers has had
   a leader for 10 seconds or more, a warning on each, and etcd has lost its quorum; a voting etcd member that
