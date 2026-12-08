@@ -85,7 +85,7 @@
     <string name="health_etcd_no_leader_lasting">etcd on %1$s has had no leader for 10 seconds or more, and neither has any other member.</string>
     <string name="health_etcd_member_not_seen">etcd lists %1$s as a voting member, but discovery does not show it. Its vote still counts towards the quorum.</string>
     <string name="health_no_control_plane">Discovery shows no control plane node, so etcd could not be judged.</string>
-    <string name="health_etcd_quorum">etcd has lost its quorum: %1$s of %2$s members healthy, %3$s needed.</string>
+    <string name="health_etcd_quorum">etcd has lost its quorum: %1$s of %2$s members follow a leader, %3$s needed.</string>
     <string name="health_show_all">Show all %1$s</string>
     <string name="health_show_fewer">Show fewer</string>
 

@@ -163,11 +163,13 @@ Above the rows, scrolling with them, the list says what it found about the clust
   for the quorum neither as healthy nor as lost. `NoLeaderWatch`: a poll is complete once every control plane node
   answered in it, success or failure; when a complete poll at least 10 s after the first that found no leader
   anywhere still finds none, it is no election: a warning on each member, and they count as lost, so the quorum is
-  lost. "No leader anywhere": every node that answered has none, and at least one answered; a node out of reach has
-  no say. Answers kept from the poll before never count, and a fresh answer with a leader ends it); a voting member of the member list that is neither healthy nor one of the
-  control plane nodes discovery lists (`EtcdMemberNotSeen`, a warning); an etcd status or member list not asked; a
-  cluster with members but no control plane node (`NoControlPlane`, unknown); and a lost quorum, judged only once
-  every control plane answered. A part that could not be asked never counts as healthy, and fewer healthy members
+  lost. "No leader anywhere": every voting member that answered has leader 0, alarms or not, and at least one
+  answered; a node out of reach has no say. Answers kept from the poll before never count, and a fresh answer with a
+  leader ends it); a voting member of the member list that is neither healthy nor one of the control plane nodes
+  discovery lists (`EtcdMemberNotSeen`, a warning); an etcd status or member list not asked; a cluster with members
+  but no control plane node (`NoControlPlane`, unknown); and a lost quorum, judged only once every control plane
+  answered. For the quorum a voting member that follows a leader has its vote, alarms or not: etcd's alarms are the
+  cluster's and every member lists them, so each is a finding of its own (a warning), never a lost quorum. A part that could not be asked never counts as healthy, and fewer healthy members
   than voting ones is never healthy. While machines are asked the report counts them and is progressing; none holds
   the others back. While the member list itself failed the health is not shown: the rows are the last answer. The
   report is worked out once per state, when the screen reads it. Findings sort worst first and fold after three with

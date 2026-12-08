@@ -190,7 +190,7 @@ private fun findingText(finding: HealthFinding): String = when (finding) {
     is HealthFinding.EtcdMembersNotAsked ->
         stringResource(Res.string.health_etcd_members_not_asked, finding.hostname, failureText(finding.failure))
     is HealthFinding.EtcdQuorumLost ->
-        stringResource(Res.string.health_etcd_quorum, finding.healthy.toString(), finding.voting.toString(), finding.needed.toString())
+        stringResource(Res.string.health_etcd_quorum, finding.withLeader.toString(), finding.voting.toString(), finding.needed.toString())
 }
 
 @Composable

@@ -359,6 +359,26 @@ class MembersViewModelTest {
     }
 
     /**
+     * Review N4: cp-1 has no leader and an alarm, the others no leader, poll after poll for a minute. The alarm does not
+     * keep it from lasting: each member without one is a lasting warning, and the quorum is lost.
+     */
+    @Test
+    fun anAlarmBesideNoLeaderStillLetsItLast() = runTest {
+        leader(0UL)
+        val cp1 = harness.homelab.machines.getValue(controlPlanes[0])
+        val alarmed = cp1.etcdStatus!!.copy(errors = listOf(EtcdMemberStatus.NO_LEADER_ERROR, "NOSPACE"))
+        harness.homelab.machines[controlPlanes[0]] = cp1.copy(etcdStatus = alarmed)
+        val members = viewModel()
+        repeat(2) {
+            testScheduler.advanceTimeBy(30.seconds)
+            members.onIntent(MembersIntent.Refresh)
+        }
+        assertEquals(2, members.noLeader().count { it.lasting })
+        assertTrue(members.quorumLost())
+        assertEquals(HealthState.FAILED, assertNotNull(members.state.value.health).state)
+    }
+
+    /**
      * The owner's rule: a control plane out of reach has no say. Two that answer without a leader for 10 s or more
      * have lost the quorum with it; two with a leader hold it.
      */

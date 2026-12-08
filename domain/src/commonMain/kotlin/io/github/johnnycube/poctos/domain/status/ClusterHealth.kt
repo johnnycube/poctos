@@ -67,8 +67,11 @@ sealed interface HealthFinding {
         override val state: HealthState get() = stateOf(failure)
     }
 
-    /** Fewer healthy voting members than a quorum needs: etcd cannot write, and Kubernetes stops with it. */
-    data class EtcdQuorumLost(val healthy: Int, val voting: Int) : HealthFinding {
+    /**
+     * Fewer voting members that follow a leader ([withLeader]) than a quorum needs: etcd cannot write, and Kubernetes
+     * stops with it. Alarms do not take a member's vote away; they are findings of their own.
+     */
+    data class EtcdQuorumLost(val withLeader: Int, val voting: Int) : HealthFinding {
         val needed: Int get() = voting / 2 + 1
         override val state: HealthState get() = HealthState.FAILED
     }
@@ -162,7 +165,11 @@ object ClusterHealth {
         }
         if (members.isNotEmpty() && controlPlanes.isEmpty()) findings += HealthFinding.NoControlPlane
         val healthyMembers = mutableSetOf<ULong>()
-        // Members in an election: unknown, counted neither as healthy nor as lost, until it lasts too long for one.
+        // Voting members that follow a leader have their vote, alarms or not: etcd's alarms are the cluster's, listed by
+        // every member alike, and say nothing of the raft. Each alarm stays a finding of its own.
+        val withVote = mutableSetOf<ULong>()
+        // Members in an election, alarms or not: unknown, counted neither as having their vote nor as lost, until it
+        // lasts too long for one.
         val withoutLeader = mutableSetOf<ULong>()
         val lasting = noLeaderLasting && noMemberHasALeader(controlPlanes, etcd)
         // Members whose state a finding of their own already says, or that are still asked, by id and by hostname.
@@ -176,12 +183,12 @@ object ClusterHealth {
                     val status = answer.value
                     coveredIds += status.memberId
                     val verdict = TalosHealth.of(status)
+                    if (!status.isLearner) {
+                        if (status.leaderId == 0UL) withoutLeader += status.memberId else withVote += status.memberId
+                    }
                     when {
                         verdict.state == HealthState.HEALTHY -> healthyMembers += status.memberId
-                        status.hasNoLeader -> {
-                            withoutLeader += status.memberId
-                            findings += HealthFinding.EtcdNoLeader(member.hostname, lasting)
-                        }
+                        status.hasNoLeader -> findings += HealthFinding.EtcdNoLeader(member.hostname, lasting)
                         else -> findings += HealthFinding.EtcdNotHealthy(member.hostname, verdict)
                     }
                 }
@@ -218,9 +225,10 @@ object ClusterHealth {
                 // and a member in an election may still have its vote: lost only when even those would not do. Once
                 // no leader has lasted too long for an election, those members are lost too.
                 val allAnswered = controlPlanes.all { it.node in etcd }
+                val votes = voting.count { it.id in withVote }
                 val maybe = if (lasting) 0 else voting.count { it.id in withoutLeader }
-                if (allAnswered && voting.isNotEmpty() && etcdHealthy + maybe < voting.size / 2 + 1) {
-                    findings += HealthFinding.EtcdQuorumLost(etcdHealthy, voting.size)
+                if (allAnswered && voting.isNotEmpty() && votes + maybe < voting.size / 2 + 1) {
+                    findings += HealthFinding.EtcdQuorumLost(votes, voting.size)
                 }
             }
         }
@@ -235,15 +243,16 @@ object ClusterHealth {
     }
 
     /**
-     * Whether every control plane node answered its etcd status, and each that answered it has no leader
-     * ([EtcdMemberStatus.hasNoLeader]), at least one: what complete polls must show, [NoLeaderWatch.Lasts] apart,
-     * before a missing leader is no election. A node that failed to answer has no say: a cluster whose reachable
-     * members never find a leader has lost its quorum, whether or not one more member is out of reach.
+     * Whether every control plane node answered its etcd status, and each voting member that answered it has leader 0,
+     * at least one: what complete polls must show, [NoLeaderWatch.Lasts] apart, before a missing leader is no election.
+     * Alarms do not matter here: they are the cluster's, not the member's, and a member with one is no more led. A
+     * node that failed to answer, and a learner, have no say: a cluster whose reachable voting members never find a
+     * leader has lost its quorum, whether or not one more member is out of reach.
      */
     fun noMemberHasALeader(controlPlanes: List<ClusterMember>, etcd: Map<String, Outcome<EtcdMemberStatus>>): Boolean {
         if (!controlPlanes.all { it.node in etcd }) return false
-        val answered = controlPlanes.mapNotNull { (etcd[it.node] as? Outcome.Success)?.value }
-        return answered.isNotEmpty() && answered.all { it.hasNoLeader }
+        val voters = controlPlanes.mapNotNull { (etcd[it.node] as? Outcome.Success)?.value }.filter { !it.isLearner }
+        return voters.isNotEmpty() && voters.all { it.leaderId == 0UL }
     }
 }
 

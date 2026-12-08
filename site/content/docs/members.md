@@ -48,14 +48,15 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   are those discovery reports.
 - **Cluster health.** One state for the cluster, by glyph and word, with how many machines are ready and how many etcd
   members are healthy, then a finding for each thing that is not right: a machine that is not ready, with its first
-  reason; a machine that cannot be reached, as unknown; an etcd member that is not healthy, with its alarm; an etcd
-  member that has no leader at the moment, as unknown, since an ordinary leader election looks the same for a second
-  or two, even though etcd reports it as the error "etcdserver: no leader"; when no member that answers has had a
-  leader for 10 seconds or more, a warning on each, and etcd has lost its quorum; a voting etcd member that discovery
-  does not show, such as a machine that was wiped without leaving etcd; an etcd that has lost its quorum; a cluster
-  whose discovery shows no control plane node, so etcd could not be judged; and a part that could not be asked, for
-  example because the certificate's roles do not allow it. None of these counts as healthy, and neither do fewer
-  healthy etcd members than voting ones. The worst come first; after three, **Show all** shows the rest. While
+  reason; a machine that cannot be reached, as unknown; an etcd member that is not healthy, with its alarm (an alarm,
+  such as `NOSPACE`, is etcd's for the whole cluster, so every member shows it; it does not mean the quorum is lost);
+  an etcd member that has no leader at the moment, as unknown, since an ordinary leader election looks the same for a
+  second or two, even though etcd reports it as the error "etcdserver: no leader"; when no member that answers has had
+  a leader for 10 seconds or more, a warning on each, and etcd has lost its quorum; a voting etcd member that
+  discovery does not show, such as a machine that was wiped without leaving etcd; an etcd that has lost its quorum; a
+  cluster whose discovery shows no control plane node, so etcd could not be judged; and a part that could not be
+  asked, for example because the certificate's roles do not allow it. None of these counts as healthy, and neither do
+  fewer healthy etcd members than voting ones. The worst come first; after three, **Show all** shows the rest. While
   machines are still being asked, the health says how many and shows as progressing; a machine that does not answer
   holds nothing back. When the list itself cannot be loaded, the rows stay as they last answered and the health is not
   shown, since it would only repeat the last answer. poctos computes the health from the answers it already reads
