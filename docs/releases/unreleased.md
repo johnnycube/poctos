@@ -15,6 +15,14 @@
   after a minute and when it locks, unless something else was copied since. See Logs in the
   guide.
 
+## Fixed
+
+- **Selected text stays in poctos.** The menu of selected text, such as the `talosctl` command or the CA fingerprint
+  when you add a cluster, offered Translate and other apps that process text, and Android's smart selection sent
+  long-pressed text to the system's text classifier. poctos 0.1.x and earlier did both, which handed the text to
+  another app, without the sensitive flag. The menu now offers **Copy** and **Select all**, in a text field also
+  **Cut** and **Paste**, and smart selection is off.
+
 ## Changed
 
 - **Copies leave out terminal control codes.** A log line can hold escape sequences that colour, retitle or hide

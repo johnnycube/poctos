@@ -66,7 +66,8 @@ Details: [Lock and vault](/docs/app-lock/).
 - Copies of a log and text you select or copy out of a field are sensitive: on Android 13 and newer the clipboard
   preview hides them, and keyboards that honour the flag keep them out of their history. poctos clears them from the
   clipboard after 60 seconds and on lock if they are still there. Every copy leaves out terminal control codes, so
-  pasting a log line into a terminal cannot run an escape sequence. See
+  pasting a log line into a terminal cannot run an escape sequence. The menu of selected text offers no other app
+  (Translate and the like) and no smart selection, so selected text stays in poctos unless you copy it. See
   [The clipboard](/docs/app-lock/#the-clipboard).
 
 ## No backend

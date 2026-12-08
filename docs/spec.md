@@ -475,6 +475,12 @@ draws U+2068 and U+2069 around it and U+200B where a host may wrap, and the func
 and U+2060, pock8s's set. In drawn text they can only be the renderer's, because `UntrustedString` draws the same
 characters from a machine as `‹U+XXXX›` markers. No selectable text of poctos is drawn by `UntrustedText` today.
 
+The menu of a selection or a text field offers Copy and Select all, in a field also Cut and Paste, and no other app:
+Compose's smart selection is off (`ComposeFoundationFlags.isSmartSelectionEnabled`, set in `PoctosApplication` before
+the first composition), which removes the `ACTION_PROCESS_TEXT` items (Translate and the like) and the
+`TextClassifier` actions and stops sending long-pressed text to the classifier (pock8s's owner decision Q59, which the
+apps share).
+
 ## Persistence
 
 SQLDelight schema v1 under SQLCipher with one table, `cluster`: id, name, endpoints, nodes, CA PEM, CA SHA-256,

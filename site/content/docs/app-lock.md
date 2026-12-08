@@ -58,6 +58,12 @@ them out of every copy: tabs and line breaks stay, a Windows line end becomes a 
 its own becomes a space, so the words on either side stay apart. So when you paste into a terminal, a hidden sequence
 or a carriage return cannot act there.
 
+When you select text, the menu offers **Copy** and **Select all**, in a text field also **Cut** and **Paste**. It does
+not offer Translate or other apps that process text, nor the actions Android suggests for a selection, such as opening
+an address: they would hand the text to another app without the sensitive flag. For the same reason Android's smart
+selection is off, so a long press does not send the text to the system's text classifier; it selects the word under
+your finger.
+
 ## When the screen lock is removed
 
 Android invalidates the vault key when you remove the screen lock, that is, set it to None or Swipe. In rare cases

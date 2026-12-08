@@ -4,6 +4,10 @@ import android.app.Application
 import android.content.ClipboardManager
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.text.contextmenu.data.ProcessTextKey
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
 import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
@@ -38,7 +42,8 @@ import kotlin.test.assertTrue
  * [SensitiveClipboard] like a Copy button does, flagged and marked, so it is cleared after 60 seconds and on lock, and
  * without the invisible marks `UntrustedText` draws around a value. The real import screen, where poctos's selectable
  * text is, the real `ProvideClipboard` and Compose's real selection, on a fake clipboard port. The twin of pock8s's
- * `LineSheetCopyTest`: poctos's line sheet cannot be selected.
+ * `LineSheetCopyTest`: poctos's line sheet cannot be selected. And what the selection's menu offers: Copy and Select
+ * all, no other app.
  *
  * The toolbar is a fake that taps Copy for the test ([TestToolbar]): Android's is a floating window Robolectric does not
  * draw. The item it taps is the one Compose built for the selection, so the copy runs as it does on a phone. Native
@@ -152,6 +157,40 @@ class SelectionCopyTest {
         assertTrue(TOKEN in text && text != TOKEN && FIRST_STRONG_ISOLATE in text, text)
         assertFalse(system.primaryClipDescription?.extras?.containsKey(AndroidClipboardPort.EXTRA_MARKER) == true)
         assertNull(port.clip)
+    }
+
+    /** Owner decision Q59: Copy and Select all, and no other app the text could be handed to. */
+    @Test
+    fun theMenuOfASelectionOffersCopyAndSelectAllOnly() {
+        installTextProcessor(compose.activity)
+        compose.setContent { ProvideClipboard(SensitiveClipboard(port, scope)) { ImportScreen() } }
+
+        longPressTheCommand()
+
+        // Compose leaves Select all out when the selection already is all the text, as a one-word text is.
+        val keys = toolbar.components().map { it.key }.toSet()
+        assertTrue(TextContextMenuKeys.CopyKey in keys, keys.toString())
+        assertTrue(keys.all { it == TextContextMenuKeys.CopyKey || it == TextContextMenuKeys.SelectAllKey }, keys.toString())
+    }
+
+    /** The control: with Compose's smart selection on, the same menu lists the text processor, so the test above sees it. */
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun withSmartSelectionTheSameMenuOffersTheOtherApp() {
+        installTextProcessor(compose.activity)
+        assertFalse(ComposeFoundationFlags.isSmartSelectionEnabled, "the application turned it off before the first composition")
+        ComposeFoundationFlags.isSmartSelectionEnabled = true
+        try {
+            compose.setContent { ProvideClipboard(SensitiveClipboard(port, scope)) { ImportScreen() } }
+
+            longPressTheCommand()
+            // Smart selection asks the classifier off the main thread before it shows the menu.
+            compose.waitUntil(timeoutMillis = 10_000) { toolbar.isOpen }
+
+            assertTrue(toolbar.components().any { it.key is ProcessTextKey }, toolbar.components().toString())
+        } finally {
+            keepSelectionsInTheApp()
+        }
     }
 
     private companion object {
