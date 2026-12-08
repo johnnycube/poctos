@@ -1,21 +1,29 @@
 package io.github.johnnycube.poctos.data.talos
 
+import io.github.johnnycube.poctos.domain.model.LogEvent
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.TalosconfigText
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assume.assumeTrue
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The gateway against a real Talos cluster: import the talosconfig named by `POCTOS_IT_TALOSCONFIG` (a throwaway cluster,
- * never a production one), then ask every member every question the machine screen asks. Skipped when the variable is
+ * never a production one), then ask every member every question the machine screen asks, and follow the logs of its
+ * services and its kernel log to their first lines. Skipped when the variable is
  * empty, so CI skips it. Prints the outcomes, never the talosconfig.
  */
 class LiveTalosTest {
@@ -53,9 +61,18 @@ class LiveTalosTest {
                     println("  etcd members ${session.etcdMembers(member.node)}")
                     println("  etcd status ${session.etcdStatus(member.node)}")
                 }
+                val ids = (services as? Outcome.Success)?.value?.map { it.id }.orEmpty()
+                for (source in ids.map(LogSource::Service) + LogSource.Kernel) {
+                    val first = firstLines(session.log(member.node, source, tailLines = 3))
+                    println("  log $source: ${first.map { (it as? LogEvent.Line)?.line?.text?.take(80) ?: it }}")
+                    assertTrue(first.isNotEmpty() && first.all { it is LogEvent.Line }, "$source: $first")
+                }
             }
         } finally {
             session.close()
         }
     }
+
+    /** The first three events of a followed log: a running service has written at least that much since its start. */
+    private suspend fun firstLines(log: Flow<LogEvent>): List<LogEvent> = withTimeout(10.seconds) { log.take(3).toList() }
 }

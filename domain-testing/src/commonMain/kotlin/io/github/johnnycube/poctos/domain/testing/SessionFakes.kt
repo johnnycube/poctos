@@ -5,6 +5,9 @@ import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.LoadAverage
+import io.github.johnnycube.poctos.domain.model.LogEvent
+import io.github.johnnycube.poctos.domain.model.LogLine
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MemoryUsage
 import io.github.johnnycube.poctos.domain.model.Outcome
@@ -21,17 +24,20 @@ import io.github.johnnycube.poctos.domain.session.UnlockedWork
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import kotlin.time.Duration
 
 /** The read calls of the Talos API, as names, so a test can make one call of one node fail. */
-enum class TalosCall { MEMBERS, VERSION, MACHINE_STATUS, SERVICES, MEMORY, LOAD, ETCD_MEMBERS, ETCD_STATUS }
+enum class TalosCall { MEMBERS, VERSION, MACHINE_STATUS, SERVICES, MEMORY, LOAD, ETCD_MEMBERS, ETCD_STATUS, LOG }
 
 /** What one machine answers. Every part may be replaced; [failures] overrides single calls. */
 data class FakeMachine(
@@ -43,8 +49,27 @@ data class FakeMachine(
     val load: LoadAverage = Fixtures.load(),
     val etcdMembers: List<EtcdMember> = emptyList(),
     val etcdStatus: EtcdMemberStatus? = null,
+    /** What each log holds when a follow starts; a log that is not here fails as Talos fails a log it does not have. */
+    val logs: Map<LogSource, List<String>> = Fixtures.logs(services),
     val failures: Map<TalosCall, TalosFailure> = emptyMap(),
 )
+
+/**
+ * One followed log of a [FakeClusterSession]: what was asked, and a channel the test sends further events into, as a
+ * node writes new lines. [cancelled] says that the collector went away before the stream ended, as a cancelled call
+ * does on the wire.
+ */
+class FakeLogStream(val node: String?, val source: LogSource, val tailLines: Int) {
+    val events: Channel<LogEvent> = Channel(Channel.UNLIMITED)
+    var cancelled: Boolean = false
+        internal set
+    var ended: Boolean = false
+        internal set
+
+    fun line(text: String) {
+        events.trySend(LogEvent.Line(LogLine(text)))
+    }
+}
 
 /**
  * A live session over scripted machines. The member list is what [memberSource] (null: the endpoint) answers: every
@@ -79,6 +104,9 @@ class FakeClusterSession(
     var inFlight: Int = 0
         private set
 
+    /** Every log followed, in order. A stream waits for its test's events after the scripted lines. */
+    val logStreams: MutableList<FakeLogStream> = mutableListOf()
+
     /** How many calls were still waiting for their answer when the session was closed; null while it is open. */
     var inFlightAtClose: Int? = null
         private set
@@ -99,6 +127,8 @@ class FakeClusterSession(
         if (!closed) inFlightAtClose = inFlight
         closed = true
         release()
+        // A closed client fails its streams, as the gateway's does.
+        logStreams.filter { !it.ended }.forEach { it.events.trySend(LogEvent.Failed(TalosFailure.Unreachable("the client was closed"))) }
     }
 
     private suspend fun <T> answer(call: TalosCall, node: String?, value: (FakeMachine) -> T?): Outcome<T> {
@@ -151,6 +181,48 @@ class FakeClusterSession(
     }
 
     override suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus> = answer(TalosCall.ETCD_STATUS, node) { it.etcdStatus }
+
+    /**
+     * The scripted lines of the log (the last [tailLines] of a service log, the whole kernel log, none for 0), then
+     * whatever the test sends into the stream's [FakeLogStream.events], until an end or the collector's cancellation.
+     */
+    override fun log(node: String?, source: LogSource, tailLines: Int): Flow<LogEvent> = flow {
+        calls += TalosCall.LOG to node
+        if (latency > Duration.ZERO) delay(latency)
+        val machine = if (node == null) machines.values.firstOrNull() else machines[node]
+        val failure = failures[TalosCall.LOG]
+            ?: if (machine == null) TalosFailure.NotFound("node $node not found") else machine.failures[TalosCall.LOG]
+            ?: if (source in machine.logs) null else unknownLog(source)
+        val stream = FakeLogStream(node, source, tailLines).also { logStreams += it }
+        val refused = if (closed) TalosFailure.Unreachable("the client was closed") else failure
+        if (refused != null) {
+            stream.ended = true
+            emit(LogEvent.Failed(refused))
+            return@flow
+        }
+        val scripted = machine?.logs?.get(source).orEmpty()
+        val start = when {
+            tailLines == 0 -> emptyList()
+            source is LogSource.Service -> scripted.takeLast(tailLines)
+            else -> scripted
+        }
+        try {
+            start.forEach { emit(LogEvent.Line(LogLine(it))) }
+            for (event in stream.events) {
+                emit(event)
+                if (event !is LogEvent.Line) {
+                    stream.ended = true
+                    return@flow
+                }
+            }
+        } finally {
+            if (!stream.ended) stream.cancelled = true
+        }
+    }
+
+    /** Talos answers a log it does not keep with the status UNKNOWN. */
+    private fun unknownLog(source: LogSource): TalosFailure =
+        TalosFailure.Server("UNKNOWN", "log \"${(source as? LogSource.Service)?.id ?: "kernel"}\" was not registered")
 }
 
 /** Creates sessions from [script], which fills each new session. [failure] makes every create fail. */

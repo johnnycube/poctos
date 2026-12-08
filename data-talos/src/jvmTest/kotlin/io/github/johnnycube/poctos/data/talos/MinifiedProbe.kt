@@ -3,6 +3,8 @@ package io.github.johnnycube.poctos.data.talos
 import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.IdentitySummary
+import io.github.johnnycube.poctos.domain.model.LogEvent
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.TalosCluster
@@ -13,6 +15,7 @@ import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
 import io.github.johnnycube.taloskmp.client.TalosIdentity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
@@ -33,7 +36,7 @@ import kotlin.time.Clock
 
 /**
  * What the app does with a talosconfig, as a program: read it for the review, build the session, ask the first node for
- * its version. [MinifiedGatewayTest] runs it from the jar that R8 shrinks with the app's rules, so it may only use
+ * its version and follow its kernel log to the first line. [MinifiedGatewayTest] runs it from the jar that R8 shrinks with the app's rules, so it may only use
  * what the gateway's runtime classpath holds: no test fixture, no `kotlin.test`.
  */
 object MinifiedProbe {
@@ -76,7 +79,11 @@ object MinifiedProbe {
             try {
                 when (val version = session.version(null)) {
                     is Outcome.Failure -> "FAILED version: ${version.failure} because: ${why(cluster, identity)}"
-                    is Outcome.Success -> "OK key=${certificate.keyAlgorithm} issues=${preview.issues} version=${version.value.tag}"
+                    is Outcome.Success -> when (val log = session.log(null, LogSource.Kernel, 0).first()) {
+                        is LogEvent.Line -> "OK key=${certificate.keyAlgorithm} issues=${preview.issues} version=${version.value.tag} " +
+                            "log=${log.line.text}"
+                        else -> "FAILED log: $log"
+                    }
                 }
             } finally {
                 session.close()

@@ -12,6 +12,7 @@ import io.github.johnnycube.poctos.domain.model.IdentitySummary
 import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
 import io.github.johnnycube.poctos.domain.model.LoadAverage
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MachineType
@@ -134,6 +135,39 @@ object Fixtures {
         raftTerm = 7,
         isLearner = false,
         errors = errors,
+    )
+
+    /** What the logs of a machine with [services] hold: each service's log and the kernel log. */
+    fun logs(services: List<ServiceStatus>): Map<LogSource, List<String>> =
+        services.associate { LogSource.Service(it.id) to serviceLog(it.id) } + (LogSource.Kernel to kernelLog())
+
+    /** About forty lines in the format the service writes, a minute apart. */
+    fun serviceLog(id: String, lines: Int = 40): List<String> = List(lines) { index ->
+        val time = "09:${(14 + index / 60).toString().padStart(2, '0')}:${(index % 60).toString().padStart(2, '0')}"
+        when (id) {
+            "kubelet" -> when (index % 4) {
+                0 -> "I1208 $time.118213    1873 kubelet.go:2412] \"SyncLoop (PLEG): event for pod\" pod=\"kube-system/kube-proxy-7xk2p\""
+                1 -> "I1208 $time.204551    1873 prober.go:107] \"Probe succeeded\" probeType=\"Readiness\" pod=\"kube-system/coredns-5d78c9869d-q2xlm\""
+                2 -> "E1208 $time.310922    1873 kubelet_node_status.go:549] \"Error updating node status, will retry\" err=\"Unauthorized\""
+                else -> "I1208 $time.415870    1873 kubelet.go:2448] \"SyncLoop UPDATE\" source=\"api\" pods=[\"monitoring/node-exporter-ws4tq\"]"
+            }
+            "etcd" -> "{\"level\":\"info\",\"ts\":\"2026-12-08T$time.118Z\",\"caller\":\"mvcc/index.go:214\",\"msg\":\"compact tree index\",\"revision\":${1_204_000 + index}}"
+            "containerd", "cri" -> "time=\"2026-12-08T$time.118Z\" level=info msg=\"ImageCreate event name:\\\"registry.k8s.io/pause:3.10\\\"\""
+            else -> "2026/12/08 $time $id: [talos] service[$id](Running): Health check successful"
+        }
+    }
+
+    /** Kernel messages as `talosctl dmesg` prints them, one with a continuation line. */
+    fun kernelLog(): List<String> = listOf(
+        "kern:  notice: [2026-12-08T09:13:41.000000000Z]: Linux version 6.18.2-talos (root@buildkitsandbox) #1 SMP",
+        "kern:    info: [2026-12-08T09:13:41.004214000Z]: Command line: talos.platform=metal console=ttyS0",
+        "kern:    info: [2026-12-08T09:13:43.118021000Z]: virtio_net virtio1 eth0: renamed from enp0s3",
+        "kern:    info: [2026-12-08T09:13:43.540871000Z]: EXT4-fs (sda6): mounted filesystem with ordered data mode",
+        "kern:    warn: [2026-12-08T09:13:44.902113000Z]: xfs filesystem being mounted at /var supports timestamps until 2038",
+        "kern:    info: [2026-12-08T09:13:49.054653768Z]: usb 1-1: new high-speed USB device number 2 using xhci_hcd",
+        " SUBSYSTEM=usb",
+        " DEVICE=c189:1",
+        "kern:     err: [2026-12-08T09:14:02.310922000Z]: nvme nvme0: I/O 412 QID 3 timeout, aborting",
     )
 
     private const val GIB = 1024.0 * 1024.0 * 1024.0

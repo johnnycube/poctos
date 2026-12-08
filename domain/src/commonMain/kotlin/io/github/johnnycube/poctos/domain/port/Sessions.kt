@@ -5,6 +5,8 @@ import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.LoadAverage
+import io.github.johnnycube.poctos.domain.model.LogEvent
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MemoryUsage
 import io.github.johnnycube.poctos.domain.model.Outcome
@@ -13,6 +15,7 @@ import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -39,6 +42,17 @@ interface MachineApi {
 
     /** Control plane nodes only. */
     suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus>
+
+    /**
+     * The log [source] of [node], followed (`talosctl logs -f`, `talosctl dmesg -f`): a cold flow that asks when it is
+     * collected and ends the call when its collector is cancelled. It delivers lines and then at most one
+     * [LogEvent.Ended] or [LogEvent.Failed]; it never throws a failure. The one exception to "pull, not watch": a log
+     * has no answer to pull, only lines as they are written.
+     *
+     * [tailLines] is how a service log starts: with its last so many lines, or with new lines only for 0. The kernel
+     * log starts with what its buffer holds, or with new messages only for 0.
+     */
+    fun log(node: String?, source: LogSource, tailLines: Int): Flow<LogEvent>
 }
 
 /** One live connection to a cluster's endpoints with its client identity. */

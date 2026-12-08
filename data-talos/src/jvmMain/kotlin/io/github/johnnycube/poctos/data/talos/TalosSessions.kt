@@ -5,6 +5,9 @@ import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.LoadAverage
+import io.github.johnnycube.poctos.domain.model.LogEvent
+import io.github.johnnycube.poctos.domain.model.LogLine
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MachineType
@@ -25,11 +28,18 @@ import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
 import io.github.johnnycube.taloskmp.client.TalosIdentity
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import io.github.johnnycube.taloskmp.client.ClusterMember as TalosMember
+import io.github.johnnycube.taloskmp.client.LogLimits as TalosLogLimits
 import io.github.johnnycube.taloskmp.client.MachineStage as TalosStage
 import io.github.johnnycube.taloskmp.client.MachineType as TalosMachineType
 import io.github.johnnycube.taloskmp.client.ServiceHealth as TalosServiceHealth
@@ -138,6 +148,30 @@ internal class TalosClusterSession(
                 it.errors,
             )
         }
+    }
+
+    /**
+     * Always followed. The lines are read on [ioContext] at the node's pace; talos-kmp keeps at most
+     * [TalosLogLimits.DEFAULT_MAX_BUFFERED_BYTES] for a reader that is slower, drops the oldest beyond that and says how
+     * many, which the domain shows as a gap. A line is cut at [TalosLogLimits.DEFAULT_MAX_LINE_BYTES], the longest line
+     * the CRI writes. Every failure ends the flow as [LogEvent.Failed]; a cancellation is never caught.
+     */
+    override fun log(node: String?, source: LogSource, tailLines: Int): Flow<LogEvent> {
+        val lines = try {
+            when (source) {
+                is LogSource.Service -> client.logs(source.id, node, follow = true, tailLines = tailLines)
+                LogSource.Kernel -> client.dmesg(node, follow = true, tail = tailLines == 0)
+            }
+        } catch (_: IllegalArgumentException) {
+            // A blank id, a negative tail or an invalid node, refused before any call. Its message may name the node.
+            return flowOf(LogEvent.Failed(TalosFailure.Unexpected("this log cannot be asked for")))
+        }
+        return lines
+            .map<_, LogEvent> { LogEvent.Line(LogLine(it.text, it.truncated, it.skippedBefore)) }
+            // A followed log has no end of its own: the node ended the call, as at a restart of the service or of apid.
+            .onCompletion { cause -> if (cause == null) emit(LogEvent.Ended) }
+            .catch { e -> if (e is TalosException) emit(LogEvent.Failed(TalosFailures.of(e))) else throw e }
+            .flowOn(ioContext)
     }
 
     private fun TalosMember.toDomain() = ClusterMember(
