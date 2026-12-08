@@ -1,6 +1,6 @@
 ---
 title: Phones and tablets
-weight: 9
+weight: 10
 ---
 
 poctos keeps two values in view: the **cluster** and the **machine**. The layout follows the window size, not the

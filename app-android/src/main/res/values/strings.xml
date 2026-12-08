@@ -5,4 +5,6 @@
     <!-- System prompts. -->
     <string name="prompt_unlock_title">Unlock poctos</string>
     <string name="prompt_unlock_subtitle">Confirm it is you to open your clusters</string>
+    <string name="prompt_write_window_title">Open write window</string>
+    <string name="prompt_write_window_subtitle">Confirm it is you to reboot, shut down or upgrade machines of this cluster for 10 minutes</string>
 </resources>

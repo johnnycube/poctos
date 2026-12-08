@@ -13,7 +13,9 @@ import io.github.johnnycube.poctos.ui.resources.role_advice_admin
 import io.github.johnnycube.poctos.ui.resources.role_advice_more
 import io.github.johnnycube.poctos.ui.resources.role_advice_none
 import io.github.johnnycube.poctos.ui.resources.role_advice_reader
+import io.github.johnnycube.poctos.ui.resources.write_window_description
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration
 
 /**
  * A cluster as the chrome shows it: the context name and what its identity may do. Built from the domain's
@@ -26,6 +28,8 @@ data class ClusterBadge(
     val advice: RoleAdvice,
     /** The certificate's roles as Talos names them (`os:reader`), for descriptions and the rail. */
     val roles: List<String>,
+    /** How long this cluster's write window stays open; null while it is closed (spec, "The write window"). */
+    val writeWindowLeft: Duration? = null,
 )
 
 /** The machine in view: what the `node` metadata names, its hostname and whether it runs etcd. */
@@ -71,8 +75,17 @@ fun roleAdviceText(advice: RoleAdvice): String = stringResource(
 )
 
 @Composable
-internal fun clusterDescription(cluster: ClusterBadge): String =
-    stringResource(Res.string.context_cluster_description, cluster.name, roleAdviceText(cluster.advice))
+internal fun clusterDescription(cluster: ClusterBadge): String {
+    val described = stringResource(Res.string.context_cluster_description, cluster.name, roleAdviceText(cluster.advice))
+    val window = cluster.writeWindowLeft ?: return described
+    return described + ", " + stringResource(Res.string.write_window_description, windowClock(window))
+}
+
+/** `9:41`: minutes and seconds of a write window. Rounded up, so it never shows 0:00 while the window is open. */
+fun windowClock(left: Duration): String {
+    val seconds = (left.inWholeMilliseconds + 999) / 1000
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+}
 
 @Composable
 internal fun nodeDescription(node: NodeBadge): String = stringResource(

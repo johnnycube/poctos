@@ -7,15 +7,17 @@ import io.github.johnnycube.poctos.domain.model.VaultState
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.TalosCall
+import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlin.test.assertNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class UnlockAppTest {
@@ -57,12 +59,22 @@ class LockAppTest {
         val vault = FakeCredentialVault()
         sessions.open(ClusterId("a"))
         val session = sessions.session(ClusterId("a"))
-        LockApp(sessions, vault)()
+        LockApp(sessions, vault, WriteWindow())()
         assertEquals(1, sessions.disposeAllCount)
         assertTrue(session.closed)
         assertTrue(sessions.live.value.isEmpty())
         assertEquals(VaultState.Locked, vault.state.value)
         assertTrue(sessions.suspended, "nothing reopens a session until the unlock")
+    }
+
+    @Test
+    fun closesEveryWriteWindowFirst() = runTest {
+        val window = WriteWindow(TestTime())
+        val epoch = window.lockEpoch
+        window.open(ClusterId("a"), epoch)
+        LockApp(FakeClusterSessions(), FakeCredentialVault(), window)()
+        assertTrue(window.windows.value.isEmpty())
+        assertTrue(window.lockEpoch != epoch, "every ticket confirmed before the lock is void")
     }
 }
 
@@ -77,7 +89,7 @@ class WhileUnlockedTest {
         var answer: Outcome<*>? = null
         val load = launch { whileUnlocked { answer = (sessions.open(id) as Outcome.Success).value.version("n1") } }
         runCurrent()
-        LockApp(sessions, FakeCredentialVault())()
+        LockApp(sessions, FakeCredentialVault(), WriteWindow())()
         assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.VERSION to "n1"), session.cancelled)
         assertEquals(0, session.inFlightAtClose, "the call ended before its session closed")
         runCurrent()

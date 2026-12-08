@@ -1,0 +1,244 @@
+package io.github.johnnycube.poctos.domain.usecase.write
+
+import dev.zacsweers.metro.Inject
+import io.github.johnnycube.poctos.domain.model.ActionLogEntry
+import io.github.johnnycube.poctos.domain.model.ActionOutcome
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.LastWrite
+import io.github.johnnycube.poctos.domain.model.MachineAction
+import io.github.johnnycube.poctos.domain.model.MachineType
+import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.model.NodeIdentity
+import io.github.johnnycube.poctos.domain.model.NotSentReason
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosCluster
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.WriteResult
+import io.github.johnnycube.poctos.domain.model.WriteTarget
+import io.github.johnnycube.poctos.domain.model.allows
+import io.github.johnnycube.poctos.domain.port.ActionLog
+import io.github.johnnycube.poctos.domain.port.ClusterRepository
+import io.github.johnnycube.poctos.domain.port.ClusterSession
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.port.IdGenerator
+import io.github.johnnycube.poctos.domain.port.MachineWrites
+import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.TicketRefusal
+import io.github.johnnycube.poctos.domain.write.WriteDecisions
+import io.github.johnnycube.poctos.domain.write.WriteTicket
+import io.github.johnnycube.poctos.domain.write.WriteWindow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The one way a write reaches a machine (spec, "Sending").
+ *
+ * 1. Loads the cluster itself: a screen names it, never hands in its roles. Checks the role, that [Confirmation] answers
+ *    the action's friction and was not used before, and that it names the attempt of a previous write to this machine
+ *    whose outcome is unknown.
+ * 2. Asks the window for a [WriteTicket], bound to the lock epoch and to the window open now. No window, no ticket.
+ * 3. Opens the session and asks the node again what it is, as [PlanMachineWrite] did: minutes may have passed since,
+ *    and the address may belong to another machine now. A node that names another machine, or cannot say, gets
+ *    nothing. A cancel up to here sends nothing and logs it.
+ * 4. Without interruption: checks the ticket, writes the started row, hands the ticket to the session's [MachineWrites],
+ *    which claims it and sends, and writes the outcome row. The send is bounded by [boundOf], longer than the library's
+ *    own wait, and ends when its session closes, as at a lock: either is [WriteResult.Unknown], logged. So the step
+ *    always ends, and a cancel or a lock cannot leave a sent write without its outcome row.
+ *
+ * Nothing is repeated, whatever the result. A confirmation that does not match is not an action and is not logged.
+ */
+@Inject
+class SendMachineWrite(
+    private val clusters: ClusterRepository,
+    private val sessions: ClusterSessions,
+    private val window: WriteWindow,
+    private val log: ActionLog,
+    private val clock: Clock,
+    private val ids: IdGenerator,
+) {
+    suspend operator fun invoke(cluster: ClusterId, target: WriteTarget, action: MachineAction, confirmation: Confirmation): WriteResult {
+        val config = clusters.find(cluster) ?: return WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.UnknownCluster(cluster))
+        if (!config.identity.roles.allows(action.kind)) return WriteResult.NotSent(NotSentReason.NOT_ALLOWED)
+        if (action is MachineAction.Upgrade && !isImage(action.image)) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+        if (!confirmation.answers(WriteDecisions.friction(action.kind, target))) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+        if (!confirmation.spend()) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+        val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())
+        if (previous?.unknown == true && confirmation.acknowledgedUnknown != previous.attempt) {
+            return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+        }
+        val ticket = window.ticket(cluster, MachineWrite(target.node, action)) ?: return WriteResult.NotSent(NotSentReason.NO_WINDOW)
+        val record = Record(config, target, action, ids.newId())
+
+        val session = try {
+            val session = when (val opened = sessions.open(cluster)) {
+                is Outcome.Success -> opened.value
+                is Outcome.Failure -> return withContext(NonCancellable) {
+                    record.append(ActionOutcome.NOT_SENT, "SESSION_${detailOf(opened.failure)}")
+                    WriteResult.NotSent(NotSentReason.SESSION, opened.failure)
+                }
+            }
+            when (val identity = session.identity(target.node)) {
+                is Outcome.Failure -> return withContext(NonCancellable) {
+                    record.append(ActionOutcome.NOT_SENT, "${NotSentReason.UNVERIFIED.name}_${detailOf(identity.failure)}")
+                    WriteResult.NotSent(NotSentReason.UNVERIFIED, identity.failure)
+                }
+                is Outcome.Success -> if (!target.isWhat(identity.value)) {
+                    return withContext(NonCancellable) {
+                        record.append(ActionOutcome.NOT_SENT, NotSentReason.OTHER_MACHINE.name)
+                        WriteResult.NotSent(NotSentReason.OTHER_MACHINE)
+                    }
+                }
+            }
+            session
+        } catch (cancelled: CancellationException) {
+            withContext(NonCancellable) { record.append(ActionOutcome.NOT_SENT, NotSentReason.CANCELLED.name) }
+            throw cancelled
+        }
+
+        return withContext(NonCancellable) {
+            ticket.refusal()?.let { refusal ->
+                record.append(ActionOutcome.NOT_SENT, refusal.name)
+                return@withContext WriteResult.NotSent(refusal.reason())
+            }
+            if (!session.isLive()) {
+                record.append(ActionOutcome.NOT_SENT, SESSION_CLOSED)
+                return@withContext WriteResult.NotSent(NotSentReason.SESSION)
+            }
+            // No row before the call, no call: a write must never go out without a trace.
+            if (!record.append(ActionOutcome.STARTED, null)) return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+            val result = withTimeoutOrNull(boundOf(action)) { sendWhileOpen(session, ticket) } ?: WriteResult.Unknown(TIMEOUT)
+            record.append(result)
+            result
+        }
+    }
+
+    /**
+     * The send, or [WriteResult.Unknown] as soon as the session closes: a closed session must not keep it waiting.
+     *
+     * Whatever the sender throws is an unknown outcome too, since the request may have left before it threw: the started
+     * row then still gets its outcome, and nothing escapes to the screen. A cancellation from inside the sender counts
+     * the same; only the cancellation of this send itself (its session closed first, or its bound ran out) ends it.
+     */
+    private suspend fun sendWhileOpen(session: ClusterSession, ticket: WriteTicket): WriteResult = coroutineScope {
+        val closed = async {
+            sessions.live.first { live -> live.none { it === session } }
+            WriteResult.Unknown(SESSION_CLOSED)
+        }
+        val sent = async {
+            try {
+                session.writes.send(ticket)
+            } catch (cancelled: CancellationException) {
+                if (!isActive) throw cancelled
+                WriteResult.Unknown(SENDER_CANCELLED)
+            } catch (_: Throwable) {
+                WriteResult.Unknown(EXCEPTION)
+            }
+        }
+        select<WriteResult> {
+            sent.onAwait { it }
+            closed.onAwait { it }
+        }.also { coroutineContext.cancelChildren() }
+    }
+
+    /** The target the plan made of what the node said, as [PlanMachineWrite] makes it: the same name, the same type. */
+    private fun WriteTarget.isWhat(identity: NodeIdentity): Boolean =
+        hostname.isNotBlank() && identity.hostname == hostname && (identity.machineType != MachineType.WORKER) == controlPlane
+
+    private fun ClusterSession.isLive(): Boolean = sessions.live.value.any { it === this }
+
+    private fun TicketRefusal.reason(): NotSentReason = when (this) {
+        TicketRefusal.LOCKED -> NotSentReason.LOCKED
+        TicketRefusal.WINDOW_CLOSED -> NotSentReason.WINDOW_CLOSED
+        TicketRefusal.USED, TicketRefusal.EXPIRED -> NotSentReason.TICKET_REFUSED
+    }
+
+    /** One write on its way to the log: the rows of one attempt differ only in time, outcome and detail. */
+    private inner class Record(
+        private val cluster: TalosCluster,
+        private val target: WriteTarget,
+        private val action: MachineAction,
+        private val attempt: String,
+    ) {
+        /** False when the log did not take the row in time. A log that hangs must not hold the write up for good. */
+        suspend fun append(outcome: ActionOutcome, detail: String?): Boolean = try {
+            withTimeoutOrNull(LOG_TIMEOUT) {
+                log.append(
+                    ActionLogEntry(
+                        at = clock.now(),
+                        attempt = attempt,
+                        cluster = cluster.id,
+                        clusterName = cluster.name,
+                        roles = cluster.identity.roles.names,
+                        node = target.node,
+                        hostname = target.hostname,
+                        action = action.kind,
+                        image = (action as? MachineAction.Upgrade)?.image,
+                        outcome = outcome,
+                        detail = detail,
+                    ),
+                )
+            } != null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+
+        suspend fun append(result: WriteResult) {
+            when (result) {
+                is WriteResult.Accepted -> append(ActionOutcome.ACCEPTED, result.actorId.take(DETAIL_MAX))
+                is WriteResult.Refused -> append(ActionOutcome.REFUSED, detailOf(result.failure))
+                is WriteResult.Unknown -> append(ActionOutcome.UNKNOWN, result.reason.take(DETAIL_MAX))
+                is WriteResult.NotSent -> append(ActionOutcome.NOT_SENT, result.reason.name)
+            }
+        }
+    }
+
+    companion object {
+        /** A reboot's or a shutdown's call ends in the library after its call timeout (10 s) per endpoint. */
+        val SHORT_SEND_BOUND: Duration = 1.minutes
+
+        /** The library waits [MachineWrites.UPGRADE_ANSWER_TIMEOUT] for an upgrade's answer; a minute more for the rest. */
+        val UPGRADE_SEND_BOUND: Duration = MachineWrites.UPGRADE_ANSWER_TIMEOUT + 1.minutes
+
+        val LOG_TIMEOUT: Duration = 10.seconds
+
+        const val TIMEOUT: String = "TIMEOUT"
+        const val SESSION_CLOSED: String = "SESSION_CLOSED"
+
+        /** The sender threw: the request may have left. */
+        const val EXCEPTION: String = "EXCEPTION"
+
+        /** The sender was cancelled from inside, not by this send: the request may have left. */
+        const val SENDER_CANCELLED: String = "SENDER_CANCELLED"
+        private const val DETAIL_MAX = 64
+        private const val IMAGE_MAX = 512
+
+        fun boundOf(action: MachineAction): Duration = if (action is MachineAction.Upgrade) UPGRADE_SEND_BOUND else SHORT_SEND_BOUND
+
+        /** An image reference: one line of printable ASCII without spaces, as a registry accepts it. */
+        fun isImage(image: String): Boolean = image.length in 1..IMAGE_MAX && image.all { it in '!'..'~' }
+
+        /** A fixed word per failure; a server's message stays out of the log. */
+        fun detailOf(failure: TalosFailure): String = when (failure) {
+            is TalosFailure.Server -> "SERVER_${failure.status.take(DETAIL_MAX)}"
+            is TalosFailure.TlsVersionUnsupported -> "TLS_VERSION"
+            else -> failure::class.simpleName?.let(::screaming) ?: "FAILED"
+        }
+
+        /** `PermissionDenied` gives `PERMISSION_DENIED`. */
+        private fun screaming(name: String): String = name.replace(Regex("(?<=[a-z0-9])(?=[A-Z])"), "_").uppercase()
+    }
+}

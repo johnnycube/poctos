@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.domain.port
 
+import io.github.johnnycube.poctos.domain.model.ActionLogEntry
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosCluster
@@ -13,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.Instant
 
 // App-scoped outbound ports. One instance each in AppGraph. Adapters implement them; tests use the hand-written fakes of
-// `domain-testing`, never mocks. No port writes to a cluster: poctos is read-only.
+// `domain-testing`, never mocks. No port here writes to a cluster: the writes are the session's `MachineWrites`.
 
 /** Stored clusters. Database only: it never touches the vault or sessions; `RemoveCluster` coordinates those. */
 interface ClusterRepository {
@@ -73,4 +74,19 @@ interface CertificateDates {
 /** Random identifiers for clusters. A port so tests get stable ids. */
 fun interface IdGenerator {
     fun newId(): String
+}
+
+/**
+ * The action log of the writes (spec, "The action log"): append-only, never uploaded. A sent write has a started row and
+ * an outcome row under one attempt id.
+ */
+interface ActionLog {
+    suspend fun append(entry: ActionLogEntry)
+
+    /**
+     * The rows of the newest attempt on [node] of [cluster] that was sent, the one with a started row, oldest first;
+     * empty when there is none. A confirmed write that was not sent left the machine alone, so it neither hides an
+     * earlier unknown outcome nor stands for the machine's last write. Emits on change.
+     */
+    fun observeLatestSent(cluster: ClusterId, node: String): Flow<List<ActionLogEntry>>
 }

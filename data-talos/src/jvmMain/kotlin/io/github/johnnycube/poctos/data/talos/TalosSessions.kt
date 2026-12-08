@@ -18,6 +18,7 @@ import io.github.johnnycube.poctos.domain.model.MemoryUsage
 import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkAddress
 import io.github.johnnycube.poctos.domain.model.NetworkLink
+import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
@@ -26,7 +27,9 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.model.UnmetCondition
 import io.github.johnnycube.poctos.domain.model.VaultSecret
+import io.github.johnnycube.poctos.domain.model.flatMap
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
+import io.github.johnnycube.poctos.domain.port.MachineWrites
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
 import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.TalosClients
@@ -107,6 +110,8 @@ internal class TalosClusterSession(
     private val client: TalosClient,
     private val ioContext: CoroutineContext,
 ) : ManagedClusterSession {
+    override val writes: MachineWrites = TalosMachineWrites(clusterId, client, ioContext)
+
     override fun close() = client.close()
 
     private suspend fun <T> call(block: suspend TalosClient.() -> T): Outcome<T> = try {
@@ -119,6 +124,21 @@ internal class TalosClusterSession(
 
     override suspend fun version(node: String?): Outcome<TalosVersion> = call {
         version(node).let { TalosVersion(it.tag, it.sha, it.os, it.arch, it.platform) }
+    }
+
+    /**
+     * What the node says it is, from two of its own resources. The name is its `HostnameStatus` as cluster discovery
+     * publishes it: the hostname, with the domain when one is set (`talos-cp-1.lan`), which is what the machine list
+     * shows. The Hostname call would answer the short kernel name only. The type is its `MachineType` resource, whose
+     * YAML spec is the type's name (`controlplane`, `worker`, `init`); a name it does not know is [MachineType.UNKNOWN].
+     * A `HostnameStatus` that cannot be read is a failure, never a guess.
+     */
+    override suspend fun identity(node: String?): Outcome<NodeIdentity> = call {
+        val status = resource(HOSTNAME_STATUS_NAMESPACE, HOSTNAME_STATUS_TYPE, HOSTNAME_STATUS_ID, node).yamlSpec
+        val type = resource(MACHINE_TYPE_NAMESPACE, MACHINE_TYPE_TYPE, MACHINE_TYPE_ID, node).yamlSpec.trim().trim('"')
+        nameOf(status) to machineTypeOf(type)
+    }.flatMap { (name, type) ->
+        if (name == null) Outcome.Failure(TalosFailure.Protocol("unreadable HostnameStatus")) else Outcome.Success(NodeIdentity(name, type))
     }
 
     override suspend fun machineStatus(node: String?): Outcome<MachineStatus> = call {
@@ -237,6 +257,52 @@ internal class TalosClusterSession(
     }
 }
 
+private const val HOSTNAME_STATUS_NAMESPACE = "network"
+private const val HOSTNAME_STATUS_TYPE = "HostnameStatuses.net.talos.dev"
+private const val HOSTNAME_STATUS_ID = "hostname"
+
+/**
+ * The node's name as cluster discovery publishes it, from the YAML spec of its `HostnameStatus` (`hostname`,
+ * `domainname`): `hostname.domainname` when the domain is set, as Talos's `FQDN()`, else the hostname. Null for a spec
+ * this does not read exactly: one without `hostname`, a nested or multi-line value, an escape in a quoted one.
+ */
+internal fun nameOf(spec: String): String? {
+    val fields = mutableMapOf<String, String>()
+    for (line in spec.lines()) {
+        if (line.isBlank()) continue
+        val field = YAML_FIELD.matchEntire(line) ?: return null
+        fields[field.groupValues[1]] = yamlScalar(field.groupValues[2]) ?: return null
+    }
+    val hostname = fields["hostname"] ?: return null
+    val domain = fields["domainname"].orEmpty()
+    return if (domain.isEmpty() || hostname.isEmpty()) hostname else "$hostname.$domain"
+}
+
+private val YAML_FIELD = Regex("""^([A-Za-z]+):[ \t]*(.*?)[ \t]*$""")
+
+/** A one-line YAML scalar as Go's YAML writes a name: plain, or quoted when it would otherwise read as something else. */
+private fun yamlScalar(text: String): String? = when {
+    text.length >= 2 && text.startsWith('"') && text.endsWith('"') ->
+        text.substring(1, text.length - 1).takeUnless { '"' in it || '\\' in it }
+    text.length >= 2 && text.startsWith('\'') && text.endsWith('\'') ->
+        text.substring(1, text.length - 1).let { inner -> inner.replace("''", "'").takeUnless { inner.replace("''", "").contains('\'') } }
+    text.isEmpty() -> ""
+    text.first() in "\"'[]{}&*!|>%@`#," || " #" in text || ": " in text -> null
+    else -> text
+}
+
+private const val MACHINE_TYPE_NAMESPACE = "config"
+private const val MACHINE_TYPE_TYPE = "MachineTypes.config.talos.dev"
+private const val MACHINE_TYPE_ID = "machine-type"
+
+/** The YAML spec of a node's `MachineType` resource, as Talos names the types (`machine.Type.String()`). */
+internal fun machineTypeOf(spec: String): MachineType = when (spec) {
+    "init" -> MachineType.INIT
+    "controlplane" -> MachineType.CONTROL_PLANE
+    "worker" -> MachineType.WORKER
+    else -> MachineType.UNKNOWN
+}
+
 /** The one mapping of talos-kmp's exceptions to the domain's failures. Server texts are capped; they are shown as untrusted. */
 internal object TalosFailures {
     private const val MAX_MESSAGE = 300
@@ -254,8 +320,8 @@ internal object TalosFailures {
         is TalosException.DeadlineExceeded -> TalosFailure.Timeout
         is TalosException.Failed -> TalosFailure.Server(e.status, cap(e.message))
         is TalosException.Protocol -> TalosFailure.Protocol(cap(e.message))
-        // Only a write (reboot, shutdown, upgrade) ends this way, and poctos sends none yet: P2-3 gives it a state of
-        // its own ("may have happened"). Until then it is never mistaken for a refusal or a success.
+        // Only a write (reboot, shutdown, upgrade) ends this way, and `TalosMachineWrites` catches it first: it is
+        // `WriteResult.Unknown`, never a failure. Mapped here only so the mapping stays total.
         is TalosException.UnknownOutcome -> TalosFailure.Protocol(cap(e.message))
     }
 

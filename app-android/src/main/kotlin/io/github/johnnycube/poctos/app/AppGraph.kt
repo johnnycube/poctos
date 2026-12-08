@@ -16,6 +16,7 @@ import io.github.johnnycube.poctos.app.platform.AssetLicenceTexts
 import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.Storage
 import io.github.johnnycube.poctos.data.db.PoctosDatabase
+import io.github.johnnycube.poctos.data.db.SqlActionLog
 import io.github.johnnycube.poctos.data.db.SqlClusterRepository
 import io.github.johnnycube.poctos.data.talos.TalosCertificateDates
 import io.github.johnnycube.poctos.data.talos.TalosSessionFactory
@@ -24,10 +25,12 @@ import io.github.johnnycube.poctos.data.vault.AuthPrompt
 import io.github.johnnycube.poctos.data.vault.BiometricPromptAuthenticator
 import io.github.johnnycube.poctos.data.vault.ForegroundActivities
 import io.github.johnnycube.poctos.data.vault.KeystoreCredentialVault
+import io.github.johnnycube.poctos.data.vault.KeystoreReauthVerifier
 import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
 import io.github.johnnycube.poctos.data.vault.UserAuthenticator
 import io.github.johnnycube.poctos.data.vault.WrappingKey
+import io.github.johnnycube.poctos.domain.port.ActionLog
 import io.github.johnnycube.poctos.domain.port.CertificateDates
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
@@ -60,8 +63,22 @@ import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMounts
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadNetwork
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
+import io.github.johnnycube.poctos.domain.usecase.write.CheckUpgradeImage
+import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
+import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteWindows
+import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
+import io.github.johnnycube.poctos.domain.usecase.write.RequestWriteWindow
+import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
+import io.github.johnnycube.poctos.domain.write.ReauthPrompt
+import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
+import io.github.johnnycube.poctos.domain.write.ReauthPurpose
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.poctos.feature.logs.LogsUseCases
 import io.github.johnnycube.poctos.feature.machines.MachineUseCases
+import io.github.johnnycube.poctos.feature.machines.MachineWritesUseCases
 import io.github.johnnycube.poctos.feature.shell.ShellUseCases
 import io.github.johnnycube.poctos.feature.shell.licences.LicencesUseCases
 import java.util.UUID
@@ -83,6 +100,7 @@ interface AppGraph {
     val foregroundActivities: ForegroundActivities
     val shellUseCases: ShellUseCases
     val machineUseCases: MachineUseCases
+    val machineWritesUseCases: MachineWritesUseCases
     val logsUseCases: LogsUseCases
     val sensitiveClipboard: SensitiveClipboard
     val previewTalosconfig: PreviewTalosconfig
@@ -104,7 +122,8 @@ interface AppGraph {
         observeClusters: ObserveClusters,
         removeCluster: RemoveCluster,
         checkCertificates: CheckCertificates,
-    ): ShellUseCases = ShellUseCases(observeClusters, removeCluster, checkCertificates)
+        observeWriteWindows: ObserveWriteWindows,
+    ): ShellUseCases = ShellUseCases(observeClusters, removeCluster, checkCertificates, observeWriteWindows)
 
     @Provides
     fun provideMachineUseCases(
@@ -133,6 +152,31 @@ interface AppGraph {
         loadDisks,
         loadNetwork,
         loadMounts,
+    )
+
+    @Provides
+    fun provideMachineWritesUseCases(
+        observeWriteAccess: ObserveWriteAccess,
+        requestWriteWindow: RequestWriteWindow,
+        closeWriteWindow: CloseWriteWindow,
+        observeLastWrite: ObserveLastWrite,
+        planMachineWrite: PlanMachineWrite,
+        checkUpgradeImage: CheckUpgradeImage,
+        sendMachineWrite: SendMachineWrite,
+        followMachineWrite: FollowMachineWrite,
+        observeReloads: ObserveReloads,
+        whileUnlocked: WhileUnlocked,
+    ): MachineWritesUseCases = MachineWritesUseCases(
+        observeWriteAccess,
+        requestWriteWindow,
+        closeWriteWindow,
+        observeLastWrite,
+        planMachineWrite,
+        checkUpgradeImage,
+        sendMachineWrite,
+        followMachineWrite,
+        observeReloads,
+        whileUnlocked,
     )
 
     @Provides
@@ -191,6 +235,39 @@ interface AppGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideClusterRepository(database: PoctosDatabase): ClusterRepository = SqlClusterRepository(database, Dispatchers.IO)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideActionLog(database: PoctosDatabase): ActionLog = SqlActionLog(database, Dispatchers.IO)
+
+    // Writes (spec, "Writes"). One window registry for the process, on the clock that counts deep sleep.
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideWriteWindow(timeSource: TimeSource.WithComparableMarks): WriteWindow = WriteWindow(timeSource)
+
+    /** The only issuer of re-authentication proofs: the vault key's cipher through the system prompt, once per window. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideReauthVerifier(
+        application: Application,
+        vaultKey: WrappingKey,
+        authenticator: UserAuthenticator,
+        timeSource: TimeSource.WithComparableMarks,
+    ): KeystoreReauthVerifier = KeystoreReauthVerifier(vaultKey, authenticator, timeSource, Dispatchers.IO, promptFor = { purpose ->
+        when (purpose) {
+            is ReauthPurpose.OpenWriteWindow -> AuthPrompt(
+                title = application.getString(R.string.prompt_write_window_title),
+                subtitle = application.getString(R.string.prompt_write_window_subtitle),
+            )
+        }
+    })
+
+    @Binds
+    val KeystoreReauthVerifier.bindReauthPrompt: ReauthPrompt
+
+    @Binds
+    val KeystoreReauthVerifier.bindReauthProofVerifier: ReauthProofVerifier
 
     // Vault (data-vault).
 
@@ -265,5 +342,10 @@ interface AppGraph {
         timeSource: TimeSource.WithComparableMarks,
         scope: CoroutineScope,
         clipboard: SensitiveClipboard,
-    ): AppLock = AppLock(unlockApp, lockApp, vault.state, timeSource, scope, onLock = { clipboard.onLock() })
+        writeWindow: WriteWindow,
+        reauth: KeystoreReauthVerifier,
+    ): AppLock = AppLock(unlockApp, lockApp, vault.state, timeSource, scope, writeWindow, onLock = {
+        clipboard.onLock()
+        reauth.revokeAll()
+    })
 }

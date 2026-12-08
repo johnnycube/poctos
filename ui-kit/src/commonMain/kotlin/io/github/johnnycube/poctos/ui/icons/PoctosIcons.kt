@@ -64,6 +64,23 @@ object PoctosIcons {
     }
     val Blocked: ImageVector by lazy { outline("blocked", "M12 4 A8 8 0 1 0 12 20 A8 8 0 1 0 12 4 Z", "M6.4 6.4 L17.6 17.6") }
 
+    /**
+     * A write whose outcome is unknown: a question mark in a broken circle. Its own form, never one of the six status
+     * glyphs, because it is no state of the machine: poctos does not know whether the write happened.
+     */
+    val OutcomeUnknown: ImageVector by lazy {
+        outline(
+            "outcome-unknown",
+            "M6.86 5.87 A8 8 0 0 1 19.52 14.74",
+            "M17.14 18.13 A8 8 0 0 1 4.48 9.26",
+            "M9.6 9.6 A2.4 2.4 0 1 1 12 12 V13.6",
+            "M12 16.5 V16.6",
+        )
+    }
+
+    /** A write: the power symbol, for reboot, shutdown and upgrade alike. */
+    val Power: ImageVector by lazy { outline("power", "M12 3.5 V11.5", "M7.4 6.6 A7.5 7.5 0 1 0 16.6 6.6") }
+
 
     private const val STAR = "M12 3.5 L14.6 9 L20.5 9.6 L16 13.6 L17.3 19.5 L12 16.5 L6.7 19.5 L8 13.6 L3.5 9.6 L9.4 9 Z"
 

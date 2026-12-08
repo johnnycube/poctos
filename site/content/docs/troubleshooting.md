@@ -1,7 +1,7 @@
 ---
 title: Troubleshooting and FAQ
 linkTitle: Troubleshooting
-weight: 11
+weight: 12
 ---
 
 ## "The node cannot be reached, or its certificate is not from the cluster CA."
@@ -111,7 +111,9 @@ talosconfigs again. See [Lock and vault](../app-lock/#when-the-screen-lock-is-re
 
 ## Can I reboot or upgrade a machine?
 
-Not in {{< version >}}. poctos only reads. See [What poctos does not do yet](../not-yet/).
+Yes, with an `os:operator` or `os:admin` certificate, inside a write window: see
+[Reboot, shut down, upgrade](../writes/). Upgrades need `os:admin`. Reset, configuration changes and anything else
+are not in {{< version >}}; see [What poctos does not do yet](../not-yet/).
 
 ## Does poctos send data anywhere?
 

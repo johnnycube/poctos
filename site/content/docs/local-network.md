@@ -1,7 +1,7 @@
 ---
 title: Android 17 local network access
 linkTitle: Local network (Android 17)
-weight: 8
+weight: 9
 ---
 
 Android 17 asks apps for **local network access** before they may reach addresses on your LAN. Talos machines in a

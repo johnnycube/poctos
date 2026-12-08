@@ -1,22 +1,26 @@
 package io.github.johnnycube.poctos.app.lock
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
-import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.VaultState
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
+import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
+import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
+import io.github.johnnycube.poctos.domain.write.ReauthPurpose
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -32,14 +36,24 @@ class AppLockTest {
     private val vault = FakeCredentialVault(unlocked = false)
     private val sessions = FakeClusterSessions()
     private var onLockCalls = 0
+    private val writeWindow = WriteWindow(time)
+    private val reauth = FakeReauth()
 
-    private fun TestScope.appLock() = AppLock(
+    /** Opens a window as the app does: a proof from the prompt, redeemed by OpenWriteWindow. */
+    private suspend fun openWindow(cluster: String) {
+        val id = ClusterId(cluster)
+        val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(id)) as Outcome.Success).value
+        OpenWriteWindow(writeWindow, reauth)(id, proof)
+    }
+
+    private fun TestScope.appLock(onLock: suspend () -> Unit = { onLockCalls++ }) = AppLock(
         unlockApp = UnlockApp(vault, sessions),
-        lockApp = LockApp(sessions, vault),
+        lockApp = LockApp(sessions, vault, writeWindow),
         vaultState = vault.state,
         timeSource = time,
         scope = backgroundScope,
-        onLock = { onLockCalls++ },
+        writeWindow = writeWindow,
+        onLock = onLock,
     )
 
     private fun TestScope.unlocked(): AppLock = appLock().also {
@@ -139,7 +153,7 @@ class AppLockTest {
     @Test
     fun `a lock cancels the requests in flight before it closes their session`() = runTest {
         val immediate = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
-        val lock = AppLock(UnlockApp(vault, sessions), LockApp(sessions, vault), vault.state, time, immediate, {})
+        val lock = AppLock(UnlockApp(vault, sessions), LockApp(sessions, vault, WriteWindow()), vault.state, time, immediate, WriteWindow(), {})
         lock.unlock()
         assertEquals(LockState.Unlocked, lock.state.value)
         val prod = ClusterId("prod")
@@ -174,7 +188,7 @@ class AppLockTest {
                 return vault.unlock()
             }
         }
-        val lock = AppLock(UnlockApp(slowVault, sessions), LockApp(sessions, vault), vault.state, time, backgroundScope, {})
+        val lock = AppLock(UnlockApp(slowVault, sessions), LockApp(sessions, vault, WriteWindow()), vault.state, time, backgroundScope, WriteWindow(), {})
         lock.unlock()
         runCurrent()
         assertEquals(LockState.Unlocking, lock.state.value)
@@ -208,7 +222,7 @@ class AppLockTest {
                 return vault.unlock()
             }
         }
-        val lock = AppLock(UnlockApp(counting, slowSessions), LockApp(slowSessions, vault), vault.state, time, backgroundScope, {})
+        val lock = AppLock(UnlockApp(counting, slowSessions), LockApp(slowSessions, vault, WriteWindow()), vault.state, time, backgroundScope, WriteWindow(), {})
         lock.unlock()
         runCurrent()
         assertEquals(LockState.Unlocked, lock.state.value)
@@ -233,10 +247,11 @@ class AppLockTest {
         var locks = 0
         val lock = AppLock(
             UnlockApp(vault, sessions),
-            LockApp(sessions, vault),
+            LockApp(sessions, vault, WriteWindow()),
             vault.state,
             time,
             backgroundScope,
+            WriteWindow(),
             onLock = { locks++ },
         )
         lock.unlock()
@@ -259,7 +274,7 @@ class AppLockTest {
                 return vault.unlock()
             }
         }
-        val lock = AppLock(UnlockApp(counting, sessions), LockApp(sessions, vault), vault.state, time, backgroundScope, {})
+        val lock = AppLock(UnlockApp(counting, sessions), LockApp(sessions, vault, WriteWindow()), vault.state, time, backgroundScope, WriteWindow(), {})
         vault.unlockResult = Outcome.Failure(TalosFailure.AuthenticationCancelled)
         lock.unlockOnResume()
         runCurrent()
@@ -281,5 +296,33 @@ class AppLockTest {
         vault.lock()
         runCurrent()
         assertEquals(LockState.Locked(), lock.state.value)
+    }
+
+    @Test
+    fun `the background closes every write window at once`() = runTest {
+        val lock = unlocked()
+        openWindow("lab")
+        assertTrue(writeWindow.windows.value.isNotEmpty())
+        lock.onBackground()
+        assertTrue(writeWindow.windows.value.isEmpty())
+        assertEquals(LockState.Unlocked, lock.state.value, "the app itself stays unlocked for its timeout")
+    }
+
+    @Test
+    fun `a lock closes every write window before the next frame and again after the proofs are revoked`() = runTest {
+        var reopened = false
+        val lock = appLock(onLock = {
+            // A proof redeemed in the moment before the revoke opens a window: the second close catches it.
+            openWindow("late")
+            reopened = true
+        })
+        lock.unlock()
+        runCurrent()
+        openWindow("lab")
+        lock.lockNow()
+        assertTrue(writeWindow.windows.value.isEmpty(), "closed synchronously")
+        runCurrent()
+        assertTrue(reopened)
+        assertTrue(writeWindow.windows.value.isEmpty())
     }
 }

@@ -59,6 +59,7 @@ import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.status.TalosHealth
 import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.feature.machines.resources.Res
+import io.github.johnnycube.poctos.feature.machines.resources.machine_actions
 import io.github.johnnycube.poctos.feature.machines.resources.machine_areas
 import io.github.johnnycube.poctos.feature.machines.resources.machine_control_plane
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd
@@ -135,6 +136,7 @@ object MachineTags {
     const val ETCD = "machine-etcd"
     const val KERNEL_LOG = "machine-kernel-log"
     const val AREAS = "machine-areas"
+    const val ACTIONS = "machine-actions"
 
     fun area(area: MachineArea): String = "machine-area-${area.name.lowercase()}"
 
@@ -151,7 +153,12 @@ object MachineTags {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifier: Modifier = Modifier) {
+fun MachineScreen(
+    state: MachineState,
+    onIntent: (MachineIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    actions: (@Composable ColumnScope.() -> Unit)? = null,
+) {
     AutoRefresh(state.polls) { onIntent(MachineIntent.Refresh) }
     val route = state.route
     // Both columns keep their scroll position; the first is also the one column's, so a resize keeps that place.
@@ -239,7 +246,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                             Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
                                 PartsColumn(firstScroll, Modifier.weight(1f)) {
                                     refreshFailure()
-                                    WhatItIs(detail, state, onIntent)
+                                    WhatItIs(detail, state, onIntent, actions)
                                 }
                                 VerticalDivider(color = PoctosTheme.colors.line)
                                 PartsColumn(secondScroll, Modifier.weight(1f)) { WhatRunsOnIt(detail, state.openLog, onIntent) }
@@ -247,7 +254,7 @@ fun MachineScreen(state: MachineState, onIntent: (MachineIntent) -> Unit, modifi
                         } else {
                             PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
                                 refreshFailure()
-                                WhatItIs(detail, state, onIntent)
+                                WhatItIs(detail, state, onIntent, actions)
                                 WhatRunsOnIt(detail, state.openLog, onIntent)
                             }
                         }
@@ -267,11 +274,16 @@ private fun PartsColumn(scroll: ScrollState, modifier: Modifier, content: @Compo
 }
 
 /**
- * The machine itself: its status, its release, its memory and load, its disks, network and mounts, and its kernel log.
- * The first column on a wide window.
+ * The machine itself: its status, its release, its memory and load, its disks, network and mounts, its kernel log and,
+ * when the host passes them, its [actions]. The first column on a wide window.
  */
 @Composable
-private fun WhatItIs(detail: MachineDetail, state: MachineState, onIntent: (MachineIntent) -> Unit) {
+private fun WhatItIs(
+    detail: MachineDetail,
+    state: MachineState,
+    onIntent: (MachineIntent) -> Unit,
+    actions: (@Composable ColumnScope.() -> Unit)?,
+) {
     Section(stringResource(Res.string.machine_status), Modifier.testTag(MachineTags.STATUS)) { StatusPart(detail.status) }
     Section(stringResource(Res.string.machine_version)) { VersionPart(detail.version) }
     Section(stringResource(Res.string.machine_resources), Modifier.testTag(MachineTags.RESOURCES)) {
@@ -307,7 +319,8 @@ private fun WhatItIs(detail: MachineDetail, state: MachineState, onIntent: (Mach
             style = MaterialTheme.typography.bodySmall,
             color = PoctosTheme.colors.textMuted,
         )
-    }
+    }    // The writes come last, after everything that reads (spec, "Before the write").
+    actions?.let { Section(stringResource(Res.string.machine_actions), Modifier.testTag(MachineTags.ACTIONS), content = it) }
 }
 
 /** What runs on the machine: its services and, on a control plane node, etcd. The second column on a wide window. */

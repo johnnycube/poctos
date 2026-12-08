@@ -1,6 +1,6 @@
 ---
 title: Lock and vault
-weight: 7
+weight: 8
 ---
 
 poctos keeps every client key in a vault and locks itself whenever you might not be the one holding the phone. The
@@ -34,7 +34,10 @@ your clusters. The app locks again:
 
 ## What a lock does
 
-Locking first cancels every request that is running: what it would have answered is never shown, and neither is a
+Locking first closes every [write window](../writes/#the-write-window), so a write you confirmed but that has not
+left yet is not sent; a write already on its way goes on, and poctos records its outcome. Going to the background
+closes the write windows as well, at once, even though the app itself locks only after 60 seconds. Then locking
+cancels every request that is running: what it would have answered is never shown, and neither is a
 failure, so nothing flashes when you come back. Then it closes the client of every cluster, which lets go of the
 decrypted client keys, and wipes the vault's key material from memory. Android frees the memory of those keys later,
 without overwriting it. No request starts until you unlock, and the connections that are idle are closed at once. In

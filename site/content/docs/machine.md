@@ -8,8 +8,8 @@ hostname that does not fit beside the refresh actions moves below them and wraps
 of more than 256 characters is shortened, with the number of characters left out; and at a very large font size a
 name that needs more than ten lines ends in an ellipsis.
 
-On a tablet the machine reads in two columns: status, version, memory and load, storage and network, and the logs on
-the left, services and etcd on the right, each scrolling on its own. Where it has less room, beside the member list on a foldable for example, it is one
+On a tablet the machine reads in two columns: status, version, memory and load, storage and network, the logs and
+the actions on the left, services and etcd on the right, each scrolling on its own. Where it has less room, beside the member list on a foldable for example, it is one
 column. See [Phones and tablets](../layouts/).
 
 Each section is its own call to the machine, with its own answer or failure. A call that fails, for example because
@@ -93,6 +93,12 @@ Only on control plane nodes; poctos never asks a worker for etcd.
 {{< screenshot src="feature-machines/machine-control-plane/compact-dark.png" alt="Machine talos-cp-2: Running and ready, v1.14.7 amd64 metal, 2.1 GiB of 4.0 GiB used, load averages, eight running services, etcd Ready with this member following 1a2b3c00, database size, raft index and term, and three members" caption="A healthy control plane node" >}}
 
 {{< screenshot src="feature-machines/machine-worker-trouble/compact-dark.png" alt="Machine talos-worker-2: a warning waiting for nodeReady because kubelet is not healthy, memory refused because the certificate's roles do not allow it, kubelet failed with its health check message on top of the services" caption="A worker in trouble: each part answers or fails on its own" >}}
+
+## Actions
+
+**Reboot**, **Shut down** and **Upgrade**, with the write window that each of them needs and the last write to this
+machine. With an `os:reader` certificate the section says only that the role may not write. See
+[Writes](../writes/).
 
 ## Text from the machine
 

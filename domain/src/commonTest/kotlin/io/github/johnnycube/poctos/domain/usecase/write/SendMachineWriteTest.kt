@@ -1,0 +1,380 @@
+package io.github.johnnycube.poctos.domain.usecase.write
+
+import io.github.johnnycube.poctos.domain.model.ActionLogEntry
+import io.github.johnnycube.poctos.domain.model.ActionOutcome
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineAction
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.MachineType
+import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.model.NodeIdentity
+import io.github.johnnycube.poctos.domain.model.NotSentReason
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.model.WriteResult
+import io.github.johnnycube.poctos.domain.model.WriteTarget
+import io.github.johnnycube.poctos.domain.port.ClusterSession
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.TalosCall
+import io.github.johnnycube.poctos.domain.write.Confirmation
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SendMachineWriteTest {
+    private val kit = WriteKit()
+    private val writes get() = kit.session.writes
+
+    /** Sessions that run [onOpen] before each open: a lock or a window that closes while the session opens. */
+    private class HookedSessions(private val inner: FakeClusterSessions, var onOpen: suspend () -> Unit = {}) : ClusterSessions by inner {
+        override suspend fun open(id: ClusterId): Outcome<ClusterSession> {
+            onOpen()
+            return inner.open(id)
+        }
+    }
+
+    private val sessions = HookedSessions(kit.sessions)
+    private val send = SendMachineWrite(kit.clusters, sessions, kit.window, kit.log, kit.time, kit.ids)
+
+    private suspend fun reboot(confirmation: Confirmation = Confirmation.Held(), target: WriteTarget = WriteKit.worker) =
+        send(kit.cluster.id, target, MachineAction.Reboot, confirmation)
+
+    private fun outcomes(): List<Pair<String, ActionOutcome>> = kit.log.all.map { it.attempt to it.outcome }
+
+    @Test
+    fun aConfirmedRebootSendsOneWriteBetweenItsTwoRows() = runTest {
+        kit.openWindow()
+        val result = reboot()
+        assertEquals(WriteResult.Accepted("actor-1", ""), result)
+        assertEquals(listOf(MachineWrite(WriteKit.worker.node, MachineAction.Reboot)), writes.sent)
+        assertEquals(listOf("attempt-1" to ActionOutcome.STARTED, "attempt-1" to ActionOutcome.ACCEPTED), outcomes())
+        val started = kit.log.all.first()
+        assertEquals(
+            ActionLogEntry(
+                at = Instant.parse("2026-12-05T10:00:00Z"),
+                attempt = "attempt-1",
+                cluster = kit.cluster.id,
+                clusterName = "homelab",
+                roles = listOf("os:admin"),
+                node = "10.20.0.21",
+                hostname = "talos-worker-1",
+                action = MachineActionKind.REBOOT,
+                image = null,
+                outcome = ActionOutcome.STARTED,
+                detail = null,
+            ),
+            started,
+        )
+        assertEquals("actor-1", kit.log.all.last().detail)
+    }
+
+    @Test
+    fun anUpgradeLogsItsImage() = runTest {
+        kit.openWindow()
+        val image = "ghcr.io/siderolabs/installer:v1.14.8"
+        send(kit.cluster.id, WriteKit.worker, MachineAction.Upgrade(image), Confirmation.Typed("talos-worker-1"))
+        assertEquals(listOf(image, image), kit.log.all.map { it.image })
+    }
+
+    @Test
+    fun oneConfirmationSendsOneWrite() = runTest {
+        kit.openWindow()
+        val confirmation = Confirmation.Held()
+        reboot(confirmation)
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(confirmation))
+        assertEquals(1, writes.sent.size)
+        assertEquals(2, kit.log.all.size)
+    }
+
+    @Test
+    fun theFrictionMustBeAnsweredExactly() = runTest {
+        kit.openWindow()
+        val notConfirmed = WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+        assertEquals(notConfirmed, reboot(Confirmation.Typed("talos-worker-1")))
+        for (typed in listOf("Talos-worker-1", "talos-worker-1 ", "talos-worker-2", "")) {
+            assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Typed(typed)), typed)
+        }
+        assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Held()))
+        assertEquals(
+            notConfirmed,
+            send(kit.cluster.id, WriteKit.worker, MachineAction.Upgrade("ghcr.io/x installer"), Confirmation.Typed("talos-worker-1")),
+        )
+        assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Upgrade(" "), Confirmation.Typed("talos-worker-1")))
+        assertTrue(writes.sent.isEmpty())
+        assertTrue(kit.log.all.isEmpty(), "what was not confirmed is no action")
+    }
+
+    @Test
+    fun theRoleIsCheckedAgainstTheStoredCluster() = runTest {
+        val operator = WriteKit(TalosRole.OPERATOR)
+        operator.openWindow()
+        val result = SendMachineWrite(operator.clusters, operator.sessions, operator.window, operator.log, operator.time, operator.ids)(
+            operator.cluster.id,
+            WriteKit.worker,
+            MachineAction.Upgrade("ghcr.io/siderolabs/installer:v1.14.8"),
+            Confirmation.Typed("talos-worker-1"),
+        )
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_ALLOWED), result)
+        assertTrue(operator.session.writes.sent.isEmpty())
+    }
+
+    @Test
+    fun withoutAWindowNothingIsSent() = runTest {
+        assertEquals(WriteResult.NotSent(NotSentReason.NO_WINDOW), reboot())
+        assertTrue(writes.sent.isEmpty())
+        assertTrue(kit.log.all.isEmpty())
+    }
+
+    @Test
+    fun aLockWhileTheSessionOpensVoidsTheConfirmation() = runTest {
+        kit.openWindow()
+        sessions.onOpen = { kit.window.closeAll() }
+        assertEquals(WriteResult.NotSent(NotSentReason.LOCKED), reboot())
+        assertTrue(writes.sent.isEmpty())
+        assertEquals(listOf("attempt-1" to ActionOutcome.NOT_SENT), outcomes())
+        assertEquals("LOCKED", kit.log.all.single().detail)
+    }
+
+    @Test
+    fun aWindowClosedAndOpenedAgainVoidsTheConfirmation() = runTest {
+        kit.openWindow()
+        sessions.onOpen = {
+            kit.window.close(kit.cluster.id)
+            kit.openWindow()
+        }
+        assertEquals(WriteResult.NotSent(NotSentReason.WINDOW_CLOSED), reboot())
+        assertTrue(writes.sent.isEmpty())
+    }
+
+    @Test
+    fun aLockWhileTheStartedRowIsWrittenStopsTheSend() = runTest {
+        kit.openWindow()
+        kit.log.onAppend = { if (it.outcome == ActionOutcome.STARTED) kit.window.closeAll() }
+        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), reboot())
+        assertTrue(writes.sent.isEmpty())
+        assertEquals(listOf("attempt-1" to ActionOutcome.STARTED, "attempt-1" to ActionOutcome.NOT_SENT), outcomes())
+    }
+
+    @Test
+    fun aSessionThatDoesNotOpenSendsNothing() = runTest {
+        kit.openWindow()
+        kit.sessions.failures[kit.cluster.id] = TalosFailure.VaultLocked
+        assertEquals(WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.VaultLocked), reboot())
+        assertEquals("SESSION_VAULT_LOCKED", kit.log.all.single().detail)
+    }
+
+    private fun nodeSays(identity: NodeIdentity) {
+        kit.session.machines[WriteKit.worker.node] = kit.session.machines.getValue(WriteKit.worker.node).copy(identity = identity)
+    }
+
+    /**
+     * Review R2-4: the plan asked the node minutes ago; by the send its address may belong to another machine. The node
+     * is asked again right before the ticket is claimed, and the write goes nowhere else.
+     */
+    @Test
+    fun aNodeThatIsAnotherMachineByTheSendGetsNothing() = runTest {
+        kit.openWindow()
+        nodeSays(NodeIdentity("talos-cp-1", MachineType.CONTROL_PLANE))
+        assertEquals(WriteResult.NotSent(NotSentReason.OTHER_MACHINE), reboot())
+        nodeSays(NodeIdentity("talos-worker-1", MachineType.CONTROL_PLANE))
+        assertEquals(WriteResult.NotSent(NotSentReason.OTHER_MACHINE), reboot(), "the same name with another type")
+        assertTrue(writes.sent.isEmpty())
+        assertEquals(listOf(ActionOutcome.NOT_SENT to "OTHER_MACHINE"), kit.log.all.map { it.outcome to it.detail }.distinct())
+        assertEquals(2, kit.log.all.size)
+        assertEquals(WriteKit.worker.node, kit.session.calls.last { it.first == TalosCall.IDENTITY }.second)
+        nodeSays(NodeIdentity("talos-worker-1", MachineType.WORKER))
+        assertEquals(WriteResult.Accepted("actor-1", ""), reboot())
+    }
+
+    /** Review R2-4: a node that cannot say what it is right before the send gets nothing, and nothing left. */
+    @Test
+    fun aNodeThatCannotSayWhatItIsByTheSendGetsNothing() = runTest {
+        kit.openWindow()
+        kit.session.failures[TalosCall.IDENTITY] = TalosFailure.Timeout
+        assertEquals(WriteResult.NotSent(NotSentReason.UNVERIFIED, TalosFailure.Timeout), reboot())
+        assertTrue(writes.sent.isEmpty())
+        assertEquals(listOf(ActionOutcome.NOT_SENT to "UNVERIFIED_TIMEOUT"), kit.log.all.map { it.outcome to it.detail })
+    }
+
+    @Test
+    fun withoutTheStartedRowNothingIsSent() = runTest {
+        kit.openWindow()
+        kit.log.failing = true
+        assertEquals(WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE), reboot())
+        assertTrue(writes.sent.isEmpty())
+    }
+
+    @Test
+    fun aRefusalIsLoggedWithoutTheServersMessage() = runTest {
+        kit.openWindow()
+        writes.answer = { WriteResult.Refused(TalosFailure.PermissionDenied("not authorized: secret detail")) }
+        assertEquals(WriteResult.Refused(TalosFailure.PermissionDenied("not authorized: secret detail")), reboot())
+        assertEquals("PERMISSION_DENIED", kit.log.all.last().detail)
+        writes.answer = { WriteResult.Refused(TalosFailure.Server("FAILED_PRECONDITION", "method is not supported in container mode")) }
+        reboot()
+        assertEquals("SERVER_FAILED_PRECONDITION", kit.log.all.last().detail)
+    }
+
+    @Test
+    fun anUnknownOutcomeIsLoggedAsSuch() = runTest {
+        kit.openWindow()
+        writes.answer = { WriteResult.Unknown("UNAVAILABLE") }
+        assertEquals(WriteResult.Unknown("UNAVAILABLE"), reboot())
+        assertEquals(ActionOutcome.UNKNOWN to "UNAVAILABLE", kit.log.all.last().let { it.outcome to it.detail })
+    }
+
+    @Test
+    fun afterAnUnknownOutcomeOnlyAConfirmationThatNamesItSends() = runTest {
+        kit.openWindow()
+        writes.answer = { WriteResult.Unknown("TIMEOUT") }
+        reboot()
+        writes.answer = { WriteResult.Accepted("actor", "") }
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot())
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(Confirmation.Held(acknowledgedUnknown = "attempt-0")))
+        assertEquals(WriteResult.Accepted("actor", ""), reboot(Confirmation.Held(acknowledgedUnknown = "attempt-1")))
+        assertEquals(2, writes.sent.size)
+    }
+
+    /** Review L4: a write that was not sent does not stand in for the unknown one before it. */
+    @Test
+    fun aWriteThatWasNotSentDoesNotClearAnUnknownOutcome() = runTest {
+        kit.openWindow()
+        writes.answer = { WriteResult.Unknown("TIMEOUT") }
+        reboot()
+        kit.sessions.failures[kit.cluster.id] = TalosFailure.VaultLocked
+        assertEquals(WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.VaultLocked), reboot(Confirmation.Held(acknowledgedUnknown = "attempt-1")))
+        kit.sessions.failures.clear()
+        writes.answer = { WriteResult.Accepted("actor", "") }
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot())
+        assertEquals(WriteResult.Accepted("actor", ""), reboot(Confirmation.Held(acknowledgedUnknown = "attempt-1")))
+    }
+
+    @Test
+    fun aCancelDuringTheSendDoesNotLoseItsOutcome() = runTest {
+        kit.openWindow()
+        writes.hold = CompletableDeferred()
+        val call = async { reboot() }
+        runCurrent()
+        assertEquals(1, writes.sent.size)
+        call.cancel()
+        writes.release()
+        runCurrent()
+        assertEquals(listOf("attempt-1" to ActionOutcome.STARTED, "attempt-1" to ActionOutcome.ACCEPTED), outcomes())
+    }
+
+    @Test
+    fun aCancelBeforeTheSessionOpenedSendsNothingAndSaysSo() = runTest {
+        kit.openWindow()
+        val gate = CompletableDeferred<Unit>()
+        sessions.onOpen = { gate.await() }
+        val call = async { reboot() }
+        runCurrent()
+        call.cancel()
+        runCurrent()
+        assertTrue(writes.sent.isEmpty())
+        assertEquals(listOf("attempt-1" to ActionOutcome.NOT_SENT), outcomes())
+        assertEquals("CANCELLED", kit.log.all.single().detail)
+    }
+
+    /**
+     * A send that never answers, run beside the test: its result is read only once it completed, and the hold is let
+     * go at the end, so a send without its bound fails the test at once instead of hanging it (review M3).
+     */
+    private fun TestScope.neverAnswered(block: suspend () -> WriteResult, check: (Deferred<WriteResult>) -> Unit) {
+        writes.hold = CompletableDeferred()
+        val call = backgroundScope.async { block() }
+        try {
+            check(call)
+        } finally {
+            writes.release()
+        }
+    }
+
+    @Test
+    fun aRebootThatNeverAnswersEndsUnknownAfterAMinute() = runTest {
+        kit.openWindow()
+        neverAnswered({ reboot() }) { call ->
+            advanceTimeBy(59.seconds)
+            assertFalse(call.isCompleted)
+            advanceTimeBy(2.seconds)
+            assertTrue(call.isCompleted, "the send is bounded")
+            assertEquals(WriteResult.Unknown(SendMachineWrite.TIMEOUT), call.getCompleted())
+        }
+        assertEquals(ActionOutcome.UNKNOWN to "TIMEOUT", kit.log.all.last().let { it.outcome to it.detail })
+    }
+
+    @Test
+    fun anUpgradeMayTakeLongerThanTheLibrarysOwnWait() = runTest {
+        kit.openWindow()
+        val upgrade = MachineAction.Upgrade("ghcr.io/siderolabs/installer:v1.14.8")
+        neverAnswered({ send(kit.cluster.id, WriteKit.worker, upgrade, Confirmation.Typed("talos-worker-1")) }) { call ->
+            advanceTimeBy(5.minutes + 30.seconds)
+            assertFalse(call.isCompleted, "the bound lies beyond the library's five minutes")
+            advanceTimeBy(31.seconds)
+            assertTrue(call.isCompleted, "the send is bounded")
+            assertEquals(WriteResult.Unknown(SendMachineWrite.TIMEOUT), call.getCompleted())
+        }
+        assertTrue(SendMachineWrite.UPGRADE_SEND_BOUND > io.github.johnnycube.poctos.domain.port.MachineWrites.UPGRADE_ANSWER_TIMEOUT)
+    }
+
+    /** Review M2: whatever the sender throws, the started row gets its outcome and nothing escapes. */
+    @Test
+    fun anExceptionFromTheSenderIsAnUnknownOutcome() = runTest {
+        kit.openWindow()
+        writes.answer = { throw IllegalStateException("boom after the request left") }
+        assertEquals(WriteResult.Unknown(SendMachineWrite.EXCEPTION), reboot())
+        assertEquals(listOf(ActionOutcome.STARTED to null, ActionOutcome.UNKNOWN to "EXCEPTION"), kit.log.all.map { it.outcome to it.detail })
+    }
+
+    @Test
+    fun aCancellationFromInsideTheSenderIsAnUnknownOutcome() = runTest {
+        kit.openWindow()
+        writes.answer = { throw CancellationException("the library's own cancellation") }
+        assertEquals(WriteResult.Unknown(SendMachineWrite.SENDER_CANCELLED), reboot())
+        assertEquals(
+            listOf(ActionOutcome.STARTED to null, ActionOutcome.UNKNOWN to "SENDER_CANCELLED"),
+            kit.log.all.map { it.outcome to it.detail },
+        )
+    }
+
+    /** Review L1: a machine without a name is confirmed by nothing, not by typing nothing. */
+    @Test
+    fun aBlankHostnameIsNeverConfirmed() = runTest {
+        kit.openWindow()
+        val nameless = WriteTarget(WriteKit.worker.node, "", controlPlane = false)
+        assertEquals(
+            WriteResult.NotSent(NotSentReason.NOT_CONFIRMED),
+            send(kit.cluster.id, nameless, MachineAction.Shutdown, Confirmation.Typed("")),
+        )
+        assertTrue(writes.sent.isEmpty())
+    }
+
+    @Test
+    fun aSessionThatClosesEndsTheWaitAsUnknown() = runTest {
+        kit.openWindow()
+        writes.hold = CompletableDeferred()
+        val call = async { reboot() }
+        runCurrent()
+        kit.sessions.disposeAll()
+        runCurrent()
+        assertEquals(WriteResult.Unknown(SendMachineWrite.SESSION_CLOSED), call.await())
+        assertEquals(ActionOutcome.UNKNOWN to "SESSION_CLOSED", kit.log.all.last().let { it.outcome to it.detail })
+    }
+
+}

@@ -1,10 +1,13 @@
 package io.github.johnnycube.poctos.ui.context
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
@@ -18,6 +21,7 @@ import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration
 
 /** Test tags of the context chips, shared by the dock and the breadcrumb so tests find them at every width. */
 object ContextTags {
@@ -64,7 +68,21 @@ fun ClusterChip(cluster: ClusterBadge?, actions: ContextBarActions, modifier: Mo
     ) {
         Icon(PoctosIcons.Cluster, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.textMuted)
         UntrustedText(cluster.name, style = PoctosTheme.type.code, maxLength = maxLength, modifier = Modifier.weight(1f, fill = false))
-        RoleMarker(cluster.advice)
+        // An open write window takes the role marker's place: the role allowed it, and the time left matters more now.
+        cluster.writeWindowLeft?.let { WriteWindowMark(it) } ?: RoleMarker(cluster.advice)
+    }
+}
+
+/**
+ * An open write window on the cluster chip: the power symbol and the time left, in the warning colour and with a word,
+ * never colour alone. The chip's description says it in full.
+ */
+@Composable
+fun WriteWindowMark(left: Duration, modifier: Modifier = Modifier) {
+    val warning = PoctosTheme.colors.status(HealthState.WARNING)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(PoctosIcons.Power, contentDescription = null, modifier = Modifier.size(14.dp.scaledLikeText()), tint = warning)
+        Text(windowClock(left), style = PoctosTheme.type.monoSmall, color = warning)
     }
 }
 

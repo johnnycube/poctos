@@ -1,14 +1,18 @@
 package io.github.johnnycube.poctos.domain.testing
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MachineType
+import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.UnmetCondition
+import io.github.johnnycube.poctos.domain.usecase.write.CheckUpgradeImage
 
 /**
  * The demo clusters of debug builds and the content of screenshot tests: a healthy-looking homelab with three control
@@ -47,9 +51,38 @@ object DemoTalos {
     fun script(cluster: ClusterId, session: FakeClusterSession) {
         when (cluster) {
             homelab.id -> homelabMachines().forEach { session.machines[it.member.node] = it }
-            edge.id -> edgeMachines().forEach { session.machines[it.member.node] = it }
+            edge.id -> {
+                edgeMachines().forEach { session.machines[it.member.node] = it }
+                session.writes.onAccepted = { write -> playOut(session, write) }
+            }
             offline.id -> TalosCall.entries.forEach { session.failures[it] = TalosFailure.Unreachable("connection refused") }
         }
+    }
+
+    /**
+     * What a machine of the demo does after it accepted a write, one answer per status poll: it leaves, is out of reach
+     * for a while, boots and is back; a shutdown machine stays out of reach. An upgraded machine comes back on the
+     * image's release, so the progress can say it matches.
+     */
+    fun playOut(session: FakeClusterSession, write: MachineWrite) {
+        val leaving = when (write.action) {
+            MachineAction.Reboot -> MachineStage.REBOOTING
+            MachineAction.Shutdown -> MachineStage.SHUTTING_DOWN
+            is MachineAction.Upgrade -> MachineStage.UPGRADING
+        }
+        val away = Outcome.Failure(TalosFailure.Unreachable("connection refused"))
+        val steps = buildList<Outcome<MachineStatus>> {
+            repeat(2) { add(Outcome.Success(MachineStatus(leaving, ready = false, unmetConditions = emptyList()))) }
+            repeat(if (write.action == MachineAction.Shutdown) 1 else 3) { add(away) }
+            if (write.action != MachineAction.Shutdown) {
+                repeat(2) { add(Outcome.Success(MachineStatus(MachineStage.BOOTING, ready = false, unmetConditions = emptyList()))) }
+                add(Outcome.Success(Fixtures.runningStatus()))
+            }
+        }
+        session.statusScript[write.node] = ArrayDeque(steps)
+        val upgrade = write.action as? MachineAction.Upgrade ?: return
+        val release = CheckUpgradeImage.releaseOf(upgrade.image) ?: return
+        session.machines[write.node]?.let { machine -> session.machines[write.node] = machine.copy(version = machine.version.copy(tag = release)) }
     }
 
     fun homelabMachines(): List<FakeMachine> {

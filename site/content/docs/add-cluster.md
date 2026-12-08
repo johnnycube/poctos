@@ -11,8 +11,8 @@ tablet.
 
 ## Create a read-only talosconfig
 
-poctos never changes a machine, so a certificate with the `os:reader` role is all it needs, and the safest one to
-keep on a phone. A lost phone with an `os:reader` key can read machine state, but cannot reboot, reset or reconfigure
+For everything but its three writes poctos only reads, so a certificate with the `os:reader` role is all it needs,
+and the safest one to keep on a phone; with it, poctos offers no writes at all. A lost phone with an `os:reader` key can read machine state, but cannot reboot, reset or reconfigure
 anything, and cannot read secrets.
 
 With your admin talosconfig on your computer, let the cluster issue a reader certificate into a new file:
@@ -28,8 +28,9 @@ year by default; `--crt-ttl` sets another lifetime. When it expires, create and 
 Copy `poctos-talosconfig` to the phone, import it as below, and then delete the file from the phone again. poctos does
 not need it after the import.
 
-An `os:operator` or `os:admin` talosconfig can be imported too, after a visible warning. poctos still only reads
-with it, but the key on the phone could do more.
+An `os:operator` or `os:admin` talosconfig can be imported too, after a visible warning. With it poctos can
+reboot, shut down or, with `os:admin`, upgrade a machine, each only inside a write window and after a confirmation
+(see [Reboot, shut down, upgrade](../writes/)), and the key on the phone could do more.
 
 ## Two sources
 

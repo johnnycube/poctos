@@ -1,9 +1,9 @@
 # poctos specification
 
-poctos is an admin browser for Talos Linux clusters on a phone, read-only but for three writes behind a write window. It is the sibling of pock8s and inherits
-its security model, its design language and its engineering rules; where this spec is silent, pock8s's spec applies.
-This document describes milestone 1 as built and the decisions behind it. The maintainer's task list tracks the tasks, and
-`docs/ROADMAP.md` says what comes in which version on the way to 1.0.
+poctos is an admin browser for Talos Linux clusters on a phone, read-only but for three writes behind a write window.
+It is the sibling of pock8s and inherits its security model, its design language and its engineering rules; where this
+spec is silent, pock8s's spec applies. This document describes milestone 1 as built and the decisions behind it.
+The maintainer's task list tracks the tasks, and `docs/ROADMAP.md` says what comes in which version on the way to 1.0.
 
 ## Summary and decision log
 
@@ -661,6 +661,19 @@ the user sees, and never sending a write twice.
   node anyway is shown in place, as a refused read is.
 - **The machine's Actions.** A section of the machine screen, after its logs: the window line, **Reboot**, **Shut
   down** and **Upgrade**, and the last write to this machine from the action log, with its outcome.
+- **The node says who it is.** Before the sheet shows anything to confirm, poctos asks the node at the machine's
+  address, with that node in the metadata, for its own name and machine type: its `HostnameStatus` and
+  `MachineType` resources. The name is the hostname with the node's domain when it has one (`talos-worker-2.lan`), as
+  discovery publishes it and the machine list shows it; the Hostname call would answer the short kernel name only,
+  and every machine with a DHCP domain would look like another. The two are compared exactly. The screen's machine
+  comes from discovery, which the machines publish themselves, and an address can belong to another machine by now: a
+  name other than the screen's gets "The node at 10.20.0.22 says it is talos-cp-1, not talos-worker-2", and nothing to
+  confirm. A node without a name gets nothing to confirm either, since typing nothing would confirm it; nor does a
+  node that cannot be asked, or whose `HostnameStatus` poctos cannot read, with no other name to fall back on. The
+  node's type, not discovery's, decides the etcd warning, and a type it does not name counts as a control plane node.
+  The write is sent to the machine as the node described itself, and the node is asked again right before the send
+  (see "Sending"). A name with characters beyond printable ASCII is shown as it is, with "compare it letter by
+  letter": some of them look like others.
 - **The confirmation names everything.** A sheet (the ui-kit `Overlay`) with the cluster's name and role, the
   machine's hostname, address and type, and the action and its consequence in words: "Reboot talos-worker-2
   (10.20.0.22) of homelab. Its pods stop and it restarts; it is back in about a minute." The confirming button names
@@ -680,14 +693,20 @@ the user sees, and never sending a write twice.
 
   A hold is timed with a delay, never by its fill animation, so animations off cannot shorten it. A keyboard holds
   Enter, Space or the D-pad centre for the same second, and a hold ends when the focus moves on. A screen reader
-  confirms with its long press; the countdown of a hold is announced. A typed hostname must match exactly.
+  confirms with its long press; the countdown of a hold is announced. The hostname to type is the name as the sheet and
+  the machine list show it, with its domain when the node has one (`talos-worker-2.lan`). It must match exactly, and a
+  blank one is matched by nothing. The button's label carries the hostname as untrusted text, drawn and spoken with its
+  escapes.
 - **The upgrade image** is typed or pasted, never guessed: a machine built from an Image Factory schematic needs its
   own installer image, and a plain `ghcr.io/siderolabs/installer` drops its system extensions. The sheet shows the
   node's version (`version`) and warns when the image's tag is older (a downgrade), skips a minor, is the same
-  release, or has no version poctos can read (question 3).
+  release, or has no version poctos can read (question 3), and names the image's repository when it is not from
+  Sidero Labs (`ghcr.io/siderolabs/`) or the Image Factory (`factory.talos.dev/`). Above the confirming button the
+  sheet shows the image whole, wrapped, as it will be sent: the field scrolls a long reference out of sight.
 - **An unknown outcome before.** When the last write to this machine has no known outcome, the sheet says so first:
-  "poctos does not know whether the reboot at 14:02 reached talos-worker-2. Check the machine before you send
-  another." The confirmation carries that attempt, and `SendMachineWrite` refuses one that does not.
+  "poctos does not know whether the last reboot reached talos-worker-2. Check the machine before you send
+  another." The sheet names no time: poctos has no date formatting for the user's locale yet, and the log keeps the
+  time for later. The confirmation carries that attempt, and `SendMachineWrite` refuses one that does not.
 
 ### Sending
 
@@ -697,32 +716,72 @@ the user sees, and never sending a write twice.
    confirmation is made only by the ui-kit sheet (`Confirmation.Held`, `Confirmation.Typed`).
 2. It asks the window for a `WriteTicket`: single-use, for this cluster, node and action, valid 15 seconds, and bound
    to the lock epoch and to the window it was confirmed in. No window, no ticket: nothing is sent.
-3. It opens the session, then, without interruption (`NonCancellable`): it checks the ticket, writes the "started" row
-   of the action log, hands the ticket to the session's `MachineWrites`, and writes the outcome row. The gateway
+3. It opens the session and asks the node again what it is, as the sheet did: the confirmation may be minutes old, and
+   the address may belong to another machine by now (a DHCP lease, a DNS name that resolves elsewhere). A node that
+   names another machine, by name or type, is not sent the write (`OTHER_MACHINE`), and neither is one that cannot
+   say (`UNVERIFIED`): nothing was sent, so the outcome is "not sent", never unknown. Then, without interruption
+   (`NonCancellable`): it checks the ticket, writes the "started" row of the action log, hands the ticket to the
+   session's `MachineWrites`, and writes the outcome row. The gateway
    claims the ticket before anything else; `claim()` refuses it after any lock or background since the confirmation,
    once its window closed, even if a new one is open, after 15 seconds, and the second time.
 4. The send is bounded: 1 minute for a reboot or a shutdown, whose call the library ends after 10 seconds per
    endpoint, and 6 minutes for an upgrade, whose answer the library waits 5 minutes for. It also ends when its session
-   closes, as at a lock. Either ends as an unknown outcome, logged as such.
+   closes, as at a lock. Either ends as an unknown outcome, logged as such. So does anything the library throws,
+   since the request may have left before it threw (`EXCEPTION`), and a cancellation from inside the library
+   (`SENDER_CANCELLED`): the "started" row always gets its outcome, and nothing escapes to the screen.
 
 One tap sends one write: the sheet closes into the progress view before the call starts. While a write to a node is
 under way or followed, that node's actions are disabled.
 
-Only `SendMachineWrite` touches a session's `MachineWrites`, only the window mints tickets, only `OpenWriteWindow`
-opens a window, and only the gateway's `TalosMachineWrites` calls `reboot`, `shutdown` or `upgrade` of talos-kmp, with
-any receiver and in any shape (a reference, `with`, `let`). Architecture tests in `domain` and `data-talos` check it
-on the sources of every module, and no module may suppress Kotlin's visibility checks.
+Only `SendMachineWrite` touches a session's `MachineWrites`, only the window mints tickets, only `OpenWriteWindow` opens
+a window, and only the gateway's `TalosMachineWrites` calls `reboot`, `shutdown` or `upgrade` of talos-kmp, with any
+receiver and in any shape (a reference, `with`, `run`, `let`, backticks, a string template). Architecture tests in
+`domain` and `data-talos` check it as the compiler reads the sources (`KotlinSource`, as pock8s's: no comments, no
+backticks, the code in string templates included), on every Kotlin file of the repository outside the projects' build
+output and the test source sets, wherever it lies (`ShippedSources`). No module may suppress Kotlin's visibility
+checks: every Kotlin compilation raises `ERROR_SUPPRESSION` to an error (root build file), which catches a suppressed
+`INVISIBLE_REFERENCE` however its name is spelled, and the domain's scan keeps that flag in place, keeps the flags that
+undo it out, and asks every `@Suppress` for plain literals. No source may use reflection, which reaches what `internal`
+hides, since an internal member is public in the bytecode: no class by name, no methods, constructors, fields or nested
+classes of a class by property, by getter (called or as a function reference, `Class<*>::getMethods`) or in a scope
+function, no reference to them (`::members`), no `Class<…>` or `KClass<…>` as a type, no new instance, no access
+override, no method handles, no `Unsafe`, no `ServiceLoader`, nothing of `java.lang.reflect`, `java.lang.invoke`,
+`kotlin.reflect`, `sun.misc` or `jdk.internal`, and a class object only as an argument or for its name (pock8s's rule
+set, the same in both apps). No shipped folder holds a `META-INF/services` file, which would let `ServiceLoader` build
+a class by name. There are no Java sources, which do not see `internal` at all.
+
+Main code must come from where the scans read. `checkSourceFolders` (build-logic, wired in the root build file, part
+of `check`) collects what every main compilation reads, its source sets' directories and its compile task's sources,
+and each Android variant's Kotlin and Java directories, and fails on anything outside the module, in a folder named
+like a test set (`…Test`, `test…`) or like a skipped one (`build`, a dot folder), or in the build output but the
+generated code it lists (Compose resource accessors, SQLDelight's queries), for main sets only; and on a module with a
+Kotlin or Android plugin whose check read nothing. It is tamper-evident: the root build file gives every check the id
+of the build, new in every build, which the report carries and ends in `OK`; the domain's `jvmTest` runs after every
+module's check with the same id, counts every build and properties file as an input, and its
+`everyModuleChecksItsSourceFolders` fails unless every module's report is of this build and `OK`. A check switched off,
+skipped or left out cannot pass unseen. As a stopgap in text, no build file adds a directory to a source set or sources
+to a compilation (`srcDir`, `srcDirs`, `setSrcDirs`, `directories`, `source(…)`, `sources.from`, the variant API's
+`add…SourceDirectory`), creates a source set or makes one depend on another (`::dependsOn` included), names a set, a
+build type or a flavour like a test, or touches a task's running (`enabled =`, `onlyIf`, the task graph) or the check,
+but the three uses the domain's scan lists with their reasons; the root build file, which wires the check, is held to
+the `srcDir` rule only.
+
+The residual risk is the build scripts themselves. They are trusted code: a deliberately obscured one can defeat the
+text rules, which do not chase names split over strings. The compile tasks' sources, judged by `checkSourceFolders`,
+and its tamper-evident report are the authority, and every change to a build file needs a human review.
 
 ### The action log
 
 A table of the database, never uploaded. A sent write has two rows under one attempt id: "started" before the call
-(time, cluster id and name, the certificate's roles, node, hostname, action, the image of an upgrade), then its
-outcome: accepted with the actor id, refused with the reason, or unknown with what made it so (`TIMEOUT`,
-`SESSION_CLOSED`, a gRPC status). A confirmed write that was not sent gets one row, "not sent", with why
-(`WINDOW_CLOSED`, `TICKET_REFUSED`, a session that did not open). A "started" row without an outcome, after the
+(time, cluster id and name, the certificate's roles, node, hostname, action, the image of an upgrade), then its outcome:
+accepted with the actor id, refused with the reason, or unknown with what made it so (`TIMEOUT`, `SESSION_CLOSED`, a
+gRPC status). A confirmed write that was not sent gets one row, "not sent", with why (`WINDOW_CLOSED`, `TICKET_REFUSED`,
+a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`). A "started" row without an outcome, after the
 process died, reads as "outcome unknown". Never a server message beyond a short status, never a key. The table is
 append-only and keeps its newest 5,000 rows; triggers refuse an update and the deletion of a newer row. The rows
-outlive their cluster. poctos shows a machine's last write in its **Actions**; there is no export in 0.6.
+outlive their cluster. poctos shows a machine's last write in its **Actions**; there is no export in 0.6. "Last write"
+is the latest attempt that was sent, the one with a "started" row: a confirmed write that was not sent left the
+machine alone, so it neither stands for the last write nor hides an unknown outcome before it.
 
 ### After the write
 
@@ -733,10 +792,13 @@ Three outcomes, each shown as such, never mixed:
   and ready. It ends when the node is running and ready again after it was seen leaving; an upgrade then asks
   `version` and says which release runs, and warns when it is not the image's. A shutdown ends when the node has been
   out of reach for 30 seconds: "talos-worker-2 is off. Power it on to bring it back." After 10 minutes without the end
-  (20 for an upgrade) it says "talos-worker-2 is not back yet" and keeps polling. A node that is running and ready and
-  was never seen leaving reads "No restart seen yet", never "nothing happened": a reboot by kexec can fall between two
-  polls. Polling is a read: it runs through `WhileUnlocked`, goes on after the window closed, and stops when the view
-  is closed.
+  (20 for an upgrade) it says "talos-worker-2 is not back yet" and keeps polling. After a shutdown, once the node was
+  seen leaving, any failure to reach it counts as out of reach, since a machine half shut down can fail TLS or refuse
+  before its port closes; and a shutdown that only ever failed to answer for another reason ends after those 10
+  minutes with "talos-worker-2 could not be reached; it may be off", instead of polling for good. A node that is
+  running and ready and was never seen leaving reads "No restart seen yet", never "nothing happened": a reboot by
+  kexec can fall between two polls. Polling is a read: it runs through `WhileUnlocked`, goes on after the window
+  closed, and stops when the view is closed.
 - **Refused.** The node's reason in place, as for a refused read, and "Nothing happened."
 - **Outcome unknown.** A state of its own, with its own glyph (a question mark in a broken circle) and words,
   neither success nor failure: "poctos cannot tell whether talos-worker-2 received the reboot. Check it before you
@@ -758,17 +820,21 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   sequence.
 - UI: Roborazzi goldens of the sheets (reboot, shutdown, upgrade, the control plane warning, the unknown outcome
   before) and the progress view in each state, also at twice the font size; the hold on its timing and its keys.
-- Live (`LiveTalosWritesTest`, a throwaway docker cluster): every write is refused with `os:reader`, and with
-  `os:operator` and `os:admin` a node in docker answers "not supported in container mode". A real reboot cannot run
-  in docker.
+- Live (`LiveTalosWritesTest`, a throwaway docker cluster): it runs only when every node reports the platform
+  `container` and Talos 1.12 or newer (`LiveWriteGuard`, talos-kmp's rule), whatever the talosconfig names, so no
+  write can change a machine. Each write to each node is planned and sent through the gate: with a role that allows
+  it, the node answers `FAILED_PRECONDITION` ("not supported in container mode"); with one that does not, the gate
+  refuses, and sent as if the certificate were `os:admin`, Talos refuses with `PERMISSION_DENIED`. A real reboot
+  cannot run in docker, and there is no live test of one.
 
 ## Persistence
 
 SQLDelight schema v2 under SQLCipher with two tables. `cluster`: id, name, endpoints, nodes, CA PEM, CA SHA-256,
 roles, certificate expiry, key algorithm, added at. `action_log` (since 0.6, migration `1.sqm`): the writes, see "The
-action log". Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per cluster: the client certificate PEM and the private key PEM. Removing a
-cluster disposes its session, deletes its vault entry, then its row. Resetting the vault after an invalidated key
-removes the clusters too, because they cannot connect without their keys.
+action log". Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per
+cluster: the client certificate PEM and the private key PEM. Removing a cluster disposes its session, deletes its
+vault entry, then its row. Resetting the vault after an invalidated key removes the clusters too, because they cannot
+connect without their keys.
 
 ## Test strategy
 

@@ -1,19 +1,20 @@
 ---
 title: What poctos does not do yet
 linkTitle: Not yet
-weight: 12
+weight: 13
 ---
 
-poctos {{< version >}} is a read-only browser. The step-by-step check of a release build on a real phone is still
-open. The release code of 0.1.1 was checked on the Android emulator; 0.1.0 has run on a real phone against a real
-Talos cluster. So that the vault key sits in secure hardware on a phone is known only indirectly: a release build
-refuses a key in software. 0.2 runs that check.
+poctos {{< version >}} is a read-only browser but for three writes behind a write window. The step-by-step check of
+a release build on a real phone is still open. The release code of 0.1.1 was checked on the Android emulator; 0.1.0
+has run on a real phone against a real Talos cluster. So that the vault key sits in secure hardware on a phone is
+known only indirectly: a release build refuses a key in software. 0.2 runs that check.
 
 These are not in it:
 
-- **No writes of any kind:** no reboot, shutdown, upgrade, reset or apply config. No write call of the Talos API
-  exists in the app. Reboot, shutdown and upgrade are planned for 0.6, behind a time-limited write window that a
-  fresh authentication opens, as planned for pock8s. Reset and changes to the machine config are not planned.
+- **No writes but three:** reboot, shutdown and upgrade of one machine, behind a write window (see
+  [Writes](../writes/)). No reset, no apply config, no forced or staged upgrade, no power cycle, and no writes to
+  several machines at once. Reset and changes to the machine config are not planned.
+- **No export of the action log.** The machine shows its last write; the log itself stays in the app.
 - **No QR import** of a talosconfig. Import a file or paste the text. Planned for 0.5.
 - **No Kubernetes view.** That is [pock8s](https://pock8s.johanneskueber.com), poctos's sibling for the Kubernetes
   side of the same cluster.

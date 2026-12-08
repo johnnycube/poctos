@@ -1,0 +1,54 @@
+package io.github.johnnycube.poctos.domain.write
+
+import dev.zacsweers.metro.Inject
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.Outcome
+
+/** What the user authenticated for. A proof is good for exactly one purpose, so it cannot be used for another. */
+sealed interface ReauthPurpose {
+    data class OpenWriteWindow(val cluster: ClusterId) : ReauthPurpose
+}
+
+/**
+ * Evidence that the user just passed a strong biometric or device credential prompt. Anyone can implement the
+ * interface, so the type proves nothing: a proof counts only when the [ReauthProofVerifier] that issued it redeems it.
+ */
+interface ReauthProof {
+    val purpose: ReauthPurpose
+}
+
+/**
+ * Implemented by the platform's prompt adapter, the only issuer of proofs. [redeem] is true only for a proof it issued
+ * after a successful strong biometric or device credential prompt, for exactly [purpose], within the last 30 seconds on
+ * a monotonic clock, and only the first time.
+ */
+fun interface ReauthProofVerifier {
+    suspend fun redeem(proof: ReauthProof, purpose: ReauthPurpose): Boolean
+}
+
+/** Shows the platform's prompt for [purpose]. Fails with `AuthenticationCancelled` when the user dismisses it. */
+fun interface ReauthPrompt {
+    suspend fun authenticate(purpose: ReauthPurpose): Outcome<ReauthProof>
+}
+
+/**
+ * Opens a write window: the only way to open one. Call it right after the prompt: if the app locked or went to the
+ * background meanwhile, the window stays closed ([Result.Interrupted]), however good the proof.
+ */
+@Inject
+class OpenWriteWindow(private val window: WriteWindow, private val verifier: ReauthProofVerifier) {
+    sealed interface Result {
+        data class Opened(val window: OpenWindow) : Result
+
+        /** The proof was forged, used, stale or for another purpose. */
+        data object ProofRejected : Result
+
+        /** The app locked or went to the background while the proof was checked. */
+        data object Interrupted : Result
+    }
+
+    suspend operator fun invoke(cluster: ClusterId, proof: ReauthProof, epoch: Long = window.lockEpoch): Result {
+        if (!verifier.redeem(proof, ReauthPurpose.OpenWriteWindow(cluster))) return Result.ProofRejected
+        return window.open(cluster, epoch)?.let(Result::Opened) ?: Result.Interrupted
+    }
+}

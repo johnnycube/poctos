@@ -29,10 +29,12 @@ import io.github.johnnycube.poctos.feature.logs.LogsScreen
 import io.github.johnnycube.poctos.feature.logs.LogsViewModel
 import io.github.johnnycube.poctos.feature.machines.AreaScreen
 import io.github.johnnycube.poctos.feature.machines.AreaViewModel
-import io.github.johnnycube.poctos.feature.machines.MachineScreen
+import io.github.johnnycube.poctos.feature.machines.MachineScreenWithWrites
 import io.github.johnnycube.poctos.feature.machines.MachineViewModel
+import io.github.johnnycube.poctos.feature.machines.MachineWritesViewModel
 import io.github.johnnycube.poctos.feature.machines.MembersScreen
 import io.github.johnnycube.poctos.feature.machines.MembersViewModel
+import io.github.johnnycube.poctos.feature.machines.WriteIntent
 import io.github.johnnycube.poctos.feature.shell.ShellScreen
 import io.github.johnnycube.poctos.feature.shell.ShellViewModel
 import io.github.johnnycube.poctos.feature.shell.licences.LicenceTextRoute
@@ -159,7 +161,13 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
                 MachineViewModel(route, graph.machineUseCases, shell.navigator, createSavedStateHandle())
             }
             val machineState by machine.state.collectAsStateWithLifecycle()
-            MachineScreen(machineState, machine::onIntent)
+            val writeModel = viewModel(key = "writes:$route") { MachineWritesViewModel(route, graph.machineWritesUseCases) }
+            val writeState by writeModel.state.collectAsStateWithLifecycle()
+            // Back closes the sheet, or the progress once its answer is in; it never cancels a write on its way.
+            BackHandler(enabled = writeState.sheet != null || writeState.progress?.result != null) {
+                writeModel.onIntent(if (writeState.progress != null) WriteIntent.DismissProgress else WriteIntent.DismissSheet)
+            }
+            MachineScreenWithWrites(machineState, machine::onIntent, writeState, writeModel::onIntent)
         }
         is Route.Area -> {
             val area = viewModel(key = "area:$route") {

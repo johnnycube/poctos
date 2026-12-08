@@ -27,3 +27,12 @@ kotlin {
         }
     }
 }
+
+// WriteGateArchitectureTest reads the sources and build files of every module: a change in any of them runs it again.
+val repositorySources = rootProject.fileTree(rootProject.rootDir) {
+    include("*/src/**/*.kt", "**/*.kts", "**/*.properties")
+    exclude("**/build/**", "**/.gradle/**", "**/.kotlin/**", ".notes/**", "site/**")
+}
+tasks.withType<Test>().configureEach {
+    inputs.files(repositorySources).withPropertyName("repositorySources").withPathSensitivity(PathSensitivity.RELATIVE)
+}

@@ -5,13 +5,16 @@ import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.VaultState
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -48,7 +51,10 @@ interface LockSignals {
  *   the vault cannot disagree.
  * - Locks after [backgroundTimeout] in the background on the monotonic clock that counts deep sleep, checked when the
  *   app returns and by a timer while it is away; at once on screen off and device lock.
- * - On lock, in this order: the state flips synchronously, so the next frame shows the lock screen. Then `LockApp`
+ * - Going to the background closes every write window at once, before any timeout (spec, "The write window"): a window
+ *   opened for one task never waits for the user's return.
+ * - On lock, in this order: the state flips synchronously, so the next frame shows the lock screen, and every write
+ *   window closes, which voids every ticket confirmed before. Then `LockApp`
  *   cancels the screens' work (`WhileUnlocked`): every request in flight is cancelled, and no answer or failure of one
  *   reaches a screen. [scope] is `Dispatchers.Main.immediate`, so this happens within [lockNow], or right after the
  *   coroutine that called it, before the main looper's next message; if the cleanup of an earlier lock still runs, that
@@ -56,7 +62,9 @@ interface LockSignals {
  *   go of the clients, which alone hold the decrypted client keys. The keys are not overwritten: talos-kmp takes them
  *   as PEM strings and Bouncy Castle keeps its own key objects, neither of which can be wiped, so their memory is freed
  *   by the garbage collector later. Then the vault overwrites its content key with zeros and drops it, and [onLock]
- *   clears what the app copied to the clipboard. An unlock waits until that cleanup is done, so a lock never takes
+ *   clears what the app copied to the clipboard and revokes the re-authentication proofs not yet used; the write
+ *   windows close once more after that, so a proof redeemed before the revoke cannot leave a window open. [onLock]
+ *   runs even when `LockApp` throws or the cleanup is cancelled. An unlock waits until that cleanup is done, so a lock never takes
  *   effect after the unlock that followed it.
  *
  * Call it from the main thread; [scope] runs on the main dispatcher.
@@ -67,6 +75,7 @@ class AppLock(
     vaultState: StateFlow<VaultState>,
     private val timeSource: TimeSource.WithComparableMarks,
     private val scope: CoroutineScope,
+    private val writeWindow: WriteWindow,
     private val onLock: suspend () -> Unit,
     val backgroundTimeout: Duration = BACKGROUND_TIMEOUT,
 ) : LockSignals {
@@ -120,6 +129,7 @@ class AppLock(
     }
 
     override fun onBackground() {
+        writeWindow.closeAll()
         backgroundSince = timeSource.markNow()
         startTimer()
     }
@@ -147,11 +157,20 @@ class AppLock(
         // Locked already: coming back must not lock a second time, which would bump the epoch and undo an unlock.
         backgroundSince = null
         mutableState.value = LockState.Locked()
+        writeWindow.closeAll()
         val previous = lockCleanup
         lockCleanup = scope.launch {
             previous?.join()
-            lockApp()
-            onLock()
+            try {
+                lockApp()
+            } finally {
+                withContext(NonCancellable) {
+                    onLock()
+                    // A proof redeemed before onLock revoked it could have opened a window after the first closeAll;
+                    // OpenWriteWindow also refuses when the lock came between the prompt and the open.
+                    writeWindow.closeAll()
+                }
+            }
         }
     }
 

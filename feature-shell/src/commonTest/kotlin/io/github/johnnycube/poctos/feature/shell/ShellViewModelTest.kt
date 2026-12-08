@@ -3,17 +3,23 @@ package io.github.johnnycube.poctos.feature.shell
 import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
+import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.testing.FakeCertificateDates
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
+import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteWindows
+import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
+import io.github.johnnycube.poctos.domain.write.ReauthPurpose
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.navigation.Route
@@ -30,6 +36,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -42,9 +50,17 @@ class ShellViewModelTest {
     private val time = TestTime(Instant.parse("2026-12-05T10:00:00Z"))
     private val caDates = FakeCertificateDates()
 
+    private val reauth = FakeReauth()
+    private var writeWindow: WriteWindow? = null
+
     private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()) = ShellViewModel(
         saved,
-        ShellUseCases(ObserveClusters(clusters), RemoveCluster(clusters, vault, sessions), CheckCertificates(caDates, time)),
+        ShellUseCases(
+            ObserveClusters(clusters),
+            RemoveCluster(clusters, vault, sessions),
+            CheckCertificates(caDates, time),
+            ObserveWriteWindows(window()),
+        ),
         UnconfinedTestDispatcher(testScheduler),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     )
@@ -68,7 +84,12 @@ class ShellViewModelTest {
         val computation = StandardTestDispatcher(testScheduler)
         val shell = ShellViewModel(
             SavedStateHandle(),
-            ShellUseCases(ObserveClusters(clusters), RemoveCluster(clusters, vault, sessions), CheckCertificates(caDates, time)),
+            ShellUseCases(
+                ObserveClusters(clusters),
+                RemoveCluster(clusters, vault, sessions),
+                CheckCertificates(caDates, time),
+                ObserveWriteWindows(window()),
+            ),
             computation,
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         )
@@ -285,5 +306,26 @@ class ShellViewModelTest {
         assertTrue(restored.back())
         assertEquals(Route.Home, restored.state.value.stack.top)
         assertFalse(restored.back())
+    }
+
+    private fun TestScope.window(): WriteWindow = writeWindow ?: WriteWindow(testScheduler.timeSource).also { writeWindow = it }
+
+    /** The chip of a cluster with an open write window counts its time down, on Home, in the rail and in the bar. */
+    @Test
+    fun anOpenWriteWindowCountsDownOnItsCluster() = runTest {
+        val shell = viewModel()
+        assertNull(shell.state.value.rail.clusters.first { it.id == edge.id }.writeWindowLeft)
+        val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(edge.id)) as Outcome.Success).value
+        OpenWriteWindow(window(), reauth)(edge.id, proof)
+        shell.onIntent(ShellIntent.OpenCluster(edge.id))
+        assertEquals(10.minutes, shell.state.value.bar.cluster?.writeWindowLeft)
+        assertEquals(10.minutes, shell.state.value.clusters.first { it.badge.id == edge.id }.badge.writeWindowLeft)
+        assertNull(shell.state.value.clusters.first { it.badge.id == lab.id }.badge.writeWindowLeft)
+        testScheduler.advanceTimeBy(61.seconds)
+        testScheduler.runCurrent()
+        assertEquals(10.minutes - 61.seconds, shell.state.value.rail.clusters.first { it.id == edge.id }.writeWindowLeft)
+        testScheduler.advanceTimeBy(9.minutes)
+        testScheduler.runCurrent()
+        assertNull(shell.state.value.bar.cluster?.writeWindowLeft)
     }
 }

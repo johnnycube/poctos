@@ -13,14 +13,19 @@ import io.github.johnnycube.poctos.domain.model.MemoryUsage
 import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkAddress
 import io.github.johnnycube.poctos.domain.model.NetworkLink
+import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.model.VaultSecret
+import io.github.johnnycube.poctos.domain.model.WriteResult
+import io.github.johnnycube.poctos.domain.write.WriteTicket
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The read calls of the Talos API, one node per call: [node] names it by address or hostname as `talosctl --nodes`
@@ -32,6 +37,13 @@ interface MachineApi {
     suspend fun members(node: String?): Outcome<List<ClusterMember>>
 
     suspend fun version(node: String?): Outcome<TalosVersion>
+
+    /**
+     * What [node] says it is: its own hostname and machine type, not discovery's record of it. A write checks these
+     * against what the user confirmed, since discovery is published by the machines themselves and an address can
+     * belong to another machine by now.
+     */
+    suspend fun identity(node: String?): Outcome<NodeIdentity>
 
     suspend fun machineStatus(node: String?): Outcome<MachineStatus>
 
@@ -77,6 +89,29 @@ interface MachineApi {
 /** One live connection to a cluster's endpoints with its client identity. */
 interface ClusterSession : MachineApi {
     val clusterId: ClusterId
+
+    /** The writes. Only `SendMachineWrite` reaches them (`WriteGateArchitectureTest`). */
+    val writes: MachineWrites
+}
+
+/**
+ * The three writes of the Talos API (spec, "Writes"). Every function takes a [WriteTicket], which only the write window
+ * mints after a confirmation, so the port cannot be called around it. The adapter claims the ticket before anything
+ * else and sends exactly the write [WriteTicket.claim] returns, to that one node; a ticket that was used, ran out, lost
+ * its window or the lock state it was confirmed in, or names another cluster, is [WriteResult.NotSent] with
+ * [io.github.johnnycube.poctos.domain.model.NotSentReason.TICKET_REFUSED], and nothing goes out. It never repeats a
+ * write.
+ */
+interface MachineWrites {
+    suspend fun send(ticket: WriteTicket): WriteResult
+
+    companion object {
+        /**
+         * How long the gateway lets the node take to answer an upgrade: it answers after it pulled the image. talos-kmp's
+         * default; `SendMachineWrite` bounds the whole send beyond it.
+         */
+        val UPGRADE_ANSWER_TIMEOUT: Duration = 5.minutes
+    }
 }
 
 /** A session as its owner sees it. Only `ClusterSessions` closes sessions. */

@@ -1,0 +1,33 @@
+-- 0.6: the action log of the three writes (ActionLog.sq). Adds one table and changes no existing row.
+CREATE TABLE action_log (
+    seq INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    attempt TEXT NOT NULL CHECK (length(attempt) > 0),
+    cluster_id TEXT NOT NULL CHECK (length(cluster_id) > 0),
+    cluster_name TEXT NOT NULL,
+    -- The roles of the client certificate at the time, newline-separated: the identity that wrote.
+    roles TEXT NOT NULL,
+    node TEXT NOT NULL CHECK (length(node) > 0),
+    hostname TEXT NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('REBOOT', 'SHUTDOWN', 'UPGRADE')),
+    -- The installer image of an upgrade, as typed; NULL for a reboot and a shutdown.
+    image TEXT CHECK ((image IS NULL) = (action != 'UPGRADE')),
+    outcome TEXT NOT NULL CHECK (outcome IN ('STARTED', 'ACCEPTED', 'REFUSED', 'UNKNOWN', 'NOT_SENT')),
+    -- A fixed word (TIMEOUT, PERMISSION_DENIED, ...) or Talos's actor id; never a server's message.
+    detail TEXT
+);
+
+CREATE INDEX action_log_machine ON action_log (cluster_id, node, seq);
+
+CREATE TRIGGER action_log_append_only
+BEFORE UPDATE ON action_log
+BEGIN
+    SELECT RAISE(ABORT, 'action_log is append-only');
+END;
+
+CREATE TRIGGER action_log_keeps_recent
+BEFORE DELETE ON action_log
+BEGIN
+    SELECT RAISE(ABORT, 'action_log keeps its newest 5000 rows')
+    WHERE old.seq >= coalesce((SELECT seq FROM action_log ORDER BY seq DESC LIMIT 1 OFFSET 4999), 0);
+END;

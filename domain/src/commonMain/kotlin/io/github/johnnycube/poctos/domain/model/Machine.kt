@@ -32,6 +32,9 @@ data class ClusterMember(
     val node: String get() = addresses.firstOrNull() ?: hostname
 }
 
+/** A node's own answer to who it is: `talosctl get hostnamestatus` and `talosctl get machinetype`. */
+data class NodeIdentity(val hostname: String, val machineType: MachineType)
+
 /** The Talos release a node runs. */
 data class TalosVersion(val tag: String, val sha: String, val os: String, val arch: String, val platform: String)
 

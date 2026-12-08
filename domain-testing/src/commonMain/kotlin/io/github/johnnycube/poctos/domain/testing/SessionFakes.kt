@@ -14,6 +14,7 @@ import io.github.johnnycube.poctos.domain.model.MemoryUsage
 import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkAddress
 import io.github.johnnycube.poctos.domain.model.NetworkLink
+import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosCluster
@@ -41,7 +42,9 @@ import kotlin.coroutines.resume
 import kotlin.time.Duration
 
 /** The read calls of the Talos API, as names, so a test can make one call of one node fail. */
-enum class TalosCall { MEMBERS, VERSION, MACHINE_STATUS, SERVICES, MEMORY, LOAD, ETCD_MEMBERS, ETCD_STATUS, DISKS, LINKS, ADDRESSES, MOUNTS, LOG }
+enum class TalosCall {
+    MEMBERS, VERSION, IDENTITY, MACHINE_STATUS, SERVICES, MEMORY, LOAD, ETCD_MEMBERS, ETCD_STATUS, DISKS, LINKS, ADDRESSES, MOUNTS, LOG,
+}
 
 /** What one machine answers. Every part may be replaced; [failures] overrides single calls. */
 data class FakeMachine(
@@ -60,6 +63,8 @@ data class FakeMachine(
     /** What each log holds when a follow starts; a log that is not here fails as Talos fails a log it does not have. */
     val logs: Map<LogSource, List<String>> = Fixtures.logs(services),
     val failures: Map<TalosCall, TalosFailure> = emptyMap(),
+    /** What the node itself says it is; discovery's record ([member]) by default. */
+    val identity: NodeIdentity = NodeIdentity(member.hostname, member.machineType),
 )
 
 /**
@@ -97,6 +102,14 @@ class FakeClusterSession(
     var closed: Boolean = false
         private set
     val calls: MutableList<Pair<TalosCall, String?>> = mutableListOf()
+
+    override val writes: FakeMachineWrites = FakeMachineWrites(clusterId)
+
+    /**
+     * Answers of `machineStatus` per node, one per call, in order; the last one repeats. For the progress after a write.
+     * A node without a script answers from its [FakeMachine].
+     */
+    val statusScript: MutableMap<String, ArrayDeque<Outcome<MachineStatus>>> = mutableMapOf()
 
     /** Failures of whole calls, whatever the node: for example an endpoint that does not answer at all. */
     val failures: MutableMap<TalosCall, TalosFailure> = mutableMapOf()
@@ -178,7 +191,17 @@ class FakeClusterSession(
 
     override suspend fun version(node: String?): Outcome<TalosVersion> = answer(TalosCall.VERSION, node) { it.version }
 
-    override suspend fun machineStatus(node: String?): Outcome<MachineStatus> = answer(TalosCall.MACHINE_STATUS, node) { it.status }
+    override suspend fun identity(node: String?): Outcome<NodeIdentity> = answer(TalosCall.IDENTITY, node) { it.identity }
+
+    override suspend fun machineStatus(node: String?): Outcome<MachineStatus> {
+        val scripted = node?.let { statusScript[it] }?.takeIf { it.isNotEmpty() }
+        if (scripted != null) {
+            calls += TalosCall.MACHINE_STATUS to node
+            if (latency > Duration.ZERO) delay(latency)
+            return if (scripted.size > 1) scripted.removeFirst() else scripted.first()
+        }
+        return answer(TalosCall.MACHINE_STATUS, node) { it.status }
+    }
 
     override suspend fun services(node: String?): Outcome<List<ServiceStatus>> = answer(TalosCall.SERVICES, node) { it.services }
 

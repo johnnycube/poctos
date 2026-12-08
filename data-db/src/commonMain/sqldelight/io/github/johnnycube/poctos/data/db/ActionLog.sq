@@ -1,0 +1,58 @@
+-- The local action log (spec, "The action log"): one row before each write leaves and one with its outcome, under the
+-- same attempt. Never uploaded, never exported in 0.6. A STARTED row without its outcome row means the app stopped
+-- while the request was out: the write may have reached the machine.
+--
+-- No foreign key on cluster_id on purpose: the log outlives the cluster it names, which is why the cluster's name and
+-- the certificate's roles are copied into the row. Rows are never updated; only the oldest are trimmed beyond the
+-- retention limit, and the second trigger refuses to delete any of the newest 5000 (SqlActionLog.RETENTION), so neither
+-- a bug nor a stray query can drop recent writes.
+CREATE TABLE action_log (
+    seq INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    attempt TEXT NOT NULL CHECK (length(attempt) > 0),
+    cluster_id TEXT NOT NULL CHECK (length(cluster_id) > 0),
+    cluster_name TEXT NOT NULL,
+    -- The roles of the client certificate at the time, newline-separated: the identity that wrote.
+    roles TEXT NOT NULL,
+    node TEXT NOT NULL CHECK (length(node) > 0),
+    hostname TEXT NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('REBOOT', 'SHUTDOWN', 'UPGRADE')),
+    -- The installer image of an upgrade, as typed; NULL for a reboot and a shutdown.
+    image TEXT CHECK ((image IS NULL) = (action != 'UPGRADE')),
+    outcome TEXT NOT NULL CHECK (outcome IN ('STARTED', 'ACCEPTED', 'REFUSED', 'UNKNOWN', 'NOT_SENT')),
+    -- A fixed word (TIMEOUT, PERMISSION_DENIED, ...) or Talos's actor id; never a server's message.
+    detail TEXT
+);
+
+CREATE INDEX action_log_machine ON action_log (cluster_id, node, seq);
+
+CREATE TRIGGER action_log_append_only
+BEFORE UPDATE ON action_log
+BEGIN
+    SELECT RAISE(ABORT, 'action_log is append-only');
+END;
+
+CREATE TRIGGER action_log_keeps_recent
+BEFORE DELETE ON action_log
+BEGIN
+    SELECT RAISE(ABORT, 'action_log keeps its newest 5000 rows')
+    WHERE old.seq >= coalesce((SELECT seq FROM action_log ORDER BY seq DESC LIMIT 1 OFFSET 4999), 0);
+END;
+
+insert:
+INSERT INTO action_log (at, attempt, cluster_id, cluster_name, roles, node, hostname, action, image, outcome, detail)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- Every row of the newest attempt on one machine that was sent: one with a started row.
+selectLatestSent:
+SELECT * FROM action_log
+WHERE attempt = (
+  SELECT attempt FROM action_log WHERE cluster_id = :cluster AND node = :node AND outcome = 'STARTED' ORDER BY seq DESC LIMIT 1
+)
+ORDER BY seq;
+
+selectAll:
+SELECT * FROM action_log ORDER BY seq;
+
+trim:
+DELETE FROM action_log WHERE seq <= (SELECT seq FROM action_log ORDER BY seq DESC LIMIT 1 OFFSET ?);

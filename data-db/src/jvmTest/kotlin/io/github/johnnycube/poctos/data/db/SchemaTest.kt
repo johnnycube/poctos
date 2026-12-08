@@ -15,9 +15,9 @@ class SchemaTest {
     }
 
     @Test
-    fun `the first schema version has the cluster table and nothing that holds credentials`() {
-        assertEquals(listOf("cluster"), db.tables())
-        assertEquals(1, PoctosDatabase.Schema.version)
+    fun `the schema has the cluster table and the action log and nothing that holds credentials`() {
+        assertEquals(listOf("action_log", "cluster"), db.tables())
+        assertEquals(2, PoctosDatabase.Schema.version)
     }
 
     @Test

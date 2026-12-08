@@ -1,0 +1,152 @@
+package io.github.johnnycube.poctos.domain.model
+
+import kotlin.time.Instant
+
+// The three writes of poctos (spec, "Writes"): reboot, shutdown and upgrade of one machine. Nothing else changes a
+// machine. Force, stage and the power-cycle mode are not offered (owner question 5): the gateway sends the library's
+// defaults.
+
+/** What a write does, and the Talos roles that may do it, as Talos 1.12 to 1.14 check them (`machined.go`). */
+enum class MachineActionKind(val requiredRoles: Set<TalosRole>) {
+    REBOOT(setOf(TalosRole.OPERATOR, TalosRole.ADMIN)),
+    SHUTDOWN(setOf(TalosRole.OPERATOR, TalosRole.ADMIN)),
+    UPGRADE(setOf(TalosRole.ADMIN)),
+}
+
+/** Whether a certificate with these roles may make [kind]. `os:impersonator` does not count: Talos does not let it. */
+fun TalosRoles.allows(kind: MachineActionKind): Boolean = known.any { it in kind.requiredRoles }
+
+sealed interface MachineAction {
+    val kind: MachineActionKind
+
+    data object Reboot : MachineAction {
+        override val kind: MachineActionKind = MachineActionKind.REBOOT
+    }
+
+    data object Shutdown : MachineAction {
+        override val kind: MachineActionKind = MachineActionKind.SHUTDOWN
+    }
+
+    /** [image] is the installer image the user typed or pasted, never one poctos guessed. */
+    data class Upgrade(val image: String) : MachineAction {
+        override val kind: MachineActionKind = MachineActionKind.UPGRADE
+    }
+}
+
+/** The machine a write goes to, as the screen shows it: the node the call names, its hostname and its type. */
+data class WriteTarget(val node: String, val hostname: String, val controlPlane: Boolean)
+
+/** One write as the gateway sends it: one node, one action. Only a claimed ticket hands one out. */
+data class MachineWrite(val node: String, val action: MachineAction)
+
+/** How a write ended. Accepted is not done: Talos answers first and acts afterwards. */
+sealed interface WriteResult {
+    /** The node started the action. [actorId] is the id Talos gave it; [ack] what it said (an upgrade says something). */
+    data class Accepted(val actorId: String, val ack: String) : WriteResult
+
+    /** The node refused, or no endpoint could be reached: nothing happened. */
+    data class Refused(val failure: TalosFailure) : WriteResult
+
+    /**
+     * The write may or may not have happened: [reason] is what made it so, a gRPC status name, `TIMEOUT`,
+     * `SESSION_CLOSED` or `NO_ANSWER`. Never retried.
+     */
+    data class Unknown(val reason: String) : WriteResult
+
+    /** poctos did not send it. [failure] is the session's, when the session could not be opened. */
+    data class NotSent(val reason: NotSentReason, val failure: TalosFailure? = null) : WriteResult
+}
+
+enum class NotSentReason {
+    /** The certificate's role does not allow the action. */
+    NOT_ALLOWED,
+
+    /** The confirmation does not answer the action's friction, or does not name a previous unknown outcome. */
+    NOT_CONFIRMED,
+
+    /** No write window was open when the write was confirmed. */
+    NO_WINDOW,
+
+    /** The window it was confirmed in closed, even if another one opened since. */
+    WINDOW_CLOSED,
+
+    /** The app locked or went to the background after the confirmation. */
+    LOCKED,
+
+    /** The ticket was used, ran out, or was for another cluster. */
+    TICKET_REFUSED,
+
+    /** The session could not be opened, or closed before the send. */
+    SESSION,
+
+    /** The action log could not take the row that must come before the call. */
+    LOG_UNAVAILABLE,
+
+    /** The screen went away before the send. */
+    CANCELLED,
+
+    /** Right before the send, the node said it is not the machine confirmed: another name, or another type. */
+    OTHER_MACHINE,
+
+    /** Right before the send, the node could not say what it is. */
+    UNVERIFIED,
+}
+
+/** One row of the action log. Rows are appended, never changed. */
+enum class ActionOutcome {
+    /** Written right before the call. Alone, after the process died, it reads as an unknown outcome. */
+    STARTED,
+    ACCEPTED,
+    REFUSED,
+    UNKNOWN,
+    NOT_SENT,
+}
+
+/**
+ * A row of the action log (spec, "The action log"). [attempt] ties the started row of a write to its outcome row.
+ * [detail] is a short word: an actor id, a failure kind, a gRPC status or why it was not sent; never a server's
+ * message, never a key.
+ */
+data class ActionLogEntry(
+    val at: Instant,
+    val attempt: String,
+    val cluster: ClusterId,
+    val clusterName: String,
+    /** The roles of the client certificate that sent it, as Talos names them. */
+    val roles: List<String>,
+    val node: String,
+    val hostname: String,
+    val action: MachineActionKind,
+    /** The image of an upgrade. */
+    val image: String?,
+    val outcome: ActionOutcome,
+    val detail: String?,
+)
+
+/** The last write to one machine, as the action log tells it. */
+data class LastWrite(
+    val attempt: String,
+    val at: Instant,
+    val action: MachineActionKind,
+    /** Never [ActionOutcome.STARTED]: a started row alone reads as [ActionOutcome.UNKNOWN]. */
+    val outcome: ActionOutcome,
+    val detail: String?,
+) {
+    val unknown: Boolean get() = outcome == ActionOutcome.UNKNOWN
+
+    companion object {
+        /** Detail of a started row whose outcome never came: the app stopped while the request was out. */
+        const val NO_OUTCOME: String = "NO_OUTCOME"
+
+        /** The rows of one attempt, oldest first, folded: the outcome row if there is one. */
+        fun of(rows: List<ActionLogEntry>): LastWrite? {
+            val first = rows.firstOrNull() ?: return null
+            val outcome = rows.lastOrNull { it.outcome != ActionOutcome.STARTED }
+            return if (outcome == null) {
+                LastWrite(first.attempt, first.at, first.action, ActionOutcome.UNKNOWN, NO_OUTCOME)
+            } else {
+                LastWrite(first.attempt, outcome.at, first.action, outcome.outcome, outcome.detail)
+            }
+        }
+    }
+}

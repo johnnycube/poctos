@@ -21,6 +21,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,7 +56,7 @@ class AddClusterViewModelTest {
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     )
 
-    private suspend fun lock() = LockApp(sessions, vault)()
+    private suspend fun lock() = LockApp(sessions, vault, WriteWindow())()
 
     @Test
     fun aTalosconfigLeadsToItsContextsWithTheCurrentOneChosen() = runTest {

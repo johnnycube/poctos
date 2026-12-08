@@ -1,6 +1,6 @@
 ---
 title: Refresh
-weight: 6
+weight: 7
 ---
 
 The Talos API answers single requests; poctos keeps no stream open but that of a [log](../logs/) you follow. A

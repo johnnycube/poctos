@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlin.time.Duration
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -62,15 +63,20 @@ class ShellViewModel(
         .flowOn(computation)
         .onStart { emit(emptyMap()) }
 
+    /** The certificate notices and the time left in every open write window, both keyed by cluster. */
+    private val marks = combine(notices, useCases.observeWriteWindows()) { notices, windows -> notices to windows }
+
     val state: StateFlow<ShellState> = combine(
         clusters,
         navigatorImpl.stack,
         removal,
         managing,
-        notices,
-    ) { clusters, stack, removing, manage, notices ->
+        marks,
+    ) { clusters, stack, removing, manage, (notices, windows) ->
         // Only notices worked out for the cluster as it is now: a cluster imported again has another certificate.
-        val rows = clusters.orEmpty().map { cluster -> row(cluster, notices[cluster.id]?.takeIf { it.first == cluster }?.second) }
+        val rows = clusters.orEmpty().map { cluster ->
+            row(cluster, notices[cluster.id]?.takeIf { it.first == cluster }?.second, windows[cluster.id])
+        }
         val top = stack.top
         val cluster = (top as? ClusterRoute)?.cluster?.let { id -> rows.firstOrNull { it.badge.id == id }?.badge }
         val machine = when (top) {
@@ -155,8 +161,8 @@ class ShellViewModel(
         savedState[KEY_REMOVAL] = id?.value
     }
 
-    private fun row(cluster: TalosCluster, notices: List<CertificateNotice>?): ClusterRow = ClusterRow(
-        badge = badgeOf(cluster),
+    private fun row(cluster: TalosCluster, notices: List<CertificateNotice>?, windowLeft: Duration?): ClusterRow = ClusterRow(
+        badge = badgeOf(cluster).copy(writeWindowLeft = windowLeft),
         endpoints = cluster.endpoints,
         nodes = cluster.nodes,
         certificateNotAfter = cluster.identity.notAfter,

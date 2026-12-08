@@ -97,6 +97,11 @@ val minifiedGatewayJar = tasks.register<Jar>("minifiedGatewayJar") {
     }
 }
 
+val repositorySources = rootProject.fileTree(rootProject.rootDir) {
+    include("*/src/**/*.kt")
+    exclude("build-logic/**")
+}
+
 tasks.withType<Test>().configureEach {
     val jar = minifiedGatewayJar.flatMap { it.archiveFile }
     inputs.files(jar).withPropertyName("minifiedGateway").withNormalizer(ClasspathNormalizer::class)
@@ -108,4 +113,8 @@ tasks.withType<Test>().configureEach {
     )
     // Live tests against a throwaway Talos cluster run only when this names its talosconfig (see LiveTalosTest).
     environment("POCTOS_IT_TALOSCONFIG", System.getenv("POCTOS_IT_TALOSCONFIG") ?: "")
+    // The live write test sends writes that Talos refuses in docker, only when this names a talosconfig (LiveTalosWritesTest).
+    environment("POCTOS_IT_WRITE_TALOSCONFIG", System.getenv("POCTOS_IT_WRITE_TALOSCONFIG") ?: "")
+    // WritesArchitectureTest reads the sources of every module: a change in any of them runs it again.
+    inputs.files(repositorySources).withPropertyName("repositorySources").withPathSensitivity(PathSensitivity.RELATIVE)
 }

@@ -1,0 +1,326 @@
+package io.github.johnnycube.poctos.feature.machines
+
+import io.github.johnnycube.poctos.domain.model.ActionOutcome
+import io.github.johnnycube.poctos.domain.model.MachineAction
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.MachineStage
+import io.github.johnnycube.poctos.domain.model.MachineStatus
+import io.github.johnnycube.poctos.domain.model.MachineType
+import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.model.NodeIdentity
+import io.github.johnnycube.poctos.domain.model.NotSentReason
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.model.WriteResult
+import io.github.johnnycube.poctos.domain.testing.DemoTalos
+import io.github.johnnycube.poctos.domain.testing.FakeActionLog
+import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeReauth
+import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.poctos.domain.testing.SequentialIds
+import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
+import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
+import io.github.johnnycube.poctos.domain.usecase.write.CheckUpgradeImage
+import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
+import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
+import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
+import io.github.johnnycube.poctos.domain.usecase.write.ImageNote
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
+import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
+import io.github.johnnycube.poctos.domain.usecase.write.RequestWriteWindow
+import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
+import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
+import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
+import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
+import io.github.johnnycube.poctos.domain.write.WriteFriction
+import io.github.johnnycube.poctos.domain.write.WriteWindow
+import io.github.johnnycube.poctos.navigation.Route
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class MachineWritesViewModelTest {
+    private val worker = Route.Machine(DemoTalos.homelab.id, "10.20.0.21", "talos-worker-1", controlPlane = false)
+    private val controlPlane = Route.Machine(DemoTalos.homelab.id, "10.20.0.12", "talos-cp-2", controlPlane = true)
+    private val scopes = mutableListOf<CoroutineScope>()
+
+    private inner class Kit(val scope: TestScope, role: TalosRole = TalosRole.ADMIN) {
+        val clusters = FakeClusterRepository(listOf(DemoTalos.homelab.copy(identity = DemoTalos.homelab.identity.copy(roles = Fixtures.roles(role)))))
+        val sessions = FakeClusterSessions(script = DemoTalos::script)
+        val window = WriteWindow(scope.testScheduler.timeSource)
+        val reauth = FakeReauth()
+        val log = FakeActionLog()
+        val session get() = sessions.session(DemoTalos.homelab.id)
+        val useCases = MachineWritesUseCases(
+            ObserveWriteAccess(clusters, window),
+            RequestWriteWindow(clusters, window, reauth, OpenWriteWindow(window, reauth)),
+            CloseWriteWindow(window),
+            ObserveLastWrite(log),
+            PlanMachineWrite(clusters, sessions, window, log),
+            CheckUpgradeImage(),
+            SendMachineWrite(clusters, sessions, window, log, TestTime(), SequentialIds("attempt-")),
+            FollowMachineWrite(sessions, scope.testScheduler.timeSource),
+            ObserveReloads(sessions),
+            WhileUnlocked(sessions),
+        )
+
+        fun viewModel(route: Route.Machine = worker): MachineWritesViewModel {
+            val vmScope = CoroutineScope(UnconfinedTestDispatcher(scope.testScheduler))
+            scopes += vmScope
+            return MachineWritesViewModel(route, useCases, vmScope)
+        }
+    }
+
+    /**
+     * The ViewModels' scopes share the test's scheduler, and a write that is followed polls forever: they end with the
+     * test body, before `runTest` runs what is left on the scheduler.
+     */
+    private fun runWrites(block: suspend TestScope.() -> Unit) = runTest {
+        try {
+            block()
+        } finally {
+            scopes.forEach { it.cancel() }
+        }
+    }
+
+    @AfterTest
+    fun stop() {
+        scopes.forEach { it.cancel() }
+    }
+
+    private fun running() = Outcome.Success(Fixtures.runningStatus())
+
+    private fun stage(stage: MachineStage) = Outcome.Success(MachineStatus(stage, ready = false, unmetConditions = emptyList()))
+
+    @Test
+    fun theWindowOpensOnlyAfterAFreshAuthentication() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        assertNull(vm.state.value.access?.windowLeft)
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertEquals(10.minutes, vm.state.value.access?.windowLeft)
+        assertEquals(1, kit.reauth.prompts.size)
+        vm.onIntent(WriteIntent.CloseWindow)
+        assertNull(vm.state.value.access?.windowLeft)
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertEquals(2, kit.reauth.prompts.size, "each window asks again")
+    }
+
+    @Test
+    fun aDismissedPromptOrALockDuringItOpensNothingAndSaysNothing() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        kit.reauth.failure = TalosFailure.AuthenticationCancelled
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertNull(vm.state.value.access?.windowLeft)
+        assertNull(vm.state.value.windowNotice)
+        kit.reauth.failure = null
+        kit.reauth.duringPrompt = { kit.window.closeAll() }
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertNull(vm.state.value.access?.windowLeft)
+        assertFalse(vm.state.value.requestingWindow)
+    }
+
+    @Test
+    fun aFailedPromptSaysWhy() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        kit.reauth.failure = TalosFailure.VaultKeyInvalidated
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertEquals(WindowRequest.Failed(TalosFailure.VaultKeyInvalidated), vm.state.value.windowNotice)
+    }
+
+    @Test
+    fun theWindowClosesAfterTenMinutes() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        advanceTimeBy(5.minutes)
+        runCurrent()
+        assertEquals(5.minutes, vm.state.value.access?.windowLeft)
+        advanceTimeBy(5.minutes)
+        runCurrent()
+        assertNull(vm.state.value.access?.windowLeft)
+    }
+
+    @Test
+    fun anOperatorMayNotUpgradeAndAReaderGetsNoWindow() = runWrites {
+        val operator = Kit(this, TalosRole.OPERATOR).viewModel()
+        assertEquals(setOf(MachineActionKind.REBOOT, MachineActionKind.SHUTDOWN), operator.state.value.access?.allowed)
+        val readerKit = Kit(this, TalosRole.READER)
+        val reader = readerKit.viewModel()
+        assertEquals(false, reader.state.value.access?.any)
+        reader.onIntent(WriteIntent.OpenWindow)
+        assertEquals(WindowRequest.NotAllowed, reader.state.value.windowNotice)
+        assertTrue(readerKit.reauth.prompts.isEmpty())
+    }
+
+    @Test
+    fun aHeldRebootIsSentOnceAndFollowedUntilTheMachineIsBack() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING), Outcome.Failure(TalosFailure.Timeout), running()))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
+        assertEquals(WriteFriction.Hold, plan.friction)
+        val confirmation = Confirmation.Held()
+        vm.onIntent(WriteIntent.Confirm(confirmation))
+        vm.onIntent(WriteIntent.Confirm(confirmation))
+        assertNull(vm.state.value.sheet, "the sheet closes into the progress view before the call")
+        assertEquals(listOf(MachineWrite(worker.node, MachineAction.Reboot)), kit.session.writes.sent)
+        val progress = assertNotNull(vm.state.value.progress)
+        assertIs<WriteResult.Accepted>(progress.result)
+        assertTrue(vm.state.value.busy)
+        advanceTimeBy(10.seconds)
+        assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step)
+        assertEquals(ActionOutcome.ACCEPTED, vm.state.value.lastWrite?.outcome)
+        vm.onIntent(WriteIntent.DismissProgress)
+        assertFalse(vm.state.value.busy)
+        assertEquals(1, kit.session.writes.sent.size)
+    }
+
+    @Test
+    fun theWindowIsCheckedAtSendTime() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        kit.window.closeAll()
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+        assertEquals(WriteResult.NotSent(NotSentReason.NO_WINDOW), vm.state.value.progress?.result)
+        assertTrue(kit.session.writes.sent.isEmpty())
+        assertNull(vm.state.value.progress?.follow)
+    }
+
+    @Test
+    fun anUnknownOutcomeHasNoRetryAndTheNextSheetNamesIt() = runWrites {
+        val kit = Kit(this)
+        kit.session.writes.answer = { WriteResult.Unknown("TIMEOUT") }
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(running()))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+        assertEquals(WriteResult.Unknown("TIMEOUT"), vm.state.value.progress?.result)
+        assertNotNull(vm.state.value.progress?.follow, "the node is watched anyway")
+        assertTrue(vm.state.value.lastWrite?.unknown == true)
+        assertEquals(1, kit.session.writes.sent.size, "nothing is sent again by itself")
+        advanceTimeBy(1.minutes)
+        assertEquals(1, kit.session.writes.sent.size)
+
+        vm.onIntent(WriteIntent.DismissProgress)
+        kit.session.writes.answer = { WriteResult.Accepted("actor", "") }
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
+        assertEquals("attempt-1", plan.previousUnknown?.attempt)
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), vm.state.value.progress?.result)
+        vm.onIntent(WriteIntent.DismissProgress)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held(acknowledgedUnknown = "attempt-1")))
+        assertIs<WriteResult.Accepted>(vm.state.value.progress?.result)
+        assertEquals(2, kit.session.writes.sent.size)
+    }
+
+    @Test
+    fun anUpgradeWarnsAboutItsImageAndChecksTheReleaseAfter() = runWrites {
+        val kit = Kit(this)
+        val upgraded = kit.session.machines.getValue(worker.node).copy(version = Fixtures.version("v1.15.0"))
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.UPGRADING), running()))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.UPGRADE))
+        val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
+        assertEquals(WriteFriction.TypedHostname("talos-worker-1"), plan.friction)
+        assertFalse(vm.state.value.sheet!!.complete, "no image yet")
+        vm.onIntent(WriteIntent.Image("ghcr.io/siderolabs/installer:v1.13.2"))
+        assertEquals(listOf<ImageNote>(ImageNote.Downgrade("v1.14.7", "v1.13.2")), vm.state.value.sheet?.imageNotes)
+        vm.onIntent(WriteIntent.Image("ghcr.io/siderolabs/installer:v1.15.0"))
+        assertEquals(emptyList(), vm.state.value.sheet?.imageNotes)
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed("talos-worker-1")))
+        assertEquals(listOf(MachineWrite(worker.node, MachineAction.Upgrade("ghcr.io/siderolabs/installer:v1.15.0"))), kit.session.writes.sent)
+        kit.session.machines[worker.node] = upgraded
+        advanceTimeBy(10.seconds)
+        val progress = assertNotNull(vm.state.value.progress)
+        assertEquals(FollowStep.BACK, progress.follow?.step)
+        assertEquals(true, progress.upgraded)
+    }
+
+    @Test
+    fun aControlPlaneSheetSaysWhatRemainsOfEtcd() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel(controlPlane)
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.SHUTDOWN))
+        val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
+        assertNotNull(plan.etcd)
+    }
+
+    /** Review M1: the screen's machine is not the node's answer; the sheet says so, and nothing can be confirmed. */
+    @Test
+    fun aNodeThatIsAnotherMachineGetsNoWrite() = runWrites {
+        val kit = Kit(this)
+        val machine = kit.session.machines.getValue(worker.node)
+        kit.session.machines[worker.node] = machine.copy(identity = NodeIdentity("talos-cp-1", MachineType.CONTROL_PLANE))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        assertEquals(WritePlan.OtherMachine(worker.node, "talos-worker-1", "talos-cp-1"), vm.state.value.sheet?.plan)
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+        assertEquals(emptyList(), kit.session.writes.sent)
+        assertNull(vm.state.value.progress)
+    }
+
+    /** The write goes to the machine as its node described itself: a control plane node discovery did not name as one. */
+    @Test
+    fun theWriteGoesToTheMachineTheNodeDescribed() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(running()))
+        val machine = kit.session.machines.getValue(worker.node)
+        kit.session.machines[worker.node] = machine.copy(identity = NodeIdentity("talos-worker-1", MachineType.CONTROL_PLANE))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
+        assertTrue(plan.target.controlPlane)
+        assertNotNull(plan.etcd)
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+        assertEquals(listOf(MachineWrite(worker.node, MachineAction.Reboot)), kit.session.writes.sent)
+        assertEquals("talos-worker-1", kit.log.all.first().hostname)
+    }
+
+    @Test
+    fun noSheetOpensWhileAWriteIsFollowed() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        assertNull(vm.state.value.sheet)
+        runCurrent()
+    }
+}

@@ -155,13 +155,24 @@ fun TextAction(
 
 /** Confirms an act that cannot be undone, inside the question that asks for it. */
 @Composable
-fun DestructiveButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun DestructiveButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
     val colors = PoctosTheme.colors
     Button(
         onClick = onClick,
         modifier = modifier.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
+        enabled = enabled,
         shape = PoctosShapes.control,
-        colors = ButtonDefaults.buttonColors(containerColor = colors.status(HealthState.FAILED), contentColor = colors.onFailed),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.status(HealthState.FAILED),
+            contentColor = colors.onFailed,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = colors.text.copy(alpha = DISABLED_ALPHA),
+        ),
         content = content,
     )
 }

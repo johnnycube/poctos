@@ -1,0 +1,223 @@
+package io.github.johnnycube.poctos.ui.write
+
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.DesktopComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.WriteFriction
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import io.github.johnnycube.poctos.ui.theme.ThemeVariant
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.minutes
+
+/** What each friction hands back: a tap never confirms a hold, a short hold neither, and a typed hostname must match. */
+@OptIn(ExperimentalTestApi::class)
+class WriteConfirmationTest {
+    private val confirmed = mutableListOf<Confirmation>()
+
+    private fun test(
+        friction: WriteFriction,
+        effects: CoroutineContext = EmptyCoroutineContext,
+        acknowledged: String? = null,
+        ready: Boolean = true,
+        action: String = ACTION,
+        block: DesktopComposeUiTest.() -> Unit,
+    ) = runDesktopComposeUiTest(width = 400, height = 900, effectContext = effects, testTimeout = 5.minutes) {
+        setContent {
+            PoctosTheme(ThemeVariant.DARK) {
+                WriteConfirmation(
+                    friction,
+                    action,
+                    "Keep running",
+                    onConfirm = { confirmed += it },
+                    onCancel = {},
+                    ready = ready,
+                    acknowledgedUnknown = acknowledged,
+                )
+            }
+        }
+        block()
+    }
+
+    private fun held(): Confirmation.Held = assertIs<Confirmation.Held>(confirmed.single())
+
+    @Test
+    fun aTapDoesNotConfirmAHold() = test(WriteFriction.Hold) {
+        onNodeWithContentDescription(ACTION).performClick()
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(emptyList(), confirmed)
+    }
+
+    @Test
+    fun aHoldShorterThanASecondDoesNotConfirm() = test(WriteFriction.Hold) {
+        onNodeWithContentDescription(ACTION).performTouchInput {
+            down(center)
+            advanceEventTime(600)
+            up()
+        }
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(emptyList(), confirmed)
+    }
+
+    @Test
+    fun aHeldSecondConfirmsOnceAndCarriesTheUnknownAttempt() = test(WriteFriction.Hold, acknowledged = "attempt-7") {
+        mainClock.autoAdvance = false
+        onNodeWithContentDescription(ACTION).performTouchInput { down(center) }
+        mainClock.advanceTimeBy(1_200)
+        onNodeWithContentDescription(ACTION).performTouchInput { up() }
+        mainClock.advanceTimeBy(500)
+        assertEquals("attempt-7", held().acknowledgedUnknown)
+    }
+
+    @Test
+    fun aShortPressDoesNotConfirmWithAnimationsOff() = shortPressAt(animatorScale = 0f)
+
+    @Test
+    fun aShortPressDoesNotConfirmWithFastAnimations() = shortPressAt(animatorScale = 0.5f)
+
+    private fun shortPressAt(animatorScale: Float) = test(WriteFriction.Hold, scale(animatorScale)) {
+        mainClock.autoAdvance = false
+        onNodeWithContentDescription(ACTION).performTouchInput { down(center) }
+        mainClock.advanceTimeBy(600)
+        onNodeWithContentDescription(ACTION).performTouchInput { up() }
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(emptyList(), confirmed, "a 600 ms press at animator scale $animatorScale")
+    }
+
+    @Test
+    fun aHeldSecondStillConfirmsWithAnimationsOff() = test(WriteFriction.Hold, scale(0f)) {
+        mainClock.autoAdvance = false
+        onNodeWithContentDescription(ACTION).performTouchInput { down(center) }
+        mainClock.advanceTimeBy(900)
+        assertEquals(emptyList(), confirmed, "not before the second is over")
+        mainClock.advanceTimeBy(300)
+        onNodeWithContentDescription(ACTION).performTouchInput { up() }
+        mainClock.advanceTimeBy(500)
+        held()
+    }
+
+    @Test
+    fun theHoldIsAnnouncedWhileItRuns() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        val button = onNodeWithContentDescription(ACTION)
+        assertEquals("Press and hold", button.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        button.performTouchInput { down(center) }
+        mainClock.advanceTimeBy(100)
+        assertEquals("Keep holding, 1 second", button.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        button.performTouchInput { up() }
+        mainClock.advanceTimeBy(300)
+        assertEquals("Press and hold", button.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+    }
+
+    @Test
+    fun aKeyboardConfirmsByHoldingEnterSpaceOrTheDpadCentreForASecond() {
+        for (key in listOf(Key.Enter, Key.Spacebar, Key.DirectionCenter)) {
+            confirmed.clear()
+            test(WriteFriction.Hold) {
+                mainClock.autoAdvance = false
+                val button = onNodeWithContentDescription(ACTION)
+                button.requestFocus()
+                button.performKeyInput { keyDown(key) }
+                mainClock.advanceTimeBy(500)
+                button.performKeyInput { keyUp(key) }
+                mainClock.advanceTimeBy(2_000)
+                assertEquals(emptyList(), confirmed, "a short $key")
+
+                button.performKeyInput { keyDown(key) }
+                mainClock.advanceTimeBy(1_200)
+                button.performKeyInput { keyUp(key) }
+                mainClock.advanceTimeBy(500)
+                held()
+            }
+        }
+    }
+
+    @Test
+    fun aKeyboardHoldEndsWhenTheFocusMovesOn() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        val button = onNodeWithContentDescription(ACTION)
+        button.requestFocus()
+        button.performKeyInput { keyDown(Key.Enter) }
+        mainClock.advanceTimeBy(300)
+        onNodeWithText("Keep running").requestFocus()
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(emptyList(), confirmed)
+    }
+
+    @Test
+    fun aScreenReaderConfirmsAHoldWithItsLongPress() = test(WriteFriction.Hold) {
+        onNodeWithContentDescription(ACTION).performSemanticsAction(SemanticsActions.OnLongClick)
+        held()
+    }
+
+    @Test
+    fun onlyTheExactHostnameConfirms() = test(WriteFriction.TypedHostname("talos-worker-2")) {
+        val field = onNode(hasSetTextAction())
+        field.performTextInput("Talos-worker-2")
+        actionButton().assertIsNotEnabled()
+        field.performTextReplacement("talos-worker-2 ")
+        actionButton().assertIsNotEnabled()
+        field.performTextReplacement("talos-worker-2")
+        actionButton().assertIsEnabled().performClick()
+        assertEquals("talos-worker-2", assertIs<Confirmation.Typed>(confirmed.single()).text)
+    }
+
+    @Test
+    fun anIncompleteSheetDoesNotConfirm() = test(WriteFriction.TypedHostname("talos-worker-2"), ready = false) {
+        onNode(hasSetTextAction()).performTextInput("talos-worker-2")
+        actionButton().assertIsNotEnabled()
+    }
+
+    /** Review L1: a machine without a name is confirmed by nothing, not by typing nothing. */
+    @Test
+    fun aBlankHostnameIsNeverConfirmed() = test(WriteFriction.TypedHostname(""), action = "Shut down") {
+        onNode(hasText("Shut down") and hasClickAction()).assertIsNotEnabled()
+    }
+
+    /** Review L2: the label carries a hostname from the cluster; a direction override is shown, and spoken, as its code point. */
+    @Test
+    fun theLabelShowsAndSpeaksAHostnameAsUntrustedText() = test(WriteFriction.Hold, action = "Reboot talos-\u202Erekrow") {
+        onNodeWithContentDescription("Reboot talos-‹U+202E›rekrow").performSemanticsAction(SemanticsActions.OnLongClick)
+        held()
+        onNodeWithText("Reboot talos-‹U+202E›rekrow").assertExists()
+    }
+
+    @Test
+    fun aTypedConfirmationsLabelIsUntrustedTextToo() =
+        test(WriteFriction.TypedHostname("talos-\u202Erekrow"), action = "Shut down talos-\u202Erekrow") {
+            onNode(hasSetTextAction()).performTextInput("talos-\u202Erekrow")
+            onNode(hasText("Shut down talos-‹U+202E›rekrow") and hasClickAction()).assertIsEnabled()
+        }
+
+    private fun DesktopComposeUiTest.actionButton() = onNode(hasText(ACTION) and hasClickAction())
+
+    private fun scale(factor: Float): CoroutineContext = object : MotionDurationScale {
+        override val scaleFactor: Float = factor
+    }
+
+    private companion object {
+        const val ACTION = "Reboot talos-worker-2"
+    }
+}
