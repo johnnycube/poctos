@@ -1,8 +1,6 @@
 package io.github.johnnycube.poctos.app.lock
 
 import android.app.Application
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import androidx.lifecycle.Lifecycle
@@ -17,7 +15,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
@@ -74,25 +71,5 @@ class LockPlatformTest {
         val mark = ElapsedRealtimeTimeSource.markNow()
         ShadowSystemClock.advanceBy(61.seconds.toJavaDuration())
         assertTrue(mark.elapsedNow() >= 61.seconds)
-    }
-
-    @Test
-    fun `copied secrets are flagged sensitive and cleared on lock`() {
-        val clipboard = application.getSystemService(ClipboardManager::class.java)
-        val sensitive = SensitiveClipboard(application)
-        sensitive.copy("eyJhbGciOi")
-        assertTrue(clipboard.primaryClipDescription!!.extras!!.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
-        sensitive.clearIfOurs()
-        assertFalse(clipboard.hasPrimaryClip() && clipboard.primaryClip?.getItemAt(0)?.text == "eyJhbGciOi")
-    }
-
-    @Test
-    fun `a clip the user copied afterwards is left alone`() {
-        val clipboard = application.getSystemService(ClipboardManager::class.java)
-        val sensitive = SensitiveClipboard(application)
-        sensitive.copy("token")
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("notes", "shopping list"))
-        sensitive.clearIfOurs()
-        assertEquals("shopping list", clipboard.primaryClip?.getItemAt(0)?.text)
     }
 }

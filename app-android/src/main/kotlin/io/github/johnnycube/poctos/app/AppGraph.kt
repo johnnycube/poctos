@@ -7,9 +7,10 @@ import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import io.github.johnnycube.poctos.R
+import io.github.johnnycube.poctos.app.clipboard.AndroidClipboardPort
+import io.github.johnnycube.poctos.app.clipboard.SensitiveClipboard
 import io.github.johnnycube.poctos.app.clusters.TalosconfigSources
 import io.github.johnnycube.poctos.app.lock.AppLock
-import io.github.johnnycube.poctos.app.lock.SensitiveClipboard
 import io.github.johnnycube.poctos.app.platform.AndroidLocalNetworkAccess
 import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.Storage
@@ -201,7 +202,8 @@ interface AppGraph {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideSensitiveClipboard(application: Application): SensitiveClipboard = SensitiveClipboard(application)
+    fun provideSensitiveClipboard(application: Application, scope: CoroutineScope): SensitiveClipboard =
+        SensitiveClipboard(AndroidClipboardPort(application), scope)
 
     @Provides
     @SingleIn(AppScope::class)
@@ -212,5 +214,5 @@ interface AppGraph {
         timeSource: TimeSource.WithComparableMarks,
         scope: CoroutineScope,
         clipboard: SensitiveClipboard,
-    ): AppLock = AppLock(unlockApp, lockApp, vault.state, timeSource, scope, onLock = { clipboard.clearIfOurs() })
+    ): AppLock = AppLock(unlockApp, lockApp, vault.state, timeSource, scope, onLock = { clipboard.onLock() })
 }

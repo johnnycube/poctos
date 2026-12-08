@@ -11,7 +11,8 @@
   highlights its matches, **Wrap**, and a tap on a line to read it whole. On a tablet or a foldable the log opens
   beside its machine. poctos keeps the newest 5,000 lines in memory only and follows only while the log is shown;
   coming back or unlocking follows again and marks where lines may be missing. **Copy** puts the lines shown on the
-  clipboard as sensitive, hidden from the clipboard preview and keyboards, and the lock clears them. See Logs in the
+  clipboard as sensitive, hidden from the clipboard preview and keyboards, and poctos takes them off the clipboard
+  after a minute and when it locks, unless something else was copied since. See Logs in the
   guide.
 
 ## Changed

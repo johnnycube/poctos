@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.johnnycube.poctos.app.clipboard.ProvideClipboard
 import io.github.johnnycube.poctos.app.clusters.SourceResult
 import io.github.johnnycube.poctos.app.clusters.readPickedFile
 import io.github.johnnycube.poctos.app.lock.LockGate
@@ -33,6 +34,7 @@ import io.github.johnnycube.poctos.feature.machines.MembersViewModel
 import io.github.johnnycube.poctos.feature.shell.ShellScreen
 import io.github.johnnycube.poctos.feature.shell.ShellViewModel
 import io.github.johnnycube.poctos.navigation.Route
+import io.github.johnnycube.poctos.ui.clipboard.rememberCopySensitiveText
 import io.github.johnnycube.poctos.ui.layout.AdaptiveLayout
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
@@ -53,33 +55,35 @@ import kotlinx.coroutines.launch
 @Composable
 fun PoctosApp(graph: AppGraph) {
     PoctosTheme(if (isSystemInDarkTheme()) ThemeVariant.DARK else ThemeVariant.LIGHT) {
-        AdaptiveLayout {
-            val lock = graph.appLock
-            val state by lock.state.collectAsStateWithLifecycle()
-            val keyLevel by graph.credentialVault.securityLevel.collectAsStateWithLifecycle()
-            val scope = rememberCoroutineScope()
-            // The canvas and the content colour every screen expects at the root (`Themed` in ui-testing does the same).
-            // Test tags double as resource ids so the instrumented tests can tell the lock screen from the shell.
-            Surface(
-                modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
-                color = PoctosTheme.colors.canvas,
-                contentColor = PoctosTheme.colors.text,
-            ) {
-                LockGate(
-                    state = state,
-                    softwareKeys = keyLevel == KeySecurityLevel.SOFTWARE,
-                    onUnlock = lock::unlock,
-                    onResume = lock::unlockOnResume,
-                    onResetVault = {
-                        scope.launch {
-                            // A cluster without its key in the vault cannot connect, so the reset removes the clusters too.
-                            graph.credentialVault.reset()
-                            graph.clusterRepository.observeAll().first().forEach { graph.clusterRepository.remove(it.id) }
-                            lock.unlock()
-                        }
-                    },
+        ProvideClipboard(graph.sensitiveClipboard) {
+            AdaptiveLayout {
+                val lock = graph.appLock
+                val state by lock.state.collectAsStateWithLifecycle()
+                val keyLevel by graph.credentialVault.securityLevel.collectAsStateWithLifecycle()
+                val scope = rememberCoroutineScope()
+                // The canvas and the content colour every screen expects at the root (`Themed` in ui-testing does the same).
+                // Test tags double as resource ids so the instrumented tests can tell the lock screen from the shell.
+                Surface(
+                    modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
+                    color = PoctosTheme.colors.canvas,
+                    contentColor = PoctosTheme.colors.text,
                 ) {
-                    Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) { Unlocked(graph) }
+                    LockGate(
+                        state = state,
+                        softwareKeys = keyLevel == KeySecurityLevel.SOFTWARE,
+                        onUnlock = lock::unlock,
+                        onResume = lock::unlockOnResume,
+                        onResetVault = {
+                            scope.launch {
+                                // A cluster without its key in the vault cannot connect, so the reset removes the clusters too.
+                                graph.credentialVault.reset()
+                                graph.clusterRepository.observeAll().first().forEach { graph.clusterRepository.remove(it.id) }
+                                lock.unlock()
+                            }
+                        },
+                    ) {
+                        Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) { Unlocked(graph) }
+                    }
                 }
             }
         }
@@ -157,8 +161,8 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
                 LogsViewModel(route, graph.logsUseCases, shell.navigator.stack, createSavedStateHandle())
             }
             val logsState by logs.state.collectAsStateWithLifecycle()
-            // Lines of a node may hold a token: copied as sensitive, and taken off the clipboard on lock.
-            LogsScreen(logsState, logs::onIntent, onCopy = graph.sensitiveClipboard::copy)
+            // Lines of a node may hold a token: copied as sensitive (`ProvideClipboard`).
+            LogsScreen(logsState, logs::onIntent, onCopy = rememberCopySensitiveText())
         }
         Route.Home -> Unit
     }

@@ -180,10 +180,9 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   line the gateway cut at 16 KiB, a note that it is the beginning. Unlike pock8s's, the text is not selectable: the
   system's Copy of a selection would bypass the sensitive clipboard.
 - **Copy** takes the lines shown, without the app's notes. Lines of a node hold a token more often than they should,
-  so both copies go through the sensitive clipboard: the clip is flagged sensitive, which hides it from the clipboard
-  preview and keyboards, and the lock clears it if it is still the app's. pock8s also clears it after 60 seconds;
-  poctos does not yet. A copy holds at most 200,000 characters, the newest whole lines, so it fits Android's Binder
-  limit; the screen says when it took fewer than it shows and that the lock takes the copy off the clipboard.
+  so both copies are sensitive (see "Clipboard"). A copy holds at most 200,000 characters, the newest whole lines, so
+  it fits Android's Binder limit; the screen says when it took fewer than it shows, and when the copy leaves the
+  clipboard.
   Control characters but the tab are left out of a copy, so a pasted line cannot hide or run text (paste-jacking).
 - **Memory.** A ring of 5,000 lines and 2,000,000 characters, oldest first out; a note at the top says how many lines
   it let go. A new follow starts with the last 500 lines of a service and the whole kernel buffer. A line arrives
@@ -436,7 +435,7 @@ pock8s's model, minus what does not apply to a read-only Talos browser:
 | A key that can do too much | Read-only app; `os:reader` recommended at the first step; admin and operator certificates warned in the review |
 | Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway" |
 | Shoulder surfing and screenshots | `FLAG_SECURE` on every window; the recents preview is blank |
-| Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared on lock if still the app's |
+| Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip ("Clipboard") |
 | The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock |
 | Cloud and device backups | Android backup and device transfer excluded for all app data |
 | Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
@@ -447,6 +446,20 @@ pock8s's model, minus what does not apply to a read-only Talos browser:
 
 Android 17's local network permission is asked, with an explanation, before the first connection to a host on the
 LAN; a refusal shows "Grant access" or "Open settings" in place of the content.
+
+### Clipboard
+
+pock8s's rule (its Q55), which the apps share, ported with its code and tests (`app-android/.../clipboard`). Every
+copy goes through `SensitiveClipboard`: the copy buttons through `LocalTextCopier`, which say per button whether the
+text may hold a secret (`rememberCopyText`, `rememberCopySensitiveText`), and what Compose copies by itself (a text
+field's copy and cut, a selection) through `LocalClipboard`, as sensitive. A sensitive clip is flagged, which hides it
+from the clipboard preview and keyboards, and taken off the clipboard 60 seconds later and on every lock, but only
+while the clipboard still holds that very clip: the app knows its clip by a random marker in the clip's description,
+never by its text or a fixed label, so a later copy, in poctos or elsewhere, is never cleared. When the time is up or
+the lock comes while Android hides the clipboard from the app (in the background, with the screen off), the clear
+waits until the app's window has focus again and then removes only its own clip. A new process adopts a flagged clip
+of an ended one by the marker key and the copy time on the monotonic clock, and clears it when its 60 seconds are up.
+A plain copy is never cleared. Today the log viewer is the only place that copies.
 
 ## Persistence
 
