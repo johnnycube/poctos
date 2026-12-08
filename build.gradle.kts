@@ -1,7 +1,7 @@
 plugins {
     // Root lifecycle tasks, so `./gradlew build` also runs the checks of the build logic itself.
     base
-    // Adds checkModuleDependencies to every module and runs it with `check`. See CONTRIBUTING.md, "Layout".
+    // Adds checkModuleDependencies to every module and runs it with `check`. See the repository guide, "Layout".
     id("poctos.module-dependencies")
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.compose) apply false
