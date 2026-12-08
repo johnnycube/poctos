@@ -462,7 +462,10 @@ the lock comes while Android hides the clipboard from the app (in the background
 waits until the app's window has focus again and then removes only its own clip. A new process adopts a flagged clip
 of an ended one by the marker key and the copy time on the monotonic clock, and clears it when its 60 seconds are up.
 A plain copy is never cleared. Today every copy is sensitive: the log viewer's buttons, and what the user selects and
-copies (the `talosctl` command and the CA fingerprint of the import, the log's filter field).
+copies (the `talosctl` command and the CA fingerprint of the import, the log's filter field). What Compose copies by
+itself cannot be told apart, so the app root wraps `LocalClipboard` for every screen and every `Overlay`. A platform
+window (dialog, popup, menu) gets the platform clipboard back from Compose, so selectable or editable text there sits
+inside `GuardedClipboard` (`ui-kit`); poctos has no such window today.
 
 Every copy, plain or sensitive, loses DEL, the C1 controls and every C0 control except tab and line feed, so an escape
 sequence or a carriage return from a log line cannot act in the terminal it is pasted into (`pasteSafe` in `ui-kit`,

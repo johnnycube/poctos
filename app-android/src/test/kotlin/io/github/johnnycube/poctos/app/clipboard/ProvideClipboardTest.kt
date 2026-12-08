@@ -14,7 +14,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.window.Popup
 import androidx.test.core.app.ApplicationProvider
+import io.github.johnnycube.poctos.ui.clipboard.GuardedClipboard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -81,6 +83,33 @@ class ProvideClipboardTest {
     @Test
     fun withoutTheProviderTheSameCopyIsPlain() {
         compose.setContent { SelectedField() }
+
+        copyFromTheField()
+
+        assertEquals("token=abc123", system.primaryClip?.getItemAt(0)?.text?.toString())
+        assertFalse(flaggedSensitive)
+    }
+
+    /**
+     * A platform window (a popup, a dialog, a menu) gets the platform clipboard again from Compose, so the root's
+     * provider does not reach a field in it. `GuardedClipboard` in the window does.
+     */
+    @Test
+    fun aCopyInAPlatformWindowIsSensitiveInsideGuardedClipboard() {
+        val clipboard = SensitiveClipboard(AndroidClipboardPort(application), scope)
+        compose.setContent { ProvideClipboard(clipboard) { Popup { GuardedClipboard { SelectedField() } } } }
+
+        copyFromTheField()
+
+        assertEquals("token=abc123", system.primaryClip?.getItemAt(0)?.text?.toString())
+        assertTrue(flaggedSensitive)
+    }
+
+    /** The control: without `GuardedClipboard` the window's copy is plain although the root has the provider. */
+    @Test
+    fun aCopyInAPlatformWindowWithoutGuardedClipboardIsPlain() {
+        val clipboard = SensitiveClipboard(AndroidClipboardPort(application), scope)
+        compose.setContent { ProvideClipboard(clipboard) { Popup { SelectedField() } } }
 
         copyFromTheField()
 
