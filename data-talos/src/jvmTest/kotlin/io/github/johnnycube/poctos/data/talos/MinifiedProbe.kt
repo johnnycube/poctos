@@ -36,7 +36,7 @@ import kotlin.time.Clock
 
 /**
  * What the app does with a talosconfig, as a program: read it for the review, build the session, ask the first node for
- * its version and follow its kernel log to the first line. [MinifiedGatewayTest] runs it from the jar that R8 shrinks with the app's rules, so it may only use
+ * its version, follow its kernel log to the first line, list its disks and read the CA's end date. [MinifiedGatewayTest] runs it from the jar that R8 shrinks with the app's rules, so it may only use
  * what the gateway's runtime classpath holds: no test fixture, no `kotlin.test`.
  */
 object MinifiedProbe {
@@ -80,8 +80,14 @@ object MinifiedProbe {
                 when (val version = session.version(null)) {
                     is Outcome.Failure -> "FAILED version: ${version.failure} because: ${why(cluster, identity)}"
                     is Outcome.Success -> when (val log = session.log(null, LogSource.Kernel, 0).first()) {
-                        is LogEvent.Line -> "OK key=${certificate.keyAlgorithm} issues=${preview.issues} version=${version.value.tag} " +
-                            "log=${log.line.text}"
+                        is LogEvent.Line -> when (val disks = session.disks(null)) {
+                            is Outcome.Failure -> "FAILED disks: ${disks.failure}"
+                            // The CA's end date as the certificate warning reads it, through Bouncy Castle after R8.
+                            is Outcome.Success ->
+                                "OK key=${certificate.keyAlgorithm} issues=${preview.issues} version=${version.value.tag} " +
+                                    "log=${log.line.text} disks=${disks.value.joinToString { it.devPath }} " +
+                                    "caEnds=${TalosCertificateDates().notAfter(credentials.caPem) != null}"
+                        }
                         else -> "FAILED log: $log"
                     }
                 }

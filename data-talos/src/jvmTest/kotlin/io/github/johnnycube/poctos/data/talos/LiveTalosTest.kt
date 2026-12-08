@@ -22,8 +22,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The gateway against a real Talos cluster: import the talosconfig named by `POCTOS_IT_TALOSCONFIG` (a throwaway cluster,
- * never a production one), then ask every member every question the machine screen asks, and follow the logs of its
- * services and its kernel log to their first lines. Skipped when the variable is
+ * never a production one), then ask every member every question the machine screen and its areas ask, and follow the
+ * logs of its services and its kernel log to their first lines. Skipped when the variable is
  * empty, so CI skips it. Prints the outcomes, never the talosconfig.
  */
 class LiveTalosTest {
@@ -61,6 +61,17 @@ class LiveTalosTest {
                     println("  etcd members ${session.etcdMembers(member.node)}")
                     println("  etcd status ${session.etcdStatus(member.node)}")
                 }
+                // P3-1 to P3-3, each enough with os:reader: a refusal here means the reader role cannot show them.
+                val disks = session.disks(member.node)
+                println("  disks ${(disks as? Outcome.Success)?.value?.map { "${it.devPath} ${it.sizeBytes} ${it.transport}" } ?: disks}")
+                val links = session.networkLinks(member.node)
+                println("  links ${(links as? Outcome.Success)?.value?.map { "${it.id}=${it.state}/${it.hardwareType}" } ?: links}")
+                val addresses = session.networkAddresses(member.node)
+                println("  addresses ${(addresses as? Outcome.Success)?.value?.map { "${it.address}@${it.linkName}" } ?: addresses}")
+                val mounts = session.mounts(member.node)
+                println("  mounts ${(mounts as? Outcome.Success)?.value?.map { "${it.target}<-${it.source} ${it.filesystem}" } ?: mounts}")
+                for (answer in listOf(disks, links, addresses, mounts)) assertTrue(answer is Outcome.Success, "$answer")
+                assertTrue((links as Outcome.Success).value.isNotEmpty() && (addresses as Outcome.Success).value.isNotEmpty())
                 val ids = (services as? Outcome.Success)?.value?.map { it.id }.orEmpty()
                 for (source in ids.map(LogSource::Service) + LogSource.Kernel) {
                     val first = firstLines(session.log(member.node, source, tailLines = 3))

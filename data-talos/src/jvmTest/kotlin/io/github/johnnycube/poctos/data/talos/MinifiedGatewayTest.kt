@@ -5,6 +5,7 @@ import dev.talos.api.common.Metadata
 import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
+import dev.talos.api.resource.definitions.block.DiskSpec
 import okio.ByteString.Companion.encodeUtf8
 import java.io.DataInputStream
 import java.io.File
@@ -335,6 +336,8 @@ class MinifiedGatewayTest {
             )
             // A followed log reads a stream of messages, which the version's single answer does not.
             apid.answer("/machine.MachineService/Dmesg", Data(common_bytes = "kern: info: probe\n".encodeUtf8()))
+            // A COSI resource decodes its spec from bytes of its own, which R8 must leave readable.
+            apid.cosi(listOf(FakeApid.cosiResource("runtime", "Disks.block.talos.dev", "sda", DiskSpec(size = 1, dev_path = "/dev/sda"))))
             val (_, certificate) = pki.client("os:reader", keys = keys)
             val context = TestPki.Context(
                 "probe",
@@ -345,11 +348,15 @@ class MinifiedGatewayTest {
                 keyPem(keys),
             )
             val (exit, output) = probe(pki.talosconfig("probe", context))
-            assertEquals("OK key=$algorithm issues=[] version=v1.14.7 log=kern: info: probe", verdict(output), output)
+            val expected = "OK key=$algorithm issues=[] version=v1.14.7 log=kern: info: probe disks=/dev/sda caEnds=true"
+            assertEquals(expected, verdict(output), output)
             assertEquals(0, exit, output)
-            assertEquals(listOf("/machine.MachineService/Version", "/machine.MachineService/Dmesg"), apid.requests.map { it.url.encodedPath })
-            if (cipherSuite != null) assertEquals(listOf(cipherSuite, cipherSuite), apid.negotiatedCipherSuites)
-            assertEquals(listOf("TLSv1.3", "TLSv1.3"), apid.negotiatedTlsVersions)
+            assertEquals(
+                listOf("/machine.MachineService/Version", "/machine.MachineService/Dmesg", "/cosi.resource.State/List"),
+                apid.requests.map { it.url.encodedPath },
+            )
+            if (cipherSuite != null) assertEquals(List(3) { cipherSuite }, apid.negotiatedCipherSuites)
+            assertEquals(List(3) { "TLSv1.3" }, apid.negotiatedTlsVersions)
         }
     }
 
