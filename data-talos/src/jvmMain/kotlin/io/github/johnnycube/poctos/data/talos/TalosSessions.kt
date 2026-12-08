@@ -320,7 +320,7 @@ internal object TalosFailures {
         is TalosException.DeadlineExceeded -> TalosFailure.Timeout
         is TalosException.Failed -> TalosFailure.Server(e.status, cap(e.message))
         is TalosException.Protocol -> TalosFailure.Protocol(cap(e.message))
-        // Only a write (reboot, shutdown, upgrade) ends this way, and `TalosMachineWrites` catches it first: it is
+        // Only a write (reboot, shutdown) ends this way, and `TalosMachineWrites` catches it first: it is
         // `WriteResult.Unknown`, never a failure. Mapped here only so the mapping stays total.
         is TalosException.UnknownOutcome -> TalosFailure.Protocol(cap(e.message))
     }

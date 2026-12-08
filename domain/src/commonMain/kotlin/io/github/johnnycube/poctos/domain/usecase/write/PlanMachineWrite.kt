@@ -8,7 +8,6 @@ import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
-import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.model.allows
 import io.github.johnnycube.poctos.domain.port.ActionLog
@@ -17,8 +16,6 @@ import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteWindow
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -78,8 +75,6 @@ sealed interface WritePlan {
         val friction: WriteFriction,
         /** Control plane nodes only. */
         val etcd: EtcdRisk?,
-        /** Upgrades only: the release the node runs now. */
-        val currentVersion: Outcome<TalosVersion>?,
         /** The last write to this machine, when its outcome is unknown: the sheet names it, the confirmation carries it. */
         val previousUnknown: LastWrite?,
     ) : WritePlan {
@@ -93,8 +88,7 @@ sealed interface WritePlan {
 
 /**
  * Prepares the confirmation of a write (spec, "Before the write"): the role, the window, that the node is the machine
- * shown, the friction, the etcd warning of a control plane node, the current version before an upgrade and an earlier
- * unknown outcome. `SendMachineWrite` checks the role, the friction, the window and the unknown outcome again; the
+ * shown, the friction, the etcd warning of a control plane node and an earlier unknown outcome. `SendMachineWrite` checks the role, the friction, the window and the unknown outcome again; the
  * caller sends to [WritePlan.Ready.target], the machine as its node described itself.
  */
 @Inject
@@ -128,16 +122,13 @@ class PlanMachineWrite(
         }
         val target = WriteTarget(shown.node, identity.hostname, controlPlane = identity.machineType != MachineType.WORKER)
         val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())?.takeIf { it.unknown }
-        val (etcd, version) = coroutineScope {
-            val members = if (target.controlPlane) async { session.etcdMembers(target.node) } else null
-            val current = if (action == MachineActionKind.UPGRADE) async { session.version(target.node) } else null
-            val risk = members?.await()?.let { answer ->
-                when (answer) {
-                    is Outcome.Success -> EtcdRisk.of(answer.value)
-                    is Outcome.Failure -> EtcdRisk.Unreadable(answer.failure)
-                }
+        val etcd = if (target.controlPlane) {
+            when (val answer = session.etcdMembers(target.node)) {
+                is Outcome.Success -> EtcdRisk.of(answer.value)
+                is Outcome.Failure -> EtcdRisk.Unreadable(answer.failure)
             }
-            Pair(risk, current?.await())
+        } else {
+            null
         }
         currentCoroutineContext().ensureActive()
         if (refuseEtcdRisk && etcd?.severe == true) return WritePlan.Refused(etcd)
@@ -148,7 +139,6 @@ class PlanMachineWrite(
             action = action,
             friction = WriteDecisions.friction(action, target),
             etcd = etcd,
-            currentVersion = version,
             previousUnknown = previous,
         )
     }

@@ -2,7 +2,6 @@ package io.github.johnnycube.poctos.domain.usecase.write
 
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineWrite
-import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import kotlinx.coroutines.flow.toList
@@ -37,12 +36,5 @@ class DemoWritesTest {
     @Test
     fun aShutdownStaysOff() = runTest {
         assertEquals(FollowStep.OFF, followed(MachineAction.Shutdown).last().step)
-    }
-
-    @Test
-    fun anUpgradeComesBackOnTheImagesRelease() = runTest {
-        val last = followed(MachineAction.Upgrade("ghcr.io/siderolabs/installer:v1.15.0")).last()
-        assertEquals(FollowStep.BACK, last.step)
-        assertEquals("v1.15.0", (last.version as Outcome.Success).value.tag)
     }
 }

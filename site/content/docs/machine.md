@@ -96,7 +96,7 @@ Only on control plane nodes; poctos never asks a worker for etcd.
 
 ## Actions
 
-**Reboot**, **Shut down** and **Upgrade**, with the write window that each of them needs and the last write to this
+**Reboot** and **Shut down**, with the write window that each of them needs and the last write to this
 machine. With an `os:reader` certificate the section says only that the role may not write. See
 [Writes](../writes/).
 

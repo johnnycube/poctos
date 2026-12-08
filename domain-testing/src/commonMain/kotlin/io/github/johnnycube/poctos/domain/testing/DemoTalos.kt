@@ -12,7 +12,6 @@ import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.UnmetCondition
-import io.github.johnnycube.poctos.domain.usecase.write.CheckUpgradeImage
 
 /**
  * The demo clusters of debug builds and the content of screenshot tests: a healthy-looking homelab with three control
@@ -61,14 +60,12 @@ object DemoTalos {
 
     /**
      * What a machine of the demo does after it accepted a write, one answer per status poll: it leaves, is out of reach
-     * for a while, boots and is back; a shutdown machine stays out of reach. An upgraded machine comes back on the
-     * image's release, so the progress can say it matches.
+     * for a while, boots and is back; a shutdown machine stays out of reach.
      */
     fun playOut(session: FakeClusterSession, write: MachineWrite) {
         val leaving = when (write.action) {
             MachineAction.Reboot -> MachineStage.REBOOTING
             MachineAction.Shutdown -> MachineStage.SHUTTING_DOWN
-            is MachineAction.Upgrade -> MachineStage.UPGRADING
         }
         val away = Outcome.Failure(TalosFailure.Unreachable("connection refused"))
         val steps = buildList<Outcome<MachineStatus>> {
@@ -80,9 +77,6 @@ object DemoTalos {
             }
         }
         session.statusScript[write.node] = ArrayDeque(steps)
-        val upgrade = write.action as? MachineAction.Upgrade ?: return
-        val release = CheckUpgradeImage.releaseOf(upgrade.image) ?: return
-        session.machines[write.node]?.let { machine -> session.machines[write.node] = machine.copy(version = machine.version.copy(tag = release)) }
     }
 
     fun homelabMachines(): List<FakeMachine> {

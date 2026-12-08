@@ -732,8 +732,10 @@ class WriteGateArchitectureTest {
         val WINDOW_OPENERS = setOf("write/Reauthentication.kt")
         val WRITE_PORT_USERS = setOf("usecase/write/SendMachineWrite.kt")
         const val WRITE_PORT_TYPE = "MachineWrites"
-        val WRITE_PORT_TYPE_NAMERS = setOf("port/Sessions.kt", "usecase/write/SendMachineWrite.kt")
-        val WRITE_PORT_DECLARATION = Triple("port/Sessions.kt", "interface MachineWrites", "companion object")
+        // The gate reaches the port through the session's `writes` and names its type nowhere (since Q66 the port has
+        // no companion with the upgrade's timeout).
+        val WRITE_PORT_TYPE_NAMERS = setOf("port/Sessions.kt")
+        val WRITE_PORT_DECLARATION = Triple("port/Sessions.kt", "interface MachineWrites", "\n}\n")
         const val CONFIRMATIONS = "Held|Typed"
         const val CONFIRMATION_SHEET = "ui-kit/src/commonMain/kotlin/io/github/johnnycube/poctos/ui/write/WriteConfirmation.kt"
 

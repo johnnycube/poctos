@@ -39,15 +39,6 @@ class FollowMachineWriteTest {
         assertEquals((FollowMachineWrite.POLL * 6).inWholeMilliseconds, testScheduler.currentTime)
     }
 
-    @Test
-    fun anUpgradeEndsWithTheReleaseThatRuns() = runTest {
-        val kit = WriteKit(timeSource = testScheduler.timeSource)
-        kit.session.statusScript[node] = ArrayDeque(listOf(status(MachineStage.UPGRADING), gone, running))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource)
-        val last = follow(kit.cluster.id, node, follow.start(MachineActionKind.UPGRADE)).toList().last()
-        assertEquals(FollowStep.BACK, last.step)
-        assertEquals(Outcome.Success(Fixtures.version()), last.version)
-    }
 
     @Test
     fun aShutdownEndsWhenTheMachineStaysOutOfReach() = runTest {
@@ -98,17 +89,6 @@ class FollowMachineWriteTest {
         assertFalse(state.noRestartSeen)
     }
 
-    @Test
-    fun anUpgradeIsLateOnlyAfterTwentyMinutes() {
-        val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time)
-        var state = follow.start(MachineActionKind.UPGRADE)
-        kit.time.advanceBy(19.minutes)
-        state = follow.next(state, status(MachineStage.UPGRADING))
-        assertFalse(state.late)
-        kit.time.advanceBy(1.minutes)
-        assertTrue(follow.next(state, status(MachineStage.UPGRADING)).late)
-    }
 
     @Test
     fun aRefusedPollKeepsTheStepAndSaysWhy() {
@@ -139,7 +119,7 @@ class FollowMachineWriteTest {
         val last = follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList().last()
         assertEquals(FollowStep.MAYBE_OFF, last.step)
         assertTrue(last.done)
-        assertTrue(testScheduler.currentTime >= FollowMachineWrite.lateAfter(MachineActionKind.SHUTDOWN).inWholeMilliseconds)
+        assertTrue(testScheduler.currentTime >= FollowMachineWrite.LATE_AFTER.inWholeMilliseconds)
     }
 
     @Test

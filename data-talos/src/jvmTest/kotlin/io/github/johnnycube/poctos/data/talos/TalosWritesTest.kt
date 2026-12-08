@@ -3,7 +3,6 @@ package io.github.johnnycube.poctos.data.talos
 import cosi.resource.Spec
 import dev.talos.api.machine.RebootRequest
 import dev.talos.api.machine.ShutdownRequest
-import dev.talos.api.machine.UpgradeRequest
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineAction
@@ -63,7 +62,6 @@ class TalosWritesTest {
     private val log = FakeActionLog()
     private val node = "10.20.0.21"
     private val target = WriteTarget(node, "talos-worker-1", controlPlane = false)
-    private val image = "ghcr.io/siderolabs/installer:v1.14.8"
 
     /** Holds an answer until the test ends. */
     private val hold = CountDownLatch(1)
@@ -149,19 +147,9 @@ class TalosWritesTest {
     }
 
     @Test
-    fun anAdminUpgradeSendsTheImageAndNothingElse() = runBlocking<Unit> {
-        val result = send(TalosRole.ADMIN, arrayOf("os:admin"), MachineAction.Upgrade(image), Confirmation.Typed("talos-worker-1"))
-        assertEquals("Upgrade request received", assertIs<WriteResult.Accepted>(result).ack)
-        assertEquals(
-            UpgradeRequest(image = image, preserve = false, stage = false, force = false, reboot_mode = UpgradeRequest.RebootMode.DEFAULT),
-            writes.received.single().request,
-        )
-    }
-
-    @Test
     fun theNodeRefusesARoleTheCertificateDoesNotHave() = runBlocking<Unit> {
-        // Stored as admin, but the certificate says operator: the node decides, and says no before it acts.
-        val result = send(TalosRole.ADMIN, arrayOf("os:operator"), MachineAction.Upgrade(image), Confirmation.Typed("talos-worker-1"))
+        // Stored as admin, but the certificate says reader: the node decides, and says no before it acts.
+        val result = send(TalosRole.ADMIN, arrayOf("os:reader"), MachineAction.Reboot, Confirmation.Held())
         assertIs<TalosFailure.PermissionDenied>(assertIs<WriteResult.Refused>(result).failure)
         assertTrue(writes.received.isEmpty())
         assertEquals(listOf(ActionOutcome.STARTED, ActionOutcome.REFUSED), log.all.map { it.outcome })

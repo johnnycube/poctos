@@ -6,16 +6,13 @@ import androidx.lifecycle.viewModelScope
 import io.github.johnnycube.poctos.domain.model.LastWrite
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
-import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
-import io.github.johnnycube.poctos.domain.usecase.write.CheckUpgradeImage
 import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
 import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.FollowState
-import io.github.johnnycube.poctos.domain.usecase.write.ImageNote
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
@@ -44,7 +41,6 @@ class MachineWritesUseCases(
     val closeWriteWindow: CloseWriteWindow,
     val observeLastWrite: ObserveLastWrite,
     val planMachineWrite: PlanMachineWrite,
-    val checkUpgradeImage: CheckUpgradeImage,
     val sendMachineWrite: SendMachineWrite,
     val followMachineWrite: FollowMachineWrite,
     val observeReloads: ObserveReloads,
@@ -53,36 +49,11 @@ class MachineWritesUseCases(
 
 /** The confirmation sheet of one write. [plan] is null while it is prepared. */
 @Immutable
-data class WriteSheet(
-    val action: MachineActionKind,
-    val plan: WritePlan? = null,
-    /** The installer image of an upgrade, as typed or pasted; never filled in by poctos. */
-    val image: String = "",
-    val imageNotes: List<ImageNote> = emptyList(),
-) {
-    /** Whether everything the sheet needs is there; the friction is checked by the confirmation itself. */
-    val complete: Boolean get() = plan is WritePlan.Ready && (action != MachineActionKind.UPGRADE || SendMachineWrite.isImage(image.trim()))
-}
+data class WriteSheet(val action: MachineActionKind, val plan: WritePlan? = null)
 
 /** A write on its way and after: [result] is null while it is sent, [follow] runs once the node accepted it. */
 @Immutable
-data class WriteProgress(
-    val action: MachineActionKind,
-    val image: String? = null,
-    val result: WriteResult? = null,
-    val follow: FollowState? = null,
-) {
-    /** After an upgrade, the release the image named; null when its tag says none. */
-    val expectedRelease: String? get() = image?.let(CheckUpgradeImage::releaseOf)
-
-    /** After an upgrade that is back: whether it runs the release of the image. Null while unknown. */
-    val upgraded: Boolean?
-        get() {
-            val expected = expectedRelease ?: return null
-            val running = (follow?.version as? Outcome.Success)?.value?.tag ?: return null
-            return CheckUpgradeImage.sameRelease(running, expected)
-        }
-}
+data class WriteProgress(val action: MachineActionKind, val result: WriteResult? = null, val follow: FollowState? = null)
 
 @Immutable
 data class MachineWritesState(
@@ -111,8 +82,6 @@ sealed interface WriteIntent {
 
     data class Start(val action: MachineActionKind) : WriteIntent
 
-    data class Image(val text: String) : WriteIntent
-
     /** Made only by ui-kit's `WriteConfirmation`. */
     data class Confirm(val confirmation: Confirmation) : WriteIntent
 
@@ -122,7 +91,7 @@ sealed interface WriteIntent {
 }
 
 /**
- * The Actions of one machine (spec, "Writes"): the write window, the three writes, their confirmation sheets and the
+ * The Actions of one machine (spec, "Writes"): the write window, the two writes, their confirmation sheets and the
  * progress after one. Every step is a use case; this only keeps what the screen shows.
  *
  * The send runs in the ViewModel's scope and not in `WhileUnlocked`: `SendMachineWrite` finishes what it started
@@ -156,11 +125,6 @@ class MachineWritesViewModel(
             WriteIntent.CloseWindow -> useCases.closeWriteWindow(route.cluster)
             WriteIntent.DismissNotice -> mutableState.update { it.copy(windowNotice = null) }
             is WriteIntent.Start -> start(intent.action)
-            is WriteIntent.Image -> mutableState.update { state ->
-                val sheet = state.sheet ?: return@update state
-                val running = ((sheet.plan as? WritePlan.Ready)?.currentVersion as? Outcome.Success)?.value?.tag
-                state.copy(sheet = sheet.copy(image = intent.text, imageNotes = useCases.checkUpgradeImage(intent.text, running)))
-            }
             is WriteIntent.Confirm -> confirm(intent.confirmation)
             WriteIntent.DismissSheet -> {
                 planJob?.cancel()
@@ -198,18 +162,15 @@ class MachineWritesViewModel(
 
     private fun confirm(confirmation: Confirmation) {
         val sheet = mutableState.value.sheet ?: return
-        if (!sheet.complete) return
         // The machine as its node described itself when the sheet was planned: its hostname is the one confirmed.
         val target = (sheet.plan as? WritePlan.Ready)?.target ?: return
-        val image = sheet.image.trim()
         val action = when (sheet.action) {
             MachineActionKind.REBOOT -> MachineAction.Reboot
             MachineActionKind.SHUTDOWN -> MachineAction.Shutdown
-            MachineActionKind.UPGRADE -> MachineAction.Upgrade(image)
         }
         planJob?.cancel()
         followJob?.cancel()
-        val progress = WriteProgress(sheet.action, image.takeIf { action is MachineAction.Upgrade })
+        val progress = WriteProgress(sheet.action)
         mutableState.update { it.copy(sheet = null, progress = progress) }
         viewModelScope.launch {
             val result = useCases.sendMachineWrite(route.cluster, target, action, confirmation)

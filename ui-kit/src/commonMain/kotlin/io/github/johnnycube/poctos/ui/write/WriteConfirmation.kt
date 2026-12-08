@@ -37,8 +37,7 @@ import org.jetbrains.compose.resources.stringResource
  * [cancel] the way out ("Keep running").
  *
  * The typed field takes the exact text only, so a hostname that differs by case or a trailing space does not confirm,
- * and nothing is filled in for the user. [ready] is false while the sheet still misses something, an upgrade's image.
- * [acknowledgedUnknown] is the attempt of a previous write whose outcome is unknown, which the sheet named above: the
+ * and nothing is filled in for the user. [acknowledgedUnknown] is the attempt of a previous write whose outcome is unknown, which the sheet named above: the
  * confirmation carries it, and a write after an unknown one is sent only with it.
  */
 @Composable
@@ -49,17 +48,12 @@ fun WriteConfirmation(
     onConfirm: (Confirmation) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    ready: Boolean = true,
     acknowledgedUnknown: String? = null,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (friction) {
             WriteFriction.Hold -> Buttons(cancel, onCancel) {
-                if (ready) {
-                    HoldToConfirmButton(action, onConfirmed = { onConfirm(Confirmation.Held(acknowledgedUnknown)) })
-                } else {
-                    DestructiveButton(onClick = {}, enabled = false) { ActionLabel(action) }
-                }
+                HoldToConfirmButton(action, onConfirmed = { onConfirm(Confirmation.Held(acknowledgedUnknown)) })
             }
             is WriteFriction.TypedHostname -> {
                 var typed by rememberSaveable(friction.hostname) { mutableStateOf("") }
@@ -82,7 +76,7 @@ fun WriteConfirmation(
                     DestructiveButton(
                         onClick = { onConfirm(Confirmation.Typed(typed, acknowledgedUnknown)) },
                         // A machine without a name is confirmed by nothing, not by typing nothing.
-                        enabled = ready && friction.hostname.isNotBlank() && typed == friction.hostname,
+                        enabled = friction.hostname.isNotBlank() && typed == friction.hostname,
                     ) { ActionLabel(action) }
                 }
             }

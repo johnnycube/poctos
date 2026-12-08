@@ -6,16 +6,13 @@ import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.NotSentReason
-import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
-import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.usecase.write.EtcdRisk
 import io.github.johnnycube.poctos.domain.usecase.write.FollowState
 import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
-import io.github.johnnycube.poctos.domain.usecase.write.ImageNote
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WriteAccess
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
@@ -26,7 +23,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 
-/** The write states of the screenshot tests: the Actions, the three sheets and the progress after a write. */
+/** The write states of the screenshot tests: the Actions, the two sheets and the progress after a write. */
 object WriteSamples {
     private val everything = MachineActionKind.entries.toSet()
     private val mark = TestTimeSource().markNow()
@@ -39,10 +36,6 @@ object WriteSamples {
 
     val closed = MachineWritesState(worker, access = WriteAccess(listOf("os:admin"), everything, windowLeft = null))
     val open = closed.copy(access = closed.access!!.copy(windowLeft = 9.minutes + 12.seconds))
-    val operator = MachineWritesState(
-        worker,
-        access = WriteAccess(listOf("os:operator"), setOf(MachineActionKind.REBOOT, MachineActionKind.SHUTDOWN), windowLeft = 4.minutes),
-    )
     val reader = MachineWritesState(worker, access = WriteAccess(listOf("os:reader"), emptySet(), windowLeft = null))
     val promptFailed = closed.copy(windowNotice = WindowRequest.Failed(TalosFailure.VaultKeyInvalidated))
 
@@ -62,21 +55,11 @@ object WriteSamples {
         action = kind,
         friction = if (kind == MachineActionKind.REBOOT) WriteFriction.Hold else WriteFriction.TypedHostname(target.hostname),
         etcd = etcd,
-        currentVersion = if (kind == MachineActionKind.UPGRADE) Outcome.Success(Fixtures.version()) else null,
         previousUnknown = previousUnknown,
     )
 
     val reboot = open.copy(sheet = WriteSheet(MachineActionKind.REBOOT, ready(MachineActionKind.REBOOT)))
     val shutdown = open.copy(sheet = WriteSheet(MachineActionKind.SHUTDOWN, ready(MachineActionKind.SHUTDOWN)))
-    val upgrade = open.copy(
-        sheet = WriteSheet(
-            MachineActionKind.UPGRADE,
-            ready(MachineActionKind.UPGRADE),
-            image = "ghcr.io/siderolabs/installer:v1.16.0",
-            imageNotes = listOf(ImageNote.SkipsMinor("v1.14.7", "v1.16.0")),
-        ),
-    )
-    val upgradeEmpty = open.copy(sheet = WriteSheet(MachineActionKind.UPGRADE, ready(MachineActionKind.UPGRADE)))
     val controlPlaneReboot = MachineWritesState(
         controlPlane,
         access = open.access,
@@ -99,15 +82,6 @@ object WriteSamples {
         ),
     )
 
-    /** Review L3: a long Image Factory reference from a mirror, shown whole above the button. */
-    val upgradeMirror = open.copy(
-        sheet = WriteSheet(
-            MachineActionKind.UPGRADE,
-            ready(MachineActionKind.UPGRADE),
-            image = "registry.lan:5000/factory/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:v1.15.0",
-            imageNotes = listOf(ImageNote.OtherRegistry("registry.lan:5000/factory/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba")),
-        ),
-    )
     val afterUnknown = lastUnknown.copy(
         sheet = WriteSheet(MachineActionKind.REBOOT, ready(MachineActionKind.REBOOT, previousUnknown = unknownReboot)),
     )
@@ -142,17 +116,6 @@ object WriteSamples {
             result = accepted,
             follow = following(MachineActionKind.REBOOT, FollowStep.WAITING, MachineStage.RUNNING).copy(late = true),
         ),
-    )
-    val upgraded = open.copy(
-        progress = WriteProgress(
-            MachineActionKind.UPGRADE,
-            image = "ghcr.io/siderolabs/installer:v1.15.0",
-            result = WriteResult.Accepted("actor-1", "Upgrade request received"),
-            follow = following(MachineActionKind.UPGRADE, FollowStep.BACK, MachineStage.RUNNING).copy(version = Outcome.Success(Fixtures.version("v1.15.0"))),
-        ),
-    )
-    val upgradeMismatch = upgraded.copy(
-        progress = upgraded.progress!!.copy(follow = upgraded.progress.follow!!.copy(version = Outcome.Success(Fixtures.version("v1.14.7")))),
     )
     val refused = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.Refused(TalosFailure.PermissionDenied("not authorized"))))
     val unknown = open.copy(

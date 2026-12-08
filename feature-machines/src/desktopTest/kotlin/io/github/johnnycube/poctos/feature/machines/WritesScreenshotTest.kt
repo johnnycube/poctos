@@ -34,9 +34,6 @@ class WritesScreenshotTest {
     fun actionsWindowOpen() = actions("write-actions-open", WriteSamples.open)
 
     @Test
-    fun actionsOperator() = actions("write-actions-operator", WriteSamples.operator)
-
-    @Test
     fun actionsReader() = actions("write-actions-reader", WriteSamples.reader, height = 240)
 
     @Test
@@ -61,12 +58,6 @@ class WritesScreenshotTest {
     fun shutdownSheet() = over("write-sheet-shutdown", WriteSamples.shutdown)
 
     @Test
-    fun upgradeSheet() = over("write-sheet-upgrade", WriteSamples.upgrade)
-
-    @Test
-    fun upgradeSheetEmpty() = over("write-sheet-upgrade-empty", WriteSamples.upgradeEmpty, phone)
-
-    @Test
     fun controlPlaneSheet() = over("write-sheet-control-plane", WriteSamples.controlPlaneReboot, machine = MachineSamples.controlPlane)
 
     @Test
@@ -85,12 +76,8 @@ class WritesScreenshotTest {
     fun unusualHostnameSheet() = over("write-sheet-unusual-hostname", WriteSamples.unusualHostname, phone)
 
     @Test
-    fun upgradeFromAMirrorSheet() = over("write-sheet-upgrade-mirror", WriteSamples.upgradeMirror, phone)
-
-    @Test
     fun sheetsLargeFont() {
         largeFont("write-sheet-reboot-large-font", WriteSamples.reboot)
-        largeFont("write-sheet-upgrade-large-font", WriteSamples.upgrade, height = 2400)
         largeFont("write-sheet-quorum-large-font", WriteSamples.controlPlaneQuorum, height = 2000)
     }
 
@@ -116,12 +103,6 @@ class WritesScreenshotTest {
     fun progressNoRestartSeen() = over("write-progress-no-restart-seen", WriteSamples.noRestartSeen, phone)
 
     @Test
-    fun progressUpgraded() = over("write-progress-upgraded", WriteSamples.upgraded, phone)
-
-    @Test
-    fun progressUpgradeMismatch() = over("write-progress-upgrade-mismatch", WriteSamples.upgradeMismatch, phone)
-
-    @Test
     fun progressRefused() = over("write-progress-refused", WriteSamples.refused, phone)
 
     @Test
@@ -133,6 +114,5 @@ class WritesScreenshotTest {
     @Test
     fun progressLargeFont() {
         largeFont("write-progress-unknown-large-font", WriteSamples.unknown)
-        largeFont("write-progress-upgraded-large-font", WriteSamples.upgraded)
     }
 }

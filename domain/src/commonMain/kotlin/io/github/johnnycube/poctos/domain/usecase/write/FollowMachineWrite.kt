@@ -7,8 +7,6 @@ import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
-import io.github.johnnycube.poctos.domain.model.TalosVersion
-import io.github.johnnycube.poctos.domain.model.flatMap
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +22,7 @@ enum class FollowStep {
     /** Running as before: the action has not shown yet. */
     WAITING,
 
-    /** Rebooting, shutting down or upgrading. */
+    /** Rebooting or shutting down; also upgrading or resetting, should something else have started that. */
     LEAVING,
     OUT_OF_REACH,
     BOOTING,
@@ -54,10 +52,8 @@ data class FollowState(
     /** The last poll's failure, when it failed. */
     val failure: TalosFailure? = null,
     val outOfReachSince: ComparableTimeMark? = null,
-    /** Past [FollowMachineWrite.lateAfter] without the end: "not back yet", still polling. */
+    /** Past [FollowMachineWrite.LATE_AFTER] without the end: "not back yet", still polling. */
     val late: Boolean = false,
-    /** After an upgrade, once back: the release that runs. */
-    val version: Outcome<TalosVersion>? = null,
 ) {
     val done: Boolean get() = step == FollowStep.BACK || step == FollowStep.OFF || step == FollowStep.MAYBE_OFF
 
@@ -68,8 +64,8 @@ data class FollowState(
 /**
  * Follows a machine after a write (spec, "After the write") by polling its `machineStatus` every [POLL], as talos-kmp
  * offers no progress stream. A read: the caller runs it through `WhileUnlocked`, and after a lock starts it again from
- * the last state it got. It ends when the machine is back, after an upgrade with its version, or, after a shutdown,
- * when it stayed out of reach for [OFF_AFTER].
+ * the last state it got. It ends when the machine is back, or, after a shutdown, when it stayed out of reach for
+ * [OFF_AFTER].
  */
 @Inject
 class FollowMachineWrite(private val sessions: ClusterSessions, private val timeSource: TimeSource.WithComparableMarks) {
@@ -84,16 +80,13 @@ class FollowMachineWrite(private val sessions: ClusterSessions, private val time
                 is Outcome.Success -> opened.value.machineStatus(node)
             }
             state = next(state, status)
-            if (state.step == FollowStep.BACK && state.action == MachineActionKind.UPGRADE) {
-                state = state.copy(version = sessions.open(cluster).flatMap { it.version(node) })
-            }
             emit(state)
             if (!state.done) delay(POLL)
         }
     }
 
     internal fun next(state: FollowState, answer: Outcome<MachineStatus>): FollowState {
-        val late = state.startedAt.elapsedNow() >= lateAfter(state.action)
+        val late = state.startedAt.elapsedNow() >= LATE_AFTER
         return when (answer) {
             is Outcome.Success -> {
                 val status = answer.value
@@ -145,6 +138,7 @@ class FollowMachineWrite(private val sessions: ClusterSessions, private val time
         /** A shut-down machine stays out of reach; a rebooting one comes back well within this. */
         val OFF_AFTER: Duration = 30.seconds
 
-        fun lateAfter(action: MachineActionKind): Duration = if (action == MachineActionKind.UPGRADE) 20.minutes else 10.minutes
+        /** A reboot is back within minutes; past this the view says "not back yet" and keeps polling. */
+        val LATE_AFTER: Duration = 10.minutes
     }
 }

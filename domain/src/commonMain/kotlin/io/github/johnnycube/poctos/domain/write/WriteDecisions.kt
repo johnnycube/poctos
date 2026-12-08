@@ -7,21 +7,20 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * The product decisions of the writes, each in one place (spec, "Writes"), so the owner's answer to an open question
- * changes one line. Question 1 (a window per cluster) is the shape of [WriteWindow]; question 3 (the typed image) lives
- * in `CheckUpgradeImage`; question 5 (no force, stage or power cycle) is that `MachineAction` has no such field.
+ * The product decisions of the writes, each in one place (spec, "Writes"). One window per cluster (Q64) is the shape of
+ * [WriteWindow]; no force, staged upgrade or power cycle (Q68) is that `MachineAction` has no such field.
  */
 object WriteDecisions {
     /** Decided by the owner on 8 December 2026. */
     val WINDOW_DURATION: Duration = 10.minutes
 
     /**
-     * Question 2, as recommended: a reboot is held for a second; a shutdown and an upgrade, which the app cannot undo,
-     * need the hostname typed.
+     * Decided by the owner on 8 December 2026 (Q65): a reboot is held for a second; a shutdown, which the app cannot
+     * undo, needs the hostname typed, in full with its domain, as the list shows it.
      */
     fun friction(kind: MachineActionKind, target: WriteTarget): WriteFriction = when (kind) {
         MachineActionKind.REBOOT -> WriteFriction.Hold
-        MachineActionKind.SHUTDOWN, MachineActionKind.UPGRADE -> WriteFriction.TypedHostname(target.hostname)
+        MachineActionKind.SHUTDOWN -> WriteFriction.TypedHostname(target.hostname)
     }
 
     /** Question 4, as recommended: a write that takes etcd below quorum, or the only control plane node, is warned about. */

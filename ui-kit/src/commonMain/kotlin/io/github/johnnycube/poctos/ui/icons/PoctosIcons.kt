@@ -78,7 +78,7 @@ object PoctosIcons {
         )
     }
 
-    /** A write: the power symbol, for reboot, shutdown and upgrade alike. */
+    /** A write: the power symbol, for reboot and shutdown alike. */
     val Power: ImageVector by lazy { outline("power", "M12 3.5 V11.5", "M7.4 6.6 A7.5 7.5 0 1 0 16.6 6.6") }
 
 

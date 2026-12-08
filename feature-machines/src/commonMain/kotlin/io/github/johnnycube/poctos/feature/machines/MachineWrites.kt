@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,43 +19,27 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
 import io.github.johnnycube.poctos.domain.model.LastWrite
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.NotSentReason
-import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.usecase.write.EtcdRisk
 import io.github.johnnycube.poctos.domain.usecase.write.FollowState
 import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
-import io.github.johnnycube.poctos.domain.usecase.write.ImageNote
-import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy
-import io.github.johnnycube.poctos.feature.machines.resources.write_current_version
-import io.github.johnnycube.poctos.feature.machines.resources.write_current_version_failed
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_only
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_quorum
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_remaining
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_unreadable
-import io.github.johnnycube.poctos.feature.machines.resources.write_image_downgrade
-import io.github.johnnycube.poctos.feature.machines.resources.write_image_hint
-import io.github.johnnycube.poctos.feature.machines.resources.write_image_label
-import io.github.johnnycube.poctos.feature.machines.resources.write_image_no_version
-import io.github.johnnycube.poctos.feature.machines.resources.write_image_other_registry
-import io.github.johnnycube.poctos.feature.machines.resources.write_image_review
-import io.github.johnnycube.poctos.feature.machines.resources.write_image_same
-import io.github.johnnycube.poctos.feature.machines.resources.write_image_skips
 import io.github.johnnycube.poctos.feature.machines.resources.write_keep_running
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_shutdown
-import io.github.johnnycube.poctos.feature.machines.resources.write_kind_upgrade
 import io.github.johnnycube.poctos.feature.machines.resources.write_last
 import io.github.johnnycube.poctos.feature.machines.resources.write_last_unknown
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_locked
@@ -93,7 +75,6 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_role_no_role
 import io.github.johnnycube.poctos.feature.machines.resources.write_role_none
 import io.github.johnnycube.poctos.feature.machines.resources.write_role_not_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_role_not_shutdown
-import io.github.johnnycube.poctos.feature.machines.resources.write_role_not_upgrade
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_control_plane
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_identity
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_preparing
@@ -101,9 +82,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_title_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_title_shutdown
-import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_title_upgrade
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_unusual_hostname
-import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_upgrade
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_worker
 import io.github.johnnycube.poctos.feature.machines.resources.write_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_shutdown_named
@@ -114,11 +93,6 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_step_maybe_o
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_off
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_out_of_reach
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_waiting
-import io.github.johnnycube.poctos.feature.machines.resources.write_upgrade
-import io.github.johnnycube.poctos.feature.machines.resources.write_upgrade_named
-import io.github.johnnycube.poctos.feature.machines.resources.write_upgrade_runs
-import io.github.johnnycube.poctos.feature.machines.resources.write_upgrade_runs_other
-import io.github.johnnycube.poctos.feature.machines.resources.write_upgrade_version_failed
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_close_action
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_closed
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_failed
@@ -148,14 +122,12 @@ object WriteTags {
     const val CLOSE_WINDOW = "write-close-window"
     const val SHEET = "write-sheet"
     const val PROGRESS = "write-progress"
-    const val IMAGE = "write-image"
-    const val IMAGE_REVIEW = "write-image-review"
 
     fun action(kind: MachineActionKind): String = "write-${kind.name.lowercase()}"
 }
 
 /**
- * The machine's Actions (spec, "Before the write"): the write window, the three writes and the last write to this
+ * The machine's Actions (spec, "Before the write"): the write window, the two writes and the last write to this
  * machine. Without the role, one line says so and there is no window to open. Outside the window the writes are shown
  * disabled with the reason; while a write to this machine is under way, too.
  */
@@ -331,7 +303,6 @@ private fun ReadySheet(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (Writ
     val consequence = when (sheet.action) {
         MachineActionKind.REBOOT -> Res.string.write_sheet_reboot
         MachineActionKind.SHUTDOWN -> Res.string.write_sheet_shutdown
-        MachineActionKind.UPGRADE -> Res.string.write_sheet_upgrade
     }
     UntrustedText(
         stringResource(consequence, target.hostname, target.node, plan.clusterName),
@@ -363,17 +334,12 @@ private fun ReadySheet(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (Writ
         }
     }
     plan.etcd?.let { EtcdWarning(it) }
-    if (sheet.action == MachineActionKind.UPGRADE) {
-        UpgradeImage(sheet, plan, onIntent)
-        ImageToInstall(sheet)
-    }
     WriteConfirmation(
         friction = plan.friction,
         action = actionNamed(sheet.action, target.hostname),
         cancel = stringResource(Res.string.write_keep_running),
         onConfirm = { onIntent(WriteIntent.Confirm(it)) },
         onCancel = { onIntent(WriteIntent.DismissSheet) },
-        ready = sheet.complete,
         acknowledgedUnknown = plan.previousUnknown?.attempt,
     )
 }
@@ -393,60 +359,6 @@ private fun EtcdWarning(risk: EtcdRisk) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(state, Modifier.padding(top = 2.dp))
         UntrustedText(text, style = MaterialTheme.typography.bodyMedium, maxLines = 8, allowLineBreaks = true)
-    }
-}
-
-@Composable
-private fun UpgradeImage(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (WriteIntent) -> Unit) {
-    val colors = PoctosTheme.colors
-    when (val current = plan.currentVersion) {
-        is Outcome.Success -> UntrustedText(
-            stringResource(Res.string.write_current_version, current.value.tag),
-            style = PoctosTheme.type.mono,
-            maxLines = 2,
-        )
-        is Outcome.Failure -> Text(
-            stringResource(Res.string.write_current_version_failed, failureText(current.failure)),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        null -> Unit
-    }
-    OutlinedTextField(
-        value = sheet.image,
-        onValueChange = { onIntent(WriteIntent.Image(it)) },
-        label = { Text(stringResource(Res.string.write_image_label)) },
-        singleLine = true,
-        textStyle = PoctosTheme.type.code,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
-        modifier = Modifier.fillMaxWidth().testTag(WriteTags.IMAGE),
-    )
-    Text(stringResource(Res.string.write_image_hint), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
-    sheet.imageNotes.forEach { note ->
-        val text = when (note) {
-            is ImageNote.Downgrade -> stringResource(Res.string.write_image_downgrade, note.running, note.image)
-            is ImageNote.SkipsMinor -> stringResource(Res.string.write_image_skips, note.running, note.image)
-            is ImageNote.SameRelease -> stringResource(Res.string.write_image_same, note.tag)
-            ImageNote.NoVersion -> stringResource(Res.string.write_image_no_version)
-            is ImageNote.OtherRegistry -> stringResource(Res.string.write_image_other_registry, note.repository)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp))
-            UntrustedText(text, style = MaterialTheme.typography.bodyMedium, maxLines = 6, allowLineBreaks = true)
-        }
-    }
-}
-
-/**
- * The image as it will be sent, whole and wrapped, right above the button: the field scrolls a long reference out of
- * sight, and a schematic id or a registry is easy to misread there.
- */
-@Composable
-private fun ImageToInstall(sheet: WriteSheet) {
-    val image = sheet.image.trim()
-    if (!SendMachineWrite.isImage(image)) return
-    Column(Modifier.fillMaxWidth().testTag(WriteTags.IMAGE_REVIEW), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(stringResource(Res.string.write_image_review), style = MaterialTheme.typography.bodySmall, color = PoctosTheme.colors.textMuted)
-        UntrustedText(image, style = PoctosTheme.type.code, maxLength = 512, maxLines = 12, allowLineBreaks = false)
     }
 }
 
@@ -496,7 +408,7 @@ private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onInt
                 Text(stringResource(Res.string.write_progress_not_sent, notSentWords(result.reason)), style = MaterialTheme.typography.bodyLarge)
             }
         }
-        progress.follow?.let { FollowSteps(host, progress, it) }
+        progress.follow?.let { FollowSteps(host, it) }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             SecondaryButton(onClick = { onIntent(WriteIntent.DismissProgress) }, enabled = progress.result != null) {
                 Text(stringResource(Res.string.write_progress_close))
@@ -507,7 +419,7 @@ private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onInt
 
 /** Each step the polls saw, in words; the current one leads with the progress glyph, the end with ready or off. */
 @Composable
-private fun FollowSteps(host: String, progress: WriteProgress, follow: FollowState) {
+private fun FollowSteps(host: String, follow: FollowState) {
     val colors = PoctosTheme.colors
     val (state, words) = when (follow.step) {
         FollowStep.WAITING -> HealthState.PROGRESSING to stringResource(Res.string.write_step_waiting)
@@ -533,26 +445,6 @@ private fun FollowSteps(host: String, progress: WriteProgress, follow: FollowSta
     follow.failure?.takeIf { !follow.done && !it.isConnectivity }?.let {
         Text(stringResource(Res.string.write_progress_poll_failed, failureText(it)), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
     }
-    when (val version = follow.version) {
-        is Outcome.Success -> {
-            val expected = progress.expectedRelease
-            val upgraded = progress.upgraded
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                StatusGlyph(if (upgraded == false) HealthState.WARNING else HealthState.HEALTHY)
-                UntrustedText(
-                    if (upgraded == false && expected != null) {
-                        stringResource(Res.string.write_upgrade_runs_other, version.value.tag, expected)
-                    } else {
-                        stringResource(Res.string.write_upgrade_runs, version.value.tag)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 4,
-                )
-            }
-        }
-        is Outcome.Failure -> Text(stringResource(Res.string.write_upgrade_version_failed, failureText(version.failure)))
-        null -> Unit
-    }
 }
 
 @Composable
@@ -576,7 +468,6 @@ private fun roleLine(roles: List<String>, kind: MachineActionKind?): String {
         null -> stringResource(Res.string.write_role_none, named)
         MachineActionKind.REBOOT -> stringResource(Res.string.write_role_not_reboot, named)
         MachineActionKind.SHUTDOWN -> stringResource(Res.string.write_role_not_shutdown, named)
-        MachineActionKind.UPGRADE -> stringResource(Res.string.write_role_not_upgrade, named)
     }
 }
 
@@ -585,7 +476,6 @@ private fun actionWord(kind: MachineActionKind): String = stringResource(
     when (kind) {
         MachineActionKind.REBOOT -> Res.string.write_reboot
         MachineActionKind.SHUTDOWN -> Res.string.write_shutdown
-        MachineActionKind.UPGRADE -> Res.string.write_upgrade
     },
 )
 
@@ -594,7 +484,6 @@ private fun actionNamed(kind: MachineActionKind, hostname: String): String = str
     when (kind) {
         MachineActionKind.REBOOT -> Res.string.write_reboot_named
         MachineActionKind.SHUTDOWN -> Res.string.write_shutdown_named
-        MachineActionKind.UPGRADE -> Res.string.write_upgrade_named
     },
     hostname,
 )
@@ -604,14 +493,12 @@ private fun kindWord(kind: MachineActionKind): String = stringResource(
     when (kind) {
         MachineActionKind.REBOOT -> Res.string.write_kind_reboot
         MachineActionKind.SHUTDOWN -> Res.string.write_kind_shutdown
-        MachineActionKind.UPGRADE -> Res.string.write_kind_upgrade
     },
 )
 
 private fun sheetTitle(kind: MachineActionKind) = when (kind) {
     MachineActionKind.REBOOT -> Res.string.write_sheet_title_reboot
     MachineActionKind.SHUTDOWN -> Res.string.write_sheet_title_shutdown
-    MachineActionKind.UPGRADE -> Res.string.write_sheet_title_upgrade
 }
 
 /**

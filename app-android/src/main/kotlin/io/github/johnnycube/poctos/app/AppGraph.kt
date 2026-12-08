@@ -63,7 +63,6 @@ import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMounts
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadNetwork
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
-import io.github.johnnycube.poctos.domain.usecase.write.CheckUpgradeImage
 import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
 import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
@@ -161,7 +160,6 @@ interface AppGraph {
         closeWriteWindow: CloseWriteWindow,
         observeLastWrite: ObserveLastWrite,
         planMachineWrite: PlanMachineWrite,
-        checkUpgradeImage: CheckUpgradeImage,
         sendMachineWrite: SendMachineWrite,
         followMachineWrite: FollowMachineWrite,
         observeReloads: ObserveReloads,
@@ -172,7 +170,6 @@ interface AppGraph {
         closeWriteWindow,
         observeLastWrite,
         planMachineWrite,
-        checkUpgradeImage,
         sendMachineWrite,
         followMachineWrite,
         observeReloads,

@@ -24,8 +24,6 @@ import io.github.johnnycube.poctos.domain.write.WriteTicket
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * The read calls of the Talos API, one node per call: [node] names it by address or hostname as `talosctl --nodes`
@@ -95,7 +93,7 @@ interface ClusterSession : MachineApi {
 }
 
 /**
- * The three writes of the Talos API (spec, "Writes"). Every function takes a [WriteTicket], which only the write window
+ * The two writes of the Talos API that poctos makes (spec, "Writes"): reboot and shutdown. Every function takes a [WriteTicket], which only the write window
  * mints after a confirmation, so the port cannot be called around it. The adapter claims the ticket before anything
  * else and sends exactly the write [WriteTicket.claim] returns, to that one node; a ticket that was used, ran out, lost
  * its window or the lock state it was confirmed in, or names another cluster, is [WriteResult.NotSent] with
@@ -104,14 +102,6 @@ interface ClusterSession : MachineApi {
  */
 interface MachineWrites {
     suspend fun send(ticket: WriteTicket): WriteResult
-
-    companion object {
-        /**
-         * How long the gateway lets the node take to answer an upgrade: it answers after it pulled the image. talos-kmp's
-         * default; `SendMachineWrite` bounds the whole send beyond it.
-         */
-        val UPGRADE_ANSWER_TIMEOUT: Duration = 5.minutes
-    }
 }
 
 /** A session as its owner sees it. Only `ClusterSessions` closes sessions. */

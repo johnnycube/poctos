@@ -21,7 +21,6 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.IdGenerator
-import io.github.johnnycube.poctos.domain.port.MachineWrites
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.TicketRefusal
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
@@ -52,9 +51,9 @@ import kotlin.time.Duration.Companion.seconds
  * 3. Opens the session and asks the node again what it is, as [PlanMachineWrite] did: minutes may have passed since,
  *    and the address may belong to another machine now. A node that names another machine, or cannot say, gets
  *    nothing. A cancel up to here sends nothing and logs it.
- * 4. Without interruption: checks the ticket, writes the started row, hands the ticket to the session's [MachineWrites],
- *    which claims it and sends, and writes the outcome row. The send is bounded by [boundOf], longer than the library's
- *    own wait, and ends when its session closes, as at a lock: either is [WriteResult.Unknown], logged. So the step
+ * 4. Without interruption: checks the ticket, writes the started row, hands the ticket to the session's `MachineWrites`,
+ *    which claims it and sends, and writes the outcome row. The send is bounded by [SEND_BOUND], longer than the
+ *    library's own wait, and ends when its session closes, as at a lock: either is [WriteResult.Unknown], logged. So the step
  *    always ends, and a cancel or a lock cannot leave a sent write without its outcome row.
  *
  * Nothing is repeated, whatever the result. A confirmation that does not match is not an action and is not logged.
@@ -71,7 +70,6 @@ class SendMachineWrite(
     suspend operator fun invoke(cluster: ClusterId, target: WriteTarget, action: MachineAction, confirmation: Confirmation): WriteResult {
         val config = clusters.find(cluster) ?: return WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.UnknownCluster(cluster))
         if (!config.identity.roles.allows(action.kind)) return WriteResult.NotSent(NotSentReason.NOT_ALLOWED)
-        if (action is MachineAction.Upgrade && !isImage(action.image)) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
         if (!confirmation.answers(WriteDecisions.friction(action.kind, target))) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
         if (!confirmation.spend()) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
         val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())
@@ -118,7 +116,7 @@ class SendMachineWrite(
             }
             // No row before the call, no call: a write must never go out without a trace.
             if (!record.append(ActionOutcome.STARTED, null)) return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
-            val result = withTimeoutOrNull(boundOf(action)) { sendWhileOpen(session, ticket) } ?: WriteResult.Unknown(TIMEOUT)
+            val result = withTimeoutOrNull(SEND_BOUND) { sendWhileOpen(session, ticket) } ?: WriteResult.Unknown(TIMEOUT)
             record.append(result)
             result
         }
@@ -184,7 +182,6 @@ class SendMachineWrite(
                         node = target.node,
                         hostname = target.hostname,
                         action = action.kind,
-                        image = (action as? MachineAction.Upgrade)?.image,
                         outcome = outcome,
                         detail = detail,
                     ),
@@ -208,10 +205,7 @@ class SendMachineWrite(
 
     companion object {
         /** A reboot's or a shutdown's call ends in the library after its call timeout (10 s) per endpoint. */
-        val SHORT_SEND_BOUND: Duration = 1.minutes
-
-        /** The library waits [MachineWrites.UPGRADE_ANSWER_TIMEOUT] for an upgrade's answer; a minute more for the rest. */
-        val UPGRADE_SEND_BOUND: Duration = MachineWrites.UPGRADE_ANSWER_TIMEOUT + 1.minutes
+        val SEND_BOUND: Duration = 1.minutes
 
         val LOG_TIMEOUT: Duration = 10.seconds
 
@@ -224,12 +218,6 @@ class SendMachineWrite(
         /** The sender was cancelled from inside, not by this send: the request may have left. */
         const val SENDER_CANCELLED: String = "SENDER_CANCELLED"
         private const val DETAIL_MAX = 64
-        private const val IMAGE_MAX = 512
-
-        fun boundOf(action: MachineAction): Duration = if (action is MachineAction.Upgrade) UPGRADE_SEND_BOUND else SHORT_SEND_BOUND
-
-        /** An image reference: one line of printable ASCII without spaces, as a registry accepts it. */
-        fun isImage(image: String): Boolean = image.length in 1..IMAGE_MAX && image.all { it in '!'..'~' }
 
         /** A fixed word per failure; a server's message stays out of the log. */
         fun detailOf(failure: TalosFailure): String = when (failure) {

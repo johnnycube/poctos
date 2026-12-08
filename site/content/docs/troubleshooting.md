@@ -111,9 +111,10 @@ talosconfigs again. See [Lock and vault](../app-lock/#when-the-screen-lock-is-re
 
 ## Can I reboot or upgrade a machine?
 
-Yes, with an `os:operator` or `os:admin` certificate, inside a write window: see
-[Reboot, shut down, upgrade](../writes/). Upgrades need `os:admin`. Reset, configuration changes and anything else
-are not in {{< version >}}; see [What poctos does not do yet](../not-yet/).
+Reboot and shut down, yes, with an `os:operator` or `os:admin` certificate, inside a write window: see
+[Reboot, shut down](../writes/). Upgrades are not in poctos; they come after 1.0 at the earliest, so use
+`talosctl upgrade`. Reset, configuration changes and anything else are not in {{< version >}}; see
+[What poctos does not do yet](../not-yet/).
 
 ## Does poctos send data anywhere?
 

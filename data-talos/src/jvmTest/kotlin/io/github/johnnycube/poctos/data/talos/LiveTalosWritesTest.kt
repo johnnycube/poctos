@@ -43,10 +43,10 @@ import kotlin.time.Clock
 import kotlin.time.TimeSource
 
 /**
- * Reboot, shutdown and upgrade of every node of a throwaway Talos cluster through the real gate and gateway, where
+ * Reboot and shutdown of every node of a throwaway Talos cluster through the real gate and gateway, where
  * Talos refuses each before it acts: `POCTOS_IT_WRITE_TALOSCONFIG` names a talosconfig of that cluster, of any role.
  * Skipped unless it is set, and skipped whatever it names unless every node runs in docker on Talos 1.12 or newer
- * ([LiveWriteGuard], talos-kmp's rule): a node in docker refuses reboot, shutdown and upgrade with
+ * ([LiveWriteGuard], talos-kmp's rule): a node in docker refuses reboot and shutdown with
  * `FAILED_PRECONDITION`, anything else would carry them out. No test here changes a machine; a real reboot cannot run
  * in docker. Prints the outcomes, never the talosconfig.
  *
@@ -101,8 +101,7 @@ class LiveTalosWritesTest {
 
                 for (member in members) {
                     val shown = WriteTarget(member.node, member.hostname, controlPlane = true)
-                    val sameRelease = MachineAction.Upgrade("ghcr.io/siderolabs/installer:${versions.getValue(member.node).tag}")
-                    for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown, sameRelease)) {
+                    for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
                         val planned = plan(cluster.id, shown, action.kind)
                         val certificateAllows = context.roles.allows(action.kind)
                         val label = "${member.hostname} (${member.node}) ${action.kind}, recorded ${recorded.names}"

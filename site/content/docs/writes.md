@@ -1,12 +1,12 @@
 ---
-title: Reboot, shut down, upgrade
+title: Reboot, shut down
 linkTitle: Writes
 weight: 6
 ---
 
-poctos can reboot, shut down and upgrade one machine at a time, and nothing else: no reset, no change to the machine
-config, no force, no staged upgrade and no power cycle. Each of the three is possible only inside a write window you
-opened with your fingerprint or screen lock, only with a certificate whose Talos role allows it, and only after a
+poctos can reboot and shut down one machine at a time, and nothing else: no upgrade, no reset, no change to the
+machine config, no force and no power cycle. Each of the two is possible only inside a write window you opened with
+your fingerprint or screen lock, only with a certificate whose Talos role allows it, and only after a
 confirmation that names the machine. With an `os:reader` certificate poctos stays a read-only browser.
 
 Every cluster is treated as production: there is no setting that makes a cluster less careful.
@@ -15,19 +15,19 @@ Every cluster is treated as production: there is no setting that makes a cluster
 
 poctos reads the roles from the organizations of the client certificate when you add the cluster.
 
-| Role | Reboot | Shut down | Upgrade |
-| --- | --- | --- | --- |
-| `os:reader` | no | no | no |
-| `os:operator` | yes | yes | no |
-| `os:admin` | yes | yes | yes |
+| Role | Reboot | Shut down |
+| --- | --- | --- |
+| `os:reader` | no | no |
+| `os:operator` | yes | yes |
+| `os:admin` | yes | yes |
 
-An action the role does not allow says why in place, for example "This certificate's role, os:operator, may not
-upgrade." A certificate that allows none of them shows one such line and no way to open a write window. The machine
+A certificate that allows neither says why in place, "This certificate's role, os:reader, may not reboot or shut
+down.", and shows no way to open a write window. The machine
 is the authority: if it refuses anyway, poctos shows its reason.
 
 ## The write window
 
-The **Actions** section, at the end of the machine screen, shows the three writes disabled until a window is open, with
+The **Actions** section, at the end of the machine screen, shows the two writes disabled until a window is open, with
 **Open write window**. Tap it and the system asks for your fingerprint, face or screen lock, at that moment and for
 this purpose: that you unlocked poctos a minute ago does not count.
 
@@ -39,10 +39,12 @@ marker, with a power symbol, and the machine's Actions say it in words with **Cl
 - when poctos locks,
 - when you tap **Close write window**.
 
+There is one window per cluster: a window open for one cluster does not let you write to another.
+
 Closing stops new writes. A write already sent goes on; poctos never takes one back. A new start of the app has no
 window open.
 
-{{< screenshot src="feature-machines/write-actions-open/compact-dark.png" alt="Actions of talos-worker-2: Write window open, 9:12 left, Close write window, and the buttons Reboot, Shut down and Upgrade" caption="The Actions with an open write window" >}}
+{{< screenshot src="feature-machines/write-actions-open/compact-dark.png" alt="Actions of talos-worker-2: Write window open, 9:12 left, Close write window, and the buttons Reboot and Shut down" caption="The Actions with an open write window" >}}
 
 ## The confirmation
 
@@ -64,12 +66,6 @@ one is **Keep running**.
 - **Shut down**: type the hostname exactly as the sheet and the machine list show it, with its domain if it has one
   (`talos-worker-2.lan`). The sheet says that the machine stays off until someone powers it on, at
   the machine, its BMC or its hypervisor.
-- **Upgrade**: type or paste the installer image, then type the hostname. poctos never fills in an image: a machine
-  built from an Image Factory schematic needs its own installer, and a plain `ghcr.io/siderolabs/installer` drops its
-  system extensions. The sheet shows the release that runs now and warns when the image is older (a downgrade), skips
-  a minor release, is the release that already runs, or has a tag poctos cannot read a release from, and names the
-  image's source when it is not Sidero Labs (`ghcr.io/siderolabs`) or the Image Factory (`factory.talos.dev`). Right
-  above the button it shows the whole image as it will be sent. It warns; it does not refuse.
 
 On a control plane node the sheet also says what etcd keeps while this node is away, from the node's etcd member list:
 how many voting members remain, that etcd loses its quorum and the Kubernetes API stops until the node is back, or
@@ -78,8 +74,6 @@ decide.
 
 {{< screenshot src="feature-machines/write-sheet-control-plane/compact-dark.png" alt="Reboot machine sheet for talos-cp-2 of homelab: the consequence in words, the cluster and certificate role, the etcd note that 2 of 3 voting members remain, and the hold button Reboot talos-cp-2 beside Keep running" caption="Rebooting a control plane node" >}}
 
-{{< screenshot src="feature-machines/write-sheet-upgrade/compact-dark.png" alt="Upgrade machine sheet for talos-worker-2: running now v1.14.7, the installer image field with ghcr.io/siderolabs/installer:v1.16.0, the warning that it skips a minor release, and the hostname to type" caption="An upgrade warns about the image" >}}
-
 ## After the write
 
 The sheet closes into a progress view before the call starts, so one confirmation sends one write. While it is on its
@@ -87,9 +81,8 @@ way and while poctos follows it, the machine's actions are disabled. A write end
 such:
 
 - **Started.** The machine accepted it. poctos then looks at the machine's status every 3 seconds and shows each step
-  it saw: leaving, out of reach, booting, and running and ready again. After an upgrade it reads the release that runs
-  and warns when it is not the image's. A machine that was shut down is off once it has been out of reach for 30
-  seconds. After 10 minutes (20 for an upgrade) without the end, poctos says the machine is not back yet and keeps
+  it saw: leaving, out of reach, booting, and running and ready again. A machine that was shut down is off once it has
+  been out of reach for 30 seconds. After 10 minutes without the end, poctos says the machine is not back yet and keeps
   looking. A shutdown that never got an answer from the machine stops there instead, with "talos-worker-2 could not
   be reached; it may be off". "No restart seen yet" means poctos never saw the machine leave: a quick reboot can fall between two looks.
 - **Refused.** The machine's reason, and "Nothing happened."
@@ -106,7 +99,7 @@ Following is a read: it goes on after the window closed, pauses while poctos is 
 ## The action log
 
 poctos keeps a log of its writes in its encrypted database, on the phone only: a row right before the call, with the
-time, the cluster, the certificate's roles, the machine, the action and the image of an upgrade, and a row with its
+time, the cluster, the certificate's roles, the machine and the action, and a row with its
 outcome after it. A write that was confirmed but not sent gets one row that says why. The log keeps its newest 5,000
 rows and cannot be changed by the app; a write without an outcome row, because the app was stopped in the middle,
 counts as unknown.
@@ -114,3 +107,10 @@ counts as unknown.
 The machine's Actions show the last write sent to it; a write that was not sent does not count. When its outcome is unknown, the next sheet for that machine says so
 first, "poctos does not know whether the last reboot reached talos-worker-2. Check the machine before you send
 another.", and confirming it acknowledges that. There is no export yet.
+
+## Not in poctos
+
+Upgrading a machine is not part of poctos. The owner decided on 8 December 2026 that it waits until after 1.0: an
+upgrade can go wrong in more ways than a reboot (the installer image of an Image Factory schematic, a skipped minor
+release, a downgrade), and it needs more experience first. Use `talosctl upgrade`. Force, a staged upgrade and the
+power-cycle reboot wait for after 1.0 too.

@@ -31,29 +31,16 @@ class PlanMachineWriteTest {
         assertEquals(false, ready.unusualHostname)
         assertEquals("homelab", ready.clusterName)
         assertNull(ready.etcd)
-        assertNull(ready.currentVersion)
         assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.IDENTITY to WriteKit.worker.node), kit.session.calls)
     }
 
     @Test
-    fun shutdownAndUpgradeNeedTheHostnameTyped() = runTest {
+    fun aShutdownNeedsTheHostnameTyped() = runTest {
         kit.openWindow()
-        for (action in listOf(MachineActionKind.SHUTDOWN, MachineActionKind.UPGRADE)) {
-            val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, action))
-            assertEquals(WriteFriction.TypedHostname("talos-worker-1"), ready.friction)
-        }
+        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.SHUTDOWN))
+        assertEquals(WriteFriction.TypedHostname("talos-worker-1"), ready.friction)
     }
 
-    @Test
-    fun anUpgradeShowsTheRunningRelease() = runTest {
-        kit.openWindow()
-        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.UPGRADE))
-        assertEquals(Outcome.Success(Fixtures.version()), ready.currentVersion)
-        assertEquals(
-            listOf<Pair<TalosCall, String?>>(TalosCall.IDENTITY to WriteKit.worker.node, TalosCall.VERSION to WriteKit.worker.node),
-            kit.session.calls,
-        )
-    }
 
     @Test
     fun aControlPlaneNodeSaysWhatRemainsOfEtcd() = runTest {
@@ -90,7 +77,7 @@ class PlanMachineWriteTest {
     fun aSessionThatDoesNotOpenGivesNoSheet() = runTest {
         kit.openWindow()
         kit.sessions.failures[kit.cluster.id] = TalosFailure.VaultLocked
-        assertEquals(WritePlan.Failed(TalosFailure.VaultLocked), plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.UPGRADE))
+        assertEquals(WritePlan.Failed(TalosFailure.VaultLocked), plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.SHUTDOWN))
     }
 
     private fun nodeSays(node: String, identity: NodeIdentity) {
@@ -179,15 +166,15 @@ class PlanMachineWriteTest {
     }
 
     @Test
-    fun anOperatorMayNotUpgrade() = runTest {
-        val operator = WriteKit(TalosRole.OPERATOR)
-        operator.openWindow()
-        val planned = PlanMachineWrite(operator.clusters, operator.sessions, operator.window, operator.log)(
-            operator.cluster.id,
+    fun aReaderMayNotReboot() = runTest {
+        val reader = WriteKit(TalosRole.READER)
+        reader.openWindow()
+        val planned = PlanMachineWrite(reader.clusters, reader.sessions, reader.window, reader.log)(
+            reader.cluster.id,
             WriteKit.worker,
-            MachineActionKind.UPGRADE,
+            MachineActionKind.REBOOT,
         )
-        assertEquals(WritePlan.NotAllowed(listOf("os:operator")), planned)
+        assertEquals(WritePlan.NotAllowed(listOf("os:reader")), planned)
     }
 
     @Test
@@ -205,7 +192,7 @@ class PlanMachineWriteTest {
         kit.openWindow()
         val at = Instant.parse("2026-12-08T14:02:00Z")
         kit.log.append(
-            ActionLogEntry(at, "a1", kit.cluster.id, "homelab", listOf("os:admin"), WriteKit.worker.node, "talos-worker-1", MachineActionKind.REBOOT, null, ActionOutcome.STARTED, null),
+            ActionLogEntry(at, "a1", kit.cluster.id, "homelab", listOf("os:admin"), WriteKit.worker.node, "talos-worker-1", MachineActionKind.REBOOT, ActionOutcome.STARTED, null),
         )
         val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
         assertEquals("a1", ready.previousUnknown?.attempt)

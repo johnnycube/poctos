@@ -2,15 +2,14 @@ package io.github.johnnycube.poctos.domain.model
 
 import kotlin.time.Instant
 
-// The three writes of poctos (spec, "Writes"): reboot, shutdown and upgrade of one machine. Nothing else changes a
-// machine. Force, stage and the power-cycle mode are not offered (owner question 5): the gateway sends the library's
-// defaults.
+// The two writes of poctos (spec, "Writes"): reboot and shutdown of one machine. Nothing else changes a machine. The
+// upgrade was taken out again by the owner (Q66, 8 December 2026) and waits in the backlog for after 1.0. Force, the
+// staged upgrade and the power-cycle mode are not offered either (Q68): the gateway sends the library's defaults.
 
 /** What a write does, and the Talos roles that may do it, as Talos 1.12 to 1.14 check them (`machined.go`). */
 enum class MachineActionKind(val requiredRoles: Set<TalosRole>) {
     REBOOT(setOf(TalosRole.OPERATOR, TalosRole.ADMIN)),
     SHUTDOWN(setOf(TalosRole.OPERATOR, TalosRole.ADMIN)),
-    UPGRADE(setOf(TalosRole.ADMIN)),
 }
 
 /** Whether a certificate with these roles may make [kind]. `os:impersonator` does not count: Talos does not let it. */
@@ -26,11 +25,6 @@ sealed interface MachineAction {
     data object Shutdown : MachineAction {
         override val kind: MachineActionKind = MachineActionKind.SHUTDOWN
     }
-
-    /** [image] is the installer image the user typed or pasted, never one poctos guessed. */
-    data class Upgrade(val image: String) : MachineAction {
-        override val kind: MachineActionKind = MachineActionKind.UPGRADE
-    }
 }
 
 /** The machine a write goes to, as the screen shows it: the node the call names, its hostname and its type. */
@@ -41,7 +35,7 @@ data class MachineWrite(val node: String, val action: MachineAction)
 
 /** How a write ended. Accepted is not done: Talos answers first and acts afterwards. */
 sealed interface WriteResult {
-    /** The node started the action. [actorId] is the id Talos gave it; [ack] what it said (an upgrade says something). */
+    /** The node started the action. [actorId] is the id Talos gave it; [ack] what it said. */
     data class Accepted(val actorId: String, val ack: String) : WriteResult
 
     /** The node refused, or no endpoint could be reached: nothing happened. */
@@ -117,8 +111,6 @@ data class ActionLogEntry(
     val node: String,
     val hostname: String,
     val action: MachineActionKind,
-    /** The image of an upgrade. */
-    val image: String?,
     val outcome: ActionOutcome,
     val detail: String?,
 )

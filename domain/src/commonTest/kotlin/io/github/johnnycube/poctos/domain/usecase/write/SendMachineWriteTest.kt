@@ -32,7 +32,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -75,21 +74,12 @@ class SendMachineWriteTest {
                 node = "10.20.0.21",
                 hostname = "talos-worker-1",
                 action = MachineActionKind.REBOOT,
-                image = null,
                 outcome = ActionOutcome.STARTED,
                 detail = null,
             ),
             started,
         )
         assertEquals("actor-1", kit.log.all.last().detail)
-    }
-
-    @Test
-    fun anUpgradeLogsItsImage() = runTest {
-        kit.openWindow()
-        val image = "ghcr.io/siderolabs/installer:v1.14.8"
-        send(kit.cluster.id, WriteKit.worker, MachineAction.Upgrade(image), Confirmation.Typed("talos-worker-1"))
-        assertEquals(listOf(image, image), kit.log.all.map { it.image })
     }
 
     @Test
@@ -111,27 +101,22 @@ class SendMachineWriteTest {
             assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Typed(typed)), typed)
         }
         assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Held()))
-        assertEquals(
-            notConfirmed,
-            send(kit.cluster.id, WriteKit.worker, MachineAction.Upgrade("ghcr.io/x installer"), Confirmation.Typed("talos-worker-1")),
-        )
-        assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Upgrade(" "), Confirmation.Typed("talos-worker-1")))
         assertTrue(writes.sent.isEmpty())
         assertTrue(kit.log.all.isEmpty(), "what was not confirmed is no action")
     }
 
     @Test
     fun theRoleIsCheckedAgainstTheStoredCluster() = runTest {
-        val operator = WriteKit(TalosRole.OPERATOR)
-        operator.openWindow()
-        val result = SendMachineWrite(operator.clusters, operator.sessions, operator.window, operator.log, operator.time, operator.ids)(
-            operator.cluster.id,
+        val reader = WriteKit(TalosRole.READER)
+        reader.openWindow()
+        val result = SendMachineWrite(reader.clusters, reader.sessions, reader.window, reader.log, reader.time, reader.ids)(
+            reader.cluster.id,
             WriteKit.worker,
-            MachineAction.Upgrade("ghcr.io/siderolabs/installer:v1.14.8"),
+            MachineAction.Shutdown,
             Confirmation.Typed("talos-worker-1"),
         )
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_ALLOWED), result)
-        assertTrue(operator.session.writes.sent.isEmpty())
+        assertTrue(reader.session.writes.sent.isEmpty())
     }
 
     @Test
@@ -319,19 +304,6 @@ class SendMachineWriteTest {
         assertEquals(ActionOutcome.UNKNOWN to "TIMEOUT", kit.log.all.last().let { it.outcome to it.detail })
     }
 
-    @Test
-    fun anUpgradeMayTakeLongerThanTheLibrarysOwnWait() = runTest {
-        kit.openWindow()
-        val upgrade = MachineAction.Upgrade("ghcr.io/siderolabs/installer:v1.14.8")
-        neverAnswered({ send(kit.cluster.id, WriteKit.worker, upgrade, Confirmation.Typed("talos-worker-1")) }) { call ->
-            advanceTimeBy(5.minutes + 30.seconds)
-            assertFalse(call.isCompleted, "the bound lies beyond the library's five minutes")
-            advanceTimeBy(31.seconds)
-            assertTrue(call.isCompleted, "the send is bounded")
-            assertEquals(WriteResult.Unknown(SendMachineWrite.TIMEOUT), call.getCompleted())
-        }
-        assertTrue(SendMachineWrite.UPGRADE_SEND_BOUND > io.github.johnnycube.poctos.domain.port.MachineWrites.UPGRADE_ANSWER_TIMEOUT)
-    }
 
     /** Review M2: whatever the sender throws, the started row gets its outcome and nothing escapes. */
     @Test

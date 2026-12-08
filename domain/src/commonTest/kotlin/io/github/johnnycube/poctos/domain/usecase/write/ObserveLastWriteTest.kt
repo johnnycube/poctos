@@ -16,7 +16,7 @@ class ObserveLastWriteTest {
     private val at = Instant.parse("2026-12-08T14:02:00Z")
 
     private fun row(attempt: String, outcome: ActionOutcome, detail: String? = null, node: String = WriteKit.worker.node) = ActionLogEntry(
-        at, attempt, kit.cluster.id, "homelab", listOf("os:admin"), node, "talos-worker-1", MachineActionKind.REBOOT, null, outcome, detail,
+        at, attempt, kit.cluster.id, "homelab", listOf("os:admin"), node, "talos-worker-1", MachineActionKind.REBOOT, outcome, detail,
     )
 
     @Test

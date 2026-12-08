@@ -34,7 +34,8 @@ class SqlActionLog(
                 node = entry.node,
                 hostname = entry.hostname,
                 action = entry.action.name,
-                image = entry.image,
+                // The column of the upgrade's image stays in the schema of 0.6's migration; nothing writes it since Q66.
+                image = null,
                 outcome = entry.outcome.name,
                 detail = entry.detail,
             )
@@ -43,16 +44,17 @@ class SqlActionLog(
     }
 
     override fun observeLatestSent(cluster: ClusterId, node: String): Flow<List<ActionLogEntry>> =
-        queries.selectLatestSent(cluster.value, node).asFlow().mapToList(context).map { rows -> rows.map(::entry) }
+        queries.selectLatestSent(cluster.value, node).asFlow().mapToList(context).map { rows -> rows.mapNotNull(::entry) }
 
     /** Every row, oldest first: for tests and a later export. */
-    suspend fun all(): List<ActionLogEntry> = withContext(context) { queries.selectAll().executeAsList().map(::entry) }
+    suspend fun all(): List<ActionLogEntry> = withContext(context) { queries.selectAll().executeAsList().mapNotNull(::entry) }
 
     /**
-     * An unknown outcome reads as UNKNOWN: an odd row never looks safer than what happened. The schema allows only the
-     * three actions, so the fallback for the action is never used.
+     * An unknown outcome reads as UNKNOWN: an odd row never looks safer than what happened. A row of an action poctos no
+     * longer makes is left out: the schema of 0.6's migration still allows `UPGRADE`, which only a development build
+     * before the owner took the upgrade out (Q66, 8 December 2026) wrote; no release has the action log.
      */
-    private fun entry(row: Action_log): ActionLogEntry = ActionLogEntry(
+    private fun entry(row: Action_log): ActionLogEntry? = ActionLogEntry(
         at = Codecs.instant(row.at),
         attempt = row.attempt,
         cluster = ClusterId(row.cluster_id),
@@ -60,8 +62,7 @@ class SqlActionLog(
         roles = Codecs.list(row.roles),
         node = row.node,
         hostname = row.hostname,
-        action = Codecs.enumOr(row.action, MachineActionKind.UPGRADE),
-        image = row.image,
+        action = MachineActionKind.entries.firstOrNull { it.name == row.action } ?: return null,
         outcome = Codecs.enumOr(row.outcome, ActionOutcome.UNKNOWN),
         detail = row.detail,
     )

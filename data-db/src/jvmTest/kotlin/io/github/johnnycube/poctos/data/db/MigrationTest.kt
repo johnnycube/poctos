@@ -37,7 +37,7 @@ class MigrationTest {
             assertTrue(log.all().isEmpty())
             val started = ActionLogEntry(
                 Instant.parse("2026-12-08T14:02:00Z"), "a1", ClusterId("lab"), "lab", listOf("os:admin"), "10.0.0.1", "cp-1",
-                MachineActionKind.REBOOT, null, ActionOutcome.STARTED, null,
+                MachineActionKind.REBOOT, ActionOutcome.STARTED, null,
             )
             log.append(started)
             assertEquals(listOf(started), log.all())

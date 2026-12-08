@@ -15,7 +15,8 @@ import kotlin.coroutines.CoroutineContext
 /**
  * The only code in poctos that calls talos-kmp's writes (`WritesArchitectureTest`). It claims the ticket before
  * anything else, refuses one for another cluster, and sends exactly the write the ticket holds, once, with the
- * library's defaults: no force, no stage, no power cycle (spec, "Writes"). Nothing is repeated here or in the library.
+ * library's defaults: no force and no power cycle (Q68, spec "Writes"). The library's upgrade is never called (Q66):
+ * `WritesArchitectureTest` holds every source, this one included, to that. Nothing is repeated here or in the library.
  */
 internal class TalosMachineWrites(
     private val clusterId: ClusterId,
@@ -28,10 +29,9 @@ internal class TalosMachineWrites(
         if (ticket.cluster != clusterId) return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
         return try {
             val accepted = withContext(ioContext) {
-                when (val action = write.action) {
+                when (write.action) {
                     MachineAction.Reboot -> client.reboot(write.node)
                     MachineAction.Shutdown -> client.shutdown(write.node)
-                    is MachineAction.Upgrade -> client.upgrade(write.node, action.image, timeout = MachineWrites.UPGRADE_ANSWER_TIMEOUT)
                 }
             }
             WriteResult.Accepted(accepted.actorId, accepted.ack)
@@ -40,7 +40,7 @@ internal class TalosMachineWrites(
         } catch (e: TalosException) {
             WriteResult.Refused(TalosFailures.of(e))
         } catch (e: IllegalArgumentException) {
-            // The library refuses a node or an image before any call: nothing left.
+            // The library refuses a node it cannot name before any call: nothing left.
             WriteResult.Refused(TalosFailure.Unexpected(e.message.orEmpty().take(MAX_MESSAGE)))
         }
     }

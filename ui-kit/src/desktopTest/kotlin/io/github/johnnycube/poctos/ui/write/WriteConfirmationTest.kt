@@ -41,7 +41,6 @@ class WriteConfirmationTest {
         friction: WriteFriction,
         effects: CoroutineContext = EmptyCoroutineContext,
         acknowledged: String? = null,
-        ready: Boolean = true,
         action: String = ACTION,
         block: DesktopComposeUiTest.() -> Unit,
     ) = runDesktopComposeUiTest(width = 400, height = 900, effectContext = effects, testTimeout = 5.minutes) {
@@ -53,7 +52,6 @@ class WriteConfirmationTest {
                     "Keep running",
                     onConfirm = { confirmed += it },
                     onCancel = {},
-                    ready = ready,
                     acknowledgedUnknown = acknowledged,
                 )
             }
@@ -182,12 +180,6 @@ class WriteConfirmationTest {
         field.performTextReplacement("talos-worker-2")
         actionButton().assertIsEnabled().performClick()
         assertEquals("talos-worker-2", assertIs<Confirmation.Typed>(confirmed.single()).text)
-    }
-
-    @Test
-    fun anIncompleteSheetDoesNotConfirm() = test(WriteFriction.TypedHostname("talos-worker-2"), ready = false) {
-        onNode(hasSetTextAction()).performTextInput("talos-worker-2")
-        actionButton().assertIsNotEnabled()
     }
 
     /** Review L1: a machine without a name is confirmed by nothing, not by typing nothing. */

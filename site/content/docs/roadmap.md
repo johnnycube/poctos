@@ -15,7 +15,7 @@ planned. The versions are an order, not dates, and nothing on this page is in th
 | 0.3 | **Logs.** Logs and dmesg of a machine and of a service: follow, pause and filter |
 | 0.4 | **More to read.** Disks, network links, addresses and mounts as `talosctl get` shows them. Cluster health. Warnings when a certificate is about to expire and when machines run different versions |
 | 0.5 | **Bridges.** Open the same cluster in [pock8s](https://pock8s.johanneskueber.com). Import a talosconfig from a QR code. Omni and proxy endpoints: imported, or refused with a reason |
-| 0.6 | **Writes behind a window.** Reboot, shutdown and upgrade of a machine, and nothing else. Only inside a time-limited write window that you open with your fingerprint or device credential, and only with a certificate whose Talos role allows that call (`os:operator` or `os:admin`). With an `os:reader` certificate poctos stays a read-only browser |
+| 0.6 | **Writes behind a window.** Reboot and shutdown of a machine, and nothing else. Only inside a time-limited write window that you open with your fingerprint or device credential, and only with a certificate whose Talos role allows that call (`os:operator` or `os:admin`). With an `os:reader` certificate poctos stays a read-only browser |
 | 1.0 | **Release.** A full accessibility and tablet pass, a performance budget, a reproducible build, F-Droid, and a guide that covers every feature |
 
 1.0 is released only after independent security, usability and architecture reviews.
@@ -27,6 +27,9 @@ Which Talos versions poctos can talk to follows its client library, talos-kmp: s
 
 These come after 1.0 or never:
 
+- **Upgrading a machine.** It comes after 1.0 at the earliest, once there is more experience with what can go wrong:
+  the installer image of an Image Factory schematic, a skipped minor release, a downgrade. Use `talosctl upgrade`.
+- **Force, a staged upgrade and the power-cycle reboot.**
 - **Reset of a machine.** If it ever comes, only with the typed hostname and a second confirmation, never one tap.
 - **Applying or patching a machine config.**
 - **Bootstrap and etcd operations:** snapshot, defragmentation, removing a member.

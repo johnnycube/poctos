@@ -5,19 +5,17 @@
 
 ## Added
 
-- **Reboot, shut down and upgrade.** A machine's new **Actions** reboot it, shut it down or upgrade it, one machine at a
-  time and nothing more: no reset, no force, no staged upgrade, no power cycle. Each needs a write window for its
-  cluster, which your fingerprint or screen lock opens for 10 minutes; going to the background, a lock or **Close write
-  window** closes it sooner, and the cluster chip counts it down. Reboot and shutdown need an `os:operator` or
-  `os:admin` certificate, upgrade `os:admin`; with `os:reader` nothing changes. Before the sheet and again right before
-  the send, the machine is asked who it is, and an address that now answers as another machine gets no write. A reboot
-  is confirmed by holding its button for a second, a shutdown and an upgrade by typing the hostname as shown, with its
-  domain if it has one; the upgrade image is typed or pasted, shown whole above the button, with a warning for a
-  downgrade, a skipped minor release, the same release, a tag without a release or a source other than Sidero Labs or
-  the Image Factory. A control plane node warns what etcd keeps while it is away. After the write poctos follows the
-  machine until it is back, or off (or, when it never answered, may be off), and an answer that never came is shown as
-  an unknown outcome, without a retry. Every write is recorded before and after the call in an action log in the
-  encrypted database. See Writes in the guide.
+- **Reboot and shut down.** A machine's new **Actions** reboot it or shut it down, one machine at a time and nothing
+  more: no upgrade, no reset, no force, no power cycle. Each needs a write window for its cluster, which your
+  fingerprint or screen lock opens for 10 minutes; going to the background, a lock or **Close write window** closes it
+  sooner, and the cluster chip counts it down. Both need an `os:operator` or `os:admin` certificate; with `os:reader`
+  nothing changes. Before the sheet and again right before the send, the machine is asked who it is, and an address
+  that now answers as another machine gets no write. A reboot is confirmed by holding its button for a second, a
+  shutdown by typing the hostname as shown, with its domain if it has one. A control plane node says what etcd keeps
+  while it is away. After the write poctos follows the machine until it is back, or off (or, when it never answered,
+  may be off), and an answer that never came is shown as an unknown outcome, without a retry. Every write is recorded
+  before and after the call in an action log in the encrypted database. Upgrading a machine is not in poctos: it
+  waits for after 1.0 (the owner's decision of 8 December 2026); use `talosctl upgrade`. See Writes in the guide.
 - **Logs.** Tap a service on a machine to follow its log, or **Kernel log** for the kernel's messages, as
   `talosctl logs` and `talosctl dmesg` show them. The viewer works as pock8s's: new lines at the bottom while
   **Follow** is on, scroll back to pause, a button with the count of new lines to follow again, a filter that

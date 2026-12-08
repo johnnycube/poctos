@@ -23,11 +23,9 @@ import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
-import io.github.johnnycube.poctos.domain.usecase.write.CheckUpgradeImage
 import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
 import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
-import io.github.johnnycube.poctos.domain.usecase.write.ImageNote
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
@@ -78,7 +76,6 @@ class MachineWritesViewModelTest {
             CloseWriteWindow(window),
             ObserveLastWrite(log),
             PlanMachineWrite(clusters, sessions, window, log),
-            CheckUpgradeImage(),
             SendMachineWrite(clusters, sessions, window, log, TestTime(), SequentialIds("attempt-")),
             FollowMachineWrite(sessions, scope.testScheduler.timeSource),
             ObserveReloads(sessions),
@@ -165,7 +162,7 @@ class MachineWritesViewModelTest {
     }
 
     @Test
-    fun anOperatorMayNotUpgradeAndAReaderGetsNoWindow() = runWrites {
+    fun anOperatorMayRebootAndShutDownAndAReaderGetsNoWindow() = runWrites {
         val operator = Kit(this, TalosRole.OPERATOR).viewModel()
         assertEquals(setOf(MachineActionKind.REBOOT, MachineActionKind.SHUTDOWN), operator.state.value.access?.allowed)
         val readerKit = Kit(this, TalosRole.READER)
@@ -244,29 +241,6 @@ class MachineWritesViewModelTest {
         assertEquals(2, kit.session.writes.sent.size)
     }
 
-    @Test
-    fun anUpgradeWarnsAboutItsImageAndChecksTheReleaseAfter() = runWrites {
-        val kit = Kit(this)
-        val upgraded = kit.session.machines.getValue(worker.node).copy(version = Fixtures.version("v1.15.0"))
-        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.UPGRADING), running()))
-        val vm = kit.viewModel()
-        vm.onIntent(WriteIntent.OpenWindow)
-        vm.onIntent(WriteIntent.Start(MachineActionKind.UPGRADE))
-        val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
-        assertEquals(WriteFriction.TypedHostname("talos-worker-1"), plan.friction)
-        assertFalse(vm.state.value.sheet!!.complete, "no image yet")
-        vm.onIntent(WriteIntent.Image("ghcr.io/siderolabs/installer:v1.13.2"))
-        assertEquals(listOf<ImageNote>(ImageNote.Downgrade("v1.14.7", "v1.13.2")), vm.state.value.sheet?.imageNotes)
-        vm.onIntent(WriteIntent.Image("ghcr.io/siderolabs/installer:v1.15.0"))
-        assertEquals(emptyList(), vm.state.value.sheet?.imageNotes)
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed("talos-worker-1")))
-        assertEquals(listOf(MachineWrite(worker.node, MachineAction.Upgrade("ghcr.io/siderolabs/installer:v1.15.0"))), kit.session.writes.sent)
-        kit.session.machines[worker.node] = upgraded
-        advanceTimeBy(10.seconds)
-        val progress = assertNotNull(vm.state.value.progress)
-        assertEquals(FollowStep.BACK, progress.follow?.step)
-        assertEquals(true, progress.upgraded)
-    }
 
     @Test
     fun aControlPlaneSheetSaysWhatRemainsOfEtcd() = runWrites {

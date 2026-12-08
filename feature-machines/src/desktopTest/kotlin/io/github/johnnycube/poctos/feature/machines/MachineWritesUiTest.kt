@@ -39,10 +39,11 @@ class MachineWritesUiTest {
     }
 
     @Test
-    fun anOperatorSeesWhyItCannotUpgrade() = runDesktopComposeUiTest(width = 400, height = 900) {
-        setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(WriteSamples.operator, { intents += it }) } }
-        onNodeWithTag(WriteTags.action(MachineActionKind.UPGRADE)).assertDoesNotExist()
-        onNodeWithText("os:operator", substring = true).assertExists()
+    fun aReaderSeesWhyItCannotWrite() = runDesktopComposeUiTest(width = 400, height = 900) {
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(WriteSamples.reader, { intents += it }) } }
+        MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertDoesNotExist() }
+        onNodeWithTag(WriteTags.OPEN_WINDOW).assertDoesNotExist()
+        onNodeWithText("os:reader", substring = true).assertExists()
     }
 
     @Test

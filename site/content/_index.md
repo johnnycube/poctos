@@ -90,7 +90,7 @@ rows:
   - state: notyet
     name: Writes
     text: >-
-      No reboot, shutdown or upgrade: no write call of the Talos API exists in the app. Reset and changes to the
+      No reboot or shutdown: no write call of the Talos API exists in the app. Reset and changes to the
       machine config are not planned.
     link: docs/roadmap/
     linkText: Planned for 0.6

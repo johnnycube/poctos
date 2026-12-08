@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.minutes
 
 class ObserveWriteAccessTest {
     @Test
-    fun anOperatorMayRebootAndShutDownButNotUpgrade() = runTest {
+    fun anOperatorMayRebootAndShutDown() = runTest {
         val kit = WriteKit(TalosRole.OPERATOR, testScheduler.timeSource)
         ObserveWriteAccess(kit.clusters, kit.window)(kit.cluster.id).test {
             assertEquals(WriteAccess(listOf("os:operator"), setOf(MachineActionKind.REBOOT, MachineActionKind.SHUTDOWN), null), awaitItem())

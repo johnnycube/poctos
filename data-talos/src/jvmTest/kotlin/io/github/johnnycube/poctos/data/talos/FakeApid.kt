@@ -13,9 +13,6 @@ import dev.talos.api.machine.RebootResponse
 import dev.talos.api.machine.Shutdown
 import dev.talos.api.machine.ShutdownRequest
 import dev.talos.api.machine.ShutdownResponse
-import dev.talos.api.machine.Upgrade
-import dev.talos.api.machine.UpgradeRequest
-import dev.talos.api.machine.UpgradeResponse
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -162,13 +159,12 @@ internal class FakeApid(
     }
 
     /**
-     * Answers the writes Reboot, Shutdown and Upgrade from [writes] as a Talos node does: by the role in the client
+     * Answers the writes Reboot and Shutdown from [writes] as a Talos node does: by the role in the client
      * certificate, with `FAILED_PRECONDITION` in container mode, and otherwise with a new actor id.
      */
     fun writes(writes: FakeWrites) {
         on(FakeWrites.REBOOT) { writes.answer(it, FakeWrites.REBOOT, RebootRequest.ADAPTER.decode(grpcBody(it))) }
         on(FakeWrites.SHUTDOWN) { writes.answer(it, FakeWrites.SHUTDOWN, ShutdownRequest.ADAPTER.decode(grpcBody(it))) }
-        on(FakeWrites.UPGRADE) { writes.answer(it, FakeWrites.UPGRADE, UpgradeRequest.ADAPTER.decode(grpcBody(it))) }
     }
 
     override fun close() = server.close()
@@ -356,12 +352,13 @@ internal class FakeStream : SocketHandler {
 
 /**
  * The writes a [FakeApid] answers, as a Talos node of 1.12 to 1.14 does. A copy of talos-kmp's own test fake (its
- * `FakeApid.kt`, internal to its tests), so the gateway is tested against the same behaviour:
+ * `FakeApid.kt`, internal to its tests), so the gateway is tested against the same behaviour, without the upgrade,
+ * which poctos never sends (Q66):
  *
- * - by the roles in the organizations of the client certificate: Reboot and Shutdown for `os:admin` and `os:operator`,
- *   Upgrade for `os:admin` alone; any other role is `PERMISSION_DENIED` "not authorized", before anything happens;
+ * - by the roles in the organizations of the client certificate: Reboot and Shutdown for `os:admin` and `os:operator`;
+ *   any other role is `PERMISSION_DENIED` "not authorized", before anything happens;
  * - with [containerMode], as a node in docker: `FAILED_PRECONDITION` "method is not supported in container mode";
- * - otherwise accepted, with a new actor id, and for Upgrade the ack "Upgrade request received".
+ * - otherwise accepted, with a new actor id.
  *
  * [received] holds each request that passed the role check, with the node it named.
  */
@@ -380,8 +377,7 @@ internal class FakeWrites(private val containerMode: Boolean = false) {
         received += Received(method, call.headers["node"], request, actorId)
         return when (method) {
             REBOOT -> FakeApid.ok(RebootResponse(listOf(Reboot(actor_id = actorId))))
-            SHUTDOWN -> FakeApid.ok(ShutdownResponse(listOf(Shutdown(actor_id = actorId))))
-            else -> FakeApid.ok(UpgradeResponse(listOf(Upgrade(ack = "Upgrade request received", actor_id = actorId))))
+            else -> FakeApid.ok(ShutdownResponse(listOf(Shutdown(actor_id = actorId))))
         }
     }
 
@@ -397,12 +393,10 @@ internal class FakeWrites(private val containerMode: Boolean = false) {
     companion object {
         const val REBOOT = "/machine.MachineService/Reboot"
         const val SHUTDOWN = "/machine.MachineService/Shutdown"
-        const val UPGRADE = "/machine.MachineService/Upgrade"
 
         private val ALLOWED = mapOf(
             REBOOT to setOf("os:admin", "os:operator"),
             SHUTDOWN to setOf("os:admin", "os:operator"),
-            UPGRADE to setOf("os:admin"),
         )
     }
 }

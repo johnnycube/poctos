@@ -23,7 +23,6 @@ class ActionLogTest {
         node: String = "10.20.0.21",
         cluster: ClusterId = lab,
         action: MachineActionKind = MachineActionKind.REBOOT,
-        image: String? = null,
         detail: String? = null,
     ) = ActionLogEntry(
         at = Instant.parse("2026-12-08T14:02:03.123456789Z"),
@@ -34,7 +33,6 @@ class ActionLogTest {
         node = node,
         hostname = "talos-worker-1",
         action = action,
-        image = image,
         outcome = outcome,
         detail = detail,
     )
@@ -44,8 +42,8 @@ class ActionLogTest {
         val rows = listOf(
             row(),
             row(outcome = ActionOutcome.ACCEPTED, detail = "a3f2c1"),
-            row(attempt = "a2", action = MachineActionKind.UPGRADE, image = "ghcr.io/siderolabs/installer:v1.14.8"),
-            row(attempt = "a2", action = MachineActionKind.UPGRADE, image = "ghcr.io/siderolabs/installer:v1.14.8", outcome = ActionOutcome.UNKNOWN, detail = "TIMEOUT"),
+            row(attempt = "a2", action = MachineActionKind.SHUTDOWN),
+            row(attempt = "a2", action = MachineActionKind.SHUTDOWN, outcome = ActionOutcome.UNKNOWN, detail = "TIMEOUT"),
         )
         rows.forEach { log.append(it) }
         assertEquals(rows, log.all())
@@ -69,6 +67,20 @@ class ActionLogTest {
             log.append(row("a5"))
             assertEquals(listOf("a5"), awaitItem().map { it.attempt })
         }
+    }
+
+    /**
+     * Q66: the upgrade is out, its rows are not. The schema of 0.6's migration still takes one, as a development build
+     * before Q66 wrote it; the log leaves it out rather than read it as another action.
+     */
+    @Test
+    fun `a row of the upgrade a development build wrote is left out`() = runTest {
+        val columns = "at, attempt, cluster_id, cluster_name, roles, node, hostname, action, image, outcome, detail"
+        db.exec("INSERT INTO action_log ($columns) VALUES (0, 'a0', 'lab', 'lab', '', '10.20.0.21', 'h', 'UPGRADE', 'img', 'STARTED', NULL)")
+        assertEquals(emptyList(), log.all())
+        log.append(row())
+        assertEquals(listOf(row()), log.all())
+        assertEquals(2, db.rows("action_log"))
     }
 
     @Test

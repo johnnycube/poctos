@@ -8,8 +8,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The gateway's half of "only through `SendMachineWrite`" (CONTRIBUTING.md, product rules), checked on every Kotlin file of
- * the repository outside the tests: only [TalosMachineWrites] names a write of talos-kmp.
+ * The gateway's half of "only through `SendMachineWrite`" (the repository guide, product rules), checked on every Kotlin
+ * file of the repository outside the tests: only [TalosMachineWrites] names a write of talos-kmp, and nothing names its
+ * upgrade, that adapter included. The owner took the upgrade out (Q66, 8 December 2026), and talos-kmp keeps its call.
+ * Force and the power-cycle mode are not sent either (Q68): the adapter passes the node and nothing else.
  *
  * The scan matches the names, whatever the receiver and whatever the shape: `client.reboot(…)`, an alias's
  * `talos.reboot(…)`, `it.upgrade(…)` in a `let`, a bare `shutdown(…)` in `with(client) { … }`, a reference
@@ -30,6 +32,45 @@ class WritesArchitectureTest {
         assertTrue(WRITE_ADAPTER in sources, "the adapter is at $WRITE_ADAPTER")
         assertTrue(sources.keys.any { it.startsWith("app-android/src/main/") }, "the app's sets are scanned too")
         assertEquals(emptyList(), offenders(sources.filterKeys { it != WRITE_ADAPTER }))
+    }
+
+    /**
+     * Q66: the library's `upgrade`, its request and its gRPC method are named nowhere, the write adapter included, so
+     * no code path of poctos can send one.
+     */
+    @Test
+    fun nothingNamesTheUpgradeOfTheLibraryTheWriteAdapterIncluded() {
+        assertEquals(emptyList(), upgrades(sources))
+    }
+
+    /** The breach evidence: the adapter as it was before Q66, and every other shape of an upgrade, fail the scan. */
+    @Test
+    fun theUpgradeScanCatchesTheAdapterAsItWasAndEveryShape() {
+        val adapterBeforeQ66 = sources.getValue(WRITE_ADAPTER).replace(
+            "MachineAction.Shutdown -> client.shutdown(write.node)",
+            "MachineAction.Shutdown -> client.shutdown(write.node)\n" +
+                "                    is MachineAction.Upgrade -> client.upgrade(write.node, action.image, timeout = UPGRADE_ANSWER_TIMEOUT)",
+        )
+        assertTrue(adapterBeforeQ66 != sources.getValue(WRITE_ADAPTER), "the adapter still has the line the breach goes after")
+        assertEquals(1, upgrades(mapOf(WRITE_ADAPTER to adapterBeforeQ66)).size)
+        val shapes = listOf(
+            "suspend fun a() { client.upgrade(node, image) }",
+            "suspend fun a() { with(client) { upgrade(node, image) } }",
+            "val go = client::upgrade",
+            "suspend fun a() = client.`upgrade`(node, image)",
+            "fun a() = UpgradeRequest(image = image)",
+            "fun a() = \"/machine.MachineService/Upgrade\"",
+        )
+        shapes.forEach { assertTrue(upgrades(mapOf(WRITE_ADAPTER to it)).isNotEmpty(), it) }
+    }
+
+    /** Q68: a reboot and a shutdown go out with the library's defaults: the node, no mode, no force. */
+    @Test
+    fun theAdapterSendsRebootAndShutdownWithTheDefaults() {
+        val calls = WRITE_CALL.findAll(code(sources.getValue(WRITE_ADAPTER))).map { it.value }.toList()
+        assertEquals(listOf("client.reboot(write.node)", "client.shutdown(write.node)"), calls)
+        val powerCycle = WRITE_CALL.findAll(code("suspend fun a() = client.reboot(write.node, RebootMode.POWERCYCLE)")).map { it.value }
+        assertEquals(listOf("client.reboot(write.node, RebootMode.POWERCYCLE)"), powerCycle.toList())
     }
 
     @Test
@@ -65,7 +106,7 @@ class WritesArchitectureTest {
             val quote = '"'
             val reboot = "client.reboot(node)" // client.shutdown(node)
             val upgraded = MachineAction.Reboot
-            val kind = MachineActionKind.UPGRADE
+            val stage = MachineStage.UPGRADING
         """.trimIndent()
         assertEquals(emptyList(), offenders(mapOf("x/src/commonMain/Fine.kt" to harmless)))
     }
@@ -78,6 +119,12 @@ class WritesArchitectureTest {
         assertTrue("ticket.claim() ?: return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)" in send.first(), send.first())
         assertTrue("ticket.cluster != clusterId" in send[1], send[1])
         assertEquals(1, Regex("""override\s+suspend\s+fun""").findAll(adapter).count())
+    }
+
+    private fun upgrades(files: Map<String, String>): List<String> = files.flatMap { (file, text) ->
+        val raw = text.lines().filter { UPGRADE_PATH.containsMatchIn(it) }.map { "$file: ${it.trim()}" }
+        val code = code(text)
+        (UPGRADE.findAll(code) + UPGRADE_PROTOCOL.findAll(code)).map { "$file: ${it.value.trim()}" }.toList() + raw
     }
 
     private fun offenders(files: Map<String, String>): List<String> = files.flatMap { (file, text) ->
@@ -101,6 +148,16 @@ class WritesArchitectureTest {
 
         /** A write's gRPC method, even in a string. */
         val METHOD_PATH = Regex("""machine\.MachineService/(Reboot|Shutdown|Upgrade)\b""")
+
+        /** The library's upgrade as a call or a reference, in any shape [WRITE] knows. */
+        val UPGRADE = Regex("""(\.|::)\s*upgrade\b|(?<![\w.:])upgrade\s*[({]""")
+
+        val UPGRADE_PROTOCOL = Regex("""\bUpgrade(Request|Response)\b""")
+
+        val UPGRADE_PATH = Regex("""machine\.MachineService/Upgrade\b""")
+
+        /** A whole call of the library's reboot or shutdown, with its arguments up to the first closing parenthesis. */
+        val WRITE_CALL = Regex("""\bclient\.(reboot|shutdown)\([^)]*\)""")
 
         /**
          * The code without comments, string text, backticks and function declarations, so a KDoc or `fun reboot(…)` is no
