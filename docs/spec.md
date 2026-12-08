@@ -67,14 +67,25 @@ The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStat
 | `LicenceText(entry)` | The full texts of one entry, by its id in the index |
 
 **Licences** is a text action at the foot of Home, with clusters and without (poctos has no settings screen; pock8s puts
-its entry in Settings). It drills to `Licences`, a list by group (the app, fonts, glyph sets, libraries, protocol
-definitions) with each entry's licence in a few words; a row drills to `LicenceText`, which shows the texts of the entry
-whole, one under the other, under their file names. The texts are the files of `assets/licenses/` and nothing else is
-read: no network, and a name that is not a plain file name is refused. `assets/licenses/index.json`
-(`app-android/licenses/index.json`) lists the entries; `verifyLicenceIndex`, part of `check`, fails unless every module
-of the release runtime classpath is covered by an entry, every pattern still matches, every text exists and is named, and
-Bouncy Castle, Wire and the Talos protocol definitions (MPL-2.0) are in it. Paragraphs are set to the screen's width,
-tables and rules keep their lines; the words and their order are the file's.
+its entry in Settings > About). It drills to `Licences`, a list by group (This app, Fonts, Glyph sets in the monospace
+font, Libraries, Protocol definitions; an empty group is not drawn), each row with the name, what it is and its licence
+in that order, so a screen reader names the part before its licence. A row drills to `LicenceText`, which shows the
+licence and the note, then the texts of the entry whole, one under the other, each under its file name as a heading. On
+expanded windows the text sits beside the list, as a machine beside its member list (`PaneLayout`), the row of the open
+text is marked, and another row replaces the text; on compact and medium windows the two are shown one at a time. Back,
+Esc and the arrow all pop the stack, the list keeps its scroll position when a text closes, and a text opens at its
+top. The texts are the files of `assets/licenses/` and nothing else is read: no network, and a name that is not a
+plain file name is refused. If the index cannot be read the screen says "The licences could not be read from the app.
+Reinstalling poctos restores it." with **Retry**.
+
+`assets/licenses/index.json` (`app-android/licenses/index.json`) lists the entries, the same format as in pock8s:
+`{version, entries: [{id, group, name, licence, note, texts, modules}]}`. `verifyLicenceIndex`, part of `check` and a
+dependency of `releaseApk`, fails unless every module of the release runtime classpath (by the group and name of the
+module, the root build's own projects left out) is covered by an entry, every pattern still matches, every text exists
+and is named, every library entry covers a module, Bouncy Castle, Wire, talos-kmp and the Talos protocol definitions
+(MPL-2.0) are in it, and the NOTICE copies equal their originals (`poctos-NOTICE.txt` the root `NOTICE`,
+`talos-kmp-NOTICE.txt` talos-kmp's). `Apache-2.0.txt` is the repository's `LICENSE`. Paragraphs are set to the screen's
+width, tables and rules keep their lines; the words and their order are the file's.
 
 Opening a machine from the list drills; opening another one while a machine is on top replaces it, so Back always
 returns to the list. A log or an area drills from its machine the same way, and another log or area of that machine
