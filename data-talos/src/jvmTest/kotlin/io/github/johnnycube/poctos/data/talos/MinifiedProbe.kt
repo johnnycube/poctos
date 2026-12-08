@@ -36,8 +36,9 @@ import kotlin.time.Clock
 
 /**
  * What the app does with a talosconfig, as a program: read it for the review, build the session, ask the first node for
- * its version, follow its kernel log to the first line, list its disks and read the CA's end date. [MinifiedGatewayTest] runs it from the jar that R8 shrinks with the app's rules, so it may only use
- * what the gateway's runtime classpath holds: no test fixture, no `kotlin.test`.
+ * its version, follow its kernel log to the first line, list its disks, links, addresses and mounts, and read the CA's
+ * end date. [MinifiedGatewayTest] runs it from the jar that R8 shrinks with the app's rules, so it may only use what
+ * the gateway's runtime classpath holds: no test fixture, no `kotlin.test`.
  */
 object MinifiedProbe {
     const val REPLACEMENTS = "--replacements"
@@ -80,13 +81,27 @@ object MinifiedProbe {
                 when (val version = session.version(null)) {
                     is Outcome.Failure -> "FAILED version: ${version.failure} because: ${why(cluster, identity)}"
                     is Outcome.Success -> when (val log = session.log(null, LogSource.Kernel, 0).first()) {
-                        is LogEvent.Line -> when (val disks = session.disks(null)) {
-                            is Outcome.Failure -> "FAILED disks: ${disks.failure}"
-                            // The CA's end date as the certificate warning reads it, through Bouncy Castle after R8.
-                            is Outcome.Success ->
-                                "OK key=${certificate.keyAlgorithm} issues=${preview.issues} version=${version.value.tag} " +
-                                    "log=${log.line.text} disks=${disks.value.joinToString { it.devPath }} " +
-                                    "caEnds=${TalosCertificateDates().notAfter(credentials.caPem) != null}"
+                        // Each resource decodes its spec with classes of its own, which R8 must keep readable.
+                        is LogEvent.Line -> {
+                            val disks = session.disks(null)
+                            val links = session.networkLinks(null)
+                            val addresses = session.networkAddresses(null)
+                            val mounts = session.mounts(null)
+                            when {
+                                disks is Outcome.Failure -> "FAILED disks: ${disks.failure}"
+                                links is Outcome.Failure -> "FAILED links: ${links.failure}"
+                                addresses is Outcome.Failure -> "FAILED addresses: ${addresses.failure}"
+                                mounts is Outcome.Failure -> "FAILED mounts: ${mounts.failure}"
+                                // The CA's end date as the certificate warning reads it, through Bouncy Castle after R8.
+                                else ->
+                                    "OK key=${certificate.keyAlgorithm} issues=${preview.issues} version=${version.value.tag} " +
+                                        "log=${log.line.text} disks=${disks.getOrNull()!!.joinToString { it.devPath }} " +
+                                        "links=${links.getOrNull()!!.joinToString { "${it.id}:${it.state}:${it.hardware}" }} " +
+                                        "addresses=" +
+                                        "${addresses.getOrNull()!!.joinToString { "${it.address}@${it.linkName}:${it.scope}" }} " +
+                                        "mounts=${mounts.getOrNull()!!.joinToString { "${it.target}:${it.filesystem}:${it.encrypted}" }} " +
+                                        "caEnds=${TalosCertificateDates().notAfter(credentials.caPem) != null}"
+                            }
                         }
                         else -> "FAILED log: $log"
                     }

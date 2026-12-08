@@ -2,11 +2,20 @@ package io.github.johnnycube.poctos.data.talos
 
 import dev.talos.api.common.Data
 import dev.talos.api.common.Metadata
+import dev.talos.api.common.NetIPPrefix
 import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
 import dev.talos.api.resource.definitions.block.DiskSpec
+import dev.talos.api.resource.definitions.block.MountStatusSpec
+import dev.talos.api.resource.definitions.enums.BlockFilesystemType
+import dev.talos.api.resource.definitions.enums.NethelpersLinkType
+import dev.talos.api.resource.definitions.enums.NethelpersOperationalState
+import dev.talos.api.resource.definitions.enums.NethelpersScope
+import dev.talos.api.resource.definitions.network.AddressStatusSpec
+import dev.talos.api.resource.definitions.network.LinkStatusSpec
 import okio.ByteString.Companion.encodeUtf8
+import okio.ByteString.Companion.toByteString
 import java.io.DataInputStream
 import java.io.File
 import java.net.InetAddress
@@ -337,7 +346,37 @@ class MinifiedGatewayTest {
             // A followed log reads a stream of messages, which the version's single answer does not.
             apid.answer("/machine.MachineService/Dmesg", Data(common_bytes = "kern: info: probe\n".encodeUtf8()))
             // A COSI resource decodes its spec from bytes of its own, which R8 must leave readable.
-            apid.cosi(listOf(FakeApid.cosiResource("runtime", "Disks.block.talos.dev", "sda", DiskSpec(size = 1, dev_path = "/dev/sda"))))
+            apid.cosi(
+                listOf(
+                    FakeApid.cosiResource("runtime", "Disks.block.talos.dev", "sda", DiskSpec(size = 1, dev_path = "/dev/sda")),
+                    FakeApid.cosiResource(
+                        "network",
+                        "LinkStatuses.net.talos.dev",
+                        "eth0",
+                        LinkStatusSpec(
+                            type = NethelpersLinkType.LINK_ETHER,
+                            mtu = 1500,
+                            operational_state = NethelpersOperationalState.OPER_STATE_UP,
+                        ),
+                    ),
+                    FakeApid.cosiResource(
+                        "network",
+                        "AddressStatuses.net.talos.dev",
+                        "eth0/10.5.0.2/24",
+                        AddressStatusSpec(
+                            address = NetIPPrefix(byteArrayOf(10, 5, 0, 2).toByteString(), 24),
+                            link_name = "eth0",
+                            scope = NethelpersScope.SCOPE_GLOBAL,
+                        ),
+                    ),
+                    FakeApid.cosiResource(
+                        "runtime",
+                        "MountStatuses.block.talos.dev",
+                        "EPHEMERAL",
+                        MountStatusSpec(target = "/var", filesystem = BlockFilesystemType.FILESYSTEM_TYPE_XFS),
+                    ),
+                ),
+            )
             val (_, certificate) = pki.client("os:reader", keys = keys)
             val context = TestPki.Context(
                 "probe",
@@ -348,15 +387,16 @@ class MinifiedGatewayTest {
                 keyPem(keys),
             )
             val (exit, output) = probe(pki.talosconfig("probe", context))
-            val expected = "OK key=$algorithm issues=[] version=v1.14.7 log=kern: info: probe disks=/dev/sda caEnds=true"
+            val expected = "OK key=$algorithm issues=[] version=v1.14.7 log=kern: info: probe disks=/dev/sda " +
+                "links=eth0:UP:ETHERNET addresses=10.5.0.2/24@eth0:GLOBAL mounts=/var:xfs:false caEnds=true"
             assertEquals(expected, verdict(output), output)
             assertEquals(0, exit, output)
             assertEquals(
-                listOf("/machine.MachineService/Version", "/machine.MachineService/Dmesg", "/cosi.resource.State/List"),
+                listOf("/machine.MachineService/Version", "/machine.MachineService/Dmesg") + List(4) { "/cosi.resource.State/List" },
                 apid.requests.map { it.url.encodedPath },
             )
-            if (cipherSuite != null) assertEquals(List(3) { cipherSuite }, apid.negotiatedCipherSuites)
-            assertEquals(List(3) { "TLSv1.3" }, apid.negotiatedTlsVersions)
+            if (cipherSuite != null) assertEquals(List(6) { cipherSuite }, apid.negotiatedCipherSuites)
+            assertEquals(List(6) { "TLSv1.3" }, apid.negotiatedTlsVersions)
         }
     }
 
