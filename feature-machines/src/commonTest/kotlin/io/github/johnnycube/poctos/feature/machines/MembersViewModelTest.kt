@@ -339,6 +339,49 @@ class MembersViewModelTest {
     }
 
     /**
+     * Review G2: a poll counts only once every control plane answered in it. 11 s after a poll without a leader, one
+     * node answers without a leader again while the others, which have one now, are still asked: with the answers of
+     * the poll before that would be "no leader anywhere", and it is not.
+     */
+    @Test
+    fun aPollCountsOnlyOnceEveryControlPlaneAnsweredInIt() = runTest {
+        leader(0UL)
+        val members = viewModel()
+        testScheduler.advanceTimeBy(11.seconds)
+        leader(1UL, nodes = controlPlanes.drop(1))
+        harness.homelab.hold(TalosCall.ETCD_STATUS, nodes = controlPlanes.drop(1).toSet())
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.noLeader().none { it.lasting })
+        assertFalse(members.quorumLost())
+        harness.homelab.release()
+        assertEquals(listOf("talos-cp-1"), members.noLeader().map { it.hostname })
+        assertFalse(members.quorumLost())
+    }
+
+    /**
+     * The owner's rule: a control plane out of reach has no say. Two that answer without a leader for 10 s or more
+     * have lost the quorum with it; two with a leader hold it.
+     */
+    @Test
+    fun oneOutOfReachAndTwoWithoutALeaderForLongLoseTheQuorum() = runTest {
+        val down = controlPlanes[2]
+        val machine = harness.homelab.machines.getValue(down)
+        harness.homelab.machines[down] = machine.copy(failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("refused")))
+        leader(0UL, nodes = controlPlanes.take(2))
+        val members = viewModel()
+        assertFalse(members.quorumLost())
+        testScheduler.advanceTimeBy(11.seconds)
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(2, members.noLeader().count { it.lasting })
+        assertTrue(members.quorumLost())
+
+        leader(1UL, nodes = controlPlanes.take(2))
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(emptyList(), members.noLeader())
+        assertFalse(members.quorumLost())
+    }
+
+    /**
      * Review N1: the answers of the poll before stay on screen until the new ones come, and never count as a second
      * poll. Late enough, a refresh whose etcd answers are still on their way is not lasting; their fresh answers decide.
      */

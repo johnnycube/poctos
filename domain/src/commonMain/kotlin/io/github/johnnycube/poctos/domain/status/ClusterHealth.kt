@@ -36,8 +36,8 @@ sealed interface HealthFinding {
     /**
      * The etcd member of a control plane node has no leader at the moment ([EtcdMemberStatus.hasNoLeader]). Most
      * often an ordinary election runs, which ends within a second or two, so it is unknown, neither healthy nor lost.
-     * [lasting]: no control plane node's member has had a leader for [NoLeaderWatch.Lasts] or longer, in fresh answers
-     * from all of them ([NoLeaderWatch]), which an election does not explain; a warning, and the quorum counts the
+     * [lasting]: no control plane node that answered has had a leader for [NoLeaderWatch.Lasts] or longer, in complete
+     * polls of fresh answers ([NoLeaderWatch]), which an election does not explain; a warning, and the quorum counts the
      * member as lost.
      */
     data class EtcdNoLeader(val hostname: String, val lasting: Boolean = false) : HealthFinding {
@@ -124,7 +124,8 @@ object ClusterHealth {
      * [etcd] holds the etcd status of each control plane node the same way. [etcdMembers] is the member list and the
      * node it came from, the first control plane node that answered it, or the last one asked when none did; null
      * while it is asked, or when the cluster lists no control plane node. [noLeaderLasting]: no member has had a leader
-     * for long ([NoLeaderWatch.lasting]); it counts only while [etcd] still shows no leader anywhere.
+     * for long ([NoLeaderWatch.lasting]); it counts only while [etcd] still shows no leader anywhere
+     * ([noMemberHasALeader]).
      */
     fun of(
         members: List<ClusterMember>,
@@ -234,12 +235,16 @@ object ClusterHealth {
     }
 
     /**
-     * Whether every control plane node answered its etcd status and none of them has a leader: what fresh answers must
-     * show, [NoLeaderWatch.Lasts] apart, before a missing leader is no election.
+     * Whether every control plane node answered its etcd status, and each that answered it has no leader
+     * ([EtcdMemberStatus.hasNoLeader]), at least one: what complete polls must show, [NoLeaderWatch.Lasts] apart,
+     * before a missing leader is no election. A node that failed to answer has no say: a cluster whose reachable
+     * members never find a leader has lost its quorum, whether or not one more member is out of reach.
      */
-    fun noMemberHasALeader(controlPlanes: List<ClusterMember>, etcd: Map<String, Outcome<EtcdMemberStatus>>): Boolean =
-        controlPlanes.isNotEmpty() &&
-            controlPlanes.all { (etcd[it.node] as? Outcome.Success)?.value?.hasNoLeader == true }
+    fun noMemberHasALeader(controlPlanes: List<ClusterMember>, etcd: Map<String, Outcome<EtcdMemberStatus>>): Boolean {
+        if (!controlPlanes.all { it.node in etcd }) return false
+        val answered = controlPlanes.mapNotNull { (etcd[it.node] as? Outcome.Success)?.value }
+        return answered.isNotEmpty() && answered.all { it.hasNoLeader }
+    }
 }
 
 private fun Outcome<HealthVerdict>?.isUnreachable(): Boolean = this?.failureOrNull()?.isConnectivity == true

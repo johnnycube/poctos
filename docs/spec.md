@@ -160,10 +160,11 @@ Above the rows, scrolling with them, the list says what it found about the clust
   and member list failures are folded into it), or not asked; for an etcd member not healthy (its alarm), learning,
   or with no leader at the moment (leader id 0, not a learner, and no error but etcd's own `etcdserver: no leader`,
   which etcd adds whenever it has none; any other error is an alarm: unknown, as an ordinary election is, and counted
-  for the quorum neither as healthy nor as lost. `NoLeaderWatch`: when a complete poll of fresh answers, at least 10 s after the
-  first that found no leader anywhere, still finds none, it is no election: a warning on each member, and they count
-  as lost, so the quorum is lost. Answers kept from the poll before never count, and a fresh answer with a leader ends
-  it); a voting member of the member list that is neither healthy nor one of the
+  for the quorum neither as healthy nor as lost. `NoLeaderWatch`: a poll is complete once every control plane node
+  answered in it, success or failure; when a complete poll at least 10 s after the first that found no leader
+  anywhere still finds none, it is no election: a warning on each member, and they count as lost, so the quorum is
+  lost. "No leader anywhere": every node that answered has none, and at least one answered; a node out of reach has
+  no say. Answers kept from the poll before never count, and a fresh answer with a leader ends it); a voting member of the member list that is neither healthy nor one of the
   control plane nodes discovery lists (`EtcdMemberNotSeen`, a warning); an etcd status or member list not asked; a
   cluster with members but no control plane node (`NoControlPlane`, unknown); and a lost quorum, judged only once
   every control plane answered. A part that could not be asked never counts as healthy, and fewer healthy members

@@ -103,6 +103,7 @@ class FakeClusterSession(
 
     private var held: CompletableDeferred<Unit>? = null
     private var heldCalls: Set<TalosCall> = emptySet()
+    private var heldNodes: Set<String>? = null
     var ignoresCancellation: Boolean = false
 
     /** Calls that waited for their answer when they were cancelled. */
@@ -119,10 +120,11 @@ class FakeClusterSession(
     var inFlightAtClose: Int? = null
         private set
 
-    /** Calls of [calls] from now on wait for [release]. */
-    fun hold(vararg calls: TalosCall = TalosCall.entries.toTypedArray()) {
+    /** Calls of [calls] from now on wait for [release]; only those to [nodes] when given, so others answer meanwhile. */
+    fun hold(vararg calls: TalosCall = TalosCall.entries.toTypedArray(), nodes: Set<String>? = null) {
         if (held == null) held = CompletableDeferred()
         heldCalls = calls.toSet()
+        heldNodes = nodes
     }
 
     /** Answers the calls that wait, and lets the next ones answer at once. */
@@ -142,7 +144,7 @@ class FakeClusterSession(
     private suspend fun <T> answer(call: TalosCall, node: String?, value: (FakeMachine) -> T?): Outcome<T> {
         calls += call to node
         if (latency > Duration.ZERO) delay(latency)
-        held?.takeIf { call in heldCalls }?.let { wait ->
+        held?.takeIf { call in heldCalls && heldNodes.let { it == null || node in it } }?.let { wait ->
             inFlight++
             if (ignoresCancellation) {
                 withContext(NonCancellable) { wait.await() }
