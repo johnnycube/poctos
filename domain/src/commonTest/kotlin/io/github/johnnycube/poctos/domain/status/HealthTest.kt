@@ -77,4 +77,10 @@ class HealthTest {
         assertEquals(HardwareType.SIT_TUNNEL, HardwareType.of(776))
         assertEquals(HardwareType.OTHER, HardwareType.of(280))
     }
+
+    @Test
+    fun anEtcdMemberThatKnowsNoLeaderIsAWarning() {
+        assertEquals(HealthState.WARNING, TalosHealth.of(Fixtures.etcdStatus(1UL, 0UL)).state)
+        assertEquals(HealthState.HEALTHY, TalosHealth.of(Fixtures.etcdStatus(1UL, 2UL)).state)
+    }
 }

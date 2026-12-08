@@ -78,7 +78,7 @@ Each of these screens has its own refresh and its own **Every 30 s**.
 Only on control plane nodes; poctos never asks a worker for etcd.
 
 - This member's status: whether it leads, follows the leader (named by its member ID), or is a learner that is still
-  catching up,
+  catching up; a member that knows no leader, during an election or when it is cut off from the others, is a warning,
 - the database size and how much of it is in use,
 - the raft index and term,
 - alarms, such as `NOSPACE`, as a warning,

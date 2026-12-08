@@ -69,6 +69,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_learn
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_member_learner
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_member_self
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_members
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_no_leader
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_raft
 import io.github.johnnycube.poctos.feature.machines.resources.machine_kernel_log
 import io.github.johnnycube.poctos.feature.machines.resources.machine_kernel_log_hint
@@ -516,6 +517,7 @@ private fun EtcdPart(etcd: EtcdDetail) {
             when {
                 status.isLearner -> stringResource(Res.string.machine_etcd_learner)
                 status.isLeader -> stringResource(Res.string.machine_etcd_leader)
+                status.leaderId == 0UL -> stringResource(Res.string.machine_etcd_no_leader)
                 else -> stringResource(Res.string.machine_etcd_follower, Format.memberId(status.leaderId))
             },
             style = MaterialTheme.typography.bodyMedium,

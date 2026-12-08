@@ -65,6 +65,13 @@ two CAs, as during a CA rotation, the date is the later one's: the talosconfig w
 Talos client certificates from `talosctl config new` are valid for one year by default. Create a new one with your
 admin talosconfig, import it, and remove the old cluster from Home.
 
+## "etcd lists … as a voting member, but discovery does not show it."
+
+The member list of etcd names a member that is not among the machines discovery reports: often a control plane node
+that was wiped or replaced without leaving etcd first. Its vote still counts towards the quorum, so one more lost
+member may stop etcd. With an admin talosconfig, check `talosctl etcd members` and remove the member that is gone with
+`talosctl etcd remove-member`.
+
 ## "This machine's Talos version does not have …"
 
 The machine runs a Talos version that does not have this resource, so poctos cannot show its disks, mounts or network

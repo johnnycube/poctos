@@ -198,6 +198,57 @@ class MembersViewModelTest {
         assertEquals("talos-worker-2", finding.hostname)
     }
 
+    /** M2, review V1: the rows of a failed refresh are the last answer, so no verdict is drawn from them. */
+    @Test
+    fun aFailedRefreshShowsNoHealth() = runTest {
+        val members = viewModel()
+        assertNotNull(members.state.value.health)
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Unreachable("no route to host")
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(5, members.state.value.rows.size)
+        assertNull(members.state.value.health)
+
+        harness.homelab.failures.clear()
+        members.onIntent(MembersIntent.Refresh)
+        assertNotNull(members.state.value.health)
+    }
+
+    /** M3, review V2: the first control plane node cannot list the members; the next one does, and etcd is counted. */
+    @Test
+    fun theMemberListComesFromTheFirstControlPlaneThatAnswersIt() = runTest {
+        val machine = harness.homelab.machines.getValue("10.20.0.11")
+        harness.homelab.machines["10.20.0.11"] =
+            machine.copy(failures = mapOf(TalosCall.ETCD_MEMBERS to TalosFailure.Unreachable("no route")))
+        val health = assertNotNull(viewModel().state.value.health)
+        assertEquals(
+            listOf<String?>("10.20.0.11", "10.20.0.12"),
+            harness.homelab.calls.filter { it.first == TalosCall.ETCD_MEMBERS }.map { it.second },
+        )
+        assertEquals(3 to 3, health.etcdHealthy to health.etcdVoting)
+        assertTrue(health.findings.none { it is HealthFinding.EtcdMembersNotAsked })
+    }
+
+    /** Review R2: the first control plane node is down; it is one finding, and etcd is counted from the next. */
+    @Test
+    fun theFirstControlPlaneDownIsOneFindingAndEtcdIsStillCounted() = runTest {
+        val machine = harness.homelab.machines.getValue("10.20.0.11")
+        val down = TalosFailure.Unreachable("no route to host")
+        // Discovery answers through the endpoint; every call to the node itself fails.
+        harness.homelab.machines["10.20.0.11"] = machine.copy(failures = (TalosCall.entries - TalosCall.MEMBERS).associateWith { down })
+        val health = assertNotNull(viewModel().state.value.health)
+        assertEquals(
+            listOf("talos-cp-1", "talos-worker-2"),
+            health.findings.map {
+                when (it) {
+                    is HealthFinding.MachineUnreachable -> it.hostname
+                    is HealthFinding.MachineNotReady -> it.hostname
+                    else -> error("unexpected $it")
+                }
+            }.sorted(),
+        )
+        assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
+    }
+
     @Test
     fun everyControlPlaneIsAskedForItsEtcdStatusAndOneForTheMemberList() = runTest {
         viewModel()

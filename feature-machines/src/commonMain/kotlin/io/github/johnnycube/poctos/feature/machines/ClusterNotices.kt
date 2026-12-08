@@ -29,7 +29,9 @@ import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.health_asking
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_healthy
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_learner
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_member_not_seen
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_members_not_asked
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_no_leader
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_not_asked
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_not_healthy
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_quorum
@@ -37,6 +39,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.health_healthy
 import io.github.johnnycube.poctos.feature.machines.resources.health_machine
 import io.github.johnnycube.poctos.feature.machines.resources.health_machine_unreachable
 import io.github.johnnycube.poctos.feature.machines.resources.health_machines_ready
+import io.github.johnnycube.poctos.feature.machines.resources.health_no_control_plane
 import io.github.johnnycube.poctos.feature.machines.resources.health_show_all
 import io.github.johnnycube.poctos.feature.machines.resources.health_show_fewer
 import io.github.johnnycube.poctos.feature.machines.resources.health_title
@@ -176,6 +179,9 @@ private fun findingText(finding: HealthFinding): String = when (finding) {
     is HealthFinding.EtcdNotHealthy -> finding.verdict.reason?.let {
         stringResource(Res.string.health_etcd_not_healthy, finding.hostname, it)
     } ?: stringResource(Res.string.health_etcd_learner, finding.hostname)
+    is HealthFinding.EtcdNoLeader -> stringResource(Res.string.health_etcd_no_leader, finding.hostname)
+    is HealthFinding.EtcdMemberNotSeen -> stringResource(Res.string.health_etcd_member_not_seen, finding.name)
+    HealthFinding.NoControlPlane -> stringResource(Res.string.health_no_control_plane)
     is HealthFinding.EtcdNotAsked -> stringResource(Res.string.health_etcd_not_asked, finding.hostname, failureText(finding.failure))
     is HealthFinding.EtcdMembersNotAsked ->
         stringResource(Res.string.health_etcd_members_not_asked, finding.hostname, failureText(finding.failure))

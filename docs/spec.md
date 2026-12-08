@@ -152,14 +152,19 @@ Above the rows, scrolling with them, the list says what it found about the clust
   each version, oldest first, with the count of its machines. Every difference counts, a patch release too. A skew
   between Talos and Kubernetes is not counted.
 - **Cluster health (P3-4).** Computed from the answers poctos already reads, not from `talosctl health`, whose checks
-  need more than `os:reader`: each machine's status, the etcd status of every control plane node and the etcd member
-  list of the first one, all asked at once beside the machine statuses. One state, the worst of the findings, with how
-  many machines are ready and how many etcd members are healthy of those that vote. A finding each for a machine not
-  ready (its first reason), out of reach (unknown; its etcd failure is folded into it), or not asked; for an etcd
-  member not healthy (its alarm) or learning, an etcd status or member list not asked, and a lost quorum, judged only
-  once every control plane answered. A part that could not be asked never counts as healthy. While machines are asked
-  the report counts them and is progressing; none holds the others back. Findings sort worst first and fold after
-  three with **Show all**.
+  need more than `os:reader`: each machine's status and the etcd status of every control plane node, asked at once,
+  and beside them the etcd member list, asked of the control plane nodes in discovery's order until one answers it.
+  One state, the worst of the findings, with how many machines are ready and how many etcd members are healthy of
+  those that vote. A finding each for a machine not ready (its first reason), out of reach (unknown; its etcd status
+  and member list failures are folded into it), or not asked; for an etcd member not healthy (its alarm), learning,
+  or knowing no leader (leader id 0); a voting member of the member list that is neither healthy nor one of the
+  control plane nodes discovery lists (`EtcdMemberNotSeen`, a warning); an etcd status or member list not asked; a
+  cluster with members but no control plane node (`NoControlPlane`, unknown); and a lost quorum, judged only once
+  every control plane answered. A part that could not be asked never counts as healthy, and fewer healthy members
+  than voting ones is never healthy. While machines are asked the report counts them and is progressing; none holds
+  the others back. While the member list itself failed the health is not shown: the rows are the last answer. The
+  report is worked out once per state, when the screen reads it. Findings sort worst first and fold after three with
+  **Show all**.
 
 Each notice has its glyph and its sentence as one stop with the state as its state description. The table's header
 sticks to the top while the rows scroll.

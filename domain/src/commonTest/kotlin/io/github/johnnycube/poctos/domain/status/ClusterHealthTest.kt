@@ -106,12 +106,96 @@ class ClusterHealthTest {
         assertEquals(5, health.asking)
     }
 
+    /** Review R3: without a control plane node etcd cannot be judged, so the cluster is not called healthy. */
     @Test
-    fun aClusterWithoutControlPlaneNodesAsksNoEtcd() {
+    fun aClusterWithoutControlPlaneNodesAsksNoEtcdAndIsNotHealthy() {
         val workers = listOf(worker)
         val health = ClusterHealth.of(workers, mapOf(worker.node to ready), emptyMap(), null)
-        assertEquals(HealthState.HEALTHY, health.state)
+        assertEquals(listOf<HealthFinding>(HealthFinding.NoControlPlane), health.findings)
+        assertEquals(HealthState.UNKNOWN, health.state)
+        assertEquals(0, health.asking)
         assertEquals(null, health.etcdVoting)
+    }
+
+    /** Review R6: no members, nothing to judge and nothing invented. */
+    @Test
+    fun noMembersHaveNoFindings() {
+        val health = ClusterHealth.of(emptyList(), emptyMap(), emptyMap(), null)
+        assertEquals(emptyList(), health.findings)
+        assertEquals(0, health.machines)
+    }
+
+    /** Review R1: etcd lists a voting member that discovery does not show; its missing vote is a warning. */
+    @Test
+    fun anEtcdMemberDiscoveryDoesNotShowIsAFinding() {
+        val two = cps.take(2)
+        val list = (1..3).map { Fixtures.etcdMember(it.toULong(), "cp-$it", "10.0.0.$it") }
+        val health = ClusterHealth.of(
+            two,
+            two.associate { it.node to ready },
+            two.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdStatus((index + 1).toULong(), 1UL)) }.toMap(),
+            two[0] to Outcome.Success(list),
+        )
+        assertEquals(listOf<HealthFinding>(HealthFinding.EtcdMemberNotSeen("cp-3")), health.findings)
+        assertEquals(HealthState.WARNING, health.state)
+        assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
+    }
+
+    /** Fewer healthy members than voting ones is never healthy, even without a finding that explains it. */
+    @Test
+    fun fewerHealthyThanVotingIsNeverHealthy() {
+        val report = ClusterHealthReport(emptyList(), asking = 0, ready = 3, machines = 3, etcdHealthy = 2, etcdVoting = 3)
+        assertEquals(HealthState.WARNING, report.state)
+    }
+
+    /**
+     * Review R2: the first control plane node is out of reach. Its etcd status and the member list it could not give
+     * are folded into its one finding; the member list then comes from the next node that answers (the member list).
+     */
+    @Test
+    fun aMemberListThatCouldNotBeAskedOfANodeOutOfReachIsNotSaidTwice() {
+        val down = Outcome.Failure(TalosFailure.Unreachable("no route"))
+        val health = report(
+            machines = allReady() + (cps[0].node to down),
+            etcd = etcdHealthy() + (cps[0].node to down),
+            list = cps[0] to down,
+        )
+        assertEquals(listOf<HealthFinding>(HealthFinding.MachineUnreachable("cp-1", down.failure)), health.findings)
+        assertEquals(HealthState.UNKNOWN, health.state)
+    }
+
+    @Test
+    fun aMemberListFromTheNextNodeCountsTheQuorum() {
+        val down = Outcome.Failure(TalosFailure.Unreachable("no route"))
+        val health = report(
+            machines = allReady() + (cps[0].node to down),
+            etcd = etcdHealthy() + (cps[0].node to down),
+            list = cps[1] to Outcome.Success(etcdMembers),
+        )
+        assertEquals(listOf<HealthFinding>(HealthFinding.MachineUnreachable("cp-1", down.failure)), health.findings)
+        assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
+    }
+
+    /** Review R4: cp-2 and cp-3 answer, their etcd does not, and cp-1 knows no leader: the quorum is lost. */
+    @Test
+    fun etcdDownOnTwoNodesLosesTheQuorum() {
+        val down = Outcome.Failure(TalosFailure.Unreachable("etcd: connection refused"))
+        val etcd = mapOf(cps[0].node to Outcome.Success(Fixtures.etcdStatus(1UL, 0UL)), cps[1].node to down, cps[2].node to down)
+        val health = report(etcd = etcd)
+        assertEquals(HealthFinding.EtcdQuorumLost(healthy = 0, voting = 3), health.findings.first())
+        assertTrue(HealthFinding.EtcdNoLeader("cp-1") in health.findings)
+        assertEquals(2, health.findings.count { it is HealthFinding.EtcdNotAsked })
+        assertEquals(HealthState.FAILED, health.state)
+    }
+
+    /** Review R5, L2: a member that knows no leader is not healthy, alarm or not. */
+    @Test
+    fun membersWithoutALeaderAreNotHealthy() {
+        val etcd = cps.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdStatus((index + 1).toULong(), 0UL)) }.toMap()
+        val health = report(etcd = etcd)
+        assertEquals(3, health.findings.count { it is HealthFinding.EtcdNoLeader })
+        assertEquals(0 to 3, health.etcdHealthy to health.etcdVoting)
+        assertEquals(HealthState.FAILED, health.state)
     }
 
     @Test

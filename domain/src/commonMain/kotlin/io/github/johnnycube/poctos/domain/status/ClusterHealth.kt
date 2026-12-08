@@ -33,6 +33,27 @@ sealed interface HealthFinding {
         override val state: HealthState get() = verdict.state
     }
 
+    /**
+     * The etcd member of a control plane node knows no leader (leader id 0) and reports no alarm: an election runs, or
+     * the member is cut off from the others. It does not count as healthy.
+     */
+    data class EtcdNoLeader(val hostname: String) : HealthFinding {
+        override val state: HealthState get() = HealthState.WARNING
+    }
+
+    /**
+     * A voting member of etcd's member list that is not healthy and not one of the control plane nodes discovery
+     * lists: a machine that died or was wiped without leaving etcd. Its vote still counts towards the quorum.
+     */
+    data class EtcdMemberNotSeen(val name: String) : HealthFinding {
+        override val state: HealthState get() = HealthState.WARNING
+    }
+
+    /** Discovery lists machines but no control plane node, so etcd could not be judged at all. */
+    data object NoControlPlane : HealthFinding {
+        override val state: HealthState get() = HealthState.UNKNOWN
+    }
+
     /** The etcd status of a control plane node could not be asked, for example with a certificate that may not. */
     data class EtcdNotAsked(val hostname: String, val failure: TalosFailure) : HealthFinding {
         override val state: HealthState get() = stateOf(failure)
@@ -75,11 +96,15 @@ data class ClusterHealthReport(
     val etcdHealthy: Int?,
     val etcdVoting: Int?,
 ) {
-    /** Healthy only when every machine and etcd member answered and nothing was found. */
+    /**
+     * Healthy only when every machine and etcd member answered and nothing was found. Fewer healthy voting members than
+     * voting ones is never healthy, whatever explains it.
+     */
     val state: HealthState
         get() = when {
             findings.isNotEmpty() -> HealthState.worstOf(findings.map { it.state })
             asking > 0 -> HealthState.PROGRESSING
+            etcdHealthy != null && etcdVoting != null && etcdHealthy < etcdVoting -> HealthState.WARNING
             else -> HealthState.HEALTHY
         }
 }
@@ -94,7 +119,8 @@ object ClusterHealth {
     /**
      * [machines] holds each member's answer by its node: its verdict or its failure; a member not in it is still asked.
      * [etcd] holds the etcd status of each control plane node the same way. [etcdMembers] is the member list and the
-     * node it came from; null while it is asked, or when the cluster lists no control plane node.
+     * node it came from, the first control plane node that answered it, or the last one asked when none did; null
+     * while it is asked, or when the cluster lists no control plane node.
      */
     fun of(
         members: List<ClusterMember>,
@@ -128,22 +154,32 @@ object ClusterHealth {
                 }
             }
         }
+        if (members.isNotEmpty() && controlPlanes.isEmpty()) findings += HealthFinding.NoControlPlane
         val healthyMembers = mutableSetOf<ULong>()
+        // Members whose state a finding of their own already says, or that are still asked, by id and by hostname.
+        val coveredIds = mutableSetOf<ULong>()
+        val coveredHosts = mutableSetOf<String>()
         for (member in controlPlanes) {
-            val unreachable = machines[member.node]?.failureOrNull()?.isConnectivity == true
+            val unreachable = machines[member.node].isUnreachable()
             when (val answer = etcd[member.node]) {
-                null -> Unit
+                null -> coveredHosts += member.hostname
                 is Outcome.Success -> {
-                    val verdict = TalosHealth.of(answer.value)
-                    if (verdict.state == HealthState.HEALTHY) {
-                        healthyMembers += answer.value.memberId
-                    } else {
-                        findings += HealthFinding.EtcdNotHealthy(member.hostname, verdict)
+                    val status = answer.value
+                    coveredIds += status.memberId
+                    val verdict = TalosHealth.of(status)
+                    when {
+                        verdict.state == HealthState.HEALTHY -> healthyMembers += status.memberId
+                        status.errors.isEmpty() && !status.isLearner && status.leaderId == 0UL ->
+                            findings += HealthFinding.EtcdNoLeader(member.hostname)
+                        else -> findings += HealthFinding.EtcdNotHealthy(member.hostname, verdict)
                     }
                 }
-                // Said once: a machine out of reach is not reached for etcd either.
-                is Outcome.Failure -> if (!(unreachable && answer.failure.isConnectivity)) {
-                    findings += HealthFinding.EtcdNotAsked(member.hostname, answer.failure)
+                is Outcome.Failure -> {
+                    coveredHosts += member.hostname
+                    // Said once: a machine out of reach is not reached for etcd either.
+                    if (!(unreachable && answer.failure.isConnectivity)) {
+                        findings += HealthFinding.EtcdNotAsked(member.hostname, answer.failure)
+                    }
                 }
             }
         }
@@ -151,11 +187,22 @@ object ClusterHealth {
         var etcdVoting: Int? = null
         when (val list = etcdMembers?.second) {
             null -> if (etcdMembers == null && controlPlanes.isNotEmpty()) asking++
-            is Outcome.Failure -> findings += HealthFinding.EtcdMembersNotAsked(etcdMembers.first.hostname, list.failure)
+            is Outcome.Failure -> {
+                val from = etcdMembers.first
+                // Folded as the etcd status is: a node out of reach answers no member list either.
+                if (!(machines[from.node].isUnreachable() && list.failure.isConnectivity)) {
+                    findings += HealthFinding.EtcdMembersNotAsked(from.hostname, list.failure)
+                }
+            }
             is Outcome.Success -> {
                 val voting = list.value.filter { !it.isLearner }
                 etcdVoting = voting.size
                 etcdHealthy = voting.count { it.id in healthyMembers }
+                for (member in voting) {
+                    if (member.id !in healthyMembers && member.id !in coveredIds && member.hostname !in coveredHosts) {
+                        findings += HealthFinding.EtcdMemberNotSeen(member.hostname)
+                    }
+                }
                 // Counted only once every control plane node answered, so a slow one is not taken for a lost member.
                 val allAnswered = controlPlanes.all { it.node in etcd }
                 if (allAnswered && voting.isNotEmpty() && etcdHealthy < voting.size / 2 + 1) {
@@ -173,3 +220,5 @@ object ClusterHealth {
         )
     }
 }
+
+private fun Outcome<HealthVerdict>?.isUnreachable(): Boolean = this?.failureOrNull()?.isConnectivity == true

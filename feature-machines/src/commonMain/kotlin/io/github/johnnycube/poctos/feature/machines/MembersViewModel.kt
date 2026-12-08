@@ -78,10 +78,17 @@ data class MembersState(
     val certificates: List<CertificateNotice> = emptyList(),
 ) {
     /**
-     * The cluster's health from the answers so far (P3-4); null while there are no rows. A machine still asked counts
-     * as neither healthy nor a finding, so one machine out of reach never holds back the others.
+     * The cluster's health from the answers so far (P3-4). A machine still asked counts as neither healthy nor a
+     * finding, so one machine out of reach never holds back the others. Null while there are no rows, and while the
+     * member list itself failed: the rows are then the last answer, and a verdict on them would say the cluster is as
+     * it was. Worked out once per state, when first read: the screen reads only the newest of many quick updates.
      */
-    val health: ClusterHealthReport? = if (rows.isEmpty()) {
+    val health: ClusterHealthReport? by lazy(LazyThreadSafetyMode.PUBLICATION) { judge() }
+
+    /** The Talos versions when the members run more than one (P3-6), from what discovery says of each. Once, as [health]. */
+    val versionSkew: List<VersionShare> by lazy(LazyThreadSafetyMode.PUBLICATION) { VersionSkew.of(rows.map { it.member }) }
+
+    private fun judge(): ClusterHealthReport? = if (rows.isEmpty() || failure != null) {
         null
     } else {
         ClusterHealth.of(
@@ -97,9 +104,6 @@ data class MembersState(
             etcdMembers = etcdMembers,
         )
     }
-
-    /** The Talos versions when the members run more than one (P3-6), from what discovery says of each. */
-    val versionSkew: List<VersionShare> = VersionSkew.of(rows.map { it.member })
 
     /**
      * Whether "Every 30 s" asks again now (Q56): it polls on through failures of the connection, since a node that
@@ -216,7 +220,7 @@ class MembersViewModel(
                         coroutineScope {
                             members.value.forEach { member -> launch { status(member) } }
                             controlPlanes.forEach { member -> launch { etcdStatus(member) } }
-                            controlPlanes.firstOrNull()?.let { launch { etcdMembers(it) } }
+                            if (controlPlanes.isNotEmpty()) launch { etcdMembers(controlPlanes) }
                         }
                         mutableState.update { it.copy(refreshing = false) }
                     }
@@ -230,10 +234,18 @@ class MembersViewModel(
         mutableState.update { it.copy(etcd = it.etcd + (member.node to answer)) }
     }
 
-    /** The member list as the first control plane node sees it: enough to count the quorum. */
-    private suspend fun etcdMembers(member: ClusterMember) {
-        val answer = useCases.loadEtcdMembers(cluster, member.node)
-        mutableState.update { it.copy(etcdMembers = member to answer) }
+    /**
+     * The member list as the first control plane node that answers it sees it, asked in discovery's order: enough to
+     * count the quorum, and one node out of reach does not keep it from being counted. Asked one after the other, not
+     * all at once, so a healthy cluster costs one call. When none answers, the last failure stands for all.
+     */
+    private suspend fun etcdMembers(controlPlanes: List<ClusterMember>) {
+        var answer: Pair<ClusterMember, Outcome<List<EtcdMember>>>? = null
+        for (member in controlPlanes) {
+            answer = member to useCases.loadEtcdMembers(cluster, member.node)
+            if (answer.second is Outcome.Success) break
+        }
+        mutableState.update { it.copy(etcdMembers = answer) }
     }
 
     private suspend fun status(member: ClusterMember) {

@@ -281,7 +281,7 @@ private fun MemberList(
             }
         }
         // What the list says about the cluster scrolls away with it, so on a phone the machines are one swipe off.
-        if (state.rows.isNotEmpty() || state.certificates.isNotEmpty()) {
+        if (state.certificates.isNotEmpty() || state.versionSkew.isNotEmpty() || state.health != null) {
             item(key = "notices") {
                 ClusterNotices(state)
                 HorizontalDivider(color = PoctosTheme.colors.line)
