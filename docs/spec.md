@@ -293,8 +293,10 @@ log from the line under the title. A wrapped line hangs its continuation by abou
 - **Filter.** Case-insensitive text, matches highlighted. The app's notes between the lines are hidden while
   filtering, and "No line in the buffer matches" offers to clear it.
 - **A line in full.** A tap opens the line in a sheet (a popover on wider windows), with **Copy line** and, for a
-  line the gateway cut at 16 KiB, a note that it is the beginning. Unlike pock8s's, the text is not selectable: the
-  system's Copy of a selection would bypass the sensitive clipboard.
+  line the gateway cut at 16 KiB, a note that it is the beginning. The text is selectable for partial copies, as in
+  pock8s (Q63, decided by the owner on 8 December 2026): a selection's Copy goes through the app's clipboard like
+  **Copy line**, sensitive, without the renderer's marks and without control characters, and its menu offers Copy and
+  Select all only (Q59; `LineSheetCopyTest`).
 - **Copy** takes the lines shown, without the app's notes. Lines of a node hold a token more often than they should,
   so both copies are sensitive (see "Clipboard"). A copy holds at most 200,000 characters, the newest whole lines, so
   it fits Android's Binder limit; the screen says when it took fewer than it shows, and when the copy leaves the
@@ -614,7 +616,8 @@ the lock comes while Android hides the clipboard from the app (in the background
 waits until the app's window has focus again and then removes only its own clip. A new process adopts a flagged clip
 of an ended one by the marker key and the copy time on the monotonic clock, and clears it when its 60 seconds are up.
 A plain copy is never cleared. Today every copy is sensitive: the log viewer's buttons, and what the user selects and
-copies (the `talosctl` command and the CA fingerprint of the import, the log's filter field). What Compose copies by
+copies (the `talosctl` command and the CA fingerprint of the import, the log's filter field, the text of the log line
+sheet). What Compose copies by
 itself cannot be told apart, so the app root wraps `LocalClipboard` for every screen and every `Overlay`. A platform
 window (dialog, popup, menu) gets the platform clipboard back from Compose, so selectable or editable text there sits
 inside `GuardedClipboard` (`ui-kit`); poctos has no such window today.
@@ -625,7 +628,8 @@ ported from pock8s); a CR LF becomes a line feed and a lone CR a space, so the w
 Compose's own copies also lose the invisible marks `UntrustedText` draws around a value (`withoutRenderMarks`): poctos
 draws U+2068 and U+2069 around it and U+200B where a host may wrap, and the function takes U+2066 to U+2069, U+200B
 and U+2060, pock8s's set. In drawn text they can only be the renderer's, because `UntrustedString` draws the same
-characters from a machine as `‹U+XXXX›` markers. No selectable text of poctos is drawn by `UntrustedText` today.
+characters from a machine as `‹U+XXXX›` markers. The log line sheet is selectable text drawn by `UntrustedText`, and
+its copies come out without the marks (`LineSheetCopyTest`).
 
 The menu of a selection or a text field offers Copy and Select all, in a field also Cut and Paste, and no other app:
 Compose's smart selection is off (`ComposeFoundationFlags.isSmartSelectionEnabled`, set in `PoctosApplication` before

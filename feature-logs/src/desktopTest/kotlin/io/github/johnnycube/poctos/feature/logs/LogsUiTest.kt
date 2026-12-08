@@ -105,11 +105,12 @@ class LogsUiTest {
     }
 
     /**
-     * Copy line is the only way out of the sheet: no text selection, whose system Copy would put the line on the
-     * clipboard unflagged and leave it there after the lock.
+     * Q63: the line is selectable, and a selection's Copy goes to the clipboard the composition provides, never around
+     * it: the app root provides its sensitive clipboard there, and the sheet is no platform window that would get the
+     * platform's back. `LineSheetCopyTest` in app-android shows the copy flagged, marked and cleared at the lock.
      */
     @Test
-    fun theSheetOffersNoCopyButTheSensitiveOne() = runDesktopComposeUiTest(width = 400, height = 860) {
+    fun aSelectionInTheSheetCopiesThroughTheProvidedClipboard() = runDesktopComposeUiTest(width = 400, height = 860) {
         val line = LogRow.Line(0, LogLine("kern: info: token=abc"))
         val platform = RecordingClipboard()
         setContent {
@@ -127,7 +128,7 @@ class LogsUiTest {
         }
         text.performTouchInput { longClick() }
         waitForIdle()
-        assertEquals(0, platform.set, "nothing of the sheet reaches the platform clipboard unflagged")
+        assertTrue(platform.set > 0, "the selection's copy went through the provided clipboard")
     }
 
     private class RecordingClipboard : Clipboard {

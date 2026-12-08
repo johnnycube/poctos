@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.logs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,8 +31,10 @@ private const val LINE_LENGTH = 16 * 1024
 
 /**
  * One line in full, as pock8s's line sheet: a bottom sheet on compact windows, a centred popover on wider ones, since a
- * line is read rather than picked. Unlike pock8s's it cannot be selected: Copy line, which is sensitive as Copy is, is
- * the only way to the clipboard.
+ * line is read rather than picked. The text is selectable for partial copies, as in pock8s (Q63, decided by the owner
+ * on 8 December 2026). A selection's Copy goes through the app's clipboard as Copy line does: sensitive, taken off the
+ * clipboard after a minute and at a lock, without the marks `UntrustedText` draws and without terminal control
+ * characters; its menu offers Copy and Select all only (Q59). `LineSheetCopyTest` in app-android holds it to that.
  */
 @Composable
 internal fun LineSheet(row: LogRow.Line, onIntent: (LogsIntent) -> Unit, onCopy: (String) -> Unit) {
@@ -48,14 +51,15 @@ internal fun LineSheet(row: LogRow.Line, onIntent: (LogsIntent) -> Unit, onCopy:
             Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, top = 4.dp, bottom = Dimensions.ScreenInset),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Not selectable, as the spec has it: Copy line below is the way to the clipboard.
-            UntrustedText(
-                line.text,
-                style = PoctosTheme.type.terminal,
-                maxLength = LINE_LENGTH,
-                maxLines = Int.MAX_VALUE,
-                overflow = TextOverflow.Clip,
-            )
+            SelectionContainer {
+                UntrustedText(
+                    line.text,
+                    style = PoctosTheme.type.terminal,
+                    maxLength = LINE_LENGTH,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
+                )
+            }
             if (line.truncated) {
                 Text(
                     stringResource(Res.string.logs_line_cut),

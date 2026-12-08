@@ -48,8 +48,8 @@ screens you had open come back and load again by themselves, and **Every 30 s** 
 ## The clipboard
 
 poctos copies in two ways: **Copy** and **Copy line** in a [log](../logs/#copy), and text you select and copy
-yourself, such as the `talosctl` command and the CA fingerprint when you [add a cluster](../add-cluster/), or the text
-in a log's filter field. All of it is copied as sensitive: on Android 13 and newer the clipboard preview hides it, and
+yourself, such as the `talosctl` command and the CA fingerprint when you [add a cluster](../add-cluster/), part of a
+log line in its sheet, or the text in a log's filter field. All of it is copied as sensitive: on Android 13 and newer the clipboard preview hides it, and
 keyboards that honour the flag keep it out of their clipboard history. poctos takes the copy off the clipboard after
 60 seconds and when it locks, but only while the clipboard still holds it: what you copied since, in poctos or in
 another app, stays. If poctos is in the background or the screen is off at that moment, Android does not let it look,

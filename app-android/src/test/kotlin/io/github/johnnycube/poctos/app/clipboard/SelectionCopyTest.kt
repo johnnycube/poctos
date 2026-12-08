@@ -41,9 +41,8 @@ import kotlin.test.assertTrue
  * A copy of selected text: the user long-presses a word and taps Copy in the selection's own toolbar. It must reach
  * [SensitiveClipboard] like a Copy button does, flagged and marked, so it is cleared after 60 seconds and on lock, and
  * without the invisible marks `UntrustedText` draws around a value. The real import screen, where poctos's selectable
- * text is, the real `ProvideClipboard` and Compose's real selection, on a fake clipboard port. The twin of pock8s's
- * `LineSheetCopyTest`: poctos's line sheet cannot be selected. And what the selection's menu offers: Copy and Select
- * all, no other app.
+ * text is, the real `ProvideClipboard` and Compose's real selection, on a fake clipboard port; the log line sheet has
+ * its own, `LineSheetCopyTest`. And what the selection's menu offers: Copy and Select all, no other app.
  *
  * The toolbar is a fake that taps Copy for the test ([TestToolbar]): Android's is a floating window Robolectric does not
  * draw. The item it taps is the one Compose built for the selection, so the copy runs as it does on a phone. Native

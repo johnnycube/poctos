@@ -24,8 +24,8 @@
   beside its machine. poctos keeps the newest 5,000 lines in memory only and follows only while the log is shown;
   coming back or unlocking follows again and marks where lines may be missing. **Copy** puts the lines shown on the
   clipboard as sensitive, hidden from the clipboard preview and keyboards, and poctos takes them off the clipboard
-  after a minute and when it locks, unless something else was copied since. See Logs in the
-  guide.
+  after a minute and when it locks, unless something else was copied since. In a line's sheet you can also select
+  part of the line and copy it, with the same protection. See Logs in the guide.
 - **Disks, mounts and network.** A machine's new section **Storage and network** opens its disks, its mounts and its
   network links and addresses, each on its own screen and beside the machine on a tablet, as `talosctl get disks`,
   `talosctl get mountstatus`, `talosctl get links` and `talosctl get addresses` show them. A link's state is told by
