@@ -207,6 +207,9 @@ internal object TalosFailures {
         is TalosException.DeadlineExceeded -> TalosFailure.Timeout
         is TalosException.Failed -> TalosFailure.Server(e.status, cap(e.message))
         is TalosException.Protocol -> TalosFailure.Protocol(cap(e.message))
+        // Only a write (reboot, shutdown, upgrade) ends this way, and poctos sends none yet: P2-3 gives it a state of
+        // its own ("may have happened"). Until then it is never mistaken for a refusal or a success.
+        is TalosException.UnknownOutcome -> TalosFailure.Protocol(cap(e.message))
     }
 
     /**
