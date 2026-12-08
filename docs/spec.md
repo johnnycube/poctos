@@ -53,7 +53,7 @@ import, store listings, iOS, desktop and web apps.
 
 ### Routes
 
-The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStateHandle`) with six routes:
+The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStateHandle`) with these routes:
 
 | Route | Screen |
 | --- | --- |
@@ -63,6 +63,18 @@ The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStat
 | `Machine(cluster, node, hostname, controlPlane)` | One machine |
 | `Logs(cluster, node, hostname, controlPlane, service)` | A service's log of one machine, or its kernel log when `service` is absent (since 0.3) |
 | `Area(cluster, node, hostname, controlPlane, area)` | The disks, mounts or network of one machine (since 0.4) |
+| `Licences` | The licences of everything in the app (P2-20, Q49): fonts, glyph sets, libraries, the Talos protocol definitions |
+| `LicenceText(entry)` | The full texts of one entry, by its id in the index |
+
+**Licences** is a text action at the foot of Home, with clusters and without (poctos has no settings screen; pock8s puts
+its entry in Settings). It drills to `Licences`, a list by group (the app, fonts, glyph sets, libraries, protocol
+definitions) with each entry's licence in a few words; a row drills to `LicenceText`, which shows the texts of the entry
+whole, one under the other, under their file names. The texts are the files of `assets/licenses/` and nothing else is
+read: no network, and a name that is not a plain file name is refused. `assets/licenses/index.json`
+(`app-android/licenses/index.json`) lists the entries; `verifyLicenceIndex`, part of `check`, fails unless every module
+of the release runtime classpath is covered by an entry, every pattern still matches, every text exists and is named, and
+Bouncy Castle, Wire and the Talos protocol definitions (MPL-2.0) are in it. Paragraphs are set to the screen's width,
+tables and rules keep their lines; the words and their order are the file's.
 
 Opening a machine from the list drills; opening another one while a machine is on top replaces it, so Back always
 returns to the list. A log or an area drills from its machine the same way, and another log or area of that machine

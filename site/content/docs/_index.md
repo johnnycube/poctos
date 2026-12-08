@@ -17,9 +17,10 @@ machine.
 6. [Lock and vault](app-lock/): when the app locks and what that does.
 7. [Android 17 local network access](local-network/): clusters on your LAN.
 8. [Phones and tablets](layouts/): the dock, the rail and two panes.
-9. [Troubleshooting and FAQ](troubleshooting/).
-10. [What poctos does not do yet](not-yet/).
-11. [Roadmap](roadmap/): what comes next and what is not planned.
+9. [Licences in the app](app-licences/): the fonts, glyph sets and libraries, with their texts.
+10. [Troubleshooting and FAQ](troubleshooting/).
+11. [What poctos does not do yet](not-yet/).
+12. [Roadmap](roadmap/): what comes next and what is not planned.
 
 The security model is on its own page: [Security](/security/). For the Kubernetes side of the same cluster, see
 poctos's sibling [pock8s](https://pock8s.johanneskueber.com).

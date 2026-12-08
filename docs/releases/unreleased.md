@@ -40,6 +40,11 @@
   another app, without the sensitive flag. The menu now offers **Copy** and **Select all**, in a text field also
   **Cut** and **Paste**, and smart selection is off.
 
+- **Licences in the app.** **Licences** at the foot of Home lists the fonts and their glyph sets, the libraries and the
+  Talos protocol definitions with their licences, and opens each full text from inside the app. No network. The build
+  checks the list against the libraries of the release, so a library cannot ship without an entry. See "Licences in the
+  app" in the guide.
+
 ## Changed
 
 - **Copies leave out terminal control codes.** A log line can hold escape sequences that colour, retitle or hide
