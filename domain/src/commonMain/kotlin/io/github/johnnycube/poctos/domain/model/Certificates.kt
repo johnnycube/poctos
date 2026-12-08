@@ -17,20 +17,20 @@ enum class CertificateKind {
 data class CertificateNotice(val kind: CertificateKind, val notAfter: Instant, val expired: Boolean)
 
 /**
- * When the app starts to warn about a certificate that expires. Not decided by the owner; the default is 30 days:
- * `talosctl config new` and the admin talosconfig issue certificates for a year, and a month leaves time to issue a new
- * one and import it before the old one is refused. Certificates of the machines are not read: `os:reader` may not read
- * them (Q57).
+ * When the app starts to warn about a certificate that expires, decided by the owner on 8 December 2026 (Q62): 30 days
+ * for the client certificate, 90 for the CA. `talosctl config new` and the admin talosconfig issue client certificates
+ * for a year, and a month leaves time to issue a new one and import it before the old one is refused. Certificates of
+ * the machines are not read: `os:reader` may not read them (Q57).
  */
 object CertificateExpiry {
     /** The client certificate's warning period. */
     val WarningPeriod: Duration = 30.days
 
     /**
-     * The CA's, on its own: a new CA means new certificates for every machine, which takes longer than a new client
-     * certificate, so it may get a longer period. 30 days for now, as the client's; whether 90 is better is open.
+     * The CA's, on its own: a new CA means new certificates for every machine and every talosconfig, which takes longer
+     * than a new client certificate.
      */
-    val CaWarningPeriod: Duration = 30.days
+    val CaWarningPeriod: Duration = 90.days
 
     /** The notices of a client certificate and a CA valid until the given dates at [now], expired first, client first. */
     fun notices(clientNotAfter: Instant?, caNotAfter: Instant?, now: Instant): List<CertificateNotice> =

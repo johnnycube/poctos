@@ -109,15 +109,15 @@ class ShellViewModelTest {
         )
     }
 
-    /** P3-5 with a fixed clock: nothing before the warning period, a warning inside it, for the CA as well. */
+    /** P3-5 with a fixed clock: nothing before the warning period, a warning inside it, for the CA 90 days ahead (Q62). */
     @Test
     fun aCertificateOrCaThatExpiresSoonIsAWarning() = runTest {
         val caNotAfter = Instant.parse("2026-12-30T00:00:00Z")
         caDates.byPem = mapOf(lab.caPem to caNotAfter)
-        time.jumpWallClock(Instant.parse("2026-11-29T00:00:00Z"))
+        time.jumpWallClock(Instant.parse("2026-09-30T00:00:00Z"))
         val shell = viewModel()
         assertEquals(emptyList(), shell.state.value.clusters.first { it.badge.id == lab.id }.certificateNotices)
-        time.jumpWallClock(Instant.parse("2026-12-01T00:00:00Z"))
+        time.jumpWallClock(Instant.parse("2026-10-01T00:00:00Z"))
         clusters.save(lab.copy(name = "homelab-2"))
         assertEquals(
             listOf(CertificateNotice(CertificateKind.CA, caNotAfter, expired = false)),

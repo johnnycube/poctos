@@ -40,8 +40,8 @@
   phone can reach: one that follows a leader shows it stands, it is lost only when none of them has had a leader for
   10 seconds, and when no voting member answers it says the quorum cannot be judged. poctos computes it from what it reads anyway and
   asks every control plane node for its etcd status; a node that does not answer holds nothing back. See Members in the guide.
-- **Certificate warnings.** From 30 days before the client certificate of a talosconfig or its CA ends, Home and the
-  member list warn with the date; once it has ended they show a failure with the date. Before, Home said only that
+- **Certificate warnings.** From 30 days before the client certificate of a talosconfig ends, and from 90 days before
+  its CA ends, Home and the member list warn with the date; once it has ended they show a failure with the date. Before, Home said only that
   the client certificate had expired.
 - **Version skew.** When the machines run different Talos versions, the member list says which, and on how many
   machines.

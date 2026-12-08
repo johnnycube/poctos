@@ -60,7 +60,8 @@ Asking again is refused the same way, so **Every 30 s** pauses until a refresh b
 Home shows "Certificate expired on …" on the cluster's row, and the member list "The client certificate of this
 cluster expired on …". Every call is refused until you import a new one. From 30 days before, they warn with the date:
 "Certificate expires on …" on Home, "The client certificate of this cluster expires on …" on the list. The same goes
-for the CA of the talosconfig ("CA expires on …", "The CA of this cluster expires on …"). When the talosconfig holds
+for the CA of the talosconfig ("CA expires on …", "The CA of this cluster expires on …"), from 90 days before: a new
+CA means new certificates for every machine, which takes longer. When the talosconfig holds
 two CAs, as during a CA rotation, the date is the later one's: the talosconfig works as long as one of them is valid.
 Talos client certificates from `talosctl config new` are valid for one year by default. Create a new one with your
 admin talosconfig, import it, and remove the old cluster from Home.

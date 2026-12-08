@@ -46,11 +46,22 @@ class CertificateExpiryTest {
         assertEquals(false, CertificateExpiry.notices(now, null, now).single().expired)
     }
 
-    /** Each has its own period: both 30 days for now, so the CA's edge falls where the client's does. */
+    /** Q62: the CA warns from 90 days on, the client certificate from 30. */
     @Test
-    fun theCaHasItsOwnPeriod() {
-        val period = CertificateExpiry.CaWarningPeriod
-        assertEquals(CertificateKind.CA, CertificateExpiry.notices(null, now + period, now).single().kind)
-        assertEquals(emptyList(), CertificateExpiry.notices(null, now + period + 1.seconds, now))
+    fun theCaWarnsFromNinetyDaysTheClientFromThirty() {
+        assertEquals(30.days, CertificateExpiry.WarningPeriod)
+        assertEquals(90.days, CertificateExpiry.CaWarningPeriod)
+        assertEquals(
+            listOf(CertificateNotice(CertificateKind.CA, now + 90.days, expired = false)),
+            CertificateExpiry.notices(now + 90.days, now + 90.days, now),
+        )
+        assertEquals(emptyList(), CertificateExpiry.notices(now + 31.days, now + 90.days + 1.seconds, now))
+        assertEquals(
+            listOf(
+                CertificateNotice(CertificateKind.CLIENT, now + 30.days, expired = false),
+                CertificateNotice(CertificateKind.CA, now + 60.days, expired = false),
+            ),
+            CertificateExpiry.notices(now + 30.days, now + 60.days, now),
+        )
     }
 }

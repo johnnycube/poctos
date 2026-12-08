@@ -36,8 +36,8 @@ Tap a row to open the [machine](../machine/).
 
 Above the rows the list says what it found about the cluster as a whole. It scrolls away with the list.
 
-- **Certificates.** When the client certificate of your talosconfig or its CA ends within 30 days, a warning says on
-  which day, for example "The client certificate of this cluster expires on 2026-12-20. Get a new talosconfig before
+- **Certificates.** When the client certificate of your talosconfig ends within 30 days, or its CA within 90 days, a
+  warning says on which day, for example "The client certificate of this cluster expires on 2026-12-20. Get a new talosconfig before
   then." Once it has ended, the warning becomes a failure with the date. The dates come from the talosconfig you
   imported; poctos asks no node for them. The certificates of the machines are not checked: the `os:reader` role may
   not read them. Home shows the same notices on the cluster's row. The notice stays when the list cannot be loaded,
