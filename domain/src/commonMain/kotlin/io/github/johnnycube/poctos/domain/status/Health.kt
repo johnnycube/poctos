@@ -82,12 +82,15 @@ object TalosHealth {
         }
     }
 
-    /** Alarms are a warning; a learner is still catching up; a member that knows no leader is a warning; else healthy. */
+    /**
+     * Alarms are a warning; a learner is still catching up; a member with no leader at the moment is unknown, as during
+     * an ordinary election, which ends within a second or two; else healthy.
+     */
     fun of(etcd: EtcdMemberStatus): HealthVerdict = when {
         etcd.errors.isNotEmpty() -> HealthVerdict(HealthState.WARNING, etcd.errors.first())
         etcd.isLearner -> HealthVerdict(HealthState.PROGRESSING)
-        // Leader 0: no leader is known, during an election or cut off from the others. Writes wait until one is.
-        etcd.leaderId == 0UL -> HealthVerdict(HealthState.WARNING)
+        // Leader 0: no leader at the moment, during an election or cut off from the others. Writes wait until one is.
+        etcd.leaderId == 0UL -> HealthVerdict(HealthState.UNKNOWN)
         else -> HealthVerdict(HealthState.HEALTHY)
     }
 

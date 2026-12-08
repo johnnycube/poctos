@@ -48,8 +48,9 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   are those discovery reports.
 - **Cluster health.** One state for the cluster, by glyph and word, with how many machines are ready and how many
   etcd members are healthy, then a finding for each thing that is not right: a machine that is not ready, with its
-  first reason; a machine that cannot be reached, as unknown; an etcd member that is not healthy, with its alarm, or
-  that knows no leader; a voting etcd member that discovery does not show, such as a machine that was wiped without
+  first reason; a machine that cannot be reached, as unknown; an etcd member that is not healthy, with its alarm; an
+  etcd member that has no leader at the moment, as unknown, since an ordinary leader election looks the same for a
+  second or two, and as a warning only when no member has a leader in two refreshes in a row; a voting etcd member that discovery does not show, such as a machine that was wiped without
   leaving etcd; an etcd that has lost its quorum; a cluster whose discovery shows no control plane node, so etcd could
   not be judged; and a part that could not be asked, for example because the certificate's roles do not allow it.
   None of these counts as healthy, and neither do fewer healthy etcd members than voting ones. The worst come first;

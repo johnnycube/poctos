@@ -158,7 +158,9 @@ Above the rows, scrolling with them, the list says what it found about the clust
   One state, the worst of the findings, with how many machines are ready and how many etcd members are healthy of
   those that vote. A finding each for a machine not ready (its first reason), out of reach (unknown; its etcd status
   and member list failures are folded into it), or not asked; for an etcd member not healthy (its alarm), learning,
-  or knowing no leader (leader id 0); a voting member of the member list that is neither healthy nor one of the
+  or with no leader at the moment (leader id 0: unknown, as an ordinary election is, and counted for the quorum
+  neither as healthy nor as lost; a warning only when no control plane node's member has a leader in two answers in a
+  row, `noLeaderBefore`); a voting member of the member list that is neither healthy nor one of the
   control plane nodes discovery lists (`EtcdMemberNotSeen`, a warning); an etcd status or member list not asked; a
   cluster with members but no control plane node (`NoControlPlane`, unknown); and a lost quorum, judged only once
   every control plane answered. A part that could not be asked never counts as healthy, and fewer healthy members

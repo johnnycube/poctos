@@ -23,7 +23,7 @@
   All of it works with an `os:reader` talosconfig. See A machine in the guide.
 - **Cluster health.** The member list says above its machines how the cluster is: how many machines are ready and how
   many etcd members are healthy, and a finding for each machine that is not ready or cannot be reached, each etcd
-  member that is not healthy or knows no leader, a voting etcd member that discovery does not show, a lost quorum,
+  member that is not healthy or has had no leader for two refreshes, a voting etcd member that discovery does not show, a lost quorum,
   and each part the certificate may not ask. poctos computes it from what it reads anyway and asks every control
   plane node for its etcd status; a node that does not answer holds nothing back. See Members in the guide.
 - **Certificate warnings.** From 30 days before the client certificate of a talosconfig or its CA ends, Home and the

@@ -261,6 +261,36 @@ class MembersViewModelTest {
         assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
     }
 
+    /**
+     * A poll during an ordinary leader election finds no member with a leader: unknown, never a lost quorum. Only when
+     * the next poll finds none either is it a warning; once a leader is back, it is over.
+     */
+    @Test
+    fun noLeaderIsAWarningOnlyInTwoPollsInARow() = runTest {
+        val controlPlanes = listOf("10.20.0.11", "10.20.0.12", "10.20.0.13")
+        fun leader(of: ULong) = controlPlanes.forEach { node ->
+            val machine = harness.homelab.machines.getValue(node)
+            harness.homelab.machines[node] = machine.copy(etcdStatus = machine.etcdStatus!!.copy(leaderId = of))
+        }
+        leader(0UL)
+        val members = viewModel()
+        val first = assertNotNull(members.state.value.health)
+        assertTrue(first.findings.none { it is HealthFinding.EtcdQuorumLost })
+        assertEquals(3, first.findings.filterIsInstance<HealthFinding.EtcdNoLeader>().count { !it.lasting })
+        // The demo's worker-2 is not ready: the state is that warning's, and the members' own is unknown.
+        assertTrue(first.findings.filterIsInstance<HealthFinding.EtcdNoLeader>().all { it.state == HealthState.UNKNOWN })
+
+        members.onIntent(MembersIntent.Refresh)
+        val second = assertNotNull(members.state.value.health)
+        assertEquals(3, second.findings.filterIsInstance<HealthFinding.EtcdNoLeader>().count { it.lasting })
+        assertTrue(second.findings.filterIsInstance<HealthFinding.EtcdNoLeader>().all { it.state == HealthState.WARNING })
+        assertTrue(second.findings.none { it is HealthFinding.EtcdQuorumLost })
+
+        leader(1UL)
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(assertNotNull(members.state.value.health).findings.none { it is HealthFinding.EtcdNoLeader })
+    }
+
     @Test
     fun everyControlPlaneIsAskedForItsEtcdStatusAndOneForTheMemberList() = runTest {
         viewModel()

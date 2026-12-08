@@ -32,6 +32,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_learne
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_member_not_seen
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_members_not_asked
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_no_leader
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_no_leader_lasting
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_not_asked
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_not_healthy
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_quorum
@@ -179,7 +180,10 @@ private fun findingText(finding: HealthFinding): String = when (finding) {
     is HealthFinding.EtcdNotHealthy -> finding.verdict.reason?.let {
         stringResource(Res.string.health_etcd_not_healthy, finding.hostname, it)
     } ?: stringResource(Res.string.health_etcd_learner, finding.hostname)
-    is HealthFinding.EtcdNoLeader -> stringResource(Res.string.health_etcd_no_leader, finding.hostname)
+    is HealthFinding.EtcdNoLeader -> stringResource(
+        if (finding.lasting) Res.string.health_etcd_no_leader_lasting else Res.string.health_etcd_no_leader,
+        finding.hostname,
+    )
     is HealthFinding.EtcdMemberNotSeen -> stringResource(Res.string.health_etcd_member_not_seen, finding.name)
     HealthFinding.NoControlPlane -> stringResource(Res.string.health_no_control_plane)
     is HealthFinding.EtcdNotAsked -> stringResource(Res.string.health_etcd_not_asked, finding.hostname, failureText(finding.failure))

@@ -92,8 +92,8 @@ class HealthTest {
     }
 
     @Test
-    fun anEtcdMemberThatKnowsNoLeaderIsAWarning() {
-        assertEquals(HealthState.WARNING, TalosHealth.of(Fixtures.etcdStatus(1UL, 0UL)).state)
+    fun anEtcdMemberWithNoLeaderAtTheMomentIsUnknown() {
+        assertEquals(HealthState.UNKNOWN, TalosHealth.of(Fixtures.etcdStatus(1UL, 0UL)).state)
         assertEquals(HealthState.HEALTHY, TalosHealth.of(Fixtures.etcdStatus(1UL, 2UL)).state)
     }
 }

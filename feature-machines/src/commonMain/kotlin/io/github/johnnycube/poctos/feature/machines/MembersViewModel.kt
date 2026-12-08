@@ -74,6 +74,11 @@ data class MembersState(
     val etcd: Map<String, Outcome<EtcdMemberStatus>> = emptyMap(),
     /** The etcd member list and the control plane node it came from; null while asked or without a control plane. */
     val etcdMembers: Pair<ClusterMember, Outcome<List<EtcdMember>>>? = null,
+    /**
+     * In the answer before this one no control plane node's etcd member had a leader: a second such answer in a row is
+     * no ordinary election ([ClusterHealth.noMemberHasALeader]).
+     */
+    val noLeaderBefore: Boolean = false,
     /** The client certificate or the CA of the talosconfig inside the warning period or expired (P3-5). */
     val certificates: List<CertificateNotice> = emptyList(),
 ) {
@@ -102,6 +107,7 @@ data class MembersState(
             }.toMap(),
             etcd = etcd,
             etcdMembers = etcdMembers,
+            noLeaderBefore = noLeaderBefore,
         )
     }
 
@@ -215,6 +221,7 @@ class MembersViewModel(
                                 loading = false,
                                 failure = null,
                                 rows = members.value.map { MemberRow(it, previous[it.node] ?: NodeStatus.Loading) },
+                                noLeaderBefore = ClusterHealth.noMemberHasALeader(controlPlanes, state.etcd),
                                 etcd = state.etcd.filterKeys { it in nodes },
                                 etcdMembers = state.etcdMembers?.takeIf { (from, _) -> from.node in nodes },
                             )

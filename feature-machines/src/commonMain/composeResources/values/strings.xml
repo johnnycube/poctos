@@ -55,7 +55,7 @@
     <string name="machine_etcd_leader">This member leads</string>
     <string name="machine_etcd_follower">This member follows %1$s</string>
     <string name="machine_etcd_learner">This member is a learner</string>
-    <string name="machine_etcd_no_leader">This member knows no leader</string>
+    <string name="machine_etcd_no_leader">This member has no leader at the moment</string>
     <string name="machine_etcd_db">Database %1$s, %2$s in use</string>
     <string name="machine_etcd_raft">Raft index %1$s, term %2$s</string>
     <string name="machine_etcd_members">Members</string>
@@ -81,7 +81,8 @@
     <string name="health_etcd_learner">etcd on %1$s is a learner and does not vote yet.</string>
     <string name="health_etcd_not_asked">etcd on %1$s: %2$s</string>
     <string name="health_etcd_members_not_asked">etcd members from %1$s: %2$s</string>
-    <string name="health_etcd_no_leader">etcd on %1$s knows no leader: an election runs, or it is cut off from the others.</string>
+    <string name="health_etcd_no_leader">etcd on %1$s has no leader at the moment: an election runs, or it is cut off from the others.</string>
+    <string name="health_etcd_no_leader_lasting">etcd on %1$s still has no leader, and no other member has one either.</string>
     <string name="health_etcd_member_not_seen">etcd lists %1$s as a voting member, but discovery does not show it. Its vote still counts towards the quorum.</string>
     <string name="health_no_control_plane">Discovery shows no control plane node, so etcd could not be judged.</string>
     <string name="health_etcd_quorum">etcd has lost its quorum: %1$s of %2$s members healthy, %3$s needed.</string>
