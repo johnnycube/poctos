@@ -101,17 +101,36 @@ class LoadMountsTest {
     }
 }
 
-class LoadEtcdTest {
+class LoadEtcdStatusTest {
     private val cluster = DemoTalos.homelab
     private val sessions = FakeClusterSessions().apply { DemoTalos.script(cluster.id, session(cluster.id)) }
 
     @Test
-    fun etcdIsAskedOfOneControlPlaneNode() = runTest {
+    fun theStatusIsAskedOfTheOneNode() = runTest {
         assertTrue(LoadEtcdStatus(sessions)(cluster.id, "10.20.0.12").getOrNull()!!.memberId != 0UL)
+        assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.ETCD_STATUS to "10.20.0.12"), sessions.session(cluster.id).calls)
+    }
+
+    @Test
+    fun aRefusedCallIsItsFailure() = runTest {
+        sessions.session(cluster.id).failures[TalosCall.ETCD_STATUS] = TalosFailure.PermissionDenied("not authorized")
+        assertIs<Outcome.Failure>(LoadEtcdStatus(sessions)(cluster.id, "10.20.0.12"))
+    }
+}
+
+class LoadEtcdMembersTest {
+    private val cluster = DemoTalos.homelab
+    private val sessions = FakeClusterSessions().apply { DemoTalos.script(cluster.id, session(cluster.id)) }
+
+    @Test
+    fun theMemberListIsAskedOfTheOneNode() = runTest {
         assertEquals(3, LoadEtcdMembers(sessions)(cluster.id, "10.20.0.12").getOrNull()?.size)
-        assertEquals(
-            listOf<Pair<TalosCall, String?>>(TalosCall.ETCD_STATUS to "10.20.0.12", TalosCall.ETCD_MEMBERS to "10.20.0.12"),
-            sessions.session(cluster.id).calls,
-        )
+        assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.ETCD_MEMBERS to "10.20.0.12"), sessions.session(cluster.id).calls)
+    }
+
+    @Test
+    fun aRefusedCallIsItsFailure() = runTest {
+        sessions.session(cluster.id).failures[TalosCall.ETCD_MEMBERS] = TalosFailure.PermissionDenied("not authorized")
+        assertIs<Outcome.Failure>(LoadEtcdMembers(sessions)(cluster.id, "10.20.0.12"))
     }
 }
