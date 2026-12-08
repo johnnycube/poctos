@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.ui.clipboard.ClipboardGuard
 import io.github.johnnycube.poctos.ui.clipboard.GuardedClipboard
 import io.github.johnnycube.poctos.ui.clipboard.LocalClipboardGuard
 import io.github.johnnycube.poctos.ui.clipboard.LocalTextCopier
+import io.github.johnnycube.poctos.ui.clipboard.withoutRenderMarks
 
 /**
  * Routes every copy of [content] through [clipboard]: the copy buttons through `LocalTextCopier`, which say per button
@@ -39,7 +40,10 @@ fun ProvideClipboard(clipboard: SensitiveClipboard, content: @Composable () -> U
     }
 }
 
-/** Compose's clipboard with every write made a sensitive copy. Reading (paste) goes to the platform unchanged. */
+/**
+ * Compose's clipboard with every write made a sensitive copy, without the invisible marks the screen draws around a value
+ * ([withoutRenderMarks]). Reading (paste) goes to the platform unchanged.
+ */
 class SensitiveComposeClipboard(
     private val platform: Clipboard,
     private val clipboard: SensitiveClipboard,
@@ -54,7 +58,7 @@ class SensitiveComposeClipboard(
             return
         }
         val text = (0 until clip.itemCount).joinToString("\n") { clip.getItemAt(it).coerceToText(context) }
-        clipboard.copy(text, sensitive = true)
+        clipboard.copy(withoutRenderMarks(text), sensitive = true)
     }
 
     override val clipboardManager: ClipboardManager =

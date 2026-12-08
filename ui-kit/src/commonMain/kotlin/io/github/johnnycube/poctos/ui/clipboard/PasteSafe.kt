@@ -22,15 +22,34 @@ fun pasteSafe(text: String): String {
     }
 }
 
+/**
+ * [text] without the invisible marks `UntrustedText` adds when it draws a value: the isolates around it (poctos draws
+ * U+2068 and U+2069) and the zero width space that lets a host or an address wrap. The other bidi isolates and the word
+ * joiner go too, as in pock8s, whose renderer draws them. A selection copies what is drawn, marks included, so Compose's
+ * own copies go through this. Removing them loses nothing of a machine's text: `UntrustedString` draws the same
+ * characters in a value as `‹U+XXXX›` markers, so in drawn text they can only be the renderer's.
+ */
+fun withoutRenderMarks(text: String): String {
+    if (text.none(::isRenderMark)) return text
+    return text.filterNot(::isRenderMark)
+}
+
 private fun isUnsafe(char: Char): Boolean = when (char.code) {
     TAB, LF -> false
     else -> char.code < FIRST_PRINTABLE || char.code in DEL..LAST_C1
 }
 
-// Code points rather than char literals, as in pock8s and `LogCopy`: the characters themselves are not for the source.
+private fun isRenderMark(char: Char): Boolean = char.code in FIRST_ISOLATE..LAST_ISOLATE || char.code == ZERO_WIDTH_SPACE ||
+    char.code == WORD_JOINER
+
+// Code points rather than char literals, as in pock8s: the characters themselves are not for the source.
 private const val TAB = 0x09
 private const val LF = 0x0A
 private const val CR = 0x0D
 private const val FIRST_PRINTABLE = 0x20
 private const val DEL = 0x7F
 private const val LAST_C1 = 0x9F
+private const val ZERO_WIDTH_SPACE = 0x200B
+private const val WORD_JOINER = 0x2060
+private const val FIRST_ISOLATE = 0x2066
+private const val LAST_ISOLATE = 0x2069

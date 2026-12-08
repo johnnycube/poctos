@@ -470,6 +470,10 @@ inside `GuardedClipboard` (`ui-kit`); poctos has no such window today.
 Every copy, plain or sensitive, loses DEL, the C1 controls and every C0 control except tab and line feed, so an escape
 sequence or a carriage return from a log line cannot act in the terminal it is pasted into (`pasteSafe` in `ui-kit`,
 ported from pock8s); a CR LF becomes a line feed and a lone CR a space, so the words around it stay apart.
+Compose's own copies also lose the invisible marks `UntrustedText` draws around a value (`withoutRenderMarks`): poctos
+draws U+2068 and U+2069 around it and U+200B where a host may wrap, and the function takes U+2066 to U+2069, U+200B
+and U+2060, pock8s's set. In drawn text they can only be the renderer's, because `UntrustedString` draws the same
+characters from a machine as `‹U+XXXX›` markers. No selectable text of poctos is drawn by `UntrustedText` today.
 
 ## Persistence
 
