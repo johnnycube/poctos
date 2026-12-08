@@ -266,4 +266,24 @@ class ShellViewModelTest {
         assertEquals(DrillStack(Route.Home), shell.state.value.stack)
         assertNull(shell.state.value.bar.cluster)
     }
+
+    @Test
+    fun theLicencesOpenOnTopOfHomeEndManageAndSurviveProcessDeath() = runTest {
+        val saved = SavedStateHandle()
+        val shell = viewModel(saved)
+        shell.onIntent(ShellIntent.StartManaging)
+        shell.onIntent(ShellIntent.OpenLicences)
+        shell.onIntent(ShellIntent.OpenLicences)
+        assertEquals(DrillStack(Route.Home, listOf(Route.Licences)), shell.state.value.stack)
+        assertFalse(shell.state.value.managing)
+        assertTrue(shell.state.value.consumesBack)
+        shell.navigator.drill(Route.LicenceText("wire"))
+
+        val restored = viewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
+        assertEquals(DrillStack(Route.Home, listOf(Route.Licences, Route.LicenceText("wire"))), restored.state.value.stack)
+        assertTrue(restored.back())
+        assertTrue(restored.back())
+        assertEquals(Route.Home, restored.state.value.stack.top)
+        assertFalse(restored.back())
+    }
 }

@@ -54,6 +54,9 @@ sealed interface ShellIntent {
 
     data object AddCluster : ShellIntent
 
+    /** Home's Licences: the fonts, glyph sets and libraries in the app, with their texts. */
+    data object OpenLicences : ShellIntent
+
     data class OpenCluster(val id: ClusterId) : ShellIntent
 
     /** System back, Esc, the back arrow: closes the question first, then leaves Manage, then pops one level, then goes Home. */

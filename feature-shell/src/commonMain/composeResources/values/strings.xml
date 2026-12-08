@@ -21,6 +21,22 @@
     <string name="home_remove_body">poctos deletes this cluster and its client certificate and key from the phone. The cluster itself is not touched.</string>
     <string name="home_remove_cancel">Cancel</string>
 
+    <string name="home_licences">Licences</string>
+
+    <!-- Licences. -->
+    <string name="licences_title">Licences</string>
+    <string name="licences_back">Back</string>
+    <string name="licences_intro">poctos is open source under the Apache License 2.0. These are the fonts, glyph sets and libraries that are part of the app, each with its licence. Every text is stored in the app; nothing is loaded from the network.</string>
+    <string name="licences_group_app">The app</string>
+    <string name="licences_group_fonts">Fonts</string>
+    <string name="licences_group_glyphs">Glyph sets in the monospace font</string>
+    <string name="licences_group_libraries">Libraries</string>
+    <string name="licences_group_protocol">Protocol definitions</string>
+    <string name="licences_loading">Loading the licences</string>
+    <string name="licences_unavailable">The list of licences is missing from this build of the app. Reinstall poctos from a release.</string>
+    <string name="licence_unknown">This entry is not in the list of licences.</string>
+    <string name="licence_text_missing">This text is missing from the app.</string>
+
     <!-- App lock. -->
     <string name="lock_title">poctos is locked</string>
     <string name="lock_body">Unlock with your fingerprint, face or device credential. Nothing about your clusters is shown until then.</string>

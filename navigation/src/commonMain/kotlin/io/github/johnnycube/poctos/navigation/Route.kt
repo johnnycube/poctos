@@ -28,6 +28,16 @@ sealed interface Route {
     @SerialName("add")
     data object AddCluster : Route
 
+    /** The licences of what is in the app: fonts, glyph sets, libraries. Reached from Home. */
+    @Serializable
+    @SerialName("licences")
+    data object Licences : Route
+
+    /** The full texts of one entry of [Licences]. [entry] is the id of the index (`bouncycastle`), nothing else. */
+    @Serializable
+    @SerialName("licence")
+    data class LicenceText(val entry: String) : Route
+
     /** The machines of one cluster. */
     @Serializable
     @SerialName("members")

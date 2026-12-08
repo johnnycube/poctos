@@ -12,6 +12,7 @@ import io.github.johnnycube.poctos.app.clipboard.SensitiveClipboard
 import io.github.johnnycube.poctos.app.clusters.TalosconfigSources
 import io.github.johnnycube.poctos.app.lock.AppLock
 import io.github.johnnycube.poctos.app.platform.AndroidLocalNetworkAccess
+import io.github.johnnycube.poctos.app.platform.AssetLicenceSource
 import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.Storage
 import io.github.johnnycube.poctos.data.db.PoctosDatabase
@@ -60,6 +61,7 @@ import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
 import io.github.johnnycube.poctos.feature.logs.LogsUseCases
 import io.github.johnnycube.poctos.feature.machines.MachineUseCases
 import io.github.johnnycube.poctos.feature.shell.ShellUseCases
+import io.github.johnnycube.poctos.feature.shell.licences.LicenceCatalogue
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.TimeSource
@@ -88,6 +90,7 @@ interface AppGraph {
     val talosconfigSources: TalosconfigSources
     val localNetworkAccess: AndroidLocalNetworkAccess
     val clusterRepository: ClusterRepository
+    val licenceCatalogue: LicenceCatalogue
 
     @DependencyGraph.Factory
     fun interface Factory {
@@ -150,6 +153,11 @@ interface AppGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideTalosconfigSources(application: Application): TalosconfigSources = TalosconfigSources(application)
+
+    /** The licence screen reads the texts of the APK's assets; no network. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLicenceCatalogue(application: Application): LicenceCatalogue = LicenceCatalogue(AssetLicenceSource(application.assets))
 
     @Provides
     @SingleIn(AppScope::class)

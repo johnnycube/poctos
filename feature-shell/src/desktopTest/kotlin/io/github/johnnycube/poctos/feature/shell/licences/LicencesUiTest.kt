@@ -1,0 +1,137 @@
+package io.github.johnnycube.poctos.feature.shell.licences
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToKey
+import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
+import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class LicencesUiTest {
+    private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
+    private val expanded = ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.LIGHT)
+
+    @Test
+    fun aRowSaysTheNameAndTheLicenceAndOpensItsTexts() {
+        val intents = mutableListOf<LicencesIntent>()
+        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicenceFiles.list, intents::add) }) {
+            onNodeWithTag(LicencesTags.BACK).performClick()
+            assertEquals(listOf<LicencesIntent>(LicencesIntent.Back), intents)
+            intents.clear()
+            onNodeWithTag(LicencesTags.LIST).performScrollToKey("entry-bouncycastle")
+            val row = onNodeWithTag(LicencesTags.row("bouncycastle"))
+            row.assertHasClickAction()
+            row.assertTextContains("Bouncy Castle", substring = true)
+            row.assertTextContains("MIT License", substring = true)
+            row.performClick()
+            assertEquals(listOf<LicencesIntent>(LicencesIntent.Open("bouncycastle")), intents)
+        }
+    }
+
+    @Test
+    fun theListNamesTheFontsTheGlyphSetsAndBouncyCastleWireAndTheProtocolDefinitions() {
+        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicenceFiles.list, {}) }) {
+            val list = onNodeWithTag(LicencesTags.LIST)
+            listOf("Atkinson Hyperlegible Next", "Octicons", "Bouncy Castle", "Wire", "Talos protocol definitions").forEach { name ->
+                list.performScrollToKey("entry-" + LicenceFiles.entries.first { it.name == name }.id)
+                onNodeWithText(name).assertIsDisplayed()
+            }
+        }
+    }
+
+    @Test
+    fun theHeadingsAreHeadingsForAScreenReader() {
+        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicenceFiles.list, {}) }) {
+            val headings = onAllHeadings()
+            assertTrue(headings.containsAll(listOf("Licences", "Fonts", "Glyph sets in the monospace font")), headings.toString())
+        }
+    }
+
+    @Test
+    fun aTextIsShownWholeFromItsFirstLineToItsLast() {
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceFiles.text("talos-protos"), {}) }) {
+            onNodeWithText("Mozilla Public License Version 2.0", substring = true).assertIsDisplayed()
+            onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey("block-MPL-2.0.txt-" + (LicenceBlocks.of(LicenceFiles.files.first { it.name == "MPL-2.0.txt" }.readText()).size - 1))
+            onNodeWithText("This Source Code Form is \"Incompatible With Secondary Licenses\"", substring = true).assertExists()
+        }
+    }
+
+    @Test
+    fun anEntryWithTwoTextsShowsBothUnderTheirFileNames() {
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceFiles.text("material-design-icons"), {}) }) {
+            onNodeWithTag(LicencesTags.file("MaterialDesignIcons-LICENSE.txt")).assertIsDisplayed()
+            onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey("file-Apache-2.0.txt")
+            onNodeWithTag(LicencesTags.file("Apache-2.0.txt")).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun aTextTheApkLacksIsSaidInItsPlaceAndTheRestIsStillShown() {
+        val entry = LicenceFiles.entry("material-design-icons")
+        val state = LicenceTextState.Ready(entry, listOf(LicenceBody("Gone.txt", null), LicenceBody("Apache-2.0.txt", "Apache License")))
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(state, {}) }) {
+            onNodeWithText("This text is missing from the app.").assertIsDisplayed()
+            onNodeWithText("Apache License").assertExists()
+        }
+    }
+
+    @Test
+    fun backIsTheArrowAndTheStatesWithoutAListSayWhy() {
+        var backs = 0
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceFiles.text("wire"), onBack = { backs++ }) }) {
+            onNodeWithTag(LicencesTags.TEXT_BACK).performClick()
+            assertEquals(1, backs)
+        }
+        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicencesState.Unavailable, {}) }) {
+            onNodeWithText("The list of licences is missing", substring = true).assertIsDisplayed()
+        }
+        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicencesState.Loading, {}) }) {
+            onNodeWithText("Loading the licences").assertIsDisplayed()
+        }
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceTextState.Unknown, {}) }) {
+            onNodeWithText("This entry is not in the list of licences.").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun twiceTheFontOnA320PhoneKeepsEveryRowReadableAndTheTextScrolls() {
+        ScreenshotMatrix.render(compact, height = 900, width = 320, fontScale = 2f, content = { LicencesScreen(LicenceFiles.list, {}) }) {
+            onNodeWithTag(LicencesTags.LIST).performScrollToKey("entry-jetbrains-mono")
+            onNodeWithText("SIL OFL 1.1 and MIT").assertIsDisplayed()
+            onNodeWithTag(LicencesTags.LIST).performScrollToKey("entry-bouncycastle")
+            onNodeWithTag(LicencesTags.row("bouncycastle")).assertIsDisplayed()
+        }
+        ScreenshotMatrix.render(compact, height = 900, width = 320, fontScale = 2f, content = { LicenceTextScreen(LicenceFiles.text("jetbrains-mono"), {}) }) {
+            onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey("file-NerdFonts-LICENSE.txt")
+            onNodeWithTag(LicencesTags.file("NerdFonts-LICENSE.txt")).assertIsDisplayed()
+            onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey("file-JetBrainsMonoNerdFont-NOTICE.txt")
+            onNodeWithTag(LicencesTags.file("JetBrainsMonoNerdFont-NOTICE.txt")).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun onATabletTheListKeepsToAReadableWidth() {
+        ScreenshotMatrix.render(expanded, content = { LicencesScreen(LicenceFiles.list, {}) }) {
+            val list = onNodeWithTag(LicencesTags.LIST).fetchSemanticsNode().size
+            assertTrue(list.width <= 720, "The list is ${list.width} px wide at density 1")
+        }
+    }
+
+    private fun androidx.compose.ui.test.SemanticsNodeInteractionsProvider.onAllHeadings(): List<String> =
+        onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.config.getOrNull(SemanticsProperties.Text)?.joinToString("").orEmpty() }
+}

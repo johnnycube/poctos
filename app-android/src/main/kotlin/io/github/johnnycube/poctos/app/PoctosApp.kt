@@ -35,6 +35,10 @@ import io.github.johnnycube.poctos.feature.machines.MembersScreen
 import io.github.johnnycube.poctos.feature.machines.MembersViewModel
 import io.github.johnnycube.poctos.feature.shell.ShellScreen
 import io.github.johnnycube.poctos.feature.shell.ShellViewModel
+import io.github.johnnycube.poctos.feature.shell.licences.LicenceTextScreen
+import io.github.johnnycube.poctos.feature.shell.licences.LicenceTextViewModel
+import io.github.johnnycube.poctos.feature.shell.licences.LicencesScreen
+import io.github.johnnycube.poctos.feature.shell.licences.LicencesViewModel
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.clipboard.rememberCopySensitiveText
 import io.github.johnnycube.poctos.ui.layout.AdaptiveLayout
@@ -173,6 +177,16 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
             val logsState by logs.state.collectAsStateWithLifecycle()
             // Lines of a node may hold a token: copied as sensitive (`ProvideClipboard`).
             LogsScreen(logsState, logs::onIntent, onCopy = rememberCopySensitiveText())
+        }
+        Route.Licences -> {
+            val licences = viewModel { LicencesViewModel(graph.licenceCatalogue, shell.navigator) }
+            val licencesState by licences.state.collectAsStateWithLifecycle()
+            LicencesScreen(licencesState, licences::onIntent)
+        }
+        is Route.LicenceText -> {
+            val text = viewModel(key = "licence:${route.entry}") { LicenceTextViewModel(route.entry, graph.licenceCatalogue, shell.navigator) }
+            val textState by text.state.collectAsStateWithLifecycle()
+            LicenceTextScreen(textState, text::onBack)
         }
         Route.Home -> Unit
     }

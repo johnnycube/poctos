@@ -87,6 +87,17 @@ class HomeUiTest {
     }
 
     @Test
+    fun licencesAreAtTheFootOfHomeWithClustersAndWithout() {
+        for (state in listOf(ShellSamples.home, ShellSamples.empty)) {
+            val intents = mutableListOf<ShellIntent>()
+            ScreenshotMatrix.render(compact, content = { ShellScreen(state, intents::add) }) {
+                onNodeWithTag(HomeTags.LICENCES).performScrollTo().performClick()
+                assertEquals(listOf<ShellIntent>(ShellIntent.OpenLicences), intents)
+            }
+        }
+    }
+
+    @Test
     fun aRowOpensItsClusterAndTheRoleIsSaidInWords() {
         val intents = mutableListOf<ShellIntent>()
         ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.home, intents::add) }) {
