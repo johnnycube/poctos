@@ -200,14 +200,15 @@ fun MembersScreen(
                 val failure = state.failure
                 when {
                     // Scrolls: a long failure at a large font size is taller than a phone, and it is shown whole.
-                    failure != null && state.rows.isEmpty() -> Column(
-                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimensions.ScreenInset),
-                    ) {
+                    // The certificate notices stay below it: an expired certificate is often why the list failed.
+                    failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         FailureBlock(
                             failure,
                             onRetry = { onIntent(MembersIntent.Refresh) },
                             onResolve = { onIntent(MembersIntent.Resolve) },
+                            modifier = Modifier.padding(Dimensions.ScreenInset),
                         )
+                        if (state.certificates.isNotEmpty()) ClusterNotices(state)
                     }
                     state.loading -> MembersSkeleton()
                     else -> StaleContent(state.refreshing, stringResource(Res.string.members_refreshing)) {
@@ -263,46 +264,56 @@ private fun MemberList(
     presentation: MembersPresentation,
 ) {
     val columns = presentation.columns
-    Column(Modifier.fillMaxSize()) {
-        if (columns.isNotEmpty() && state.rows.isNotEmpty()) {
-            TableHeader(columns, state.sort, onSort = { onIntent(MembersIntent.SortBy(it)) })
-            HorizontalDivider(color = PoctosTheme.colors.line)
+    val focus = LocalFocusManager.current
+    LazyColumn(
+        Modifier.fillMaxSize().testTag(MembersTags.LIST),
+        state = listState,
+        contentPadding = PaddingValues(bottom = 16.dp),
+    ) {
+        state.failure?.let { failure ->
+            item(key = "failure") {
+                FailureBlock(
+                    failure,
+                    onRetry = { onIntent(MembersIntent.Refresh) },
+                    onResolve = { onIntent(MembersIntent.Resolve) },
+                    modifier = Modifier.padding(Dimensions.ScreenInset),
+                )
+            }
         }
-        val focus = LocalFocusManager.current
-        LazyColumn(
-            Modifier.fillMaxSize().testTag(MembersTags.LIST),
-            state = listState,
-            contentPadding = PaddingValues(bottom = 16.dp),
-        ) {
-            state.failure?.let { failure ->
-                item(key = "failure") {
-                    FailureBlock(
-                        failure,
-                        onRetry = { onIntent(MembersIntent.Refresh) },
-                        onResolve = { onIntent(MembersIntent.Resolve) },
-                        modifier = Modifier.padding(Dimensions.ScreenInset),
-                    )
+        // What the list says about the cluster scrolls away with it, so on a phone the machines are one swipe off.
+        if (state.rows.isNotEmpty() || state.certificates.isNotEmpty()) {
+            item(key = "notices") {
+                ClusterNotices(state)
+                HorizontalDivider(color = PoctosTheme.colors.line)
+            }
+        }
+        // The header stays at the top while the rows scroll under it, so a column can be sorted from anywhere.
+        if (columns.isNotEmpty() && state.rows.isNotEmpty()) {
+            stickyHeader(key = "header") {
+                Column(Modifier.background(PoctosTheme.colors.canvas)) {
+                    TableHeader(columns, state.sort, onSort = { onIntent(MembersIntent.SortBy(it)) })
+                    HorizontalDivider(color = PoctosTheme.colors.line)
                 }
             }
-            if (state.rows.isEmpty()) {
-                item(key = "empty") {
-                    Text(
-                        stringResource(Res.string.members_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PoctosTheme.colors.textMuted,
-                        modifier = Modifier.padding(Dimensions.ScreenInset),
-                    )
-                }
+        }
+        if (state.rows.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    stringResource(Res.string.members_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PoctosTheme.colors.textMuted,
+                    modifier = Modifier.padding(Dimensions.ScreenInset),
+                )
             }
-            itemsIndexed(state.rows, key = { _, row -> row.member.id }) { index, row ->
-                val selected = row.member.node == state.selectedNode
-                val open = { onIntent(MembersIntent.Open(row.member)) }
-                // The arrow keys move between rows, as between the lines of any list, and stop at its ends; Tab goes on.
-                val ends = RowEnds(first = index == 0, last = index == state.rows.lastIndex)
-                Column(Modifier.onPreviewKeyEvent { event -> arrowMovesFocus(event, focus, ends) }) {
-                    if (columns.isEmpty()) MemberLine(row, selected, open) else TableRow(row, columns, selected, open)
-                    HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
-                }
+        }
+        itemsIndexed(state.rows, key = { _, row -> row.member.id }) { index, row ->
+            val selected = row.member.node == state.selectedNode
+            val open = { onIntent(MembersIntent.Open(row.member)) }
+            // The arrow keys move between rows, as between the lines of any list, and stop at its ends; Tab goes on.
+            val ends = RowEnds(first = index == 0, last = index == state.rows.lastIndex)
+            Column(Modifier.onPreviewKeyEvent { event -> arrowMovesFocus(event, focus, ends) }) {
+                if (columns.isEmpty()) MemberLine(row, selected, open) else TableRow(row, columns, selected, open)
+                HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
             }
         }
     }

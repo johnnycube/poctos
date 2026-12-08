@@ -38,6 +38,7 @@ import io.github.johnnycube.poctos.domain.port.TalosconfigReader
 import io.github.johnnycube.poctos.domain.session.DefaultClusterSessions
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
+import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
@@ -48,6 +49,8 @@ import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.logs.FollowLog
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadDisks
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdMembers
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdStatus
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachine
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
@@ -106,6 +109,9 @@ interface AppGraph {
         observeReloads: ObserveReloads,
         requestLocalNetworkAccess: RequestLocalNetworkAccess,
         whileUnlocked: WhileUnlocked,
+        loadEtcdStatus: LoadEtcdStatus,
+        loadEtcdMembers: LoadEtcdMembers,
+        loadCertificateNotices: LoadCertificateNotices,
         loadDisks: LoadDisks,
         loadNetwork: LoadNetwork,
         loadMounts: LoadMounts,
@@ -116,6 +122,9 @@ interface AppGraph {
         observeReloads,
         requestLocalNetworkAccess,
         whileUnlocked,
+        loadEtcdStatus,
+        loadEtcdMembers,
+        loadCertificateNotices,
         loadDisks,
         loadNetwork,
         loadMounts,

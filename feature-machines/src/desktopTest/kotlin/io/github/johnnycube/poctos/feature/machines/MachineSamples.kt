@@ -1,5 +1,7 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import io.github.johnnycube.poctos.domain.model.CertificateKind
+import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.EtcdDetail
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.MachineDetail
@@ -12,6 +14,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeMachine
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.navigation.Route
+import kotlin.time.Instant
 
 /** Screen states built from the demo clusters, so screenshots show what the debug build shows. */
 internal object MachineSamples {
@@ -29,6 +32,40 @@ internal object MachineSamples {
             row(homelab[3], NodeStatus.Loading),
             row(homelab[4]),
         ),
+        // As the list asks: every control plane for its etcd status, the one out of reach failing as its row does.
+        etcd = mapOf(
+            homelab[0].member.node to Outcome.Success(homelab[0].etcdStatus!!),
+            homelab[1].member.node to Outcome.Success(homelab[1].etcdStatus!!),
+            homelab[2].member.node to Outcome.Failure(TalosFailure.Unreachable("dial tcp 10.20.0.13:50000: connect: no route to host")),
+        ),
+        etcdMembers = homelab[0].member to Outcome.Success(homelab[0].etcdMembers),
+    )
+
+    /**
+     * What the list says above the machines: a client certificate inside the warning period, a CA that has expired,
+     * and a worker still on the older release, as during an upgrade.
+     */
+    val membersNotices = members.copy(
+        rows = members.rows.map { row ->
+            if (row.member.hostname == "talos-worker-2") row.copy(member = row.member.copy(operatingSystem = "Talos (v1.14.6)")) else row
+        },
+        certificates = listOf(
+            CertificateNotice(CertificateKind.CA, Instant.parse("2026-12-01T09:00:00Z"), expired = true),
+            CertificateNotice(CertificateKind.CLIENT, Instant.parse("2026-12-20T09:00:00Z"), expired = false),
+        ),
+    )
+
+    /** A cluster where every machine answered ready and etcd is healthy: the health says so in one line. */
+    val membersHealthy = members.copy(
+        rows = homelab.take(4).map { row(it) },
+        etcd = homelab.take(3).associate { it.member.node to Outcome.Success(it.etcdStatus!!) },
+    )
+
+    /** Only the certificate notice below a list that failed, since an expired certificate is often why. */
+    val membersCertificateExpired = MembersState(
+        loading = false,
+        failure = TalosFailure.Unauthenticated,
+        certificates = listOf(CertificateNotice(CertificateKind.CLIENT, Instant.parse("2026-12-01T09:00:00Z"), expired = true)),
     )
     val membersSelected = members.copy(selectedNode = homelab[4].member.node)
 

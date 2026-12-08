@@ -4,13 +4,20 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
+import io.github.johnnycube.poctos.domain.model.EtcdMember
+import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.ClusterHealth
+import io.github.johnnycube.poctos.domain.status.ClusterHealthReport
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.status.HealthVerdict
 import io.github.johnnycube.poctos.domain.status.TalosHealth
+import io.github.johnnycube.poctos.domain.status.VersionShare
+import io.github.johnnycube.poctos.domain.status.VersionSkew
 import io.github.johnnycube.poctos.navigation.Navigator
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
@@ -63,7 +70,37 @@ data class MembersState(
     val sort: MemberSort = MemberSort(),
     /** "Every 30 s": the screen refreshes by itself while it is shown. */
     val autoRefresh: Boolean = false,
+    /** The etcd status of each control plane node by its node, for the cluster's health; a node not in it is asked. */
+    val etcd: Map<String, Outcome<EtcdMemberStatus>> = emptyMap(),
+    /** The etcd member list and the control plane node it came from; null while asked or without a control plane. */
+    val etcdMembers: Pair<ClusterMember, Outcome<List<EtcdMember>>>? = null,
+    /** The client certificate or the CA of the talosconfig inside the warning period or expired (P3-5). */
+    val certificates: List<CertificateNotice> = emptyList(),
 ) {
+    /**
+     * The cluster's health from the answers so far (P3-4); null while there are no rows. A machine still asked counts
+     * as neither healthy nor a finding, so one machine out of reach never holds back the others.
+     */
+    val health: ClusterHealthReport? = if (rows.isEmpty()) {
+        null
+    } else {
+        ClusterHealth.of(
+            members = rows.map { it.member },
+            machines = rows.mapNotNull { row ->
+                when (val status = row.status) {
+                    NodeStatus.Loading -> null
+                    is NodeStatus.Known -> row.member.node to Outcome.Success(status.verdict)
+                    is NodeStatus.Failed -> row.member.node to Outcome.Failure(status.failure)
+                }
+            }.toMap(),
+            etcd = etcd,
+            etcdMembers = etcdMembers,
+        )
+    }
+
+    /** The Talos versions when the members run more than one (P3-6), from what discovery says of each. */
+    val versionSkew: List<VersionShare> = VersionSkew.of(rows.map { it.member })
+
     /**
      * Whether "Every 30 s" asks again now (Q56): it polls on through failures of the connection, since a node that
      * reboots comes back, and pauses only when the list failed with what asking again repeats until something changes
@@ -92,8 +129,9 @@ sealed interface MembersIntent {
 
 /**
  * The machines of one cluster. The list comes from the cluster's default node (discovery); then every machine is
- * asked for its own status, all at once, each answer on its own row. A node that does not answer shows its failure on
- * its row and nothing else is held back.
+ * asked for its own status, all at once, each answer on its own row, and every control plane node for its etcd status,
+ * for the cluster's health. A node that does not answer shows its failure on its row and nothing else is held back.
+ * The certificate notices and the version skew need no call of their own.
  *
  * Loads again by itself after an unlock or a granted permission (the sessions' revision). The sort and the auto
  * refresh choice are kept in [savedState], so rotation, resizing and process death keep them, and a lock too: the lock
@@ -155,7 +193,8 @@ class MembersViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             useCases.whileUnlocked {
-                mutableState.update { it.copy(refreshing = !it.loading && it.rows.isNotEmpty()) }
+                val certificates = useCases.loadCertificateNotices(cluster)
+                mutableState.update { it.copy(refreshing = !it.loading && it.rows.isNotEmpty(), certificates = certificates) }
                 when (val members = useCases.loadMembers(cluster)) {
                     is Outcome.Failure -> mutableState.update {
                         it.copy(loading = false, refreshing = false, failure = members.failure)
@@ -163,21 +202,38 @@ class MembersViewModel(
                     is Outcome.Success -> {
                         // A refresh keeps each machine's last status until its new one arrives, so rows do not flicker.
                         val previous = mutableState.value.rows.associate { it.member.node to it.status }
+                        val nodes = members.value.map { it.node }.toSet()
+                        val controlPlanes = members.value.filter { it.machineType.isControlPlane }
                         mutableState.update { state ->
                             state.copy(
                                 loading = false,
                                 failure = null,
                                 rows = members.value.map { MemberRow(it, previous[it.node] ?: NodeStatus.Loading) },
+                                etcd = state.etcd.filterKeys { it in nodes },
+                                etcdMembers = state.etcdMembers?.takeIf { (from, _) -> from.node in nodes },
                             )
                         }
                         coroutineScope {
                             members.value.forEach { member -> launch { status(member) } }
+                            controlPlanes.forEach { member -> launch { etcdStatus(member) } }
+                            controlPlanes.firstOrNull()?.let { launch { etcdMembers(it) } }
                         }
                         mutableState.update { it.copy(refreshing = false) }
                     }
                 }
             }
         }
+    }
+
+    private suspend fun etcdStatus(member: ClusterMember) {
+        val answer = useCases.loadEtcdStatus(cluster, member.node)
+        mutableState.update { it.copy(etcd = it.etcd + (member.node to answer)) }
+    }
+
+    /** The member list as the first control plane node sees it: enough to count the quorum. */
+    private suspend fun etcdMembers(member: ClusterMember) {
+        val answer = useCases.loadEtcdMembers(cluster, member.node)
+        mutableState.update { it.copy(etcdMembers = member to answer) }
     }
 
     private suspend fun status(member: ClusterMember) {

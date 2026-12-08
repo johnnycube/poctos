@@ -32,12 +32,39 @@ suspended.
 
 Tap a row to open the [machine](../machine/).
 
+## Above the machines
+
+Above the rows the list says what it found about the cluster as a whole. It scrolls away with the list.
+
+- **Certificates.** When the client certificate of your talosconfig or its CA ends within 30 days, a warning says on
+  which day, for example "The client certificate of this cluster expires on 2026-12-20. Get a new talosconfig before
+  then." Once it has ended, the warning becomes a failure with the date. The dates come from the talosconfig you
+  imported; poctos asks no node for them. The certificates of the machines are not checked: the `os:reader` role may
+  not read them. Home shows the same notices on the cluster's row. The notice stays when the list cannot be loaded,
+  since an expired certificate is often why.
+- **Version skew.** When the machines run more than one Talos version, one warning names each version and how many
+  machines run it, for example "The machines run more than one Talos version: v1.14.6 on 1, v1.14.7 on 4." Every
+  difference counts, a patch release too: it is normal during an upgrade and worth seeing when it lasts. The versions
+  are those discovery reports.
+- **Cluster health.** One state for the cluster, by glyph and word, with how many machines are ready and how many
+  etcd members are healthy, then a finding for each thing that is not right: a machine that is not ready, with its
+  first reason; a machine that cannot be reached, as unknown; an etcd member that is not healthy, with its alarm; an
+  etcd that has lost its quorum; and a part that could not be asked, for example because the certificate's roles do
+  not allow it, which never counts as healthy. The worst come first; after three, **Show all** shows the rest. While
+  machines are still being asked, the health says how many and shows as progressing; a machine that does not answer
+  holds nothing back. poctos computes the health from the answers it already reads (each machine's status, the etcd
+  status of every control plane node and the etcd member list of the first one); it does not run the checks of
+  `talosctl health`, which need more rights than `os:reader`.
+
+{{< screenshot src="feature-machines/members-notices/compact-dark.png" alt="The member list of a cluster with a certificate that expires soon, two Talos versions and a health warning, above its machines" caption="What the list says about the cluster" >}}
+
 {{< screenshot src="feature-machines/members/compact-dark.png" alt="Machines of a cluster: talos-cp-1 and talos-cp-2 Ready, talos-cp-3 cannot be reached, talos-worker-1 Asking, talos-worker-2 with the warning nodeReady: kubelet is not healthy" caption="Each row has its own answer" >}}
 
 ## On a tablet: a table
 
 Where the list has the room, as on a tablet or a foldable held open, the machines are a table with the columns
-**Status**, **Hostname**, **Role** and **Addresses**, and **Version** on the widest windows. Each status keeps its
+**Status**, **Hostname**, **Role** and **Addresses**, and **Version** on the widest windows. The header stays at the
+top while the rows scroll. Each status keeps its
 glyph and its word or reason, and a long one wraps in its cell. Tap a row to open the machine.
 
 {{< screenshot src="feature-machines/members/expanded-dark.png" alt="Machines as a table with the columns Status, Hostname, Role, Addresses and Version: talos-cp-1 and talos-cp-2 Ready, talos-cp-3 cannot be reached, talos-worker-1 Asking, talos-worker-2 with the warning nodeReady: kubelet is not healthy" caption="The member list on a tablet" >}}

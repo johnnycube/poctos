@@ -13,8 +13,8 @@ import io.github.johnnycube.poctos.domain.model.UnmetCondition
 /**
  * The demo clusters of debug builds and the content of screenshot tests: a healthy-looking homelab with three control
  * plane nodes and two workers, one of them in trouble; an edge cluster with an admin certificate whose second node is
- * upgrading; and a cluster that never answers. Endpoints are under `.invalid`, which never resolves (RFC 6761), so
- * nothing can reach a real machine by accident.
+ * upgrading, already on the new release, so the two run different versions; and a cluster that never answers.
+ * Endpoints are under `.invalid`, which never resolves (RFC 6761), so nothing can reach a real machine by accident.
  */
 object DemoTalos {
     val homelab: TalosCluster = Fixtures.cluster(
@@ -111,8 +111,8 @@ object DemoTalos {
                 etcdStatus = Fixtures.etcdStatus(0x51u, 0x51u, errors = listOf("NOSPACE")),
             ),
             FakeMachine(
-                member = Fixtures.member("edge-worker", "10.30.0.6", version = "v1.14.6"),
-                version = Fixtures.version("v1.14.6"),
+                member = Fixtures.member("edge-worker", "10.30.0.6", version = "v1.14.7"),
+                version = Fixtures.version("v1.14.7"),
                 status = MachineStatus(MachineStage.UPGRADING, ready = false, unmetConditions = emptyList()),
                 failures = mapOf(TalosCall.SERVICES to TalosFailure.Unreachable("node is rebooting")),
             ),

@@ -197,6 +197,25 @@ class MachinesScreenshotTest {
     @Test
     fun failed() = ScreenshotMatrix.capture("machine-failed") { MachineScreen(MachineSamples.failed, {}) }
 
+    /** Certificates, a version skew and the health above the machines; at twice the size every notice whole. */
+    @Test
+    fun membersNotices() {
+        ScreenshotMatrix.capture("members-notices", height = 1300) { MembersScreen(MachineSamples.membersNotices, {}) }
+        ScreenshotMatrix.capture("members-notices-large-font", listOf(ScreenshotSize.COMPACT), height = 2600, width = 320, fontScale = 2f) {
+            MembersScreen(MachineSamples.membersNotices, {})
+        }
+    }
+
+    @Test
+    fun membersHealthy() = ScreenshotMatrix.capture("members-healthy", sizes = listOf(ScreenshotSize.COMPACT, ScreenshotSize.EXPANDED)) {
+        MembersScreen(MachineSamples.membersHealthy, {})
+    }
+
+    @Test
+    fun membersCertificateExpired() = ScreenshotMatrix.capture("members-certificate-expired", sizes = listOf(ScreenshotSize.COMPACT)) {
+        MembersScreen(MachineSamples.membersCertificateExpired, {})
+    }
+
     /** The machine in the first pane with its network beside it: the area's row is selected. */
     @Test
     fun machineWithAnAreaOpen() = ScreenshotMatrix.capture("machine-area-open", listOf(ScreenshotSize.MEDIUM), width = 324) {

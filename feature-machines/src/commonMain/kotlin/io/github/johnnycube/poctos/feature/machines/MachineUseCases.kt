@@ -1,8 +1,11 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadDisks
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdMembers
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdStatus
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachine
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
@@ -21,6 +24,9 @@ class MachineUseCases(
     val observeReloads: ObserveReloads,
     val requestLocalNetworkAccess: RequestLocalNetworkAccess,
     val whileUnlocked: WhileUnlocked,
+    val loadEtcdStatus: LoadEtcdStatus,
+    val loadEtcdMembers: LoadEtcdMembers,
+    val loadCertificateNotices: LoadCertificateNotices,
     val loadDisks: LoadDisks,
     val loadNetwork: LoadNetwork,
     val loadMounts: LoadMounts,

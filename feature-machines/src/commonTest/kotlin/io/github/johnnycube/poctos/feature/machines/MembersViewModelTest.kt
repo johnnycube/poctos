@@ -1,10 +1,15 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.lifecycle.SavedStateHandle
+import io.github.johnnycube.poctos.domain.model.CertificateKind
+import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.HealthFinding
 import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.domain.status.VersionShare
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
+import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
@@ -18,8 +23,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MembersViewModelTest {
@@ -176,6 +184,118 @@ class MembersViewModelTest {
         members.onIntent(MembersIntent.Resolve)
         assertEquals(1, harness.network.requests)
         assertEquals(before + 1, harness.homelab.calls.count { it.first == TalosCall.MEMBERS })
+    }
+
+    @Test
+    fun theHealthNamesTheMachineThatIsNotReadyAndCountsEtcd() = runTest {
+        val health = assertNotNull(viewModel().state.value.health)
+        assertEquals(HealthState.WARNING, health.state)
+        assertEquals(4, health.ready)
+        assertEquals(5, health.machines)
+        assertEquals(3, health.etcdHealthy)
+        assertEquals(3, health.etcdVoting)
+        val finding = assertIs<HealthFinding.MachineNotReady>(health.findings.single())
+        assertEquals("talos-worker-2", finding.hostname)
+    }
+
+    @Test
+    fun everyControlPlaneIsAskedForItsEtcdStatusAndOneForTheMemberList() = runTest {
+        viewModel()
+        assertEquals(
+            listOf("10.20.0.11", "10.20.0.12", "10.20.0.13"),
+            harness.homelab.calls.filter { it.first == TalosCall.ETCD_STATUS }.map { it.second }.sortedBy { it },
+        )
+        assertEquals(listOf<String?>("10.20.0.11"), harness.homelab.calls.filter { it.first == TalosCall.ETCD_MEMBERS }.map { it.second })
+    }
+
+    /** One node out of reach is one finding; the rest of the cluster is judged as it answered. */
+    @Test
+    fun aControlPlaneOutOfReachIsOneFindingAndHoldsNothingBack() = runTest {
+        val machine = harness.homelab.machines.getValue("10.20.0.13")
+        val unreachable = TalosFailure.Unreachable("no route to host")
+        harness.homelab.machines["10.20.0.13"] =
+            machine.copy(failures = mapOf(TalosCall.MACHINE_STATUS to unreachable, TalosCall.ETCD_STATUS to unreachable))
+        val health = assertNotNull(viewModel().state.value.health)
+        assertEquals(
+            listOf("talos-cp-3", "talos-worker-2"),
+            health.findings.map {
+                when (it) {
+                    is HealthFinding.MachineUnreachable -> it.hostname
+                    is HealthFinding.MachineNotReady -> it.hostname
+                    else -> error("unexpected $it")
+                }
+            }.sorted(),
+        )
+        assertEquals(0, health.asking)
+    }
+
+    /** A machine that has not answered yet is counted as asked, not as a finding, and the rest is shown meanwhile. */
+    @Test
+    fun machinesStillAskedAreCountedAndTheHealthIsInProgress() = runTest {
+        val members = viewModel()
+        harness.homelab.hold(TalosCall.MACHINE_STATUS)
+        harness.homelab.machines.keys.toList().forEach { node ->
+            harness.homelab.machines[node] = harness.homelab.machines.getValue(node).copy(status = Fixtures.runningStatus())
+        }
+        members.onIntent(MembersIntent.Refresh)
+        // The rows keep their last status while they are asked again, so the health stays as it was.
+        assertEquals(HealthState.WARNING, members.state.value.health?.state)
+
+        val fresh = viewModel()
+        val health = assertNotNull(fresh.state.value.health)
+        assertEquals(5, health.asking)
+        assertEquals(HealthState.PROGRESSING, health.state)
+        harness.homelab.release()
+        assertEquals(HealthState.HEALTHY, fresh.state.value.health?.state)
+    }
+
+    @Test
+    fun aLockCancelsTheEtcdCallsAndTheHealthKeepsItsLastAnswer() = runTest {
+        val members = viewModel()
+        val health = members.state.value.health
+        val session = harness.homelab.apply { hold(TalosCall.ETCD_STATUS, TalosCall.ETCD_MEMBERS) }
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(4, session.inFlight)
+
+        harness.sessions.disposeAll()
+        assertEquals(4, session.cancelled.size)
+        assertEquals(0, session.inFlightAtClose)
+        assertEquals(health, members.state.value.health)
+    }
+
+    @Test
+    fun aClusterOnOneVersionHasNoSkew() = runTest {
+        assertTrue(viewModel().state.value.versionSkew.isEmpty())
+    }
+
+    @Test
+    fun aClusterOnTwoVersionsNamesBoth() = runTest {
+        val skew = viewModel(DemoTalos.edge.id).state.value.versionSkew
+        assertEquals(listOf(VersionShare("v1.14.6", 1), VersionShare("v1.14.7", 1)), skew)
+    }
+
+    @Test
+    fun aCertificateOrCaNearItsEndIsAWarningAndAnExpiredOneAFailure() = runTest {
+        assertTrue(viewModel().state.value.certificates.isEmpty())
+
+        val caEnd = Instant.parse("2026-12-20T00:00:00Z")
+        harness.caDates.byPem = mapOf(DemoTalos.homelab.caPem to caEnd)
+        assertEquals(listOf(CertificateNotice(CertificateKind.CA, caEnd, expired = false)), viewModel().state.value.certificates)
+
+        harness.time.advanceBy(365.days)
+        val notices = viewModel().state.value.certificates
+        assertEquals(listOf(CertificateKind.CLIENT, CertificateKind.CA), notices.map { it.kind })
+        assertTrue(notices.all { it.expired })
+    }
+
+    /** An expired certificate is often why the list failed; the notice is there all the same. */
+    @Test
+    fun theCertificateNoticesStayWhenTheListFails() = runTest {
+        harness.time.advanceBy(365.days)
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Unauthenticated
+        val state = viewModel().state.value
+        assertEquals(TalosFailure.Unauthenticated, state.failure)
+        assertEquals(listOf(CertificateKind.CLIENT), state.certificates.map { it.kind })
     }
 
     /** Q56: out of reach polls on; refused for the certificate or for TLS on every endpoint pauses. */

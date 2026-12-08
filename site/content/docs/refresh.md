@@ -14,7 +14,7 @@ screen asks when it opens, and again when you or the app want fresh answers:
   reached or does not answer in time, since a node that reboots comes back. It pauses only on what asking again does
   not fix: when no endpoint of the cluster speaks TLS 1.3, or when the node refuses the client certificate, for
   example because it expired (see [Troubleshooting](../troubleshooting/)). The member list pauses when its list failed
-  that way, a machine when everything it asked failed that way. The button stays on, and the screen says under its title that **Every 30 s**
+  that way; a machine, or its disks, mounts or network, when everything it asked failed that way. The button stays on, and the screen says under its title that **Every 30 s**
   is paused until a refresh gets an answer; a refresh by hand still asks.
 - **After an unlock** and **after you grant local network access**, every open screen loads again by itself; you do
   not need to retry.

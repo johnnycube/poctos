@@ -271,16 +271,19 @@ class MembersTableUiTest {
             list = listState
             PoctosTheme { ProvideLayoutClass(layout) { MembersScreen(many, {}, listState = listState) } }
         }
+        // The row at the top, not the index: the table's sticky header is an item of the list the rows do not have.
+        fun topRow() = list!!.layoutInfo.visibleItemsInfo.first { it.key != "header" && it.offset >= 0 }.key
         runOnIdle { kotlinx.coroutines.runBlocking { list!!.scrollToItem(12) } }
+        val top = runOnIdle { topRow() }
         runOnIdle { layout = LayoutClass.MEDIUM }
         waitForIdle()
         onNodeWithTag(MembersTags.HEADER).assertExists()
-        assertEquals(12, list!!.firstVisibleItemIndex)
+        assertEquals(top, runOnIdle { topRow() })
         recreation.recreate()
-        assertEquals(12, list!!.firstVisibleItemIndex)
+        assertEquals(top, runOnIdle { topRow() })
         runOnIdle { layout = LayoutClass.COMPACT }
         waitForIdle()
-        assertEquals(12, list!!.firstVisibleItemIndex)
+        assertEquals(top, runOnIdle { topRow() })
     }
 
     /**

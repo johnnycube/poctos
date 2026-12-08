@@ -16,6 +16,9 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -121,7 +124,7 @@ class MachinesUiTest {
         ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = {
             MembersScreen(MachineSamples.members, {})
         }) {
-            onNodeWithText("Show all").assertExists()
+            assertTrue(onAllNodesWithText("Show all").fetchSemanticsNodes().isNotEmpty(), "a long failure offers the rest")
         }
     }
 
@@ -182,7 +185,8 @@ class MachinesUiTest {
         ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.members, {}) }) {
             onNodeWithText("The node cannot be reached", substring = true).assertExists()
             onNodeWithText("Asking").assertExists()
-            onNodeWithText("nodeReady", substring = true).assertExists()
+            // The row's own reason, besides the health's finding that names the machine.
+            onNode(hasText("nodeReady", substring = true) and !hasTestTag(NoticeTags.finding(0))).assertExists()
         }
     }
 

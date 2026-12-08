@@ -1,0 +1,202 @@
+package io.github.johnnycube.poctos.feature.machines
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.CertificateKind
+import io.github.johnnycube.poctos.domain.model.CertificateNotice
+import io.github.johnnycube.poctos.domain.status.ClusterHealthReport
+import io.github.johnnycube.poctos.domain.status.HealthFinding
+import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.domain.status.VersionShare
+import io.github.johnnycube.poctos.feature.machines.resources.Res
+import io.github.johnnycube.poctos.feature.machines.resources.health_asking
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_healthy
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_learner
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_members_not_asked
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_not_asked
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_not_healthy
+import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_quorum
+import io.github.johnnycube.poctos.feature.machines.resources.health_healthy
+import io.github.johnnycube.poctos.feature.machines.resources.health_machine
+import io.github.johnnycube.poctos.feature.machines.resources.health_machine_unreachable
+import io.github.johnnycube.poctos.feature.machines.resources.health_machines_ready
+import io.github.johnnycube.poctos.feature.machines.resources.health_show_all
+import io.github.johnnycube.poctos.feature.machines.resources.health_show_fewer
+import io.github.johnnycube.poctos.feature.machines.resources.health_title
+import io.github.johnnycube.poctos.feature.machines.resources.notice_ca_expired
+import io.github.johnnycube.poctos.feature.machines.resources.notice_ca_expires
+import io.github.johnnycube.poctos.feature.machines.resources.notice_certificate_expired
+import io.github.johnnycube.poctos.feature.machines.resources.notice_certificate_expires
+import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew
+import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew_item
+import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.status.StatusBadge
+import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.status.statusWord
+import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
+import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import kotlin.time.Instant
+import org.jetbrains.compose.resources.stringResource
+
+object NoticeTags {
+    const val NOTICES = "members-notices"
+    const val HEALTH = "members-health"
+    const val SKEW = "members-version-skew"
+    const val SHOW_ALL_FINDINGS = "members-health-show-all"
+
+    fun certificate(kind: CertificateKind): String = "members-certificate-${kind.name.lowercase()}"
+
+    fun finding(index: Int): String = "members-health-finding-$index"
+}
+
+/**
+ * A notice folds only past this: our own sentences, such as a certificate's date and what to do, fit it whole even at
+ * twice the font size on a 320 dp phone; only a long failure from a node folds.
+ */
+private const val NOTICE_LINES = 6
+
+/** How many findings show before **Show all**: enough for one machine's trouble, short enough to leave the rows room. */
+private const val FINDINGS_SHOWN = 3
+
+/**
+ * What the member list says about the cluster above its machines: certificates that expire (P3-5), a version skew
+ * (P3-6) and the cluster's health (P3-4). Each by glyph and word; every text from the cluster through `UntrustedText`.
+ */
+@Composable
+internal fun ClusterNotices(state: MembersState, modifier: Modifier = Modifier) {
+    val health = state.health
+    Column(
+        modifier.fillMaxWidth().testTag(NoticeTags.NOTICES).padding(horizontal = Dimensions.ScreenInset, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        state.certificates.forEach { notice ->
+            NoticeLine(
+                if (notice.expired) HealthState.FAILED else HealthState.WARNING,
+                certificateText(notice),
+                Modifier.testTag(NoticeTags.certificate(notice.kind)),
+            )
+        }
+        if (state.versionSkew.isNotEmpty()) {
+            NoticeLine(HealthState.WARNING, versionSkewText(state.versionSkew), Modifier.testTag(NoticeTags.SKEW))
+        }
+        if (health != null) HealthBlock(health)
+    }
+}
+
+/** A notice: the glyph of its state and its sentence, one stop for a screen reader that says the state too. */
+@Composable
+private fun NoticeLine(state: HealthState, text: String, modifier: Modifier = Modifier) {
+    val word = statusWord(state)
+    Row(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = word },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        StatusGlyph(state, Modifier.padding(top = 2.dp))
+        ExpandableUntrustedText(
+            text,
+            collapsedLines = NOTICE_LINES,
+            style = MaterialTheme.typography.bodyMedium,
+            color = PoctosTheme.colors.text,
+        )
+    }
+}
+
+@Composable
+private fun HealthBlock(health: ClusterHealthReport) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().testTag(NoticeTags.HEALTH), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(Res.string.health_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = PoctosTheme.colors.textMuted,
+            modifier = Modifier.semantics { heading() },
+        )
+        StatusBadge(
+            health.state,
+            reason = if (health.state == HealthState.HEALTHY) stringResource(Res.string.health_healthy) else null,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            listOfNotNull(
+                stringResource(Res.string.health_machines_ready, health.ready.toString(), health.machines.toString()),
+                if (health.etcdHealthy != null && health.etcdVoting != null) {
+                    stringResource(Res.string.health_etcd_healthy, health.etcdHealthy.toString(), health.etcdVoting.toString())
+                } else {
+                    null
+                },
+                if (health.asking > 0) stringResource(Res.string.health_asking, health.asking.toString()) else null,
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = PoctosTheme.colors.textMuted,
+        )
+        val shown = if (showAll) health.findings else health.findings.take(FINDINGS_SHOWN)
+        shown.forEachIndexed { index, finding ->
+            NoticeLine(finding.state, findingText(finding), Modifier.testTag(NoticeTags.finding(index)))
+        }
+        if (health.findings.size > FINDINGS_SHOWN) {
+            TextAction(
+                if (showAll) {
+                    stringResource(Res.string.health_show_fewer)
+                } else {
+                    stringResource(Res.string.health_show_all, health.findings.size.toString())
+                },
+                { showAll = !showAll },
+                Modifier.testTag(NoticeTags.SHOW_ALL_FINDINGS),
+            )
+        }
+    }
+}
+
+@Composable
+private fun findingText(finding: HealthFinding): String = when (finding) {
+    is HealthFinding.MachineNotReady ->
+        stringResource(Res.string.health_machine, finding.hostname, finding.verdict.reason ?: statusWord(finding.state))
+    is HealthFinding.MachineUnreachable -> stringResource(Res.string.health_machine_unreachable, finding.hostname)
+    is HealthFinding.MachineNotAsked -> stringResource(Res.string.health_machine, finding.hostname, failureText(finding.failure))
+    is HealthFinding.EtcdNotHealthy -> finding.verdict.reason?.let {
+        stringResource(Res.string.health_etcd_not_healthy, finding.hostname, it)
+    } ?: stringResource(Res.string.health_etcd_learner, finding.hostname)
+    is HealthFinding.EtcdNotAsked -> stringResource(Res.string.health_etcd_not_asked, finding.hostname, failureText(finding.failure))
+    is HealthFinding.EtcdMembersNotAsked ->
+        stringResource(Res.string.health_etcd_members_not_asked, finding.hostname, failureText(finding.failure))
+    is HealthFinding.EtcdQuorumLost ->
+        stringResource(Res.string.health_etcd_quorum, finding.healthy.toString(), finding.voting.toString(), finding.needed.toString())
+}
+
+@Composable
+private fun certificateText(notice: CertificateNotice): String = stringResource(
+    when (notice.kind) {
+        CertificateKind.CLIENT -> if (notice.expired) Res.string.notice_certificate_expired else Res.string.notice_certificate_expires
+        CertificateKind.CA -> if (notice.expired) Res.string.notice_ca_expired else Res.string.notice_ca_expires
+    },
+    isoDate(notice.notAfter),
+)
+
+@Composable
+private fun versionSkewText(shares: List<VersionShare>): String = stringResource(
+    Res.string.notice_version_skew,
+    shares.map { stringResource(Res.string.notice_version_skew_item, it.version, it.members.toString()) }.joinToString(", "),
+)
+
+/** ISO date in UTC, as Home shows it: unambiguous in every locale, and what talosctl and openssl show. */
+internal fun isoDate(instant: Instant): String = instant.toString().take(10)
