@@ -45,6 +45,7 @@
     <string name="failure_unauthenticated">The node rejected the client certificate.</string>
     <string name="failure_permission_denied">The certificate's roles do not allow this: %1$s</string>
     <string name="failure_not_found">Not found: %1$s</string>
+    <string name="failure_unknown_resource_type">This machine's Talos version does not have %1$s, so poctos cannot show it.</string>
     <string name="failure_local_network">poctos needs local network access to reach clusters on your LAN. %1$s is on your local network.</string>
     <string name="failure_local_network_denied">Local network access is denied, so poctos cannot reach %1$s on your LAN.</string>
     <string name="failure_local_network_blocked">Local network access is denied and Android no longer asks. Allow it for poctos in the app settings to reach %1$s.</string>

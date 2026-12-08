@@ -1,6 +1,12 @@
 package io.github.johnnycube.poctos.data.talos
 
 import com.squareup.wire.Message
+import cosi.resource.GetRequest
+import cosi.resource.GetResponse
+import cosi.resource.ListRequest
+import cosi.resource.ListResponse
+import cosi.resource.Resource
+import cosi.resource.Spec
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -9,6 +15,7 @@ import mockwebserver3.SocketHandler
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.Protocol
 import okio.Buffer
+import okio.ByteString.Companion.toByteString
 import okio.IOException
 import okio.buffer
 import org.bouncycastle.jsse.BCSSLSocket
@@ -31,6 +38,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509ExtendedKeyManager
+import cosi.resource.Metadata as CosiMetadata
 
 /**
  * A gRPC server over HTTP/2 and TLS with an Ed25519 key that requires a client certificate from the test CA, like
@@ -115,6 +123,35 @@ internal class FakeApid(
         return streams
     }
 
+    /**
+     * Answers the COSI `Get` and `List` calls from [resources] as apid does (taken from talos-kmp's own tests): by the
+     * namespace, type and id of the request; a type it has none of with `PERMISSION_DENIED` "not supported", and the
+     * resource definitions, which the client asks to tell that from a refusal, only for the types it has. [refused] are
+     * types the role may not read.
+     */
+    fun cosi(resources: List<Resource>, refused: Set<String> = emptySet()) {
+        val types = resources.mapNotNull { it.metadata?.type }.toSet()
+        fun all(namespace: String, type: String): List<Resource> = when (type) {
+            DEFINITION_TYPE -> types.map { cosiResource("meta", DEFINITION_TYPE, it.lowercase(), ByteArray(0)) }
+            else -> resources
+        }.filter { it.metadata?.namespace == namespace && it.metadata?.type == type }
+        fun refusal(type: String): MockResponse? = when {
+            type in refused -> status(7, "not authorized")
+            type != DEFINITION_TYPE && types.none { it.equals(type, ignoreCase = true) } ->
+                status(7, "resource type \"$type\" is not supported")
+            else -> null
+        }
+        on("/cosi.resource.State/Get") { request ->
+            val sent = GetRequest.ADAPTER.decode(grpcBody(request))
+            refusal(sent.type) ?: all(sent.namespace, sent.type).firstOrNull { it.metadata?.id == sent.id }?.let { ok(GetResponse(it)) }
+                ?: status(5, "resource ${sent.type}(${sent.namespace}/${sent.id}@undefined) doesn't exist")
+        }
+        on("/cosi.resource.State/List") { request ->
+            val sent = ListRequest.ADAPTER.decode(grpcBody(request))
+            refusal(sent.type) ?: ok(*all(sent.namespace, sent.type).sortedBy { it.metadata?.id }.map { ListResponse(it) }.toTypedArray())
+        }
+    }
+
     override fun close() = server.close()
 
     /**
@@ -175,6 +212,20 @@ internal class FakeApid(
     }
 
     companion object {
+        const val DEFINITION_TYPE = "ResourceDefinitions.meta.cosi.dev"
+
+        /** A resource as apid sends it, its spec in protobuf. */
+        fun cosiResource(namespace: String, type: String, id: String, spec: ByteArray) = Resource(
+            CosiMetadata(namespace = namespace, type = type, id = id, version = "1", owner = "test", phase = "running"),
+            Spec(proto_spec = spec.toByteString()),
+        )
+
+        fun cosiResource(namespace: String, type: String, id: String, spec: Message<*, *>) =
+            cosiResource(namespace, type, id, spec.encode())
+
+        /** The message of a unary request, without the gRPC frame's five bytes. */
+        fun grpcBody(request: RecordedRequest): ByteArray = request.body!!.toByteArray().drop(5).toByteArray()
+
         fun ok(vararg messages: Message<*, *>): MockResponse {
             val body = Buffer()
             for (message in messages) {

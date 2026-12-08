@@ -18,6 +18,7 @@ import io.github.johnnycube.poctos.ui.resources.failure_tls_version
 import io.github.johnnycube.poctos.ui.resources.failure_unauthenticated
 import io.github.johnnycube.poctos.ui.resources.failure_unexpected
 import io.github.johnnycube.poctos.ui.resources.failure_unknown_cluster
+import io.github.johnnycube.poctos.ui.resources.failure_unknown_resource_type
 import io.github.johnnycube.poctos.ui.resources.failure_unreachable
 import io.github.johnnycube.poctos.ui.resources.failure_vault_invalidated
 import io.github.johnnycube.poctos.ui.resources.failure_vault_locked
@@ -38,6 +39,7 @@ fun failureText(failure: TalosFailure): String = when (failure) {
     TalosFailure.Unauthenticated -> stringResource(Res.string.failure_unauthenticated)
     is TalosFailure.PermissionDenied -> stringResource(Res.string.failure_permission_denied, failure.message)
     is TalosFailure.NotFound -> stringResource(Res.string.failure_not_found, failure.message)
+    is TalosFailure.UnknownResourceType -> stringResource(Res.string.failure_unknown_resource_type, failure.type)
     is TalosFailure.LocalNetworkDenied -> localNetworkText(failure)
     is TalosFailure.Server -> stringResource(Res.string.failure_server, failure.status, failure.message)
     is TalosFailure.Protocol -> stringResource(Res.string.failure_protocol, failure.message)

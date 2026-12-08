@@ -50,6 +50,12 @@ sealed interface TalosFailure {
     data class NotFound(val message: String) : TalosFailure
 
     /**
+     * The node does not have the resource [type] (`Disks.block.talos.dev`): its Talos is older or newer than the one
+     * the app reads it from. Not a refusal and not a fault: asking again answers the same until the node is upgraded.
+     */
+    data class UnknownResourceType(val type: String) : TalosFailure
+
+    /**
      * [host] is on the local network and Android 17 blocks it until the user allows local network access. Checked before
      * connecting, so no request was sent; never folded into [Unreachable], because a retry cannot help before the user acts.
      */

@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.domain.testing
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
+import io.github.johnnycube.poctos.domain.model.Disk
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.LoadAverage
@@ -10,6 +11,9 @@ import io.github.johnnycube.poctos.domain.model.LogLine
 import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MemoryUsage
+import io.github.johnnycube.poctos.domain.model.Mount
+import io.github.johnnycube.poctos.domain.model.NetworkAddress
+import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosCluster
@@ -37,7 +41,7 @@ import kotlin.coroutines.resume
 import kotlin.time.Duration
 
 /** The read calls of the Talos API, as names, so a test can make one call of one node fail. */
-enum class TalosCall { MEMBERS, VERSION, MACHINE_STATUS, SERVICES, MEMORY, LOAD, ETCD_MEMBERS, ETCD_STATUS, LOG }
+enum class TalosCall { MEMBERS, VERSION, MACHINE_STATUS, SERVICES, MEMORY, LOAD, ETCD_MEMBERS, ETCD_STATUS, DISKS, LINKS, ADDRESSES, MOUNTS, LOG }
 
 /** What one machine answers. Every part may be replaced; [failures] overrides single calls. */
 data class FakeMachine(
@@ -49,6 +53,10 @@ data class FakeMachine(
     val load: LoadAverage = Fixtures.load(),
     val etcdMembers: List<EtcdMember> = emptyList(),
     val etcdStatus: EtcdMemberStatus? = null,
+    val disks: List<Disk> = Fixtures.disks(),
+    val links: List<NetworkLink> = Fixtures.links(member.node),
+    val addresses: List<NetworkAddress> = Fixtures.addresses(member.node),
+    val mounts: List<Mount> = Fixtures.mounts(),
     /** What each log holds when a follow starts; a log that is not here fails as Talos fails a log it does not have. */
     val logs: Map<LogSource, List<String>> = Fixtures.logs(services),
     val failures: Map<TalosCall, TalosFailure> = emptyMap(),
@@ -181,6 +189,14 @@ class FakeClusterSession(
     }
 
     override suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus> = answer(TalosCall.ETCD_STATUS, node) { it.etcdStatus }
+
+    override suspend fun disks(node: String?): Outcome<List<Disk>> = answer(TalosCall.DISKS, node) { it.disks }
+
+    override suspend fun networkLinks(node: String?): Outcome<List<NetworkLink>> = answer(TalosCall.LINKS, node) { it.links }
+
+    override suspend fun networkAddresses(node: String?): Outcome<List<NetworkAddress>> = answer(TalosCall.ADDRESSES, node) { it.addresses }
+
+    override suspend fun mounts(node: String?): Outcome<List<Mount>> = answer(TalosCall.MOUNTS, node) { it.mounts }
 
     /**
      * The scripted lines of the log (the last [tailLines] of a service log, the whole kernel log, none for 0), then

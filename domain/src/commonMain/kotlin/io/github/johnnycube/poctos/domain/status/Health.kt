@@ -1,8 +1,10 @@
 package io.github.johnnycube.poctos.domain.status
 
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
+import io.github.johnnycube.poctos.domain.model.LinkState
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
+import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
 
@@ -85,6 +87,20 @@ object TalosHealth {
         etcd.errors.isNotEmpty() -> HealthVerdict(HealthState.WARNING, etcd.errors.first())
         etcd.isLearner -> HealthVerdict(HealthState.PROGRESSING)
         else -> HealthVerdict(HealthState.HEALTHY)
+    }
+
+    /**
+     * A link that is up is healthy. Down, its lower layer down or not present is a warning, told by glyph and word: an
+     * unplugged cable looks the same as a port left unused, and every Talos node has tunnel links that stay down, so it
+     * is not a failure. Dormant is suspended, testing is progress. Unknown is what the kernel says of a loopback and of
+     * most virtual links, which work.
+     */
+    fun of(link: NetworkLink): HealthState = when (link.state) {
+        LinkState.UP -> HealthState.HEALTHY
+        LinkState.DOWN, LinkState.LOWER_LAYER_DOWN, LinkState.NOT_PRESENT -> HealthState.WARNING
+        LinkState.DORMANT -> HealthState.SUSPENDED
+        LinkState.TESTING -> HealthState.PROGRESSING
+        LinkState.UNKNOWN -> HealthState.UNKNOWN
     }
 
     /** Services in the order an admin wants them: what needs attention first, then by name. */

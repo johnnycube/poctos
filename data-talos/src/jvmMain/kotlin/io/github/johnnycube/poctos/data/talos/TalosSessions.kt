@@ -1,9 +1,12 @@
 package io.github.johnnycube.poctos.data.talos
 
+import io.github.johnnycube.poctos.domain.model.AddressScope
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
+import io.github.johnnycube.poctos.domain.model.Disk
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
+import io.github.johnnycube.poctos.domain.model.LinkState
 import io.github.johnnycube.poctos.domain.model.LoadAverage
 import io.github.johnnycube.poctos.domain.model.LogEvent
 import io.github.johnnycube.poctos.domain.model.LogLine
@@ -12,6 +15,9 @@ import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.MemoryUsage
+import io.github.johnnycube.poctos.domain.model.Mount
+import io.github.johnnycube.poctos.domain.model.NetworkAddress
+import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
@@ -38,7 +44,9 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import io.github.johnnycube.taloskmp.client.AddressScope as TalosAddressScope
 import io.github.johnnycube.taloskmp.client.ClusterMember as TalosMember
+import io.github.johnnycube.taloskmp.client.LinkOperationalState as TalosLinkState
 import io.github.johnnycube.taloskmp.client.LogLimits as TalosLogLimits
 import io.github.johnnycube.taloskmp.client.MachineStage as TalosStage
 import io.github.johnnycube.taloskmp.client.MachineType as TalosMachineType
@@ -150,6 +158,24 @@ internal class TalosClusterSession(
         }
     }
 
+    override suspend fun disks(node: String?): Outcome<List<Disk>> = call {
+        disks(node).map { Disk(it.id, it.devPath, it.sizeBytes, it.model, it.serial, it.transport, it.readOnly, it.rotational, it.cdrom) }
+    }
+
+    override suspend fun networkLinks(node: String?): Outcome<List<NetworkLink>> = call {
+        networkLinks(node).map {
+            NetworkLink(it.id, it.hardwareType, it.kind, it.hardwareAddress, it.mtu, it.operationalState.toDomain(), it.carrier, it.speedMegabits)
+        }
+    }
+
+    override suspend fun networkAddresses(node: String?): Outcome<List<NetworkAddress>> = call {
+        networkAddresses(node).map { NetworkAddress(it.address, it.linkName, it.scope.toDomain()) }
+    }
+
+    override suspend fun mounts(node: String?): Outcome<List<Mount>> = call {
+        mounts(node).map { Mount(it.id, it.source, it.target, it.filesystem, it.volumeId, it.readOnly, it.encrypted) }
+    }
+
     /**
      * Always followed. The lines are read on [ioContext] at the node's pace; talos-kmp keeps at most
      * [TalosLogLimits.DEFAULT_MAX_BUFFERED_BYTES] for a reader that is slower, drops the oldest beyond that and says how
@@ -190,6 +216,25 @@ internal class TalosClusterSession(
     private fun TalosStage.toDomain(): MachineStage = MachineStage.valueOf(name)
 
     private fun TalosServiceHealth.toDomain(): ServiceHealth = ServiceHealth.valueOf(name)
+
+    private fun TalosLinkState.toDomain(): LinkState = when (this) {
+        TalosLinkState.UP -> LinkState.UP
+        TalosLinkState.DOWN -> LinkState.DOWN
+        TalosLinkState.LOWER_LAYER_DOWN -> LinkState.LOWER_LAYER_DOWN
+        TalosLinkState.DORMANT -> LinkState.DORMANT
+        TalosLinkState.TESTING -> LinkState.TESTING
+        TalosLinkState.NOT_PRESENT -> LinkState.NOT_PRESENT
+        TalosLinkState.UNKNOWN -> LinkState.UNKNOWN
+    }
+
+    private fun TalosAddressScope.toDomain(): AddressScope = when (this) {
+        TalosAddressScope.GLOBAL -> AddressScope.GLOBAL
+        TalosAddressScope.SITE -> AddressScope.SITE
+        TalosAddressScope.LINK -> AddressScope.LINK
+        TalosAddressScope.HOST -> AddressScope.HOST
+        TalosAddressScope.NOWHERE -> AddressScope.NOWHERE
+        TalosAddressScope.UNKNOWN -> AddressScope.UNKNOWN
+    }
 }
 
 /** The one mapping of talos-kmp's exceptions to the domain's failures. Server texts are capped; they are shown as untrusted. */
@@ -203,6 +248,8 @@ internal object TalosFailures {
         is TalosException.Unavailable -> TalosFailure.Unreachable(cap(e.message))
         is TalosException.Unauthenticated -> TalosFailure.Unauthenticated
         is TalosException.PermissionDenied -> TalosFailure.PermissionDenied(cap(e.message))
+        // Before NotFound, which it extends: a type of another Talos version, not a missing resource.
+        is TalosException.UnknownResourceType -> TalosFailure.UnknownResourceType(cap(e.type))
         is TalosException.NotFound -> TalosFailure.NotFound(cap(e.message))
         is TalosException.DeadlineExceeded -> TalosFailure.Timeout
         is TalosException.Failed -> TalosFailure.Server(e.status, cap(e.message))

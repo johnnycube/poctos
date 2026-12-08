@@ -1,22 +1,28 @@
 package io.github.johnnycube.poctos.domain.testing
 
+import io.github.johnnycube.poctos.domain.model.AddressScope
 import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.CertificateSummary
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.ContextCredentials
 import io.github.johnnycube.poctos.domain.model.ContextPreview
+import io.github.johnnycube.poctos.domain.model.Disk
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.IdentitySummary
 import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
+import io.github.johnnycube.poctos.domain.model.LinkState
 import io.github.johnnycube.poctos.domain.model.LoadAverage
 import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.MemoryUsage
+import io.github.johnnycube.poctos.domain.model.Mount
+import io.github.johnnycube.poctos.domain.model.NetworkAddress
+import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
@@ -168,6 +174,47 @@ object Fixtures {
         " SUBSYSTEM=usb",
         " DEVICE=c189:1",
         "kern:     err: [2026-12-08T09:14:02.310922000Z]: nvme nvme0: I/O 412 QID 3 timeout, aborting",
+    )
+
+    /** A machine on bare metal: an SSD it boots from and an NVMe disk for data. */
+    fun disks(): List<Disk> = listOf(
+        Disk("nvme0n1", "/dev/nvme0n1", 1_000_204_886_016, "WD Red SN700 1000GB", "22471E800123", "nvme", false, false, false),
+        Disk("sda", "/dev/sda", 500_107_862_016, "Samsung SSD 870 EVO 500GB", "S6PNNS0T612345", "sata", false, false, false),
+    )
+
+    /**
+     * What `talosctl get links` shows on a worker with flannel: loopback, the uplink, a second port without a cable,
+     * flannel's bridge and VXLAN, and two of the tunnels the kernel creates on every Talos node, which stay down.
+     */
+    fun links(address: String = "10.20.0.21"): List<NetworkLink> {
+        val last = address.substringAfterLast('.').toIntOrNull()?.toString(16)?.padStart(2, '0') ?: "01"
+        return listOf(
+            NetworkLink("cni0", 1, "bridge", "6e:1f:0a:3c:9d:$last", 1450, LinkState.UP, carrier = true, speedMegabits = null),
+            NetworkLink("eth0", 1, "", "52:54:00:4a:10:$last", 1500, LinkState.UP, carrier = true, speedMegabits = 1000),
+            NetworkLink("eth1", 1, "", "52:54:00:4a:11:$last", 1500, LinkState.DOWN, carrier = false, speedMegabits = null),
+            NetworkLink("flannel.1", 1, "vxlan", "c2:8e:41:77:05:$last", 1450, LinkState.UNKNOWN, carrier = true, speedMegabits = null),
+            NetworkLink("lo", 772, "", "", 65536, LinkState.UNKNOWN, carrier = true, speedMegabits = null),
+            NetworkLink("sit0", 776, "sit", "", 1480, LinkState.DOWN, carrier = false, speedMegabits = null),
+            NetworkLink("tunl0", 768, "ipip", "", 1480, LinkState.DOWN, carrier = false, speedMegabits = null),
+        )
+    }
+
+    fun addresses(address: String = "10.20.0.21"): List<NetworkAddress> = listOf(
+        NetworkAddress("10.244.1.1/24", "cni0", AddressScope.GLOBAL),
+        NetworkAddress("$address/24", "eth0", AddressScope.GLOBAL),
+        NetworkAddress("fe80::5054:ff:fe4a:1021/64", "eth0", AddressScope.LINK),
+        NetworkAddress("10.244.1.0/32", "flannel.1", AddressScope.GLOBAL),
+        NetworkAddress("127.0.0.1/8", "lo", AddressScope.HOST),
+        NetworkAddress("::1/128", "lo", AddressScope.HOST),
+    )
+
+    /** The volumes of an installed node and directories Talos binds into them, as `talosctl get mountstatus` lists them. */
+    fun mounts(): List<Mount> = listOf(
+        Mount("EPHEMERAL", "/dev/sda6", "/var", "xfs", "EPHEMERAL", readOnly = false, encrypted = false),
+        Mount("STATE", "/dev/sda5", "/system/state", "xfs", "STATE", readOnly = false, encrypted = true),
+        Mount("/var/lib", "", "/var/lib", "none", "/var/lib", readOnly = false, encrypted = false),
+        Mount("/var/lib/kubelet", "", "/var/lib/kubelet", "none", "/var/lib/kubelet", readOnly = false, encrypted = false),
+        Mount("/var/log", "", "/var/log", "none", "/var/log", readOnly = false, encrypted = false),
     )
 
     private const val GIB = 1024.0 * 1024.0 * 1024.0

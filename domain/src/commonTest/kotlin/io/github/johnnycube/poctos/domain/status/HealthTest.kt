@@ -1,5 +1,7 @@
 package io.github.johnnycube.poctos.domain.status
 
+import io.github.johnnycube.poctos.domain.model.HardwareType
+import io.github.johnnycube.poctos.domain.model.LinkState
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
@@ -55,5 +57,24 @@ class HealthTest {
     fun etcdAlarmsAreWarnings() {
         assertEquals(HealthVerdict(HealthState.WARNING, "NOSPACE"), TalosHealth.of(Fixtures.etcdStatus(1u, 1u, listOf("NOSPACE"))))
         assertEquals(HealthState.HEALTHY, TalosHealth.of(Fixtures.etcdStatus(1u, 2u)).state)
+    }
+
+    @Test
+    fun aLinkThatIsDownIsAWarningAndOneThatIsUpIsHealthy() {
+        val link = Fixtures.links().first { it.id == "eth0" }
+        assertEquals(HealthState.HEALTHY, TalosHealth.of(link))
+        assertEquals(HealthState.WARNING, TalosHealth.of(link.copy(state = LinkState.DOWN)))
+        assertEquals(HealthState.WARNING, TalosHealth.of(link.copy(state = LinkState.LOWER_LAYER_DOWN)))
+        assertEquals(HealthState.UNKNOWN, TalosHealth.of(link.copy(state = LinkState.UNKNOWN)))
+        assertEquals(HealthState.SUSPENDED, TalosHealth.of(link.copy(state = LinkState.DORMANT)))
+    }
+
+    @Test
+    fun theHardwareTypesTalosShowsHaveNames() {
+        assertEquals(HardwareType.ETHERNET, HardwareType.of(1))
+        assertEquals(HardwareType.LOOPBACK, HardwareType.of(772))
+        assertEquals(HardwareType.NONE, HardwareType.of(65534))
+        assertEquals(HardwareType.SIT_TUNNEL, HardwareType.of(776))
+        assertEquals(HardwareType.OTHER, HardwareType.of(280))
     }
 }

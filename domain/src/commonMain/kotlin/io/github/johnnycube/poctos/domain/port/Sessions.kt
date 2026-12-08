@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.domain.port
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
+import io.github.johnnycube.poctos.domain.model.Disk
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.LoadAverage
@@ -9,6 +10,9 @@ import io.github.johnnycube.poctos.domain.model.LogEvent
 import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MemoryUsage
+import io.github.johnnycube.poctos.domain.model.Mount
+import io.github.johnnycube.poctos.domain.model.NetworkAddress
+import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosCluster
@@ -42,6 +46,21 @@ interface MachineApi {
 
     /** Control plane nodes only. */
     suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus>
+
+    /**
+     * The disks (`talosctl get disks`). Like the three calls after it, it reads a resource type, which a node of another
+     * Talos version may not have: `UnknownResourceType` then.
+     */
+    suspend fun disks(node: String?): Outcome<List<Disk>>
+
+    /** The network links (`talosctl get links`). */
+    suspend fun networkLinks(node: String?): Outcome<List<NetworkLink>>
+
+    /** The addresses (`talosctl get addresses`). */
+    suspend fun networkAddresses(node: String?): Outcome<List<NetworkAddress>>
+
+    /** The mounts of the volumes (`talosctl get mountstatus`). */
+    suspend fun mounts(node: String?): Outcome<List<Mount>>
 
     /**
      * The log [source] of [node], followed (`talosctl logs -f`, `talosctl dmesg -f`): a cold flow that asks when it is

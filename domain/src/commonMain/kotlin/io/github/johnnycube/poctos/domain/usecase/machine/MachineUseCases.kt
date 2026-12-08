@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
  * suspension with a value, but a gateway call that ends without suspending again, or on the caller's own thread, would
  * hand its answer back all the same: this check stops it at the use case, whatever the gateway does.
  */
-private suspend fun <T> Outcome<T>.forActiveCaller(): Outcome<T> = also { currentCoroutineContext().ensureActive() }
+internal suspend fun <T> Outcome<T>.forActiveCaller(): Outcome<T> = also { currentCoroutineContext().ensureActive() }
 
 /**
  * The machines of a cluster, as its default node knows them from discovery. Sorted control plane first, then by
