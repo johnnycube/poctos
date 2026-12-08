@@ -163,6 +163,18 @@ class TalosLogTest {
         assertEquals(0, apid.requests.size)
     }
 
+    /** Something other than apid answers there, a proxy that ends TLS or a firewall that inspects it: refused, typed. */
+    @Test
+    fun anEndpointThatSpeaksOnlyTls12FailsForItsTlsVersion() = runBlocking<Unit> {
+        FakeApid(pki, protocols = listOf("TLSv1.2")).use { old ->
+            old.stream("/machine.MachineService/Logs")
+            val events = session(endpoints = listOf(old.endpoint)).use { it.log(null, LogSource.Service("kubelet"), 10).toList() }
+            val failure = assertIs<TalosFailure.TlsVersionUnsupported>(assertIs<LogEvent.Failed>(events.single()).failure)
+            assertTrue(failure.everyEndpoint)
+            assertEquals(0, old.requests.size)
+        }
+    }
+
     @Test
     fun anEndpointOutOfReachFailsAsUnreachable() = runBlocking<Unit> {
         val port = ServerSocket(0).use { it.localPort }
