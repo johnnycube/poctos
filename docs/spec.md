@@ -909,13 +909,19 @@ Not sent (the window closed, the app locked, the session did not open) says why 
 - ViewModel: the window (opens only with a fresh authentication, closes on time, background and lock, checked at send
   time), one write per confirmation, no retry after an unknown outcome, the progress from a scripted `machineStatus`
   sequence.
-- UI: Roborazzi goldens of the sheets (reboot, shutdown, the control plane warning, the unknown outcome before) and the progress view in each state, also at twice the font size; the hold on its timing and its keys.
-- Live (`LiveTalosWritesTest`, a throwaway docker cluster): it runs only when every node reports the platform
-  `container` and Talos 1.12 or newer (`LiveWriteGuard`, talos-kmp's rule), whatever the talosconfig names, so no
-  write can change a machine. Each write to each node is planned and sent through the gate: with a role that allows
+- UI: Roborazzi goldens of the sheets (reboot, shutdown, the control plane warning, the etcd refusals, the unknown
+  outcome before) and the progress view in each state, also at twice the font size; the hold on its timing (one
+  second, Q65) and its keys.
+- Live (`LiveTalosWritesTest`, a throwaway docker cluster). The owner's rule (Q71, 8 December 2026): "never reboot a
+  real machine. At most docker Talos VMs". It runs only when every node reports the platform `container` and Talos
+  1.12 or newer (`LiveWriteGuard`, talos-kmp's rule), whatever the talosconfig names, so no write can change a
+  machine. No option, environment variable or property lifts the guard, and `LiveWriteGuardTest` holds every test
+  that reads a cluster from the environment and plans or sends a write to asking the guard, and requiring its yes,
+  before the first one, with the scan shown failing on a test that does not. Each write to each node is planned and sent through the gate: with a role that allows
   it, the node answers `FAILED_PRECONDITION` ("not supported in container mode"); with one that does not, the gate
-  refuses, and sent as if the certificate were `os:admin`, Talos refuses with `PERMISSION_DENIED`. A real reboot
-  cannot run in docker, and there is no live test of one.
+  refuses, and sent as if the certificate were `os:admin`, Talos refuses with `PERMISSION_DENIED`. On a cluster of
+  one control plane node, that node's plan is refused as the only control plane, and its send is not sent (Q67). A
+  real reboot cannot run in docker, and there is no live test of one.
 
 ## Persistence
 
