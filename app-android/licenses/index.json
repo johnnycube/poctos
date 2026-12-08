@@ -1,0 +1,365 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "poctos",
+      "group": "app",
+      "name": "poctos",
+      "licence": "Apache License 2.0",
+      "note": "The app itself.",
+      "texts": [
+        "Apache-2.0.txt"
+      ]
+    },
+    {
+      "id": "atkinson",
+      "group": "fonts",
+      "name": "Atkinson Hyperlegible Next",
+      "licence": "SIL Open Font License 1.1",
+      "note": "The text face of the app.",
+      "texts": [
+        "AtkinsonHyperlegibleNext-OFL.txt"
+      ]
+    },
+    {
+      "id": "jetbrains-mono",
+      "group": "fonts",
+      "name": "JetBrains Mono Nerd Font Mono",
+      "licence": "SIL OFL 1.1 and MIT",
+      "note": "The monospace face: JetBrains Mono, patched by Nerd Fonts, with the glyph sets below. The notice names the changes and the sources.",
+      "texts": [
+        "JetBrainsMono-OFL.txt",
+        "NerdFonts-LICENSE.txt",
+        "JetBrainsMonoNerdFont-NOTICE.txt"
+      ]
+    },
+    {
+      "id": "powerline",
+      "group": "glyphs",
+      "name": "Powerline Symbols",
+      "licence": "MIT License",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "PowerlineSymbols-MIT.txt"
+      ]
+    },
+    {
+      "id": "powerline-extra",
+      "group": "glyphs",
+      "name": "Powerline Extra Symbols",
+      "licence": "MIT License",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "PowerlineExtraSymbols-MIT.txt"
+      ]
+    },
+    {
+      "id": "iec-power",
+      "group": "glyphs",
+      "name": "IEC Power Symbols",
+      "licence": "MIT License",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "IECPowerSymbols-MIT.txt"
+      ]
+    },
+    {
+      "id": "seti-ui",
+      "group": "glyphs",
+      "name": "Seti-UI and Custom",
+      "licence": "MIT License",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "SetiUI-MIT.txt"
+      ]
+    },
+    {
+      "id": "devicons",
+      "group": "glyphs",
+      "name": "Devicons",
+      "licence": "MIT License",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "Devicons-MIT.txt"
+      ]
+    },
+    {
+      "id": "octicons",
+      "group": "glyphs",
+      "name": "Octicons",
+      "licence": "MIT License",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "Octicons-MIT.txt"
+      ]
+    },
+    {
+      "id": "font-awesome-extension",
+      "group": "glyphs",
+      "name": "Font Awesome Extension",
+      "licence": "MIT License",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "FontAwesomeExtension-MIT.txt"
+      ]
+    },
+    {
+      "id": "font-awesome",
+      "group": "glyphs",
+      "name": "Font Awesome",
+      "licence": "CC BY 4.0 (icons), SIL OFL 1.1 (font)",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "CC-BY-4.0.txt",
+        "JetBrainsMono-OFL.txt"
+      ]
+    },
+    {
+      "id": "material-design-icons",
+      "group": "glyphs",
+      "name": "Material Design Icons",
+      "licence": "Apache License 2.0",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "MaterialDesignIcons-LICENSE.txt",
+        "Apache-2.0.txt"
+      ]
+    },
+    {
+      "id": "weather-icons",
+      "group": "glyphs",
+      "name": "Weather Icons",
+      "licence": "SIL Open Font License 1.1",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "JetBrainsMono-OFL.txt"
+      ]
+    },
+    {
+      "id": "pomicons",
+      "group": "glyphs",
+      "name": "Pomicons",
+      "licence": "SIL Open Font License 1.1",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "JetBrainsMono-OFL.txt"
+      ]
+    },
+    {
+      "id": "font-logos",
+      "group": "glyphs",
+      "name": "Font Logos",
+      "licence": "The Unlicense",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "Unlicense.txt"
+      ]
+    },
+    {
+      "id": "codicons",
+      "group": "glyphs",
+      "name": "Codicons",
+      "licence": "CC BY 4.0",
+      "note": "A glyph set in the monospace face.",
+      "texts": [
+        "CC-BY-4.0.txt"
+      ]
+    },
+    {
+      "id": "androidx",
+      "group": "libraries",
+      "name": "AndroidX and Jetpack",
+      "licence": "Apache License 2.0",
+      "note": "Android platform libraries, also in their Kotlin Multiplatform builds.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "androidx.*:*",
+        "org.jetbrains.androidx.*:*"
+      ]
+    },
+    {
+      "id": "compose",
+      "group": "libraries",
+      "name": "Compose Multiplatform",
+      "licence": "Apache License 2.0",
+      "note": "The user interface toolkit.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "org.jetbrains.compose.*:*"
+      ]
+    },
+    {
+      "id": "kotlin",
+      "group": "libraries",
+      "name": "Kotlin and kotlinx",
+      "licence": "Apache License 2.0",
+      "note": "The language runtime, coroutines, serialization and date-time.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "org.jetbrains.kotlin:*",
+        "org.jetbrains.kotlinx:*",
+        "org.jetbrains:*"
+      ]
+    },
+    {
+      "id": "sqldelight",
+      "group": "libraries",
+      "name": "SQLDelight",
+      "licence": "Apache License 2.0",
+      "note": "Typed access to the database.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "app.cash.sqldelight:*"
+      ]
+    },
+    {
+      "id": "sqlcipher",
+      "group": "libraries",
+      "name": "SQLCipher for Android",
+      "licence": "BSD-style licence of Zetetic",
+      "note": "The encrypted database.",
+      "texts": [
+        "SQLCipher-BSD.txt"
+      ],
+      "modules": [
+        "net.zetetic:*"
+      ]
+    },
+    {
+      "id": "bouncycastle",
+      "group": "libraries",
+      "name": "Bouncy Castle",
+      "licence": "MIT License",
+      "note": "The TLS 1.3 and Ed25519 providers behind the connection to apid.",
+      "texts": [
+        "BouncyCastle-MIT.txt"
+      ],
+      "modules": [
+        "org.bouncycastle:*"
+      ]
+    },
+    {
+      "id": "wire",
+      "group": "libraries",
+      "name": "Wire",
+      "licence": "Apache License 2.0",
+      "note": "The gRPC client and the generated Talos messages.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "com.squareup.wire:*"
+      ]
+    },
+    {
+      "id": "okhttp",
+      "group": "libraries",
+      "name": "OkHttp and Okio",
+      "licence": "Apache License 2.0",
+      "note": "HTTP/2 and I/O underneath Wire.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "com.squareup.okhttp3:*",
+        "com.squareup.okio:*"
+      ]
+    },
+    {
+      "id": "metro",
+      "group": "libraries",
+      "name": "Metro",
+      "licence": "Apache License 2.0",
+      "note": "Dependency injection.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "dev.zacsweers.metro:*"
+      ]
+    },
+    {
+      "id": "snakeyaml-engine",
+      "group": "libraries",
+      "name": "SnakeYAML Engine for Kotlin Multiplatform",
+      "licence": "Apache License 2.0",
+      "note": "Reads the talosconfig.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "it.krzeminski:*"
+      ]
+    },
+    {
+      "id": "urlencoder",
+      "group": "libraries",
+      "name": "URL Encoder",
+      "licence": "Apache License 2.0",
+      "note": "Percent-encoding.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "net.thauvin.erik.urlencoder:*"
+      ]
+    },
+    {
+      "id": "jspecify",
+      "group": "libraries",
+      "name": "JSpecify",
+      "licence": "Apache License 2.0",
+      "note": "Nullness annotations.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "org.jspecify:*"
+      ]
+    },
+    {
+      "id": "guava",
+      "group": "libraries",
+      "name": "Guava ListenableFuture",
+      "licence": "Apache License 2.0",
+      "note": "A small part of Guava that AndroidX needs.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "com.google.guava:*"
+      ]
+    },
+    {
+      "id": "talos-kmp",
+      "group": "libraries",
+      "name": "talos-kmp",
+      "licence": "Apache License 2.0",
+      "note": "The Talos API client of the same author, as a library.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "talos-kmp:*"
+      ]
+    },
+    {
+      "id": "talos-protos",
+      "group": "protocol",
+      "name": "Talos protocol definitions",
+      "licence": "Mozilla Public License 2.0",
+      "note": "The .proto files of the Talos API, vendored in talos-kmp, from which the messages are generated.",
+      "texts": [
+        "MPL-2.0.txt"
+      ]
+    }
+  ]
+}

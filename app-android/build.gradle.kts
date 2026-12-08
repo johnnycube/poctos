@@ -4,9 +4,14 @@ import io.github.johnnycube.poctos.buildlogic.ApkLicences
 import io.github.johnnycube.poctos.buildlogic.LicenceAssets
 import io.github.johnnycube.poctos.buildlogic.ReleaseSigning
 import io.github.johnnycube.poctos.buildlogic.VerifyApkLicences
+import io.github.johnnycube.poctos.buildlogic.VerifyLicenceIndex
 import io.github.johnnycube.poctos.buildlogic.VerifyReleaseManifest
 import io.github.johnnycube.poctos.buildlogic.VerifySameCode
 import java.security.MessageDigest
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -140,11 +145,12 @@ androidComponents {
         }
     }
 
-    // The licence texts of the fonts and their glyph sets travel in every APK (P2-19): ui-kit/licenses, unchanged, as the
-    // assets under licenses/, where an in-app screen will show them (Q49). The repository keeps the one source.
-    val licenceSource = rootProject.layout.projectDirectory.dir(ApkLicences.SOURCE)
+    // The licence texts travel in every APK (P2-19, P2-20): ui-kit/licenses (fonts and glyph sets) and app-android/licenses
+    // (libraries, the Talos protocol definitions and the index of the licence screen), unchanged, as the assets under
+    // licenses/, where the in-app screen shows them (Q49). The repository keeps the one source.
+    val licenceSource = files(ApkLicences.SOURCES.map { rootProject.layout.projectDirectory.dir(it) })
     onVariants { variant ->
-        val copy = tasks.register<LicenceAssets>("${variant.name}LicenceAssets") { licences.set(licenceSource) }
+        val copy = tasks.register<LicenceAssets>("${variant.name}LicenceAssets") { licences.from(licenceSource) }
         variant.sources.assets?.addGeneratedSourceDirectory(copy, LicenceAssets::outputDir)
     }
     // The release APK is checked for them in `check`, so `./gradlew build` fails when a text is missing or changed.
@@ -153,10 +159,36 @@ androidComponents {
             group = "verification"
             description = "Fails unless the release APK holds every text of ui-kit/licenses, unchanged, under assets/licenses/."
             apkDirectory.set(variant.artifacts.get(SingleArtifact.APK))
-            licences.set(licenceSource)
+            licences.from(licenceSource)
             report.set(layout.buildDirectory.file("reports/release-licences.txt"))
         }
-        tasks.matching { it.name == "check" }.configureEach { dependsOn(verify) }
+        // The screen lists what the index says, so the index is held against what the release APK is built from.
+        val index = tasks.register<VerifyLicenceIndex>("verifyLicenceIndex") {
+            group = "verification"
+            description = "Fails unless every library of the release runtime classpath has its licence in the index of the licence screen."
+            licences.from(licenceSource)
+            modules.set(
+                variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root ->
+                    val found = sortedSetOf<String>()
+                    val seen = mutableSetOf<ResolvedComponentResult>()
+                    fun walk(component: ResolvedComponentResult) {
+                        if (!seen.add(component)) return
+                        when (val id = component.id) {
+                            is ModuleComponentIdentifier -> found += "${id.group}:${id.module}"
+                            // A library built beside this repository (talos-kmp): `:talos-kmp:talos-kmp-api` is `talos-kmp:talos-kmp-api`.
+                            is ProjectComponentIdentifier -> id.buildTreePath.split(":").filter { it.isNotEmpty() }
+                                .takeIf { it.size >= 2 }?.let { found += "${it.first()}:${it.last()}" }
+                            else -> Unit
+                        }
+                        component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { walk(it.selected) }
+                    }
+                    walk(root)
+                    found
+                },
+            )
+            report.set(layout.buildDirectory.file("reports/licence-index.txt"))
+        }
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(verify, index) }
     }
 
     // The tests of src/test already run against debug and release; the minified build is the release code.
@@ -227,7 +259,7 @@ androidComponents {
             description = "Copies the signed release APK to build/outputs/release/$apkName with its SHA-256."
             // What is published has passed the manifest and licence checks, also when nothing else of the invocation asks
             // for them.
-            dependsOn(requireKey, "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest", "verifyReleaseLicences")
+            dependsOn(requireKey, "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest", "verifyReleaseLicences", "verifyLicenceIndex")
             from(variant.artifacts.get(SingleArtifact.APK)) {
                 include("*.apk")
                 // An unsigned build of the same variant may have left its APK in the directory.
