@@ -224,7 +224,10 @@ adb shell rm /sdcard/Download/reader-talosconfig.yaml
 The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
 Last run: 7 December 2026, for 0.1.1, built against the release commit of talos-kmp `v0.2.0` (the code of its
-`main` at 12194ea), API 37 emulator, Talos v1.14.7 in docker with one control plane and one worker. The review
+`main` at 12194ea), on the release tree as it stood on poctos `main` e449f19. The final tree of 0.1.1 sits on `main`
+e216ef7 and differs in code only by the corrected vault-key texts (P2-14) and four dependency updates (Hugo
+0.171.1, postcss-cli 12, fonttools 4.69.1, runners on ubuntu-26.04); the walk was not repeated on it. API 37
+emulator, Talos v1.14.7 in docker with one control plane and one worker. The review
 showed `os:reader`, `Ed25519` and the CA fingerprint computed from the talosconfig; the members and the control plane
 machine with its services and etcd loaded. Then five locks: one by screen off on an idle machine, three by screen
 off right after a tap on Refresh of the machine and one right after a tap on Refresh of the member list; after each
