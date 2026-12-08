@@ -24,9 +24,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * "Every 30 s" on a machine whose parts failed. A network failure may heal, so the screen asks again. When every part
- * failed because every endpoint refused for the TLS version, asking again repeats it until the endpoint or the network
- * changes, so the screen stops asking; a refresh by hand still asks. Anything less keeps the polling: another endpoint
+ * "Every 30 s" on a machine whose parts failed and on a member list that failed. A network failure may heal, so the
+ * screen asks again. When everything failed because every endpoint refused for the TLS version or the node refused the
+ * certificate, asking again repeats it until something changes, so the screen stops asking (Q56); a refresh by hand
+ * still asks. Anything less keeps the polling: another endpoint
  * out of reach, such as a node that reboots behind a load balancer that ends TLS, may answer again soon.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -70,13 +71,14 @@ class AutoRefreshFailureUiTest {
         onNodeWithContentDescription(TOGGLE).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
     }
 
-    /** The member list pauses when it failed as a whole, and says so the same way. */
-    @Test
-    fun aPausedMemberListSaysSo() = runDesktopComposeUiTest(width = 400, height = 860) {
-        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Unreachable("connection refused")
+    private fun memberCalls() = harness.homelab.calls.count { it.first == TalosCall.MEMBERS }
+
+    private fun ComposeUiTest.memberListFailingWith(failure: TalosFailure) {
+        harness.homelab.failures[TalosCall.MEMBERS] = failure
         val cluster = DemoTalos.homelab.id
         val navigator = RecordingNavigator(DrillStack(Route.Home).push(Route.Members(cluster)))
         val members = MembersViewModel(cluster, harness.useCases, navigator, SavedStateHandle(), CoroutineScope(Dispatchers.Unconfined))
+        mainClock.autoAdvance = false
         setContent {
             PoctosTheme {
                 val state by members.state.collectAsState()
@@ -84,11 +86,47 @@ class AutoRefreshFailureUiTest {
             }
         }
         waitForIdle()
+        assertEquals(1, memberCalls())
         onNodeWithText(PAUSED).assertDoesNotExist()
         onNodeWithContentDescription(TOGGLE).performClick()
+        mainClock.advanceTimeBy(AutoRefreshPeriod.inWholeMilliseconds + FRAMES)
         waitForIdle()
+    }
+
+    /** Q56: a member list out of reach keeps asking, since a node that reboots comes back, and says nothing of a pause. */
+    @Test
+    fun aMemberListOutOfReachIsAskedAgain() = runDesktopComposeUiTest(width = 400, height = 860) {
+        memberListFailingWith(TalosFailure.Unreachable("connection refused"))
+        assertEquals(2, memberCalls())
+        onNodeWithText(PAUSED).assertDoesNotExist()
+    }
+
+    /** Q56: a certificate the node refuses is refused on every call, so the list pauses and says so the same way. */
+    @Test
+    fun aMemberListWhoseCertificateIsRefusedPausesAndSaysSo() = runDesktopComposeUiTest(width = 400, height = 860) {
+        memberListFailingWith(TalosFailure.Unauthenticated)
+        assertEquals(1, memberCalls(), "no poll")
         onNodeWithText(PAUSED).assertExists()
         onNodeWithContentDescription(TOGGLE).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
+        onNodeWithContentDescription(REFRESH).performClick()
+        waitForIdle()
+        assertEquals(2, memberCalls(), "a refresh by hand")
+    }
+
+    /** Q56: every endpoint refused for the TLS version pauses the list as it pauses a machine. */
+    @Test
+    fun aMemberListBehindAnEndpointWithoutTls13Pauses() = runDesktopComposeUiTest(width = 400, height = 860) {
+        memberListFailingWith(TLS_ON_EVERY_ENDPOINT)
+        assertEquals(1, memberCalls(), "no poll")
+        onNodeWithText(PAUSED).assertExists()
+    }
+
+    /** A machine whose node refuses the certificate on every part pauses as well. */
+    @Test
+    fun aMachineWhoseCertificateIsRefusedIsNotAskedAgain() = runDesktopComposeUiTest(width = 400, height = 860) {
+        machineFailingWith(TalosFailure.Unauthenticated)
+        assertEquals(1, versionCalls(), "no poll")
+        onNodeWithText(PAUSED).assertExists()
     }
 
     @Test

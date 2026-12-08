@@ -80,6 +80,13 @@ sealed interface TalosFailure {
      * [TlsVersionUnsupported], which asking again does not heal.
      */
     val isConnectivity: Boolean get() = this is Unreachable || this == Timeout
+
+    /**
+     * True for failures that asking again repeats until something outside the app changes: every endpoint refused for
+     * the TLS version, or the node refused the client certificate. "Every 30 s" pauses on them and on nothing else that
+     * a call answers; an endpoint out of reach, such as a node that reboots, may answer again soon.
+     */
+    val repeatsUntilFixed: Boolean get() = (this is TlsVersionUnsupported && everyEndpoint) || this == Unauthenticated
 }
 
 /**

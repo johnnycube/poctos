@@ -17,6 +17,18 @@ class FailureTest {
         assertFalse(TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "10.0.0.1:50000 does not speak TLS 1.3").isConnectivity)
     }
 
+    /** Q56: polling pauses only for what asking again repeats. */
+    @Test
+    fun onlyATlsRefusalOfEveryEndpointAndARefusedCertificateRepeatUntilFixed() {
+        assertTrue(TalosFailure.TlsVersionUnsupported(everyEndpoint = true).repeatsUntilFixed)
+        assertTrue(TalosFailure.Unauthenticated.repeatsUntilFixed)
+        assertFalse(TalosFailure.TlsVersionUnsupported(everyEndpoint = false).repeatsUntilFixed)
+        assertFalse(TalosFailure.Unreachable("connection refused").repeatsUntilFixed)
+        assertFalse(TalosFailure.Timeout.repeatsUntilFixed)
+        assertFalse(TalosFailure.PermissionDenied("not authorized").repeatsUntilFixed)
+        assertFalse(TalosFailure.UnknownResourceType("Disks.block.talos.dev").repeatsUntilFixed)
+    }
+
     @Test
     fun anUnknownResourceTypeIsNotConnectivity() {
         assertFalse(TalosFailure.UnknownResourceType("Disks.block.talos.dev").isConnectivity)

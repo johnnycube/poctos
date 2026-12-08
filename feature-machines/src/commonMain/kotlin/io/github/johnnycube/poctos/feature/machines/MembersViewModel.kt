@@ -64,8 +64,13 @@ data class MembersState(
     /** "Every 30 s": the screen refreshes by itself while it is shown. */
     val autoRefresh: Boolean = false,
 ) {
-    /** Whether "Every 30 s" asks again now: not while the list failed as a whole. A refresh by hand always asks. */
-    val polls: Boolean get() = autoRefresh && failure == null
+    /**
+     * Whether "Every 30 s" asks again now (Q56): it polls on through failures of the connection, since a node that
+     * reboots comes back, and pauses only when the list failed with what asking again repeats until something changes
+     * ([TalosFailure.repeatsUntilFixed]): every endpoint refused for the TLS version, or the node refused the client
+     * certificate. A refresh by hand always asks.
+     */
+    val polls: Boolean get() = autoRefresh && failure?.repeatsUntilFixed != true
 
     /** The choice is on, but the screen does not ask now: it says so. */
     val autoRefreshPaused: Boolean get() = autoRefresh && !polls

@@ -37,8 +37,8 @@ answer did not come from a Talos node. Asking again fails the same way until the
 - If the endpoint itself was wrong, import a corrected talosconfig and remove the old cluster.
 
 With several endpoints, poctos tries the next one first; you see this failure only when none of them answered.
-Pull down to refresh, or tap **Retry**, after you fixed the cause. **Every 30 s** stops asking a machine only when
-every endpoint of the cluster answers this way; while another one is just out of reach, it goes on asking.
+Pull down to refresh, or tap **Retry**, after you fixed the cause. **Every 30 s** stops asking only when every
+endpoint of the cluster answers this way; while another one is just out of reach, it goes on asking.
 
 ## "The node did not answer in time."
 
@@ -53,6 +53,7 @@ Create a talosconfig with `os:reader`, see [Add a cluster](../add-cluster/#creat
 ## "The node rejected the client certificate."
 
 The machine did not accept your client certificate. Create a new talosconfig, import it, and remove the old cluster.
+Asking again is refused the same way, so **Every 30 s** pauses until a refresh by hand gets an answer.
 
 ## The certificate has expired
 

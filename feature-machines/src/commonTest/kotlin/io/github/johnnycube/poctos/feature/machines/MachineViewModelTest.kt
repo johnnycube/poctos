@@ -156,4 +156,18 @@ class MachineViewModelTest {
         navigator.back()
         assertNull(machine.state.value.openLog)
     }
+
+    /** A certificate the node refuses is refused on every call, so "Every 30 s" pauses as for TLS on every endpoint. */
+    @Test
+    fun aMachineWhoseCertificateIsRefusedEverywherePausesAndOneRefusedPartDoesNot() = runTest {
+        TalosCall.entries.forEach { harness.homelab.failures[it] = TalosFailure.Unauthenticated }
+        val machine = viewModel(worker)
+        machine.onIntent(MachineIntent.AutoRefresh(true))
+        assertFalse(machine.state.value.polls)
+
+        harness.homelab.failures.clear()
+        harness.homelab.failures[TalosCall.SERVICES] = TalosFailure.Unauthenticated
+        machine.onIntent(MachineIntent.Refresh)
+        assertTrue(machine.state.value.polls)
+    }
 }

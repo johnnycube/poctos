@@ -178,6 +178,32 @@ class MembersViewModelTest {
         assertEquals(before + 1, harness.homelab.calls.count { it.first == TalosCall.MEMBERS })
     }
 
+    /** Q56: out of reach polls on; refused for the certificate or for TLS on every endpoint pauses. */
+    @Test
+    fun theListPausesOnlyOnWhatRepeatsUntilFixed() = runTest {
+        val members = viewModel()
+        members.onIntent(MembersIntent.AutoRefresh(true))
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Unreachable("connection refused")
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.state.value.polls)
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Timeout
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.state.value.polls)
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.TlsVersionUnsupported(everyEndpoint = false, "one endpoint")
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.state.value.polls)
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Unauthenticated
+        members.onIntent(MembersIntent.Refresh)
+        assertFalse(members.state.value.polls)
+        assertTrue(members.state.value.autoRefreshPaused)
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "every endpoint")
+        members.onIntent(MembersIntent.Refresh)
+        assertFalse(members.state.value.polls)
+        harness.homelab.failures.remove(TalosCall.MEMBERS)
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.state.value.polls)
+    }
+
     @Test
     fun theDefaultSortIsTheRoleSoTheTableShowsTalosOrder() = runTest {
         val state = viewModel().state.value
