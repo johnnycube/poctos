@@ -208,14 +208,17 @@ class ClusterHealthTest {
         assertEquals(HealthState.UNKNOWN, health.state)
     }
 
-    /** No leader anywhere in two answers in a row is no ordinary election: a warning on each member, still no loss. */
+    /** Review N2: no leader anywhere for longer than an election is a warning on each member, and a lost quorum. */
     @Test
-    fun noLeaderInTwoAnswersInARowIsAWarning() {
+    fun noLeaderThatLastsLosesTheQuorum() {
         val etcd = cps.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdStatus((index + 1).toULong(), 0UL)) }.toMap()
         assertTrue(ClusterHealth.noMemberHasALeader(cps, etcd))
-        val health = ClusterHealth.of(members, allReady(), etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderBefore = true)
-        assertEquals(cps.map { HealthFinding.EtcdNoLeader(it.hostname, lasting = true) }, health.findings)
-        assertEquals(HealthState.WARNING, health.state)
+        val health = ClusterHealth.of(members, allReady(), etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderLasting = true)
+        assertEquals(
+            listOf<HealthFinding>(HealthFinding.EtcdQuorumLost(0, 3)) + cps.map { HealthFinding.EtcdNoLeader(it.hostname, lasting = true) },
+            health.findings,
+        )
+        assertEquals(HealthState.FAILED, health.state)
     }
 
     /** One member with a leader, or one that did not answer, is not "no leader anywhere". */
@@ -230,7 +233,7 @@ class ClusterHealthTest {
             allReady(),
             noLeader + (cps[1].node to Outcome.Success(Fixtures.etcdStatus(2UL, 1UL))),
             cps[0] to Outcome.Success(etcdMembers),
-            noLeaderBefore = true,
+            noLeaderLasting = true,
         )
         assertEquals(listOf<HealthFinding>(HealthFinding.EtcdNoLeader("cp-1"), HealthFinding.EtcdNoLeader("cp-3")), health.findings)
         assertEquals(HealthState.UNKNOWN, health.state)

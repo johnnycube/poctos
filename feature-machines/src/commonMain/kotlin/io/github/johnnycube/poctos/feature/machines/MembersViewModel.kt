@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.domain.status.ClusterHealth
 import io.github.johnnycube.poctos.domain.status.ClusterHealthReport
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.status.HealthVerdict
+import io.github.johnnycube.poctos.domain.status.NoLeaderWatch
 import io.github.johnnycube.poctos.domain.status.TalosHealth
 import io.github.johnnycube.poctos.domain.status.VersionShare
 import io.github.johnnycube.poctos.domain.status.VersionSkew
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 
 /** The status of one machine in the list: still asked, answered, or failed on its own. */
 @Immutable
@@ -74,11 +76,10 @@ data class MembersState(
     val etcd: Map<String, Outcome<EtcdMemberStatus>> = emptyMap(),
     /** The etcd member list and the control plane node it came from; null while asked or without a control plane. */
     val etcdMembers: Pair<ClusterMember, Outcome<List<EtcdMember>>>? = null,
-    /**
-     * In the answer before this one no control plane node's etcd member had a leader: a second such answer in a row is
-     * no ordinary election ([ClusterHealth.noMemberHasALeader]).
-     */
-    val noLeaderBefore: Boolean = false,
+    /** The control plane nodes whose etcd status in [etcd] came in this poll; the others' are from the poll before. */
+    val etcdFresh: Set<String> = emptySet(),
+    /** Whether no etcd member has had a leader for longer than an election takes, judged on fresh answers only. */
+    val noLeader: NoLeaderWatch = NoLeaderWatch(),
     /** The client certificate or the CA of the talosconfig inside the warning period or expired (P3-5). */
     val certificates: List<CertificateNotice> = emptyList(),
 ) {
@@ -107,7 +108,7 @@ data class MembersState(
             }.toMap(),
             etcd = etcd,
             etcdMembers = etcdMembers,
-            noLeaderBefore = noLeaderBefore,
+            noLeaderLasting = noLeader.lasting,
         )
     }
 
@@ -155,6 +156,8 @@ class MembersViewModel(
     private val navigator: Navigator,
     private val savedState: SavedStateHandle = SavedStateHandle(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    /** Monotonic, for how long no etcd member has had a leader ([NoLeaderWatch]); the user's clock may jump. */
+    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(MembersState(autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
     private val sort = MutableStateFlow(restoreSort())
@@ -221,14 +224,14 @@ class MembersViewModel(
                                 loading = false,
                                 failure = null,
                                 rows = members.value.map { MemberRow(it, previous[it.node] ?: NodeStatus.Loading) },
-                                noLeaderBefore = ClusterHealth.noMemberHasALeader(controlPlanes, state.etcd),
+                                etcdFresh = emptySet(),
                                 etcd = state.etcd.filterKeys { it in nodes },
                                 etcdMembers = state.etcdMembers?.takeIf { (from, _) -> from.node in nodes },
                             )
                         }
                         coroutineScope {
                             members.value.forEach { member -> launch { status(member) } }
-                            controlPlanes.forEach { member -> launch { etcdStatus(member) } }
+                            controlPlanes.forEach { member -> launch { etcdStatus(member, controlPlanes) } }
                             if (controlPlanes.isNotEmpty()) launch { etcdMembers(controlPlanes) }
                         }
                         mutableState.update { it.copy(refreshing = false) }
@@ -238,9 +241,24 @@ class MembersViewModel(
         }
     }
 
-    private suspend fun etcdStatus(member: ClusterMember) {
+    /**
+     * One control plane node's etcd status. A fresh answer with a leader ends a [NoLeaderWatch] at once; the last of a
+     * poll's answers tells it whether this poll found no leader anywhere. Answers kept from the poll before never do.
+     */
+    private suspend fun etcdStatus(member: ClusterMember, controlPlanes: List<ClusterMember>) {
         val answer = useCases.loadEtcdStatus(cluster, member.node)
-        mutableState.update { it.copy(etcd = it.etcd + (member.node to answer)) }
+        val now = timeSource.markNow()
+        mutableState.update { state ->
+            val etcd = state.etcd + (member.node to answer)
+            val fresh = state.etcdFresh + member.node
+            val noLeader = when {
+                (answer as? Outcome.Success)?.value?.leaderId?.let { it != 0UL } == true -> state.noLeader.leaderSeen()
+                controlPlanes.all { it.node in fresh } ->
+                    state.noLeader.polled(ClusterHealth.noMemberHasALeader(controlPlanes, etcd), now)
+                else -> state.noLeader
+            }
+            state.copy(etcd = etcd, etcdFresh = fresh, noLeader = noLeader)
+        }
     }
 
     /**

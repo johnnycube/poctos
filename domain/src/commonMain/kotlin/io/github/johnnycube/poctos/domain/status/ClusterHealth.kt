@@ -36,8 +36,9 @@ sealed interface HealthFinding {
     /**
      * The etcd member of a control plane node has no leader at the moment (leader id 0) and reports no alarm. Most
      * often an ordinary election runs, which ends within a second or two, so it is unknown, neither healthy nor lost.
-     * [lasting]: no member had a leader in this answer nor in the one before, which an election does not explain; a
-     * warning.
+     * [lasting]: no control plane node's member has had a leader for [NoLeaderWatch.Lasts] or longer, in fresh answers
+     * from all of them ([NoLeaderWatch]), which an election does not explain; a warning, and the quorum counts the
+     * member as lost.
      */
     data class EtcdNoLeader(val hostname: String, val lasting: Boolean = false) : HealthFinding {
         override val state: HealthState get() = if (lasting) HealthState.WARNING else HealthState.UNKNOWN
@@ -122,15 +123,15 @@ object ClusterHealth {
      * [machines] holds each member's answer by its node: its verdict or its failure; a member not in it is still asked.
      * [etcd] holds the etcd status of each control plane node the same way. [etcdMembers] is the member list and the
      * node it came from, the first control plane node that answered it, or the last one asked when none did; null
-     * while it is asked, or when the cluster lists no control plane node. [noLeaderBefore]: in the answer before this
-     * one, no control plane node's etcd member had a leader ([noMemberHasALeader]).
+     * while it is asked, or when the cluster lists no control plane node. [noLeaderLasting]: no member has had a leader
+     * for long ([NoLeaderWatch.lasting]); it counts only while [etcd] still shows no leader anywhere.
      */
     fun of(
         members: List<ClusterMember>,
         machines: Map<String, Outcome<HealthVerdict>>,
         etcd: Map<String, Outcome<EtcdMemberStatus>>,
         etcdMembers: Pair<ClusterMember, Outcome<List<EtcdMember>>>?,
-        noLeaderBefore: Boolean = false,
+        noLeaderLasting: Boolean = false,
     ): ClusterHealthReport {
         val findings = mutableListOf<HealthFinding>()
         val controlPlanes = members.filter { it.machineType.isControlPlane }
@@ -160,9 +161,9 @@ object ClusterHealth {
         }
         if (members.isNotEmpty() && controlPlanes.isEmpty()) findings += HealthFinding.NoControlPlane
         val healthyMembers = mutableSetOf<ULong>()
-        // Members in an election: unknown, counted neither as healthy nor as lost.
+        // Members in an election: unknown, counted neither as healthy nor as lost, until it lasts too long for one.
         val withoutLeader = mutableSetOf<ULong>()
-        val lasting = noLeaderBefore && noMemberHasALeader(controlPlanes, etcd)
+        val lasting = noLeaderLasting && noMemberHasALeader(controlPlanes, etcd)
         // Members whose state a finding of their own already says, or that are still asked, by id and by hostname.
         val coveredIds = mutableSetOf<ULong>()
         val coveredHosts = mutableSetOf<String>()
@@ -213,9 +214,10 @@ object ClusterHealth {
                     }
                 }
                 // Counted only once every control plane node answered, so a slow one is not taken for a lost member,
-                // and a member in an election may still have its vote: lost only when even those would not do.
+                // and a member in an election may still have its vote: lost only when even those would not do. Once
+                // no leader has lasted too long for an election, those members are lost too.
                 val allAnswered = controlPlanes.all { it.node in etcd }
-                val maybe = voting.count { it.id in withoutLeader }
+                val maybe = if (lasting) 0 else voting.count { it.id in withoutLeader }
                 if (allAnswered && voting.isNotEmpty() && etcdHealthy + maybe < voting.size / 2 + 1) {
                     findings += HealthFinding.EtcdQuorumLost(etcdHealthy, voting.size)
                 }
@@ -232,8 +234,8 @@ object ClusterHealth {
     }
 
     /**
-     * Whether every control plane node answered its etcd status and none of them has a leader: what two answers in a
-     * row must show before a missing leader is a warning.
+     * Whether every control plane node answered its etcd status and none of them has a leader: what fresh answers must
+     * show, [NoLeaderWatch.Lasts] apart, before a missing leader is no election.
      */
     fun noMemberHasALeader(controlPlanes: List<ClusterMember>, etcd: Map<String, Outcome<EtcdMemberStatus>>): Boolean =
         controlPlanes.isNotEmpty() &&

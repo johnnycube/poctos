@@ -27,6 +27,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,7 +40,14 @@ class MembersViewModelTest {
     private fun TestScope.viewModel(
         id: io.github.johnnycube.poctos.domain.model.ClusterId = cluster,
         savedState: SavedStateHandle = SavedStateHandle(),
-    ) = MembersViewModel(id, harness.useCases, navigator, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+    ) = MembersViewModel(
+        id,
+        harness.useCases,
+        navigator,
+        savedState,
+        CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        testScheduler.timeSource,
+    )
 
     private fun MembersState.hostnames() = rows.map { it.member.hostname }
 
@@ -261,34 +269,85 @@ class MembersViewModelTest {
         assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
     }
 
+    private val controlPlanes = listOf("10.20.0.11", "10.20.0.12", "10.20.0.13")
+
+    private fun leader(of: ULong) = controlPlanes.forEach { node ->
+        val machine = harness.homelab.machines.getValue(node)
+        harness.homelab.machines[node] = machine.copy(etcdStatus = machine.etcdStatus!!.copy(leaderId = of))
+    }
+
+    private fun MembersViewModel.noLeader() = assertNotNull(state.value.health).findings.filterIsInstance<HealthFinding.EtcdNoLeader>()
+
+    private fun MembersViewModel.quorumLost() = assertNotNull(state.value.health).findings.any { it is HealthFinding.EtcdQuorumLost }
+
     /**
-     * A poll during an ordinary leader election finds no member with a leader: unknown, never a lost quorum. Only when
-     * the next poll finds none either is it a warning; once a leader is back, it is over.
+     * A poll during an ordinary leader election finds no member with a leader: unknown, never a lost quorum. Two polls
+     * close together, as a refresh by hand or a reopened list makes, are still one election.
      */
     @Test
-    fun noLeaderIsAWarningOnlyInTwoPollsInARow() = runTest {
-        val controlPlanes = listOf("10.20.0.11", "10.20.0.12", "10.20.0.13")
-        fun leader(of: ULong) = controlPlanes.forEach { node ->
-            val machine = harness.homelab.machines.getValue(node)
-            harness.homelab.machines[node] = machine.copy(etcdStatus = machine.etcdStatus!!.copy(leaderId = of))
-        }
+    fun twoQuickPollsWithoutALeaderAreAnElection() = runTest {
         leader(0UL)
         val members = viewModel()
-        val first = assertNotNull(members.state.value.health)
-        assertTrue(first.findings.none { it is HealthFinding.EtcdQuorumLost })
-        assertEquals(3, first.findings.filterIsInstance<HealthFinding.EtcdNoLeader>().count { !it.lasting })
-        // The demo's worker-2 is not ready: the state is that warning's, and the members' own is unknown.
-        assertTrue(first.findings.filterIsInstance<HealthFinding.EtcdNoLeader>().all { it.state == HealthState.UNKNOWN })
+        assertEquals(3, members.noLeader().count { it.state == HealthState.UNKNOWN })
+        assertFalse(members.quorumLost())
 
+        testScheduler.advanceTimeBy(9.seconds)
         members.onIntent(MembersIntent.Refresh)
-        val second = assertNotNull(members.state.value.health)
-        assertEquals(3, second.findings.filterIsInstance<HealthFinding.EtcdNoLeader>().count { it.lasting })
-        assertTrue(second.findings.filterIsInstance<HealthFinding.EtcdNoLeader>().all { it.state == HealthState.WARNING })
-        assertTrue(second.findings.none { it is HealthFinding.EtcdQuorumLost })
+        assertEquals(3, members.noLeader().count { !it.lasting })
+        assertFalse(members.quorumLost())
+    }
+
+    /**
+     * Review N2: no member gets a leader, poll after poll (the peers cannot reach each other). Once that lasts 10 s
+     * across fresh answers it is no election: a warning on each member, and the quorum is lost. A leader ends it.
+     */
+    @Test
+    fun noLeaderForTenSecondsLosesTheQuorum() = runTest {
+        leader(0UL)
+        val members = viewModel()
+        repeat(3) {
+            testScheduler.advanceTimeBy(4.seconds)
+            members.onIntent(MembersIntent.Refresh)
+        }
+        assertEquals(3, members.noLeader().count { it.lasting && it.state == HealthState.WARNING })
+        assertTrue(members.quorumLost())
+        // The demo's worker-2 is not ready, a warning; the lost quorum is worse.
+        assertEquals(HealthState.FAILED, assertNotNull(members.state.value.health).state)
 
         leader(1UL)
         members.onIntent(MembersIntent.Refresh)
-        assertTrue(assertNotNull(members.state.value.health).findings.none { it is HealthFinding.EtcdNoLeader })
+        assertEquals(emptyList(), members.noLeader())
+        assertFalse(members.quorumLost())
+    }
+
+    /**
+     * Review N1: the answers of the poll before stay on screen until the new ones come, and never count as a second
+     * poll. Late enough, a refresh whose etcd answers are still on their way is not lasting; their fresh answers decide.
+     */
+    @Test
+    fun answersFromThePollBeforeNeverMakeItLasting() = runTest {
+        leader(0UL)
+        val members = viewModel()
+        testScheduler.advanceTimeBy(11.seconds)
+        leader(1UL)
+        harness.homelab.hold(TalosCall.ETCD_STATUS)
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.state.value.refreshing)
+        assertTrue(members.noLeader().none { it.lasting })
+        assertFalse(members.quorumLost())
+        harness.homelab.release()
+        assertEquals(emptyList(), members.noLeader())
+
+        // Still no leader in the fresh answers 11 s after the first poll that found none: now it lasts.
+        leader(0UL)
+        members.onIntent(MembersIntent.Refresh)
+        testScheduler.advanceTimeBy(11.seconds)
+        harness.homelab.hold(TalosCall.ETCD_STATUS)
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.noLeader().none { it.lasting })
+        harness.homelab.release()
+        assertTrue(members.noLeader().all { it.lasting })
+        assertTrue(members.quorumLost())
     }
 
     @Test

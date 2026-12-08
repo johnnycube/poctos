@@ -159,8 +159,10 @@ Above the rows, scrolling with them, the list says what it found about the clust
   those that vote. A finding each for a machine not ready (its first reason), out of reach (unknown; its etcd status
   and member list failures are folded into it), or not asked; for an etcd member not healthy (its alarm), learning,
   or with no leader at the moment (leader id 0: unknown, as an ordinary election is, and counted for the quorum
-  neither as healthy nor as lost; a warning only when no control plane node's member has a leader in two answers in a
-  row, `noLeaderBefore`); a voting member of the member list that is neither healthy nor one of the
+  neither as healthy nor as lost. `NoLeaderWatch`: when a complete poll of fresh answers, at least 10 s after the
+  first that found no leader anywhere, still finds none, it is no election: a warning on each member, and they count
+  as lost, so the quorum is lost. Answers kept from the poll before never count, and a fresh answer with a leader ends
+  it); a voting member of the member list that is neither healthy nor one of the
   control plane nodes discovery lists (`EtcdMemberNotSeen`, a warning); an etcd status or member list not asked; a
   cluster with members but no control plane node (`NoControlPlane`, unknown); and a lost quorum, judged only once
   every control plane answered. A part that could not be asked never counts as healthy, and fewer healthy members
