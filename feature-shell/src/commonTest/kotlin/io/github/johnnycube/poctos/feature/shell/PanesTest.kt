@@ -45,6 +45,18 @@ class PanesTest {
         assertEquals(Panes(machine, disks), PaneLayout.panesFor(stack, LayoutClass.EXPANDED))
     }
 
+    /** A licence text sits beside the list on expanded windows only: the texts are long, and medium has room for one. */
+    @Test
+    fun aLicenceTextSitsBesideItsListOnExpandedWindowsOnly() {
+        val text = Route.LicenceText("wire")
+        val stack = DrillStack(Route.Home).push(Route.Licences).push(text)
+        assertEquals(Panes(text), PaneLayout.panesFor(stack, LayoutClass.COMPACT))
+        assertEquals(Panes(text), PaneLayout.panesFor(stack, LayoutClass.MEDIUM))
+        assertEquals(Panes(Route.Licences, text), PaneLayout.panesFor(stack, LayoutClass.EXPANDED))
+        assertEquals(Panes(Route.Licences), PaneLayout.panesFor(DrillStack(Route.Home).push(Route.Licences), LayoutClass.EXPANDED))
+        assertEquals(Panes(text), PaneLayout.panesFor(DrillStack(Route.Home).push(text), LayoutClass.EXPANDED))
+    }
+
     @Test
     fun everythingElseIsOnePane() {
         assertEquals(Panes(members), PaneLayout.panesFor(DrillStack(members), LayoutClass.EXPANDED))

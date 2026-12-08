@@ -186,7 +186,7 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
         is Route.LicenceText -> {
             val text = viewModel(key = "licence:${route.entry}") { LicenceTextViewModel(route.entry, graph.licenceCatalogue, shell.navigator) }
             val textState by text.state.collectAsStateWithLifecycle()
-            LicenceTextScreen(textState, text::onBack)
+            LicenceTextScreen(textState, text::onBack, onRetry = text::onRetry)
         }
         Route.Home -> Unit
     }

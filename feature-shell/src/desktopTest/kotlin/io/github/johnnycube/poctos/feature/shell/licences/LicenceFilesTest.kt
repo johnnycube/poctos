@@ -10,9 +10,30 @@ class LicenceFilesTest {
     fun theIndexParsesAndHasBouncyCastleWireAndTheTalosProtocolDefinitions() {
         val ids = LicenceFiles.entries.map { it.id }
         assertEquals(ids.distinct(), ids)
-        listOf("bouncycastle", "wire", "talos-protos").forEach { assertTrue(it in ids, "$it is not in the index") }
+        listOf("bouncycastle", "wire", "talos-protos", "talos-kmp", "sqlcipher", "okhttp").forEach { assertTrue(it in ids, "$it is not in the index") }
         assertEquals("Mozilla Public License 2.0", LicenceFiles.entry("talos-protos").licence)
         assertEquals(LicenceGroup.PROTOCOL, LicenceFiles.entry("talos-protos").group)
+    }
+
+    /** Every NOTICE opens from the screen, and the app's is the root file, the library's the sibling's. */
+    @Test
+    fun everyNoticeOpensFromTheScreenAndTheCopiesEqualTheirOriginals() {
+        val named = LicenceFiles.entries.flatMap { it.texts }.filter { it.endsWith("-NOTICE.txt") }
+        assertTrue(named.containsAll(listOf("poctos-NOTICE.txt", "talos-kmp-NOTICE.txt", "JetBrainsMonoNerdFont-NOTICE.txt")), named.toString())
+        named.forEach { assertTrue(LicenceFiles.files.any { file -> file.name == it }, "$it is not a bundled file") }
+        fun bytes(name: String) = LicenceFiles.files.first { it.name == name }.readBytes().toList()
+        assertEquals(java.io.File("../NOTICE").readBytes().toList(), bytes("poctos-NOTICE.txt"))
+        assertEquals(java.io.File("../../talos-kmp/NOTICE").readBytes().toList(), bytes("talos-kmp-NOTICE.txt"))
+        assertEquals(java.io.File("../LICENSE").readBytes().toList(), bytes("Apache-2.0.txt"))
+    }
+
+    @Test
+    fun theAppEntryComesFirstAndTheLibrariesNameWhatTheyCarry() {
+        assertEquals(LicenceGroup.APP, LicenceFiles.entries.first().group)
+        assertTrue("MPL-2.0.txt" in LicenceFiles.entry("okhttp").texts)
+        assertTrue("Public Suffix List" in LicenceFiles.entry("okhttp").note)
+        assertTrue("LibTomCrypt" in LicenceFiles.entry("sqlcipher").note)
+        assertTrue("Sidero Labs" in LicenceFiles.entry("talos-protos").note && "status.proto" in LicenceFiles.entry("talos-protos").note)
     }
 
     @Test

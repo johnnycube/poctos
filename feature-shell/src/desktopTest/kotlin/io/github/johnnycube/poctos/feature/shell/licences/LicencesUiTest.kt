@@ -57,7 +57,7 @@ class LicencesUiTest {
     fun theHeadingsAreHeadingsForAScreenReader() {
         ScreenshotMatrix.render(compact, content = { LicencesScreen(LicenceFiles.list, {}) }) {
             val headings = onAllHeadings()
-            assertTrue(headings.containsAll(listOf("Licences", "Fonts", "Glyph sets in the monospace font")), headings.toString())
+            assertTrue(headings.containsAll(listOf("Licences", "This app", "Fonts", "Glyph sets in the monospace font")), headings.toString())
         }
     }
 
@@ -89,15 +89,37 @@ class LicencesUiTest {
         }
     }
 
+    /** A screen reader names the part, then what it is, then its licence. */
+    @Test
+    fun aRowReadsNameNoteThenLicence() {
+        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicenceFiles.list, {}) }) {
+            onNodeWithTag(LicencesTags.LIST).performScrollToKey("entry-atkinson")
+            val texts = onNodeWithTag(LicencesTags.row("atkinson")).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+            assertEquals(listOf("Atkinson Hyperlegible Next", "The text face of the app.", "SIL Open Font License 1.1"), texts)
+        }
+    }
+
+    @Test
+    fun anUnreadableIndexOffersRetry() {
+        val intents = mutableListOf<LicencesIntent>()
+        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicencesState.Unavailable, intents::add) }) {
+            onNodeWithText("The licences could not be read from the app. Reinstalling poctos restores it.").assertIsDisplayed()
+            onNodeWithTag(LicencesTags.RETRY).performClick()
+            assertEquals(listOf<LicencesIntent>(LicencesIntent.Retry), intents)
+        }
+        var retries = 0
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceTextState.Unavailable, {}, onRetry = { retries++ }) }) {
+            onNodeWithTag(LicencesTags.RETRY).performClick()
+            assertEquals(1, retries)
+        }
+    }
+
     @Test
     fun backIsTheArrowAndTheStatesWithoutAListSayWhy() {
         var backs = 0
         ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceFiles.text("wire"), onBack = { backs++ }) }) {
             onNodeWithTag(LicencesTags.TEXT_BACK).performClick()
             assertEquals(1, backs)
-        }
-        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicencesState.Unavailable, {}) }) {
-            onNodeWithText("The list of licences is missing", substring = true).assertIsDisplayed()
         }
         ScreenshotMatrix.render(compact, content = { LicencesScreen(LicencesState.Loading, {}) }) {
             onNodeWithText("Loading the licences").assertIsDisplayed()

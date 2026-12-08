@@ -26,14 +26,15 @@
     <!-- Licences. -->
     <string name="licences_title">Licences</string>
     <string name="licences_back">Back</string>
-    <string name="licences_intro">poctos is open source under the Apache License 2.0. These are the fonts, glyph sets and libraries that are part of the app, each with its licence. Every text is stored in the app; nothing is loaded from the network.</string>
-    <string name="licences_group_app">The app</string>
+    <string name="licences_intro">poctos is open source under the Apache License 2.0. These are the fonts, glyph sets and libraries inside poctos, each with its licence. Tap one to read it. Every text is part of the app; nothing is loaded from the network.</string>
+    <string name="licences_group_app">This app</string>
     <string name="licences_group_fonts">Fonts</string>
     <string name="licences_group_glyphs">Glyph sets in the monospace font</string>
     <string name="licences_group_libraries">Libraries</string>
     <string name="licences_group_protocol">Protocol definitions</string>
     <string name="licences_loading">Loading the licences</string>
-    <string name="licences_unavailable">The list of licences is missing from this build of the app. Reinstall poctos from a release.</string>
+    <string name="licences_unavailable">The licences could not be read from the app. Reinstalling poctos restores it.</string>
+    <string name="licences_retry">Retry</string>
     <string name="licence_unknown">This entry is not in the list of licences.</string>
     <string name="licence_text_missing">This text is missing from the app.</string>
 

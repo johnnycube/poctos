@@ -64,7 +64,36 @@ class LicencesViewModelTest {
     @Test
     fun anIdThatTheIndexDoesNotHaveIsUnknown() = runTest {
         assertEquals(LicenceTextState.Unknown, LicenceTextViewModel("nope", catalogue, navigator, scope()).state.value)
+    }
+
+    @Test
+    fun anIndexThatCannotBeReadIsUnavailableForTheTextToo() = runTest {
         files.remove("index.json")
-        assertEquals(LicenceTextState.Unknown, LicenceTextViewModel("bouncycastle", catalogue, navigator, scope()).state.value)
+        assertEquals(LicenceTextState.Unavailable, LicenceTextViewModel("bouncycastle", catalogue, navigator, scope()).state.value)
+    }
+
+    @Test
+    fun retryReadsTheIndexAgainAfterItWasMissing() = runTest {
+        files.remove("index.json")
+        val list = LicencesViewModel(catalogue, navigator, scope())
+        val text = LicenceTextViewModel("bouncycastle", catalogue, navigator, scope())
+        assertEquals(LicencesState.Unavailable, list.state.value)
+        files["index.json"] = index
+        list.onIntent(LicencesIntent.Retry)
+        text.onRetry()
+        assertIs<LicencesState.Ready>(list.state.value)
+        assertIs<LicenceTextState.Ready>(text.state.value)
+    }
+
+    @Test
+    fun besideATextARowReplacesItAndIsMarkedSelected() = runTest {
+        val list = LicencesViewModel(catalogue, navigator, scope())
+        assertEquals(null, (list.state.value as LicencesState.Ready).selected)
+        list.onIntent(LicencesIntent.Open("bouncycastle"))
+        list.onIntent(LicencesIntent.Open("jetbrains-mono"))
+        assertEquals(DrillStack(Route.Home, listOf(Route.Licences, Route.LicenceText("jetbrains-mono"))), navigator.stack.value)
+        assertEquals("jetbrains-mono", (list.state.value as LicencesState.Ready).selected)
+        list.onIntent(LicencesIntent.Back)
+        assertEquals(null, (list.state.value as LicencesState.Ready).selected)
     }
 }

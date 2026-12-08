@@ -16,17 +16,20 @@ internal object PaneLayout {
      * Medium and expanded windows put a machine next to the member list it was opened from, and a log or an area
      * (disks, network, mounts) next to the machine it was opened from: the same list and detail, one level deeper. The
      * stack stays the same at every size, so rotating back to compact simply shows the top on its own and Back still
-     * returns to what was beside it.
+     * returns to what was beside it. A licence text sits beside its list on expanded windows only.
      */
     fun panesFor(stack: DrillStack, layoutClass: LayoutClass): Panes {
         val top = stack.top
         val below = stack.routes.getOrNull(stack.routes.lastIndex - 1)
+        // The licence list is short and its texts are long: beside each other only where there is room for both.
+        val hasRoom = if (top is Route.LicenceText) layoutClass == LayoutClass.EXPANDED else layoutClass.showsListAndDetail
         val besideItsList = when (top) {
             is Route.Machine -> below is Route.Members && below.cluster == top.cluster
             is MachineChild -> below == top.machine
+            is Route.LicenceText -> below == Route.Licences
             else -> false
         }
-        return if (layoutClass.showsListAndDetail && besideItsList && below != null) {
+        return if (hasRoom && besideItsList && below != null) {
             Panes(primary = below, secondary = top)
         } else {
             Panes(primary = top)

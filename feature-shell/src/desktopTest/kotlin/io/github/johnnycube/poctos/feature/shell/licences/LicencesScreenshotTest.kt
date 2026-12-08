@@ -1,5 +1,10 @@
 package io.github.johnnycube.poctos.feature.shell.licences
 
+import io.github.johnnycube.poctos.feature.shell.ShellSamples
+import io.github.johnnycube.poctos.feature.shell.ShellScreen
+import io.github.johnnycube.poctos.feature.shell.ShellState
+import io.github.johnnycube.poctos.navigation.DrillStack
+import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import kotlin.test.Test
@@ -27,5 +32,23 @@ class LicencesScreenshotTest {
         ScreenshotMatrix.capture("licence-text-notice-large-font", phone, height = 900, width = 320, fontScale = 2f) {
             LicenceTextScreen(LicenceFiles.text("jetbrains-mono"), onBack = {})
         }
+    }
+
+    /** The list beside the text on an expanded window, as the shell lays them out; the row of the open text is marked. */
+    @Test
+    fun twoPanes() = ScreenshotMatrix.capture("licences-two-pane", listOf(ScreenshotSize.EXPANDED)) {
+        val stack = DrillStack(Route.Home).push(Route.Licences).push(Route.LicenceText("bouncycastle"))
+        ShellScreen(ShellState(ready = true, clusters = ShellSamples.rows, stack = stack), onIntent = {}) { route ->
+            when (route) {
+                Route.Licences -> LicencesScreen(LicencesState.Ready(LicenceFiles.list.sections, "bouncycastle"), onIntent = {})
+                is Route.LicenceText -> LicenceTextScreen(LicenceFiles.text(route.entry), onBack = {})
+                else -> Unit
+            }
+        }
+    }
+
+    @Test
+    fun unreadable() = ScreenshotMatrix.capture("licences-unreadable", listOf(ScreenshotSize.COMPACT)) {
+        LicencesScreen(LicencesState.Unavailable, onIntent = {})
     }
 }

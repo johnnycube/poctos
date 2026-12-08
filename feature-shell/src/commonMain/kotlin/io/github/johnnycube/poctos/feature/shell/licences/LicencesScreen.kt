@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.feature.shell.licences
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -39,9 +44,11 @@ import io.github.johnnycube.poctos.feature.shell.resources.licences_group_librar
 import io.github.johnnycube.poctos.feature.shell.resources.licences_group_protocol
 import io.github.johnnycube.poctos.feature.shell.resources.licences_intro
 import io.github.johnnycube.poctos.feature.shell.resources.licences_loading
+import io.github.johnnycube.poctos.feature.shell.resources.licences_retry
 import io.github.johnnycube.poctos.feature.shell.resources.licences_title
 import io.github.johnnycube.poctos.feature.shell.resources.licences_unavailable
 import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
@@ -53,6 +60,7 @@ import org.jetbrains.compose.resources.stringResource
 object LicencesTags {
     const val LIST = "licences-list"
     const val BACK = "licences-back"
+    const val RETRY = "licences-retry"
     const val TEXT_LIST = "licence-text-list"
     const val TEXT_BACK = "licence-text-back"
 
@@ -79,7 +87,9 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
             item(key = "title") { Title(stringResource(Res.string.licences_title), { onIntent(LicencesIntent.Back) }, LicencesTags.BACK) }
             when (state) {
                 LicencesState.Loading -> item(key = "loading") { Notice(stringResource(Res.string.licences_loading)) }
-                LicencesState.Unavailable -> item(key = "unavailable") { Notice(stringResource(Res.string.licences_unavailable)) }
+                LicencesState.Unavailable -> item(key = "unavailable") {
+                    Failure(stringResource(Res.string.licences_unavailable), { onIntent(LicencesIntent.Retry) })
+                }
                 is LicencesState.Ready -> {
                     item(key = "intro") {
                         Text(
@@ -101,7 +111,7 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
                             )
                         }
                         items(section.entries, key = { "entry-${it.id}" }) { entry ->
-                            EntryRow(entry) { onIntent(LicencesIntent.Open(entry.id)) }
+                            EntryRow(entry, selected = entry.id == state.selected) { onIntent(LicencesIntent.Open(entry.id)) }
                             HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
                         }
                     }
@@ -120,11 +130,15 @@ private fun LicenceGroup.title(): StringResource = when (this) {
 }
 
 @Composable
-private fun EntryRow(entry: LicenceEntry, onOpen: () -> Unit) {
+private fun EntryRow(entry: LicenceEntry, selected: Boolean, onOpen: () -> Unit) {
     val colors = PoctosTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
+            .background(if (selected) colors.selected else Color.Transparent)
+            // Selected is also a bar at the leading edge and a state for a screen reader, never the tint alone.
+            .drawBehind { if (selected) drawRect(colors.accent, size = Size(3.dp.toPx(), size.height)) }
+            .semantics { this.selected = selected }
             .testTag(LicencesTags.row(entry.id))
             .focusRing(colors.accent, RectangleShape, outset = 0.dp)
             .clickable(role = Role.Button, onClick = onOpen)
@@ -134,11 +148,12 @@ private fun EntryRow(entry: LicenceEntry, onOpen: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // The part first, then what it is, then its licence: a screen reader names the part before the licence.
             Text(entry.name, style = MaterialTheme.typography.titleMedium)
-            Text(entry.licence, style = MaterialTheme.typography.bodyMedium)
             if (entry.note.isNotEmpty()) {
                 Text(entry.note, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
             }
+            Text(entry.licence, style = MaterialTheme.typography.bodyMedium)
         }
         Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(20.dp.scaledLikeText()))
     }
@@ -153,13 +168,22 @@ internal fun Title(text: String, onBack: () -> Unit, backTag: String) {
     }
 }
 
+/** What went wrong, and a way to try again. */
 @Composable
-private fun Notice(text: String) {
+private fun Failure(text: String, onRetry: () -> Unit) {
+    Column(Modifier.padding(horizontal = Dimensions.ScreenInset - 8.dp, vertical = 4.dp)) {
+        Notice(text, Modifier.padding(horizontal = 8.dp))
+        TextAction(stringResource(Res.string.licences_retry), onClick = onRetry, modifier = Modifier.testTag(LicencesTags.RETRY))
+    }
+}
+
+@Composable
+private fun Notice(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
         color = PoctosTheme.colors.textMuted,
-        modifier = Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 12.dp),
+        modifier = modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 12.dp),
     )
 }
 
@@ -168,7 +192,7 @@ private fun Notice(text: String) {
  * its place. Paragraphs are set to the width of the screen ([LicenceBlocks]); tables and rules keep their lines.
  */
 @Composable
-fun LicenceTextScreen(state: LicenceTextState, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun LicenceTextScreen(state: LicenceTextState, onBack: () -> Unit, modifier: Modifier = Modifier, onRetry: () -> Unit = {}) {
     val colors = PoctosTheme.colors
     Box(modifier.fillMaxSize()) {
         LazyColumn(
@@ -179,6 +203,10 @@ fun LicenceTextScreen(state: LicenceTextState, onBack: () -> Unit, modifier: Mod
                 LicenceTextState.Loading -> {
                     item(key = "title") { Title(stringResource(Res.string.licences_title), onBack, LicencesTags.TEXT_BACK) }
                     item(key = "loading") { Notice(stringResource(Res.string.licences_loading)) }
+                }
+                LicenceTextState.Unavailable -> {
+                    item(key = "title") { Title(stringResource(Res.string.licences_title), onBack, LicencesTags.TEXT_BACK) }
+                    item(key = "unavailable") { Failure(stringResource(Res.string.licences_unavailable), onRetry) }
                 }
                 LicenceTextState.Unknown -> {
                     item(key = "title") { Title(stringResource(Res.string.licences_title), onBack, LicencesTags.TEXT_BACK) }
