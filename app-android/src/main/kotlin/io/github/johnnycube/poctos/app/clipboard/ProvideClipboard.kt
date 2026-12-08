@@ -20,7 +20,7 @@ import io.github.johnnycube.poctos.ui.clipboard.withoutRenderMarks
 /**
  * Routes every copy of [content] through [clipboard]: the copy buttons through `LocalTextCopier`, which say per button
  * whether the text may hold a secret, and what Compose copies by itself (selected text, copy and cut in a text field)
- * through `LocalClipboard`. The app cannot tell what the user selected (a log line, a pasted kubeconfig), so those
+ * through `LocalClipboard`. The app cannot tell what the user selected (a log line, a pasted talosconfig), so those
  * copies count as sensitive. A platform window gets the platform clipboard back from Compose; `GuardedClipboard` in it
  * applies the same [ClipboardGuard] again. Window focus is when the clipboard can be read again, so a clear that had to
  * wait runs then.

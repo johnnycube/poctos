@@ -45,7 +45,7 @@ class PasteSafeTest {
     @Test
     fun theCharactersNextToTheControlRangesAreKept() {
         // Space after the C0 range, tilde before DEL, no-break space after the C1 range.
-        val edges = " ~ "
+        val edges = "\u0020\u007E\u00A0"
         assertSame(edges, pasteSafe(edges))
     }
 

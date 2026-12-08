@@ -48,7 +48,7 @@ internal fun LineSheet(row: LogRow.Line, onIntent: (LogsIntent) -> Unit, onCopy:
             Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, top = 4.dp, bottom = Dimensions.ScreenInset),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Not selectable: the system's Copy would put the line on the clipboard unflagged, and the lock would leave it.
+            // Not selectable, as the spec has it: Copy line below is the way to the clipboard.
             UntrustedText(
                 line.text,
                 style = PoctosTheme.type.terminal,
