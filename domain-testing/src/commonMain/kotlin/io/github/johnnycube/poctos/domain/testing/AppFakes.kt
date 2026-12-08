@@ -103,5 +103,5 @@ class SequentialIds(private val prefix: String = "id-") : IdGenerator {
 
 /** The CA dates by PEM text; a text not in [byPem] has none, as a PEM that is not a certificate. */
 class FakeCertificateDates(var byPem: Map<String, Instant> = emptyMap()) : CertificateDates {
-    override fun notAfter(pem: String): Instant? = byPem[pem]
+    override suspend fun notAfter(pem: String): Instant? = byPem[pem]
 }

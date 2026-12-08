@@ -11,6 +11,9 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.openssl.PEMKeyPair
 import org.bouncycastle.openssl.PEMParser
 import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.StringReader
 import java.security.KeyFactory
 import java.security.MessageDigest
@@ -134,20 +137,23 @@ internal object Certificates {
  * valid, and the old one's end, which the rotation is there to get past, is no reason to warn. Lines before the PEM
  * text are skipped, as `talosctl` does.
  *
- * Each text is parsed once: Home asks again whenever a cluster changes, the member list on every refresh. The few
- * texts of the last clusters asked are kept with their dates, public certificates only, in memory.
+ * Each text is parsed once, on [computation], never on the caller's thread: Home asks again whenever a cluster
+ * changes, the member list on every refresh. The few texts of the last clusters asked are kept with their dates,
+ * public certificates only, in memory. The app holds one instance, so Home and the member list share them.
  */
-class TalosCertificateDates : CertificateDates {
+class TalosCertificateDates(private val computation: CoroutineDispatcher = Dispatchers.Default) : CertificateDates {
     private val dates = object : LinkedHashMap<String, Instant?>(KEPT, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Instant?>): Boolean = size > KEPT
     }
 
-    override fun notAfter(pem: String): Instant? {
+    override suspend fun notAfter(pem: String): Instant? {
         synchronized(dates) { if (pem in dates) return dates[pem] }
-        val date = try {
-            Certificates.certificates(pem).maxOfOrNull { it.notAfter.toInstant().toKotlinInstant() }
-        } catch (_: Exception) {
-            null
+        val date = withContext(computation) {
+            try {
+                Certificates.certificates(pem).maxOfOrNull { it.notAfter.toInstant().toKotlinInstant() }
+            } catch (_: Exception) {
+                null
+            }
         }
         synchronized(dates) { dates[pem] = date }
         return date

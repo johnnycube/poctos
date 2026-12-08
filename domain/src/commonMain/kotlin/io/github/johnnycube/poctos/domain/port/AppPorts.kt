@@ -63,10 +63,11 @@ fun interface TalosconfigReader {
 
 /**
  * Reads when a certificate in PEM ends. X.509 lives in the gateway (`data-talos`), not in the domain. A text that is not
- * a certificate has no date: null, never a failure, since the date only decides whether to warn.
+ * a certificate has no date: null, never a failure, since the date only decides whether to warn. Suspending: parsing
+ * X.509 is no work for the main thread, so the adapter does it on a dispatcher of its own.
  */
-fun interface CertificateDates {
-    fun notAfter(pem: String): Instant?
+interface CertificateDates {
+    suspend fun notAfter(pem: String): Instant?
 }
 
 /** Random identifiers for clusters. A port so tests get stable ids. */

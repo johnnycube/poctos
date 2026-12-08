@@ -18,7 +18,7 @@ class CheckCertificatesTest {
     private val notAfter = cluster.identity.notAfter!!
 
     @Test
-    fun aFixedClockDecides() {
+    fun aFixedClockDecides() = runTest {
         val dates = FakeCertificateDates()
         assertEquals(emptyList(), CheckCertificates(dates, TestTime(notAfter - 31.days))(cluster))
         assertEquals(
@@ -32,7 +32,7 @@ class CheckCertificatesTest {
     }
 
     @Test
-    fun theCaIsReadFromItsPem() {
+    fun theCaIsReadFromItsPem() = runTest {
         val caNotAfter = Instant.parse("2027-01-01T00:00:00Z")
         val dates = FakeCertificateDates(mapOf(cluster.caPem to caNotAfter))
         assertEquals(

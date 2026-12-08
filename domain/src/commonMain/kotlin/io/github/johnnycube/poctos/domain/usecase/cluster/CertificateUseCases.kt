@@ -16,12 +16,12 @@ import kotlin.time.Clock
  */
 @Inject
 class CheckCertificates(private val dates: CertificateDates, private val clock: Clock) {
-    operator fun invoke(cluster: TalosCluster): List<CertificateNotice> =
+    suspend operator fun invoke(cluster: TalosCluster): List<CertificateNotice> =
         CertificateExpiry.notices(cluster.identity.notAfter, dates.notAfter(cluster.caPem), clock.now())
 }
 
 /** [CheckCertificates] for a cluster by its id, for the member list; none for a cluster that is gone. */
 @Inject
 class LoadCertificateNotices(private val clusters: ClusterRepository, private val check: CheckCertificates) {
-    suspend operator fun invoke(id: ClusterId): List<CertificateNotice> = clusters.find(id)?.let(check::invoke).orEmpty()
+    suspend operator fun invoke(id: ClusterId): List<CertificateNotice> = clusters.find(id)?.let { check(it) }.orEmpty()
 }

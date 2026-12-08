@@ -226,9 +226,13 @@ interface AppGraph {
     @Provides
     fun provideClusterSessionFactory(): ClusterSessionFactory = BuildVariant.clusterSessionFactory(TalosSessionFactory(Dispatchers.IO))
 
-    /** The CA's end date for the certificate warnings, read with Bouncy Castle as at the import. */
+    /**
+     * The CA's end date for the certificate warnings, read with Bouncy Castle as at the import. One for the app, so
+     * Home and the member list share the dates it keeps.
+     */
     @Provides
-    fun provideCertificateDates(): CertificateDates = TalosCertificateDates()
+    @SingleIn(AppScope::class)
+    fun provideCertificateDates(): CertificateDates = TalosCertificateDates(Dispatchers.Default)
 
     @Provides
     fun provideTalosconfigReader(clock: Clock): TalosconfigReader = TalosconfigImport(clock, Dispatchers.Default)
