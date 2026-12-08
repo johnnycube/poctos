@@ -1,7 +1,7 @@
 ---
 title: What poctos does not do yet
 linkTitle: Not yet
-weight: 11
+weight: 12
 ---
 
 poctos {{< version >}} is a read-only browser. The step-by-step check of a release build on a real phone is still

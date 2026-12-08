@@ -31,11 +31,10 @@
   the client certificate had expired.
 - **Version skew.** When the machines run different Talos versions, the member list says which, and on how many
   machines.
-- **Licences in the app.** **Licences** at the foot of Home lists the app, the fonts and their glyph sets, the libraries and
-  the Talos protocol definitions, each with its licence, and opens the full text of each from inside the app, with the
-  notices of poctos and talos-kmp. No network. On a tablet the list stays beside the text. The build checks the list
-  against the libraries of the release, so a library cannot ship without an entry. See "Licences in the app" in the
-  guide.
+- **Licences in the app.** **Licences** at the foot of Home lists poctos, its fonts and their glyph sets, the libraries and the Talos protocol definitions, each with its licence, and shows the full
+  text of each, with the notices of poctos and talos-kmp. The texts are part of the app; nothing is loaded from the network.
+  On a tablet the text opens beside the list. The build checks the list against the libraries of the release, so a
+  library cannot ship without an entry. See "Licences in the app" in the guide.
 
 ## Fixed
 

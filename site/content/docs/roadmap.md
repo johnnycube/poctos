@@ -1,6 +1,6 @@
 ---
 title: Roadmap
-weight: 12
+weight: 13
 ---
 
 poctos {{< version >}} is a read-only browser. This page says what comes next, in which order, and what is not
