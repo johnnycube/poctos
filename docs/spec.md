@@ -21,6 +21,11 @@ This document describes milestone 1 as built and the decisions behind it. The ma
 | Sibling look: shared structure, own ink accent and squared forms | Decided by the owner on 7 December 2026. The apps read as one developer's through the mark, type, status vocabulary and structure; no accent hue, warm graphite and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
 | Removing a cluster is behind Manage on Home, as in pock8s | Decided by the owner on 7 December 2026 (Q47): poctos follows pock8s, which has no Remove on Home's rows. Both apps reach removal through **Manage** in Home's title. See "Routes" |
 | Tablet layouts as in pock8s: a table for lists, a detail in two columns | Decided by the owner on 7 December 2026 (Q50). A stretched phone layout is a defect in both apps. See "Member list", "Machine screen" and "Look: the sibling contract" |
+| "Every 30 s" pauses only on what asking again repeats | Decided by the owner on 8 December 2026 (Q56). A node that reboots comes back, so failures of the connection keep the polling; every endpoint refused for TLS 1.3, or the client certificate refused, pause it. See "Refresh" |
+| Certificate warnings for the talosconfig's client certificate and CA only | Decided by the owner on 8 December 2026 (Q57). `os:reader` may not read the machines' certificates. See "Member list" |
+| Mounts are the mount statuses | Decided by the owner on 8 December 2026 (Q58): `talosctl get mountstatus`, what talos-kmp's `mounts()` reads. See "Machine areas" |
+| A machine's disks, mounts and network each on a route of its own | A node lists a link and addresses per pod and a mount per volume; inline they would make the phone's machine screen endless, and on their own they are asked only when opened. See "Machine areas" |
+| Cluster health from the answers poctos already reads | `talosctl health` runs checks that need more than `os:reader`. See "Member list" |
 
 ## Product scope
 
@@ -48,7 +53,7 @@ import, store listings, iOS, desktop and web apps.
 
 ### Routes
 
-The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStateHandle`) with five routes:
+The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStateHandle`) with six routes:
 
 | Route | Screen |
 | --- | --- |
@@ -57,10 +62,12 @@ The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStat
 | `Members(cluster)` | The machines of a cluster |
 | `Machine(cluster, node, hostname, controlPlane)` | One machine |
 | `Logs(cluster, node, hostname, controlPlane, service)` | A service's log of one machine, or its kernel log when `service` is absent (since 0.3) |
+| `Area(cluster, node, hostname, controlPlane, area)` | The disks, mounts or network of one machine (since 0.4) |
 
 Opening a machine from the list drills; opening another one while a machine is on top replaces it, so Back always
-returns to the list. A log drills from its machine the same way, and another log of that machine replaces it, so Back
-returns to the machine. A route never carries a line of a log. A single imported cluster opens its members; several go to Home.
+returns to the list. A log or an area drills from its machine the same way, and another log or area of that machine
+replaces it, so Back returns to the machine; both are a `MachineChild`, shown beside their machine on medium and
+expanded windows, with the machine's node in the chrome. A route never carries a line of a log. A single imported cluster opens its members; several go to Home.
 
 Home's rows carry no Remove, as in pock8s (decided by the owner, Q47): **Manage** in the title, beside **Add
 cluster**, turns Home into its Manage mode, where every row shows **Remove** and opens nothing, and the action reads
@@ -131,6 +138,30 @@ machines that need attention first (failed, warning, progressing, unknown, suspe
 last. Numbers in hostnames, addresses and versions sort by their value. The sort is kept in the list's
 `SavedStateHandle`, so rotation, resizing and process death keep it; it is not kept across a restart of the app.
 
+Above the rows, scrolling with them, the list says what it found about the cluster as a whole (since 0.4):
+
+- **Certificates (P3-5).** The client certificate of the talosconfig and its CA: a warning with the date from 30 days
+  before the end, a failure with the date once it has ended (`CertificateExpiry`, the clock through `CheckCertificates`).
+  Only these two count (Q57): `os:reader` may not read the machines' certificates. The client certificate's date is
+  the one stored at the import; the CA's is read from the stored CA through the port `CertificateDates`. Home shows
+  the same notices on the cluster's row. Below a list that failed the notices stay, since an expired certificate is
+  often why.
+- **Version skew (P3-6).** One warning when the members' Talos versions differ, from what discovery reports, naming
+  each version, oldest first, with the count of its machines. Every difference counts, a patch release too. A skew
+  between Talos and Kubernetes is not counted.
+- **Cluster health (P3-4).** Computed from the answers poctos already reads, not from `talosctl health`, whose checks
+  need more than `os:reader`: each machine's status, the etcd status of every control plane node and the etcd member
+  list of the first one, all asked at once beside the machine statuses. One state, the worst of the findings, with how
+  many machines are ready and how many etcd members are healthy of those that vote. A finding each for a machine not
+  ready (its first reason), out of reach (unknown; its etcd failure is folded into it), or not asked; for an etcd
+  member not healthy (its alarm) or learning, an etcd status or member list not asked, and a lost quorum, judged only
+  once every control plane answered. A part that could not be asked never counts as healthy. While machines are asked
+  the report counts them and is progressing; none holds the others back. Findings sort worst first and fold after
+  three with **Show all**.
+
+Each notice has its glyph and its sentence as one stop with the state as its state description. The table's header
+sticks to the top while the rows scroll.
+
 For a screen reader a header cell is a heading and a button with its sort as the state ("Sorted ascending", "Not
 sorted"). A table row is one stop, read as one sentence, name and status first: "talos-worker-2, Warning: nodeReady:
 kubelet is not healthy, worker, 10.20.0.22, Talos (v1.14.7)". Tab goes from the title's actions through the header
@@ -153,8 +184,8 @@ about 740 dp and two columns; beside it on a medium window about 400 dp and one.
 760 dp, in two to 1200 dp, and the title's actions end where the content ends. A failed refresh leads the first column
 and scrolls with it, above the last answers, so a long TLS message never takes the parts' room or is cut.
 
-Since 0.3 every service row opens that service's log, and a **Logs** section under memory and load opens the kernel
-log. These rows are targets as the member rows are: the whole width, a chevron, and while their log is open beside the
+Since 0.3 every service row opens that service's log, and a **Logs** section opens the kernel log. Since 0.4 a
+section **Storage and network** between memory and load and the logs opens the machine's areas (below). These rows are targets as the member rows are: the whole width, a chevron, and while their log is open beside the
 machine, the selected tint with the accent bar and the selected state for a screen reader. A service's health message
 stays outside the target, with its own **Show all**.
 
@@ -208,17 +239,42 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   reader says (the service row's action, the opening activity) use its escaped text; a row draws at most 2,000
   characters of a line, the sheet the whole line.
 
+### Machine areas
+
+Since 0.4 (P3-1 to P3-3) **Disks**, **Mounts** and **Network** are rows of the machine screen, each with the
+`talosctl` command whose answer it shows, and each opens a route of its own, `Area`. A node with pods has a link and
+addresses per pod and a mount per volume; inline they would make the machine screen endless on a phone, and as
+screens of their own they are asked only when opened. The title says the area, the line under it the hostname and
+node.
+
+- **Disks** (`talosctl get disks`, `Disks.block.talos.dev`): device path, size in decimal units, transport, model,
+  serial, and read-only, rotational and optical drive as words.
+- **Mounts** (`talosctl get mountstatus`, `MountStatuses.block.talos.dev`, Q58): target, source, filesystem, volume,
+  read-only and encrypted; sorted by target.
+- **Network** (`talosctl get links` and `addresses`): two calls, failing apart. A link with its operational state
+  by glyph and word (up healthy; down, lower layer down and not present a warning, since every node keeps tunnel links
+  that stay down; dormant suspended; testing progressing; unknown, as the kernel reports a loopback, unknown), its
+  hardware type as a word from its ARPHRD number (1 Ethernet, 32 InfiniBand, 768 IP-in-IP, 769 IPv6 tunnel, 772
+  loopback, 776 IPv6-in-IPv4, 778 GRE, 823 GRE over IPv6, 65534 no hardware header: the types Talos nodes show;
+  others say their number), its kind, hardware address, MTU and speed. An address with its link and scope. With
+  640 dp of its own, links and addresses stand in two columns.
+
+A failed call shows its failure in the list's place with the action that can help. A node whose Talos lacks the
+resource type answers `UnknownResourceType`, said calmly ("This machine's Talos version does not have …"). Every text
+from the node goes through `UntrustedText`. Each area has its own refresh and "Every 30 s", kept in its saved state.
+
 ### Refresh
 
-Pull to refresh and a refresh button on both screens. "Every 30 s" turns on a periodic refresh while the screen is
+Pull to refresh and a refresh button on every screen that asks: the member list, the machine and its areas. "Every 30 s" turns on a periodic refresh while the screen is
 in the composition; the choice belongs to the screen's ViewModel and its saved state, so it survives recreation,
 process death and a lock. The ViewModel belongs to the activity, so the choice also stays on when the user leaves
 the machine or the cluster and comes back, for as long as the app runs. A locked app shows the lock screen instead,
-so the timer stops and nothing polls behind it; a refresh that races the lock asks nothing. The timer also pauses
-while the member list as a whole or a machine's session failed, and on a machine while every part failed with
-`TlsVersionUnsupported` on every endpoint (`everyEndpoint`): that repeats on every call until the endpoint or the
-network changes. When another endpoint was only out of reach, such as a node that reboots behind a load balancer
-that ends TLS, or when a part answered, it polls on. A pause is never silent: the toggle stays on, says "Paused" to
+so the timer stops and nothing polls behind it; a refresh that races the lock asks nothing. The timer also pauses on
+what asking again repeats until something outside the app changes (`TalosFailure.repeatsUntilFixed`, Q56):
+`TlsVersionUnsupported` on every endpoint (`everyEndpoint`), or `Unauthenticated`, the client certificate refused.
+The member list pauses when its list failed that way; a machine or an area when every one of its parts did, and a
+machine also while its session could not be opened. Anything else polls on: a node out of reach or slow, such as one
+that reboots, comes back, and a part that answered may answer again. A pause is never silent: the toggle stays on, says "Paused" to
 a screen reader, and a line under the title says that polling waits for a refresh that gets an answer. A refresh by
 hand still asks. After an unlock or a granted local network permission every screen loads again by itself, and polls
 on if the choice was on. A refresh keeps the shown content, dimmed, until the answer replaces it.
@@ -384,6 +440,7 @@ never on each other; only `data-talos` knows `talos-kmp`; `domain-testing` reach
 | `TalosconfigReader` | `TalosconfigImport` (`data-talos`) |
 | `ClusterSessionFactory` | `TalosSessionFactory` (`data-talos`); in debug behind `DemoClusterSessionFactory` |
 | `LocalNetworkAccess` | `AndroidLocalNetworkAccess` (`app-android`) |
+| `CertificateDates` | `TalosCertificateDates` (`data-talos`): the end date of a PEM certificate, for the CA's warning |
 | `IdGenerator`, `Clock` | `AppGraph` |
 
 ### Sessions
@@ -511,8 +568,6 @@ OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.gith
 Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the distribution plan and the gate for
 1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
 
-- **More to read** comes in 0.4 (P3-1 to P3-6): disks, network links, addresses and mounts as `talosctl get` shows
-  them, cluster health, and warnings for expiring certificates and version skew.
 - **The link to pock8s, QR import, and Omni and proxy endpoints** come in 0.5 (P2-8, P2-4, P2-11).
 - **Writes** come in 0.6 (P2-3). The scope is reboot, shutdown and upgrade, and nothing else. A write is possible
   only inside a time-limited write window that a fresh authentication opens, as in pock8s, and only with a
@@ -534,7 +589,8 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
   write window stays open (pock8s: 10 minutes).
 - Omni and talosconfigs whose contexts use proxy endpoints: import them, or refuse them with a reason.
 - How the link to pock8s names the same cluster there.
-- Cluster health: computed from what poctos already reads, or asked from the health check of the Talos API. The
-  warning period for certificates, and which version skews count.
+- The warning period for certificates: 30 days is the default, not decided by the owner.
+- Version skew: whether a skew between Talos and Kubernetes should count; today it does not, and every Talos
+  difference does, a patch release too.
 - Export and import of the clusters (P2-13): not specified and not placed in a version. It is what would move a
   setup between an install from Google Play and one from GitHub or F-Droid.

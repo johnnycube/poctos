@@ -14,6 +14,21 @@
   clipboard as sensitive, hidden from the clipboard preview and keyboards, and poctos takes them off the clipboard
   after a minute and when it locks, unless something else was copied since. See Logs in the
   guide.
+- **Disks, mounts and network.** A machine's new section **Storage and network** opens its disks, its mounts and its
+  network links and addresses, each on its own screen and beside the machine on a tablet, as `talosctl get disks`,
+  `talosctl get mountstatus`, `talosctl get links` and `talosctl get addresses` show them. A link's state is told by
+  glyph and word, its hardware type in words. A machine whose Talos version lacks one of them says so in its place.
+  All of it works with an `os:reader` talosconfig. See A machine in the guide.
+- **Cluster health.** The member list says above its machines how the cluster is: how many machines are ready and how
+  many etcd members are healthy, and a finding for each machine that is not ready or cannot be reached, each etcd
+  member that is not healthy, a lost quorum, and each part the certificate may not ask. poctos computes it from what
+  it reads anyway and asks every control plane node for its etcd status; a node that does not answer holds nothing
+  back. See Members in the guide.
+- **Certificate warnings.** From 30 days before the client certificate of a talosconfig or its CA ends, Home and the
+  member list warn with the date; once it has ended they show a failure with the date. Before, Home said only that
+  the client certificate had expired.
+- **Version skew.** When the machines run different Talos versions, the member list says which, and on how many
+  machines.
 
 ## Fixed
 
@@ -38,3 +53,8 @@
   asking again fails the same way until the endpoint or the network changes; **Every 30 s** stops asking a machine
   when every endpoint answers this way, and the screen says it is paused. With several endpoints poctos tries the
   next one first. See Troubleshooting in the guide.
+- **Every 30 s keeps asking.** The member list stopped asking after any failure of its list, so a cluster whose
+  first node rebooted stayed stale until a refresh by hand. Now every screen keeps asking through a node that cannot
+  be reached or does not answer in time, and pauses only on what asking again does not fix: no endpoint that speaks
+  TLS 1.3, or a client certificate the node refuses, for example because it expired. See Refresh in the guide.
+- **The member table's header stays at the top** while the rows scroll.
