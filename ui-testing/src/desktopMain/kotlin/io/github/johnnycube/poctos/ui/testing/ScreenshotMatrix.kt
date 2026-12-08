@@ -106,6 +106,32 @@ object ScreenshotMatrix {
         }
     }
 
+    /** Width of the large-font cell: the narrowest phone, in dp. */
+    const val LARGE_FONT_WIDTH: Int = 320
+
+    /** Android's font size setting at 200 %, the scale WCAG asks text to survive. */
+    const val LARGE_FONT_SCALE: Float = 2f
+
+    /**
+     * Captures [content] with large text: font scale [LARGE_FONT_SCALE] in a compact window [LARGE_FONT_WIDTH] dp wide, in
+     * every theme of [themes], as `screenshots/<name>/large-font-<theme>.png`. [height] is the window's: tall enough by
+     * default to show a whole page, so a golden shows every line wrapping and nothing cut.
+     */
+    fun captureLargeFont(
+        name: String,
+        themes: List<ScreenshotTheme> = this.themes,
+        height: Int = 1600,
+        content: @Composable (ScreenshotVariant) -> Unit,
+    ) {
+        for (theme in themes) {
+            val variant = ScreenshotVariant(ScreenshotSize.COMPACT, theme)
+            render(variant, height, LARGE_FONT_WIDTH, LARGE_FONT_SCALE, content = content) {
+                val file = "large-font-${theme.name.lowercase().replace('_', '-')}.png"
+                onRoot().captureRoboImage("screenshots/$name/$file", roborazziOptions = options)
+            }
+        }
+    }
+
     /**
      * Renders [content] in one cell without capturing, for Compose UI tests that need a forced size class and the real
      * theme (fonts included, so text measures as in the app).

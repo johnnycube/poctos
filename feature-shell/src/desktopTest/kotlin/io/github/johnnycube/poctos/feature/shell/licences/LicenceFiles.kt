@@ -1,5 +1,7 @@
 package io.github.johnnycube.poctos.feature.shell.licences
 
+import io.github.johnnycube.poctos.domain.port.LicenceTexts
+import io.github.johnnycube.poctos.domain.usecase.licence.ReadLicenceFile
 import kotlinx.coroutines.runBlocking
 import java.io.File
 
@@ -10,15 +12,17 @@ import java.io.File
 internal object LicenceFiles {
     val folders: List<File> = listOf(File("../ui-kit/licenses"), File("../app-android/licenses"))
 
-    val source = LicenceSource { name -> folders.map { File(it, name) }.firstOrNull { it.isFile }?.readText() }
+    val texts = LicenceTexts { name -> folders.map { File(it, name) }.firstOrNull { it.isFile }?.readText() }
 
-    val catalogue = LicenceCatalogue(source)
+    val useCases = LicencesUseCases(ReadLicenceFile(texts))
+
+    val catalogue = LicenceCatalogue(ReadLicenceFile(texts))
 
     val entries: List<LicenceEntry> by lazy { runBlocking { catalogue.entries() } ?: error("index.json does not parse") }
 
     fun entry(id: String): LicenceEntry = entries.first { it.id == id }
 
-    val list = LicencesState.Ready(LicenceCatalogue.sections(entries))
+    val list = LicencesState(LicenceList.Ready(LicenceCatalogue.sections(entries)))
 
     fun text(id: String): LicenceTextState = LicenceTextState.Ready(entry(id), runBlocking { catalogue.bodies(entry(id)) })
 

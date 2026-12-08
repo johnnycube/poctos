@@ -30,6 +30,7 @@ class LicenceFilesTest {
     @Test
     fun theAppEntryComesFirstAndTheLibrariesNameWhatTheyCarry() {
         assertEquals(LicenceGroup.APP, LicenceFiles.entries.first().group)
+        assertEquals("talos-kmp", LicenceFiles.entries.first { it.group == LicenceGroup.LIBRARIES }.id, "The library of this project comes first")
         assertTrue("MPL-2.0.txt" in LicenceFiles.entry("okhttp").texts)
         assertTrue("Public Suffix List" in LicenceFiles.entry("okhttp").note)
         assertTrue("LibTomCrypt" in LicenceFiles.entry("sqlcipher").note)

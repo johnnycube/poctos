@@ -32,11 +32,12 @@
     <string name="licences_group_glyphs">Glyph sets in the monospace font</string>
     <string name="licences_group_libraries">Libraries</string>
     <string name="licences_group_protocol">Protocol definitions</string>
-    <string name="licences_loading">Loading the licences</string>
-    <string name="licences_unavailable">The licences could not be read from the app. Reinstalling poctos restores it.</string>
+    <string name="licences_loading">Loading the list</string>
+    <string name="licences_unavailable">The list of licences could not be read from the app. Reinstalling poctos restores it.</string>
     <string name="licences_retry">Retry</string>
-    <string name="licence_unknown">This entry is not in the list of licences.</string>
-    <string name="licence_text_missing">This text is missing from the app.</string>
+    <string name="licences_text_loading">Loading the text</string>
+    <string name="licences_text_unknown">This entry is not in the list of licences of this version of poctos.</string>
+    <string name="licences_text_missing">This licence text could not be read from the app. Reinstalling poctos restores it.</string>
 
     <!-- App lock. -->
     <string name="lock_title">poctos is locked</string>

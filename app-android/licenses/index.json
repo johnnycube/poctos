@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "atkinson",
+      "id": "atkinson-next",
       "group": "fonts",
       "name": "Atkinson Hyperlegible Next",
       "licence": "SIL Open Font License 1.1",
@@ -167,6 +167,22 @@
       ]
     },
     {
+      "id": "talos-kmp",
+      "group": "libraries",
+      "name": "talos-kmp",
+      "licence": "Apache License 2.0",
+      "note": "The Talos API client library of poctos. Its notice is included.",
+      "texts": [
+        "Apache-2.0.txt",
+        "talos-kmp-NOTICE.txt"
+      ],
+      "modules": [
+        "io.github.johnnycube:talos-kmp-api",
+        "io.github.johnnycube:talos-kmp-client",
+        "io.github.johnnycube:talos-kmp-config"
+      ]
+    },
+    {
       "id": "androidx",
       "group": "libraries",
       "name": "AndroidX and Jetpack",
@@ -198,7 +214,7 @@
       "group": "libraries",
       "name": "Kotlin and kotlinx",
       "licence": "Apache License 2.0",
-      "note": "The language runtime, coroutines, serialization and date-time.",
+      "note": "The language runtime, coroutines, serialization and date and time.",
       "texts": [
         "Apache-2.0.txt"
       ],
@@ -213,7 +229,7 @@
       "group": "libraries",
       "name": "SQLDelight",
       "licence": "Apache License 2.0",
-      "note": "Typed access to the database.",
+      "note": "Typed access to the local database.",
       "texts": [
         "Apache-2.0.txt"
       ],
@@ -225,8 +241,8 @@
       "id": "sqlcipher",
       "group": "libraries",
       "name": "SQLCipher for Android",
-      "licence": "BSD-style licence of Zetetic",
-      "note": "The encrypted database. Its native library bundles LibTomCrypt and SQLite, both public domain. No OpenSSL is in it.",
+      "licence": "BSD 3-Clause License",
+      "note": "Encrypts the local database. Its native library bundles LibTomCrypt and SQLite, both public domain. No OpenSSL is in it.",
       "texts": [
         "SQLCipher-BSD-3-Clause.txt"
       ],
@@ -338,22 +354,6 @@
       ],
       "modules": [
         "com.google.guava:*"
-      ]
-    },
-    {
-      "id": "talos-kmp",
-      "group": "libraries",
-      "name": "talos-kmp",
-      "licence": "Apache License 2.0",
-      "note": "The Talos API client of the same author, as a library.",
-      "texts": [
-        "Apache-2.0.txt",
-        "talos-kmp-NOTICE.txt"
-      ],
-      "modules": [
-        "io.github.johnnycube:talos-kmp-api",
-        "io.github.johnnycube:talos-kmp-client",
-        "io.github.johnnycube:talos-kmp-config"
       ]
     },
     {

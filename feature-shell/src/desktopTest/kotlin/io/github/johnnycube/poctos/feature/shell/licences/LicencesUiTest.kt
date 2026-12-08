@@ -83,9 +83,13 @@ class LicencesUiTest {
     fun aTextTheApkLacksIsSaidInItsPlaceAndTheRestIsStillShown() {
         val entry = LicenceFiles.entry("material-design-icons")
         val state = LicenceTextState.Ready(entry, listOf(LicenceBody("Gone.txt", null), LicenceBody("Apache-2.0.txt", "Apache License")))
-        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(state, {}) }) {
-            onNodeWithText("This text is missing from the app.").assertIsDisplayed()
+        val intents = mutableListOf<LicenceTextIntent>()
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(state, intents::add) }) {
+            onNodeWithText("This licence text could not be read from the app. Reinstalling poctos restores it.").assertIsDisplayed()
             onNodeWithText("Apache License").assertExists()
+            onNodeWithTag(LicencesTags.TEXT_MISSING).assertIsDisplayed()
+            onNodeWithTag(LicencesTags.RETRY).performClick()
+            assertEquals(listOf<LicenceTextIntent>(LicenceTextIntent.Retry), intents)
         }
     }
 
@@ -93,8 +97,8 @@ class LicencesUiTest {
     @Test
     fun aRowReadsNameNoteThenLicence() {
         ScreenshotMatrix.render(compact, content = { LicencesScreen(LicenceFiles.list, {}) }) {
-            onNodeWithTag(LicencesTags.LIST).performScrollToKey("entry-atkinson")
-            val texts = onNodeWithTag(LicencesTags.row("atkinson")).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+            onNodeWithTag(LicencesTags.LIST).performScrollToKey("entry-atkinson-next")
+            val texts = onNodeWithTag(LicencesTags.row("atkinson-next")).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
             assertEquals(listOf("Atkinson Hyperlegible Next", "The text face of the app.", "SIL Open Font License 1.1"), texts)
         }
     }
@@ -102,30 +106,33 @@ class LicencesUiTest {
     @Test
     fun anUnreadableIndexOffersRetry() {
         val intents = mutableListOf<LicencesIntent>()
-        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicencesState.Unavailable, intents::add) }) {
-            onNodeWithText("The licences could not be read from the app. Reinstalling poctos restores it.").assertIsDisplayed()
+        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicencesState(LicenceList.Unavailable), intents::add) }) {
+            onNodeWithText("The list of licences could not be read from the app. Reinstalling poctos restores it.").assertIsDisplayed()
             onNodeWithTag(LicencesTags.RETRY).performClick()
             assertEquals(listOf<LicencesIntent>(LicencesIntent.Retry), intents)
         }
-        var retries = 0
-        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceTextState.Unavailable, {}, onRetry = { retries++ }) }) {
+        val textIntents = mutableListOf<LicenceTextIntent>()
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceTextState.Unavailable, textIntents::add) }) {
             onNodeWithTag(LicencesTags.RETRY).performClick()
-            assertEquals(1, retries)
+            assertEquals(listOf<LicenceTextIntent>(LicenceTextIntent.Retry), textIntents)
         }
     }
 
     @Test
     fun backIsTheArrowAndTheStatesWithoutAListSayWhy() {
-        var backs = 0
-        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceFiles.text("wire"), onBack = { backs++ }) }) {
+        val backs = mutableListOf<LicenceTextIntent>()
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceFiles.text("wire"), backs::add) }) {
             onNodeWithTag(LicencesTags.TEXT_BACK).performClick()
-            assertEquals(1, backs)
+            assertEquals(listOf<LicenceTextIntent>(LicenceTextIntent.Back), backs)
         }
-        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicencesState.Loading, {}) }) {
-            onNodeWithText("Loading the licences").assertIsDisplayed()
+        ScreenshotMatrix.render(compact, content = { LicencesScreen(LicencesState(LicenceList.Loading), {}) }) {
+            onNodeWithText("Loading the list").assertIsDisplayed()
+        }
+        ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceTextState.Loading, {}) }) {
+            onNodeWithText("Loading the text").assertIsDisplayed()
         }
         ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceTextState.Unknown, {}) }) {
-            onNodeWithText("This entry is not in the list of licences.").assertIsDisplayed()
+            onNodeWithText("This entry is not in the list of licences of this version of poctos.").assertIsDisplayed()
         }
     }
 

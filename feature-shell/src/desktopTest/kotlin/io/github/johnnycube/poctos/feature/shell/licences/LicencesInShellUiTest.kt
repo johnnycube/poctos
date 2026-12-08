@@ -49,10 +49,10 @@ class LicencesInShellUiTest {
                 ShellScreen(ShellState(ready = true, clusters = ShellSamples.rows, stack = stack), onIntent) { route ->
                     when (route) {
                         Route.Licences -> LicencesScreen(
-                            LicencesState.Ready(LicenceFiles.list.sections, (stack.top as? Route.LicenceText)?.entry),
+                            LicencesState(LicenceFiles.list.list, (stack.top as? Route.LicenceText)?.entry),
                             { intent -> if (intent is LicencesIntent.Open) open(intent.id) else onIntent(ShellIntent.Back) },
                         )
-                        is Route.LicenceText -> LicenceTextScreen(LicenceFiles.text(route.entry), onBack = { onIntent(ShellIntent.Back) })
+                        is Route.LicenceText -> LicenceTextScreen(LicenceFiles.text(route.entry), { if (it == LicenceTextIntent.Back) onIntent(ShellIntent.Back) })
                         else -> Unit
                     }
                 }
@@ -103,6 +103,22 @@ class LicencesInShellUiTest {
         onRoot().performKeyInput { pressKey(Key.Escape) }
         // Not scrolled back to the top: the row far down the list is still where it was.
         onNodeWithTag(LicencesTags.row("bouncycastle")).assertIsDisplayed()
+        open("wire")
+        onNodeWithTag(LicencesTags.TEXT_BACK).assertIsDisplayed()
+        onNodeWithTag(LicencesTags.file("Apache-2.0.txt")).assertIsDisplayed()
+    }
+
+    /** A text opened again resumes where it was, a text opened for the first time starts at the top. */
+    @Test
+    fun aTextOpenedAgainResumesAndANewOneStartsAtTheTop() = runDesktopComposeUiTest(width = 400, height = 860) {
+        setContent { Shell(LayoutClass.COMPACT) }
+        open("jetbrains-mono")
+        onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey("file-JetBrainsMonoNerdFont-NOTICE.txt")
+        onNodeWithTag(LicencesTags.file("JetBrainsMonoNerdFont-NOTICE.txt")).assertIsDisplayed()
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        open("jetbrains-mono")
+        onNodeWithTag(LicencesTags.file("JetBrainsMonoNerdFont-NOTICE.txt")).assertIsDisplayed()
+        onRoot().performKeyInput { pressKey(Key.Escape) }
         open("wire")
         onNodeWithTag(LicencesTags.TEXT_BACK).assertIsDisplayed()
         onNodeWithTag(LicencesTags.file("Apache-2.0.txt")).assertIsDisplayed()

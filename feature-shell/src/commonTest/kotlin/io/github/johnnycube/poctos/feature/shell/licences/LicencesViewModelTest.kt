@@ -1,99 +1,148 @@
 package io.github.johnnycube.poctos.feature.shell.licences
 
 import androidx.lifecycle.SavedStateHandle
+import io.github.johnnycube.poctos.domain.testing.FakeLicenceTexts
+import io.github.johnnycube.poctos.domain.usecase.licence.ReadLicenceFile
 import io.github.johnnycube.poctos.feature.shell.ShellNavigator
-import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LicencesViewModelTest {
-    private val index = """
-        {"entries": [
-          {"id": "bouncycastle", "group": "libraries", "name": "Bouncy Castle", "licence": "MIT License", "texts": ["BC.txt"]},
-          {"id": "jetbrains-mono", "group": "fonts", "name": "JetBrains Mono", "licence": "OFL and MIT", "texts": ["OFL.txt", "Gone.txt"]}
-        ]}
-    """.trimIndent()
-    private val files = mutableMapOf<String, String>("index.json" to index, "BC.txt" to "MIT License\n\nCopyright", "OFL.txt" to "OFL")
-    private val catalogue = LicenceCatalogue { files[it] }
-    private val navigator = ShellNavigator(SavedStateHandle()).also { it.drill(Route.Licences) }
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val navigator = ShellNavigator(SavedStateHandle())
+    private val texts = FakeLicenceTexts(
+        mutableMapOf(
+            "index.json" to """
+                {"entries": [
+                  {"id": "poctos", "group": "app", "name": "poctos", "licence": "Apache License 2.0", "texts": ["Apache-2.0.txt", "NOTICE.txt"]},
+                  {"id": "mono", "group": "fonts", "name": "Mono", "licence": "OFL", "note": "A typeface.", "texts": ["Mono-OFL.txt"]},
+                  {"id": "kotlin", "group": "libraries", "name": "Kotlin", "licence": "Apache License 2.0", "texts": ["Apache-2.0.txt"], "modules": ["org.jetbrains.kotlin:*"]}
+                ]}
+            """.trimIndent(),
+            "Apache-2.0.txt" to "Apache License\nVersion 2.0\n",
+            "NOTICE.txt" to "poctos\n",
+            "Mono-OFL.txt" to "Copyright (c) Mono\n",
+        ),
+    )
+    private val useCases = LicencesUseCases(ReadLicenceFile(texts))
 
-    private fun TestScope.scope() = CoroutineScope(UnconfinedTestDispatcher(testScheduler))
+    @BeforeTest
+    fun setUp() = Dispatchers.setMain(dispatcher)
 
-    @Test
-    fun theListHasTheEntriesByGroup() = runTest {
-        val state = LicencesViewModel(catalogue, navigator, scope()).state.value
-        assertIs<LicencesState.Ready>(state)
-        assertEquals(listOf(LicenceGroup.FONTS, LicenceGroup.LIBRARIES), state.sections.map { it.group })
-        assertEquals(listOf("jetbrains-mono"), state.sections[0].entries.map { it.id })
+    @AfterTest
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.list(): LicencesViewModel {
+        val viewModel = useCases.viewModel(navigator, backgroundScope)
+        backgroundScope.launch(dispatcher) { viewModel.state.collect {} }
+        return viewModel
+    }
+
+    private fun TestScope.text(id: String): LicenceTextViewModel = useCases.textViewModel(id, navigator, backgroundScope)
+
+    private fun start() {
+        navigator.navigate(Route.Home)
+        navigator.drill(Route.Licences)
     }
 
     @Test
-    fun aMissingOrBrokenIndexIsSaidNotThrown() = runTest {
-        files.remove("index.json")
-        assertEquals(LicencesState.Unavailable, LicencesViewModel(catalogue, navigator, scope()).state.value)
-        files["index.json"] = "{"
-        assertEquals(LicencesState.Unavailable, LicencesViewModel(catalogue, navigator, scope()).state.value)
+    fun theListIsTheIndexOfThePackageByGroupAndNothingIsSelected() = runTest(dispatcher) {
+        start()
+        val state = list().state.value
+        val ready = assertIs<LicenceList.Ready>(state.list)
+        assertEquals(listOf(LicenceGroup.APP, LicenceGroup.FONTS, LicenceGroup.LIBRARIES), ready.sections.map { it.group })
+        assertNull(state.selected)
     }
 
     @Test
-    fun openingARowDrillsToItsTextAndBackReturns() = runTest {
-        val list = LicencesViewModel(catalogue, navigator, scope())
-        list.onIntent(LicencesIntent.Open("bouncycastle"))
-        assertEquals(DrillStack(Route.Home, listOf(Route.Licences, Route.LicenceText("bouncycastle"))), navigator.stack.value)
-        LicenceTextViewModel("bouncycastle", catalogue, navigator, scope()).onBack()
+    fun aPackageWithoutAnIndexSaysSoAndReadsItAgainOnRetry() = runTest(dispatcher) {
+        val index = texts.files.remove("index.json")!!
+        val licences = list()
+        assertEquals(LicenceList.Unavailable, licences.state.value.list)
+        texts.files["index.json"] = index
+        licences.onIntent(LicencesIntent.Retry)
+        assertIs<LicenceList.Ready>(licences.state.value.list)
+    }
+
+    @Test
+    fun openingAnEntryGoesOneLevelDeeperAndTheListShowsItSelected() = runTest(dispatcher) {
+        start()
+        val licences = list()
+        licences.onIntent(LicencesIntent.Open("mono"))
+        assertEquals(Route.LicenceText("mono"), navigator.stack.value.top)
+        assertEquals(listOf(Route.Home, Route.Licences, Route.LicenceText("mono")), navigator.stack.value.routes)
+        assertEquals("mono", licences.state.value.selected)
+    }
+
+    /** Beside the list a tap on another entry replaces the text: Back then leaves the text, not every text read so far. */
+    @Test
+    fun openingAnotherEntryReplacesTheOpenTextAndBackLeavesItInOneStep() = runTest(dispatcher) {
+        start()
+        val licences = list()
+        licences.onIntent(LicencesIntent.Open("mono"))
+        licences.onIntent(LicencesIntent.Open("kotlin"))
+        assertEquals(listOf(Route.Home, Route.Licences, Route.LicenceText("kotlin")), navigator.stack.value.routes)
+        licences.onIntent(LicencesIntent.Open("kotlin"))
+        assertEquals(3, navigator.stack.value.routes.size, "the same entry again changes nothing")
+        navigator.back()
         assertEquals(Route.Licences, navigator.stack.value.top)
-        list.onIntent(LicencesIntent.Back)
+        assertNull(licences.state.value.selected)
+    }
+
+    @Test
+    fun backFollowsTheStackToHome() = runTest(dispatcher) {
+        start()
+        list().onIntent(LicencesIntent.Back)
         assertEquals(Route.Home, navigator.stack.value.top)
     }
 
     @Test
-    fun theTextScreenReadsEveryTextOfTheEntryAndNamesAMissingOne() = runTest {
-        val state = LicenceTextViewModel("jetbrains-mono", catalogue, navigator, scope()).state.value
-        assertIs<LicenceTextState.Ready>(state)
-        assertEquals(listOf(LicenceBody("OFL.txt", "OFL"), LicenceBody("Gone.txt", null)), state.bodies)
+    fun theTextsOfAnEntryAreItsFilesWholeAndAFileThePackageLacksIsNull() = runTest(dispatcher) {
+        texts.files.remove("NOTICE.txt")
+        val state = assertIs<LicenceTextState.Ready>(text("poctos").state.value)
+        assertEquals("poctos", state.entry.name)
+        assertEquals(listOf(LicenceBody("Apache-2.0.txt", "Apache License\nVersion 2.0\n"), LicenceBody("NOTICE.txt", null)), state.bodies)
     }
 
     @Test
-    fun anIdThatTheIndexDoesNotHaveIsUnknown() = runTest {
-        assertEquals(LicenceTextState.Unknown, LicenceTextViewModel("nope", catalogue, navigator, scope()).state.value)
+    fun anIdTheIndexLacksIsUnknownAndAPackageWithoutAnIndexIsUnavailable() = runTest(dispatcher) {
+        assertEquals(LicenceTextState.Unknown, text("gone").state.value)
+        texts.files.remove("index.json")
+        assertEquals(LicenceTextState.Unavailable, text("mono").state.value)
     }
 
     @Test
-    fun anIndexThatCannotBeReadIsUnavailableForTheTextToo() = runTest {
-        files.remove("index.json")
-        assertEquals(LicenceTextState.Unavailable, LicenceTextViewModel("bouncycastle", catalogue, navigator, scope()).state.value)
+    fun retryReadsAMissingTextAgain() = runTest(dispatcher) {
+        val notice = texts.files.remove("NOTICE.txt")!!
+        val licences = text("poctos")
+        texts.files["NOTICE.txt"] = notice
+        licences.onIntent(LicenceTextIntent.Retry)
+        val state = assertIs<LicenceTextState.Ready>(licences.state.value)
+        assertEquals(LicenceBody("NOTICE.txt", "poctos\n"), state.bodies.last())
     }
 
     @Test
-    fun retryReadsTheIndexAgainAfterItWasMissing() = runTest {
-        files.remove("index.json")
-        val list = LicencesViewModel(catalogue, navigator, scope())
-        val text = LicenceTextViewModel("bouncycastle", catalogue, navigator, scope())
-        assertEquals(LicencesState.Unavailable, list.state.value)
-        files["index.json"] = index
-        list.onIntent(LicencesIntent.Retry)
-        text.onRetry()
-        assertIs<LicencesState.Ready>(list.state.value)
-        assertIs<LicenceTextState.Ready>(text.state.value)
-    }
-
-    @Test
-    fun besideATextARowReplacesItAndIsMarkedSelected() = runTest {
-        val list = LicencesViewModel(catalogue, navigator, scope())
-        assertEquals(null, (list.state.value as LicencesState.Ready).selected)
-        list.onIntent(LicencesIntent.Open("bouncycastle"))
-        list.onIntent(LicencesIntent.Open("jetbrains-mono"))
-        assertEquals(DrillStack(Route.Home, listOf(Route.Licences, Route.LicenceText("jetbrains-mono"))), navigator.stack.value)
-        assertEquals("jetbrains-mono", (list.state.value as LicencesState.Ready).selected)
-        list.onIntent(LicencesIntent.Back)
-        assertEquals(null, (list.state.value as LicencesState.Ready).selected)
+    fun backFromATextPopsOneLevelAndFromNowhereItOpensTheList() = runTest(dispatcher) {
+        start()
+        navigator.drill(Route.LicenceText("mono"))
+        text("mono").onIntent(LicenceTextIntent.Back)
+        assertEquals(Route.Licences, navigator.stack.value.top)
+        navigator.navigate(Route.LicenceText("mono"))
+        text("mono").onIntent(LicenceTextIntent.Back)
+        assertEquals(Route.Licences, navigator.stack.value.top)
     }
 }

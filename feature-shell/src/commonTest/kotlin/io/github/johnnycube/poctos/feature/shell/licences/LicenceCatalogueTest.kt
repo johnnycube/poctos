@@ -1,5 +1,7 @@
 package io.github.johnnycube.poctos.feature.shell.licences
 
+import io.github.johnnycube.poctos.domain.testing.FakeLicenceTexts
+import io.github.johnnycube.poctos.domain.usecase.licence.ReadLicenceFile
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,8 +49,13 @@ class LicenceCatalogueTest {
 
     @Test
     fun aTextThatIsMissingIsNullInsteadOfAFailure() = runTest {
-        val catalogue = LicenceCatalogue { name -> mapOf("index.json" to index, "BC.txt" to "MIT")[name] }
+        val catalogue = LicenceCatalogue(ReadLicenceFile(FakeLicenceTexts(mutableMapOf("index.json" to index, "BC.txt" to "MIT"))))
         val bc = catalogue.entries()!!.first { it.id == "bc" }
         assertEquals(listOf(LicenceBody("BC.txt", "MIT"), LicenceBody("NOTICE.txt", null)), catalogue.bodies(bc))
+    }
+
+    @Test
+    fun aPackageWithoutAnIndexHasNoEntries() = runTest {
+        assertNull(LicenceCatalogue(ReadLicenceFile(FakeLicenceTexts())).entries())
     }
 }

@@ -2,7 +2,9 @@ package io.github.johnnycube.poctos.app.platform
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import io.github.johnnycube.poctos.domain.usecase.licence.ReadLicenceFile
 import io.github.johnnycube.poctos.feature.shell.licences.LicenceCatalogue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -22,8 +24,8 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class AssetLicenceSourceTest {
-    private val source = AssetLicenceSource(ApplicationProvider.getApplicationContext<Application>().assets)
+class AssetLicenceTextsTest {
+    private val source = AssetLicenceTexts(ApplicationProvider.getApplicationContext<Application>().assets, Dispatchers.IO)
     private val folders = listOf(File("../ui-kit/licenses"), File("../app-android/licenses"))
     private val files = folders.flatMap { it.listFiles { file -> file.isFile }.orEmpty().toList() }
 
@@ -39,7 +41,7 @@ class AssetLicenceSourceTest {
 
     @Test
     fun `every text that the index names is reachable`() = runTest {
-        val catalogue = LicenceCatalogue(source)
+        val catalogue = LicenceCatalogue(ReadLicenceFile(source))
         val entries = catalogue.entries()
         assertNotNull("index.json does not read or parse", entries)
         assertTrue(entries!!.any { it.id == "bouncycastle" } && entries.any { it.id == "wire" } && entries.any { it.id == "talos-protos" })
@@ -51,6 +53,7 @@ class AssetLicenceSourceTest {
         assertNull(source.read("../AndroidManifest.xml"))
         assertNull(source.read("licenses/Apache-2.0.txt"))
         assertNull(source.read("Missing.txt"))
+        assertNull(source.read(".hidden"))
         assertEquals("MIT License", source.read("BouncyCastle-MIT.txt")!!.take(11))
     }
 }

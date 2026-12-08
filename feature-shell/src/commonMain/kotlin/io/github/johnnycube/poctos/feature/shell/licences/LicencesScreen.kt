@@ -34,8 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.feature.shell.resources.Res
-import io.github.johnnycube.poctos.feature.shell.resources.licence_text_missing
-import io.github.johnnycube.poctos.feature.shell.resources.licence_unknown
 import io.github.johnnycube.poctos.feature.shell.resources.licences_back
 import io.github.johnnycube.poctos.feature.shell.resources.licences_group_app
 import io.github.johnnycube.poctos.feature.shell.resources.licences_group_fonts
@@ -45,6 +43,9 @@ import io.github.johnnycube.poctos.feature.shell.resources.licences_group_protoc
 import io.github.johnnycube.poctos.feature.shell.resources.licences_intro
 import io.github.johnnycube.poctos.feature.shell.resources.licences_loading
 import io.github.johnnycube.poctos.feature.shell.resources.licences_retry
+import io.github.johnnycube.poctos.feature.shell.resources.licences_text_loading
+import io.github.johnnycube.poctos.feature.shell.resources.licences_text_missing
+import io.github.johnnycube.poctos.feature.shell.resources.licences_text_unknown
 import io.github.johnnycube.poctos.feature.shell.resources.licences_title
 import io.github.johnnycube.poctos.feature.shell.resources.licences_unavailable
 import io.github.johnnycube.poctos.ui.chips.IconAction
@@ -62,6 +63,7 @@ object LicencesTags {
     const val BACK = "licences-back"
     const val RETRY = "licences-retry"
     const val TEXT_LIST = "licence-text-list"
+    const val TEXT_MISSING = "licence-text-missing"
     const val TEXT_BACK = "licence-text-back"
 
     fun row(id: String): String = "licence-$id"
@@ -79,18 +81,21 @@ private val ContentMaxWidth: Dp = 720.dp
  */
 @Composable
 fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, modifier: Modifier = Modifier) {
+    // Read before the lazy list composes its items: a heading far down is composed while the list scrolls, and a string
+    // that is first read there would block the thread that has to deliver it.
+    val groupTitles = LicenceGroup.entries.associateWith { stringResource(it.title()) }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.LIST),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             item(key = "title") { Title(stringResource(Res.string.licences_title), { onIntent(LicencesIntent.Back) }, LicencesTags.BACK) }
-            when (state) {
-                LicencesState.Loading -> item(key = "loading") { Notice(stringResource(Res.string.licences_loading)) }
-                LicencesState.Unavailable -> item(key = "unavailable") {
+            when (val list = state.list) {
+                LicenceList.Loading -> item(key = "loading") { Notice(stringResource(Res.string.licences_loading)) }
+                LicenceList.Unavailable -> item(key = "unavailable") {
                     Failure(stringResource(Res.string.licences_unavailable), { onIntent(LicencesIntent.Retry) })
                 }
-                is LicencesState.Ready -> {
+                is LicenceList.Ready -> {
                     item(key = "intro") {
                         Text(
                             stringResource(Res.string.licences_intro),
@@ -99,10 +104,10 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
                             modifier = Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 8.dp),
                         )
                     }
-                    state.sections.forEach { section ->
+                    list.sections.forEach { section ->
                         item(key = "group-${section.group.key}") {
                             Text(
-                                stringResource(section.group.title()),
+                                groupTitles.getValue(section.group),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = PoctosTheme.colors.textMuted,
                                 modifier = Modifier
@@ -192,7 +197,9 @@ private fun Notice(text: String, modifier: Modifier = Modifier) {
  * its place. Paragraphs are set to the width of the screen ([LicenceBlocks]); tables and rules keep their lines.
  */
 @Composable
-fun LicenceTextScreen(state: LicenceTextState, onBack: () -> Unit, modifier: Modifier = Modifier, onRetry: () -> Unit = {}) {
+fun LicenceTextScreen(state: LicenceTextState, onIntent: (LicenceTextIntent) -> Unit, modifier: Modifier = Modifier) {
+    val onBack = { onIntent(LicenceTextIntent.Back) }
+    val onRetry = { onIntent(LicenceTextIntent.Retry) }
     val colors = PoctosTheme.colors
     Box(modifier.fillMaxSize()) {
         LazyColumn(
@@ -202,7 +209,7 @@ fun LicenceTextScreen(state: LicenceTextState, onBack: () -> Unit, modifier: Mod
             when (state) {
                 LicenceTextState.Loading -> {
                     item(key = "title") { Title(stringResource(Res.string.licences_title), onBack, LicencesTags.TEXT_BACK) }
-                    item(key = "loading") { Notice(stringResource(Res.string.licences_loading)) }
+                    item(key = "loading") { Notice(stringResource(Res.string.licences_text_loading)) }
                 }
                 LicenceTextState.Unavailable -> {
                     item(key = "title") { Title(stringResource(Res.string.licences_title), onBack, LicencesTags.TEXT_BACK) }
@@ -210,7 +217,7 @@ fun LicenceTextScreen(state: LicenceTextState, onBack: () -> Unit, modifier: Mod
                 }
                 LicenceTextState.Unknown -> {
                     item(key = "title") { Title(stringResource(Res.string.licences_title), onBack, LicencesTags.TEXT_BACK) }
-                    item(key = "unknown") { Notice(stringResource(Res.string.licence_unknown)) }
+                    item(key = "unknown") { Notice(stringResource(Res.string.licences_text_unknown)) }
                 }
                 is LicenceTextState.Ready -> {
                     item(key = "title") { Title(state.entry.name, onBack, LicencesTags.TEXT_BACK) }
@@ -237,7 +244,11 @@ fun LicenceTextScreen(state: LicenceTextState, onBack: () -> Unit, modifier: Mod
                         }
                         val text = body.text
                         if (text == null) {
-                            item(key = "missing-${body.file}") { Notice(stringResource(Res.string.licence_text_missing)) }
+                            item(key = "missing-${body.file}") {
+                                Column(Modifier.testTag(LicencesTags.TEXT_MISSING)) {
+                                    Failure(stringResource(Res.string.licences_text_missing), onRetry)
+                                }
+                            }
                         } else {
                             val blocks = LicenceBlocks.of(text)
                             items(blocks.size, key = { "block-${body.file}-$it" }) { index -> Block(blocks[index]) }

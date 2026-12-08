@@ -12,7 +12,7 @@ import io.github.johnnycube.poctos.app.clipboard.SensitiveClipboard
 import io.github.johnnycube.poctos.app.clusters.TalosconfigSources
 import io.github.johnnycube.poctos.app.lock.AppLock
 import io.github.johnnycube.poctos.app.platform.AndroidLocalNetworkAccess
-import io.github.johnnycube.poctos.app.platform.AssetLicenceSource
+import io.github.johnnycube.poctos.app.platform.AssetLicenceTexts
 import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.Storage
 import io.github.johnnycube.poctos.data.db.PoctosDatabase
@@ -32,6 +32,7 @@ import io.github.johnnycube.poctos.domain.port.CertificateDates
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.port.LicenceTexts
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.port.LocalNetworkAccess
@@ -45,6 +46,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
 import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
+import io.github.johnnycube.poctos.domain.usecase.licence.ReadLicenceFile
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
@@ -61,7 +63,7 @@ import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
 import io.github.johnnycube.poctos.feature.logs.LogsUseCases
 import io.github.johnnycube.poctos.feature.machines.MachineUseCases
 import io.github.johnnycube.poctos.feature.shell.ShellUseCases
-import io.github.johnnycube.poctos.feature.shell.licences.LicenceCatalogue
+import io.github.johnnycube.poctos.feature.shell.licences.LicencesUseCases
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.TimeSource
@@ -90,7 +92,7 @@ interface AppGraph {
     val talosconfigSources: TalosconfigSources
     val localNetworkAccess: AndroidLocalNetworkAccess
     val clusterRepository: ClusterRepository
-    val licenceCatalogue: LicenceCatalogue
+    val licencesUseCases: LicencesUseCases
 
     @DependencyGraph.Factory
     fun interface Factory {
@@ -154,10 +156,14 @@ interface AppGraph {
     @SingleIn(AppScope::class)
     fun provideTalosconfigSources(application: Application): TalosconfigSources = TalosconfigSources(application)
 
-    /** The licence screen reads the texts of the APK's assets; no network. */
+    /** The licence texts of the licence screen: the APK's own assets, no network. */
     @Provides
     @SingleIn(AppScope::class)
-    fun provideLicenceCatalogue(application: Application): LicenceCatalogue = LicenceCatalogue(AssetLicenceSource(application.assets))
+    fun provideLicenceTexts(application: Application): LicenceTexts = AssetLicenceTexts(application.assets, Dispatchers.IO)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideLicencesUseCases(readLicenceFile: ReadLicenceFile): LicencesUseCases = LicencesUseCases(readLicenceFile)
 
     @Provides
     @SingleIn(AppScope::class)
