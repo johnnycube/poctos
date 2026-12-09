@@ -1,15 +1,14 @@
 // Positive control: what code outside `domain` does with the write capabilities today compiles without a diagnostic.
 package fence
 
-import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 
 fun port(t: WriteTicket, w: WriteWindow) = if (t.issuedBy(w)) t.takeSend()?.takeIf { t.stillAllowed() } else null
-fun channel(t: WriteTicket, w: WriteWindow, f: CaFingerprint) =
-    if (t.issuedBy(w)) t.takeSend()?.takeIf { t.server.admits(listOf("10.0.0.1"), f) && t.stillAllowed() } else null
+fun channel(t: WriteTicket, w: WriteWindow, endpoint: String) =
+    if (t.issuedBy(w)) t.takeSend()?.takeIf { t.server.admits(endpoint) && t.stillAllowed() } else null
 fun describe(t: WriteTicket) = "${t.action} ${t.cluster}"
 fun wiring(w: WriteWindow, c: ClusterRepository) = w.readsClustersFrom(c)
 fun countdown(w: WriteWindow, c: ClusterId) = if (w.isOpen(c)) w.remaining(c) else null
