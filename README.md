@@ -72,7 +72,7 @@ three demo clusters until you import your own.
 
 ## Build
 
-Check out this repository and [talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library,
+For people with access to the repositories, which stay private until the source is published: check out this repository and [talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library,
 side by side; the app builds the library from `../talos-kmp`. With JDK 27 and the Android SDK:
 
 ```

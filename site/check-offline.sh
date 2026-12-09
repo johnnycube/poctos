@@ -38,11 +38,35 @@ ALLOW=(
   "github.com/nextapps-de/flexsearch"           # licence header inside the vendored FlexSearch file
   "www.apache.org/licenses/"                    # FlexSearch's licence text in licenses/flexsearch-Apache-2.0.txt
   "johanneskueber.com/imprint/"                 # the imprint page, linked from the footer and the accessibility page
+  # Text inside the licence files of the app, served under /licenses/app/ (the folder the app ships); plain text, never fetched.
+  "pictogrammers.com"
+  "www.pictogrammers.com"
+  "creativecommons.org/licenses/by/4.0/"
+  "scripts.sil.org/OFL"
+  "fontawesome.com"
+  "github.com/AndreLZGava/font-awesome-extension"
+  "github.com/devicons/devicon"
+  "github.com/erikflowers/weather-icons"
+  "github.com/FortAwesome/Font-Awesome"
+  "github.com/gabrielelana/pomicons"
+  "github.com/jesseweed/seti-ui"
+  "github.com/JetBrains/JetBrainsMono"
+  "github.com/Lukas-W/font-logos"
+  "github.com/microsoft/vscode-codicons"
+  "github.com/powerline/powerline"
+  "github.com/primer/octicons"
+  "github.com/ryanoasis/"
+  "github.com/Templarian/MaterialDesign"
+  "opensource.org/licen"
+  "raw.githubusercontent.com/"
+  "ryanlmcintyre.com"
+  "unicodepowersymbol.com"
+  "unlicense.org"
 )
 
 # Hugo skips a mount whose source is missing without a word, so check the sources from outside site/ and the licence
 # texts first.
-for source in licenses/hextra-MIT.txt licenses/tailwindcss-MIT.txt licenses/heroicons-MIT.txt assets/vendor/flexsearch/LICENSE \
+for source in ../LICENSE ../ui-kit/licenses/Apache-2.0.txt licenses/hextra-MIT.txt licenses/tailwindcss-MIT.txt licenses/heroicons-MIT.txt assets/vendor/flexsearch/LICENSE \
   ../docs/releases ../branding/poctos-mark.svg ../branding/poctos-lockup.svg ../branding/poctos-lockup-dark.svg \
   ../branding/png/favicon.ico ../branding/png/apple-touch-icon.png ../branding/png/social-preview.png \
   ../feature-clusters/screenshots ../feature-logs/screenshots ../feature-machines/screenshots ../feature-shell/screenshots; do

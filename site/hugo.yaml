@@ -27,6 +27,10 @@ module:
     - { source: static, target: static }
     # Licence texts of what the site ships (THIRD-PARTY.md), served under /licenses/.
     - { source: licenses, target: static/licenses }
+    # The licence of the app itself, one copy: the LICENSE of the repository.
+    - { source: ../LICENSE, target: static/licenses/Apache-2.0.txt }
+    # The licence texts of the app's fonts and icon sets, the folder the app ships.
+    - { source: ../ui-kit/licenses, target: static/licenses/app }
     - { source: assets/vendor/flexsearch/LICENSE, target: static/licenses/flexsearch-Apache-2.0.txt }
     - { source: data, target: data }
     - { source: i18n, target: i18n }
@@ -83,6 +87,8 @@ params:
 
   version: "0.1.1"
   repoURL: https://github.com/johnnycube/poctos
+  # The source is private until the owner publishes it (decision Q90). true shows the footer link "Source on GitHub".
+  sourcePublic: false
 
   navbar:
     # The lockup already spells the name, two-tone; a text title beside it would say it twice.
