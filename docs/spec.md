@@ -886,12 +886,9 @@ when an included build substitutes it, by what the dependents requested (a renam
 content (any jar, klib or class folder holding the library's writes package, whatever its name), and talos-kmp's write
 marker only in the write channel; the test fixtures'
 marker in no main compilation (the root build file gives it to the test compilations by their own names, `test`,
-`hostTest`, `debugUnitTest`, not by a task's name); and in a main compilation, every file, wherever it lies, is
-explained: a resolved artifact of a module or project from a variant not named like a test, the main output (class
+`hostTest`, `debugUnitTest`, not by a task's name); and in a main compilation, every file, wherever it lies, is explained: a resolved artifact of a module, or of a project from one of the build's main variants (the api and runtime elements of its targets that are not tests) and with the project's own capability (`group:name`), or what Gradle's transforms made of one, the main output (class
 folders of the compilations that are not tests, and the Android library jars of a variant not named like a test) of
-the module or of a project it depends on, the module's own Kotlin metadata transforms or a variant's R classes, or a
-file under Gradle's module and transform caches, this Kotlin's Kotlin/Native distribution or the Android SDK's
-platforms and build tools; a `files(…)` dependency, a jar packed from test output or a folder outside the build is
+the module or of a project it depends on, the module's own Kotlin metadata transforms or a variant's R classes, or a file of this Kotlin's Kotlin/Native distribution or the Android SDK's platforms and build tools; Gradle's caches explain nothing by themselves, so a `files(…)` dependency placed there fails, and a custom variant or another capability of a project fails; a `files(…)` dependency, a jar packed from test output or a folder outside the build is
 not. The gateways build for the JVM alone, which Android
 consumes: the classpath fence does not hold on Kotlin/Native, so another target fails the build. `checkWriteFence`, a
 task of its own with its own heap in each gateway, compiles the snippets of `build-logic/src/main/resources/writeFence/<module>`
@@ -908,7 +905,7 @@ and say `OK`. The same in pock8s (`data-kube-writes`, `KubeWriteApi`).
 **What still rests on a scan.** Outside the identity and the compiler: who in `domain` mints, asks the window for a
 ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERROR`, `OPT_IN_*`, friend paths, no
 source naming `MetroFactory`, and every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` naming its warnings
-in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified or referenced `Suppress`); the opt-in flags of the two markers, kept to their two build-file lines; that no main
+in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags of the two markers, kept to their two build-file lines; that no main
 code outside `domain` reaches a session's ports; reflection and the Java class list; and the build-file text rules with
 `checkSourceFolders`. `Confirmation` values are public and made only by `ui-kit`'s confirmation sheet (the
 confirmation-maker rule; a follow-up, pock8s backlog M4-7). The window checks a typed hostname against the target the caller names; that
@@ -916,9 +913,7 @@ the target's hostname belongs to its node is what `SendMachineWrite` asks the no
 the window. A second gateway built with a second window would accept that window's tickets; `TalosSessionFactory`
 takes the window as a constructor argument and only the graph builds the one the app uses, which
 `onlyTheGraphBuildsTheGateway` checks: outside the gateway and its write channel, only `AppGraph` builds a
-`TalosSessionFactory`, by its constructor, its factory, a reference, the companion, a scope function or an alias, and
-no code holds the companion as a value (after `=`, `(`, `,`, `{`, `return`), from which a later call would reach the
-factory. Of the
+`TalosSessionFactory`, and no code names `TalosSessionFactory` other than as a type: after `:`, in a type argument list, after `is` or `as`, or in an import without `as`, with nothing after it that reads it as a value; every other use (a call, a reference, the companion held as a value, `?.`, an `if`, a scope function, an alias) fails. Of the
 write fence (below), the opt-in rule is a scan: no source names talos-kmp's `TalosWriteApi`, so no `@OptIn` can stand in
 for the write channel's build-file line, and `DEPRECATION_ERROR` stays a scan only, as no compiler flag raises it beyond
 an error.
