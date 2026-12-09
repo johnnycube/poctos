@@ -47,7 +47,8 @@ class CompileClasspathRulesTest {
             "data-talos" to listOf(File("/repo/data-talos/build/classes/kotlin/jvm/main")),
             "feature-a" to listOf(File("/repo/feature-a/build/classes/kotlin/metadata/commonMain")),
         ),
-        platformRoots = listOf(File("/home/u/.konan/kotlin-native-prebuilt-linux-x86_64-2.5.0"), File("/home/u/Sdk/platforms")),
+        mainArchives = mapOf("domain" to listOf(File(domainJar)), "domain-testing" to listOf(File("/repo/domain-testing/build/libs/domain-testing-jvm.jar"))),
+        platformRoots = listOf(File("/home/u/.konan/kotlin-native-prebuilt-linux-x86_64-2.5.0"), File("/home/u/Sdk/platforms"), File("/home/u/Sdk/build-tools")),
         mainVariants = setOf("jvmApiElements", "jvmRuntimeElements", "androidApiElements", "metadataApiElements"),
         holdsWrites = { it.name == "renamed.jar" || it.path.endsWith("/plain/classes") },
     )
@@ -181,6 +182,49 @@ class CompileClasspathRulesTest {
         }
     }
 
+    /**
+     * A1 review pass 3: a build file adds test output to a project's own main variant as an extra outgoing artifact. The
+     * artifact resolves from `jvmApiElements` like the jar, so a project of this build explains a file only as a main
+     * output: its class folders or an archive its main targets' own tasks pack. A project of an included build still
+     * explains its resolved artifacts.
+     */
+    @Test
+    fun `a project's extra artifact on its main variant explains nothing`() {
+        listOf("/repo/domain/build/classes/kotlin/jvm/test", "/repo/domain/build/libs/domain-test.jar", "/repo/domain/build/libs/extra.jar").forEach { extra ->
+            val found = violations(
+                "data-talos",
+                compilation(files = listOf(domainJar, clientJar, extra), artifacts = compilation().artifacts + artifact(extra, "domain")),
+            )
+            assertEquals(listOf("jvm/main compiles against $extra, which is no resolved artifact and no main output of a module it depends on"), found, extra)
+        }
+        val included = "/talos-kmp/talos-kmp-client/build/libs/talos-kmp-client-jvm.jar"
+        val fromIncluded = ResolvedArtifact(included, ":talos-kmp :talos-kmp-client", ":talos-kmp", ":talos-kmp-client", "jvmApiElements")
+        assertEquals(emptyList(), violations("data-talos", compilation(files = listOf(domainJar, included), artifacts = listOf(artifact(domainJar, "domain"), fromIncluded))))
+    }
+
+    /** A1 review pass 3: of a platform's folders, only its libraries explain a file, not anything put beside them. */
+    @Test
+    fun `a platform explains only its own libraries`() {
+        val konan = "/home/u/.konan/kotlin-native-prebuilt-linux-x86_64-2.5.0"
+        listOf(
+            "$konan/klib/platform/ios_arm64/org.jetbrains.kotlin.native.platform.Foundation",
+            "$konan/klib/commonized/2.5.0/(ios_arm64, ios_simulator_arm64)/org.jetbrains.kotlin.native.platform.UIKit",
+            "$konan/klib/common/stdlib",
+            "/home/u/Sdk/platforms/android-36/android.jar",
+            "/home/u/Sdk/build-tools/36.0.0/core-lambda-stubs.jar",
+        ).forEach { assertEquals(emptyList(), violations("data-talos", compilation(files = listOf(domainJar, it))), it) }
+        listOf(
+            "$konan/klib/helpers.jar",
+            "$konan/klib/common/helpers",
+            "$konan/lib/helpers.jar",
+            "$konan/helpers",
+            "/home/u/Sdk/platforms/helpers.jar",
+            "/home/u/Sdk/platforms/android-36/optional/org.apache.http.legacy.jar",
+            "/home/u/Sdk/build-tools/36.0.0/lib/d8.jar",
+            "/home/u/Sdk/build-tools/core-lambda-stubs.jar",
+        ).forEach { assertEquals(1, violations("data-talos", compilation(files = listOf(domainJar, it))).size, it) }
+    }
+
     @Test
     fun `a main compilation resolves another module only through its main variant`() {
         val fixtures = project("domain", "jvmTestFixturesApiElements", "io.github.johnnycube.app:domain-test-fixtures")
@@ -211,8 +255,9 @@ class CompileClasspathRulesTest {
         // An artifact's variant as Gradle displays it: the configuration counts, a bare project names none.
         val displayed = compilation(artifacts = listOf(artifact(domainJar, "domain", "configuration ':domain:jvmApiElements' variant 'classes'")))
         assertEquals(emptyList(), violations("data-talos", displayed.copy(files = listOf(domainJar))))
-        val bare = compilation(artifacts = listOf(artifact(domainJar, "domain", "project ':domain'")))
-        assertEquals(1, violations("data-talos", bare.copy(files = listOf(domainJar))).size)
+        val packed = "/talos-kmp/talos-kmp-client/build/libs/talos-kmp-client-jvm.jar"
+        val bare = compilation(artifacts = listOf(ResolvedArtifact(packed, ":talos-kmp :talos-kmp-client", ":talos-kmp", ":talos-kmp-client", "project ':talos-kmp-client'")))
+        assertEquals(1, violations("data-talos", bare.copy(files = listOf(packed))).size)
         // A project's artifact of a variant that is not a main one explains nothing.
         val helpers = "/repo/domain/build/libs/helpers.jar"
         val custom = compilation(files = listOf(helpers), artifacts = listOf(artifact(helpers, "domain", "helperElements")))

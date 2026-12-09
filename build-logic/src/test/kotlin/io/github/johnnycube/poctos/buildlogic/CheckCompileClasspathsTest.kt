@@ -66,6 +66,7 @@ class CheckCompileClasspathsTest {
             plugins { id("poctos.module-dependencies") }
             val folders = subprojects.associate { it.name to it.projectDir.absolutePath }
             val mainClasses = sortedMapOf<String, FileCollection>()
+            val mainJars = sortedMapOf<String, Provider<RegularFile>>()
             subprojects {
                 group = "io.github.johnnycube.app"
                 apply(plugin = "java-library")
@@ -81,12 +82,14 @@ class CheckCompileClasspathsTest {
                     fixtureMarker.set("app.testing.FixtureMarker")
                     suppressionFlag.set("-Xsome-level=QUIET:error")
                     mainOutputs.set(provider { mainClasses.mapValues { (_, files) -> files.files.map { it.absolutePath } } })
+                    mainArchives.set(provider { mainJars.mapValues { (_, file) -> listOf(file.get().asFile.absolutePath) } })
                     platformRoots.set(emptyList())
                     mainVariants.set(setOf("apiElements", "runtimeElements"))
                     report.set(layout.buildDirectory.file("reports/compile-classpaths.txt"))
                 }
                 afterEvaluate {
                     mainClasses[module.name] = the<SourceSetContainer>()["main"].output.classesDirs
+                    mainJars[module.name] = tasks.named<Jar>("jar").flatMap { it.archiveFile }
                     listOf("compileClasspath" to true, "testCompileClasspath" to false).forEach { (name, main) ->
                         val configuration = configurations.getByName(name)
                         check.configure {

@@ -77,9 +77,9 @@ data class CompilationClasspath(
 /**
  * What the build gives every compilation, from the root build file: the flag that raises a suppressed error to an error
  * ([suppressionFlag]; the fence relies on it), each module's main output (the class folders of its compilations that
- * are not tests), the variants a main compilation may resolve from a project ([mainVariants]), and the folders of the
- * platforms the compilers bring ([platformRoots]: the
- * Kotlin/Native distribution).
+ * are not tests, [mainOutputs], and the archives its targets' own tasks pack from them, [mainArchives]), the variants a
+ * main compilation may resolve from a project ([mainVariants]), and the folders of the platforms the compilers bring
+ * ([platformRoots]: the Kotlin/Native distribution, the Android SDK's platforms and build tools).
  */
 data class FenceContext(
     val repository: File,
@@ -89,6 +89,8 @@ data class FenceContext(
     val fixtureMarker: String,
     val suppressionFlag: String,
     val mainOutputs: Map<String, List<File>> = emptyMap(),
+    /** The jars and AARs each module's main targets pack (a target's own artifact task, an AAR bundle not named like a test). */
+    val mainArchives: Map<String, List<File>> = emptyMap(),
     val platformRoots: List<File> = emptyList(),
     /** The api and runtime elements of every target of the build that is not a test: what a project may serve a main compilation. */
     val mainVariants: Set<String> = emptySet(),
@@ -116,11 +118,15 @@ data class FenceContext(
  *   variants ([FenceContext.mainVariants]: the api and runtime elements of its targets that are not tests) and only
  *   with the project's own capability (`group:name`): a custom variant, or one with another capability, fails.
  * - Every file a main compilation reads is explained (review M3, T10), wherever it lies: a resolved artifact of a
- *   module, or of a project from a main variant, or what Gradle's transforms made of one (the root build file resolves
- *   the Android classes view too); the main output of the module itself or of a project it depends on (the class
- *   folders of their compilations that are not tests, and the Android library jars of [ANDROID_OUTPUTS] of a variant
- *   not named like a test); the module's own Kotlin metadata transforms and Android R classes of a variant; or a file
- *   of the platforms the build names (the Kotlin/Native distribution, the Android SDK's platforms and build tools).
+ *   module or of a project of an included build from a main variant, or what Gradle's transforms made of one (the root
+ *   build file resolves the Android classes view too); the main output of the module itself or of a project of this
+ *   build it depends on (the class folders of their compilations that are not tests, the archives their main targets'
+ *   own tasks pack, and the Android library jars of [ANDROID_OUTPUTS] of a variant not named like a test); the module's
+ *   own Kotlin metadata transforms and Android R classes of a variant; or a platform's library ([isPlatformFile]: the
+ *   Kotlin/Native distribution's platform libraries and standard library, an SDK platform's `android.jar`, the build
+ *   tools' lambda stubs).
+ *   A project of this build explains nothing by being resolved: an extra artifact its build file adds to a main variant
+ *   (test output, A1 review pass 3) is no main output.
  *   Gradle's caches explain nothing by themselves: a `files(…)` dependency is not explained wherever it lies, and
  *   neither is a jar a build file packed from test output or a folder outside the build.
  */
@@ -213,15 +219,15 @@ object CompileClasspathRules {
                 "(${it.capabilities.joinToString()}): not one of its main variants with its own capability"
         }
         val artifacts = compilation.artifacts
-            .filter { it.component.isNotEmpty() && (it.project == null || variantName(it.variant) in context.mainVariants) }
-            .filter { it.build != ":" || it.project?.substringAfterLast(':') in dependedOn }
+            .filter { it.component.isNotEmpty() && (it.project == null || (it.build != ":" && variantName(it.variant) in context.mainVariants)) }
             .map { File(it.file).absoluteFile.normalize() }
         val outputs = context.mainOutputs.filterKeys { it in dependedOn }.values.flatten().map { it.absoluteFile.normalize() }
+        val archives = context.mainArchives.filterKeys { it in dependedOn }.values.flatten().map { it.absoluteFile.normalize() }.toSet()
         val own = context.modules[module]?.absoluteFile?.normalize()?.resolve("build")
         val builds = context.modules.filterKeys { it in dependedOn }.values.map { it.absoluteFile.normalize().resolve("build") }
         val roots = context.platformRoots.map { it.absoluteFile.normalize() }
         val files = compilation.files.map { File(it).absoluteFile.normalize() }.filterNot { file ->
-            artifacts.any { file.startsWith(it) } || outputs.any { file.startsWith(it) } || roots.any { file.startsWith(it) } ||
+            artifacts.any { file.startsWith(it) } || outputs.any { file.startsWith(it) } || file in archives || isPlatformFile(file, roots) ||
                 (own != null && isOwnBuildOutput(file, own)) || builds.any { isAndroidOutput(file, it) }
         }.map { "${compilation.name} compiles against ${it.path}, which is no resolved artifact and no main output of a module it depends on" }
         return notMain + files
@@ -235,6 +241,27 @@ object CompileClasspathRules {
      * else (`project ':domain'`, which names no configuration) is no name a main variant has.
      */
     private fun variantName(variant: String): String = CONFIGURATION.find(variant)?.groupValues?.get(1) ?: variant.substringBefore(' ')
+
+    /**
+     * A library a platform brings, under one of [roots] (A1 review pass 3): in a Kotlin/Native distribution
+     * (`kotlin-native-prebuilt-…`) only its platform libraries (`klib/platform/…`), what the commonizer made of them for
+     * the shared Apple sets (`klib/commonized/…`) and the standard library (`klib/common/stdlib`), which every native and
+     * shared native compilation reads; in an Android SDK's `platforms` only a platform's `android.jar`, and in its
+     * `build-tools` only a version's `core-lambda-stubs.jar`. Anything else there explains nothing.
+     */
+    fun isPlatformFile(file: File, roots: List<File>): Boolean = roots.any { root ->
+        val parts = if (file.startsWith(root)) file.relativeTo(root).invariantSeparatorsPath.split('/') else return@any false
+        when {
+            root.name.startsWith("kotlin-native-prebuilt-") -> parts.size > 2 && parts[0] == "klib" &&
+                (parts[1] in NATIVE_PLATFORM_LIBRARIES || parts.take(3) == listOf("klib", "common", "stdlib"))
+            root.name == "platforms" -> parts.size == 2 && parts[1] == "android.jar"
+            root.name == "build-tools" -> parts.size == 2 && parts[1] == "core-lambda-stubs.jar"
+            else -> false
+        }
+    }
+
+    /** The folders of a Kotlin/Native distribution's `klib` that hold its platform libraries, as built and commonized. */
+    private val NATIVE_PLATFORM_LIBRARIES = setOf("platform", "commonized")
 
     /** A main variant's Android library output ([ANDROID_OUTPUTS]) of a module, in its build folder [build]. */
     private fun isAndroidOutput(file: File, build: File): Boolean {
@@ -328,6 +355,10 @@ abstract class CheckCompileClasspaths : DefaultTask() {
     @get:Input
     abstract val mainOutputs: MapProperty<String, List<String>>
 
+    /** Every module's main archives: the jars and AARs its main targets' own tasks pack. */
+    @get:Input
+    abstract val mainArchives: MapProperty<String, List<String>>
+
     /** The folders of the platforms the compilers bring: the Kotlin/Native distribution, the Android SDK's. */
     @get:Input
     abstract val platformRoots: ListProperty<String>
@@ -351,6 +382,7 @@ abstract class CheckCompileClasspaths : DefaultTask() {
             fixtureMarker = fixtureMarker.get(),
             suppressionFlag = suppressionFlag.get(),
             mainOutputs = mainOutputs.get().mapValues { entry -> entry.value.map(::File) },
+            mainArchives = mainArchives.get().mapValues { entry -> entry.value.map(::File) },
             platformRoots = platformRoots.get().map(::File),
             mainVariants = mainVariants.get(),
             holdsWrites = { PackageContent.holds(it, dotted) },
