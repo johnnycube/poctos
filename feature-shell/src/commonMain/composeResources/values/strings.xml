@@ -26,7 +26,7 @@
     <!-- Licences. -->
     <string name="licences_title">Licences</string>
     <string name="licences_back">Back</string>
-    <string name="licences_intro">poctos is open source under the Apache License 2.0. These are the fonts, glyph sets and libraries inside poctos, each with its licence. Tap one to read it. Every text is part of the app; nothing is loaded from the network.</string>
+    <string name="licences_intro">poctos is licensed under the Apache License 2.0. Its source will be published once the main features are stable. These are the fonts, glyph sets and libraries inside poctos, each with its licence. Tap one to read it. Every text is part of the app; nothing is loaded from the network.</string>
     <string name="licences_group_app">This app</string>
     <string name="licences_group_fonts">Fonts</string>
     <string name="licences_group_glyphs">Glyph sets in the monospace font</string>

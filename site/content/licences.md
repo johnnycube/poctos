@@ -3,8 +3,9 @@ title: Licences
 description: The licence of poctos and the licences of the software and fonts that this website contains.
 ---
 
-poctos and this website are open source under the
+poctos and this website are licensed under the
 [Apache License 2.0](https://github.com/johnnycube/poctos/blob/main/LICENSE).
+The source will be published once the main features are stable.
 
 ## What this website contains
 

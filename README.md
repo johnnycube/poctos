@@ -56,7 +56,7 @@ What it does not do yet:
 - No Kubernetes view; that is pock8s.
 - No QR import.
 - No iOS, desktop or web app; the shared modules are multiplatform, the gateway is JVM only for now.
-- No store listing.
+- No store listing. The APK is attached to each GitHub Release; F-Droid follows once the repository is public.
 
 The road to 1.0, version by version, is in [docs/ROADMAP.md](docs/ROADMAP.md); `docs/spec.md` and the maintainer's task list
 hold the design and the tasks.
@@ -91,3 +91,4 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 ## License
 
 Copyright 2026 Johannes Küber. Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+The source will be published once the main features are stable.

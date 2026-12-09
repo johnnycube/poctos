@@ -16,7 +16,7 @@ planned. The versions are an order, not dates, and nothing on this page is in th
 | 0.4 | **More to read.** Disks, network links, addresses and mounts as `talosctl get` shows them. Cluster health. Warnings when a certificate is about to expire and when machines run different versions |
 | 0.5 | **Bridges.** Open the same cluster in [pock8s](https://pock8s.johanneskueber.com). Import a talosconfig from a QR code. Omni and proxy endpoints: imported, or refused with a reason |
 | 0.6 | **Writes behind a window.** Reboot and shutdown of a machine, and nothing else. Only inside a time-limited write window that you open with your fingerprint or device credential, and only with a certificate whose Talos role allows that call (`os:operator` or `os:admin`). With an `os:reader` certificate poctos stays a read-only browser |
-| 1.0 | **Release.** A full accessibility and tablet pass, a performance budget, a reproducible build, F-Droid, and a guide that covers every feature |
+| 1.0 | **Release.** A full accessibility and tablet pass, a performance budget, a reproducible build, and a guide that covers every feature |
 
 1.0 is released only after independent security, usability and architecture reviews.
 
@@ -43,7 +43,7 @@ These come after 1.0 or never:
 ## Where to get it
 
 Today each release is one signed APK on GitHub Releases, which [Obtainium](../install/#obtainium) can follow.
-F-Droid is planned for 1.0. Both carry the same signature, the project's own.
+F-Droid follows once the repository is public, which the owner decides when the main features are stable. Both carry the same signature, the project's own.
 
 Google Play is not part of 1.0; it can follow later. A Google Play version would be signed with a different key: the
 project's release key is not handed to Google. Android does not let an app signed with one key update an app signed

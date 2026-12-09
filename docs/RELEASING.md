@@ -4,7 +4,7 @@ A release is a signed `v<version>` tag in this repository. Pushing it starts `.g
 tests, builds, signs and verifies the APK and publishes it as a GitHub Release. Obtainium can follow those releases.
 Nothing is published to a store.
 
-F-Droid is planned for 1.0 and carries the same signature as the GitHub releases, through reproducible builds
+F-Droid is not part of 1.0: it follows once the repositories are public (owner's decision Q90, 9 December 2026), and then carries the same signature as the GitHub releases, through reproducible builds
 (`docs/ROADMAP.md`, "Distribution and signing"). Google Play is not part of 1.0. If it follows later, it gets its own
 key, Play App Signing with a key that Google generates plus a separate upload key; the release key below is never
 uploaded to Google.
