@@ -7,7 +7,9 @@ weight: 6
 poctos can reboot and shut down one machine at a time, and nothing else: no upgrade, no reset, no change to the
 machine config, no force and no power cycle. Each of the two is possible only inside a write window you opened with
 your fingerprint or screen lock, only with a certificate whose Talos role allows it, and only after a
-confirmation that names the machine. With an `os:reader` certificate poctos stays a read-only browser.
+confirmation that names the machine. With an `os:reader` certificate poctos stays a read-only browser. To browse with
+a certificate that cannot write and keep a second one for changes, see
+[Read-only and admin registrations](../registrations/).
 
 Every cluster is treated as production: there is no setting that makes a cluster less careful.
 

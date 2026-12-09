@@ -1,0 +1,2 @@
+{{- /* Shows its content only when the source is public (params.sourcePublic in hugo.yaml): links into the repositories. */ -}}
+{{- if site.Params.sourcePublic }}{{ .Inner }}{{ end -}}

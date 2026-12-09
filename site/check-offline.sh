@@ -29,6 +29,7 @@ ALLOW=(
   "docs.github.com/en/site-policy/"             # privacy page: GitHub's privacy statement
   "pock8s.johanneskueber.com"                   # the sibling app's website
   "www.talos.dev"                               # Talos Linux
+  "docs.siderolabs.com/talos/"                  # Talos documentation: roles (RBAC), talosctl
   "www.w3.org/2000/svg"                         # SVG namespace in inline icons, never fetched
   "www.w3.org/1999/xhtml"                       # XHTML namespace in sitemap.xml
   "www.sitemaps.org/schemas/sitemap/"           # sitemap.xml namespace

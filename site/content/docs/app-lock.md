@@ -15,8 +15,10 @@ lock and the vault are the same as pock8s's.
   password), for every unlock.
 - Talos issues Ed25519 client keys, and the Android Keystore cannot hold or use them for this connection on the
   Android versions poctos supports. So the private key is stored as text inside its vault entry, sealed with the
-  vault's key, and decrypted only when a connection is built. The reasons are in
-  [decision 0001](https://github.com/johnnycube/poctos/blob/main/docs/decisions/0001-talos-client-key-storage.md).
+  vault's key, and decrypted only when a connection is built. The reason: the Keystore offers Ed25519 only from
+  Android 13 and where the phone supports it, and the Talos client library cannot sign the connection with a
+  Keystore-held Ed25519 key. This is revisited when poctos needs Android 13 and the library can. A read-only key on the
+  phone limits what a leaked key can do; see [Read-only and admin registrations](../registrations/).
 - The local database holds cluster metadata only (name, endpoints, nodes, CA, roles, certificate expiry, key type).
   It is encrypted with SQLCipher.
 - Release builds refuse a Keystore that lives in software only.

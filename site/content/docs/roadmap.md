@@ -20,8 +20,9 @@ planned. The versions are an order, not dates, and nothing on this page is in th
 
 1.0 is released only after independent security, usability and architecture reviews.
 
-Which Talos versions poctos can talk to follows its client library, talos-kmp: see the library's
-[compatibility matrix](https://github.com/johnnycube/talos-kmp/blob/main/docs/COMPATIBILITY.md).
+Which Talos versions poctos can talk to follows its client library, talos-kmp. The library aims at the three newest
+Talos minors, 1.12, 1.13 and 1.14 as of 9 December 2026, and counts a minor as tested only where a live run against
+a cluster of that minor is recorded. Older minors may work; nothing is promised for them.
 
 ## Not planned
 
@@ -51,9 +52,3 @@ with another, so an install from Play and an install from GitHub or F-Droid coul
 one to the other would mean uninstalling poctos, which deletes its vault and your clusters; you would then import
 your talosconfigs again. An export and import is on the list, but not yet planned for a version.
 
-The plan in full is the repository's
-[roadmap](https://github.com/johnnycube/poctos/blob/main/docs/ROADMAP.md).
-
-{{< callout type="info" >}}
-The repositories are private, so the links to GitHub on this page need a GitHub account that can read them.
-{{< /callout >}}

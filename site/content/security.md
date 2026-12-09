@@ -38,8 +38,11 @@ pock8s's, minus what does not apply to a read-only Talos browser.
 - Talos issues Ed25519 client keys, which the Android Keystore cannot hold or use for this connection on the Android
   versions poctos supports. The private key is therefore stored as PEM text inside its vault entry, sealed with the
   vault's key, and decrypted only when a connection is built. An attacker who runs code inside the unlocked app could
-  read it from memory; with a read-only key that gives read access only. Details in
-  [decision 0001](https://github.com/johnnycube/poctos/blob/main/docs/decisions/0001-talos-client-key-storage.md).
+  read it from memory; with a read-only key that gives read access only. The Android Keystore offers Ed25519 only
+  from Android 13 and only where the phone supports it, and the Talos client library cannot sign the connection with
+  a Keystore-held Ed25519 key. The decision is revisited when poctos needs Android 13 and the library can. See also
+  [Read-only and admin registrations](/docs/registrations/): a second registration of the cluster with an `os:reader`
+  key keeps everyday browsing on a key that cannot write.
 - Release builds refuse a Keystore that lives in software only.
 - The local database is encrypted with SQLCipher. It holds cluster metadata only: name, endpoints, nodes, CA, roles,
   certificate expiry and key type. No key and no machine data.
@@ -86,11 +89,17 @@ you import. Release builds strip the app's log calls. See [Privacy](/privacy/).
 
 ## Report a vulnerability
 
-Please report vulnerabilities privately through GitHub's private vulnerability reporting: open the repository's
+Please report vulnerabilities privately, through the contact on the
+[imprint page](https://johanneskueber.com/imprint/). The repository is private for now, so GitHub's private
+vulnerability reporting is not open to you. Say in the first message that it is a security report and keep the
+details to the reply.
+{{% source-public %}}
+Once the source is public, you can also use GitHub's private vulnerability reporting: open the repository's
 **Security** tab and choose **Report a vulnerability**
 ([github.com/johnnycube/poctos/security/advisories/new](https://github.com/johnnycube/poctos/security/advisories/new)).
 The full policy is in
 [SECURITY.md](https://github.com/johnnycube/poctos/blob/main/SECURITY.md).
+{{% /source-public %}}
 
 Do not open a public issue, pull request or discussion for a vulnerability.
 
@@ -101,12 +110,12 @@ A useful report contains:
   access to an unlocked or locked device,
 - the impact, and steps or a test that reproduce it.
 
-You will get an acknowledgement within seven days. Fixes are developed in a private fork of the advisory and
-published together with the advisory once a fixed release is available. Reporters are credited unless they prefer
+You will get an acknowledgement within seven days. Fixes are developed in private
+and published once a fixed release is available. Reporters are credited unless they prefer
 otherwise.
 
-Problems in the Talos API client library belong to [talos-kmp](https://github.com/johnnycube/talos-kmp) and its own
-security policy. If you are unsure where a problem lives, report it to poctos.
+Problems in the Talos API client library, talos-kmp, belong to its own security policy{{% source-public %}}
+([talos-kmp](https://github.com/johnnycube/talos-kmp)){{% /source-public %}}. If you are unsure where a problem lives, report it to poctos.
 
 ### Supported versions
 

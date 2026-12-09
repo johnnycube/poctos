@@ -30,7 +30,8 @@ not need it after the import.
 
 An `os:operator` or `os:admin` talosconfig can be imported too, after a visible warning. With it poctos can
 reboot or shut down a machine, each only inside a write window and after a confirmation (see
-[Reboot, shut down](../writes/)), and the key on the phone could do more.
+[Reboot, shut down](../writes/)), and the key on the phone could do more. To keep both, add the cluster twice, once
+with each key: see [Read-only and admin registrations](../registrations/).
 
 ## Two sources
 
