@@ -219,21 +219,21 @@ val fenceWritesModule = "data-talos-writes"
 // The library's writes package, which checkCompileClasspaths looks for in every jar and class folder a compiler gets.
 val fenceWritesPackage = fenceWriteMarker.substringBeforeLast('.')
 // Every module's main output, the class folders of its compilations that are not tests, for checkCompileClasspaths.
+// And every target's api and runtime elements that are not a test's: the only variants a main compilation may resolve
+// from a project.
+val fenceMainVariants = mutableSetOf<String>()
 val fenceMainOutputs = sortedMapOf<String, MutableList<FileCollection>>()
 // The catalog's Kotlin version, read here: inside `subprojects` the catalog accessor would look in the module.
 val fenceKotlin = libs.versions.kotlin
-// The folders whose files need no other explanation on a compiler's path: where Gradle keeps downloaded modules and what
-// its transforms made of resolved artifacts, this Kotlin's Kotlin/Native distribution (its platform libraries) and the
-// Android SDK's platforms and build tools (android.jar and the lambda stubs). Nothing else in the caches, the home
-// folder or the SDK counts.
-val fenceCacheRoots = run {
-    val caches = gradle.gradleUserHomeDir.resolve("caches")
+// The folders whose files need no other explanation on a compiler's path: this Kotlin's Kotlin/Native distribution (its
+// platform libraries) and the Android SDK's platforms and build tools (android.jar and the lambda stubs). Gradle's caches
+// are not among them: a file there is explained only as a resolved artifact, or what a transform made of one.
+val fencePlatformRoots = run {
     val konan = File(System.getenv("KONAN_DATA_DIR") ?: "${System.getProperty("user.home")}/.konan")
     val local = rootDir.resolve("local.properties").takeIf { it.isFile }
         ?.let { file -> java.util.Properties().apply { file.reader().use(::load) }.getProperty("sdk.dir") }
     val sdk = (local ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT"))?.let(::File)
-    listOf(caches.resolve("modules-2/files-2.1"), caches.resolve("${gradle.gradleVersion}/transforms")) +
-        konan.listFiles { file -> file.name.startsWith("kotlin-native-prebuilt-") && file.name.endsWith("-${fenceKotlin.get()}") }.orEmpty() +
+    konan.listFiles { file -> file.name.startsWith("kotlin-native-prebuilt-") && file.name.endsWith("-${fenceKotlin.get()}") }.orEmpty().toList() +
         listOfNotNull(sdk?.resolve("platforms"), sdk?.resolve("build-tools"))
 }.map { it.absolutePath }
 val moduleFolders = subprojects.associate { it.name to it.projectDir.absolutePath }
@@ -255,6 +255,9 @@ subprojects {
     eachTarget { target ->
         io.github.johnnycube.poctos.buildlogic.GatewayTargetRules.violation(path, kind, target.name, target.platformType.name)
             ?.let { throw GradleException(it) }
+        if (!io.github.johnnycube.poctos.buildlogic.CompileClasspathRules.isTestNamed(target.name)) {
+            fenceMainVariants += listOf(target.apiElementsConfigurationName, target.runtimeElementsConfigurationName)
+        }
     }
     // A compilation is a test compilation by its own name, as a source set is (`test`, `hostTest`, `debugUnitTest`,
     // `debugAndroidTest`); every other one, a variant, a shared set's metadata or the desktop's `dev`, is judged as main.
@@ -279,8 +282,17 @@ subprojects {
         writesPackage.set(fenceWritesPackage)
         fixtureMarker.set(fenceFixtureMarker)
         suppressionFlag.set(suppressionIsAnError)
-        mainOutputs.set(provider { fenceMainOutputs.mapValues { (_, outputs) -> outputs.flatMap { it.files }.map { it.absolutePath }.sorted() } })
-        cacheRoots.set(fenceCacheRoots)
+        // A module whose compile tasks this run never configured has no output yet, and none on any classpath this run
+        // judges (a compilation's dependencies are configured with it).
+        mainOutputs.set(
+            provider {
+                fenceMainOutputs.mapValues { (_, outputs) ->
+                    outputs.flatMap { output -> runCatching { output.files }.getOrDefault(emptySet()) }.map { it.absolutePath }.sorted()
+                }
+            },
+        )
+        platformRoots.set(fencePlatformRoots)
+        mainVariants.set(provider { fenceMainVariants.toSortedSet() })
         report.set(layout.buildDirectory.file("reports/compile-classpaths.txt"))
     }
     fenceChecks += "$path:checkCompileClasspaths"
@@ -316,8 +328,15 @@ subprojects {
                                 requested = component.dependents.map { it.requested.displayName }.distinct().sorted(),
                             )
                         }
-                        // What each resolved file is the artifact of; a file dependency has no component.
-                        val artifacts = incoming.artifactView { isLenient = true }.artifacts.artifacts.map { artifact ->
+                        // What each resolved file is the artifact of; a file dependency has no component. Android compiles
+                        // against what Gradle's transforms made of the artifacts (the classes view), so that view counts too.
+                        val classes = org.gradle.api.attributes.Attribute.of("artifactType", String::class.java)
+                        val android = compilation.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.androidJvm
+                        val views = listOfNotNull(
+                            incoming.artifactView { isLenient = true },
+                            incoming.artifactView { isLenient = true; attributes { attribute(classes, "android-classes-jar") } }.takeIf { android },
+                        )
+                        val artifacts = views.flatMap { it.artifacts.artifacts }.map { artifact ->
                             val id = artifact.id.componentIdentifier
                             val project = id as? org.gradle.api.artifacts.component.ProjectComponentIdentifier
                             io.github.johnnycube.poctos.buildlogic.ResolvedArtifact(

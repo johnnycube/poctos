@@ -81,7 +81,8 @@ class CheckCompileClasspathsTest {
                     fixtureMarker.set("app.testing.FixtureMarker")
                     suppressionFlag.set("-Xsome-level=QUIET:error")
                     mainOutputs.set(provider { mainClasses.mapValues { (_, files) -> files.files.map { it.absolutePath } } })
-                    cacheRoots.set(listOf(gradle.gradleUserHomeDir.resolve("caches").absolutePath))
+                    platformRoots.set(emptyList())
+                    mainVariants.set(setOf("apiElements", "runtimeElements"))
                     report.set(layout.buildDirectory.file("reports/compile-classpaths.txt"))
                 }
                 afterEvaluate {

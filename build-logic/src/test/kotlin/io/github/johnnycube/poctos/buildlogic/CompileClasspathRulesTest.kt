@@ -47,7 +47,8 @@ class CompileClasspathRulesTest {
             "data-talos" to listOf(File("/repo/data-talos/build/classes/kotlin/jvm/main")),
             "feature-a" to listOf(File("/repo/feature-a/build/classes/kotlin/metadata/commonMain")),
         ),
-        cacheRoots = listOf(File("/home/u/.gradle/caches"), File("/home/u/.konan")),
+        platformRoots = listOf(File("/home/u/.konan/kotlin-native-prebuilt-linux-x86_64-2.5.0"), File("/home/u/Sdk/platforms")),
+        mainVariants = setOf("jvmApiElements", "jvmRuntimeElements", "androidApiElements", "metadataApiElements"),
         holdsWrites = { it.name == "renamed.jar" || it.path.endsWith("/plain/classes") },
     )
 
@@ -185,8 +186,37 @@ class CompileClasspathRulesTest {
         val fixtures = project("domain", "jvmTestFixturesApiElements", "io.github.johnnycube.app:domain-test-fixtures")
         val found = violations("data-talos", compilation(modules = listOf(fixtures, client)))
         assertEquals(1, found.size, "$found")
-        assertTrue("not its main variant" in found.single(), found.single())
+        assertTrue("not one of its main variants with its own capability" in found.single(), found.single())
         assertEquals(1, violations("data-talos", compilation(modules = listOf(project("domain", "testElements"), client))).size)
+        // The confirmation pass of A1 (M3): a custom variant, under another capability or the project's own, and a main
+        // variant under another capability; by its full group and name, not the name alone.
+        listOf(
+            project("domain", "helperElements", "evil:domain"),
+            project("domain", "helperElements"),
+            project("domain", "jvmApiElements", "evil:domain"),
+        ).forEach { assertEquals(1, violations("data-talos", compilation(modules = listOf(it, client))).size, "$it") }
+    }
+
+    @Test
+    fun `gradle's caches explain only resolved artifacts and what transforms made of them`() {
+        val copied = "/home/u/.gradle/caches/9.9.3/transforms/0123/transformed/helpers.jar"
+        val found = violations("data-talos", compilation(files = listOf(domainJar, clientJar, copied)))
+        assertEquals(listOf("jvm/main compiles against $copied, which is no resolved artifact and no main output of a module it depends on"), found)
+        val transformed = "/home/u/.gradle/caches/9.9.3/transforms/4567/transformed/material3-api.jar"
+        val android = compilation(
+            files = listOf(domainJar, clientJar, transformed),
+            artifacts = compilation().artifacts + library(transformed, "androidx.compose.material3:material3"),
+        )
+        assertEquals(emptyList(), violations("data-talos", android))
+        // An artifact's variant as Gradle displays it: the configuration counts, a bare project names none.
+        val displayed = compilation(artifacts = listOf(artifact(domainJar, "domain", "configuration ':domain:jvmApiElements' variant 'classes'")))
+        assertEquals(emptyList(), violations("data-talos", displayed.copy(files = listOf(domainJar))))
+        val bare = compilation(artifacts = listOf(artifact(domainJar, "domain", "project ':domain'")))
+        assertEquals(1, violations("data-talos", bare.copy(files = listOf(domainJar))).size)
+        // A project's artifact of a variant that is not a main one explains nothing.
+        val helpers = "/repo/domain/build/libs/helpers.jar"
+        val custom = compilation(files = listOf(helpers), artifacts = listOf(artifact(helpers, "domain", "helperElements")))
+        assertEquals(1, violations("data-talos", custom).size)
     }
 
     @Test

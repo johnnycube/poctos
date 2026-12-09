@@ -6,6 +6,7 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
@@ -76,7 +77,8 @@ data class CompilationClasspath(
 /**
  * What the build gives every compilation, from the root build file: the flag that raises a suppressed error to an error
  * ([suppressionFlag]; the fence relies on it), each module's main output (the class folders of its compilations that
- * are not tests), and the folders whose files Gradle itself made from resolved artifacts ([cacheRoots]: its caches, the
+ * are not tests), the variants a main compilation may resolve from a project ([mainVariants]), and the folders of the
+ * platforms the compilers bring ([platformRoots]: the
  * Kotlin/Native distribution).
  */
 data class FenceContext(
@@ -87,7 +89,9 @@ data class FenceContext(
     val fixtureMarker: String,
     val suppressionFlag: String,
     val mainOutputs: Map<String, List<File>> = emptyMap(),
-    val cacheRoots: List<File> = emptyList(),
+    val platformRoots: List<File> = emptyList(),
+    /** The api and runtime elements of every target of the build that is not a test: what a project may serve a main compilation. */
+    val mainVariants: Set<String> = emptySet(),
     /** Whether a jar, a klib or a class folder holds the library's writes package, by its content. */
     val holdsWrites: (File) -> Boolean = { false },
 )
@@ -108,13 +112,17 @@ data class FenceContext(
  *   on the compiler's path that holds the library's writes package, whatever the file is named.
  * - The write opt-in appears in no compiler argument of any module but the write channel.
  * - The test fixtures' opt-in appears in no main compilation.
+ * - A main compilation resolves a project, of this build or an included one, only from one of the build's main
+ *   variants ([FenceContext.mainVariants]: the api and runtime elements of its targets that are not tests) and only
+ *   with the project's own capability (`group:name`): a custom variant, or one with another capability, fails.
  * - Every file a main compilation reads is explained (review M3, T10), wherever it lies: a resolved artifact of a
- *   module or a project selected from a variant not named like a test; the main output of the module itself or of a
- *   project it depends on (the class folders of their compilations that are not tests, and the Android library
- *   jars of [ANDROID_OUTPUTS] of a variant not named like a test); the module's own Kotlin metadata transforms and
- *   Android R classes of a variant; or a file under the roots the build names (Gradle's module and transform caches,
- *   the Kotlin/Native distribution, the Android SDK's platforms). A `files(…)`
- *   dependency, a jar a build file packed from test output, a folder outside the build: none is explained.
+ *   module, or of a project from a main variant, or what Gradle's transforms made of one (the root build file resolves
+ *   the Android classes view too); the main output of the module itself or of a project it depends on (the class
+ *   folders of their compilations that are not tests, and the Android library jars of [ANDROID_OUTPUTS] of a variant
+ *   not named like a test); the module's own Kotlin metadata transforms and Android R classes of a variant; or a file
+ *   of the platforms the build names (the Kotlin/Native distribution, the Android SDK's platforms and build tools).
+ *   Gradle's caches explain nothing by themselves: a `files(…)` dependency is not explained wherever it lies, and
+ *   neither is a jar a build file packed from test output or a folder outside the build.
  */
 object CompileClasspathRules {
     /** A word `test` or `tests` in a name, as in `domain-test.jar` or `helpers_tests`, but not `latest`. */
@@ -195,27 +203,38 @@ object CompileClasspathRules {
         ).joinToString(", ")
 
     private fun unexplained(module: String, compilation: CompilationClasspath, context: FenceContext): List<String> {
-        val ofThisBuild = compilation.modules.filter { it.build == ":" && it.project != null }
-        val dependedOn = ofThisBuild.mapNotNull { it.project?.substringAfterLast(':') }.toSet() + module
-        val testVariants = ofThisBuild.filter { resolved ->
-            val name = resolved.project!!.substringAfterLast(':')
-            resolved.variants.any { variant -> variant.split(':', ' ', '\'').any(::isTestNamed) } ||
-                resolved.capabilities.any { capability -> capability.substringAfter(':') != name }
-        }.map { "${compilation.name} resolves ${it.project} as ${it.variants.joinToString()} (${it.capabilities.joinToString()}): not its main variant" }
+        val projects = compilation.modules.filter { it.project != null }
+        val dependedOn = projects.filter { it.build == ":" }.mapNotNull { it.project?.substringAfterLast(':') }.toSet() + module
+        val notMain = projects.filter { resolved ->
+            resolved.variants.any { variant -> variantName(variant) !in context.mainVariants } ||
+                resolved.capabilities.any { capability -> capability != resolved.coordinates }
+        }.map {
+            "${compilation.name} resolves ${it.project} of build ${it.build} as ${it.variants.joinToString()} " +
+                "(${it.capabilities.joinToString()}): not one of its main variants with its own capability"
+        }
         val artifacts = compilation.artifacts
-            .filter { it.component.isNotEmpty() && !isTestNamed(it.variant) }
+            .filter { it.component.isNotEmpty() && (it.project == null || variantName(it.variant) in context.mainVariants) }
             .filter { it.build != ":" || it.project?.substringAfterLast(':') in dependedOn }
             .map { File(it.file).absoluteFile.normalize() }
         val outputs = context.mainOutputs.filterKeys { it in dependedOn }.values.flatten().map { it.absoluteFile.normalize() }
         val own = context.modules[module]?.absoluteFile?.normalize()?.resolve("build")
         val builds = context.modules.filterKeys { it in dependedOn }.values.map { it.absoluteFile.normalize().resolve("build") }
-        val roots = context.cacheRoots.map { it.absoluteFile.normalize() }
+        val roots = context.platformRoots.map { it.absoluteFile.normalize() }
         val files = compilation.files.map { File(it).absoluteFile.normalize() }.filterNot { file ->
             artifacts.any { file.startsWith(it) } || outputs.any { file.startsWith(it) } || roots.any { file.startsWith(it) } ||
                 (own != null && isOwnBuildOutput(file, own)) || builds.any { isAndroidOutput(file, it) }
         }.map { "${compilation.name} compiles against ${it.path}, which is no resolved artifact and no main output of a module it depends on" }
-        return testVariants + files
+        return notMain + files
     }
+
+    /** A resolved artifact's variant as Gradle names it: `configuration ':domain:jvmApiElements'`, maybe `variant '…'` after it. */
+    private val CONFIGURATION = Regex("""configuration '(?:[^']*:)?([^':]+)'""")
+
+    /**
+     * A variant's configuration name: a module's variant is named plainly, an artifact's as Gradle displays it. Anything
+     * else (`project ':domain'`, which names no configuration) is no name a main variant has.
+     */
+    private fun variantName(variant: String): String = CONFIGURATION.find(variant)?.groupValues?.get(1) ?: variant.substringBefore(' ')
 
     /** A main variant's Android library output ([ANDROID_OUTPUTS]) of a module, in its build folder [build]. */
     private fun isAndroidOutput(file: File, build: File): Boolean {
@@ -239,7 +258,11 @@ object CompileClasspathRules {
  * that has it. Each file is read once per build and size, as the same libraries sit on many compilations.
  */
 object PackageContent {
-    private val seen = HashMap<String, Boolean>()
+    /** At most [LIMIT] answers, the oldest dropped first: a build reads a few hundred files, a daemon many builds. */
+    private const val LIMIT = 4096
+    private val seen = object : LinkedHashMap<String, Boolean>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean = size > LIMIT
+    }
 
     fun holds(file: File, dotted: String): Boolean {
         val key = "${file.path}|${file.lastModified()}|${file.length()}|$dotted"
@@ -305,9 +328,13 @@ abstract class CheckCompileClasspaths : DefaultTask() {
     @get:Input
     abstract val mainOutputs: MapProperty<String, List<String>>
 
-    /** The folders whose files Gradle made from resolved artifacts: its caches, the Kotlin/Native distribution. */
+    /** The folders of the platforms the compilers bring: the Kotlin/Native distribution, the Android SDK's. */
     @get:Input
-    abstract val cacheRoots: ListProperty<String>
+    abstract val platformRoots: ListProperty<String>
+
+    /** The api and runtime elements of every target of the build that is not a test. */
+    @get:Input
+    abstract val mainVariants: SetProperty<String>
 
     @get:OutputFile
     abstract val report: RegularFileProperty
@@ -324,7 +351,8 @@ abstract class CheckCompileClasspaths : DefaultTask() {
             fixtureMarker = fixtureMarker.get(),
             suppressionFlag = suppressionFlag.get(),
             mainOutputs = mainOutputs.get().mapValues { entry -> entry.value.map(::File) },
-            cacheRoots = cacheRoots.get().map(::File),
+            platformRoots = platformRoots.get().map(::File),
+            mainVariants = mainVariants.get(),
             holdsWrites = { PackageContent.holds(it, dotted) },
         )
         val violations = CompileClasspathRules.violations(moduleName.get(), compilations, context)
@@ -335,7 +363,9 @@ abstract class CheckCompileClasspaths : DefaultTask() {
                 compilations.sortedBy { it.name }.joinToString("") { compilation ->
                     "compilation ${compilation.name} (${if (compilation.main) "main" else "test"}): " +
                         "${compilation.modules.size} modules, ${compilation.artifacts.size} artifacts, ${compilation.files.size} files\n" +
-                        "  arguments: ${compilation.arguments.joinToString(" ")}\n"
+                        "  arguments: ${compilation.arguments.joinToString(" ")}\n" +
+                        "  projects: ${compilation.modules.filter { it.project != null }.joinToString(" ") { "${it.build}${it.project}=${it.variants.joinToString("+")}" }}\n" +
+                        "  project artifacts: ${compilation.artifacts.filter { it.project != null }.map { it.variant }.distinct().sorted().joinToString(" | ")}\n"
                 } +
                 violations.joinToString("") { "VIOLATION $it\n" }.ifEmpty { "$REPORT_OK\n" },
         )
