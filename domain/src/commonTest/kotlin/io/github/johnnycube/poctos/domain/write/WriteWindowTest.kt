@@ -205,17 +205,15 @@ class WriteWindowTest {
         assertNull(locked.takeSend())
     }
 
-    /** The ticket carries the cluster's endpoints and CA as the window read them from its own repository (Q13). */
+    /** The ticket carries the cluster's endpoints as the window read them from its own repository (Q13). */
     @Test
     fun aTicketCarriesTheClusterTheWindowRead() = runTest {
         open()
         val ticket = issued()
         val stored = Fixtures.cluster(id = "lab", roles = Fixtures.roles(TalosRole.ADMIN))
-        assertTrue(ticket.server.admits(stored.endpoints, stored.caFingerprint))
-        assertTrue(ticket.server.admits(stored.endpoints.take(1), stored.caFingerprint), "a client of fewer of its endpoints")
-        assertFalse(ticket.server.admits(listOf("10.9.9.9"), stored.caFingerprint))
-        assertFalse(ticket.server.admits(stored.endpoints, io.github.johnnycube.poctos.domain.model.CaFingerprint("00".repeat(32))))
+        stored.endpoints.forEach { assertTrue(ticket.server.admits(ConfirmedServer.normalised(it)!!), it) }
+        assertFalse(ticket.server.admits("10.9.9.9:50000"))
         // A forged ticket for a cluster its window does not know goes nowhere.
-        assertFalse(TestWriteAuthority(time).ticket(edge, reboot).server.admits(stored.endpoints, stored.caFingerprint))
+        stored.endpoints.forEach { assertFalse(TestWriteAuthority(time).ticket(edge, reboot).server.admits(ConfirmedServer.normalised(it)!!)) }
     }
 }

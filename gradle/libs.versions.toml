@@ -11,7 +11,7 @@ compose-material3 = "1.13.0"
 metro = "1.6.1"                  # supports Kotlin 2.5.0
 sqldelight = "2.4.1"
 turbine = "1.2.1"                # latest stable on Maven Central, 5 December 2026
-talos-kmp = "0.1.0"
+talos-kmp = "0.3.0"
 # Bouncy Castle for reading talosconfig certificates in data-talos: the release talos-kmp uses for its TLS.
 bouncycastle = "1.87"
 # MockWebServer for the fake apid of the data-talos tests; the release talos-kmp tests with.
@@ -61,6 +61,8 @@ metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" 
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 talos-kmp-config = { module = "io.github.johnnycube:talos-kmp-config", version.ref = "talos-kmp" }
 talos-kmp-client = { module = "io.github.johnnycube:talos-kmp-client", version.ref = "talos-kmp" }
+# The write API (M4-5): declared by data-talos-writes alone (checkModuleDependencies, checkCompileClasspaths).
+talos-kmp-writes = { module = "io.github.johnnycube:talos-kmp-writes", version.ref = "talos-kmp" }
 talos-kmp-api = { module = "io.github.johnnycube:talos-kmp-api", version.ref = "talos-kmp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
 bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }

@@ -1,10 +1,8 @@
 package io.github.johnnycube.poctos.data.talos
 
-import io.github.johnnycube.poctos.data.talos.writes.ConnectedClient
 import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.data.talos.writes.WriteConnection
 import io.github.johnnycube.poctos.domain.model.AddressScope
-import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.Disk
@@ -122,11 +120,10 @@ class TalosSessionFactory internal constructor(
                 built = newClient(endpoints, cluster.caPem, TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()), callTimeout)
             }
             val client = checkNotNull(built)
-            // The channel compares what this client was built with to the cluster the ticket's user confirmed: the endpoints
-            // and the CA the client trusts, fingerprinted from the PEM it was given, not the stored fingerprint (A2 review
-            // L5). Still the gateway's report until step A3 reads the server from the library's outgoing write.
-            val connection = TalosWriteConnection(ConnectedClient(client, cluster.endpoints, trustedCa(cluster.caPem)))
-            Outcome.Success(TalosClusterSession(cluster.id, client, ioContext, channels?.forCluster(cluster.id, connection, ioContext)))
+            // The channel checks every attempt against the cluster the ticket's user confirmed by what the library says it
+            // sends (M4-5 step A3): the endpoint of the attempt, from this client's own transports. Nothing reported here.
+            val connection = TalosWriteConnection(client)
+            Outcome.Success(TalosClusterSession(cluster.id, client, ioContext, channels?.forCluster(cluster.id, connection)))
         } catch (e: CancellationException) {
             // A lock cancelled the open while the client was built: nobody would close it, and it holds the key.
             built?.close()
@@ -138,13 +135,6 @@ class TalosSessionFactory internal constructor(
     }
 }
 
-/**
- * The fingerprint of the CA certificate a client built with [caPem] trusts, as the import fingerprints it (the first
- * certificate of the PEM); one that matches no confirmed CA when the PEM holds none.
- */
-private fun trustedCa(caPem: String): CaFingerprint =
-    runCatching { Certificates.certificates(caPem).firstOrNull()?.let(Certificates::fingerprint) }.getOrNull() ?: CaFingerprint("")
-
 private fun newTalosClient(endpoints: List<TalosEndpoint>, ca: String, identity: TalosIdentity, timeout: Duration): TalosClient =
     TalosClients.create(endpoints, ca, identity, timeout)
 
@@ -154,7 +144,7 @@ private object NoWrites : MachineWrites {
 }
 
 /** A session's client as the write channel sees it, with the gateway's one mapping of the library's failures. */
-private class TalosWriteConnection(override val client: ConnectedClient) : WriteConnection {
+private class TalosWriteConnection(override val client: TalosClient) : WriteConnection {
     override fun failure(error: TalosException): TalosFailure = TalosFailures.of(error)
 }
 
@@ -379,6 +369,8 @@ internal object TalosFailures {
         // Only a write (reboot, shutdown) ends this way, and the write channel catches it first: it is
         // `WriteResult.Unknown`, never a failure. Mapped here only so the mapping stays total.
         is TalosException.UnknownOutcome -> TalosFailure.Protocol(cap(e.message))
+        // The same: only a write's check refuses, and the channel catches it first (`WriteResult.NotSent`).
+        is TalosException.NotSent -> TalosFailure.Unexpected("the write was not sent")
     }
 
     /**

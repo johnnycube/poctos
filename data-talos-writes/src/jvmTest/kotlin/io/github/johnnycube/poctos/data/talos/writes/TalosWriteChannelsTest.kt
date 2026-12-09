@@ -1,6 +1,5 @@
 package io.github.johnnycube.poctos.data.talos.writes
 
-import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineWrite
@@ -19,20 +18,29 @@ import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.taloskmp.client.RebootMode
 import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.NotSentReason as LibraryNotSent
+import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
+import io.github.johnnycube.taloskmp.client.TalosWriterProvider
 import io.github.johnnycube.taloskmp.client.WriteAccepted
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import io.github.johnnycube.taloskmp.writes.OutgoingWrite
+import io.github.johnnycube.taloskmp.writes.SendCheck
+import io.github.johnnycube.taloskmp.writes.TalosWriter
+import io.github.johnnycube.taloskmp.writes.WriteAction
 import java.lang.reflect.Proxy
+import kotlin.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * The write channel's checks before a call (M4-5 step A2), on a client that records what reaches it: a ticket of the
- * graph's window for the confirmed cluster is sent once; a ticket of a second window, a client the gateway reports for
- * another cluster (`SERVER_CHANGED`) and a ticket for another cluster id send nothing and never reach the client.
+ * The write channel's checks (M4-5 steps A2 and A3), on a client whose writer asks the channel's check before every
+ * endpoint attempt, as talos-kmp's does, and records what it let through: a ticket of the graph's window for the confirmed
+ * cluster is sent once; a ticket of a second window and a ticket for another cluster id send nothing and never reach the
+ * client; an attempt to an endpoint the user did not confirm (`SERVER_CHANGED`), an attempt that is not the confirmed
+ * write, and a ticket that lapsed between two endpoint attempts send nothing.
  */
 class TalosWriteChannelsTest {
     private val time = TestTime()
@@ -46,27 +54,63 @@ class TalosWriteChannelsTest {
     private val reboot = MachineWrite("10.0.0.21", MachineAction.Reboot)
     private val calls = mutableListOf<String>()
 
-    /** A client whose writes record their call and answer as the node would, or throw [failing]; it reads nothing. */
-    private var failing: TalosException? = null
+    /** What the next attempts throw after the check said yes, or null for an accepted write. */
+    private var failing: Throwable? = null
+
+    /** The endpoints the client dials, in order, as talos-kmp names them; those in [unreachable] fail and the next is tried. */
+    private var dials = listOf("10.0.0.10:50000", "cp-2.lab:50000")
+    private val unreachable = mutableSetOf<String>()
+
+    /** Called after a failed attempt, before the next is asked: the library's own wait between endpoints. */
+    private var betweenAttempts: () -> Unit = {}
+
+    /** Changes what an attempt says before the check is asked: a client that would send another write than asked. */
+    private var tamper: (OutgoingWrite) -> OutgoingWrite = { it }
+
     private val reads = Proxy.newProxyInstance(TalosClient::class.java.classLoader, arrayOf(TalosClient::class.java)) { _, method, _ ->
         error("the channel only writes: ${method.name}")
     } as TalosClient
-    private val talos: TalosClient = object : TalosClient by reads {
-        override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted = write("reboot($node)")
 
-        override suspend fun shutdown(node: String, force: Boolean): WriteAccepted = write("shutdown($node)")
+    /** A client that writes as talos-kmp's does: the check before each endpoint attempt, the next endpoint only after one not reached. */
+    private val talos: TalosClient = object : TalosClient by reads, TalosWriterProvider {
+        override fun writer(check: SendCheck): TalosWriter = object : TalosWriter {
+            override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted =
+                write(check, OutgoingWrite(WriteAction.REBOOT, node, "-", mode, false, null, false, 1), "reboot($node)")
 
-        private fun write(call: String): WriteAccepted {
-            calls += call
-            failing?.let { throw it }
-            return WriteAccepted("actor-1", "")
+            override suspend fun shutdown(node: String, force: Boolean): WriteAccepted =
+                write(check, OutgoingWrite(WriteAction.SHUTDOWN, node, "-", null, force, null, false, 1), "shutdown($node)")
+
+            override suspend fun upgrade(
+                node: String,
+                image: String,
+                stage: Boolean,
+                force: Boolean,
+                rebootMode: RebootMode,
+                timeout: Duration,
+            ): WriteAccepted = write(check, OutgoingWrite(WriteAction.UPGRADE, node, "-", rebootMode, force, image, stage, 1), "upgrade($node)")
+        }
+
+        private fun write(check: SendCheck, asked: OutgoingWrite, call: String): WriteAccepted {
+            dials.forEachIndexed { index, endpoint ->
+                val attempt = tamper(
+                    OutgoingWrite(asked.action, asked.node, endpoint, asked.rebootMode, asked.force, asked.image, asked.stage, index + 1),
+                )
+                if (!check.allows(attempt)) throw TalosException.NotSent(LibraryNotSent.REFUSED, attempt.attempt)
+                if (endpoint in unreachable) {
+                    betweenAttempts()
+                    return@forEachIndexed
+                }
+                calls += "$call at $endpoint"
+                failing?.let { throw it }
+                return WriteAccepted("actor-1", "")
+            }
+            throw TalosException.Unavailable("no endpoint")
         }
     }
 
-    private inner class FakeConnection(endpoints: List<String> = lab.endpoints, ca: CaFingerprint = lab.caFingerprint) : WriteConnection {
-        private val connected = ConnectedClient(talos, endpoints, ca)
+    private inner class FakeConnection : WriteConnection {
         var reads = 0
-        override val client: ConnectedClient get() = connected.also { reads++ }
+        override val client: TalosClient get() = talos.also { reads++ }
         override fun failure(error: TalosException): TalosFailure = TalosFailure.Unreachable("mapped: ${error.message}")
     }
 
@@ -81,14 +125,16 @@ class TalosWriteChannelsTest {
     }
 
     private suspend fun send(ticket: WriteTicket, connection: WriteConnection = FakeConnection(), cluster: ClusterId = lab.id) =
-        channels.forCluster(cluster, connection, Dispatchers.Unconfined).send(ticket)
+        channels.forCluster(cluster, connection).send(ticket)
 
     @Test
     fun aTicketOfTheGraphsWindowToTheConfirmedClusterIsSent() = runTest {
         assertEquals(WriteResult.Accepted("actor-1", ""), send(ticket()))
-        assertEquals(listOf("reboot(10.0.0.21)"), calls)
-        // The same cluster written otherwise, and a client of fewer of its endpoints, is the same cluster.
-        assertIs<WriteResult.Accepted>(send(ticket(), FakeConnection(listOf("10.0.0.10:50000"), CaFingerprint(lab.caFingerprint.sha256Hex.uppercase()))))
+        assertEquals(listOf("reboot(10.0.0.21) at 10.0.0.10:50000"), calls)
+        // The next endpoint, when the first cannot be reached, is the same cluster.
+        unreachable += "10.0.0.10:50000"
+        assertIs<WriteResult.Accepted>(send(ticket()))
+        assertEquals("reboot(10.0.0.21) at cp-2.lab:50000", calls.last())
     }
 
     @Test
@@ -106,22 +152,27 @@ class TalosWriteChannelsTest {
         assertTrue(channels.sendsOnlyTicketsOf(authority.window) && !channels.sendsOnlyTicketsOf(second.window))
     }
 
+    /**
+     * The design's breach H2 in poctos: the gateway pairs the ticket's cluster id with a client of another cluster. The
+     * library names the endpoint of each attempt, so the client's own endpoint is what is compared, not a report.
+     */
     @Test
     fun aClientOfAnotherClusterSendsNothing() = runTest {
+        dials = listOf("10.0.0.99:50000")
         val moved = ticket()
-        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(moved, FakeConnection(endpoints = listOf("10.0.0.99"))))
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(moved))
         assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(moved), "and the ticket is spent")
-        val mixed = ticket()
-        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(mixed, FakeConnection(endpoints = lab.endpoints + "10.0.0.99")))
-        val otherCa = ticket()
-        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(otherCa, FakeConnection(ca = CaFingerprint("00".repeat(32)))))
+        // A client that tries a confirmed endpoint first and another one next: the second attempt is refused.
+        dials = listOf("10.0.0.10:50000", "10.0.0.99:50000")
+        unreachable += "10.0.0.10:50000"
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(ticket()))
         assertTrue(calls.isEmpty())
     }
 
     /**
      * A cluster whose stored endpoints read as a talosconfig may write them, `https://host/` and `host:port/` (A2 review
      * M1), as the import and the gateway accept them: the ticket's server reads them the same, so the write goes out to
-     * a client the gateway reports with those endpoints, written either way.
+     * the endpoints talos-kmp names for them.
      */
     @Test
     fun aClusterWithEndpointsWrittenAsUrlsSends() = runTest {
@@ -130,13 +181,61 @@ class TalosWriteChannelsTest {
             assertIs<OpenWriteWindow.Result.Opened>(authority.openWriteWindow(urls.id, proof))
             return authority.ticket(urls.id, reboot)
         }
-        assertEquals(WriteResult.Accepted("actor-1", ""), send(urlTicket(), FakeConnection(urls.endpoints), urls.id))
-        assertIs<WriteResult.Accepted>(send(urlTicket(), FakeConnection(listOf("cp-1.lab:50000", "CP-2.lab")), urls.id))
-        assertEquals(
-            WriteResult.NotSent(NotSentReason.SERVER_CHANGED),
-            send(urlTicket(), FakeConnection(listOf("https://cp-3.lab/")), urls.id),
+        dials = urls.endpoints.map { TalosEndpoint.parse(it).toString() }
+        assertEquals(WriteResult.Accepted("actor-1", ""), send(urlTicket(), cluster = urls.id))
+        dials = listOf("cp-3.lab:50000")
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(urlTicket(), cluster = urls.id))
+        assertEquals(listOf("reboot(10.0.0.21) at cp-1.lab:50000"), calls)
+    }
+
+    /**
+     * The domain reads a stored endpoint as talos-kmp does, and the library names an attempt's endpoint by its
+     * `TalosEndpoint`: the two readings must agree, or a confirmed cluster could not be written to (A2 notes, "for A3").
+     * The domain keeps its own copy because it has no library; this holds the copy to the library's parser.
+     */
+    @Test
+    fun theTicketsReadingOfAnEndpointIsTheLibrarys() = runTest {
+        val forms = listOf(
+            "10.0.0.10", "10.0.0.10:50001", "CP-1.Lab", "cp-1.lab:50000", "https://cp-1.lab/", "cp-1.lab:50000//", "fd00::1",
+            "[FD00::1]", "[fd00::1]:6443", "https://[fd00::1]/", "[fd00::1]50001", " cp-1.lab ",
         )
-        assertEquals(listOf("reboot(10.0.0.21)", "reboot(10.0.0.21)"), calls)
+        forms.forEach { form ->
+            val stored = Fixtures.cluster(id = "form", endpoints = listOf(form), roles = Fixtures.roles(TalosRole.ADMIN))
+            clusters.save(stored)
+            val server = TestWriteAuthority(time, clusters = clusters).ticket(stored.id, reboot).server
+            val dialled = TalosEndpoint.parse(form).toString()
+            assertTrue(server.admits(dialled), "$form, dialled as $dialled")
+            assertTrue(server.admits(dialled.uppercase()), "$form, in capitals")
+        }
+    }
+
+    /** What leaves must be the confirmed write: another node, an upgrade, a power cycle or force is refused at the check. */
+    @Test
+    fun anAttemptThatIsNotTheConfirmedWriteSendsNothing() = runTest {
+        val changes = listOf<(OutgoingWrite) -> OutgoingWrite>(
+            { OutgoingWrite(it.action, "10.0.0.22", it.endpoint, it.rebootMode, it.force, it.image, it.stage, it.attempt) },
+            { OutgoingWrite(WriteAction.SHUTDOWN, it.node, it.endpoint, null, false, null, false, it.attempt) },
+            { OutgoingWrite(WriteAction.UPGRADE, it.node, it.endpoint, RebootMode.DEFAULT, false, "ghcr.io/x/installer:v1", false, it.attempt) },
+            { OutgoingWrite(it.action, it.node, it.endpoint, RebootMode.POWERCYCLE, false, null, false, it.attempt) },
+        )
+        changes.forEach { change ->
+            tamper = change
+            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket()))
+        }
+        tamper = { OutgoingWrite(it.action, it.node, it.endpoint, null, true, null, false, it.attempt) }
+        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), sendShutdown())
+        assertTrue(calls.isEmpty())
+    }
+
+    /** The check is asked before every endpoint attempt: a window that closes while the first endpoint fails stops the next. */
+    @Test
+    fun aTicketThatLapsesBetweenTwoEndpointsSendsNothing() = runTest {
+        unreachable += "10.0.0.10:50000"
+        betweenAttempts = { authority.window.close(lab.id) }
+        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket()))
+        betweenAttempts = { authority.window.closeAll() }
+        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket()))
+        assertTrue(calls.isEmpty())
     }
 
     @Test
@@ -164,5 +263,19 @@ class TalosWriteChannelsTest {
         assertEquals(WriteResult.Refused(TalosFailure.Unreachable("mapped: down")), send(ticket()))
         failing = TalosException.UnknownOutcome(null, "lost")
         assertEquals(WriteResult.Unknown("NO_ANSWER"), send(ticket()))
+    }
+
+    /** The run-time fence of talos-kmp refusing a request is a fault of the library, with nothing sent: no retry, named so. */
+    @Test
+    fun theLibrarysOwnRefusalIsAFaultOfTheLibrary() = runTest {
+        failing = IllegalStateException("refused by the transport")
+        val result = assertIs<WriteResult.Refused>(send(ticket()))
+        assertTrue((result.failure as TalosFailure.Unexpected).message.contains("fault of the library"), "$result")
+        assertEquals(1, calls.size, "asked once, not again")
+    }
+
+    private suspend fun sendShutdown(): WriteResult {
+        open()
+        return send(authority.ticket(lab.id, MachineWrite("10.0.0.21", MachineAction.Shutdown)))
     }
 }

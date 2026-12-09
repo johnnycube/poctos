@@ -589,44 +589,6 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * Outside `domain` no main source names a port of a session ([SESSION_PORTS]: the write port, and in pock8s the exec
-     * port) either: a feature that held one would still need a ticket, which only the use cases of the domain get, but
-     * it has no business there. The gateway implements them (`override val writes`), and `domain-testing`, which no
-     * release build reaches, fakes them. Other uses of the names are listed line by line in [OTHER_WRITES].
-     */
-    @Test
-    fun noOtherModuleReachesAPortOfASession() {
-        val repository = module.canonicalFile.parentFile
-        val reaching = mainSources(repository, except = setOf("domain", "domain-testing")).flatMap { file ->
-            linesMatching(code(file.readText()), SESSION_PORTS).map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
-        }.toList()
-        assertTrue(mainSources(repository, except = emptySet()).count() > MIN_SOURCES * 2)
-        assertSameLines(OTHER_WRITES, reaching)
-    }
-
-    /** The write channel's package is no port; every other way to the port still counts (M4-5, step A2). */
-    @Test
-    fun theSessionPortScanSeesEveryShape() {
-        listOf(
-            "override val writes: MachineWrites = NoWrites",
-            "import io.github.johnnycube.$APP.data.talos.writes.TalosWriteChannels",
-            "import io . github . johnnycube . $APP . data . talos . writes . WriteConnection",
-            "package io.github.johnnycube.$APP.data.talos.writes",
-        ).forEach { assertFalse(SESSION_PORTS.containsMatchIn(code(it)), it) }
-        listOf(
-            "suspend fun a(s: ClusterSession, t: WriteTicket) = s.writes.send(t)",
-            "suspend fun a(talos: ClusterSession, t: WriteTicket) = talos.writes.send(t)",
-            "suspend fun a(t: WriteTicket) = data.talos.writes.send(t)",
-            "suspend fun a(t: WriteTicket) = my.data.talos.writes.send(t)",
-            "val w = session::writes",
-            "fun a(writes: MachineWrites) = writes",
-            // A2 review L3: in code the path is a property chain like any other; only import and package lines skip it.
-            "val c = io.github.johnnycube.$APP.data.talos.writes.TalosWriteChannels",
-            "val io = Holder()\nsuspend fun a(t: WriteTicket) = io.github.johnnycube.$APP.data.talos.writes.send(t)",
-        ).forEach { assertTrue(SESSION_PORTS.containsMatchIn(code(it)), it) }
-    }
-
-    /**
      * Reflection gets past every text scan and past `internal` too: an internal member is public in the bytecode under
      * a mangled name, so `WriteWindow::class.java.methods.first { … }` opens a window and a nested class's constructor
      * builds a held confirmation, from strings no scan reads. So does a getter taken as a function reference
@@ -1165,6 +1127,8 @@ class WriteGateArchitectureTest {
             // Metro builds the write channel in the app's graph (A2 review L2).
             "dev.zacsweers.metro.AppScope", "dev.zacsweers.metro.Inject", "dev.zacsweers.metro.SingleIn",
             "io.github.johnnycube.taloskmp.client.", "io.github.johnnycube.taloskmp.config.",
+            // The writes artifact, which only the write channel compiles against (checkCompileClasspaths).
+            "io.github.johnnycube.taloskmp.writes.",
             "kotlin.", "kotlinx.coroutines.",
             "org.bouncycastle.asn1.", "org.bouncycastle.cert.", "org.bouncycastle.jce.provider.", "org.bouncycastle.openssl.",
             "org.bouncycastle.operator.jcajce.",
@@ -1212,31 +1176,6 @@ class WriteGateArchitectureTest {
             "domain/build.gradle.kts: tasks.named(\"check\") { dependsOn(capabilityFence) }",
             "data-talos/build.gradle.kts: val rules = files(rootProject.file(\"app-android/proguard-rules.pro\"), \"src/jvmTest/r8/probe.pro\")",
             "data-talos/build.gradle.kts: doLast {",
-        )
-
-        /**
-         * The ports of a session that change a machine; its declaration (`override val writes`) does not count, and neither
-         * does the write channel's package path (`io.github.johnnycube.poctos.data.talos.writes`), but only on an import or
-         * a package line (A2 review L3): in code, a property chain that spells the path (`val io = …; io.github.…`) is a
-         * receiver like any other, and so is any other prefix (a receiver named `talos`).
-         */
-        val SESSION_PORTS = Regex(
-            """(?<!val )(?<!^[ \t]{0,20}(?:import|package)[ \t]{1,20}${OWN_PATH}data${DOT}talos$DOT)\bwrites\b""",
-            RegexOption.MULTILINE,
-        )
-
-        /** A dot between two segments of a package path, with spaces around it as the compiler allows them. */
-        private const val DOT = """[ \t]{0,20}\.[ \t]{0,20}"""
-
-        /** `io.github.johnnycube.<app>.`, as [DOT] spells the dots. */
-        private const val OWN_PATH = """io${DOT}github${DOT}johnnycube$DOT$APP$DOT"""
-
-        /** The other uses of [SESSION_PORTS] outside the domain and its fakes ([noOtherModuleReachesAPortOfASession]). */
-        val OTHER_WRITES = listOf(
-            // The gateway's sessions hand on the write channel's writes (M4-5, step A2).
-            "data-talos/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/TalosSessions.kt: writes: MachineWrites?,",
-            "data-talos/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/TalosSessions.kt: " +
-                "override val writes: MachineWrites = writes ?: NoWrites",
         )
 
         // The same in pock8s and poctos.
@@ -1544,6 +1483,8 @@ class WriteGateArchitectureTest {
             "build.gradle.kts: silenced + options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets" +
                 ".flatMap { it.languageSettings.optInAnnotationsInUse }).map { \"-opt-in=\$it\" }",
             "domain-testing/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.SecondWriteAuthority\")",
+            // The write channel, the one module that may write with talos-kmp (M4-5 step A3).
+            "data-talos-writes/build.gradle.kts: compilerOptions { optIn.add(\"io.github.johnnycube.taloskmp.writes.TalosWriteApi\") }",
         )
 
         /** The UI modules' test source sets opt into Compose's test API; that line is no write authority's business. */

@@ -5,7 +5,6 @@ import dev.talos.api.machine.RebootRequest
 import dev.talos.api.machine.ShutdownRequest
 import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
-import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineWrite
@@ -231,8 +230,10 @@ class TalosWritesTest {
     }
 
     /**
-     * M4-5 step A2 (Q13): a session of the ticket's cluster id whose client was built for other endpoints or another CA
-     * sends nothing; the ticket names the cluster the user confirmed, not only its id.
+     * M4-5 steps A2 and A3 (Q13): a session of the ticket's cluster id whose client was built for other endpoints sends
+     * nothing, decided by the endpoint talos-kmp names for the attempt; the ticket names the cluster the user confirmed,
+     * not only its id. A client of the confirmed endpoints that trusts another CA is no longer refused by the channel (the
+     * library does not report the CA): the TLS handshake refuses the server, so the request still never leaves.
      */
     @Test
     fun aClientOfAnotherServerSendsNothing() = runBlocking<Unit> {
@@ -244,14 +245,7 @@ class TalosWritesTest {
         }
         val otherCa = keptTicket(lab)
         gateway(lab.trusting(TestPki.pem(TestPki().ca))).use {
-            assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), it.writes.send(otherCa))
-        }
-        // The CA is the one the client trusts, read from its PEM, not the stored fingerprint (A2 review L5): a record whose
-        // fingerprint does not describe its PEM confirms a CA its client does not trust.
-        val mislabelled = lab.copy(caFingerprint = CaFingerprint("00".repeat(32)))
-        val confirmedElsewhere = keptTicket(mislabelled)
-        gateway(mislabelled).use {
-            assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), it.writes.send(confirmedElsewhere))
+            assertIs<WriteResult.Refused>(it.writes.send(otherCa))
         }
         clusters.save(lab)
         gateway(lab).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(moved), "and the ticket is spent") }

@@ -1,34 +1,32 @@
 package io.github.johnnycube.poctos.domain.write
 
-import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 
 /**
- * Where a ticket's write may go (M4-5 step A2, design question Q13): the confirmed cluster's endpoints and the
- * fingerprint of its CA, the one trust anchor of its connections, as the window read them from its own repository when
- * it minted the ticket. The write channel compares the endpoints and CA the gateway reports for the client it is about to
- * send on with them ([admits]). In step A2 that report is the gateway's word, not the client's; step A3 binds the check
- * to the library's `OutgoingWrite`.
+ * Where a ticket's write may go (M4-5, design question Q13): the confirmed cluster's endpoints, as the window read them
+ * from its own repository when it minted the ticket. The write channel's check compares the endpoint of every attempt
+ * talos-kmp is about to send (`OutgoingWrite.endpoint`, from the client's own transports) with them ([admits]), so a
+ * client built for another cluster sends nothing, whatever cluster id the gateway wired it to (step A3; in step A2 the
+ * channel compared the gateway's report instead).
  *
  * Endpoints are compared structurally, never as strings, read as talos-kmp's `TalosEndpoint.parse` reads them
  * ([normalised]): the host lower-cased, an IPv6 host with or without brackets, and the port made explicit (50000, apid's,
- * when absent). An endpoint that does not read that way admits nothing. Only the cluster is bound, not the identity
- * (Q97: one identity per registration).
+ * when absent). An endpoint that does not read that way admits nothing. The domain keeps this reading of its own: it has
+ * no library; the write channel's tests hold it to the library's parser.
+ *
+ * Only the endpoint is bound. The CA the client trusts is no longer compared: the library does not report it, and the
+ * gateway's word for it was what step A3 dropped. A client built for the same endpoints with another CA reaches only a
+ * server that CA vouches for.
  */
 @ConsistentCopyVisibility
 data class ConfirmedServer private constructor(
     /** The normalised endpoints, or null when one of the stored ones does not read as an endpoint: then nothing is admitted. */
     val endpoints: Set<String>?,
-    val caFingerprint: CaFingerprint?,
 ) {
-    /**
-     * Whether a client that tries [endpoints] in order and trusts only the CA of [caFingerprint] reaches the confirmed
-     * cluster: the same CA, and every endpoint it may try among the confirmed ones.
-     */
-    fun admits(endpoints: List<String>, caFingerprint: CaFingerprint): Boolean {
-        val confirmed = this.endpoints ?: return false
-        if (endpoints.isEmpty() || caFingerprint.sha256Hex.lowercase() != this.caFingerprint?.sha256Hex?.lowercase()) return false
-        return endpoints.all { normalised(it)?.let(confirmed::contains) == true }
+    /** Whether an attempt dialled at [endpoint] (`host:port`, as talos-kmp names it) goes to the confirmed cluster. */
+    fun admits(endpoint: String): Boolean {
+        val confirmed = endpoints ?: return false
+        return normalised(endpoint)?.let(confirmed::contains) == true
     }
 
     override fun toString(): String = "ConfirmedServer(${endpoints?.joinToString() ?: "none"})"
@@ -37,11 +35,11 @@ data class ConfirmedServer private constructor(
         /** What a client of [cluster] is compared with. */
         fun of(cluster: TalosCluster): ConfirmedServer {
             val endpoints = cluster.endpoints.map(::normalised)
-            return ConfirmedServer(endpoints.takeIf { it.isNotEmpty() && null !in it }?.filterNotNull()?.toSet(), cluster.caFingerprint)
+            return ConfirmedServer(endpoints.takeIf { it.isNotEmpty() && null !in it }?.filterNotNull()?.toSet())
         }
 
         /** For a ticket whose cluster the window does not know (a test's forged ticket): admits nothing. */
-        val NOWHERE: ConfirmedServer = ConfirmedServer(null, null)
+        val NOWHERE: ConfirmedServer = ConfirmedServer(null)
 
         private const val APID_PORT = 50000
         private const val MAX_PORT = 65535
