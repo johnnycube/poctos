@@ -16,10 +16,7 @@ CREATE TABLE action_log (
     roles TEXT NOT NULL,
     node TEXT NOT NULL CHECK (length(node) > 0),
     hostname TEXT NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('REBOOT', 'SHUTDOWN', 'UPGRADE')),
-    -- The installer image of an upgrade, as typed. The owner took the upgrade out before any release (Q66) and it waits
-    -- for after 1.0; the column stays as 0.6's migration made it, and NULL in every row poctos writes.
-    image TEXT CHECK ((image IS NULL) = (action != 'UPGRADE')),
+    action TEXT NOT NULL CHECK (action IN ('REBOOT', 'SHUTDOWN')),
     outcome TEXT NOT NULL CHECK (outcome IN ('STARTED', 'ACCEPTED', 'REFUSED', 'UNKNOWN', 'NOT_SENT')),
     -- A fixed word (TIMEOUT, PERMISSION_DENIED, ...) or Talos's actor id; never a server's message.
     detail TEXT
@@ -41,8 +38,8 @@ BEGIN
 END;
 
 insert:
-INSERT INTO action_log (at, attempt, cluster_id, cluster_name, roles, node, hostname, action, image, outcome, detail)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO action_log (at, attempt, cluster_id, cluster_name, roles, node, hostname, action, outcome, detail)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- Every row of the newest attempt on one machine that was sent: one with a started row.
 selectLatestSent:

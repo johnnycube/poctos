@@ -35,8 +35,6 @@ class SqlActionLog(
                 node = entry.node,
                 hostname = entry.hostname,
                 action = entry.action.name,
-                // The column of the upgrade's image stays in the schema of 0.6's migration; nothing writes it since Q66.
-                image = null,
                 outcome = entry.outcome.name,
                 detail = entry.detail,
             )
@@ -55,9 +53,8 @@ class SqlActionLog(
     suspend fun all(): List<ActionLogEntry> = withContext(context) { queries.selectAll().executeAsList().mapNotNull(::entry) }
 
     /**
-     * An unknown outcome reads as UNKNOWN: an odd row never looks safer than what happened. A row of an action poctos no
-     * longer makes is left out: the schema of 0.6's migration still allows `UPGRADE`, which only a development build
-     * before the owner took the upgrade out (Q66, 8 December 2026) wrote; no release has the action log.
+     * An unknown outcome reads as UNKNOWN: an odd row never looks safer than what happened. A row whose
+     * action this build does not know is left out; the schema allows only REBOOT and SHUTDOWN, so none is expected.
      */
     private fun entry(row: Action_log): ActionLogEntry? = ActionLogEntry(
         at = Codecs.instant(row.at),

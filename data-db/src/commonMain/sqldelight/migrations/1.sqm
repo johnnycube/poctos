@@ -9,9 +9,7 @@ CREATE TABLE action_log (
     roles TEXT NOT NULL,
     node TEXT NOT NULL CHECK (length(node) > 0),
     hostname TEXT NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('REBOOT', 'SHUTDOWN', 'UPGRADE')),
-    -- The installer image of an upgrade, as typed; NULL for a reboot and a shutdown.
-    image TEXT CHECK ((image IS NULL) = (action != 'UPGRADE')),
+    action TEXT NOT NULL CHECK (action IN ('REBOOT', 'SHUTDOWN')),
     outcome TEXT NOT NULL CHECK (outcome IN ('STARTED', 'ACCEPTED', 'REFUSED', 'UNKNOWN', 'NOT_SENT')),
     -- A fixed word (TIMEOUT, PERMISSION_DENIED, ...) or Talos's actor id; never a server's message.
     detail TEXT

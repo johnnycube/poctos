@@ -958,8 +958,8 @@ gRPC status). A confirmed write that was not sent gets one row, "not sent", with
 a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`). A "started" row without an outcome, after the
 process died, reads as "outcome unknown". Never a server message beyond a short status, never a key. The table is
 append-only and keeps its newest 5,000 rows; triggers refuse an update and the deletion of a newer row. The rows
-outlive their cluster. The table keeps the column `image` and the action `UPGRADE` that 0.6's migration made, which
-nothing writes since Q66; a row of an action poctos does not know is left out when it is read. poctos shows a
+outlive their cluster. The table has no column for an installer image and its check allows only the actions
+`REBOOT` and `SHUTDOWN` (Q88: the upgrade left 0.6's first schema before any release held it). poctos shows a
 machine's last write in its **Actions**; there is no export in 0.6. "Last write"
 is the latest attempt that was sent, the one with a "started" row: a confirmed write that was not sent left the
 machine alone, so it neither stands for the last write nor hides an unknown outcome before it.

@@ -89,20 +89,6 @@ class ActionLogTest {
         assertEquals(emptyList(), log.sentSince(lab, "10.20.0.21", at))
     }
 
-    /**
-     * Q66: the upgrade is out, its rows are not. The schema of 0.6's migration still takes one, as a development build
-     * before Q66 wrote it; the log leaves it out rather than read it as another action.
-     */
-    @Test
-    fun `a row of the upgrade a development build wrote is left out`() = runTest {
-        val columns = "at, attempt, cluster_id, cluster_name, roles, node, hostname, action, image, outcome, detail"
-        db.exec("INSERT INTO action_log ($columns) VALUES (0, 'a0', 'lab', 'lab', '', '10.20.0.21', 'h', 'UPGRADE', 'img', 'STARTED', NULL)")
-        assertEquals(emptyList(), log.all())
-        log.append(row())
-        assertEquals(listOf(row()), log.all())
-        assertEquals(2, db.rows("action_log"))
-    }
-
     @Test
     fun `rows cannot be changed or deleted`() = runTest {
         log.append(row())
@@ -112,14 +98,13 @@ class ActionLogTest {
     }
 
     @Test
-    fun `the schema refuses an unknown action, an outcome it does not know and an image on a reboot`() = runTest {
-        val columns = "at, attempt, cluster_id, cluster_name, roles, node, hostname, action, image, outcome, detail"
-        db.exec("INSERT INTO action_log ($columns) VALUES (0, 'a', 'lab', 'lab', '', 'n', 'h', 'REBOOT', NULL, 'STARTED', NULL)")
-        db.assertRejected("INSERT INTO action_log ($columns) VALUES (0, 'a', 'lab', 'lab', '', 'n', 'h', 'RESET', NULL, 'STARTED', NULL)")
-        db.assertRejected("INSERT INTO action_log ($columns) VALUES (0, 'a', 'lab', 'lab', '', 'n', 'h', 'REBOOT', NULL, 'DONE', NULL)")
-        db.assertRejected("INSERT INTO action_log ($columns) VALUES (0, 'a', 'lab', 'lab', '', 'n', 'h', 'REBOOT', 'img', 'STARTED', NULL)")
-        db.assertRejected("INSERT INTO action_log ($columns) VALUES (0, 'a', 'lab', 'lab', '', 'n', 'h', 'UPGRADE', NULL, 'STARTED', NULL)")
-        db.assertRejected("INSERT INTO action_log ($columns) VALUES (0, '', 'lab', 'lab', '', 'n', 'h', 'REBOOT', NULL, 'STARTED', NULL)")
+    fun `the schema refuses an unknown action, the upgrade and an outcome it does not know`() = runTest {
+        val columns = "at, attempt, cluster_id, cluster_name, roles, node, hostname, action, outcome, detail"
+        db.exec("INSERT INTO action_log ($columns) VALUES (0, 'a', 'lab', 'lab', '', 'n', 'h', 'REBOOT', 'STARTED', NULL)")
+        db.assertRejected("INSERT INTO action_log ($columns) VALUES (0, 'a', 'lab', 'lab', '', 'n', 'h', 'RESET', 'STARTED', NULL)")
+        db.assertRejected("INSERT INTO action_log ($columns) VALUES (0, 'a', 'lab', 'lab', '', 'n', 'h', 'REBOOT', 'DONE', NULL)")
+        db.assertRejected("INSERT INTO action_log ($columns) VALUES (0, 'a', 'lab', 'lab', '', 'n', 'h', 'UPGRADE', 'STARTED', NULL)")
+        db.assertRejected("INSERT INTO action_log ($columns) VALUES (0, '', 'lab', 'lab', '', 'n', 'h', 'REBOOT', 'STARTED', NULL)")
     }
 
     @Test
