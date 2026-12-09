@@ -337,21 +337,23 @@ class WriteGateArchitectureTest {
     /**
      * The app's graph builds the gateway, with the graph's one guard, and nothing else does (A0 review): a second
      * gateway built with a second guard would send that guard's tickets. Outside the gateway's own modules, only the
-     * graph calls [GATEWAY]'s factory or constructor, by call, reference, companion, scope function or alias, and no
-     * code holds the companion as a value, from which a later call reaches the factory (review of A1, L3).
+     * graph names [GATEWAY] other than as a type: a call of its factory or constructor, a reference, the companion held
+     * as a value (review of A1, L3), `?.`, an `if`, a scope function or an alias all count (its confirmation pass). The
+     * graph's one line that builds it is the only such use.
      */
     @Test
     fun onlyTheGraphBuildsTheGateway() {
         val repository = module.canonicalFile.parentFile
         val building = mainSources(repository, except = GATEWAY_MODULES).flatMap { file ->
-            linesMatching(code(file.readText()), builds(GATEWAY, GATEWAY_FACTORY)).map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
+            val text = code(file.readText())
+            lines(text, usedAsValue(text, GATEWAY)).map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
         }.toList()
         assertSameLines(GATEWAY_BUILDERS, building)
     }
 
     @Test
     fun theGatewayScanSeesEveryShape() {
-        val built = builds(GATEWAY, GATEWAY_FACTORY)
+        fun built(source: String): Boolean = code(source).let { usedAsValue(it, GATEWAY).any() }
         listOf(
             "val g = $GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)",
             "val g = $GATEWAY . Companion . $GATEWAY_FACTORY(ports, keys, guard)",
@@ -369,7 +371,18 @@ class WriteGateArchitectureTest {
             "fun a() = use($GATEWAY)",
             "fun a(): Any {\n    return $GATEWAY\n}",
             "val pick = { $GATEWAY }",
-        ).forEach { assertTrue(built.containsMatchIn(code(it)), it) }
+            // The confirmation pass of A1: a safe call, an `if` and a scope function before the factory.
+            "val g = $GATEWAY?.$GATEWAY_FACTORY(ports, keys, guard)",
+            "val pick = if (true) $GATEWAY else $GATEWAY\nfun a() = pick.$GATEWAY_FACTORY(ports, keys, guard)",
+            "val g = $GATEWAY.takeIf { true }!!.$GATEWAY_FACTORY(ports, keys, guard)",
+            "val g = x ?: $GATEWAY",
+            "when (x) { $GATEWAY -> Unit }",
+            "val c: $GATEWAY.Companion = TODO()",
+            "val k = $GATEWAY::class",
+            "import io.github.johnnycube.$APP.data.$GATEWAY.Companion",
+            "val g = io.github.johnnycube.$APP.data.$GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)",
+            "val g = $GATEWAY\n    .$GATEWAY_FACTORY(ports, keys, guard)",
+        ).forEach { assertTrue(built(it), it) }
         listOf(
             "fun a(gateway: $GATEWAY) = gateway.sessionFactory",
             "import io.github.johnnycube.$APP.data.$GATEWAY",
@@ -377,7 +390,15 @@ class WriteGateArchitectureTest {
             "val g: $GATEWAY = graph.gateway",
             "fun a(g: $GATEWAY, x: Int) = g",
             "val gs: List<$GATEWAY> = emptyList()",
-        ).forEach { assertFalse(built.containsMatchIn(code(it)), it) }
+            "fun a(): $GATEWAY? = null",
+            "fun a(x: Any) = if (x is $GATEWAY) 1 else if (x !is $GATEWAY) 2 else 3",
+            "val g = x as? $GATEWAY",
+            "val m: Map<String, $GATEWAY> = emptyMap()",
+            "val f: (Int) -> List<$GATEWAY> = { emptyList() }",
+            "fun a(g: io.github.johnnycube.$APP.data.$GATEWAY) = g",
+            "class A(private val gateway: $GATEWAY)",
+            "fun provide$GATEWAY() = Unit",
+        ).forEach { assertFalse(built(it), it) }
     }
 
     /**
@@ -1302,17 +1323,45 @@ class WriteGateArchitectureTest {
         }.toSet()
 
         /**
-         * A gateway built outside its module: [type]'s [factory] by call or reference, also through the companion or a
-         * scope function, its constructor by call or reference, or an alias of the type.
+         * Where [code] names [type] other than as a type: an allow-list of type positions, not a list of the shapes a call
+         * may take (the confirmation pass of A1). The name is a type after `:` (not `::` or `?:`), in a type argument list,
+         * after `is`, `!is`, `as` or `as?`, or in an import without `as`, each time with an optional package before it and
+         * nothing after it that reads it as a value (`.`, `?.`, `::`, `(`). Anything else is the companion or the
+         * constructor used as a value.
          */
-        fun builds(type: String, factory: String) = Regex(
-            """\b$type\s*(\.\s*Companion\s*)?(\.|::)\s*$factory\b|::\s*$type\b|\b$type\s*\(|\bwith\s*\(\s*$type\b|""" +
-                """\b$type\s*\.\s*(Companion|run|let|apply|also)\b|import\s+[\w.]*\b$type\s+as\b|typealias\s+\w+\s*=\s*[\w.]*\b$type\b|""" +
-                // The companion as a value: after `=`, `(`, `,`, `{`, `[`, `return` or `->`, and before the end of the
-                // expression.
-                """(?:[=(,{\[]|\breturn|->)\s*$type\s*(?=[,)\]};]|$)""",
-            RegexOption.MULTILINE,
-        )
+        fun usedAsValue(code: String, type: String): Sequence<Int> =
+            Regex("""\b$type\b""").findAll(code).filterNot { isTypePosition(code, it.range) }.map { it.range.first }
+
+        private val READ_AS_VALUE = Regex("""\s*(\?\s*\.|\.|::|\()""")
+        private val PACKAGE_BEFORE = Regex("""(?:\b[a-z_]\w*\s*\.\s*)+$""")
+        private val TYPE_KEYWORD = Regex("""(?<![\w!])(?:!?is|as\??)$""")
+        private val IMPORT_AS = Regex("""\bas\b""")
+
+        private fun isTypePosition(code: String, name: IntRange): Boolean {
+            if (READ_AS_VALUE.matchAt(code, name.last + 1) != null) return false
+            val line = code.substring(code.lastIndexOf('\n', name.first) + 1).substringBefore('\n').trimStart()
+            if (line.startsWith("import ")) return !IMPORT_AS.containsMatchIn(line)
+            val near = code.substring(maxOf(0, name.first - 200), name.first)
+            val before = (PACKAGE_BEFORE.find(near)?.let { near.substring(0, it.range.first) } ?: near).trimEnd()
+            return (before.endsWith(":") && !before.endsWith("::") && !before.endsWith("?:")) || before.endsWith("<") ||
+                TYPE_KEYWORD.containsMatchIn(before) || (before.endsWith(",") && inTypeArguments(before))
+        }
+
+        /** Whether the end of [before] lies in a type argument list: the nearest unclosed bracket on its line is `<`. */
+        private fun inTypeArguments(before: String): Boolean {
+            var depth = 0
+            var at = before.length - 1
+            while (at >= 0 && before[at] != '\n') {
+                val char = before[at]
+                when {
+                    char == '>' && at > 0 && before[at - 1] == '-' -> at--
+                    char in ")]}>" -> depth++
+                    char in "([{<" -> if (depth == 0) return char == '<' else depth--
+                }
+                at--
+            }
+            return false
+        }
 
         /** The top-level package names a library on a gateway's classpath starts with, by import or fully qualified. */
         private val QUALIFIED = Regex("""(?<!\.\s{0,20})\b(io|okhttp3|okio|com|org|net|dev|kotlinx|kotlin|android|androidx)(\s*\.\s*\w+)+(\s*\.\s*\*)?""")
