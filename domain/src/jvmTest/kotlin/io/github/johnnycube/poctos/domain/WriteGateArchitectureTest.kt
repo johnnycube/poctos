@@ -260,6 +260,14 @@ class WriteGateArchitectureTest {
             "@kotlin.Suppress(\"DEPRECATION\")",
             "val quiet = Suppress::class",
             "@Suppress (QUIET) fun a() = Unit",
+            // The confirmation pass of A1 (M1): backticks hid the annotation from the rule on its arguments.
+            "@`Suppress`(QT) fun a(w: WriteWindow) = WriteWindow.forTests(w)\nconst val QT = \"OPT_\" + \"IN_USAGE_ERROR\"",
+            "@file:`Suppress`(QF)\nconst val QF = \"OPT_\" + \"IN_USAGE_ERROR\"",
+            "@`Suppress`(\"DEPRECATION\")",
+            "@file:`Suppress`(\"MagicNumber\")",
+            "@`kotlin`.Suppress(\"DEPRECATION\")",
+            "import kotlin.`Suppress` as Quiet",
+            "val s = \"\${`Suppress`::class}\"",
         ).forEach { assertTrue(suppressesVisibility(it), it) }
         listOf(
             "@Suppress(\"DEPRECATION\")",
@@ -267,6 +275,7 @@ class WriteGateArchitectureTest {
             "@file:Suppress(\"MagicNumber\")",
             "val invisible = true",
             "// Suppress the warning with @[Suppress(X)]",
+            "/* @`Suppress`(QT) in a comment */ val a = 1",
             "fun noModuleSuppressesTheVisibilityChecks() = Unit",
         ).forEach { assertFalse(suppressesVisibility(it), it) }
     }
@@ -1396,12 +1405,27 @@ class WriteGateArchitectureTest {
         /** One warning's name as a plain literal: no concatenation, no constant, no template. */
         private val PLAIN_NAME = Regex("""\s*"[A-Za-z_]+"\s*""")
 
-        fun suppressesVisibility(text: String): Boolean =
-            FORBIDDEN.containsMatchIn(text) || SUPPRESS_ALIAS.containsMatchIn(text) || otherSuppress(KotlinSource.withoutComments(text)) ||
-                SUPPRESS.findAll(text).any { annotation ->
-                    val arguments = argumentsAfter(text, annotation.range.last + 1) ?: return@any true
+        /**
+         * Every rule on the suppressions runs on one text: the code without comments, its backticks gone as the compiler
+         * reads them, its strings kept (review of A1, M1: ``@`Suppress`(X)`` hid its arguments from a rule on the raw
+         * text). A backticked `Suppress` in the code is refused outright.
+         */
+        fun suppressesVisibility(text: String): Boolean {
+            val code = KotlinSource.withoutComments(text)
+            return FORBIDDEN.containsMatchIn(text) || FORBIDDEN.containsMatchIn(code) || SUPPRESS_ALIAS.containsMatchIn(code) ||
+                backtickedSuppress(text) || otherSuppress(code) ||
+                SUPPRESS.findAll(code).any { annotation ->
+                    val arguments = argumentsAfter(code, annotation.range.last + 1) ?: return@any true
                     arguments.split(',').filter { it.isNotBlank() }.any { !PLAIN_NAME.matches(it) || "INVISIBLE" in it }
                 }
+        }
+
+        private val BACKTICKED_SUPPRESS = Regex("""`\s*Suppress\s*`""")
+        private const val BACKTICKED_MARK = "BacktickedSuppressInTheCode"
+
+        /** A backticked `Suppress` in the code, a string template's included, but not in a comment or a string. */
+        private fun backtickedSuppress(text: String): Boolean =
+            BACKTICKED_SUPPRESS.containsMatchIn(text) && BACKTICKED_MARK in KotlinSource.code(text.replace(BACKTICKED_SUPPRESS, BACKTICKED_MARK))
 
         /** A `Suppress` in [code] that is not the start of `@Suppress(` or `@file:Suppress(`. */
         private fun otherSuppress(code: String): Boolean = SUPPRESS_TOKEN.findAll(code).any { token ->
