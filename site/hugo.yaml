@@ -71,10 +71,6 @@ menu:
     - { name: Privacy, pageRef: /privacy, weight: 3 }
     - { name: Releases, pageRef: /releases, weight: 4 }
     - { name: Search, weight: 5, params: { type: search } }
-    - name: GitHub
-      weight: 6
-      url: https://github.com/johnnycube/poctos
-      params: { icon: github }
 
 params:
   # og:image and twitter:image of every page.
@@ -89,6 +85,13 @@ params:
   repoURL: https://github.com/johnnycube/poctos
   # The source is private until the owner publishes it (decision Q90). true shows the footer link "Source on GitHub".
   sourcePublic: false
+  # When the source goes public, set sourcePublic to true. The {{% source-public %}} blocks in the content and the
+  # footer link then return by themselves. The navbar entry is a static menu item that cannot read the param, so it
+  # was removed while the repository is private. Restore it at the end of menu.main:
+  #     - name: GitHub
+  #       weight: 6
+  #       url: https://github.com/johnnycube/poctos
+  #       params: { icon: github }
 
   navbar:
     # The lockup already spells the name, two-tone; a text title beside it would say it twice.

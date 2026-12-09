@@ -80,7 +80,9 @@ The first two are part of the accessibility, large font and tablet pass that is 
   and the caption say what they show.
 - On a phone with the text size doubled, some pages of the guide scroll sideways: parts of them, such as the link
   to the next page, are wider than the screen. The home page does not.
+{{% source-public %}}
 - The GitHub icon in the bar on top opens a new tab and shows no arrow. A screen reader is told.
+{{% /source-public %}}
 
 ## Report a problem
 
