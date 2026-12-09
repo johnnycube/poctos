@@ -11,12 +11,14 @@ import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 import java.io.File
 import java.io.Serializable
+import java.util.zip.ZipFile
 
 /**
  * One component of a compilation's resolved dependency graph, by its identity: [coordinates] is the module's
  * `group:name` as Gradle resolved it, so an included build that substitutes a published module appears with the same
  * coordinates; [build] and [project] name the project when a project, of this build (`:`) or of an included one,
- * provides it, and are null for a module from a repository. [variants] and [capabilities] are what was selected.
+ * provides it, and are null for a module from a repository. [variants] and [capabilities] are what was selected, and
+ * [requested] what the dependents asked for (`group:name:version`), which a substitution by a renamed project keeps.
  */
 data class ResolvedModule(
     val coordinates: String,
@@ -24,6 +26,25 @@ data class ResolvedModule(
     val project: String?,
     val variants: List<String>,
     val capabilities: List<String>,
+    val requested: List<String> = emptyList(),
+) : Serializable {
+    private companion object {
+        private const val serialVersionUID = 2L
+    }
+}
+
+/**
+ * One file the compile classpath configuration resolved, with what it is the artifact of: [component] is `group:name`
+ * of a module, the build and path of a project (`:` `:domain`, `:talos-kmp` `:talos-kmp-client`), or empty for a file
+ * that no component explains (a `files(…)` dependency); [project] and [build] are set for a project. [variant] is the
+ * variant it was selected from.
+ */
+data class ResolvedArtifact(
+    val file: String,
+    val component: String,
+    val build: String?,
+    val project: String?,
+    val variant: String,
 ) : Serializable {
     private companion object {
         private const val serialVersionUID = 1L
@@ -32,11 +53,12 @@ data class ResolvedModule(
 
 /**
  * What one Kotlin compilation of a module compiles against, as the root build file collects it when the check runs:
- * the resolved graph of its compile classpath configuration, the files its compile task hands the compiler (what the
- * compiler really sees, whatever a build file added to the task), and its compiler arguments with every opt-in spelled
- * `-opt-in=…` (the task's options and its source sets' language settings). [main] is false for a test compilation,
- * named like a test ([CompileClasspathRules.isTestNamed]: `test`, `hostTest`, `debugUnitTest`), and true for every
- * other one: a target's `main`, a shared source set's metadata, an Android app's variants, the desktop's `dev`.
+ * the resolved graph of its compile classpath configuration and its resolved artifacts, the files its compile task
+ * hands the compiler (what the compiler really sees, whatever a build file added to the task), and its compiler
+ * arguments with every opt-in spelled `-opt-in=…` (the task's options and its source sets' language settings).
+ * [main] is false for a test compilation, named like a test ([CompileClasspathRules.isTestNamed]: `test`, `hostTest`,
+ * `debugUnitTest`), and true for every other one: a target's `main`, a shared source set's metadata, an Android app's
+ * variants, the desktop's `dev`.
  */
 data class CompilationClasspath(
     val name: String,
@@ -44,122 +66,203 @@ data class CompilationClasspath(
     val modules: List<ResolvedModule>,
     val files: List<String>,
     val arguments: List<String>,
+    val artifacts: List<ResolvedArtifact> = emptyList(),
 ) : Serializable {
     private companion object {
-        private const val serialVersionUID = 1L
+        private const val serialVersionUID = 2L
     }
 }
 
 /**
+ * What the build gives every compilation, from the root build file: the flag that raises a suppressed error to an error
+ * ([suppressionFlag]; the fence relies on it), each module's main output (the class folders of its compilations that
+ * are not tests), and the folders whose files Gradle itself made from resolved artifacts ([cacheRoots]: its caches, the
+ * Kotlin/Native distribution).
+ */
+data class FenceContext(
+    val repository: File,
+    val modules: Map<String, File>,
+    val writesModule: String,
+    val writeMarker: String,
+    val fixtureMarker: String,
+    val suppressionFlag: String,
+    val mainOutputs: Map<String, List<File>> = emptyMap(),
+    val cacheRoots: List<File> = emptyList(),
+    /** Whether a jar, a klib or a class folder holds the library's writes package, by its content. */
+    val holdsWrites: (File) -> Boolean = { false },
+)
+
+/**
  * The write fence of M4-5 on what each compilation really resolves, not on what a build file declares. A module that
  * does not have the library's writes artifact on its compile classpath cannot call a write, and no `@Suppress` changes
- * that (the root build file raises a suppressed error to an error), so this is the guarantee; `checkModuleDependencies`
- * only reads declarations, and the `checkWriteFence` canary only shows that the compiler still refuses. The same in
- * pock8s and poctos.
+ * that, as long as every compilation raises a suppressed error to an error; so this is the guarantee.
+ * `checkModuleDependencies` only reads declarations, and the `checkWriteFence` canary only shows that the compiler still
+ * refuses. The same in pock8s and poctos.
  *
+ * - Every compilation gets the flag that raises a suppressed error to an error, and no other argument of its option;
+ *   every other argument is an opt-in or one of [ARGUMENTS] (or starts like one of [ARGUMENT_PREFIXES]), so nothing
+ *   lowers it.
  * - The writes artifact appears in no compilation, main or test, of any module but the write channel: by module
- *   identity (`group:name` or a project named like it in any build, so a substitution by an included build counts),
- *   and by file name for a file no dependency explains.
+ *   identity (`group:name` or a project named like it in any build, so a substitution by an included build counts), by
+ *   what the dependents requested (a substitution by a renamed project), and by content: any jar, klib or class folder
+ *   on the compiler's path that holds the library's writes package, whatever the file is named.
  * - The write opt-in appears in no compiler argument of any module but the write channel.
- * - The test fixtures' opt-in appears in no main compilation: the root build file gives it to the test compilations by
- *   their own names, and this keeps it so whatever a task is named.
- * - Every file a main compilation reads from inside the repository is another module's main output (review L-new, T10):
- *   it lies in a module's build output, no folder or file of its path there is named like a test, and that module is a
- *   project dependency of the compilation, resolved without a test variant. A module's own build output counts too
- *   (a shared source set's metadata, the libraries Kotlin transformed for it, an Android app's R classes), if nothing
- *   in its path is named like a test. Compiled test classes on a main classpath, by `files(…)`, by a `fileTree`, by a
- *   jar or through the compile task, fail it.
+ * - The test fixtures' opt-in appears in no main compilation.
+ * - Every file a main compilation reads is explained (review M3, T10), wherever it lies: a resolved artifact of a
+ *   module or a project selected from a variant not named like a test; the main output of the module itself or of a
+ *   project it depends on (the class folders of their compilations that are not tests, and the Android library
+ *   jars of [ANDROID_OUTPUTS] of a variant not named like a test); the module's own Kotlin metadata transforms and
+ *   Android R classes of a variant; or a file under the roots the build names (Gradle's module and transform caches,
+ *   the Kotlin/Native distribution, the Android SDK's platforms). A `files(…)`
+ *   dependency, a jar a build file packed from test output, a folder outside the build: none is explained.
  */
 object CompileClasspathRules {
-    /** A word `test` or `tests` in a file name, as in `domain-test.jar` or `helpers_tests`, but not `latest`. */
+    /** A word `test` or `tests` in a name, as in `domain-test.jar` or `helpers_tests`, but not `latest`. */
     private val TEST_WORD = Regex("""(?i)(?<![a-z])tests?(?![a-z])""")
 
-    /** A folder or file named like a test: [SourceFolderRules.isTestNamed] or with the word `test` in it. */
+    /** A compilation, a variant or a set named like a test: [SourceFolderRules.isTestNamed] or with the word `test` in it. */
     fun isTestNamed(segment: String): Boolean = SourceFolderRules.isTestNamed(segment) || TEST_WORD.containsMatchIn(segment)
 
     /**
-     * What [compilations] of the module [module] break. [modules] maps every module of the build to its folder, and
-     * [repository] is the root folder. The writes artifact and the write opt-in belong to [writesModule] alone.
+     * Compiler arguments the build uses today besides the suppression flag and opt-ins. Any other one fails, so a flag
+     * that lowers the suppression flag, or one that warns less, cannot slip in; a new one is added here in a reviewed
+     * commit.
      */
-    fun violations(
-        module: String,
-        repository: File,
-        modules: Map<String, File>,
-        compilations: List<CompilationClasspath>,
-        writesModule: String,
-        writeMarker: String,
-        fixtureMarker: String,
-    ): List<String> = compilations.sortedBy { it.name }.flatMap { compilation ->
-        val channel = if (module == writesModule) emptyList() else writesViolations(compilation, writeMarker)
-        val fixture = compilation.arguments.filter { compilation.main && fixtureMarker in it }
-            .map { "${compilation.name} is a main compilation with the test fixtures' opt-in: $it" }
-        val output = if (compilation.main) outputViolations(module, repository, modules, compilation) else emptyList()
-        channel + fixture + output
-    }.distinct()
+    val ARGUMENTS = setOf(
+        "-Xallow-unstable-dependencies",
+        "-Xuse-inline-scopes-numbers",
+        "-P",
+        "plugin:androidx.compose.compiler.plugins.kotlin:generateFunctionKeyMetaAnnotations=true",
+    )
 
-    private fun writesViolations(compilation: CompilationClasspath, writeMarker: String): List<String> {
+    /** Arguments known by their start: the order of the compiler plugins the build applies. */
+    val ARGUMENT_PREFIXES = listOf("-Xcompiler-plugin-order=")
+
+    /** The Android library outputs, under `build/intermediates/<kind>/<variant>/`, that hold a module's main classes. */
+    val ANDROID_OUTPUTS = setOf(
+        "compile_library_classes_jar", "runtime_library_classes_jar", "runtime_library_classes_dir", "full_jar",
+        "aar_main_jar", "compile_r_class_jar", "compile_and_runtime_not_namespaced_r_class_jar",
+    )
+
+    /** What [compilations] of the module [module] break, in [context]. */
+    fun violations(module: String, compilations: List<CompilationClasspath>, context: FenceContext): List<String> =
+        compilations.sortedBy { it.name }.flatMap { compilation ->
+            val channel = if (module == context.writesModule) emptyList() else writesViolations(compilation, context)
+            val fixture = compilation.arguments.filter { compilation.main && context.fixtureMarker in it }
+                .map { "${compilation.name} is a main compilation with the test fixtures' opt-in: $it" }
+            val output = if (compilation.main) unexplained(module, compilation, context) else emptyList()
+            argumentViolations(compilation, context.suppressionFlag) + channel + fixture + output
+        }.distinct()
+
+    private fun argumentViolations(compilation: CompilationClasspath, flag: String): List<String> {
+        val option = flag.substringBefore('=')
+        val missing = if (flag in compilation.arguments) emptyList() else listOf("${compilation.name} does not get $flag")
+        val other = compilation.arguments.filter { it != flag && !it.startsWith("-opt-in=") && (it.startsWith(option) || !known(it)) }
+            .map { "${compilation.name} gets $it, which the fence does not know: it might lower $flag" }
+        return missing + other
+    }
+
+    private fun known(argument: String): Boolean =
+        argument in ARGUMENTS || ARGUMENT_PREFIXES.any { prefix -> argument.startsWith(prefix) && argument.length > prefix.length }
+
+    private fun writesViolations(compilation: CompilationClasspath, context: FenceContext): List<String> {
         val resolved = compilation.modules.filter { isWritesModule(it) }
             .map { "${compilation.name} resolves the writes artifact (${describe(it)}): only the write channel may" }
-        val files = compilation.files.map(::File).filter { file -> ModuleDependencyRules.isWritesArtifact(file.name) || isWritesProjectOutput(file) }
-            .map { "${compilation.name} compiles against ${it.path}, the writes artifact: only the write channel may" }
-        val marker = compilation.arguments.filter { writeMarker in it }
+        val artifacts = compilation.artifacts.filter { ModuleDependencyRules.isWritesArtifact(it.component.substringAfterLast(':')) }
+            .map { "${compilation.name} resolves the writes artifact ${it.component} as ${it.file}: only the write channel may" }
+        val files = compilation.files.map(::File).filter { file ->
+            ModuleDependencyRules.isWritesArtifact(file.name) || isWritesProjectOutput(file) || context.holdsWrites(file)
+        }.map { "${compilation.name} compiles against ${it.path}, which holds the library's writes: only the write channel may" }
+        val marker = compilation.arguments.filter { context.writeMarker in it }
             .map { "${compilation.name} opts in to the writes ($it): only the write channel may" }
-        return resolved + files + marker
+        return resolved + artifacts + files + marker
     }
 
     private fun isWritesModule(module: ResolvedModule): Boolean =
         ModuleDependencyRules.isWritesArtifact(module.coordinates.substringAfter(':')) ||
-            module.project?.substringAfterLast(':')?.let(ModuleDependencyRules::isWritesArtifact) == true
+            module.project?.substringAfterLast(':')?.let(ModuleDependencyRules::isWritesArtifact) == true ||
+            module.requested.any { selector -> selector.split(':').getOrNull(1)?.let(ModuleDependencyRules::isWritesArtifact) == true }
 
     /** A file of the writes artifact's own project folder, in whatever build it lies (`…/talos-kmp-writes/build/…`). */
     private fun isWritesProjectOutput(file: File): Boolean =
         file.invariantSeparatorsPath.split('/').zipWithNext().any { (folder, next) -> next == "build" && ModuleDependencyRules.isWritesArtifact(folder) }
 
     private fun describe(module: ResolvedModule): String =
-        listOfNotNull(module.coordinates.ifEmpty { null }, module.project?.let { "project $it of build ${module.build}" }).joinToString(", ")
+        listOfNotNull(
+            module.coordinates.ifEmpty { null },
+            module.project?.let { "project $it of build ${module.build}" },
+            module.requested.ifEmpty { null }?.let { "requested as ${it.joinToString()}" },
+        ).joinToString(", ")
 
-    private fun outputViolations(module: String, repository: File, modules: Map<String, File>, compilation: CompilationClasspath): List<String> {
-        val root = repository.absoluteFile.normalize()
-        val folders = modules.mapValues { it.value.absoluteFile.normalize() }
-        // Projects of this build the compilation depends on, by name, and those it resolved with a test variant.
+    private fun unexplained(module: String, compilation: CompilationClasspath, context: FenceContext): List<String> {
         val ofThisBuild = compilation.modules.filter { it.build == ":" && it.project != null }
-        val dependedOn = ofThisBuild.mapNotNull { it.project?.substringAfterLast(':') }.toSet()
+        val dependedOn = ofThisBuild.mapNotNull { it.project?.substringAfterLast(':') }.toSet() + module
         val testVariants = ofThisBuild.filter { resolved ->
             val name = resolved.project!!.substringAfterLast(':')
             resolved.variants.any { variant -> variant.split(':', ' ', '\'').any(::isTestNamed) } ||
                 resolved.capabilities.any { capability -> capability.substringAfter(':') != name }
         }.map { "${compilation.name} resolves ${it.project} as ${it.variants.joinToString()} (${it.capabilities.joinToString()}): not its main variant" }
-        val files = compilation.files.map { File(it).absoluteFile.normalize() }.mapNotNull { file ->
-            val inRepository = file.relativeToOrNull(root)?.invariantSeparatorsPath
-            if (inRepository == null || inRepository == ".." || inRepository.startsWith("../")) return@mapNotNull null
-            val owner = folders.entries
-                .filter { (_, folder) -> file.startsWith(folder) }
-                .maxByOrNull { (_, folder) -> folder.path.length }
-            val why = when {
-                owner == null -> "in the repository, but in no module"
-                else -> {
-                    val (name, folder) = owner
-                    val relative = file.relativeTo(folder).invariantSeparatorsPath
-                    when {
-                        !relative.startsWith("build/") -> "in $name, but not in its build output"
-                        relative.split('/').drop(1).any(::isTestNamed) -> "test output of $name"
-                        name != module && name !in dependedOn -> "the output of $name, which the compilation does not depend on"
-                        else -> null
-                    }
-                }
-            }
-            why?.let { "${compilation.name} compiles against ${file.path}: $it" }
-        }
+        val artifacts = compilation.artifacts
+            .filter { it.component.isNotEmpty() && !isTestNamed(it.variant) }
+            .filter { it.build != ":" || it.project?.substringAfterLast(':') in dependedOn }
+            .map { File(it.file).absoluteFile.normalize() }
+        val outputs = context.mainOutputs.filterKeys { it in dependedOn }.values.flatten().map { it.absoluteFile.normalize() }
+        val own = context.modules[module]?.absoluteFile?.normalize()?.resolve("build")
+        val builds = context.modules.filterKeys { it in dependedOn }.values.map { it.absoluteFile.normalize().resolve("build") }
+        val roots = context.cacheRoots.map { it.absoluteFile.normalize() }
+        val files = compilation.files.map { File(it).absoluteFile.normalize() }.filterNot { file ->
+            artifacts.any { file.startsWith(it) } || outputs.any { file.startsWith(it) } || roots.any { file.startsWith(it) } ||
+                (own != null && isOwnBuildOutput(file, own)) || builds.any { isAndroidOutput(file, it) }
+        }.map { "${compilation.name} compiles against ${it.path}, which is no resolved artifact and no main output of a module it depends on" }
         return testVariants + files
+    }
+
+    /** A main variant's Android library output ([ANDROID_OUTPUTS]) of a module, in its build folder [build]. */
+    private fun isAndroidOutput(file: File, build: File): Boolean {
+        if (!file.startsWith(build)) return false
+        val parts = file.relativeTo(build).invariantSeparatorsPath.split('/')
+        return parts.size > 3 && parts[0] == "intermediates" && parts[1] in ANDROID_OUTPUTS && !isTestNamed(parts[2])
+    }
+
+    /** The module's own Kotlin metadata transforms, and an Android app's R classes of a variant that is not a test. */
+    private fun isOwnBuildOutput(file: File, build: File): Boolean {
+        if (!file.startsWith(build)) return false
+        val parts = file.relativeTo(build).invariantSeparatorsPath.split('/')
+        return parts.first() == "kotlinTransformedMetadataLibraries" ||
+            (parts.take(2) == listOf("intermediates", "compile_r_class_jar") && parts.size > 2 && !isTestNamed(parts[2]))
+    }
+}
+
+/**
+ * Whether a file on a compiler's path holds a package by content: a jar, a klib or a metadata jar that has an entry in
+ * the package (`io/github/…/writes/` or Kotlin metadata's `package_io.github.….writes`), or a class or klib folder
+ * that has it. Each file is read once per build and size, as the same libraries sit on many compilations.
+ */
+object PackageContent {
+    private val seen = HashMap<String, Boolean>()
+
+    fun holds(file: File, dotted: String): Boolean {
+        val key = "${file.path}|${file.lastModified()}|${file.length()}|$dotted"
+        synchronized(seen) { seen[key]?.let { return it } }
+        val slashed = dotted.replace('.', '/') + "/"
+        val metadata = "package_$dotted"
+        val found = when {
+            file.isDirectory -> file.resolve(slashed).isDirectory || file.walkTopDown().maxDepth(4).any { it.name == metadata }
+            file.isFile -> runCatching { ZipFile(file).use { zip -> zip.entries().asSequence().any { slashed in it.name || metadata in it.name } } }
+                .getOrDefault(false)
+            else -> false
+        }
+        synchronized(seen) { seen[key] = found }
+        return found
     }
 }
 
 /**
  * Fails when a compilation of this module breaks [CompileClasspathRules]. Registered and fed by the root build file in
  * every module and part of `check`; it runs after every compile classpath it judges is built. Its report is `build-id`,
- * one `compilation` line per compilation judged, and `OK` or one `VIOLATION` line per break; the domain's
- * `WriteFenceReportsTest` asserts that every module's report is of this build, judged the compilations the root build
- * file knows and says `OK`.
+ * one `compilation` line per compilation judged with its arguments, and `OK` or one `VIOLATION` line per break; the
+ * domain's `WriteFenceReportsTest` asserts that every module's report is of this build, judged the compilations the root
+ * build file knows and says `OK`.
  */
 abstract class CheckCompileClasspaths : DefaultTask() {
     /** The id of this build, new in every build, so the check runs every time and its report names the build. */
@@ -186,9 +289,25 @@ abstract class CheckCompileClasspaths : DefaultTask() {
     @get:Input
     abstract val writeMarker: Property<String>
 
+    /** The library's writes package, dotted, which no other module's compiler may see. */
+    @get:Input
+    abstract val writesPackage: Property<String>
+
     /** The marker of the test fixtures' second write authority, by its qualified name. */
     @get:Input
     abstract val fixtureMarker: Property<String>
+
+    /** The flag every compilation must get, which raises a suppressed error to an error. */
+    @get:Input
+    abstract val suppressionFlag: Property<String>
+
+    /** Every module's main output: the class folders of its compilations that are not tests. */
+    @get:Input
+    abstract val mainOutputs: MapProperty<String, List<String>>
+
+    /** The folders whose files Gradle made from resolved artifacts: its caches, the Kotlin/Native distribution. */
+    @get:Input
+    abstract val cacheRoots: ListProperty<String>
 
     @get:OutputFile
     abstract val report: RegularFileProperty
@@ -196,22 +315,27 @@ abstract class CheckCompileClasspaths : DefaultTask() {
     @TaskAction
     fun check() {
         val compilations = compilations.get()
-        val violations = CompileClasspathRules.violations(
-            module = moduleName.get(),
+        val dotted = writesPackage.get()
+        val context = FenceContext(
             repository = File(repository.get()),
             modules = modules.get().mapValues { File(it.value) },
-            compilations = compilations,
             writesModule = writesModule.get(),
             writeMarker = writeMarker.get(),
             fixtureMarker = fixtureMarker.get(),
+            suppressionFlag = suppressionFlag.get(),
+            mainOutputs = mainOutputs.get().mapValues { entry -> entry.value.map(::File) },
+            cacheRoots = cacheRoots.get().map(::File),
+            holdsWrites = { PackageContent.holds(it, dotted) },
         )
+        val violations = CompileClasspathRules.violations(moduleName.get(), compilations, context)
         val reportFile = report.get().asFile
         reportFile.parentFile.mkdirs()
         reportFile.writeText(
             "build-id: ${buildId.get()}\n" +
                 compilations.sortedBy { it.name }.joinToString("") { compilation ->
                     "compilation ${compilation.name} (${if (compilation.main) "main" else "test"}): " +
-                        "${compilation.modules.size} modules, ${compilation.files.size} files\n"
+                        "${compilation.modules.size} modules, ${compilation.artifacts.size} artifacts, ${compilation.files.size} files\n" +
+                        "  arguments: ${compilation.arguments.joinToString(" ")}\n"
                 } +
                 violations.joinToString("") { "VIOLATION $it\n" }.ifEmpty { "$REPORT_OK\n" },
         )

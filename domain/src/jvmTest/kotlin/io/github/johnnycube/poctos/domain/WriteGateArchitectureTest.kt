@@ -1271,7 +1271,7 @@ class WriteGateArchitectureTest {
             // The test fixtures' marker, for the test compilations by their own names; and the write fence reading what
             // every compilation enables, for checkCompileClasspaths and the canary.
             "build.gradle.kts: if (isTest(compilation)) compilerOptions.freeCompilerArgs.add(\"-opt-in=\$fenceFixtureMarker\")",
-            "build.gradle.kts: options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets" +
+            "build.gradle.kts: silenced + options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets" +
                 ".flatMap { it.languageSettings.optInAnnotationsInUse }).map { \"-opt-in=\$it\" }",
             "domain-testing/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.SecondWriteAuthority\")",
         )

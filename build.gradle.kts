@@ -32,10 +32,13 @@ tasks.named("check") {
 // every other copy of it, or of a flag that undoes it, out of the repository. The same in pock8s and poctos.
 //
 // The write fence relies on this flag (M4-5): a module without the library's writes artifact on its compile classpath
-// cannot call a write, because the compiler's missing-class errors can then not be suppressed either.
+// cannot call a write, because the compiler's missing-class errors can then not be suppressed either. A module that sets
+// its compiler arguments instead of adding to them would drop it, so checkCompileClasspaths requires it in every
+// compilation and refuses any argument it does not know.
+val suppressionIsAnError = "-Xwarning-level=ERROR_SUPPRESSION:error"
 subprojects {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
-        compilerOptions.freeCompilerArgs.add("-Xwarning-level=ERROR_SUPPRESSION:error")
+        compilerOptions.freeCompilerArgs.add(suppressionIsAnError)
     }
 }
 
@@ -213,8 +216,26 @@ project(":domain") {
 val fenceWriteMarker = "io.github.johnnycube.taloskmp.writes.TalosWriteApi"
 val fenceFixtureMarker = "io.github.johnnycube.poctos.domain.testing.WriteAuthorityFixture"
 val fenceWritesModule = "data-talos-writes"
+// The library's writes package, which checkCompileClasspaths looks for in every jar and class folder a compiler gets.
+val fenceWritesPackage = fenceWriteMarker.substringBeforeLast('.')
+// Every module's main output, the class folders of its compilations that are not tests, for checkCompileClasspaths.
+val fenceMainOutputs = sortedMapOf<String, MutableList<FileCollection>>()
 // The catalog's Kotlin version, read here: inside `subprojects` the catalog accessor would look in the module.
 val fenceKotlin = libs.versions.kotlin
+// The folders whose files need no other explanation on a compiler's path: where Gradle keeps downloaded modules and what
+// its transforms made of resolved artifacts, this Kotlin's Kotlin/Native distribution (its platform libraries) and the
+// Android SDK's platforms and build tools (android.jar and the lambda stubs). Nothing else in the caches, the home
+// folder or the SDK counts.
+val fenceCacheRoots = run {
+    val caches = gradle.gradleUserHomeDir.resolve("caches")
+    val konan = File(System.getenv("KONAN_DATA_DIR") ?: "${System.getProperty("user.home")}/.konan")
+    val local = rootDir.resolve("local.properties").takeIf { it.isFile }
+        ?.let { file -> java.util.Properties().apply { file.reader().use(::load) }.getProperty("sdk.dir") }
+    val sdk = (local ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT"))?.let(::File)
+    listOf(caches.resolve("modules-2/files-2.1"), caches.resolve("${gradle.gradleVersion}/transforms")) +
+        konan.listFiles { file -> file.name.startsWith("kotlin-native-prebuilt-") && file.name.endsWith("-${fenceKotlin.get()}") }.orEmpty() +
+        listOfNotNull(sdk?.resolve("platforms"), sdk?.resolve("build-tools"))
+}.map { it.absolutePath }
 val moduleFolders = subprojects.associate { it.name to it.projectDir.absolutePath }
 val fenceCompilations = sortedMapOf<String, MutableList<String>>()
 val fenceChecks = mutableListOf<String>()
@@ -239,10 +260,13 @@ subprojects {
     // `debugAndroidTest`); every other one, a variant, a shared set's metadata or the desktop's `dev`, is judged as main.
     fun isTest(compilation: org.jetbrains.kotlin.gradle.plugin.KotlinCompilation<*>): Boolean =
         io.github.johnnycube.poctos.buildlogic.CompileClasspathRules.isTestNamed(compilation.name)
-    // A compilation's compiler arguments, every marker it enables spelled as a flag, from its task and its source sets.
+    // A compilation's compiler arguments, every marker it enables spelled as a flag, from its task and its source sets,
+    // and the typed option that silences warnings as the flag it stands for.
     fun argumentsOf(compilation: org.jetbrains.kotlin.gradle.plugin.KotlinCompilation<*>): List<String> = compilation.compileTaskProvider.get().compilerOptions.let { options ->
-        options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets.flatMap { it.languageSettings.optInAnnotationsInUse }).map { "-opt-in=$it" }
+        val silenced = listOfNotNull("-nowarn".takeIf { options.suppressWarnings.get() })
+        silenced + options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets.flatMap { it.languageSettings.optInAnnotationsInUse }).map { "-opt-in=$it" }
     }
+    val ownMainOutputs = fenceMainOutputs.getOrPut(name) { mutableListOf() }
     val classpaths = tasks.register<io.github.johnnycube.poctos.buildlogic.CheckCompileClasspaths>("checkCompileClasspaths") {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Fails if a compilation resolves the writes artifact outside the write channel, or a main one compiles test output."
@@ -252,7 +276,11 @@ subprojects {
         modules.set(moduleFolders)
         writesModule.set(fenceWritesModule)
         writeMarker.set(fenceWriteMarker)
+        writesPackage.set(fenceWritesPackage)
         fixtureMarker.set(fenceFixtureMarker)
+        suppressionFlag.set(suppressionIsAnError)
+        mainOutputs.set(provider { fenceMainOutputs.mapValues { (_, outputs) -> outputs.flatMap { it.files }.map { it.absolutePath }.sorted() } })
+        cacheRoots.set(fenceCacheRoots)
         report.set(layout.buildDirectory.file("reports/compile-classpaths.txt"))
     }
     fenceChecks += "$path:checkCompileClasspaths"
@@ -266,13 +294,15 @@ subprojects {
             compileTask.configure {
                 if (isTest(compilation)) compilerOptions.freeCompilerArgs.add("-opt-in=$fenceFixtureMarker")
             }
+            if (!isTest(compilation)) ownMainOutputs += compilation.output.classesDirs
             val configuration = configurations.named(compilation.compileDependencyConfigurationName)
             val libraries = compileTask.map { (it as org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool).libraries }
             classpaths.configure {
                 dependsOn(libraries)
                 compilations.add(
                     provider {
-                        val graph = configuration.get().incoming.resolutionResult.allComponents.filterNot { component ->
+                        val incoming = configuration.get().incoming
+                        val graph = incoming.resolutionResult.allComponents.filterNot { component ->
                             val id = component.id
                             id is org.gradle.api.artifacts.component.ProjectComponentIdentifier && id.build.buildPath == ":" && id.projectPath == module.path
                         }.map { component ->
@@ -283,6 +313,23 @@ subprojects {
                                 project = id?.projectPath,
                                 variants = component.variants.map { it.displayName },
                                 capabilities = component.variants.flatMap { variant -> variant.capabilities.map { "${it.group}:${it.name}" } },
+                                requested = component.dependents.map { it.requested.displayName }.distinct().sorted(),
+                            )
+                        }
+                        // What each resolved file is the artifact of; a file dependency has no component.
+                        val artifacts = incoming.artifactView { isLenient = true }.artifacts.artifacts.map { artifact ->
+                            val id = artifact.id.componentIdentifier
+                            val project = id as? org.gradle.api.artifacts.component.ProjectComponentIdentifier
+                            io.github.johnnycube.poctos.buildlogic.ResolvedArtifact(
+                                file = artifact.file.absolutePath,
+                                component = when (id) {
+                                    is org.gradle.api.artifacts.component.ModuleComponentIdentifier -> "${id.group}:${id.module}"
+                                    is org.gradle.api.artifacts.component.ProjectComponentIdentifier -> "${id.build.buildPath} ${id.projectPath}"
+                                    else -> ""
+                                },
+                                build = project?.build?.buildPath,
+                                project = project?.projectPath,
+                                variant = artifact.variant.displayName,
                             )
                         }
                         io.github.johnnycube.poctos.buildlogic.CompilationClasspath(
@@ -291,6 +338,7 @@ subprojects {
                             modules = graph,
                             files = libraries.get().files.map { it.absolutePath }.sorted(),
                             arguments = argumentsOf(compilation),
+                            artifacts = artifacts,
                         )
                     },
                 )

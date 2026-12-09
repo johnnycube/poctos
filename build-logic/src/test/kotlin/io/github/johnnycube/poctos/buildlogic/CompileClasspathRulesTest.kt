@@ -8,34 +8,51 @@ import kotlin.test.assertTrue
 /** The write fence's classpath rule and the gateways' target rule (M4-5). The same in pock8s and poctos. */
 class CompileClasspathRulesTest {
     private val repository = File("/repo")
-    private val modules = listOf("domain", "domain-testing", "data-talos", "data-talos-writes", "feature-a", "app-android")
-        .associateWith { repository.resolve(it) }
+    private val flag = "-Xsome-level=QUIET:error"
 
     private fun project(name: String, variant: String = "jvmApiElements", capability: String = "io.github.johnnycube.app:$name") =
         ResolvedModule("io.github.johnnycube.app:$name", ":", ":$name", listOf(variant), listOf(capability))
+
+    private fun artifact(file: String, project: String, variant: String = "jvmApiElements") =
+        ResolvedArtifact(file, ": :$project", ":", ":$project", variant)
+
+    private fun library(file: String, component: String) = ResolvedArtifact(file, component, null, null, "jvmApiElements-published")
 
     private val client = ResolvedModule("io.github.johnnycube:talos-kmp-client", null, null, listOf("jvmApiElements-published"), emptyList())
 
     /** talos-kmp's writes artifact as the included build substitutes it: a project of another build, same coordinates. */
     private val substitutedWrites = ResolvedModule("io.github.johnnycube:talos-kmp-writes", ":talos-kmp", ":talos-kmp-writes", listOf("jvmApiElements"), emptyList())
 
+    private val domainJar = "/repo/domain/build/libs/domain-jvm.jar"
+    private val clientJar = "/home/u/.gradle/caches/modules-2/files-2.1/io.github.johnnycube/talos-kmp-client/0.2.0/x/talos-kmp-client-jvm-0.2.0.jar"
+
     private fun compilation(
         name: String = "jvm/main",
         main: Boolean = true,
         modules: List<ResolvedModule> = listOf(project("domain"), client),
-        files: List<String> = listOf("/repo/domain/build/libs/domain-jvm.jar", "/cache/talos-kmp-client-jvm-0.2.0.jar"),
-        arguments: List<String> = emptyList(),
-    ) = CompilationClasspath(name, main, modules, files, arguments)
+        files: List<String> = listOf(domainJar, clientJar),
+        arguments: List<String> = listOf(flag),
+        artifacts: List<ResolvedArtifact> = listOf(artifact(domainJar, "domain"), library(clientJar, "io.github.johnnycube:talos-kmp-client")),
+    ) = CompilationClasspath(name, main, modules, files, arguments, artifacts)
 
-    private fun violations(module: String, vararg compilations: CompilationClasspath) = CompileClasspathRules.violations(
-        module = module,
+    private val context = FenceContext(
         repository = repository,
-        modules = modules,
-        compilations = compilations.toList(),
+        modules = listOf("domain", "domain-testing", "data-talos", "data-talos-writes", "feature-a", "app-android").associateWith { repository.resolve(it) },
         writesModule = "data-talos-writes",
         writeMarker = "lib.writes.WriteMarker",
         fixtureMarker = "app.testing.FixtureMarker",
+        suppressionFlag = flag,
+        mainOutputs = mapOf(
+            "domain" to listOf(File("/repo/domain/build/classes/kotlin/jvm/main"), File("/repo/domain/build/classes/kotlin/metadata/commonMain")),
+            "data-talos" to listOf(File("/repo/data-talos/build/classes/kotlin/jvm/main")),
+            "feature-a" to listOf(File("/repo/feature-a/build/classes/kotlin/metadata/commonMain")),
+        ),
+        cacheRoots = listOf(File("/home/u/.gradle/caches"), File("/home/u/.konan")),
+        holdsWrites = { it.name == "renamed.jar" || it.path.endsWith("/plain/classes") },
     )
+
+    private fun violations(module: String, vararg compilations: CompilationClasspath) =
+        CompileClasspathRules.violations(module, compilations.toList(), context)
 
     @Test
     fun `today's shapes pass`() {
@@ -45,30 +62,41 @@ class CompileClasspathRulesTest {
             name = "jvm/test", main = false,
             modules = listOf(project("domain"), project("domain-testing"), client),
             files = listOf("/repo/data-talos/build/classes/kotlin/jvm/main", "/repo/domain-testing/build/libs/domain-testing-jvm.jar"),
-            arguments = listOf("-opt-in=app.testing.FixtureMarker"),
+            arguments = listOf(flag, "-opt-in=app.testing.FixtureMarker"),
         )
         assertEquals(emptyList(), violations("data-talos", test))
-        // A shared source set's metadata reads its parents' output and the libraries Kotlin transformed for it; an app its R
-        // classes and the Android libraries' compile jars.
+        // A shared source set's metadata reads its own output, the libraries Kotlin transformed for it and a dependency's
+        // metadata; an iOS compilation the Kotlin/Native distribution; an app its R classes and a library's compile jar.
         val metadata = compilation(
             name = "metadata/iosMain",
             files = listOf(
                 "/repo/feature-a/build/classes/kotlin/metadata/commonMain",
                 "/repo/feature-a/build/kotlinTransformedMetadataLibraries/commonMain/org.jetbrains.kotlinx-kotlinx-coroutines-core-commonMain.klib",
-                "/repo/domain/build/classes/kotlin/metadata/iosMain/klib/domain_iosMain",
+                "/repo/domain/build/classes/kotlin/metadata/commonMain/klib/domain_commonMain",
+                "/home/u/.konan/kotlin-native-prebuilt-linux-x86_64-2.5.0/klib/common/stdlib",
             ),
+            artifacts = emptyList(),
         )
         assertEquals(emptyList(), violations("feature-a", metadata))
+        val classesJar = "/repo/feature-a/build/intermediates/compile_library_classes_jar/androidMain/bundleAndroidMainClassesToCompileJar/classes.jar"
         val app = compilation(
             name = "android/debug",
             modules = listOf(project("feature-a", "androidApiElements"), project("domain-testing")),
-            files = listOf(
-                "/repo/app-android/build/intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar",
-                "/repo/feature-a/build/intermediates/compile_library_classes_jar/androidMain/bundleAndroidMainClassesToCompileJar/classes.jar",
-                "/repo/domain-testing/build/libs/domain-testing-jvm.jar",
-            ),
+            files = listOf("/repo/app-android/build/intermediates/compile_r_class_jar/debug/generateDebugRFile/R.jar", classesJar),
+            artifacts = listOf(artifact(classesJar, "feature-a", "androidApiElements")),
         )
         assertEquals(emptyList(), violations("app-android", app))
+    }
+
+    @Test
+    fun `every compilation gets the suppression flag and no argument the fence does not know`() {
+        assertEquals(listOf("jvm/main does not get $flag"), violations("data-talos", compilation(arguments = listOf("-opt-in=a.B"))))
+        assertEquals(listOf("jvm/test does not get $flag"), violations("data-talos", compilation(name = "jvm/test", main = false, arguments = emptyList())))
+        listOf("-Xsome-level=QUIET:warning", "-Xsome-level=OTHER:error", "-nowarn", "-Xunknown").forEach { other ->
+            val found = violations("data-talos", compilation(arguments = listOf(flag, other)))
+            assertEquals(listOf("jvm/main gets $other, which the fence does not know: it might lower $flag"), found, other)
+        }
+        CompileClasspathRules.ARGUMENTS.forEach { assertEquals(emptyList(), violations("data-talos", compilation(arguments = listOf(flag, it))), it) }
     }
 
     @Test
@@ -78,73 +106,87 @@ class CompileClasspathRulesTest {
         val found = violations("data-talos", withWrites)
         assertEquals(1, found.size, "$found")
         assertTrue("resolves the writes artifact (io.github.johnnycube:talos-kmp-writes, project :talos-kmp-writes of build :talos-kmp)" in found.single(), found.single())
-        // From a repository, as a platform artifact, or as a project of an included build under another group.
+        // From a repository, as a platform artifact, as a project of an included build under another group, or as a
+        // renamed project that substitutes what the dependents requested (review L1).
         val published = ResolvedModule("io.github.johnnycube:talos-kmp-writes-jvm", null, null, listOf("jvmApiElements-published"), emptyList())
         val renamed = ResolvedModule("org.example:writes", ":lib", ":talos-kmp-writes", listOf("jvmApiElements"), emptyList())
-        listOf(published, renamed).forEach { assertEquals(1, violations("feature-a", compilation(modules = listOf(project("domain"), it))).size, "$it") }
+        val substitutedByARenamedProject = ResolvedModule(
+            "io.github.johnnycube:w", ":lib", ":w", listOf("jvmApiElements"), emptyList(), listOf("io.github.johnnycube:talos-kmp-writes:0.3.0"),
+        )
+        listOf(published, renamed, substitutedByARenamedProject).forEach {
+            assertEquals(1, violations("feature-a", compilation(modules = listOf(project("domain"), it))).size, "$it")
+        }
         // In a test compilation too.
         assertEquals(1, violations("data-talos", compilation(name = "jvm/test", main = false, modules = listOf(substitutedWrites))).size)
     }
 
     @Test
-    fun `a file of the writes artifact no dependency explains fails`() {
+    fun `a file that holds the writes is refused whatever its name`() {
         listOf(
             "/elsewhere/talos-kmp/talos-kmp-writes/build/libs/talos-kmp-writes-jvm-0.3.0.jar",
-            "/cache/talos-kmp-writes-0.3.0.jar",
+            "/home/u/.gradle/caches/talos-kmp-writes-0.3.0.jar",
             "/elsewhere/talos-kmp/talos-kmp-writes/build/classes/kotlin/jvm/main",
+            // Review L2: a renamed jar and a plain class folder that hold the writes package.
+            "/home/u/.gradle/caches/renamed.jar",
+            "/home/u/.gradle/caches/plain/classes",
         ).forEach { file ->
-            assertEquals(1, violations("data-talos", compilation(files = listOf(file))).size, file)
-            assertEquals(emptyList(), violations("data-talos-writes", compilation(files = listOf(file))), file)
+            val compilation = compilation(name = "jvm/test", main = false, files = listOf(file))
+            assertEquals(1, violations("data-talos", compilation).size, file)
+            assertEquals(emptyList(), violations("data-talos-writes", compilation), file)
         }
     }
 
     @Test
     fun `the write marker belongs to the write channel`() {
-        val marked = compilation(arguments = listOf("-opt-in=lib.writes.WriteMarker"))
+        val marked = compilation(arguments = listOf(flag, "-opt-in=lib.writes.WriteMarker"))
         assertEquals(emptyList(), violations("data-talos-writes", marked))
         assertEquals(1, violations("data-talos", marked).size)
         assertEquals(1, violations("feature-a", marked.copy(main = false, name = "desktop/test")).size)
-        assertEquals(1, violations("data-talos", compilation(arguments = listOf("-Xopt-in=lib.writes.WriteMarker"))).size)
     }
 
     @Test
     fun `the test fixtures' marker stays out of every main compilation, whatever its task is named`() {
-        val fixture = listOf("-opt-in=app.testing.FixtureMarker")
+        val fixture = listOf(flag, "-opt-in=app.testing.FixtureMarker")
         assertEquals(1, violations("feature-a", compilation(name = "desktopTest/main", arguments = fixture)).size)
         assertEquals(1, violations("app-android", compilation(name = "android/release", arguments = fixture)).size)
         assertEquals(emptyList(), violations("app-android", compilation(name = "android/debugUnitTest", main = false, arguments = fixture)))
     }
 
     @Test
-    fun `compiled test classes never reach a main classpath`() {
-        mapOf(
-            "/repo/domain/build/classes/kotlin/jvm/test" to "test output of domain",
-            "/repo/domain/build/classes/kotlin/jvm/test/io/A.class" to "test output of domain",
-            "/repo/domain/build/libs/domain-test.jar" to "test output of domain",
-            "/repo/domain/build/libs/domain-jvm-tests.jar" to "test output of domain",
-            "/repo/domain/build/intermediates/javac/debugUnitTest/classes" to "test output of domain",
-            "/repo/domain/build/classes/kotlin/metadata/commonTest" to "test output of domain",
-            "/repo/data-talos/build/classes/kotlin/jvm/test" to "test output of data-talos",
-            "/repo/domain/src/jvmTest/kotlin" to "in domain, but not in its build output",
-            "/repo/domain/libs/helpers.jar" to "in domain, but not in its build output",
-            "/repo/build/classes/kotlin/jvm/test" to "in the repository, but in no module",
-            "/repo/build-logic/build/libs/build-logic.jar" to "in the repository, but in no module",
-            "/repo/feature-a/build/libs/feature-a-jvm.jar" to "the output of feature-a, which the compilation does not depend on",
-        ).forEach { (file, why) ->
-            val found = violations("data-talos", compilation(files = listOf(file)))
-            assertEquals(listOf("jvm/main compiles against $file: $why"), found, file)
-            // A test compilation may read test output.
+    fun `a main compilation reads only what it can explain, wherever it lies`() {
+        listOf(
+            // Review M3: test output packed into a jar of the module's build output, by any name.
+            "/repo/domain/build/libs/domain-helpers.jar",
+            "/repo/domain/build/classes/kotlin/jvm/test",
+            "/repo/domain/build/intermediates/javac/debugUnitTest/classes",
+            // A file dependency in the module itself, or outside the repository and the caches.
+            "/repo/domain/libs/helpers.jar",
+            "/tmp/copied/test-classes",
+            "/repo/build/classes/kotlin/jvm/main",
+            // A main output of a module the compilation does not depend on.
+            "/repo/feature-a/build/classes/kotlin/metadata/commonMain",
+            // The app's R classes of a test variant.
+            "/repo/data-talos/build/intermediates/compile_r_class_jar/debugUnitTest/R.jar",
+        ).forEach { file ->
+            val found = violations("data-talos", compilation(files = listOf(domainJar, clientJar, file)))
+            assertEquals(listOf("jvm/main compiles against $file, which is no resolved artifact and no main output of a module it depends on"), found, file)
+            // A test compilation may read it.
             assertEquals(emptyList(), violations("data-talos", compilation(name = "jvm/test", main = false, files = listOf(file))), file)
+        }
+        // A file is not explained by an artifact of a test variant or by a file dependency, which has no component.
+        val helpers = "/repo/domain/build/libs/domain-helpers.jar"
+        listOf(artifact(helpers, "domain", "jvmTestElements"), ResolvedArtifact(helpers, "", null, null, "local file")).forEach {
+            assertEquals(1, violations("data-talos", compilation(files = listOf(helpers), artifacts = listOf(it))).size, "$it")
         }
     }
 
     @Test
     fun `a main compilation resolves another module only through its main variant`() {
         val fixtures = project("domain", "jvmTestFixturesApiElements", "io.github.johnnycube.app:domain-test-fixtures")
-        val found = violations("data-talos", compilation(modules = listOf(fixtures)))
+        val found = violations("data-talos", compilation(modules = listOf(fixtures, client)))
         assertEquals(1, found.size, "$found")
         assertTrue("not its main variant" in found.single(), found.single())
-        assertEquals(1, violations("data-talos", compilation(modules = listOf(project("domain", "testElements")))).size)
+        assertEquals(1, violations("data-talos", compilation(modules = listOf(project("domain", "testElements"), client))).size)
     }
 
     @Test
@@ -154,6 +196,28 @@ class CompileClasspathRulesTest {
         }
         listOf("latest", "domain-testing-jvm.jar", "main", "attestation", "contest.jar", "commonMain").forEach {
             assertTrue(!CompileClasspathRules.isTestNamed(it), it)
+        }
+    }
+
+    @Test
+    fun `the content scan finds the writes package in a jar and in a folder`() {
+        val folder = kotlin.io.path.createTempDirectory("package-content").toFile()
+        try {
+            val classes = folder.resolve("classes").apply { resolve("lib/writes").mkdirs() }
+            val klib = folder.resolve("klib").apply { resolve("default/linkdata/package_lib.writes").mkdirs() }
+            val other = folder.resolve("other").apply { resolve("lib/reads").mkdirs() }
+            val jar = folder.resolve("renamed.jar")
+            java.util.zip.ZipOutputStream(jar.outputStream()).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("lib/writes/Writer.class"))
+                zip.closeEntry()
+            }
+            assertTrue(PackageContent.holds(classes, "lib.writes"))
+            assertTrue(PackageContent.holds(klib, "lib.writes"))
+            assertTrue(PackageContent.holds(jar, "lib.writes"))
+            assertTrue(!PackageContent.holds(other, "lib.writes"))
+            assertTrue(!PackageContent.holds(jar, "lib.reads"))
+        } finally {
+            folder.deleteRecursively()
         }
     }
 
