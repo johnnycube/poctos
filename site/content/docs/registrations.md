@@ -34,11 +34,11 @@ log. The window belongs to one cluster in the list: opening it for the admin reg
 as it is. The quorum check does see across registrations: it counts the writes this phone sent to the cluster through
 every entry with the same CA, so a second import of the same cluster counts ([Reboot, shut down](../writes/)).
 
-## Two registrations of the same cluster
+## Two registrations of the same server
 
-Planned, not in the app yet: two registrations that point at the same cluster will both take the stricter of their
-safety settings, so that the read-only registration cannot become a weaker way to write. The spec does not state this
-rule yet; it is on the backlog (P9-6). Today poctos has no per-cluster safety setting to differ: every cluster counts
+Planned, not in the app yet: a write will get the strictest friction of any registration that points to the same
+server, so that the read-only registration cannot become a weaker way to write. The owner has decided it, and it is
+on the backlog (P9-6), but the spec does not state it yet. Today poctos has no per-cluster safety setting to differ: every cluster counts
 as production, with its own 10-minute write window. Importing a cluster again adds a second registration; the review
 notes a cluster with the same name and CA that is already in the app.
 
