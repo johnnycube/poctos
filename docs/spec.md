@@ -828,7 +828,9 @@ the user sees, and never sending a write twice.
 1. It loads the cluster itself, checks the role and that the confirmation answers the action's friction. A
    confirmation is made only by the ui-kit sheet (`Confirmation.Held`, `Confirmation.Typed`).
 2. It asks the window for a `WriteTicket`: single-use, for this cluster, node and action, valid 15 seconds, and bound
-   to the lock epoch and to the window it was confirmed in. No window, no ticket: nothing is sent.
+   to the lock epoch and to the window it was confirmed in. No window, no ticket: nothing is sent. The window, the
+   app's one write authority, checks the role and the friction again from its own repository and spends the
+   confirmation (see "One write authority" below).
 3. It opens the session and asks the node again what it is, as the sheet did: the confirmation may be minutes old, and
    the address may belong to another machine by now (a DHCP lease, a DNS name that resolves elsewhere). A node that
    names another machine, by name or type, is not sent the write (`OTHER_MACHINE`), and neither is one that cannot
@@ -848,6 +850,41 @@ the user sees, and never sending a write twice.
 One tap sends one write: the sheet closes into the progress view before the call starts. While a write to a node is
 under way or followed, that node's actions are disabled.
 
+**One write authority.** The app has one write authority, built by its graph: one `WriteWindow`, whose
+re-authentication verifier is fixed when it is built, on the graph's `ClusterRepository`. The guarantee is identity,
+checked at run time (review of 9 December 2026). Every ticket records the window that minted it; the gateway's
+`TalosMachineWrites` is built with the graph's window and claims every ticket with it (`claim(window)`,
+`issuedBy(window)` by `===`), so a ticket of any other window is spent and nothing is sent, whoever built that window (a
+feature, a test fixture, Metro's generated factory under a suppression). The authority reads its own inputs:
+`ticket(cluster, target, action, confirmation)` loads the cluster from the window's own repository, checks the
+certificate's role and that the confirmation answers the action's friction, and spends the confirmation, so a second
+`SendMachineWrite` with a repository that makes a reader certificate an admin, or that skips the friction, gets no
+ticket. The window mints only inside itself, with itself as issuer: the ticket's factory has no issuer parameter.
+Constructor visibility is defence in depth, not the guarantee: tickets and open windows have private constructors with
+internal factories (an internal constructor alone is not enough: another module calls one through a type alias without
+a diagnostic, Kotlin 2.5.0), and the window, `OpenWriteWindow` and `SendMachineWrite` have private `@Inject`
+constructors. Metro's generated factory still reaches a private constructor, behind an error-level deprecation that
+`@Suppress("DEPRECATION_ERROR")` opens silently; the scan forbids that suppression and the name `MetroFactory` in every
+source. `CapabilityFenceTest` (task `capabilityFence`, part of `check`) compiles the shapes of the review against the
+domain with the build's compiler and checks every diagnostic by name, file and line, with positive controls. An app
+graph test asserts by identity that the graph's window reads the graph's repository and that the gateway claims with
+it. Tests build an authority of their own with `domain-testing`'s `TestWriteAuthority`, behind an internal opt-in marker
+that only the root build file enables, for test compilations; the domain's own test entries (`forTests`,
+`ticketForTests`, `claimForTests`) sit behind another internal marker that only `domain-testing`'s build file enables,
+and `ticketForTests` refuses on a window the graph built. `domain-testing` is on the main classpath of the debug app
+(its demo clusters), never on the release one: build-logic fails any release configuration that reaches it.
+
+**What still rests on a scan.** Outside the identity and the compiler: who in `domain` mints, asks the window for a
+ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERROR`, `OPT_IN_*`, friend paths, and no
+source naming `MetroFactory`); the opt-in flags of the two markers, kept to their two build-file lines; that no main
+code outside `domain` reaches a session's ports; reflection and the Java class list; and the build-file text rules with
+`checkSourceFolders`. `Confirmation` values are public and made only by `ui-kit`'s confirmation sheet (the
+confirmation-maker rule; a follow-up, pock8s backlog M4-7). The window checks a typed hostname against the target the caller names; that
+the target's hostname belongs to its node is what `SendMachineWrite` asks the node right before the send (step 3), not
+the window. A second gateway built with a second window would accept that window's tickets; `TalosSessionFactory`
+takes the window as a constructor argument and only the graph builds the one the app uses, which the graph test checks.
+Its internal `readOnly()`, for the R8 probe of `MinifiedGatewayTest`, has no window, and its sessions send nothing.
+
 Only `SendMachineWrite` touches a session's `MachineWrites`, only the window mints tickets, only `OpenWriteWindow` opens
 a window, and only the gateway's `TalosMachineWrites` calls `reboot` or `shutdown` of talos-kmp, with any receiver and
 in any shape (a reference, `with`, `run`, `let`, backticks, a string template). No source calls talos-kmp's `upgrade`,
@@ -860,7 +897,10 @@ no comments, no backticks, the code in string templates included), on every Kotl
 projects' build output and the test source sets, wherever it lies (`ShippedSources`). No module may suppress Kotlin's
 visibility checks: every Kotlin compilation raises `ERROR_SUPPRESSION` to an error (root build file), which catches a
 suppressed `INVISIBLE_REFERENCE` however its name is spelled, and the domain's scan keeps that flag in place, keeps the
-flags that undo it out, and asks every `@Suppress` for plain literals. No main code reflects, the build logic's
+flags that undo it out, refuses a suppression of the error-level deprecation of Metro's factories (`DEPRECATION_ERROR`,
+and no source names `MetroFactory`) or of an opt-in error (`OPT_IN_*`), keeps the two opt-in markers of the write
+authority named only in `domain`, `domain-testing` and the root build file and enabled only on their two build-file
+lines, and asks every `@Suppress` for plain literals. No main code reflects, the build logic's
 included: no class by name or by a class loader; no methods, constructors, fields or nested classes of a class by
 property, by getter (called or as a function reference, `Class<*>::getMethods`) or in a scope function, and no reference
 to them (`::members`); no `Class<…>` or `KClass<…>` as a type or in a cast; no new instance; no access override, no

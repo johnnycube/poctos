@@ -18,7 +18,10 @@
   rolling reboot waits for each node; writes from `talosctl` or another phone are not seen. After the write poctos follows the machine until it is back, or off (or, when it never answered,
   may be off), and an answer that never came is shown as an unknown outcome, without a retry. Every write is recorded
   before and after the call in an action log in the encrypted database. Upgrading a machine is not in poctos: it
-  waits for after 1.0 (the owner's decision of 8 December 2026); use `talosctl upgrade`. See Writes in the guide.
+  waits for after 1.0 (the owner's decision of 8 December 2026); use `talosctl upgrade`. Under the hood there is one
+  write authority: every write ticket names the window that minted it, and the gateway sends only tickets of the app's
+  one window, which checks the role and the confirmation from its own settings, never from the caller; a build test
+  compiles the forgeries a review found and checks that the compiler refuses each one. See Writes in the guide.
 - **Logs.** Tap a service on a machine to follow its log, or **Kernel log** for the kernel's messages, as
   `talosctl logs` and `talosctl dmesg` show them. The viewer works as pock8s's: new lines at the bottom while
   **Follow** is on, scroll back to pause, a button with the count of new lines to follow again, a filter that
