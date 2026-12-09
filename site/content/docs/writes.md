@@ -74,10 +74,17 @@ etcd's quorum, the sheet says so: "etcd has 3 voting members; while this one is 
 leader remain, and its quorum needs 2."
 
 A control plane node that poctos sent a reboot or a shutdown in the last 15 minutes does not count until it is back.
-Talos drains a node before it reboots or shuts it down, and all that time the node answers as if nothing happened.
-So for a rolling reboot of the control plane, wait until the node before is back, running with a healthy etcd, then
-reboot the next; poctos refuses the next one until then. A worker is never counted: etcd does not run there, so a
-worker can be rebooted even while etcd has lost its quorum.
+Talos takes the write at once and then works through it: a reboot first stops the pods and services, a shutdown
+first cordons and drains the Kubernetes node, and all that time the node answers as if nothing happened. So for a
+rolling reboot of the control plane, wait until the node before is back, running with a healthy etcd, then reboot
+the next; poctos refuses the next one until then. poctos takes a node as back only after it saw it go away, in the
+progress view after the write or when it checked etcd for the next one; if it did not, the 15 minutes have to pass. A worker is never counted: etcd does not run there, so a worker
+can be rebooted even while etcd has lost its quorum.
+
+poctos knows only the writes it sent itself, from this phone, to this cluster (also through a second import of the
+same cluster). It does not see a reboot from `talosctl`, from another phone or app, or from a cluster entry you
+removed: after one of those, wait until the machine is back yourself. It counts the 15 minutes on the phone's clock,
+so a clock that jumps forward ends them early.
 
 poctos refuses, with the reason and nothing to confirm:
 

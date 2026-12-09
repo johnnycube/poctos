@@ -69,6 +69,26 @@ class ActionLogTest {
         }
     }
 
+    /** Review L-a: every attempt sent since a time, a later refused one not hiding an earlier accepted one. */
+    @Test
+    fun `every attempt sent since a time is read with its rows`() = runTest {
+        val early = Instant.parse("2026-12-08T14:00:00Z")
+        val at = Instant.parse("2026-12-08T14:02:03.123456789Z")
+        log.append(row("a0").copy(at = early))
+        log.append(row("a1"))
+        log.append(row("a1", ActionOutcome.ACCEPTED))
+        log.append(row("a2"))
+        log.append(row("a2", ActionOutcome.REFUSED, detail = "PERMISSION_DENIED"))
+        log.append(row("a3", ActionOutcome.NOT_SENT, detail = "WINDOW_CLOSED"))
+        log.append(row("a4", node = "10.20.0.22"))
+        log.append(row("a5", cluster = ClusterId("edge")))
+        assertEquals(
+            listOf("a1" to ActionOutcome.STARTED, "a1" to ActionOutcome.ACCEPTED, "a2" to ActionOutcome.STARTED, "a2" to ActionOutcome.REFUSED),
+            log.sentSince(lab, "10.20.0.21", early).map { it.attempt to it.outcome },
+        )
+        assertEquals(emptyList(), log.sentSince(lab, "10.20.0.21", at))
+    }
+
     /**
      * Q66: the upgrade is out, its rows are not. The schema of 0.6's migration still takes one, as a development build
      * before Q66 wrote it; the log leaves it out rather than read it as another action.

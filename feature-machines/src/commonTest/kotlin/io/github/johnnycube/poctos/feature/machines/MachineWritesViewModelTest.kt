@@ -35,6 +35,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.poctos.navigation.Route
@@ -70,15 +71,16 @@ class MachineWritesViewModelTest {
         val reauth = FakeReauth()
         val log = FakeActionLog()
         val time = TestTime()
+        val seen = SeenLeaving()
         val session get() = sessions.session(DemoTalos.homelab.id)
         val useCases = MachineWritesUseCases(
             ObserveWriteAccess(clusters, window),
             RequestWriteWindow(clusters, window, reauth, OpenWriteWindow(window, reauth)),
             CloseWriteWindow(window),
             ObserveLastWrite(log),
-            PlanMachineWrite(clusters, sessions, window, log, time),
-            SendMachineWrite(clusters, sessions, window, log, time, SequentialIds("attempt-")),
-            FollowMachineWrite(sessions, scope.testScheduler.timeSource),
+            PlanMachineWrite(clusters, sessions, window, log, seen, time),
+            SendMachineWrite(clusters, sessions, window, log, seen, time, SequentialIds("attempt-")),
+            FollowMachineWrite(sessions, scope.testScheduler.timeSource, seen, time),
             ObserveReloads(sessions),
             WhileUnlocked(sessions),
         )

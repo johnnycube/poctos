@@ -49,7 +49,7 @@ class SendMachineWriteTest {
     }
 
     private val sessions = HookedSessions(kit.sessions)
-    private val send = SendMachineWrite(kit.clusters, sessions, kit.window, kit.log, kit.time, kit.ids)
+    private val send = SendMachineWrite(kit.clusters, sessions, kit.window, kit.log, kit.seen, kit.time, kit.ids)
 
     private suspend fun reboot(confirmation: Confirmation = Confirmation.Held(), target: WriteTarget = WriteKit.worker) =
         send(kit.cluster.id, target, MachineAction.Reboot, confirmation)
@@ -109,7 +109,7 @@ class SendMachineWriteTest {
     fun theRoleIsCheckedAgainstTheStoredCluster() = runTest {
         val reader = WriteKit(TalosRole.READER)
         reader.openWindow()
-        val result = SendMachineWrite(reader.clusters, reader.sessions, reader.window, reader.log, reader.time, reader.ids)(
+        val result = SendMachineWrite(reader.clusters, reader.sessions, reader.window, reader.log, reader.seen, reader.time, reader.ids)(
             reader.cluster.id,
             WriteKit.worker,
             MachineAction.Shutdown,

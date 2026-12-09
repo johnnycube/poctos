@@ -20,6 +20,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteWindow
@@ -68,8 +69,9 @@ class LiveTalosWritesTest {
                 val window = WriteWindow(TimeSource.Monotonic)
                 val reauth = FakeReauth()
                 val log = FakeActionLog()
-                val plan = PlanMachineWrite(repository, sessions, window, log, Clock.System)
-                val send = SendMachineWrite(repository, sessions, window, log, Clock.System, SequentialIds())
+                val seen = SeenLeaving()
+                val plan = PlanMachineWrite(repository, sessions, window, log, seen, Clock.System)
+                val send = SendMachineWrite(repository, sessions, window, log, seen, Clock.System, SequentialIds())
                 val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(cluster.id)) as Outcome.Success).value
                 assertIs<OpenWriteWindow.Result.Opened>(OpenWriteWindow(window, reauth)(cluster.id, proof))
 

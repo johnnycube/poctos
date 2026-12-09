@@ -19,6 +19,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlin.time.Instant
 
 /**
  * The writes of a [FakeClusterSession], as the gateway's adapter behaves: it claims the ticket first and refuses one
@@ -85,6 +86,12 @@ class FakeActionLog : ActionLog {
         val mine = all.filter { it.cluster == cluster && it.node == node }
         val latest = mine.lastOrNull { it.outcome == ActionOutcome.STARTED }?.attempt ?: return@map emptyList()
         mine.filter { it.attempt == latest }
+    }
+
+    override suspend fun sentSince(cluster: ClusterId, node: String, since: Instant): List<ActionLogEntry> {
+        val mine = rows.value.filter { it.cluster == cluster && it.node == node }
+        val attempts = mine.filter { it.outcome == ActionOutcome.STARTED && it.at > since }.map { it.attempt }.toSet()
+        return mine.filter { it.attempt in attempts }
     }
 }
 

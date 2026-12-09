@@ -22,7 +22,7 @@ import kotlin.time.Instant
 
 class PlanMachineWriteTest {
     private val kit = WriteKit()
-    private val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.time)
+    private val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.seen, kit.time)
 
     @Test
     fun aRebootOfAWorkerIsHeldAndAsksNothingOfEtcd() = runTest {
@@ -272,7 +272,7 @@ class PlanMachineWriteTest {
     fun aReaderMayNotReboot() = runTest {
         val reader = WriteKit(TalosRole.READER)
         reader.openWindow()
-        val planned = PlanMachineWrite(reader.clusters, reader.sessions, reader.window, reader.log, reader.time)(
+        val planned = PlanMachineWrite(reader.clusters, reader.sessions, reader.window, reader.log, reader.seen, reader.time)(
             reader.cluster.id,
             WriteKit.worker,
             MachineActionKind.REBOOT,

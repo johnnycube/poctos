@@ -89,4 +89,11 @@ interface ActionLog {
      * earlier unknown outcome nor stands for the machine's last write. Emits on change.
      */
     fun observeLatestSent(cluster: ClusterId, node: String): Flow<List<ActionLogEntry>>
+
+    /**
+     * The rows of every attempt on [node] of [cluster] whose started row is later than [since], oldest first: the
+     * writes sent there since then, each with its outcome row if it has one. A later attempt never hides an earlier
+     * one here (`EtcdRisk`: an accepted reboot followed by a refused one still takes the machine away).
+     */
+    suspend fun sentSince(cluster: ClusterId, node: String, since: Instant): List<ActionLogEntry>
 }

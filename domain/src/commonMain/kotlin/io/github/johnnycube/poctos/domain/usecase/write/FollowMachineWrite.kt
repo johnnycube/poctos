@@ -8,9 +8,11 @@ import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlin.time.Clock
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -65,10 +67,16 @@ data class FollowState(
  * Follows a machine after a write (spec, "After the write") by polling its `machineStatus` every [POLL], as talos-kmp
  * offers no progress stream. A read: the caller runs it through `WhileUnlocked`, and after a lock starts it again from
  * the last state it got. It ends when the machine is back, or, after a shutdown, when it stayed out of reach for
- * [OFF_AFTER].
+ * [OFF_AFTER]. A poll that shows the machine leaving ([showsLeaving]) is recorded in [SeenLeaving], for the etcd
+ * judgement of the next write.
  */
 @Inject
-class FollowMachineWrite(private val sessions: ClusterSessions, private val timeSource: TimeSource.WithComparableMarks) {
+class FollowMachineWrite(
+    private val sessions: ClusterSessions,
+    private val timeSource: TimeSource.WithComparableMarks,
+    private val seen: SeenLeaving,
+    private val clock: Clock,
+) {
     /** The state right after the answer, to start from. */
     fun start(action: MachineActionKind): FollowState = FollowState(action, timeSource.markNow())
 
@@ -79,6 +87,7 @@ class FollowMachineWrite(private val sessions: ClusterSessions, private val time
                 is Outcome.Failure -> opened
                 is Outcome.Success -> opened.value.machineStatus(node)
             }
+            if (status.showsLeaving()) seen.record(cluster, node, clock.now())
             state = next(state, status)
             emit(state)
             if (!state.done) delay(POLL)
@@ -133,6 +142,25 @@ class FollowMachineWrite(private val sessions: ClusterSessions, private val time
     }
 
     companion object {
+        /**
+         * Whether a poll of a machine's status shows it away from "running": a stage of leaving or coming back, or out
+         * of reach. What [SeenLeaving] records, and what the etcd judgement takes as the departure a return needs.
+         */
+        fun Outcome<MachineStatus>.showsLeaving(): Boolean = when (this) {
+            is Outcome.Failure -> failure.isConnectivity
+            is Outcome.Success -> value.stage in LEAVING_STAGES
+        }
+
+        private val LEAVING_STAGES = setOf(
+            MachineStage.REBOOTING,
+            MachineStage.SHUTTING_DOWN,
+            MachineStage.UPGRADING,
+            MachineStage.RESETTING,
+            MachineStage.BOOTING,
+            MachineStage.INSTALLING,
+            MachineStage.MAINTENANCE,
+        )
+
         val POLL: Duration = 3.seconds
 
         /** A shut-down machine stays out of reach; a rebooting one comes back well within this. */

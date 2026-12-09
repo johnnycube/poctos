@@ -74,6 +74,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.write.ReauthPrompt
 import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.poctos.feature.logs.LogsUseCases
 import io.github.johnnycube.poctos.feature.machines.MachineUseCases
@@ -242,6 +243,11 @@ interface AppGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideWriteWindow(timeSource: TimeSource.WithComparableMarks): WriteWindow = WriteWindow(timeSource)
+
+    /** What the polls saw of machines leaving, for the etcd judgement of the next write: one for the process. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideSeenLeaving(): SeenLeaving = SeenLeaving()
 
     /** The only issuer of re-authentication proofs: the vault key's cipher through the system prompt, once per window. */
     @Provides

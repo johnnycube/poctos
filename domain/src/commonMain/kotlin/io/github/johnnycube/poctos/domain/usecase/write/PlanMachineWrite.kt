@@ -12,6 +12,7 @@ import io.github.johnnycube.poctos.domain.model.allows
 import io.github.johnnycube.poctos.domain.port.ActionLog
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteWindow
@@ -79,6 +80,7 @@ class PlanMachineWrite(
     private val sessions: ClusterSessions,
     private val window: WriteWindow,
     private val log: ActionLog,
+    private val seen: SeenLeaving,
     private val clock: Clock,
 ) {
     /**
@@ -106,7 +108,7 @@ class PlanMachineWrite(
         }
         val target = WriteTarget(shown.node, identity.hostname, controlPlane = identity.machineType != MachineType.WORKER)
         val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())?.takeIf { it.unknown }
-        val etcd = if (target.controlPlane) EtcdRisk.of(session, target, log, cluster, clock.now()) else null
+        val etcd = if (target.controlPlane) EtcdRisk.of(session, target, log, seen, EtcdRisk.entriesOf(clusters, config), clock.now()) else null
         currentCoroutineContext().ensureActive()
         val remaining = when (etcd) {
             null -> null

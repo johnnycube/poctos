@@ -4,6 +4,8 @@ import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineWrite
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -19,7 +21,7 @@ class DemoWritesTest {
 
     private suspend fun TestScope.followed(action: MachineAction): List<FollowState> {
         session.writes.onAccepted(MachineWrite(node, action))
-        val follow = FollowMachineWrite(sessions, testScheduler.timeSource)
+        val follow = FollowMachineWrite(sessions, testScheduler.timeSource, SeenLeaving(), TestTime())
         return follow(DemoTalos.edge.id, node, follow.start(action.kind)).toList()
     }
 

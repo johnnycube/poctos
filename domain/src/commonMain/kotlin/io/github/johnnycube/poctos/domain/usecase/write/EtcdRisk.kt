@@ -7,12 +7,17 @@ import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.LastWrite
 import io.github.johnnycube.poctos.domain.model.MachineStage
+import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
+import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.port.ActionLog
+import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.MachineApi
+import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite.Companion.showsLeaving
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -64,20 +69,33 @@ sealed interface EtcdRisk {
     companion object {
         /**
          * How long a sent reboot or shutdown keeps its machine from counting as remaining, unless the machine is seen
-         * back first ([backSince]). Talos cordons and drains a node before it reboots or shuts it down, and all that time
-         * the machine answers, and its etcd votes, as before: only the write tells that it is on its way out. Past
+         * back first ([backSince]). Talos answers the call at once and then works through its sequence: a reboot stops
+         * the pods, then the services, etcd among them; a shutdown first cordons and drains the Kubernetes node. All that
+         * time the machine answers, and its etcd votes, as before: only the write tells that it is on its way out. Past
          * [FollowMachineWrite.LATE_AFTER] a reboot is "not back yet"; a machine still away after this answers no etcd
          * status, or a stage other than running, which counts it out by itself.
+         *
+         * Only the writes of this phone's action log count, to the entries of the cluster with its CA: a write from
+         * `talosctl` or another phone is not seen. And the window is measured on the phone's wall clock, so a clock that
+         * jumps forward ends it early.
          */
         val AWAY_FOR: Duration = 15.minutes
 
         /**
-         * Asks [api] what etcd keeps without [target], a control plane node of [cluster], at [now]: discovery for the
-         * control plane nodes; the etcd status of each of them at once, and of the others their machine status and
-         * the last write [log] holds for each of their addresses; and the member list of the target, else of the
-         * first other node that answers it. A member counts as remaining only on its own fresh answer ([judge]).
+         * Asks [api] what etcd keeps without [target], a control plane node, at [now]: discovery for the control plane
+         * nodes; the etcd status of each of them at once, and of the others their machine status and the writes [log]
+         * holds for each of their addresses under any of [clusters], the entries of this cluster (its CA); and the
+         * member list of the target, else of the first other node that answers it. A member counts as remaining only on
+         * its own fresh answer ([judge]).
          */
-        suspend fun of(api: MachineApi, target: WriteTarget, log: ActionLog, cluster: ClusterId, now: Instant): EtcdRisk = coroutineScope {
+        suspend fun of(
+            api: MachineApi,
+            target: WriteTarget,
+            log: ActionLog,
+            seen: SeenLeaving,
+            clusters: Set<ClusterId>,
+            now: Instant,
+        ): EtcdRisk = coroutineScope {
             val discovered = when (val answer = api.members(target.node)) {
                 is Outcome.Failure -> return@coroutineScope Unreadable(answer.failure)
                 is Outcome.Success -> answer.value
@@ -85,7 +103,7 @@ sealed interface EtcdRisk {
             val itself = discovered.firstOrNull { target.node in it.addresses }
             val others = discovered.filter { it.machineType.isControlPlane && it != itself && target.node !in it.addresses }
             val own = async { api.etcdStatus(target.node) }
-            val asked = others.map { member -> async { other(api, member, log, cluster, now) } }
+            val asked = others.map { member -> async { other(api, member, log, seen, clusters, now) } }
             val members = when (val list = memberList(api, listOf(target.node) + others.map(ClusterMember::node))) {
                 is Outcome.Failure -> return@coroutineScope Unreadable(list.failure)
                 is Outcome.Success -> list.value
@@ -131,44 +149,71 @@ sealed interface EtcdRisk {
             api: MachineApi,
             member: ClusterMember,
             log: ActionLog,
-            cluster: ClusterId,
+            seen: SeenLeaving,
+            clusters: Set<ClusterId>,
             now: Instant,
         ): Other = coroutineScope {
             val node = member.node
-            val status = async { api.etcdStatus(node) }
-            val stage = async { api.machineStatus(node).getOrNull()?.stage }
-            val sent = sentWithin(member, log, cluster, now)
-            val away = sent != null && !backSince(api, node, sent)
-            Other(node, status.await(), running = stage.await() == MachineStage.RUNNING, away = away)
+            val etcd = async { api.etcdStatus(node) }
+            val machine = api.machineStatus(node)
+            if (machine.showsLeaving()) clusters.forEach { seen.record(it, node, now) }
+            val status = machine.getOrNull()
+            val sent = sentWithin(member, log, clusters, now)
+            val away = sent != null && !backSince(api, member, status, seen, clusters, sent)
+            Other(node, etcd.await(), running = status?.stage == MachineStage.RUNNING, away = away)
         }
 
         /**
-         * When the newest write poctos sent to [member], under any of its addresses, started, if it went out (accepted,
-         * or its outcome unknown) less than [AWAY_FOR] before [now]. A refused write or one not sent left the machine
-         * alone.
+         * When the newest write that went out to [member] (accepted, or its outcome unknown, a started row alone
+         * included) started, of every write sent under any of its addresses and [clusters] less than [AWAY_FOR] before
+         * [now]. Every attempt counts, not only the newest: an accepted reboot followed by a refused one is still under
+         * way. A refused write or one not sent left the machine alone.
          */
-        private suspend fun sentWithin(member: ClusterMember, log: ActionLog, cluster: ClusterId, now: Instant): Instant? =
-            (member.addresses.ifEmpty { listOf(member.node) })
-                .mapNotNull { address ->
-                    val rows = log.observeLatestSent(cluster, address).first()
-                    val write = LastWrite.of(rows) ?: return@mapNotNull null
-                    rows.first().at.takeIf { write.outcome == ActionOutcome.ACCEPTED || write.outcome == ActionOutcome.UNKNOWN }
-                }
-                .filter { now - it < AWAY_FOR }
+        private suspend fun sentWithin(member: ClusterMember, log: ActionLog, clusters: Set<ClusterId>, now: Instant): Instant? {
+            val since = now - AWAY_FOR
+            return clusters.flatMap { cluster -> member.addresses.ifEmpty { listOf(member.node) }.map { cluster to it } }
+                .flatMap { (cluster, address) -> log.sentSince(cluster, address, since) }
+                .groupBy { it.cluster to it.attempt }
+                .values
+                .filter { rows -> LastWrite.of(rows)?.outcome.let { it == ActionOutcome.ACCEPTED || it == ActionOutcome.UNKNOWN } }
+                .map { rows -> rows.first().at }
                 .maxOrNull()
+        }
 
         /**
-         * Whether the machine at [node] came back after a write that started at [since]: its etcd service runs, is
-         * healthy, and changed its health after [since]. Its health changes when etcd stops and again when it starts
-         * after the boot, so a machine still draining, whose etcd never stopped, shows an older change. The time is the
-         * machine's clock against the phone's: a machine whose clock runs behind looks away for longer, which refuses
-         * more, not less.
+         * Whether [member] came back after a write that started at [since]. All of these must hold:
+         *
+         * - It was seen leaving after [since] ([SeenLeaving]): a stage of leaving or booting, or out of reach, in a
+         *   poll of the follower or of this judgement. Measured on Talos 1.14 (9 December 2026), a node on its way
+         *   out answers its etcd service running and healthy, with the health change of its last boot, until it stops;
+         *   so a fresh health change alone, a flap while it drains or a clock of its own that runs ahead, proves
+         *   nothing. talos-kmp offers no boot time ([MachineApi] has none), so the departure is the boot evidence.
+         * - Its etcd service runs, is healthy, and changed its health after [since], a time after the epoch: Talos
+         *   reports Go's zero time (year 1) while a service has not started, which is no change at all.
+         * - Its stage is running and it is ready ([status], the poll of this judgement).
          */
-        private suspend fun backSince(api: MachineApi, node: String, since: Instant): Boolean {
-            val etcd = api.services(node).getOrNull()?.firstOrNull { it.id == "etcd" } ?: return false
-            val changed = etcd.lastHealthChange ?: return false
+        private suspend fun backSince(
+            api: MachineApi,
+            member: ClusterMember,
+            status: MachineStatus?,
+            seen: SeenLeaving,
+            clusters: Set<ClusterId>,
+            since: Instant,
+        ): Boolean {
+            if (status == null || status.stage != MachineStage.RUNNING || !status.ready) return false
+            if (!seen.after(clusters, member.addresses.ifEmpty { listOf(member.node) }, since)) return false
+            val etcd = api.services(member.node).getOrNull()?.firstOrNull { it.id == "etcd" } ?: return false
+            val changed = etcd.lastHealthChange?.takeIf { it > Instant.fromEpochSeconds(0) } ?: return false
             return etcd.state == "Running" && etcd.health == ServiceHealth.HEALTHY && changed > since
         }
+
+        /**
+         * The entries of [cluster]'s cluster: every one imported with its CA, which Talos makes per cluster, so a write
+         * through a second entry of the same cluster is seen. The rows of an entry removed since are not: no entry has
+         * its id any more.
+         */
+        suspend fun entriesOf(clusters: ClusterRepository, cluster: TalosCluster): Set<ClusterId> =
+            clusters.observeAll().first().filter { it.caFingerprint == cluster.caFingerprint }.map(TalosCluster::id).toSet() + cluster.id
 
         private suspend fun memberList(api: MachineApi, nodes: List<String>): Outcome<List<EtcdMember>> {
             var failed: Outcome.Failure? = null

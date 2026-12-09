@@ -2,6 +2,8 @@ package io.github.johnnycube.poctos.domain.usecase.write
 
 import io.github.johnnycube.poctos.domain.model.ActionLogEntry
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
+import io.github.johnnycube.poctos.domain.model.CaFingerprint
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.MachineAction
@@ -10,11 +12,15 @@ import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.ServiceHealth
+import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,9 +35,14 @@ import kotlin.time.Instant
  * URLs before its name (review L1).
  */
 class EtcdRiskTest {
+    private companion object {
+        /** Go's zero time, which Talos reports as the last health change of a service that has not started. */
+        val ZERO_TIME: Instant = Instant.parse("0001-01-01T00:00:00Z")
+    }
+
     private val kit = WriteKit()
-    private val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.time)
-    private val send = SendMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.time, kit.ids)
+    private val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.seen, kit.time)
+    private val send = SendMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.seen, kit.time, kit.ids)
     private val cp2 = WriteTarget("10.20.0.12", "talos-cp-2", controlPlane = true)
 
     /** The reviewer's probe, which both writes passed: cp-1 is in its shutdown sequence and still answers as a voter. */
@@ -44,19 +55,66 @@ class EtcdRiskTest {
         assertEquals(1, kit.session.writes.sent.size)
     }
 
+    /**
+     * Review L-b: the restart as measured on Talos 1.14.7 in docker (9 December 2026), polled through the plan of the
+     * next write. cp-1 counts as back only at the end: seen leaving, then running and ready with a healthy etcd whose
+     * health changed after the write.
+     */
     @Test
-    fun theNextControlPlaneNodeMayGoOnceThePreviousIsBack() = runTest {
+    fun theNextControlPlaneNodeMayGoOnlyOnceThePreviousIsBack() = runTest {
         kit.openWindow()
         rebootFirst()
-        kit.time.advanceBy(3.minutes)
-        kit.openWindow()
-        etcdOfFirstChangedAt(kit.time.now() - 30.seconds)
-        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
-        assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 2), ready.etcd)
-        assertIs<WriteResult.Accepted>(send(kit.cluster.id, ready.target, MachineAction.Reboot, Confirmation.Held()))
+        val boot = Instant.parse("2026-12-05T08:00:00Z")
+        val steps = listOf(
+            // Shutting down: etcd still running and healthy, with the old boot's change; ready.
+            Step(MachineStage.SHUTTING_DOWN, ready = true, etcd = etcd("Running", ServiceHealth.HEALTHY, boot)),
+            // Out of reach.
+            Step(null, ready = false, etcd = null),
+            // Booting: etcd waiting, with Go's zero time.
+            Step(MachineStage.BOOTING, ready = false, etcd = etcd("Waiting", ServiceHealth.UNKNOWN, ZERO_TIME)),
+            Step(MachineStage.RUNNING, ready = false, etcd = etcd("Running", ServiceHealth.UNKNOWN, null)),
+            Step(MachineStage.RUNNING, ready = false, etcd = etcd("Running", ServiceHealth.HEALTHY, null)),
+            Step(MachineStage.RUNNING, ready = true, etcd = etcd("Running", ServiceHealth.HEALTHY, null)),
+        )
+        for ((index, step) in steps.withIndex()) {
+            kit.time.advanceBy(10.seconds)
+            kit.openWindow()
+            firstIs(step)
+            val planned = plan(kit.cluster.id, cp2, MachineActionKind.REBOOT)
+            if (index < steps.lastIndex) {
+                assertIs<WritePlan.Refused>(planned, "step $index")
+            } else {
+                assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 2), assertIs<WritePlan.Ready>(planned).etcd)
+            }
+        }
     }
 
-    /** Draining: etcd has not stopped, so its health last changed before the write. */
+    /** A health flap while the node drains: a fresh change, the old boot, never seen leaving. Still away. */
+    @Test
+    fun aFreshHealthChangeWithoutADepartureIsNotBack() = runTest {
+        kit.openWindow()
+        rebootFirst()
+        kit.time.advanceBy(2.minutes)
+        kit.openWindow()
+        firstIs(Step(MachineStage.RUNNING, ready = true, etcd = etcd("Running", ServiceHealth.HEALTHY, kit.time.now() - 30.seconds)))
+        assertIs<WritePlan.Refused>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+    }
+
+    /** Go's zero time, as Talos reports a service that has not started, is no change at all. */
+    @Test
+    fun aZeroHealthChangeIsNotBack() = runTest {
+        kit.openWindow()
+        rebootFirst()
+        kit.time.advanceBy(2.minutes)
+        kit.openWindow()
+        kit.seen.record(kit.cluster.id, WriteKit.controlPlane.node, kit.time.now() - 1.minutes)
+        firstIs(Step(MachineStage.RUNNING, ready = true, etcd = etcd("Running", ServiceHealth.HEALTHY, ZERO_TIME)))
+        assertIs<WritePlan.Refused>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+        firstIs(Step(MachineStage.RUNNING, ready = true, etcd = etcd("Running", ServiceHealth.HEALTHY, kit.time.now() - 30.seconds)))
+        assertIs<WritePlan.Ready>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+    }
+
+    /** Draining: etcd has not stopped, so its health last changed before the write; a departure seen does not change that. */
     @Test
     fun anEtcdThatLastChangedBeforeTheWriteIsNotBack() = runTest {
         kit.openWindow()
@@ -64,8 +122,25 @@ class EtcdRiskTest {
         rebootFirst()
         kit.time.advanceBy(2.minutes)
         kit.openWindow()
-        etcdOfFirstChangedAt(sentAt - 1.seconds)
+        kit.seen.record(kit.cluster.id, WriteKit.controlPlane.node, kit.time.now() - 1.minutes)
+        firstIs(Step(MachineStage.RUNNING, ready = true, etcd = etcd("Running", ServiceHealth.HEALTHY, sentAt - 1.seconds)))
         assertIs<WritePlan.Refused>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+    }
+
+    /** The follower of the first write saw it leave: that is the departure the plan of the next one needs. */
+    @Test
+    fun theFollowerRecordsTheDeparture() = runTest {
+        kit.openWindow()
+        rebootFirst()
+        kit.time.advanceBy(10.seconds)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
+        kit.session.statusScript[WriteKit.controlPlane.node] = ArrayDeque(listOf(Outcome.Success(MachineStatus(MachineStage.REBOOTING, false, emptyList()))))
+        follow(kit.cluster.id, WriteKit.controlPlane.node, follow.start(MachineActionKind.REBOOT)).first()
+        kit.session.statusScript.remove(WriteKit.controlPlane.node)
+        kit.time.advanceBy(2.minutes)
+        kit.openWindow()
+        firstIs(Step(MachineStage.RUNNING, ready = true, etcd = etcd("Running", ServiceHealth.HEALTHY, kit.time.now() - 30.seconds)))
+        assertIs<WritePlan.Ready>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
     }
 
     @Test
@@ -83,6 +158,33 @@ class EtcdRiskTest {
     fun aWriteWhoseOutcomeIsUnknownHoldsItsMachineBack() = runTest {
         kit.openWindow()
         logRow("a", ActionOutcome.STARTED)
+        assertEquals(WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)), plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+    }
+
+    /** Review L-a (the reviewer's probe, turned): a later refused attempt does not hide the accepted reboot before it. */
+    @Test
+    fun aLaterRefusedAttemptDoesNotHideTheAcceptedOne() = runTest {
+        kit.openWindow()
+        logRow("a", ActionOutcome.STARTED)
+        logRow("a", ActionOutcome.ACCEPTED)
+        assertIs<WritePlan.Refused>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+        kit.time.advanceBy(1.minutes)
+        kit.openWindow()
+        logRow("b", ActionOutcome.STARTED)
+        logRow("b", ActionOutcome.REFUSED)
+        // cp-1 is still on its way out and answers as a voter with a leader: still not counted.
+        assertEquals(WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)), plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+    }
+
+    /** Review L-c: a write through another entry of the same cluster, with its CA, is seen; one of another cluster is not. */
+    @Test
+    fun aWriteThroughAnotherEntryOfTheSameClusterIsSeen() = runTest {
+        kit.openWindow()
+        kit.clusters.save(kit.cluster.copy(id = ClusterId("other-cluster"), caFingerprint = CaFingerprint("ff".repeat(32))))
+        logRow("a", ActionOutcome.STARTED, ClusterId("other-cluster"))
+        assertIs<WritePlan.Ready>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+        kit.clusters.save(kit.cluster.copy(id = ClusterId("lab-again"), name = "homelab again"))
+        logRow("b", ActionOutcome.STARTED, ClusterId("lab-again"))
         assertEquals(WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)), plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
     }
 
@@ -190,18 +292,34 @@ class EtcdRiskTest {
         assertIs<WriteResult.Accepted>(send(kit.cluster.id, first.target, MachineAction.Reboot, Confirmation.Held()))
     }
 
-    private fun etcdOfFirstChangedAt(at: Instant) {
+    /** What cp-1 answers at one step of its restart: [stage] null is out of reach; a null change in [etcd] is now. */
+    private data class Step(val stage: MachineStage?, val ready: Boolean, val etcd: ServiceStatus?)
+
+    private fun etcd(state: String, health: ServiceHealth, changed: Instant?) =
+        ServiceStatus("etcd", state, health, "", changed ?: Instant.DISTANT_PAST)
+
+    private fun firstIs(step: Step) {
         val node = WriteKit.controlPlane.node
         val machine = kit.session.machines.getValue(node)
-        kit.session.machines[node] = machine.copy(services = machine.services.map { if (it.id == "etcd") it.copy(lastHealthChange = at) else it })
+        val unreachable = TalosFailure.Unreachable("connection refused")
+        kit.session.machines[node] = if (step.stage == null) {
+            machine.copy(failures = TalosCall.entries.associateWith { unreachable })
+        } else {
+            val etcd = step.etcd?.let { if (it.lastHealthChange == Instant.DISTANT_PAST) it.copy(lastHealthChange = kit.time.now() - 5.seconds) else it }
+            machine.copy(
+                failures = emptyMap(),
+                status = MachineStatus(step.stage, step.ready, emptyList()),
+                services = machine.services.filter { it.id != "etcd" } + listOfNotNull(etcd),
+            )
+        }
     }
 
-    private suspend fun logRow(attempt: String, outcome: ActionOutcome) {
+    private suspend fun logRow(attempt: String, outcome: ActionOutcome, cluster: ClusterId = kit.cluster.id) {
         kit.log.append(
             ActionLogEntry(
                 at = kit.time.now(),
                 attempt = attempt,
-                cluster = kit.cluster.id,
+                cluster = cluster,
                 clusterName = kit.cluster.name,
                 roles = listOf("os:admin"),
                 node = WriteKit.controlPlane.node,

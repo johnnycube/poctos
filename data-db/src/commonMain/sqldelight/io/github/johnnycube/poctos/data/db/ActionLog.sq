@@ -52,6 +52,14 @@ WHERE attempt = (
 )
 ORDER BY seq;
 
+-- Every row of each attempt on one machine whose started row is later than :since, oldest first.
+selectSentSince:
+SELECT * FROM action_log
+WHERE cluster_id = :cluster AND node = :node AND attempt IN (
+  SELECT attempt FROM action_log WHERE cluster_id = :cluster AND node = :node AND outcome = 'STARTED' AND at > :since
+)
+ORDER BY seq;
+
 selectAll:
 SELECT * FROM action_log ORDER BY seq;
 

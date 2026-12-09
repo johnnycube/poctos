@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Instant
 
 /**
  * The action log on the append-only `action_log` table. The schema refuses updates; the oldest rows beyond [RETENTION]
@@ -45,6 +46,10 @@ class SqlActionLog(
 
     override fun observeLatestSent(cluster: ClusterId, node: String): Flow<List<ActionLogEntry>> =
         queries.selectLatestSent(cluster.value, node).asFlow().mapToList(context).map { rows -> rows.mapNotNull(::entry) }
+
+    override suspend fun sentSince(cluster: ClusterId, node: String, since: Instant): List<ActionLogEntry> = withContext(context) {
+        queries.selectSentSince(cluster.value, node, Codecs.nanos(since)).executeAsList().mapNotNull(::entry)
+    }
 
     /** Every row, oldest first: for tests and a later export. */
     suspend fun all(): List<ActionLogEntry> = withContext(context) { queries.selectAll().executeAsList().mapNotNull(::entry) }

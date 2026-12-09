@@ -34,6 +34,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.Dispatchers
@@ -121,7 +122,7 @@ class TalosWritesTest {
         val sessions = sessions(listOf(cluster), *certificateRoles, callTimeout = callTimeout)
         openWindow(cluster.id)
         return try {
-            SendMachineWrite(FakeClusterRepository(listOf(cluster)), sessions, window, log, time, SequentialIds())(cluster.id, target, action, confirmation)
+            SendMachineWrite(FakeClusterRepository(listOf(cluster)), sessions, window, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, action, confirmation)
         } finally {
             sessions.disposeAll()
         }
@@ -199,7 +200,7 @@ class TalosWritesTest {
         // A kept ticket is logged as unknown; the next one names that attempt, as the sheet would.
         val unknown = log.all.lastOrNull { it.cluster == cluster.id && it.node == target.node && it.outcome == ActionOutcome.UNKNOWN }
         val confirmation = Confirmation.Held(acknowledgedUnknown = unknown?.attempt)
-        SendMachineWrite(FakeClusterRepository(listOf(cluster)), fakes, window, log, time, SequentialIds())(cluster.id, target, MachineAction.Reboot, confirmation)
+        SendMachineWrite(FakeClusterRepository(listOf(cluster)), fakes, window, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, MachineAction.Reboot, confirmation)
         return fakes.session(cluster.id).writes.kept.single()
     }
 

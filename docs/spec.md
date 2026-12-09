@@ -753,14 +753,31 @@ the user sees, and never sending a write twice.
   quorum larger.
 
   A machine that poctos sent a reboot or a shutdown (accepted, or its outcome unknown) less than 15 minutes ago
-  (`EtcdRisk.AWAY_FOR`) does not count either, unless it is seen back: its etcd service runs, is healthy, and changed
-  its health after the write started. Talos cordons and drains a node before it reboots or shuts it down, and all
-  that time the machine answers, and its etcd votes, as before; only the write says it is on its way out. So a
+  (`EtcdRisk.AWAY_FOR`) does not count either, unless it is seen back, which takes all three: a poll of the
+  follower or of this judgement saw it leave after the write started (a stage of leaving or booting, or out of
+  reach; `SeenLeaving`, kept in memory for the app's run, so after a restart of the app the node stays away for the
+  15 minutes); then its stage is running and it is ready; and its etcd service runs, is healthy, and changed its
+  health after the write started, a time after the epoch (Talos reports Go's zero time for a service that has not
+  started). Measured on Talos 1.14.7 in docker on 9 December 2026, a node shutting down answers its etcd service
+  running and healthy, with its last boot's health change, until it stops, so the departure is the boot evidence:
+  talos-kmp offers no boot time, and docker could not show one anyway (a container has the host's), so the order
+  measured there is tested with fakes (`EtcdRiskTest`). Every such write counts, not only the newest: an accepted reboot followed by a
+  refused one is still under way. Talos answers the call at once and then works through its sequence (see "What
+  Talos does" above): a reboot stops the pods and then the services, etcd among them; a shutdown first cordons and
+  drains the Kubernetes node. All that time the machine answers, and its etcd votes, as before; only the write says
+  it is on its way out. So a
   rolling reboot of the control plane waits until the previous node is back: the second reboot of three right after
   the first is refused, as a second one with a member down is. Past 15 minutes, well after a reboot is "not back
   yet" (10 minutes), a machine still away answers no etcd status, or a stage other than running, which counts it out
   by itself. The time of the etcd service's last health change is the machine's clock, the time of the write the
-  phone's: a machine whose clock runs behind looks away for longer, which refuses more, not less.
+  phone's: a machine whose clock runs behind looks away for longer, which refuses more, not less; one whose clock
+  runs ahead is still held by the departure and the stage.
+
+  The check sees only the writes in this phone's action log, to the entries of this cluster: every entry imported
+  with the cluster's CA, which Talos makes per cluster, so a second import of the same cluster counts. It cannot see a
+  reboot from `talosctl`, from another phone, or from an entry removed since; after one of those, wait until the
+  machine is back before the next write. The 15 minutes are measured on the phone's wall clock, so a clock that jumps
+  forward ends them early.
 
   Which member is the node itself: the one its own etcd status names, and the one whose peer or client URLs carry
   one of its addresses, from discovery or the one dialled (`EtcdMember.of`). Talos names a member by the machine's
@@ -939,7 +956,9 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   the log rows, the bound, a session that closes), the etcd judgement and its refusals (Q67: one of three down
   refuses a second, the only control plane node, a learner is no voter, a healthy cluster of three is allowed, and
   again right before the send; `EtcdRiskTest`: a second control plane reboot right after the first is refused until
-  the first is back or 15 minutes have passed, a machine not running does not count, and the node's own member is
+  the first is back or 15 minutes have passed, back only at the end of the restart as measured (a health flap
+  without a departure, or Go's zero time, is not back), a later refused attempt does not hide an accepted one, a write
+  through another entry with the cluster's CA counts, a machine not running does not count, and the node's own member is
   found by its address in the member's URLs, by its short name only without one, and refused when it is not known), the follower.
   `WriteGateArchitectureTest` keeps the domain's side narrow.
 - ViewModel: the window (opens only with a fresh authentication, closes on time, background and lock, checked at send

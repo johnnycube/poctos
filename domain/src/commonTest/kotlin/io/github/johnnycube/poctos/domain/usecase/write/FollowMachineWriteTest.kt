@@ -29,7 +29,7 @@ class FollowMachineWriteTest {
         kit.session.statusScript[node] = ArrayDeque(
             listOf(running, status(MachineStage.REBOOTING), gone, gone, status(MachineStage.BOOTING), status(MachineStage.RUNNING), running),
         )
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
         val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).toList()
         assertEquals(
             listOf(FollowStep.WAITING, FollowStep.LEAVING, FollowStep.OUT_OF_REACH, FollowStep.OUT_OF_REACH, FollowStep.BOOTING, FollowStep.BOOTING, FollowStep.BACK),
@@ -44,7 +44,7 @@ class FollowMachineWriteTest {
     fun aShutdownEndsWhenTheMachineStaysOutOfReach() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.session.statusScript[node] = ArrayDeque(listOf(status(MachineStage.SHUTTING_DOWN), gone))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
         val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList()
         assertEquals(FollowStep.OFF, states.last().step)
         // Out of reach from the second poll, off once 30 seconds passed since.
@@ -54,7 +54,7 @@ class FollowMachineWriteTest {
     @Test
     fun aRebootOutOfReachIsNeverOff() {
         val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
         var state = follow.start(MachineActionKind.REBOOT)
         repeat(30) {
             state = follow.next(state, gone)
@@ -66,7 +66,7 @@ class FollowMachineWriteTest {
     @Test
     fun aMachineNeverSeenLeavingIsNoRestartSeenOnceLate() {
         val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
         var state = follow.next(follow.start(MachineActionKind.REBOOT), running)
         assertEquals(FollowStep.WAITING, state.step)
         assertFalse(state.noRestartSeen)
@@ -80,7 +80,7 @@ class FollowMachineWriteTest {
     @Test
     fun aMachineNotBackAfterTenMinutesIsLateAndStillFollowed() {
         val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
         var state = follow.next(follow.start(MachineActionKind.REBOOT), status(MachineStage.REBOOTING))
         kit.time.advanceBy(10.minutes)
         state = follow.next(state, gone)
@@ -93,7 +93,7 @@ class FollowMachineWriteTest {
     @Test
     fun aRefusedPollKeepsTheStepAndSaysWhy() {
         val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
         val leaving = follow.next(follow.start(MachineActionKind.REBOOT), status(MachineStage.REBOOTING))
         val refused = follow.next(leaving, Outcome.Failure(TalosFailure.PermissionDenied("no")))
         assertEquals(FollowStep.LEAVING, refused.step)
@@ -106,7 +106,7 @@ class FollowMachineWriteTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         val tls = Outcome.Failure(TalosFailure.TlsVersionUnsupported(everyEndpoint = true))
         kit.session.statusScript[node] = ArrayDeque(listOf(status(MachineStage.SHUTTING_DOWN), tls))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
         assertEquals(FollowStep.OFF, follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList().last().step)
     }
 
@@ -115,7 +115,7 @@ class FollowMachineWriteTest {
     fun aShutdownThatOnlyEverFailsEndsMaybeOffInsteadOfPollingForever() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.session.statusScript[node] = ArrayDeque(listOf(Outcome.Failure(TalosFailure.Unauthenticated)))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
         val last = follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList().last()
         assertEquals(FollowStep.MAYBE_OFF, last.step)
         assertTrue(last.done)
@@ -126,7 +126,7 @@ class FollowMachineWriteTest {
     fun aRebootThatOnlyEverFailsKeepsLooking() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.session.statusScript[node] = ArrayDeque(listOf(Outcome.Failure(TalosFailure.Unauthenticated)))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
         val seen = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).take(400).toList()
         assertTrue(seen.none { it.done })
         assertTrue(seen.last().late)

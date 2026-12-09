@@ -14,7 +14,8 @@
   shutdown by typing the hostname as shown, with its domain if it has one. A control plane node says what etcd keeps
   while it is away, and a write that would leave etcd without its quorum, or that takes the only control plane node
   away, is refused, with nothing to confirm. A control plane node poctos sent a reboot or shutdown in the last 15
-  minutes counts as away until it is back, so a rolling reboot waits for each node. After the write poctos follows the machine until it is back, or off (or, when it never answered,
+  minutes counts as away until it is back (seen going away, then running, ready and with a healthy etcd), so a
+  rolling reboot waits for each node; writes from `talosctl` or another phone are not seen. After the write poctos follows the machine until it is back, or off (or, when it never answered,
   may be off), and an answer that never came is shown as an unknown outcome, without a retry. Every write is recorded
   before and after the call in an action log in the encrypted database. Upgrading a machine is not in poctos: it
   waits for after 1.0 (the owner's decision of 8 December 2026); use `talosctl upgrade`. See Writes in the guide.

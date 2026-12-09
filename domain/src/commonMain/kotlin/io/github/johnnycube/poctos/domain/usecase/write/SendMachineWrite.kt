@@ -22,6 +22,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.TicketRefusal
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
 import io.github.johnnycube.poctos.domain.write.WriteTicket
@@ -66,6 +67,7 @@ class SendMachineWrite(
     private val sessions: ClusterSessions,
     private val window: WriteWindow,
     private val log: ActionLog,
+    private val seen: SeenLeaving,
     private val clock: Clock,
     private val ids: IdGenerator,
 ) {
@@ -101,7 +103,7 @@ class SendMachineWrite(
                     }
                 }
             }
-            if (target.controlPlane && EtcdRisk.of(session, target, log, cluster, clock.now()).refused) {
+            if (target.controlPlane && EtcdRisk.of(session, target, log, seen, EtcdRisk.entriesOf(clusters, config), clock.now()).refused) {
                 return withContext(NonCancellable) {
                     record.append(ActionOutcome.NOT_SENT, NotSentReason.ETCD_QUORUM.name)
                     WriteResult.NotSent(NotSentReason.ETCD_QUORUM)

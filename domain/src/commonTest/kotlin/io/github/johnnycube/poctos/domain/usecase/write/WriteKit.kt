@@ -10,6 +10,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlin.time.TimeSource
 
@@ -22,6 +23,7 @@ class WriteKit(roles: TalosRole = TalosRole.ADMIN, timeSource: TimeSource.WithCo
     val session get() = sessions.session(cluster.id)
     val window = WriteWindow(timeSource ?: time)
     val log = FakeActionLog()
+    val seen = SeenLeaving()
     val reauth = FakeReauth()
     val ids = SequentialIds("attempt-")
 
