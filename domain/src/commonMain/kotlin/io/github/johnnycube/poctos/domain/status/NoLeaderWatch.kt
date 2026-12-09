@@ -29,7 +29,11 @@ data class NoLeaderWatch(val since: ComparableTimeMark? = null, val lasting: Boo
     fun leaderSeen(): NoLeaderWatch = NoLeaderWatch()
 
     companion object {
-        /** Several times what an election takes (about a second with etcd's defaults); "Every 30 s" sees it at its second poll. */
+        /**
+         * Several times what an election takes (about a second with etcd's defaults, a heartbeat of 100 ms and an
+         * election timeout of 1 s, which Talos keeps unless `cluster.etcd.extraArgs` changes them); "Every 30 s" sees
+         * it at its second poll.
+         */
         val Lasts: Duration = 10.seconds
     }
 }

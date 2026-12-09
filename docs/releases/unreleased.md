@@ -39,7 +39,8 @@
   member that is not healthy or has had no leader for 10 seconds or more, a voting etcd member that discovery does not
   show, a lost quorum, and each part the certificate may not ask. The quorum is judged from the voting members the
   phone can reach: one that follows a leader shows it stands, it is lost only when none of them has had a leader for
-  10 seconds, and when no voting member answers it says the quorum cannot be judged. poctos computes it from what it reads anyway and
+  10 seconds (with some control plane nodes out of reach, it says that the members it can reach have no leader), and
+  when no voting member answers it says the quorum cannot be judged. poctos computes it from what it reads anyway and
   asks every control plane node for its etcd status; a node that does not answer holds nothing back. See Members in the guide.
 - **Certificate warnings.** From 30 days before the client certificate of a talosconfig ends, and from 90 days before
   its CA ends, Home and the member list warn with the date; once it has ended they show a failure with the date. Before, Home said only that

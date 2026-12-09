@@ -70,8 +70,10 @@ sealed interface HealthFinding {
     /**
      * Every voting member that answered, [answered] of them, has had no leader for [NoLeaderWatch.Lasts] or longer, in
      * complete polls of fresh answers: etcd cannot write, and Kubernetes stops with it (Q70, see [ClusterHealth.of]).
+     * When [notAnswered] control plane nodes did not answer, that is what the members the phone can reach show: the
+     * others may have a leader among themselves, and the phone may be the one cut off, so the text says so.
      */
-    data class EtcdQuorumLost(val answered: Int) : HealthFinding {
+    data class EtcdQuorumLost(val answered: Int, val notAnswered: Int = 0) : HealthFinding {
         override val state: HealthState get() = HealthState.FAILED
     }
 
@@ -254,7 +256,7 @@ object ClusterHealth {
         return when {
             voters.isEmpty() -> HealthFinding.EtcdQuorumUnknown(controlPlanes.count { etcd[it.node] is Outcome.Failure }, controlPlanes.size)
             voters.any { it.leaderId != 0UL } -> null
-            lasting -> HealthFinding.EtcdQuorumLost(voters.size)
+            lasting -> HealthFinding.EtcdQuorumLost(voters.size, controlPlanes.count { etcd[it.node] is Outcome.Failure })
             else -> null
         }
     }

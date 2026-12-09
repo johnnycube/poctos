@@ -53,7 +53,9 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   but `NOSPACE` means etcd refuses writes across the cluster, so Kubernetes stops changing until space is freed);
   an etcd member that has no leader at the moment, as unknown, since an ordinary leader election looks the same for a
   second or two, even though etcd reports it as the error "etcdserver: no leader"; when no voting member that answers
-  has had a leader for 10 seconds or more, a warning on each, and etcd has lost its quorum; a voting etcd member that
+  has had a leader for 10 seconds or more, a warning on each, and etcd has lost its quorum (when some control plane
+  nodes did not answer, poctos says that the members it can reach have no leader, and that etcd has most likely lost
+  its quorum); a voting etcd member that
   discovery does not show, such as a machine that was wiped without leaving etcd (poctos pairs a machine with its etcd
   member by the address in the member's URLs, since etcd names a member by the short hostname, and keeps an old name
   after a rename until it restarts); when no voting member answers at
@@ -65,7 +67,9 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   poctos judges etcd's quorum from the members it can reach, since your phone may be the one cut off. One voting
   member that reports a leader is enough: etcd's leader steps down within about a second once it loses its quorum,
   and a member cut off from its leader drops it as quickly. A learner does not count, since it can keep naming a
-  leader that is long gone. Members out of reach say nothing either way.
+  leader that is long gone. Members out of reach say nothing either way. The 10 seconds assume etcd's default
+  timing, which Talos keeps; if your machine configuration changes etcd's election timeout
+  (`cluster.etcd.extraArgs`), an ordinary election can take longer.
 
   While machines are still being asked, the health says how many and shows as progressing; a machine that does not
   answer holds nothing back. When the list itself cannot be loaded, the rows stay as they last answered and the health is not

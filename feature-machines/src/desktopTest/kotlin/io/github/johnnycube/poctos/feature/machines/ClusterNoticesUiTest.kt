@@ -10,7 +10,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.CertificateKind
+import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.NoLeaderWatch
+import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
@@ -34,6 +37,18 @@ class ClusterNoticesUiTest {
         onNodeWithText("talos-cp-3 does not answer.", substring = true).assertExists()
         onNodeWithText("talos-worker-2: nodeReady: kubelet is not healthy", substring = true).assertExists()
         onNodeWithText("2 of 5 machines ready", substring = true).assertExists()
+    }
+
+    /** Review L2: with a control plane node out of reach, a lost quorum is what the reachable members show, said so. */
+    @Test
+    fun aLostQuorumWithANodeOutOfReachSaysWhatThePhoneCanSee() = runDesktopComposeUiTest(width = 400, height = 1600) {
+        val members = MachineSamples.members
+        val etcd = members.etcd.mapValues { (_, answer) ->
+            (answer as? Outcome.Success)?.let { Outcome.Success(Fixtures.etcdNoLeader(it.value.memberId)) } ?: answer
+        }
+        setContent { PoctosTheme { MembersScreen(members.copy(etcd = etcd, noLeader = NoLeaderWatch(lasting = true)), {}) } }
+        onNodeWithText("The etcd members the phone can reach have no leader", substring = true).assertExists()
+        onNodeWithText("and 1 of the control plane nodes did not answer", substring = true).assertExists()
     }
 
     @Test

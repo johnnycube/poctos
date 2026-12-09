@@ -216,7 +216,8 @@ not:
 | --- | --- |
 | At least one reports a leader | The quorum stands; no finding, however many did not answer |
 | None reports a leader, for less than 10 s (`NoLeaderWatch.Lasts`) of complete, fresh polls | An election: each is "no leader at the moment", unknown; no alarm |
-| None reports a leader, for 10 s or more of complete, fresh polls | `EtcdQuorumLost`, a failure: "etcd has lost its quorum: none of the 1 voting members that answered has had a leader for 10 seconds or more." |
+| None reports a leader, for 10 s or more of complete, fresh polls, and every control plane node answered | `EtcdQuorumLost`, a failure: "etcd has lost its quorum: none of the 3 voting members that answered has had a leader for 10 seconds or more." |
+| The same, and some control plane nodes did not answer | `EtcdQuorumLost`, a failure, said as what the phone sees: "The etcd members the phone can reach have no leader: none of the 1 voting members that answered has had one for 10 seconds or more, and 2 of the control plane nodes did not answer. etcd has most likely lost its quorum." |
 | No voting member answered: every control plane node failed, or only learners answered | `EtcdQuorumUnknown`, unknown: "Whether etcd has its quorum cannot be judged: 2 of 3 control plane nodes did not answer, and no voting member did." |
 
 Why a single reported leader is enough, from etcd's Raft (`go.etcd.io/raft/v3`, `raft.go`, as etcd 3.5 and 3.6 run
@@ -227,18 +228,26 @@ it):
   None)`).
 - A follower that hears nothing from its leader for an election timeout campaigns (`tickElection`, `MsgHup`), and
   `becomePreCandidate` and `becomeCandidate` both set `r.lead = None`. So a member cut off from the quorum reports
-  leader 0 within one to two election timeouts: 1 to 2 s with etcd's default `--election-timeout` of 1000 ms, which
-  Talos keeps.
+  leader 0 within one to two election timeouts: 1 to 2 s with etcd's defaults, a heartbeat of 100 ms and an
+  `--election-timeout` of 1000 ms, which Talos keeps. A user can change both through the machine configuration
+  (`cluster.etcd.extraArgs`); `NoLeaderWatch.Lasts` (10 s) is several election timeouts only as long as they are
+  near the default, and an election timeout of 10 s or more would make an ordinary election look like a lost
+  quorum.
 - The maintenance `Status` call reports that leader id, and adds the error "etcdserver: no leader" when it is 0
   (`v3rpc/maintenance.go`).
 - A learner is not promotable and never campaigns (`hup` returns early), so it keeps the last leader it heard of, for
   as long as it is cut off. Its leader id proves nothing.
 
 A voting member that reports a leader therefore heard from a leader that had a quorum within about an election
-timeout, far less than a poll's age. The reverse does not hold: no leader for a second or two is an ordinary
+timeout, far less than a poll's age. Two exceptions make that weaker than it reads: a leader with a membership change
+still pending counts its quorum against a configuration in flux, and a leader whose disk stalls may keep its leadership,
+and its followers report it, while it cannot commit a write. Neither is a lost quorum by Raft's rules, and neither is
+judged here: the member's own alarms and errors are findings of their own. The reverse does not hold: no leader for a second or two is an ordinary
 election, which is why it must last 10 s of complete polls of fresh answers (`NoLeaderWatch`) before it is a lost
 quorum. Members out of reach have no say either way, so a real outage of two of three is lost once the one that
-answers has had no leader for 10 s, and a phone that reaches only one healthy member sees the quorum stand. Tested in
+answers has had no leader for 10 s, and a phone that reaches only one healthy member sees the quorum stand. When some
+control plane nodes did not answer, the finding says what the reachable members show, not more: the others may
+have a leader among themselves, and the phone may be the one cut off. Tested in
 `ClusterHealthTest` and `MembersViewModelTest`: a phone cut off from two of three with a leader on the third, the
 outage of two of three once no leader lasts, a brief no-leader under 10 s, only a learner reachable, nothing
 reachable.

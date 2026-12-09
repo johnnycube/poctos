@@ -222,7 +222,7 @@ class ClusterHealthTest {
         assertEquals(2, brief.findings.count { it is HealthFinding.EtcdNotAsked })
         assertTrue(ClusterHealth.noMemberHasALeader(cps, etcd))
         val health = ClusterHealth.of(members, allReady(), etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderLasting = true)
-        assertEquals(HealthFinding.EtcdQuorumLost(answered = 1), health.findings.first())
+        assertEquals(HealthFinding.EtcdQuorumLost(answered = 1, notAnswered = 2), health.findings.first())
         assertTrue(HealthFinding.EtcdNoLeader("cp-1", lasting = true) in health.findings)
         assertEquals(HealthState.FAILED, health.state)
     }
@@ -387,7 +387,7 @@ class ClusterHealthTest {
         val election = ClusterHealth.of(this.members, machines, etcd, members)
         assertTrue(election.findings.none { it is HealthFinding.EtcdQuorumLost })
         val lasting = ClusterHealth.of(this.members, machines, etcd, members, noLeaderLasting = true)
-        assertEquals(HealthFinding.EtcdQuorumLost(answered = 2), lasting.findings.first())
+        assertEquals(HealthFinding.EtcdQuorumLost(answered = 2, notAnswered = 1), lasting.findings.first())
         assertEquals(2, lasting.findings.count { it is HealthFinding.EtcdNoLeader && it.lasting })
         assertEquals(HealthState.FAILED, lasting.state)
     }
