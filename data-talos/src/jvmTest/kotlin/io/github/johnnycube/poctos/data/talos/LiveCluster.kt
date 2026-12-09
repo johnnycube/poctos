@@ -75,9 +75,18 @@ internal object LiveCluster {
          * each member's `Version` through these sessions, then [LiveWriteGuard]. Skipped, with the sessions closed,
          * unless it says yes. The gateway is built with the window of a write authority of the test's own, on the same
          * repository and redeeming [verifier]'s proofs, as the app's graph builds it with its one window.
+         *
+         * [recordAs] turns the context's endpoints into the ones the registration stores, for the write channel's live
+         * tests (M4-5 step A4): another spelling of the same endpoint, or a relay on the loopback in front of it. The guard
+         * still judges what answers at the stored endpoints, through these very sessions, so whatever they name must be
+         * Talos in docker or nothing is written.
          */
-        suspend fun sessions(recorded: TalosRoles, verifier: ReauthProofVerifier): Guarded {
-            val cluster = Fixtures.cluster(endpoints = endpoints, nodes = nodes, roles = recorded).trusting(credentials.caPem)
+        suspend fun sessions(
+            recorded: TalosRoles,
+            verifier: ReauthProofVerifier,
+            recordAs: (List<String>) -> List<String> = { it },
+        ): Guarded {
+            val cluster = Fixtures.cluster(endpoints = recordAs(endpoints), nodes = nodes, roles = recorded).trusting(credentials.caPem)
             val repository = FakeClusterRepository(listOf(cluster))
             val authority = TestWriteAuthority(TimeSource.Monotonic, verifier = verifier, clusters = repository)
             val gateway = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(authority.window))
