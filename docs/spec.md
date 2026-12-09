@@ -850,8 +850,9 @@ the user sees, and never sending a write twice.
    session's `MachineWrites`, and writes the outcome row. The write channel first refuses a ticket another window
    issued (`issuedBy`), then takes the write with `takeSend()`, which refuses it after any lock or background since the
    confirmation, once its window closed, even if a new one is open, after 15 seconds, and the second time; then it
-   refuses a ticket for another cluster and a client of another cluster than the confirmed one, and asks the ticket
-   again with `stillAllowed()` right before the call.
+   refuses a ticket for another cluster. talos-kmp's writer then asks the channel's `TicketCheck` right before every
+   endpoint attempt leaves: the attempt's endpoint must be one the user confirmed, the write exactly the confirmed one,
+   and the ticket still good (`stillAllowed()`), so a lock while the library waits for the next endpoint stops it.
 4. The send is bounded: 1 minute, since the library ends a reboot's or a shutdown's call after 10 seconds per
    endpoint. It also ends when its session
    closes, as at a lock. Either ends as an unknown outcome, logged as such. So does anything the library throws,
@@ -885,31 +886,55 @@ that only the root build file enables, for test compilations; the domain's own t
 and `ticketForTests` refuses on a window the graph built. `domain-testing` is on the main classpath of the debug app
 (its demo clusters), never on the release one: build-logic fails any release configuration that reaches it.
 
-**The write channel (pock8s M4-5 step A2).** Every write goes out through one module, `data-talos-writes`, which holds
-`TalosMachineWrites`. The gateway builds its sessions and takes each session's `MachineWrites` from the channel; it
-sends nothing itself and holds no window. Metro builds the channel once in the app's graph with its one window
+**The write channel (pock8s M4-5 steps A2 and A3).** Every write goes out through one module, `data-talos-writes`,
+which holds `TalosMachineWrites` and is the only module that declares talos-kmp's writes artifact and opts in to its
+`TalosWriteApi` marker, by one line of its build file. The gateway builds its sessions and takes each session's
+`MachineWrites` from the channel; it sends nothing itself, holds no window and hands the channel the session's client
+only (`WriteConnection`). Metro builds the channel once in the app's graph with its one window
 (`@Inject @SingleIn(AppScope::class)`, private constructor) and the graph hands it to the gateway; nothing names
 `TalosWriteChannels` other than as a type outside the channel's module (`onlyTheGraphBuildsTheGateway`), so a second
 channel needs Metro's generated factory under a `DEPRECATION_ERROR` suppression, which the suppression rule refuses.
 Tests take `TalosWriteChannels.forTests(window)`, which accepts only a window a test built (`WriteWindow.builtForTests`).
 The graph test checks that the channel and `SendMachineWrite` use the graph's window (`sendsOnlyTicketsOf`,
-`confirmsWith`). Each send takes three steps: the ticket must
-be one the graph's window issued (`issuedBy(window)`, which spends nothing); `takeSend()` hands out its write once
-while the ticket holds; and right before the call the endpoints and CA the gateway reports for the session's client (`ConnectedClient`) must be
-the ones the user confirmed. The ticket carries that cluster (`WriteTicket.server`, a `ConfirmedServer`): its endpoints
-and the fingerprint of its CA, which the window reads from its own repository when it mints the ticket. Endpoints are
-compared structurally, not as text, and read exactly as talos-kmp's `TalosEndpoint.parse` reads them for the import and
-the gateway: a leading `https://` and trailing slashes dropped, the host without case, an IPv6 host with or without
-brackets, and port 50000 when none is given. Every endpoint the client may try must be among the confirmed ones, and its
-CA the confirmed CA; otherwise nothing is sent, the ticket is spent, and the outcome is `NotSentReason.SERVER_CHANGED`,
-logged by that name and shown as "The write would have gone to another server than the one you confirmed. Open the
-cluster and confirm again." In step A2 the check trusts the gateway's report (`ConnectedClient` has a public
-constructor): the endpoints of the cluster it built the client from, and the fingerprint of the CA certificate in the
-PEM the client was built with, as talos-kmp's client does not say where it connects; step A3 binds the check to the
-library's `OutgoingWrite`.
-`stillAllowed()`, now public, asks the ticket again without taking it. Only the identity of the cluster is bound, not
-the certificate (owner decision Q97: one identity per registration). `TalosWriteChannelsTest` shows a ticket of a
-second window, a client of another endpoint or another CA, and a ticket for another cluster sending nothing.
+`confirmsWith`).
+
+Each send takes its steps in this order: the ticket must be one the graph's window issued (`issuedBy(window)`, which
+spends nothing); `takeSend()` hands out its write once while the ticket holds; a ticket for another cluster than the
+session's sends nothing. Then one private function, `writerFor`, builds the library's writer of the session's client,
+always as `client.writer(TicketCheck(ticket, write))`, never `writer()` without a check, and the channel calls
+`reboot(node)` or `shutdown(node)` on it. talos-kmp asks the check right before every endpoint attempt leaves, with
+exactly what that attempt sends (`OutgoingWrite`: the action, the node, the endpoint, the reboot mode, force, image,
+stage). `TicketCheck` (internal, final, its one constructor takes the ticket and the write it handed out) says yes only
+when:
+
+- the attempt's endpoint is one of the confirmed cluster's (`WriteTicket.server`, a `ConfirmedServer` the window reads
+  from its own repository when it mints the ticket), whatever cluster id the gateway wired the client to. Endpoints are
+  compared structurally, not as text, and read exactly as talos-kmp's `TalosEndpoint.parse` reads them: a leading
+  `https://` and trailing slashes dropped, the host without case, an IPv6 host with or without brackets, and port 50000
+  when none is given. The domain keeps that reading of its own, as it has no library; `TalosWriteChannelsTest` holds it
+  to the library's parser;
+- the attempt is exactly the confirmed write: the same action, reboot or shutdown and never an upgrade (Q66), the same
+  node, the default reboot mode, no force, no image, no stage (Q68);
+- the ticket still holds (`stillAllowed()`): not expired, no lock or background since the confirmation, the same window
+  open. The library may wait between two endpoints; a lock in that wait stops the write.
+
+The check is idempotent, side-effect free and thread-safe, as talos-kmp asks of a check: it never takes the ticket, and
+answers the same for the same state however often it is asked. It notes why it first said no, for the outcome only. A
+refused endpoint ends as `NotSentReason.SERVER_CHANGED`, logged by that name and shown as "The write would have gone to
+another server than the one you confirmed. Open the cluster and confirm again."; any other refusal as
+`TICKET_REFUSED`. talos-kmp reports either as `TalosException.NotSent`: certainly nothing was sent, and nothing is
+tried again. An `IllegalStateException` from a write is talos-kmp's own transport fence refusing a request its writer
+should not have made, a fault of the library with nothing sent: the channel reports it as refused, "talos-kmp refused
+to send the write, a fault of the library; nothing was sent", and does not try again. talos-kmp runs the call on its
+transport's streams, which queue no write behind other calls; the channel adds nothing for that.
+
+Only the identity of the cluster is bound, not the certificate (owner decision Q97: one identity per registration).
+The CA is no longer compared (step A2 compared the CA the gateway reported): talos-kmp does not report the CA of an
+attempt, and a client of the confirmed endpoints that trusts another CA reaches only a server that CA vouches for, which
+the TLS handshake decides before the request leaves (`TalosWritesTest.aClientOfAnotherServerSendsNothing`). The friction
+of a write is the strictest of every registration of the same server (Q96, "Writes"). `TalosWriteChannelsTest` shows a
+ticket of a second window, a client of another endpoint, a write that is not the confirmed one, a ticket that lapses
+between two endpoint attempts, a ticket for another cluster and the library's own refusal, each sending nothing.
 
 **The write fence (pock8s M4-5 step A1).** Only the write channel, `data-talos-writes`, may compile against talos-kmp's
 writes artifact; a module without it cannot call a write, and no `@Suppress` changes that, because the root build file
@@ -925,16 +950,23 @@ marker only in the write channel; the test fixtures'
 marker in no main compilation (the root build file gives it to the test compilations by their own names, `test`,
 `hostTest`, `debugUnitTest`, not by a task's name); and in a main compilation, every file, wherever it lies, is explained: a resolved artifact of a module, or of a project from one of the build's main variants (the api and runtime elements of its targets that are not tests) and with the project's own capability (`group:name`), or what Gradle's transforms made of one, the main output (class
 folders of the compilations that are not tests, and the Android library jars of a variant not named like a test) of
-the module or of a project it depends on, the module's own Kotlin metadata transforms or a variant's R classes, or a file of this Kotlin's Kotlin/Native distribution or the Android SDK's platforms and build tools; Gradle's caches explain nothing by themselves, so a `files(…)` dependency placed there fails, and a custom variant or another capability of a project fails; a `files(…)` dependency, a jar packed from test output or a folder outside the build is
+the module or of a project it depends on, and the jar its main targets' own artifact task packs; a project of this build explains nothing by being resolved, so test output added to its main variant as an extra artifact fails), the module's own Kotlin metadata transforms or a variant's R classes, or a platform's library: of this Kotlin's Kotlin/Native distribution only the platform libraries, their commonized form and the standard library, of the Android SDK only a platform's `android.jar` and the build tools' lambda stubs; Gradle's caches explain nothing by themselves, so a `files(…)` dependency placed there fails, and a custom variant or another capability of a project fails; a `files(…)` dependency, a jar packed from test output or a folder outside the build is
 not. The gateways build for the JVM alone, which Android
 consumes: the classpath fence does not hold on Kotlin/Native, so another target fails the build. `checkWriteFence`, a
 task of its own with its own heap in each gateway, compiles the snippets of `build-logic/src/main/resources/writeFence/<module>`
 with the catalog's Kotlin compiler, which must be the plugin's, against the module's own classpath and arguments,
-with the module's name, language and API version (the gateways apply no compiler plugin; A3 adds plugin options if the
-channel applies one), each snippet on its own, and requires exactly the errors each snippet expects, a non-zero exit
-for a snippet that expects errors, a zero exit and class files for a positive control, and no crash or internal error
-in the output; the corpus is empty until step A3 gives the write channel the writes artifact, and
-`WriteFenceReportsTest` pins each corpus's size, in both gateways, so deleting it fails once it has snippets. Every report
+with the module's name, language and API version (the gateway applies no compiler plugin; the write channel applies
+Metro, which only generates the channel's factory, so its snippets compile the same without it), each snippet on its
+own, and requires exactly the errors each snippet expects, a non-zero exit for a snippet that expects errors, a zero
+exit and class files for a positive control, and no crash or internal error in the output. The gateway's nine snippets
+are the shapes of the design (M4-5 step A3), each line with the exact errors it must get: a write on the writer and on
+the client as talos-kmp 0.2.0 had it, the adapter's upgrade from before Q66, a check as a lambda or an object, the
+writer as a reference carried out as a value, a `TalosWriterProvider` of its own (the marker's class is not on the
+gateway's path, so naming the interface as a supertype compiles; no writer can be handed out or asked for), the
+artifact's types under a type alias and an import alias, the marker opted into in source, a suppression around a write
+and around a mint, and a ticket or the channel's check minted by hand. The write channel's three snippets are their
+twins and must compile, so a fence that holds for another reason fails as a control. `WriteFenceReportsTest` pins each
+corpus's size (`SNIPPETS`), so deleting a snippet fails. Every report
 carries the build's id, and the domain's `WriteFenceReportsTest`, in the task `checkWriteFenceReports` that runs after
 all of them, fails unless each module's reports are of this build, judged the compilations the root build file found
 and say `OK`. The same in pock8s (`data-kube-writes`, `KubeWriteApi`).
@@ -942,8 +974,7 @@ and say `OK`. The same in pock8s (`data-kube-writes`, `KubeWriteApi`).
 **What still rests on a scan.** Outside the identity and the compiler: who in `domain` mints, asks the window for a
 ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERROR`, `OPT_IN_*`, friend paths, no
 source naming `MetroFactory`, and every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` naming its warnings
-in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags of the two markers, kept to their two build-file lines; that no main
-code outside `domain` reaches a session's ports; reflection and the Java class list; and the build-file text rules with
+in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags, kept to their build-file lines (the two markers of the write authority, and the write channel's opt-in to talos-kmp's marker); reflection and the Java class list; and the build-file text rules with
 `checkSourceFolders`. `Confirmation` values are public and made only by `ui-kit`'s confirmation sheet (the
 confirmation-maker rule; a follow-up, pock8s backlog M4-7). The window checks a typed hostname against the target the caller names; that
 the target's hostname belongs to its node is what `SendMachineWrite` asks the node right before the send (step 3), not
@@ -961,15 +992,23 @@ an error.
 Its internal `readOnly()`, for the R8 probe of `MinifiedGatewayTest`, has no write channel, and its sessions send nothing.
 
 Only `SendMachineWrite` touches a session's `MachineWrites`, only the window mints tickets, only `OpenWriteWindow` opens
-a window, and only the write channel's `TalosMachineWrites` calls `reboot` or `shutdown` of talos-kmp, with any receiver and
-in any shape (a reference, `with`, `run`, `let`, backticks, a string template). No source calls talos-kmp's `upgrade`,
-that adapter included (Q66), and the adapter passes the node and nothing else, so no mode and no force (Q68);
-`WritesArchitectureTest` (in `data-talos-writes`) shows each rule failing on the shape it forbids, the adapter as it was
-before Q66 included; it also checks the adapter's order (`issuedBy`, `takeSend`, the cluster, the client's cluster,
-`stillAllowed` right before the call) and that no other main code takes a ticket's write.
+a window, and only the write channel can write at all: no other module compiles against talos-kmp's writes artifact.
+Inside the channel the compiler holds nothing, so `WriterBytecodeTest` reads the module's compiled classes, where every
+source shape has become one of a few instructions: exactly one call builds a writer (talos-kmp's `TalosClient.writer`
+or a `TalosWriterProvider.writer`), in `writerFor`, never `writer$default`; its check is a `TicketCheck` built right
+before in that method; `TicketCheck` is final, with its one constructor, and the module's only `SendCheck`; no lambda
+becomes a check and nothing names `SendCheck.Always`; no class is a writer or a writer provider; and no class other
+modules use names a type of the writes artifact. The upgrade, a reboot mode and force (Q66, Q68) are refused by the
+check before an attempt leaves, which `TalosWriteChannelsTest` shows. `WritesArchitectureTest` (in `data-talos-writes`)
+keeps tickets used by the channel alone: no other main code outside the domain takes a ticket's write or asks a ticket
+anything. The scans of step A2 that named the library's writes, their shapes, the upgrade and the adapter's order of
+lines are gone (M4-5 step A3), and so is the domain's scan of a session's ports (`noOtherModuleReachesAPortOfASession`,
+design question Q11): code that reaches a port holds at most a ticket of the one window for exactly the confirmed
+write, and the channel sends nothing else.
 The gateways (`data-talos` and `data-talos-writes`) name, by import or fully qualified, only the packages and
 classes of a list in the domain's test (`theGatewaysNameOnlyTheAllowedPackages`): the domain, the write channel's, talos-kmp's
-client and config packages, Kotlin's, coroutines and the parts of Bouncy Castle that read the talosconfig,
+client, config and writes packages (only the write channel compiles against the last), Kotlin's, coroutines and the
+parts of Bouncy Castle that read the talosconfig,
 so no request of Talos's protocol, no generated machine service client and no gRPC, Wire or OkHttp call around the
 library (this replaces the earlier rules on the protocol's requests and method paths); an entry no longer used leaves
 the list, and the Java class list covers the JDK's own HTTP clients. No main code names what Kotlin imports from
@@ -978,9 +1017,7 @@ the list, and the Java class list covers the JDK's own HTTP clients. No main cod
 `timer` or `fixedRateTimer`, but SQLCipher's library load. No main code outside the gateways names a request API
 (`noOtherMainCodeNamesARequestApi`): OkHttp, Wire, gRPC, Talos's protocol (`dev.talos.api`), Ktor's request builders
 or the JDK's HTTP clients, so the list of the gateways and this rule together keep the earlier coverage of the
-protocol's requests. Outside `domain` and its
-fakes, no main code names a port of a session (`writes`; in pock8s also `exec`) but the uses the test lists (the
-write channel's package path, by import or fully qualified, is no port).
+protocol's requests.
 Architecture tests in `domain`, `data-talos` and `data-talos-writes` check it as the compiler reads the sources (`KotlinSource`, as pock8s's:
 no comments, no backticks, the code in string templates included), on every Kotlin file of the repository outside the
 projects' build output and the test source sets, wherever it lies (`ShippedSources`). No module may suppress Kotlin's
@@ -1034,9 +1071,9 @@ Residual risk: build scripts are trusted code. A deliberately obscured build fil
 not chase names split over strings, and it can still feed `checkSourceFolders` another map or replace its work. The
 authority is therefore the compile-task check with its tamper-evident, content-hashed report, as the domain's test
 recomputes and judges it; a build file that reached the root build file's wiring or the domain's test task could still
-defeat that too, so every change to a build file needs a human review. The long-term answer is a structural write
-wrapper, so that no write compiles outside it whatever the scans read: pock8s's backlog row M4-5; poctos has no such row
-yet.
+defeat that too, so every change to a build file needs a human review. The structural write wrapper (pock8s's backlog
+row M4-5, poctos's P2-29) answers it for the writes: no write compiles outside the write channel, whatever the scans
+read, which `checkCompileClasspaths` judges on what each compilation resolves.
 
 ### The action log
 
@@ -1080,7 +1117,12 @@ Not sent (the window closed, the app locked, the session did not open) says why 
 
 - `data-talos`: the writes against `FakeApid` with `FakeWrites` (talos-kmp's, copied): each role, container mode, an
   accepted write, a timeout and a broken call (unknown outcome), the mapping of each result, a used ticket, a ticket
-  of another cluster. `WritesArchitectureTest` scans every module, for the upgrade the adapter too.
+  of another cluster, a client of another server.
+- `data-talos-writes`: the channel's refusals on a client whose writer asks the check before every endpoint attempt as
+  talos-kmp's does (`TalosWriteChannelsTest`: a second window, another endpoint, another write, a lapse between two
+  attempts, another cluster, the library's own refusal; the domain's reading of an endpoint against talos-kmp's
+  parser), `WriterBytecodeTest` on the module's classes, and `WritesArchitectureTest` on who uses a ticket. The
+  canary's corpus (`checkWriteFence`) in both gateways.
 - `domain`: the window, the ticket, the proofs, the gate (role, friction, window, lock, one write per confirmation,
   the log rows, the bound, a session that closes), the etcd judgement and its refusals (Q67: one of three down
   refuses a second, the only control plane node, a learner is no voter, a healthy cluster of three is allowed, and
@@ -1088,7 +1130,8 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   the first is back or 15 minutes have passed, back only at the end of the restart as measured (a health flap
   without a departure, or Go's zero time, is not back), a later refused attempt does not hide an accepted one, a write
   through another entry with the cluster's CA counts, a machine not running does not count, and the node's own member is
-  found by its address in the member's URLs, by its short name only without one, and refused when it is not known), the follower.
+  found by its address in the member's URLs, by its short name only without one, and refused when it is not known), the
+  strictest friction of a server's registrations (Q96, `WriteDecisionsTest`, `ConfirmedServerTest`), the follower.
   `WriteGateArchitectureTest` keeps the domain's side narrow.
 - ViewModel: the window (opens only with a fresh authentication, closes on time, background and lock, checked at send
   time), one write per confirmation, no retry after an unknown outcome, the progress from a scripted `machineStatus`

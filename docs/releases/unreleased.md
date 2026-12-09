@@ -21,11 +21,14 @@
   waits for after 1.0 (the owner's decision of 8 December 2026); use `talosctl upgrade`. Under the hood there is one
   write authority: every write ticket names the window that minted it, and one write channel, built once with the
   app's one window, sends only tickets of that window, which checks the role and the confirmation from its own
-  settings, never from the caller; right before the call the channel checks that the endpoints and CA the app's
-  connection code reports for the session are the ones you confirmed (a later release checks the request itself),
-  and otherwise sends nothing and tells you: "The write would have gone to another server than the one you
-  confirmed. Open the cluster and confirm again." A build test compiles the forgeries a
-  review found and checks that the compiler refuses each one. See Writes in the guide.
+  settings, never from the caller. Right before each endpoint is tried, the channel checks that the write is exactly
+  the one you confirmed and goes to an endpoint of the cluster you confirmed; otherwise nothing is sent, and for
+  another endpoint poctos tells you: "The write would have gone to another server than the one you confirmed. Open
+  the cluster and confirm again." A lock or a closed window while the library waits for the next endpoint stops the
+  write too. Only that channel's code can send a write at all: the build gives talos-kmp's write
+  API to no other part of the app, and tests compile the forgeries reviews found and check that the compiler refuses
+  each one. If you registered a cluster twice, say read-only and admin, a write asks for the strictest confirmation of
+  either registration. See Writes and "Read-only and admin registrations" in the guide.
 - **Logs.** Tap a service on a machine to follow its log, or **Kernel log** for the kernel's messages, as
   `talosctl logs` and `talosctl dmesg` show them. The viewer works as pock8s's: new lines at the bottom while
   **Follow** is on, scroll back to pause, a button with the count of new lines to follow again, a filter that
