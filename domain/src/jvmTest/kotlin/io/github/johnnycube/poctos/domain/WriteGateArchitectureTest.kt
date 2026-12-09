@@ -199,7 +199,10 @@ class WriteGateArchitectureTest {
      * file), and it sees through a name split over a concatenation or kept in a constant. This test keeps that flag in
      * place, keeps the flags that undo it or open a module to another (friend paths) out of the repository, tests and
      * build files included, and asks every `@Suppress` to name its warnings in plain literals, so a reader sees what is
-     * suppressed.
+     * suppressed. Every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` with plain literals: the bracket
+     * form `@[Suppress(…)]`, a use-site target, a qualified or a referenced `Suppress` hides its arguments from a reader,
+     * and a constant built by concatenation can name an opt-in error (review of A1, M1). The compiler backs this only for
+     * the visibility errors; an opt-in error stays the scan's.
      */
     @Test
     fun noModuleSuppressesTheVisibilityChecks() {
@@ -248,9 +251,24 @@ class WriteGateArchitectureTest {
             "@Suppress(\"OPT_IN_OVERRIDE_ERROR\") override fun a() = Unit",
             "@Suppress(\"OPT_IN_TO_INHERITANCE_ERROR\") class A : B",
             "@file:Suppress(\"MagicNumber\", \"OPT_IN_USAGE_ERROR\")",
+            // Review of A1 (M1): the bracket form, with a constant built by concatenation, hid a second write authority.
+            "@[Suppress(QUIET)] fun a(w: WriteWindow) = WriteWindow.forTests(w)\nconst val QUIET = \"OPT_\" + \"IN_USAGE_ERROR\"",
+            "@file:[Suppress(QUIET_TOO)]\nconst val QUIET_TOO = \"OPT_\" + \"IN_USAGE_ERROR\"",
+            "@[Suppress(\"DEPRECATION\")]",
+            "@[Deprecated(\"x\") Suppress(\"DEPRECATION\")]",
+            "@get:Suppress(\"DEPRECATION\")",
+            "@kotlin.Suppress(\"DEPRECATION\")",
+            "val quiet = Suppress::class",
+            "@Suppress (QUIET) fun a() = Unit",
         ).forEach { assertTrue(suppressesVisibility(it), it) }
-        listOf("@Suppress(\"DEPRECATION\")", "@Suppress(\"MagicNumber\", \"CyclomaticComplexMethod\",)", "val invisible = true")
-            .forEach { assertFalse(suppressesVisibility(it), it) }
+        listOf(
+            "@Suppress(\"DEPRECATION\")",
+            "@Suppress(\"MagicNumber\", \"CyclomaticComplexMethod\",)",
+            "@file:Suppress(\"MagicNumber\")",
+            "val invisible = true",
+            "// Suppress the warning with @[Suppress(X)]",
+            "fun noModuleSuppressesTheVisibilityChecks() = Unit",
+        ).forEach { assertFalse(suppressesVisibility(it), it) }
     }
 
     /**
@@ -310,7 +328,8 @@ class WriteGateArchitectureTest {
     /**
      * The app's graph builds the gateway, with the graph's one guard, and nothing else does (A0 review): a second
      * gateway built with a second guard would send that guard's tickets. Outside the gateway's own modules, only the
-     * graph calls [GATEWAY]'s factory or constructor, by call, reference, companion, scope function or alias.
+     * graph calls [GATEWAY]'s factory or constructor, by call, reference, companion, scope function or alias, and no
+     * code holds the companion as a value, from which a later call reaches the factory (review of A1, L3).
      */
     @Test
     fun onlyTheGraphBuildsTheGateway() {
@@ -335,9 +354,21 @@ class WriteGateArchitectureTest {
             "import io.github.johnnycube.$APP.data.$GATEWAY as G",
             "typealias G = io.github.johnnycube.$APP.data.$GATEWAY",
             "val g = \"\${$GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)}\"",
+            // Review of A1 (L3): the companion held as a value, then called.
+            "private val factory = $GATEWAY\nfun a() = factory.$GATEWAY_FACTORY(ports, keys, guard)",
+            "val factories = listOf($GATEWAY, other)",
+            "fun a() = use($GATEWAY)",
+            "fun a(): Any {\n    return $GATEWAY\n}",
+            "val pick = { $GATEWAY }",
         ).forEach { assertTrue(built.containsMatchIn(code(it)), it) }
-        listOf("fun a(gateway: $GATEWAY) = gateway.sessionFactory", "import io.github.johnnycube.$APP.data.$GATEWAY", "val $GATEWAY_FACTORY = 1")
-            .forEach { assertFalse(built.containsMatchIn(code(it)), it) }
+        listOf(
+            "fun a(gateway: $GATEWAY) = gateway.sessionFactory",
+            "import io.github.johnnycube.$APP.data.$GATEWAY",
+            "val $GATEWAY_FACTORY = 1",
+            "val g: $GATEWAY = graph.gateway",
+            "fun a(g: $GATEWAY, x: Int) = g",
+            "val gs: List<$GATEWAY> = emptyList()",
+        ).forEach { assertFalse(built.containsMatchIn(code(it)), it) }
     }
 
     /**
@@ -394,9 +425,43 @@ class WriteGateArchitectureTest {
     }
 
     /**
+     * No main code outside the gateways names a request API, by import or fully qualified (review of A1): OkHttp, Wire,
+     * gRPC, Talos's protocol, Ktor's request builders and the JDK's HTTP clients. Outside the gateways nothing holds a
+     * cluster's credentials, and the module rule keeps the client libraries away, but a library could still bring one of
+     * them along; the gateways have their own, stricter list ([theGatewaysNameOnlyTheAllowedPackages]).
+     */
+    @Test
+    fun noOtherMainCodeNamesARequestApi() {
+        val repository = module.canonicalFile.parentFile
+        val naming = mainSources(repository, except = GATEWAY_MODULES).flatMap { file ->
+            requestApis(code(file.readText())).map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
+        }.toList()
+        assertEquals(emptyList(), naming)
+    }
+
+    @Test
+    fun theRequestApiScanSeesEveryShape() {
+        listOf(
+            "import okhttp3.OkHttpClient" to "okhttp3.OkHttpClient",
+            "val c = okhttp3.Request.Builder()" to "okhttp3.Request",
+            "import com.squareup.wire.GrpcClient" to "com.squareup.wire.GrpcClient",
+            "import io.grpc.ManagedChannel" to "io.grpc.ManagedChannel",
+            "import dev.talos.api.machine.RebootRequest" to "dev.talos.api.machine.RebootRequest",
+            "suspend fun a() = io.ktor.client.request.post(url)" to "io.ktor.client.request.post",
+            "import io.ktor.client.request.*" to "io.ktor.client.request.*",
+            "import java.net.http.HttpClient" to "java.net.http.HttpClient",
+            "val c = java.net.HttpURLConnection::class" to "java.net.HttpURLConnection",
+        ).forEach { (shape, name) -> assertEquals(listOf(name), requestApis(code(shape)), shape) }
+        listOf("import io.ktor.client.engine.HttpClientEngine", "val s = \"okhttp3.OkHttpClient\"", "import kotlinx.coroutines.flow.Flow")
+            .forEach { assertEquals(emptyList(), requestApis(code(it)), it) }
+    }
+
+    /**
      * What Kotlin imports by default from `java.lang` needs no import, so the Java class list does not see it (M4-5,
      * T9): a process (`ProcessBuilder`, `Runtime`), a thread of its own, the stack walker that hands out classes, a
-     * module layer, or native code loaded by name. No main code names them, but the uses listed in [JAVA_LANG_USES].
+     * module layer, or native code loaded by name. Kotlin's own `thread {}`, `timer` and `fixedRateTimer` start a thread
+     * too, and the allowed `kotlin.` package does not tell them apart, so `kotlin.concurrent`'s are named here (review of
+     * A1, L4). No main code names them, but the uses listed in [JAVA_LANG_USES].
      */
     @Test
     fun noMainCodeStartsAProcessAThreadOrNativeCode() {
@@ -423,6 +488,11 @@ class WriteGateArchitectureTest {
             "val w = StackWalker.getInstance()",
             "val m = ModuleLayer.boot()",
             "val g = ThreadGroup(\"x\")",
+            "import kotlin.concurrent.thread",
+            "fun a() = kotlin.concurrent.thread { send() }",
+            "import kotlin.concurrent.fixedRateTimer",
+            "import kotlin.concurrent.timer as every",
+            "import kotlin.concurrent.*",
         ).forEach { assertTrue(JAVA_LANG.containsMatchIn(code(it)), it) }
         listOf("val s = \"ProcessBuilder\"", "// Thread-safe", "val threads = 2", "fun processed() = Unit", "System.currentTimeMillis()")
             .forEach { assertFalse(JAVA_LANG.containsMatchIn(code(it)), it) }
@@ -1228,7 +1298,11 @@ class WriteGateArchitectureTest {
          */
         fun builds(type: String, factory: String) = Regex(
             """\b$type\s*(\.\s*Companion\s*)?(\.|::)\s*$factory\b|::\s*$type\b|\b$type\s*\(|\bwith\s*\(\s*$type\b|""" +
-                """\b$type\s*\.\s*(Companion|run|let|apply|also)\b|import\s+[\w.]*\b$type\s+as\b|typealias\s+\w+\s*=\s*[\w.]*\b$type\b""",
+                """\b$type\s*\.\s*(Companion|run|let|apply|also)\b|import\s+[\w.]*\b$type\s+as\b|typealias\s+\w+\s*=\s*[\w.]*\b$type\b|""" +
+                // The companion as a value: after `=`, `(`, `,`, `{`, `[`, `return` or `->`, and before the end of the
+                // expression.
+                """(?:[=(,{\[]|\breturn|->)\s*$type\s*(?=[,)\]};]|$)""",
+            RegexOption.MULTILINE,
         )
 
         /** The top-level package names a library on a gateway's classpath starts with, by import or fully qualified. */
@@ -1253,6 +1327,15 @@ class WriteGateArchitectureTest {
                 .toSet()
         }
 
+        /** The request APIs no main code outside the gateways names ([noOtherMainCodeNamesARequestApi]). */
+        val REQUEST_APIS = listOf("okhttp3.", "com.squareup.wire.", "io.grpc.", "dev.talos.api.", "io.ktor.client.request.")
+
+        private val JDK_HTTP = Regex("""\bjava\s*\.\s*net\s*\.\s*(http\s*\.\s*\w+|HttpURLConnection|HttpsURLConnection)\b""")
+
+        fun requestApis(code: String): List<String> =
+            gatewayNames(code).filter { name -> REQUEST_APIS.any { name.startsWith(it) } }.sorted() +
+                JDK_HTTP.findAll(code).map { it.value.replace(Regex("""\s+"""), "") }.distinct()
+
         fun allowedBy(entry: String, name: String): Boolean = if (entry.endsWith('.')) name.startsWith(entry) else name == entry
 
         fun allowedInGateway(name: String): Boolean = GATEWAY_NAMES.any { allowedBy(it, name) }
@@ -1260,7 +1343,8 @@ class WriteGateArchitectureTest {
         /** The `java.lang` names Kotlin imports by default that start a process or a thread, walk the stack or load code. */
         val JAVA_LANG = Regex(
             """\b(ProcessBuilder|ProcessHandle|Process|Runtime|Thread|ThreadGroup|StackWalker|ModuleLayer)\b|""" +
-                """\bSystem\s*(\.|::)\s*(load|loadLibrary|mapLibraryName)\b""",
+                """\bSystem\s*(\.|::)\s*(load|loadLibrary|mapLibraryName)\b|""" +
+                """\bkotlin\s*\.\s*concurrent\s*\.\s*(thread|timer|fixedRateTimer|\*)""",
         )
 
         /** An opt-in in a build or properties file, in any spelling: `-opt-in=`, `-Xopt-in=`, `optIn`. */
@@ -1303,17 +1387,27 @@ class WriteGateArchitectureTest {
 
         private val SUPPRESS = Regex("""@(\w+:)?(kotlin\.)?Suppress\s*\(""")
 
+        /** Every `Suppress` of the code, and the two shapes it may take: `@Suppress(` and `@file:Suppress(`. */
+        private val SUPPRESS_TOKEN = Regex("""\bSuppress\b""")
+        private val PLAIN_SUPPRESS = Regex("""@(file:)?Suppress\(""")
+
         private val SUPPRESS_ALIAS = Regex("""import\s+kotlin\.Suppress\s+as\s|typealias\s+\w+\s*=\s*(kotlin\.)?Suppress\b""")
 
         /** One warning's name as a plain literal: no concatenation, no constant, no template. */
         private val PLAIN_NAME = Regex("""\s*"[A-Za-z_]+"\s*""")
 
         fun suppressesVisibility(text: String): Boolean =
-            FORBIDDEN.containsMatchIn(text) || SUPPRESS_ALIAS.containsMatchIn(text) ||
+            FORBIDDEN.containsMatchIn(text) || SUPPRESS_ALIAS.containsMatchIn(text) || otherSuppress(KotlinSource.withoutComments(text)) ||
                 SUPPRESS.findAll(text).any { annotation ->
                     val arguments = argumentsAfter(text, annotation.range.last + 1) ?: return@any true
                     arguments.split(',').filter { it.isNotBlank() }.any { !PLAIN_NAME.matches(it) || "INVISIBLE" in it }
                 }
+
+        /** A `Suppress` in [code] that is not the start of `@Suppress(` or `@file:Suppress(`. */
+        private fun otherSuppress(code: String): Boolean = SUPPRESS_TOKEN.findAll(code).any { token ->
+            val start = code.lastIndexOf('@', token.range.first).takeIf { it >= 0 && token.range.first - it <= "@file:".length }
+            start == null || PLAIN_SUPPRESS.matchAt(code, start)?.range?.last != token.range.last + 1
+        }
 
         /** The text between the opening parenthesis before [from] and its closing one, or null if it never closes. */
         private fun argumentsAfter(text: String, from: Int): String? {
