@@ -1222,8 +1222,8 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   closes the session under it (`SESSION_CLOSED`, unknown); without either the second attempt goes out. The
   registration edited after its session opened: another endpoint, port, address of the same node or CA, or one CA
   certificate more, is `SERVER_CHANGED` with its row; the same endpoint and CA written another way send. A second,
-  read-only registration of the cluster offers and sends no write, and the writable one asks the strictest friction of
-  both (Q96). A relay on the loopback (`[::1]`, and the cut endpoint) copies bytes only, so TLS runs end to end; apid's
+  read-only registration of the cluster offers and sends no write, and the writable one still sends (Q96). Friction
+  depends on the action alone today, so the test cannot yet show a stricter registration winning. A relay on the loopback (`[::1]`, and the cut endpoint) copies bytes only, so TLS runs end to end; apid's
   certificate must name `::1`, one patch with no reboot. `LiveCluster.Write.sessions` takes the endpoints to store
   (`recordAs`); the guard judges whatever answers there.
 

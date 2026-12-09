@@ -60,7 +60,7 @@ import kotlin.time.Clock
  * Some tests put a relay on the loopback in front of the cluster's first endpoint ([Relay]), to give it another address
  * (`[::1]`) or to cut it at a chosen moment. The relay only copies bytes: TLS runs between poctos and apid as before. For
  * `[::1]` apid's certificate must name it, which `talosctl cluster create docker` does not do; one patch adds it, with no
- * reboot:
+ * reboot. Only on the throwaway docker cluster, never on a real node: the patch stays in the machine config.
  *
  * ```
  * talosctl --talosconfig $D/talosconfig -n 10.57.0.2 patch mc --mode no-reboot --patch '{"machine":{"certSANs":["::1"]}}'
@@ -146,12 +146,13 @@ class LiveWriteChannelTest {
         for (stop in listOf(Stop.NONE, Stop.LOCK, Stop.WINDOW_CLOSED, Stop.LOCK_APP)) {
             val relays = CopyOnWriteArrayList<Relay>()
             val reauth = FakeReauth()
-            val guarded = live.sessions(recordedFor(live), reauth) { endpoints ->
-                val target = HostPort.of(endpoints.first())
-                List(2) { Relay(V4_LOOPBACK, 0, target).also(relays::add) }.map { "127.0.0.1:${it.port}" }
-            }
-            val (first, second) = relays
             try {
+                // Inside the try: the guard may skip the test after the relays are open.
+                val guarded = live.sessions(recordedFor(live), reauth) { endpoints ->
+                    val target = HostPort.of(endpoints.first())
+                    List(2) { Relay(V4_LOOPBACK, 0, target).also(relays::add) }.map { "127.0.0.1:${it.port}" }
+                }
+                val (first, second) = relays
                 Bench(live, guarded, reauth).use { bench ->
                     bench.openWindow()
                     val ready = bench.ready(bench.worker(), MachineActionKind.REBOOT)
@@ -248,7 +249,8 @@ class LiveWriteChannelTest {
 
     /**
      * A4 item 5, Q96: a second registration of the same cluster, read-only. It offers no write and sends none; the
-     * writable one asks the strictest friction of both, and sends.
+     * writable one sends, at the friction Q96 gives. Friction depends on the action alone today, so this cannot yet
+     * show a stricter registration winning.
      */
     @Test
     fun aSecondRegistrationOfTheClusterIsNoWeakerWayIn() = runBlocking<Unit> {
