@@ -29,10 +29,12 @@ data class FenceDiagnostic(val file: String, val line: Int, val id: String) : Co
 
 /**
  * How the write fence's canary reads its snippets and the compiler's answer. A snippet line that must not compile ends
- * in `// expect: ID, …`; a snippet without such a line must compile cleanly (a positive control). The compiler, run
- * with `-Xrender-internal-diagnostic-names`, reports `file:line:col: error: [ID] message`; the canary requires exactly
- * the expected errors, so a typo or a missing import that fails for another reason fails the canary instead of passing
- * as a fence.
+ * in `// expect: ID, …`; a snippet without such a line must compile cleanly (a positive control). Each snippet is
+ * compiled on its own. The compiler, run with `-Xrender-internal-diagnostic-names`, reports
+ * `file:line:col: error: [ID] message`; the canary requires exactly the expected errors, so a typo or a missing import
+ * that fails for another reason fails the canary instead of passing as a fence. It also requires the exit code to match
+ * (zero and class files for a positive control, not zero for a snippet that expects errors) and refuses an exception
+ * or an internal error in the output, so a compiler that crashed does not pass as one that refused.
  */
 object FenceDiagnostics {
     private val EXPECT = Regex("""//\s*expect:\s*([A-Z_,\s]+)$""")
@@ -40,6 +42,9 @@ object FenceDiagnostics {
     private val ERROR = Regex("""^(?:e:\s*)?(?:file://)?(\S+?\.kt):(\d+):\d+:?\s+(?:error:\s+)?\[([A-Z_]+)]""", RegexOption.MULTILINE)
 
     private val VERSION = Regex("""kotlinc-jvm\s+(\S+)""")
+
+    /** The compiler crashed rather than refused: a stack trace, an exception, an internal error. */
+    private val CRASH = Regex("""(?im)^\s*at\s+[\w$.]+\(|exception:|exception in thread|internal error""")
 
     /** The errors the snippet [text], compiled as [file], expects. */
     fun expected(file: String, text: String): List<FenceDiagnostic> = text.lines().flatMapIndexed { index, line ->
@@ -69,6 +74,21 @@ object FenceDiagnostics {
         return missing.map { "expected, but the compiler did not report it: $it" } +
             unexpected.map { "reported, but not expected: $it" } +
             unparsed.map { "the compiler failed outside the snippets: $it" }
+    }
+
+    /**
+     * Everything wrong with one snippet's run: [differences], a crash, and an exit code or class output that does not
+     * fit what the snippet is. [exitCode] is the compiler's, [classFiles] how many class files it wrote.
+     */
+    fun verdict(snippet: String, expected: List<FenceDiagnostic>, output: String, exitCode: Int, classFiles: Int): List<String> {
+        val crash = CRASH.find(output)?.let { listOf("$snippet: the compiler crashed: ${it.value.trim()}") }.orEmpty()
+        val exit = when {
+            expected.isEmpty() && exitCode != 0 -> listOf("$snippet is a positive control, but the compiler exited with $exitCode")
+            expected.isEmpty() && classFiles == 0 -> listOf("$snippet is a positive control, but the compiler wrote no class file")
+            expected.isNotEmpty() && exitCode == 0 -> listOf("$snippet expects errors, but the compiler exited with 0")
+            else -> emptyList()
+        }
+        return crash + exit + differences(expected, output)
     }
 }
 
@@ -134,21 +154,28 @@ abstract class CheckWriteFence : DefaultTask() {
         if (catalogVersion.get() != pluginVersion.get()) {
             problems += "the compiler is pinned to ${catalogVersion.get()}, but the Kotlin Gradle plugin is ${pluginVersion.get()}"
         }
-        val version = FenceDiagnostics.version(compile(listOf("-version")))
+        val (versionOutput, versionExit) = compile(listOf("-version"))
+        val version = FenceDiagnostics.version(versionOutput)
+        if (versionExit != 0) problems += "the compiler's -version exited with $versionExit"
         if (version != catalogVersion.get()) problems += "the compiler reports version $version, not ${catalogVersion.get()}"
         val sources = snippets.files.filter { it.isFile && it.extension == "snippet" }.sortedBy { it.name }
         val work = workDirectory.get().asFile.apply { deleteRecursively() }
-        if (sources.isNotEmpty() && problems.isEmpty()) {
-            val copies = sources.map { source -> source.copyTo(work.resolve("src/${source.nameWithoutExtension}.kt"), overwrite = true) }
-            val expected = sources.zip(copies).flatMap { (source, copy) -> FenceDiagnostics.expected(copy.name, source.readText()) }
-            val output = compile(
-                compilerArguments.get() + listOf(
-                    "-Xrender-internal-diagnostic-names", "-no-stdlib", "-no-reflect",
-                    "-classpath", moduleClasspath.files.joinToString(File.pathSeparator) { it.path },
-                    "-d", work.resolve("out").path,
-                ) + copies.map { it.path },
-            )
-            problems += FenceDiagnostics.differences(expected, output)
+        if (problems.isEmpty()) {
+            sources.forEach { source ->
+                val copy = source.copyTo(work.resolve("${source.nameWithoutExtension}/src/${source.nameWithoutExtension}.kt"), overwrite = true)
+                val out = work.resolve("${source.nameWithoutExtension}/out")
+                val expected = FenceDiagnostics.expected(copy.name, source.readText())
+                val (output, exitCode) = compile(
+                    compilerArguments.get() + listOf(
+                        "-Xrender-internal-diagnostic-names", "-no-stdlib", "-no-reflect",
+                        "-classpath", moduleClasspath.files.joinToString(File.pathSeparator) { it.path },
+                        "-d", out.path,
+                        copy.path,
+                    ),
+                )
+                val classFiles = out.walkTopDown().count { it.isFile && it.extension == "class" }
+                problems += FenceDiagnostics.verdict(source.name, expected, output, exitCode, classFiles)
+            }
         }
         work.deleteRecursively()
         val reportFile = report.get().asFile
@@ -165,10 +192,10 @@ abstract class CheckWriteFence : DefaultTask() {
         }
     }
 
-    /** Runs the compiler once with [arguments] in a JVM of its own and returns what it printed. */
-    private fun compile(arguments: List<String>): String {
+    /** Runs the compiler once with [arguments] in a JVM of its own and returns what it printed and its exit code. */
+    private fun compile(arguments: List<String>): Pair<String, Int> {
         val output = ByteArrayOutputStream()
-        processes.javaexec {
+        val result = processes.javaexec {
             classpath(compiler)
             mainClass.set(COMPILER)
             maxHeapSize = HEAP
@@ -177,7 +204,7 @@ abstract class CheckWriteFence : DefaultTask() {
             errorOutput = output
             isIgnoreExitValue = true
         }
-        return output.toString(Charsets.UTF_8)
+        return output.toString(Charsets.UTF_8) to result.exitValue
     }
 
     companion object {

@@ -371,8 +371,15 @@ subprojects {
                     moduleClasspath.from(main.compileDependencyFiles, main.output.classesDirs)
                     compilerArguments.set(
                         provider {
-                            val options = main.compileTaskProvider.get().compilerOptions as org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
-                            listOf("-jvm-target", options.jvmTarget.get().target) + argumentsOf(main)
+                            val task = main.compileTaskProvider.get() as org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+                            val options = task.compilerOptions
+                            // What else decides how the compiler reads the snippets: the module's name (internal visibility),
+                            // its language and API version. The gateways apply no compiler plugin.
+                            listOf("-jvm-target", options.jvmTarget.get().target) +
+                                listOfNotNull(options.moduleName.orNull).flatMap { listOf("-module-name", it) } +
+                                listOfNotNull(options.languageVersion.orNull).flatMap { listOf("-language-version", it.version) } +
+                                listOfNotNull(options.apiVersion.orNull).flatMap { listOf("-api-version", it.version) } +
+                                argumentsOf(main)
                         },
                     )
                 }

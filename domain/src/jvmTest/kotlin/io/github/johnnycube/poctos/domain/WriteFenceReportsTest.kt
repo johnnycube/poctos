@@ -42,6 +42,11 @@ class WriteFenceReportsTest {
         assertTrue(modules.count { System.getProperty("$APP.fence.compilations.$it").orEmpty().isNotEmpty() } > MIN_MODULES, "modules that compile code")
     }
 
+    /**
+     * The canary compiled every snippet of its corpus, and the corpus is as large as this test says: deleting the
+     * corpus, or a snippet, fails here, not only in the canary that no longer sees it. Step A3 adds the snippets and
+     * raises [SNIPPETS].
+     */
     @Test
     fun everyGatewayRanTheCanary() {
         val id = property("buildId")
@@ -49,9 +54,14 @@ class WriteFenceReportsTest {
         assertTrue(GATEWAY in gateways, "gateways: $gateways")
         val bad = gateways.mapNotNull { name ->
             val lines = report(name, "write-fence.txt")
+            val corpus = repository.resolve("build-logic/src/main/resources/writeFence/$name")
+                .listFiles { file -> file.extension == "snippet" }.orEmpty().size
+            val compiled = lines.firstOrNull { it.startsWith("snippets: ") }?.removePrefix("snippets: ")?.toIntOrNull()
             when {
                 lines.firstOrNull() != "build-id: $id" -> "$name: no canary report of this build"
                 lines.last() != "OK" -> "$name: ${lines.last()}"
+                compiled != corpus || corpus != SNIPPETS.getValue(name) ->
+                    "$name: the canary compiled $compiled snippets of a corpus of $corpus; expected ${SNIPPETS.getValue(name)}"
                 else -> null
             }
         }
@@ -68,5 +78,8 @@ class WriteFenceReportsTest {
         const val APP = "poctos"
         const val GATEWAY = "data-talos"
         const val MIN_MODULES = 10
+
+        /** How many snippets each gateway's corpus holds; none until the write channel exists (step A3). */
+        val SNIPPETS = mapOf("data-talos" to 0)
     }
 }

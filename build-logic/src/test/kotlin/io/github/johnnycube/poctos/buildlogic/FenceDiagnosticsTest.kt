@@ -60,4 +60,24 @@ class FenceDiagnosticsTest {
         assertEquals("2.5.0", FenceDiagnostics.version("info: kotlinc-jvm 2.5.0 (JRE 27.0.1+1)"))
         assertEquals(null, FenceDiagnostics.version("nothing"))
     }
+
+    @Test
+    fun `a run fits its snippet only with the right exit code, class output and no crash`() {
+        val errors = """
+            /work/src/Direct.kt:2:36: error: [MISSING_DEPENDENCY_CLASS] Cannot access class 'TalosWriter'.
+            /work/src/Direct.kt:2:46: error: [UNRESOLVED_REFERENCE] Unresolved reference 'delete'.
+            /work/src/Direct.kt:4:16: error: [MISSING_DEPENDENCY_CLASS] Cannot access class 'SendCheck'.
+        """.trimIndent()
+        assertEquals(emptyList(), FenceDiagnostics.verdict("Direct.snippet", expected, errors, exitCode = 1, classFiles = 0))
+        assertEquals(emptyList(), FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 0, classFiles = 2))
+        // A positive control that failed, or wrote nothing; a negative one the compiler accepted.
+        assertEquals(1, FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 1, classFiles = 0).size)
+        assertTrue("wrote no class file" in FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 0, classFiles = 0).single())
+        assertTrue("exited with 0" in FenceDiagnostics.verdict("Direct.snippet", expected, errors, exitCode = 0, classFiles = 0).first())
+        // A compiler that crashed after printing what was expected has not refused anything.
+        val crashed = errors + "\nexception: java.lang.IllegalStateException: boom\n    at org.jetbrains.kotlin.Foo.bar(Foo.kt:1)"
+        assertTrue(FenceDiagnostics.verdict("Direct.snippet", expected, crashed, exitCode = 1, classFiles = 0).single().contains("crashed"))
+        val internal = errors + "\nerror: internal error: something"
+        assertTrue(FenceDiagnostics.verdict("Direct.snippet", expected, internal, exitCode = 1, classFiles = 0).any { "crashed" in it })
+    }
 }
