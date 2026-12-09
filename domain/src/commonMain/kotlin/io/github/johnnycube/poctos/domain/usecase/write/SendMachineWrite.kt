@@ -101,7 +101,7 @@ class SendMachineWrite(
                     }
                 }
             }
-            if (target.controlPlane && EtcdRisk.of(session, target).refused) {
+            if (target.controlPlane && EtcdRisk.of(session, target, log, cluster, clock.now()).refused) {
                 return withContext(NonCancellable) {
                     record.append(ActionOutcome.NOT_SENT, NotSentReason.ETCD_QUORUM.name)
                     WriteResult.NotSent(NotSentReason.ETCD_QUORUM)

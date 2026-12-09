@@ -54,7 +54,9 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   an etcd member that has no leader at the moment, as unknown, since an ordinary leader election looks the same for a
   second or two, even though etcd reports it as the error "etcdserver: no leader"; when no voting member that answers
   has had a leader for 10 seconds or more, a warning on each, and etcd has lost its quorum; a voting etcd member that
-  discovery does not show, such as a machine that was wiped without leaving etcd; when no voting member answers at
+  discovery does not show, such as a machine that was wiped without leaving etcd (poctos pairs a machine with its etcd
+  member by the address in the member's URLs, since etcd names a member by the short hostname, and keeps an old name
+  after a rename until it restarts); when no voting member answers at
   all, that the quorum cannot be judged; a cluster whose discovery shows no control plane node, so etcd could not be
   judged; and a part that could not be asked, for example because the certificate's roles do not allow it. None of
   these counts as healthy, and neither do fewer healthy etcd members than voting ones. The worst come first; after

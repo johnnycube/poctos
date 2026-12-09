@@ -318,6 +318,34 @@ class ClusterHealthTest {
     }
 
     /**
+     * Review L1: Talos names an etcd member by the short hostname, discovery shows the full one, and a renamed machine's
+     * etcd keeps the old name until it restarts. A machine out of reach is paired with its member by the IP in the
+     * member's URLs, so its missing vote is said once, as the machine's, not again as a member discovery does not show.
+     */
+    @Test
+    fun aMachineIsPairedWithItsMemberByAddressNotByName() {
+        val fqdn = listOf(
+            Fixtures.member("cp-1.lab.example", "10.0.0.1", MachineType.CONTROL_PLANE),
+            Fixtures.member("cp-2.lab.example", "10.0.0.2", MachineType.CONTROL_PLANE),
+            Fixtures.member("renamed.lab.example", "10.0.0.3", MachineType.CONTROL_PLANE),
+        )
+        val list = (1..3).map { Fixtures.etcdMember(it.toULong(), "cp-$it", "10.0.0.$it") }
+        val down = Outcome.Failure(TalosFailure.Unreachable("connection refused"))
+        val health = ClusterHealth.of(
+            fqdn,
+            fqdn.associate { it.node to ready } + (fqdn[2].node to down),
+            mapOf(
+                fqdn[0].node to Outcome.Success(Fixtures.etcdStatus(1UL, 1UL)),
+                fqdn[1].node to Outcome.Success(Fixtures.etcdStatus(2UL, 1UL)),
+                fqdn[2].node to down,
+            ),
+            fqdn[0] to Outcome.Success(list),
+        )
+        assertEquals(listOf<HealthFinding>(HealthFinding.MachineUnreachable("renamed.lab.example", down.failure)), health.findings)
+        assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
+    }
+
+    /**
      * Review H2, N4: one member without a leader has an alarm, two have none. The alarm does not give it a leader, so
      * once no leader lasts, the quorum is lost.
      */

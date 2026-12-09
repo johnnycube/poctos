@@ -69,14 +69,15 @@ class MachineWritesViewModelTest {
         val window = WriteWindow(scope.testScheduler.timeSource)
         val reauth = FakeReauth()
         val log = FakeActionLog()
+        val time = TestTime()
         val session get() = sessions.session(DemoTalos.homelab.id)
         val useCases = MachineWritesUseCases(
             ObserveWriteAccess(clusters, window),
             RequestWriteWindow(clusters, window, reauth, OpenWriteWindow(window, reauth)),
             CloseWriteWindow(window),
             ObserveLastWrite(log),
-            PlanMachineWrite(clusters, sessions, window, log),
-            SendMachineWrite(clusters, sessions, window, log, TestTime(), SequentialIds("attempt-")),
+            PlanMachineWrite(clusters, sessions, window, log, time),
+            SendMachineWrite(clusters, sessions, window, log, time, SequentialIds("attempt-")),
             FollowMachineWrite(sessions, scope.testScheduler.timeSource),
             ObserveReloads(sessions),
             WhileUnlocked(sessions),
@@ -273,7 +274,11 @@ class MachineWritesViewModelTest {
         val kit = Kit(this)
         kit.session.statusScript[worker.node] = ArrayDeque(listOf(running()))
         val machine = kit.session.machines.getValue(worker.node)
-        kit.session.machines[worker.node] = machine.copy(identity = NodeIdentity("talos-worker-1", MachineType.CONTROL_PLANE))
+        // Its own etcd status names its member, so etcd can be judged; a node whose member is not known is refused.
+        kit.session.machines[worker.node] = machine.copy(
+            identity = NodeIdentity("talos-worker-1", MachineType.CONTROL_PLANE),
+            etcdStatus = Fixtures.etcdStatus(0x99uL, 0x1a2b3c00uL),
+        )
         val vm = kit.viewModel()
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))

@@ -18,6 +18,7 @@ import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlin.time.Clock
 
 /** What the confirmation sheet of a write shows, or why there is none. */
 sealed interface WritePlan {
@@ -78,6 +79,7 @@ class PlanMachineWrite(
     private val sessions: ClusterSessions,
     private val window: WriteWindow,
     private val log: ActionLog,
+    private val clock: Clock,
 ) {
     /**
      * [shown] is the machine as the screen shows it, from discovery. The node at its address is asked who it is: a
@@ -104,7 +106,7 @@ class PlanMachineWrite(
         }
         val target = WriteTarget(shown.node, identity.hostname, controlPlane = identity.machineType != MachineType.WORKER)
         val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())?.takeIf { it.unknown }
-        val etcd = if (target.controlPlane) EtcdRisk.of(session, target) else null
+        val etcd = if (target.controlPlane) EtcdRisk.of(session, target, log, cluster, clock.now()) else null
         currentCoroutineContext().ensureActive()
         val remaining = when (etcd) {
             null -> null

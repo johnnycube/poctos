@@ -193,7 +193,9 @@ Above the rows, scrolling with them, the list says what it found about the clust
   lost. "No leader anywhere": every voting member that answered has leader 0, alarms or not, and at least one
   answered; a node out of reach has no say. Answers kept from the poll before never count, and a fresh answer with a
   leader ends it); a voting member of the member list that is neither healthy nor one of the control plane nodes
-  discovery lists (`EtcdMemberNotSeen`, a warning); an etcd status or member list not asked; a cluster with members
+  discovery lists (`EtcdMemberNotSeen`, a warning; a machine is paired with its member by the IP in the member's URLs,
+  else by its short hostname, as "etcd's quorum and the only control plane" describes); an etcd status or member list
+  not asked; a cluster with members
   but no control plane node (`NoControlPlane`, unknown); and the quorum, judged only once every control plane node
   answered or failed (see "The quorum when only some nodes answer"). etcd's alarms are the cluster's and every member
   lists them, so each is a finding of its own (a warning), never a lost quorum. Only a
@@ -732,12 +734,32 @@ the user sees, and never sending a write twice.
   the outcome ("Reboot talos-worker-2"), the other one is **Keep running**. Never a bare "OK".
 - **etcd's quorum and the only control plane** (Q67, decided by the owner on 8 December 2026: refused, "same as
   q66"). Before the sheet of a control plane node, `EtcdRisk.of` asks discovery (of that node) for the control plane
-  nodes, the etcd status of each of them at once, and etcd's member list, from the node itself or else from the first
+  nodes; the etcd status of each of them at once, and of each other one its machine status and the last write the
+  action log holds for each of its addresses; and etcd's member list, from the node itself or else from the first
   other control plane node that answers it. It counts as the cluster health does: the voting members are the
   members of the list that are not learners, and a quorum needs `voting / 2 + 1`. A member counts as remaining only
-  on its own fresh answer, as a voting member that follows a leader (leader id not 0), and the node itself never
-  counts. A member that does not answer, has no leader or is a learner does not count, so a member that is down
-  already is never counted twice, and a learner neither adds a vote nor makes the quorum larger.
+  on its own fresh answer, as a voting member that follows a leader (leader id not 0), on a machine whose stage is
+  running, and the node itself never counts. A member that does not answer, has no leader or is a learner does not
+  count, so a member that is down already is never counted twice, and a learner neither adds a vote nor makes the
+  quorum larger.
+
+  A machine that poctos sent a reboot or a shutdown (accepted, or its outcome unknown) less than 15 minutes ago
+  (`EtcdRisk.AWAY_FOR`) does not count either, unless it is seen back: its etcd service runs, is healthy, and changed
+  its health after the write started. Talos cordons and drains a node before it reboots or shuts it down, and all
+  that time the machine answers, and its etcd votes, as before; only the write says it is on its way out. So a
+  rolling reboot of the control plane waits until the previous node is back: the second reboot of three right after
+  the first is refused, as a second one with a member down is. Past 15 minutes, well after a reboot is "not back
+  yet" (10 minutes), a machine still away answers no etcd status, or a stage other than running, which counts it out
+  by itself. The time of the etcd service's last health change is the machine's clock, the time of the write the
+  phone's: a machine whose clock runs behind looks away for longer, which refuses more, not less.
+
+  Which member is the node itself: the one its own etcd status names, and the one whose peer or client URLs carry
+  one of its addresses, from discovery or the one dialled (`EtcdMember.of`). Talos names a member by the machine's
+  short hostname, which discovery shows with its domain, and a renamed machine's etcd keeps its old name until it
+  restarts, so the name is only the fallback when no member's URLs carry an address: the one member named like the
+  hostname up to its first dot. When neither its own status nor the list names one member, the node's member is not
+  known for certain and the write is refused as unreadable: the node is never counted as remaining. The cluster
+  health pairs a machine with its member the same way.
   - Enough remain: the sheet says "etcd has 3 voting members; while this one is away, the 2 that answered with a
     leader remain, and its quorum needs 2."
   - Too few would remain, for example a second member of three while one is down: refused, with the failed glyph and
@@ -747,10 +769,13 @@ the user sees, and never sending a write twice.
   - The only voting member, the only control plane node: refused, "talos-cp-1 is the only control plane node:
     without it etcd and the Kubernetes API stop." A node that is a learner takes no vote away and is never the only
     one.
-  - Discovery or the member list cannot be read: refused, since what remains cannot be counted.
+  - Discovery or the member list cannot be read, or the node's own member is not known for certain: refused, since
+    what remains cannot be counted.
 
   The refusal is the sheet that sends nothing, as for a node that answers as another machine. It also refuses the
-  reboot that would bring back a cluster that has lost its quorum already; `talosctl` can do that. Allowing these
+  reboot that would bring back a cluster that has lost its quorum already; `talosctl` can do that. A worker is not
+  judged at all: etcd runs on control plane nodes only, so a worker may be rebooted or shut down while etcd's quorum
+  is lost, as at any other time. Allowing these
   writes after a warning, as P2-3 first built it, waits for after 1.0 (BACKLOG P2-28).
 - **Friction by action** (Q65):
 
@@ -782,7 +807,7 @@ the user sees, and never sending a write twice.
    the address may belong to another machine by now (a DHCP lease, a DNS name that resolves elsewhere). A node that
    names another machine, by name or type, is not sent the write (`OTHER_MACHINE`), and neither is one that cannot
    say (`UNVERIFIED`): nothing was sent, so the outcome is "not sent", never unknown. A control plane node is judged
-   again as the sheet judged it, since a member may have gone down since: a write that etcd's quorum or the only
+   again as the sheet judged it, since a member may have gone down, or been sent a write, in the meantime: a write that etcd's quorum or the only
    control plane node would not survive, or that poctos cannot judge, is not sent (`ETCD_QUORUM`). Then, without interruption
    (`NonCancellable`): it checks the ticket, writes the "started" row of the action log, hands the ticket to the
    session's `MachineWrites`, and writes the outcome row. The gateway
@@ -904,7 +929,9 @@ Not sent (the window closed, the app locked, the session did not open) says why 
 - `domain`: the window, the ticket, the proofs, the gate (role, friction, window, lock, one write per confirmation,
   the log rows, the bound, a session that closes), the etcd judgement and its refusals (Q67: one of three down
   refuses a second, the only control plane node, a learner is no voter, a healthy cluster of three is allowed, and
-  again right before the send), the follower.
+  again right before the send; `EtcdRiskTest`: a second control plane reboot right after the first is refused until
+  the first is back or 15 minutes have passed, a machine not running does not count, and the node's own member is
+  found by its address in the member's URLs, by its short name only without one, and refused when it is not known), the follower.
   `WriteGateArchitectureTest` keeps the domain's side narrow.
 - ViewModel: the window (opens only with a fresh authentication, closes on time, background and lock, checked at send
   time), one write per confirmation, no retry after an unknown outcome, the progress from a scripted `machineStatus`

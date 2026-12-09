@@ -22,7 +22,7 @@ import kotlin.time.Instant
 
 class PlanMachineWriteTest {
     private val kit = WriteKit()
-    private val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log)
+    private val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.time)
 
     @Test
     fun aRebootOfAWorkerIsHeldAndAsksNothingOfEtcd() = runTest {
@@ -51,7 +51,8 @@ class PlanMachineWriteTest {
         val cps = listOf("10.20.0.11", "10.20.0.12", "10.20.0.13")
         assertEquals(
             setOf<Pair<TalosCall, String?>>(TalosCall.IDENTITY to WriteKit.controlPlane.node, TalosCall.MEMBERS to WriteKit.controlPlane.node) +
-                cps.map { TalosCall.ETCD_STATUS to it } + (TalosCall.ETCD_MEMBERS to WriteKit.controlPlane.node),
+                cps.map { TalosCall.ETCD_STATUS to it } + cps.drop(1).map { TalosCall.MACHINE_STATUS to it } +
+                (TalosCall.ETCD_MEMBERS to WriteKit.controlPlane.node),
             kit.session.calls.toSet(),
         )
     }
@@ -251,10 +252,10 @@ class PlanMachineWriteTest {
     fun aTypeTheNodeDoesNotNameCountsAsAControlPlaneNode() = runTest {
         kit.openWindow()
         nodeSays(WriteKit.worker.node, NodeIdentity("talos-worker-1", MachineType.UNKNOWN))
-        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
-        assertEquals(true, ready.target.controlPlane)
-        // It is no etcd member, so all three remain.
-        assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 3), ready.etcd)
+        // It answers no etcd status and no member carries its address or name: which member it is, if any, is not
+        // known for certain, so nothing is counted.
+        val refused = assertIs<WritePlan.Refused>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
+        assertIs<EtcdRisk.Unreadable>(refused.risk)
     }
 
     @Test
@@ -271,7 +272,7 @@ class PlanMachineWriteTest {
     fun aReaderMayNotReboot() = runTest {
         val reader = WriteKit(TalosRole.READER)
         reader.openWindow()
-        val planned = PlanMachineWrite(reader.clusters, reader.sessions, reader.window, reader.log)(
+        val planned = PlanMachineWrite(reader.clusters, reader.sessions, reader.window, reader.log, reader.time)(
             reader.cluster.id,
             WriteKit.worker,
             MachineActionKind.REBOOT,

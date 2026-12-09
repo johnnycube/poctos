@@ -173,13 +173,14 @@ object ClusterHealth {
         if (members.isNotEmpty() && controlPlanes.isEmpty()) findings += HealthFinding.NoControlPlane
         val healthyMembers = mutableSetOf<ULong>()
         val lasting = noLeaderLasting && noMemberHasALeader(controlPlanes, etcd)
-        // Members whose state a finding of their own already says, or that are still asked, by id and by hostname.
+        // Members whose state a finding of their own already says, or that are still asked: by the id they answered,
+        // or as machines, paired with their member by EtcdMember.of.
         val coveredIds = mutableSetOf<ULong>()
-        val coveredHosts = mutableSetOf<String>()
+        val coveredMachines = mutableListOf<ClusterMember>()
         for (member in controlPlanes) {
             val unreachable = machines[member.node].isUnreachable()
             when (val answer = etcd[member.node]) {
-                null -> coveredHosts += member.hostname
+                null -> coveredMachines += member
                 is Outcome.Success -> {
                     val status = answer.value
                     coveredIds += status.memberId
@@ -191,7 +192,7 @@ object ClusterHealth {
                     }
                 }
                 is Outcome.Failure -> {
-                    coveredHosts += member.hostname
+                    coveredMachines += member
                     // Said once: a machine out of reach is not reached for etcd either.
                     if (!(unreachable && answer.failure.isConnectivity)) {
                         findings += HealthFinding.EtcdNotAsked(member.hostname, answer.failure)
@@ -214,8 +215,9 @@ object ClusterHealth {
                 val voting = list.value.filter { !it.isLearner }
                 etcdVoting = voting.size
                 etcdHealthy = voting.count { it.id in healthyMembers }
+                val pairedIds = coveredMachines.mapNotNull { EtcdMember.of(list.value, it.addresses, it.hostname)?.id }.toSet()
                 for (member in voting) {
-                    if (member.id !in healthyMembers && member.id !in coveredIds && member.hostname !in coveredHosts) {
+                    if (member.id !in healthyMembers && member.id !in coveredIds && member.id !in pairedIds) {
                         findings += HealthFinding.EtcdMemberNotSeen(member.hostname)
                     }
                 }

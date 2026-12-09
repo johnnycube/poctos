@@ -44,8 +44,10 @@ Decided by the owner:
   v1.0.0, we need more experience before implementation of such a function". It is under "After 1.0 or never".
 - Force, the staged upgrade and the power cycle are not part of 1.0 either (Q68, 8 December 2026): "backlog after 1.0".
 - A reboot or shutdown that would leave etcd without its quorum, or that takes the only control plane node away, is
-  refused with its reason and nothing to confirm (Q67, 8 December 2026: "same as q66"). Allowing it after a warning
-  is under "After 1.0 or never".
+  refused with its reason and nothing to confirm (Q67, 8 December 2026: "same as q66"). A control plane node poctos
+  sent a reboot or shutdown in the last 15 minutes counts as away until it is seen back, so a rolling reboot waits
+  for each node (from the review of 9 December 2026). Allowing a refused write after a warning is under "After 1.0
+  or never".
 - One write window per cluster (Q64); a reboot is held for a second, a shutdown confirmed by typing the full hostname
   with its domain, as the list shows it (Q65). Both decided on 8 December 2026, as built.
 - A write is possible only inside a write window. The window is time-limited and opens with a fresh authentication,

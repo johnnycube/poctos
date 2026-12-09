@@ -68,19 +68,27 @@ one is **Keep running**.
   the machine, its BMC or its hypervisor.
 
 On a control plane node poctos first counts what etcd keeps while this node is away. It asks every control plane
-node for its etcd status and reads etcd's member list. A member counts only when it answers as a voting member that
-follows a leader; learners do not vote. When enough remain for etcd's quorum, the sheet says so: "etcd has 3 voting
-members; while this one is away, the 2 that answered with a leader remain, and its quorum needs 2."
+node for its etcd status and its machine status, and reads etcd's member list. A member counts only when it answers
+as a voting member that follows a leader and its machine is running; learners do not vote. When enough remain for
+etcd's quorum, the sheet says so: "etcd has 3 voting members; while this one is away, the 2 that answered with a
+leader remain, and its quorum needs 2."
+
+A control plane node that poctos sent a reboot or a shutdown in the last 15 minutes does not count until it is back.
+Talos drains a node before it reboots or shuts it down, and all that time the node answers as if nothing happened.
+So for a rolling reboot of the control plane, wait until the node before is back, running with a healthy etcd, then
+reboot the next; poctos refuses the next one until then. A worker is never counted: etcd does not run there, so a
+worker can be rebooted even while etcd has lost its quorum.
 
 poctos refuses, with the reason and nothing to confirm:
 
 - a write that would leave etcd without its quorum, for example rebooting a second control plane node of three
   while the third is down,
 - a write to the only control plane node,
-- a write to a control plane node when poctos cannot read the machines or etcd's members, so it cannot tell.
+- a write to a control plane node when poctos cannot read the machines or etcd's members, or cannot tell which etcd
+  member the node is, so it cannot tell.
 
 Bring the other control plane nodes back first, or use `talosctl`. poctos counts again right before the write leaves,
-and sends nothing if a member went down in the meantime.
+and sends nothing if a member went down, or was sent a write, in the meantime.
 
 {{< screenshot src="feature-machines/write-sheet-control-plane/compact-dark.png" alt="Reboot machine sheet for talos-cp-2 of homelab: the consequence in words, the cluster and certificate role, the etcd note that 2 of 3 voting members remain, and the hold button Reboot talos-cp-2 beside Keep running" caption="Rebooting a control plane node" >}}
 

@@ -98,7 +98,7 @@ class LiveTalosWritesTest {
                 val window = WriteWindow(TimeSource.Monotonic)
                 val reauth = FakeReauth()
                 val log = FakeActionLog()
-                val plan = PlanMachineWrite(repository, sessions, window, log)
+                val plan = PlanMachineWrite(repository, sessions, window, log, Clock.System)
                 val send = SendMachineWrite(repository, sessions, window, log, Clock.System, SequentialIds())
                 val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(cluster.id)) as Outcome.Success).value
                 assertIs<OpenWriteWindow.Result.Opened>(OpenWriteWindow(window, reauth)(cluster.id, proof))

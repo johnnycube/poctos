@@ -75,7 +75,44 @@ data class EtcdMember(
     val isLearner: Boolean,
     val peerUrls: List<String>,
     val clientUrls: List<String>,
-)
+) {
+    /** The hosts of [peerUrls] and [clientUrls], lower case, without brackets: Talos puts the node's IP there. */
+    val urlHosts: Set<String> get() = (peerUrls + clientUrls).mapNotNull(::urlHost).toSet()
+
+    companion object {
+        /**
+         * The member of [members] that is the machine at [addresses] (discovery's, and the one poctos dialled) named
+         * [hostname] (spec, "Which etcd member a machine is"). Talos names a member by the machine's short hostname, which
+         * discovery shows as the full name, and a running etcd keeps its old name after a rename until it restarts; its
+         * peer and client URLs carry the machine's IP. So the URLs decide: the one member whose URLs carry one of
+         * [addresses]. Only when none does is the name a fallback: the one member named like [hostname] up to its
+         * first dot. Null when no member, or more than one, fits: then the machine's member is not known for certain.
+         */
+        fun of(members: List<EtcdMember>, addresses: Collection<String>, hostname: String): EtcdMember? {
+            val wanted = addresses.map(::normalHost).filter { it.isNotEmpty() }.toSet()
+            val byUrl = members.filter { member -> member.urlHosts.any { it in wanted } }
+            if (byUrl.isNotEmpty()) return byUrl.singleOrNull()
+            val short = shortName(hostname)
+            if (short.isEmpty()) return null
+            return members.filter { shortName(it.hostname) == short }.singleOrNull()
+        }
+
+        /** `https://10.5.0.2:2380` gives `10.5.0.2`, `https://[fd00::2]:2380` gives `fd00::2`. */
+        fun urlHost(url: String): String? {
+            val authority = url.substringAfter("://").substringBefore('/').substringAfterLast('@')
+            val host = when {
+                authority.startsWith("[") -> authority.substringAfter('[').substringBefore(']')
+                authority.count { it == ':' } == 1 -> authority.substringBefore(':')
+                else -> authority
+            }
+            return normalHost(host).ifEmpty { null }
+        }
+
+        private fun normalHost(host: String): String = host.trim().removePrefix("[").removeSuffix("]").lowercase()
+
+        private fun shortName(hostname: String): String = hostname.trim().substringBefore('.').lowercase()
+    }
+}
 
 /** The etcd status of one control plane node. */
 data class EtcdMemberStatus(
