@@ -43,6 +43,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_loc
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_log
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_other
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_other_machine
+import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_server_changed
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_session
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_etcd
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_unverified
@@ -410,7 +411,7 @@ private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onInt
             }
             is WriteResult.NotSent -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusGlyph(HealthState.SUSPENDED)
-                Text(stringResource(Res.string.write_progress_not_sent, notSentWords(result.reason)), style = MaterialTheme.typography.bodyLarge)
+                Text(notSentText(result.reason), style = MaterialTheme.typography.bodyLarge)
             }
         }
         progress.follow?.let { FollowSteps(host, it) }
@@ -452,6 +453,18 @@ private fun FollowSteps(host: String, follow: FollowState) {
     }
 }
 
+/**
+ * Why a write was not sent, as a sentence. A server that changed since the confirmation has a sentence of its own, the
+ * same as pock8s's (A2 review L6): it asks the user to confirm again, not only says what happened.
+ */
+@Composable
+private fun notSentText(reason: NotSentReason): String =
+    if (reason == NotSentReason.SERVER_CHANGED) {
+        stringResource(Res.string.write_not_sent_server_changed)
+    } else {
+        stringResource(Res.string.write_progress_not_sent, notSentWords(reason))
+    }
+
 @Composable
 private fun notSentWords(reason: NotSentReason): String = stringResource(
     when (reason) {
@@ -463,6 +476,7 @@ private fun notSentWords(reason: NotSentReason): String = stringResource(
         NotSentReason.UNVERIFIED -> Res.string.write_not_sent_unverified
         NotSentReason.ETCD_QUORUM -> Res.string.write_not_sent_etcd
         NotSentReason.NOT_ALLOWED, NotSentReason.NOT_CONFIRMED, NotSentReason.TICKET_REFUSED -> Res.string.write_not_sent_other
+        NotSentReason.SERVER_CHANGED -> Res.string.write_not_sent_server_changed
     },
 )
 

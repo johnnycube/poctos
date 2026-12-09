@@ -77,10 +77,10 @@ internal object LiveCluster {
          * repository and redeeming [verifier]'s proofs, as the app's graph builds it with its one window.
          */
         suspend fun sessions(recorded: TalosRoles, verifier: ReauthProofVerifier): Guarded {
-            val cluster = Fixtures.cluster(endpoints = endpoints, nodes = nodes, roles = recorded).copy(caPem = credentials.caPem)
+            val cluster = Fixtures.cluster(endpoints = endpoints, nodes = nodes, roles = recorded).trusting(credentials.caPem)
             val repository = FakeClusterRepository(listOf(cluster))
             val authority = TestWriteAuthority(TimeSource.Monotonic, verifier = verifier, clusters = repository)
-            val gateway = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(authority.window))
+            val gateway = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(authority.window))
             val factory = ClusterSessionFactory { stored, _ ->
                 gateway.create(stored) { Outcome.Success(VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem)) }
             }
@@ -119,7 +119,7 @@ internal object LiveCluster {
         val credentials = checkNotNull(context.credentials)
         val cluster = Fixtures.cluster(endpoints = context.endpoints, nodes = context.nodes).copy(caPem = credentials.caPem)
         val session = (
-            TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(TestWriteAuthority().window)).create(cluster) {
+            TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window)).create(cluster) {
                 Outcome.Success(VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem))
             } as Outcome.Success
             ).value

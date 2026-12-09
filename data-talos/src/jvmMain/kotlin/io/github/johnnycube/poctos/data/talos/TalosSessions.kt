@@ -4,6 +4,7 @@ import io.github.johnnycube.poctos.data.talos.writes.ConnectedClient
 import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.data.talos.writes.WriteConnection
 import io.github.johnnycube.poctos.domain.model.AddressScope
+import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.Disk
@@ -121,8 +122,10 @@ class TalosSessionFactory internal constructor(
                 built = newClient(endpoints, cluster.caPem, TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()), callTimeout)
             }
             val client = checkNotNull(built)
-            // The channel compares the cluster this client was built for with the one the ticket's user confirmed.
-            val connection = TalosWriteConnection(ConnectedClient(client, cluster.endpoints, cluster.caFingerprint))
+            // The channel compares what this client was built with to the cluster the ticket's user confirmed: the endpoints
+            // and the CA the client trusts, fingerprinted from the PEM it was given, not the stored fingerprint (A2 review
+            // L5). Still the gateway's report until step A3 reads the server from the library's outgoing write.
+            val connection = TalosWriteConnection(ConnectedClient(client, cluster.endpoints, trustedCa(cluster.caPem)))
             Outcome.Success(TalosClusterSession(cluster.id, client, ioContext, channels?.forCluster(cluster.id, connection, ioContext)))
         } catch (e: CancellationException) {
             // A lock cancelled the open while the client was built: nobody would close it, and it holds the key.
@@ -134,6 +137,13 @@ class TalosSessionFactory internal constructor(
         }
     }
 }
+
+/**
+ * The fingerprint of the CA certificate a client built with [caPem] trusts, as the import fingerprints it (the first
+ * certificate of the PEM); one that matches no confirmed CA when the PEM holds none.
+ */
+private fun trustedCa(caPem: String): CaFingerprint =
+    runCatching { Certificates.certificates(caPem).firstOrNull()?.let(Certificates::fingerprint) }.getOrNull() ?: CaFingerprint("")
 
 private fun newTalosClient(endpoints: List<TalosEndpoint>, ca: String, identity: TalosIdentity, timeout: Duration): TalosClient =
     TalosClients.create(endpoints, ca, identity, timeout)

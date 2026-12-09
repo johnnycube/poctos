@@ -21,8 +21,10 @@
   waits for after 1.0 (the owner's decision of 8 December 2026); use `talosctl upgrade`. Under the hood there is one
   write authority: every write ticket names the window that minted it, and one write channel, built once with the
   app's one window, sends only tickets of that window, which checks the role and the confirmation from its own
-  settings, never from the caller; right before the call the channel checks that the connection goes to the cluster
-  you confirmed, with the same endpoints and CA, and sends nothing otherwise. A build test compiles the forgeries a
+  settings, never from the caller; right before the call the channel checks that the endpoints and CA the app's
+  connection code reports for the session are the ones you confirmed (a later release checks the request itself),
+  and otherwise sends nothing and tells you: "The write would have gone to another server than the one you
+  confirmed. Open the cluster and confirm again." A build test compiles the forgeries a
   review found and checks that the compiler refuses each one. See Writes in the guide.
 - **Logs.** Tap a service on a machine to follow its log, or **Kernel log** for the kernel's messages, as
   `talosctl logs` and `talosctl dmesg` show them. The viewer works as pock8s's: new lines at the bottom while

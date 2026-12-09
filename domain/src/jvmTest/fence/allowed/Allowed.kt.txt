@@ -7,7 +7,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 
-fun port(t: WriteTicket, w: WriteWindow) = if (t.issuedBy(w)) t.claim(w) else null
+fun port(t: WriteTicket, w: WriteWindow) = if (t.issuedBy(w)) t.takeSend()?.takeIf { t.stillAllowed() } else null
 fun channel(t: WriteTicket, w: WriteWindow, f: CaFingerprint) =
     if (t.issuedBy(w)) t.takeSend()?.takeIf { t.server.admits(listOf("10.0.0.1"), f) && t.stillAllowed() } else null
 fun describe(t: WriteTicket) = "${t.action} ${t.cluster}"

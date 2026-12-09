@@ -52,19 +52,6 @@ class WriteTicket private constructor(
     }
 
     /**
-     * The write to send, the first time, in time, while the lock state and the window are unchanged, and only to a
-     * gateway of the [authority] that minted the ticket; else null. The gateway passes the window the app's graph gave
-     * it, so a ticket of a second window is spent unused there, as one for another cluster is.
-     */
-    fun claim(authority: WriteWindow): MachineWrite? {
-        if (!issuedBy(authority)) {
-            claimed.value = true
-            return null
-        }
-        return takeSend()
-    }
-
-    /**
      * The write channel's way in (M4-5 step A2): the write to send, the first time, in time, while the lock state and the
      * window are unchanged; else null. The channel asks [issuedBy] of the graph's window first, then takes the write
      * here, then compares its client with [server] and asks [stillAllowed] right before the call.
@@ -87,9 +74,9 @@ class WriteTicket private constructor(
     /** Whether [window] minted this ticket, by identity: the gateway asks it of the window the app's graph gave it. */
     fun issuedBy(window: WriteWindow): Boolean = authority === window
 
-    /** [claim] with the ticket's own authority: for the fakes of `domain-testing`, which stand in for the gateway. */
+    /** [takeSend], for the fakes of `domain-testing`, which stand in for the gateway and are built with no window. */
     @SecondWriteAuthority
-    fun claimForTests(): MachineWrite? = claim(authority)
+    fun claimForTests(): MachineWrite? = takeSend()
 
     override fun toString(): String = "WriteTicket(${write.action.kind} on ${cluster.value})"
 

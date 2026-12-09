@@ -32,6 +32,9 @@ class WriteWindowTest {
     private val target = WriteTarget("10.0.0.1", "talos-worker-1", controlPlane = false)
     private val reboot = MachineWrite("10.0.0.1", MachineAction.Reboot)
 
+    /** What a write channel of [window] does: a ticket another window issued is refused unspent, its own is taken once. */
+    private fun WriteTicket.sentBy(window: WriteWindow): MachineWrite? = if (issuedBy(window)) takeSend() else null
+
     private fun open(cluster: ClusterId = lab) = assertNotNull(window.open(cluster, window.lockEpoch))
 
     private suspend fun WriteWindow.mint(
@@ -90,8 +93,8 @@ class WriteWindowTest {
         open()
         val ticket = issued()
         assertNull(ticket.refusal())
-        assertEquals(reboot, ticket.claim(window))
-        assertNull(ticket.claim(window))
+        assertEquals(reboot, ticket.sentBy(window))
+        assertNull(ticket.sentBy(window))
         assertEquals(TicketRefusal.USED, ticket.refusal())
     }
 
@@ -102,7 +105,7 @@ class WriteWindowTest {
         window.closeAll()
         open()
         assertEquals(TicketRefusal.LOCKED, ticket.refusal())
-        assertNull(ticket.claim(window))
+        assertNull(ticket.sentBy(window))
     }
 
     @Test
@@ -112,7 +115,7 @@ class WriteWindowTest {
         window.close(lab)
         open()
         assertEquals(TicketRefusal.WINDOW_CLOSED, ticket.refusal())
-        assertNull(ticket.claim(window))
+        assertNull(ticket.sentBy(window))
     }
 
     @Test
@@ -121,7 +124,7 @@ class WriteWindowTest {
         val ticket = issued()
         time.advanceBy(15.seconds)
         assertEquals(TicketRefusal.EXPIRED, ticket.refusal())
-        assertNull(ticket.claim(window))
+        assertNull(ticket.sentBy(window))
     }
 
     @Test
@@ -130,7 +133,7 @@ class WriteWindowTest {
         time.advanceBy(10.minutes - 1.seconds)
         val ticket = issued()
         time.advanceBy(1.seconds)
-        assertNull(ticket.claim(window))
+        assertNull(ticket.sentBy(window))
     }
 
     @Test
@@ -163,8 +166,9 @@ class WriteWindowTest {
         val second = TestWriteAuthority(time, clusters = clusters)
         assertNotNull(second.window.open(lab, second.window.lockEpoch))
         val ticket = assertIs<Minted.Issued>(second.window.mint()).ticket
-        assertNull(ticket.claim(window), "a gateway of this window does not send another window's ticket")
-        assertNull(ticket.claim(second.window), "and the ticket is spent")
+        assertNull(ticket.sentBy(window), "a gateway of this window does not send another window's ticket")
+        // Not spent by the refusal: what a second authority does with its own ticket is no business of ours.
+        assertEquals(reboot, ticket.sentBy(second.window))
     }
 
     @Test
@@ -172,8 +176,8 @@ class WriteWindowTest {
         open()
         val forger = TestWriteAuthority(time, clusters = clusters)
         assertNotNull(forger.window.open(lab, forger.window.lockEpoch))
-        assertNull(forger.ticket(lab, reboot).claim(window), "no role, no confirmation, another window: refused")
-        assertEquals(reboot, forger.ticket(lab, reboot).claim(forger.window), "the same shape, claimed by its own window")
+        assertNull(forger.ticket(lab, reboot).sentBy(window), "no role, no confirmation, another window: refused")
+        assertEquals(reboot, forger.ticket(lab, reboot).sentBy(forger.window), "the same shape, claimed by its own window")
     }
 
     /** The write channel's way in (M4-5 step A2): the write once, and the ticket asked again without taking it. */
@@ -185,7 +189,7 @@ class WriteWindowTest {
         assertEquals(reboot, ticket.takeSend())
         assertTrue(ticket.stillAllowed())
         assertNull(ticket.takeSend())
-        assertNull(ticket.claim(window))
+        assertNull(ticket.sentBy(window))
         window.close(lab)
         assertFalse(ticket.stillAllowed(), "the window closed")
 

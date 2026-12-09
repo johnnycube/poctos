@@ -21,6 +21,13 @@ class ConfirmedServerTest {
         assertEquals("[fd00::1]:50000", ConfirmedServer.normalised("fd00::1"))
         assertEquals("[fd00::1]:50000", ConfirmedServer.normalised("[FD00::1]"))
         assertEquals("[fd00::1]:6443", ConfirmedServer.normalised("[fd00::1]:6443"))
+        // As the import and the gateway read them (talos-kmp's TalosEndpoint.parse; A2 review M1).
+        assertEquals("cp-1.lab:50000", ConfirmedServer.normalised("https://cp-1.lab/"))
+        assertEquals("cp-1.lab:50000", ConfirmedServer.normalised("cp-1.lab:50000/"))
+        assertEquals("cp-1.lab:50000", ConfirmedServer.normalised("https://cp-1.lab:50000//"))
+        assertEquals("[fd00::1]:50000", ConfirmedServer.normalised("https://[fd00::1]/"))
+        assertEquals("[fd00::1]:50001", ConfirmedServer.normalised("[fd00::1]50001"))
+        assertTrue(server("https://cp-1.lab/", "cp-2.lab:50000/").admits(listOf("cp-1.lab", "https://cp-2.lab"), ca))
         assertTrue(server("cp-1.lab", "10.0.0.2:50000").admits(listOf("CP-1.lab:50000", "10.0.0.2"), ca))
         assertTrue(server("[fd00::1]").admits(listOf("fd00::1"), CaFingerprint("AB".repeat(32))))
     }
@@ -37,9 +44,11 @@ class ConfirmedServerTest {
 
     @Test
     fun whatIsNoEndpointAdmitsNothing() {
-        listOf("", " ", "https://cp-1.lab", "cp-1.lab:port", "cp-1.lab:70000", "[fd00::1", "[fd00::1]x", "user@cp-1.lab", ":50000")
-            .forEach { assertNull(ConfirmedServer.normalised(it), it) }
-        assertFalse(server("cp-1.lab", "https://cp-2.lab").admits(listOf("cp-1.lab"), ca), "a stored endpoint that does not read")
+        listOf(
+            "", " ", "https://", "/", "cp-1.lab:port", "cp-1.lab:70000", "cp-1.lab:0", "[fd00::1", "[fd00::1]x", "[]", "[]:50000",
+            "user@cp-1.lab", ":50000", "cp-1.lab/v1", "cp-1.lab?x", "cp-1.lab#x", "http://cp-1.lab", "HTTPS://cp-1.lab", "cp 1.lab",
+        ).forEach { assertNull(ConfirmedServer.normalised(it), it) }
+        assertFalse(server("cp-1.lab", "cp-2.lab/v1").admits(listOf("cp-1.lab"), ca), "a stored endpoint that does not read")
         assertFalse(ConfirmedServer.NOWHERE.admits(listOf("cp-1.lab"), ca))
     }
 }

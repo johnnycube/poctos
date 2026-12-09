@@ -393,7 +393,8 @@ subprojects {
                             val task = main.compileTaskProvider.get() as org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
                             val options = task.compilerOptions
                             // What else decides how the compiler reads the snippets: the module's name (internal visibility),
-                            // its language and API version. The gateways apply no compiler plugin.
+                            // its language and API version. The gateway applies no compiler plugin; the write channel applies Metro,
+                            // which only generates the channel's factory, so the snippets compile the same without it.
                             listOf("-jvm-target", options.jvmTarget.get().target) +
                                 listOfNotNull(options.moduleName.orNull).flatMap { listOf("-module-name", it) } +
                                 listOfNotNull(options.languageVersion.orNull).flatMap { listOf("-language-version", it.version) } +

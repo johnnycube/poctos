@@ -72,8 +72,12 @@ class WriteWindow private constructor(
     val duration: Duration = WriteDecisions.WINDOW_DURATION,
     private val ticketLifetime: Duration = TICKET_LIFETIME,
 ) {
-    /** Set by [forTests] alone: the graph's window never mints through [ticketForTests], whoever opted in. */
-    private var builtForTests = false
+    /**
+     * Set by [forTests] alone: the graph's window never mints through [ticketForTests], whoever opted in, and the write
+     * channel's test entry builds a channel only on a window built so (M4-5 A2 review L2).
+     */
+    var builtForTests = false
+        private set
 
     private val open = MutableStateFlow<Map<ClusterId, OpenWindow>>(emptyMap())
     private val sessions = MutableStateFlow(0L)

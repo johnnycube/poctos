@@ -92,7 +92,7 @@ class TalosWritesTest {
     }
 
     private fun cluster(id: String, stored: TalosRole) =
-        Fixtures.cluster(id = id, name = id, endpoints = listOf(apid.endpoint), roles = Fixtures.roles(stored)).copy(caPem = TestPki.pem(pki.ca))
+        Fixtures.cluster(id = id, name = id, endpoints = listOf(apid.endpoint), roles = Fixtures.roles(stored)).trusting(TestPki.pem(pki.ca))
 
     private fun identity(vararg roles: String): VaultSecret.TalosIdentity {
         val (keys, certificate) = pki.client(*roles)
@@ -105,7 +105,7 @@ class TalosWritesTest {
         vararg certificateRoles: String,
         callTimeout: Duration = 5.seconds,
     ): ClusterSessions {
-        val gateway = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(window), callTimeout)
+        val gateway = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(window), callTimeout)
         val factory = ClusterSessionFactory { cluster, _ -> gateway.create(cluster) { Outcome.Success(identity(*certificateRoles)) } }
         return DefaultClusterSessions(factory, FakeClusterRepository(clusters), FakeCredentialVault(), CheckLocalNetwork(FakeLocalNetworkAccess()))
             .apply { resume() }
@@ -212,7 +212,7 @@ class TalosWritesTest {
 
     /** The real gateway, its write channel built with [window] as the app's graph builds it with the graph's one window. */
     private suspend fun gateway(cluster: TalosCluster, authority: WriteWindow = window): ManagedClusterSession {
-        val created = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(authority), 5.seconds).create(cluster) {
+        val created = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(authority), 5.seconds).create(cluster) {
             Outcome.Success(identity("os:admin"))
         }
         return (created as Outcome.Success).value
@@ -240,16 +240,40 @@ class TalosWritesTest {
         openWindow(lab.id)
         val moved = keptTicket(lab)
         gateway(lab.copy(endpoints = listOf("10.99.0.1"))).use {
-            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(moved))
+            assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), it.writes.send(moved))
         }
         val otherCa = keptTicket(lab)
-        gateway(lab.copy(caFingerprint = CaFingerprint("00".repeat(32)))).use {
-            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(otherCa))
+        gateway(lab.trusting(TestPki.pem(TestPki().ca))).use {
+            assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), it.writes.send(otherCa))
         }
+        // The CA is the one the client trusts, read from its PEM, not the stored fingerprint (A2 review L5): a record whose
+        // fingerprint does not describe its PEM confirms a CA its client does not trust.
+        val mislabelled = lab.copy(caFingerprint = CaFingerprint("00".repeat(32)))
+        val confirmedElsewhere = keptTicket(mislabelled)
+        gateway(mislabelled).use {
+            assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), it.writes.send(confirmedElsewhere))
+        }
+        clusters.save(lab)
         gateway(lab).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(moved), "and the ticket is spent") }
         assertTrue(apid.requests.isEmpty())
         // The cluster as confirmed sends.
         gateway(lab).use { assertIs<WriteResult.Accepted>(it.writes.send(keptTicket(lab))) }
+    }
+
+    /**
+     * A cluster stored with its endpoints as a talosconfig may write them, `https://host:port/` or `host:port/` (A2 review
+     * M1): the import and the gateway read them with talos-kmp's parser, and the confirmed server reads them the same, so
+     * the write goes out.
+     */
+    @Test
+    fun aClusterWithEndpointsWrittenAsUrlsSends() = runBlocking<Unit> {
+        listOf("https://${apid.endpoint}/", "${apid.endpoint}/").forEachIndexed { index, endpoint ->
+            val cluster = cluster("lab$index", TalosRole.ADMIN).copy(endpoints = listOf(endpoint))
+            clusters.save(cluster)
+            openWindow(cluster.id)
+            gateway(cluster).use { assertIs<WriteResult.Accepted>(it.writes.send(keptTicket(cluster)), endpoint) }
+        }
+        assertEquals(2, writes.received.size)
     }
 
     @Test

@@ -120,7 +120,9 @@ such:
   looking at the machine so you can see what it does. There is no retry button.
 - **Not sent.** The window closed, the app locked, the connection could not be opened, the machine at the address
   answered as another machine or not at all right before the write left, or etcd could no longer be shown to keep
-  its quorum, and poctos says that nothing was sent.
+  its quorum, and poctos says that nothing was sent. If the cluster's endpoints or certificate authority changed
+  since you confirmed, poctos says "The write would have gone to another server than the one you confirmed. Open the
+  cluster and confirm again." and the action log names it `SERVER_CHANGED`.
 
 Following is a read: it goes on after the window closed, pauses while poctos is locked and continues after you unlock.
 

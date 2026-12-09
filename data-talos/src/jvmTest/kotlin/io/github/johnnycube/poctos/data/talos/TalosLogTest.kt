@@ -40,7 +40,7 @@ import kotlin.time.Duration.Companion.seconds
 class TalosLogTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)
-    private val factory = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(TestWriteAuthority().window), callTimeout = 5.seconds)
+    private val factory = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window), callTimeout = 5.seconds)
 
     @AfterTest
     fun stop() = apid.close()

@@ -114,6 +114,7 @@ interface AppGraph {
     val writeWindow: WriteWindow
     val talosSessionFactory: TalosSessionFactory
     val talosWriteChannels: TalosWriteChannels
+    val sendMachineWrite: SendMachineWrite
     val licencesUseCases: LicencesUseCases
 
     @DependencyGraph.Factory
@@ -317,14 +318,6 @@ interface AppGraph {
 
     @Binds
     val DefaultClusterSessions.bindClusterSessions: ClusterSessions
-
-    /**
-     * The write channel, with the graph's one window: it sends only the tickets that window issued, and only to the
-     * cluster their user confirmed (M4-5 step A2). Nothing else builds one.
-     */
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideTalosWriteChannels(authority: WriteWindow): TalosWriteChannels = TalosWriteChannels.create(authority)
 
     /**
      * The gateway, with the graph's one write channel: every session's writes come from it. The client key leaves the

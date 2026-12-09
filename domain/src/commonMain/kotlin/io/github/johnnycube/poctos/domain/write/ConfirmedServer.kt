@@ -6,12 +6,14 @@ import io.github.johnnycube.poctos.domain.model.TalosCluster
 /**
  * Where a ticket's write may go (M4-5 step A2, design question Q13): the confirmed cluster's endpoints and the
  * fingerprint of its CA, the one trust anchor of its connections, as the window read them from its own repository when
- * it minted the ticket. The write channel compares the client it is about to send on with them ([admits]), so a write
- * goes only to the cluster the user confirmed, whatever cluster id and client the gateway wired.
+ * it minted the ticket. The write channel compares the endpoints and CA the gateway reports for the client it is about to
+ * send on with them ([admits]). In step A2 that report is the gateway's word, not the client's; step A3 binds the check
+ * to the library's `OutgoingWrite`.
  *
- * Endpoints are compared structurally, never as strings: `host` or `host:port`, the host lower-cased, an IPv6 host with
- * or without brackets, and the port made explicit (50000, apid's, when absent). An endpoint that does not read that way
- * admits nothing. Only the cluster is bound, not the identity (Q97: one identity per registration).
+ * Endpoints are compared structurally, never as strings, read as talos-kmp's `TalosEndpoint.parse` reads them
+ * ([normalised]): the host lower-cased, an IPv6 host with or without brackets, and the port made explicit (50000, apid's,
+ * when absent). An endpoint that does not read that way admits nothing. Only the cluster is bound, not the identity
+ * (Q97: one identity per registration).
  */
 @ConsistentCopyVisibility
 data class ConfirmedServer private constructor(
@@ -44,28 +46,32 @@ data class ConfirmedServer private constructor(
         private const val APID_PORT = 50000
         private const val MAX_PORT = 65535
 
-        /** `host:port` with a lower-case host and an explicit port, an IPv6 host in brackets; null when [endpoint] is none. */
+        /**
+         * `host:port` with a lower-case host and an explicit port, an IPv6 host in brackets; null when [endpoint] is none.
+         * It reads an endpoint exactly as talos-kmp's `TalosEndpoint.parse`, which the gateway connects with and the
+         * import checks with (A2 review M1): a leading `https://` and trailing slashes go, `[v6]` and `[v6]:port` keep
+         * their brackets apart, one colon is `host:port`, more than one a bare IPv6 address on apid's port, and the host
+         * has no whitespace and none of `/?#@`. Only the host's case is folded on top, as a host name's case means nothing.
+         */
         fun normalised(endpoint: String): String? {
-            val text = endpoint.trim().lowercase()
-            if (text.isEmpty() || text.any { it.isWhitespace() || it == '/' || it == '@' }) return null
-            val (host, port) = when {
-                text.startsWith("[") -> {
-                    val close = text.indexOf(']')
-                    if (close < 0) return null
-                    val rest = text.substring(close + 1)
-                    text.substring(1, close) to when {
-                        rest.isEmpty() -> APID_PORT
-                        rest.startsWith(":") -> rest.substring(1).toIntOrNull() ?: return null
-                        else -> return null
-                    }
+            val value = endpoint.trim().removePrefix("https://").trimEnd('/')
+            if (value.isEmpty()) return null
+            val (host, port) = if (value.startsWith("[")) {
+                val close = value.indexOf(']')
+                if (close <= 1) return null
+                val rest = value.substring(close + 1)
+                value.substring(1, close) to (if (rest.isEmpty()) APID_PORT else rest.removePrefix(":").toIntOrNull() ?: return null)
+            } else {
+                when (value.count { it == ':' }) {
+                    0 -> value to APID_PORT
+                    1 -> value.substringBefore(':') to (value.substringAfter(':').toIntOrNull() ?: return null)
+                    // A bare IPv6 address, on apid's port.
+                    else -> value to APID_PORT
                 }
-                // More than one colon and no brackets: an IPv6 address without a port.
-                text.count { it == ':' } > 1 -> text to APID_PORT
-                ':' in text -> text.substringBefore(':') to (text.substringAfter(':').toIntOrNull() ?: return null)
-                else -> text to APID_PORT
             }
-            if (host.isEmpty() || port !in 1..MAX_PORT) return null
-            return if (':' in host) "[$host]:$port" else "$host:$port"
+            if (host.isEmpty() || host.any { it.isWhitespace() || it in "/?#@" } || port !in 1..MAX_PORT) return null
+            val folded = host.lowercase()
+            return if (':' in folded) "[$folded]:$port" else "$folded:$port"
         }
     }
 }

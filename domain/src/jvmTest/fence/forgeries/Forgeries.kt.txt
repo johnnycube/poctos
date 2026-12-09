@@ -72,3 +72,6 @@ fun copy(t: WriteTicket, w: WriteWindow) = t.copy(authority = w)  // expect: UNR
 fun confirmedServer(c: TalosCluster) = ConfirmedServer.of(c)  // expect: INVISIBLE_REFERENCE
 fun confirmedServerCopy(s: ConfirmedServer) = s.copy(endpoints = null)  // expect: INVISIBLE_REFERENCE
 fun nowhere() = ConfirmedServer.NOWHERE  // expect: INVISIBLE_REFERENCE
+
+// The ticket's old way in for a gateway, which spent a ticket of another window (A2 review L7): gone.
+fun claimed(t: WriteTicket, w: WriteWindow) = t.claim(w)  // expect: UNRESOLVED_REFERENCE

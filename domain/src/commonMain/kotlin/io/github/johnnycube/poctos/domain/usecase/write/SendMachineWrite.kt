@@ -73,6 +73,12 @@ class SendMachineWrite private constructor(
     private val clock: Clock,
     private val ids: IdGenerator,
 ) {
+    /**
+     * Whether this use case confirms in [window], by identity: for the app's graph test, which asks it of the graph's one
+     * window, the window the write channel sends for (M4-5, spec 8.2).
+     */
+    fun confirmsWith(window: WriteWindow): Boolean = this.window === window
+
     suspend operator fun invoke(cluster: ClusterId, target: WriteTarget, action: MachineAction, confirmation: Confirmation): WriteResult {
         val config = clusters.find(cluster) ?: return WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.UnknownCluster(cluster))
         if (!config.identity.roles.allows(action.kind)) return WriteResult.NotSent(NotSentReason.NOT_ALLOWED)

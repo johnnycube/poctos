@@ -22,7 +22,10 @@ import org.robolectric.annotation.Config
 class WriteAuthorityWiringTest {
     private val graph = createGraphFactory<AppGraph.Factory>().create(ApplicationProvider.getApplicationContext<Application>())
 
-    /** M4-5 step A2: the write channel is a graph singleton built with the graph's window, and the gateway sends through it. */
+    /**
+     * M4-5 step A2: the write channel is a graph singleton Metro builds with the graph's window, the gateway sends through
+     * it, and the send use case confirms in that same window.
+     */
     @Test
     fun theGraphHasOneWindowOnItsOwnRepositoryAndTheWriteChannelSendsOnlyItsTickets() {
         val window = graph.writeWindow
@@ -34,5 +37,9 @@ class WriteAuthorityWiringTest {
         assertFalse("and no second window's", channels.sendsOnlyTicketsOf(TestWriteAuthority().window))
         assertTrue("the gateway's sessions send through the graph's channel", graph.talosSessionFactory.sendsThrough(channels))
         assertTrue(graph.talosSessionFactory.sendsOnlyTicketsOf(window))
+        // The use case the screens confirm with asks that same window, so what it confirms is what the channel sends
+        // (spec 8.2).
+        assertTrue("the send use case confirms in the graph's window", graph.sendMachineWrite.confirmsWith(window))
+        assertFalse(graph.sendMachineWrite.confirmsWith(TestWriteAuthority().window))
     }
 }

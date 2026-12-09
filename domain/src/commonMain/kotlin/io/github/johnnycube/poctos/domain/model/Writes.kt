@@ -70,6 +70,12 @@ enum class NotSentReason {
     /** The ticket was used, ran out, or was for another cluster. */
     TICKET_REFUSED,
 
+    /**
+     * The write channel found the session's endpoints or CA other than the ones the user confirmed (M4-5, A2 review L6):
+     * the cluster's registration changed since, or the session is wired to another cluster. Nothing was sent.
+     */
+    SERVER_CHANGED,
+
     /** The session could not be opened, or closed before the send. */
     SESSION,
 

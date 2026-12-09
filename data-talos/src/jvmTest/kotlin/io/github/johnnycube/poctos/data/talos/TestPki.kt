@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.data.talos
 
+import io.github.johnnycube.poctos.domain.model.TalosCluster
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.BasicConstraints
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage
@@ -163,3 +164,10 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         fun b64(text: String): String = Base64.getEncoder().encodeToString(text.toByteArray())
     }
 }
+
+/**
+ * [this] cluster with [caPem] as its CA and that CA's fingerprint, as the import stores it: the gateway reports the CA a
+ * session's client trusts from its PEM (A2 review L5), so a write test needs the two to agree.
+ */
+internal fun TalosCluster.trusting(caPem: String): TalosCluster =
+    copy(caPem = caPem, caFingerprint = Certificates.fingerprint(Certificates.certificates(caPem).first()))

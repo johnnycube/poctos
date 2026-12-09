@@ -202,6 +202,7 @@
     <string name="write_not_sent_other_machine">right before the send, the node at this address said it is another machine. Refresh the machines and open the right one.</string>
     <string name="write_not_sent_unverified">right before the send, the node could not say which machine it is.</string>
     <string name="write_not_sent_etcd">right before the send, etcd could no longer be shown to keep its quorum without this machine.</string>
+    <string name="write_not_sent_server_changed">The write would have gone to another server than the one you confirmed. Open the cluster and confirm again.</string>
     <string name="write_step_waiting">Waiting for the machine to leave running</string>
     <string name="write_step_leaving">Leaving: %1$s</string>
     <string name="write_step_out_of_reach">Out of reach</string>

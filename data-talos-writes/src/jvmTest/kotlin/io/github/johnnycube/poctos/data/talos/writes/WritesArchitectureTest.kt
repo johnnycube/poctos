@@ -140,13 +140,18 @@ class WritesArchitectureTest {
         assertTrue(still > check.range.first && still < call.range.first, "and the ticket asked again right before the call")
     }
 
-    /** Only the channel's adapter takes a ticket's write: no other main code of the repository calls takeSend or claim. */
+    /**
+     * Only the channel's adapter uses a ticket: no other main code of the repository outside the domain and its fakes
+     * takes a ticket's write or asks a ticket anything (`issuedBy`, `stillAllowed`, `server.admits`), as in pock8s.
+     */
     @Test
-    fun onlyTheChannelsAdapterTakesATicket() {
+    fun onlyTheChannelsAdapterUsesATicket() {
         val takers = sources.filterKeys { it != WRITE_ADAPTER && !it.startsWith("domain/") && !it.startsWith("domain-testing/") }
             .flatMap { (file, text) -> TICKET_USE.findAll(code(text)).map { "$file: ${it.value}" }.toList() }
         assertEquals(emptyList(), takers)
-        assertTrue(TICKET_USE.containsMatchIn("val w = t.takeSend()") && TICKET_USE.containsMatchIn("t.claim(window)"))
+        listOf("ticket.takeSend()", "t.claim(window)", "if (ticket.issuedBy(w)) 1", "x.stillAllowed()", "t.server.admits(e, f)")
+            .plus("t.claimForTests()")
+            .forEach { assertTrue(TICKET_USE.containsMatchIn(code(it)), it) }
     }
 
     private fun upgrades(files: Map<String, String>): List<String> = files.flatMap { (file, text) ->
@@ -167,11 +172,18 @@ class WritesArchitectureTest {
          */
         val BOUND_TO_THE_GRAPHS_WINDOW = Regex("""\n\s*private val window: WriteWindow,\n""")
 
-        /** The comparison of the client's endpoints and CA with the ticket's confirmed cluster. */
-        val SERVER_CHECK = Regex("""if \(!ticket\.server\.admits\(connected\.endpoints, connected\.caFingerprint\)\) return""")
+        /**
+         * The comparison of the endpoints and CA the gateway reports for the client with the ticket's confirmed cluster,
+         * and the refusal that names it (A2 review L6).
+         */
+        val SERVER_CHECK = Regex(
+            """if \(!ticket\.server\.admits\(connected\.endpoints, connected\.caFingerprint\)\) """ +
+                """return WriteResult\.NotSent\(NotSentReason\.SERVER_CHANGED\)""",
+        )
 
-        /** A ticket's write taken: the channel's way in, or the claim the domain keeps. */
-        val TICKET_USE = Regex("""\.\s*(takeSend|claim|claimForTests)\s*\(""")
+        /** A ticket taken or asked: what only the adapter does. The same names as pock8s's (A2 review L8). */
+        val TICKET_USE =
+            Regex("""\.\s*(takeSend|claim|claimForTests|issuedBy|stillAllowed|sessionHolds)\s*\(|\bserver\s*\.\s*admits\s*\(""")
 
         const val NAMES = "reboot|shutdown|upgrade"
 

@@ -878,17 +878,26 @@ and `ticketForTests` refuses on a window the graph built. `domain-testing` is on
 
 **The write channel (pock8s M4-5 step A2).** Every write goes out through one module, `data-talos-writes`, which holds
 `TalosMachineWrites`. The gateway builds its sessions and takes each session's `MachineWrites` from the channel; it
-sends nothing itself and holds no window. The app's graph builds the channel once, `TalosWriteChannels.create(window)`
-with its one window, and hands it to the gateway; outside the channel's module only `AppGraph` names
-`TalosWriteChannels` other than as a type (`onlyTheGraphBuildsTheGateway`). Each send takes three steps: the ticket must
+sends nothing itself and holds no window. Metro builds the channel once in the app's graph with its one window
+(`@Inject @SingleIn(AppScope::class)`, private constructor) and the graph hands it to the gateway; nothing names
+`TalosWriteChannels` other than as a type outside the channel's module (`onlyTheGraphBuildsTheGateway`), so a second
+channel needs Metro's generated factory under a `DEPRECATION_ERROR` suppression, which the suppression rule refuses.
+Tests take `TalosWriteChannels.forTests(window)`, which accepts only a window a test built (`WriteWindow.builtForTests`).
+The graph test checks that the channel and `SendMachineWrite` use the graph's window (`sendsOnlyTicketsOf`,
+`confirmsWith`). Each send takes three steps: the ticket must
 be one the graph's window issued (`issuedBy(window)`, which spends nothing); `takeSend()` hands out its write once
-while the ticket holds; and right before the call the session's client must be one of the cluster the user confirmed.
-The ticket carries that cluster (`WriteTicket.server`, a `ConfirmedServer`): its endpoints and the fingerprint of its CA,
-which the window reads from its own repository when it mints the ticket. Endpoints are compared structurally, not as
-text: the host without case, an IPv6 host with or without brackets, and port 50000 when none is given. Every endpoint
-the client may try must be among the confirmed ones, and its CA the confirmed CA; otherwise nothing is sent and the
-ticket is spent. In step A2 the gateway reports the endpoints and the CA fingerprint of the cluster it built the client
-from, as talos-kmp's client does not say where it connects; step A3 reads them from the library's outgoing write.
+while the ticket holds; and right before the call the endpoints and CA the gateway reports for the session's client (`ConnectedClient`) must be
+the ones the user confirmed. The ticket carries that cluster (`WriteTicket.server`, a `ConfirmedServer`): its endpoints
+and the fingerprint of its CA, which the window reads from its own repository when it mints the ticket. Endpoints are
+compared structurally, not as text, and read exactly as talos-kmp's `TalosEndpoint.parse` reads them for the import and
+the gateway: a leading `https://` and trailing slashes dropped, the host without case, an IPv6 host with or without
+brackets, and port 50000 when none is given. Every endpoint the client may try must be among the confirmed ones, and its
+CA the confirmed CA; otherwise nothing is sent, the ticket is spent, and the outcome is `NotSentReason.SERVER_CHANGED`,
+logged by that name and shown as "The write would have gone to another server than the one you confirmed. Open the
+cluster and confirm again." In step A2 the check trusts the gateway's report (`ConnectedClient` has a public
+constructor): the endpoints of the cluster it built the client from, and the fingerprint of the CA certificate in the
+PEM the client was built with, as talos-kmp's client does not say where it connects; step A3 binds the check to the
+library's `OutgoingWrite`.
 `stillAllowed()`, now public, asks the ticket again without taking it. Only the identity of the cluster is bound, not
 the certificate (owner decision Q97: one identity per registration). `TalosWriteChannelsTest` shows a ticket of a
 second window, a client of another endpoint or another CA, and a ticket for another cluster sending nothing.

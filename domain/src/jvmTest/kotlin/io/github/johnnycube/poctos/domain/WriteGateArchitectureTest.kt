@@ -392,6 +392,14 @@ class WriteGateArchitectureTest {
             "infix fun Any.`as`(x: Any) = x\nval g = 1 `as` $GATEWAY",
             "infix fun Any.`is`(x: Any) = x\nval g = 1 `is` $GATEWAY",
             "infix fun Any.`as?`(x: Any) = x\nval g = 1 `as?` $GATEWAY",
+            // A2 review L1: a capitalised name before the comparison, a backticked name that only contains a keyword, and
+            // a comparison chain whose operands read like types.
+            "val g = Pair(Int.MAX_VALUE < 2, $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard)",
+            "infix fun Any.`-as`(x: Any) = x\nval g = 1 `-as` $GATEWAY",
+            "infix fun Any.`as x`(x: Any) = x\nval g = 1 `as x` $GATEWAY",
+            "val g = listOf(Int.MAX_VALUE < Int.MIN_VALUE, $GATEWAY, Int.MIN_VALUE > Int.MAX_VALUE)",
+            "fun a(A: Int, B: Int) = listOf(A < B, $GATEWAY, B > A)",
+            "val g = `$GATEWAY`.$GATEWAY_FACTORY(ports, keys, guard)",
         ).forEach { assertTrue(built(it), it) }
         listOf(
             "fun a(gateway: $GATEWAY) = gateway.sessionFactory",
@@ -598,7 +606,6 @@ class WriteGateArchitectureTest {
             "import io.github.johnnycube.$APP.data.talos.writes.TalosWriteChannels",
             "import io . github . johnnycube . $APP . data . talos . writes . WriteConnection",
             "package io.github.johnnycube.$APP.data.talos.writes",
-            "val c = io.github.johnnycube.$APP.data.talos.writes.TalosWriteChannels",
         ).forEach { assertFalse(SESSION_PORTS.containsMatchIn(code(it)), it) }
         listOf(
             "suspend fun a(s: ClusterSession, t: WriteTicket) = s.writes.send(t)",
@@ -607,6 +614,9 @@ class WriteGateArchitectureTest {
             "suspend fun a(t: WriteTicket) = my.data.talos.writes.send(t)",
             "val w = session::writes",
             "fun a(writes: MachineWrites) = writes",
+            // A2 review L3: in code the path is a property chain like any other; only import and package lines skip it.
+            "val c = io.github.johnnycube.$APP.data.talos.writes.TalosWriteChannels",
+            "val io = Holder()\nsuspend fun a(t: WriteTicket) = io.github.johnnycube.$APP.data.talos.writes.send(t)",
         ).forEach { assertTrue(SESSION_PORTS.containsMatchIn(code(it)), it) }
     }
 
@@ -1131,9 +1141,11 @@ class WriteGateArchitectureTest {
 
         /** Each type the graph alone builds, and the modules that declare and use it, which the scan leaves out. */
         val GATEWAY_TYPES = mapOf(GATEWAY to GATEWAY_MODULES, WRITE_CHANNEL to setOf("data-talos-writes"))
+        /**
+         * The graph's lines that build them: the gateway by its factory; the write channel by Metro, from its private
+         * `@Inject` constructor, so the graph names it only as a type (A2 review L2).
+         */
         val GATEWAY_BUILDERS = listOf(
-            "app-android/src/main/kotlin/io/github/johnnycube/poctos/app/AppGraph.kt: " +
-                "fun provideTalosWriteChannels(authority: WriteWindow): TalosWriteChannels = TalosWriteChannels.create(authority)",
             "app-android/src/main/kotlin/io/github/johnnycube/poctos/app/AppGraph.kt: " +
                 "fun provideTalosSessionFactory(channels: TalosWriteChannels): TalosSessionFactory = TalosSessionFactory(Dispatchers.IO, channels)",
         )
@@ -1144,6 +1156,8 @@ class WriteGateArchitectureTest {
          */
         val GATEWAY_NAMES = listOf(
             "io.github.johnnycube.poctos.domain.", "io.github.johnnycube.poctos.data.talos.writes.",
+            // Metro builds the write channel in the app's graph (A2 review L2).
+            "dev.zacsweers.metro.AppScope", "dev.zacsweers.metro.Inject", "dev.zacsweers.metro.SingleIn",
             "io.github.johnnycube.taloskmp.client.", "io.github.johnnycube.taloskmp.config.",
             "kotlin.", "kotlinx.coroutines.",
             "org.bouncycastle.asn1.", "org.bouncycastle.cert.", "org.bouncycastle.jce.provider.", "org.bouncycastle.openssl.",
@@ -1196,12 +1210,21 @@ class WriteGateArchitectureTest {
         )
 
         /**
-         * The ports of a session that change a machine; its declaration (`override val writes`) and the write channel's
-         * package path (`io.github.johnnycube.poctos.data.talos.writes`, by import or fully qualified) do not count. Any
-         * other prefix does: a receiver named `talos` is a receiver.
+         * The ports of a session that change a machine; its declaration (`override val writes`) does not count, and neither
+         * does the write channel's package path (`io.github.johnnycube.poctos.data.talos.writes`), but only on an import or
+         * a package line (A2 review L3): in code, a property chain that spells the path (`val io = …; io.github.…`) is a
+         * receiver like any other, and so is any other prefix (a receiver named `talos`).
          */
-        val SESSION_PORTS = Regex("""(?<!val )(?<!\bio\s{0,20}\.\s{0,20}github\s{0,20}\.\s{0,20}johnnycube\s{0,20}\.\s{0,20}""" +
-            """$APP\s{0,20}\.\s{0,20}data\s{0,20}\.\s{0,20}talos\s{0,20}\.\s{0,20})\bwrites\b""")
+        val SESSION_PORTS = Regex(
+            """(?<!val )(?<!^[ \t]{0,20}(?:import|package)[ \t]{1,20}${OWN_PATH}data${DOT}talos$DOT)\bwrites\b""",
+            RegexOption.MULTILINE,
+        )
+
+        /** A dot between two segments of a package path, with spaces around it as the compiler allows them. */
+        private const val DOT = """[ \t]{0,20}\.[ \t]{0,20}"""
+
+        /** `io.github.johnnycube.<app>.`, as [DOT] spells the dots. */
+        private const val OWN_PATH = """io${DOT}github${DOT}johnnycube$DOT$APP$DOT"""
 
         /** The other uses of [SESSION_PORTS] outside the domain and its fakes ([noOtherModuleReachesAPortOfASession]). */
         val OTHER_WRITES = listOf(
@@ -1385,45 +1408,96 @@ class WriteGateArchitectureTest {
         private val TYPE_KEYWORD = Regex("""(?<![\w!])(?:!?is|as\??)$""")
         private val IMPORT_AS = Regex("""\bas\b""")
 
-        private fun isTypePosition(code: String, name: IntRange): Boolean {
+        private fun isTypePosition(code: String, name: IntRange, depth: Int = 0): Boolean {
             if (READ_AS_VALUE.matchAt(code, name.last + 1) != null) return false
             val line = code.substring(code.lastIndexOf('\n', name.first) + 1).substringBefore('\n').trimStart()
             if (line.startsWith("import ")) return !IMPORT_AS.containsMatchIn(line)
-            val near = code.substring(maxOf(0, name.first - 200), name.first)
+            val start = maxOf(0, name.first - 200)
+            val near = code.substring(start, name.first)
             val before = (PACKAGE_BEFORE.find(near)?.let { near.substring(0, it.range.first) } ?: near).trimEnd()
-            return (before.endsWith(":") && !before.endsWith("::") && !before.endsWith("?:")) || opensTypeArguments(before, before.length - 1) ||
-                TYPE_KEYWORD.containsMatchIn(before) || (before.endsWith(",") && inTypeArguments(before))
+            return (before.endsWith(":") && !before.endsWith("::") && !before.endsWith("?:")) ||
+                opensTypeArguments(code, start + before.length - 1, depth) ||
+                TYPE_KEYWORD.containsMatchIn(before) || (before.endsWith(",") && inTypeArguments(code, start, before, depth))
         }
 
         /**
-         * Whether the `<` at [at] opens a type argument list: it follows a capitalised name (`List<`, `Map <`), not a value
-         * it compares (`1 < 2`, A1 leftover L3). A generic call with lower-case name (`listOf<T>()`) counts as a value,
-         * which keeps the scan on the strict side.
+         * Whether the `<` at [at] opens a type argument list, not a comparison (A1 leftover L3, A2 review L1). Three things
+         * must hold: a capitalised name before it (`List<`, `Map <`; a generic call with a lower-case name, `listOf<T>()`,
+         * counts as a value, which keeps the scan on the strict side); that name is itself in a type position or the
+         * result of a function type (`(Int) -> List<…>`), so `Int.MAX_VALUE < 2` is a comparison; and a matching `>`
+         * closes the list with nothing but types in it: capitalised names with an optional package, `*`, `?`, `in` and
+         * `out`, nested lists, commas and spaces. A `(`, a number or any operator before the `>` ends it as a comparison.
          */
-        private fun opensTypeArguments(text: String, at: Int): Boolean =
-            at >= 0 && text[at] == '<' && CAPITALISED_BEFORE.containsMatchIn(text.substring(0, at))
+        private fun opensTypeArguments(code: String, at: Int, depth: Int): Boolean {
+            if (at < 0 || code[at] != '<' || depth > MAX_TYPE_NESTING) return false
+            val owner = CAPITALISED_BEFORE.find(code.substring(maxOf(0, at - 200), at)) ?: return false
+            val ownerStart = maxOf(0, at - 200) + owner.range.first
+            val ownerName = Regex("""[A-Z]\w*""").matchAt(code, ownerStart) ?: return false
+            val afterArrow = code.substring(maxOf(0, ownerStart - 200), ownerStart).trimEnd().endsWith("->")
+            if (!afterArrow && !isTypePosition(code, ownerName.range, depth + 1)) return false
+            var open = 0
+            var index = at
+            while (index < code.length && index < at + MAX_TYPE_ARGUMENTS) {
+                val char = code[index]
+                when {
+                    char == '<' -> open++
+                    char == '>' -> {
+                        if (code[index - 1] == '-') return false
+                        open--
+                        if (open == 0) return typeArguments(code.substring(at + 1, index))
+                    }
+                    !(char.isLetterOrDigit() || char in "_ .,?*") -> return false
+                }
+                index++
+            }
+            return false
+        }
+
+        /** Whether every argument of a type argument list's text, nested lists included, reads as a type. */
+        private fun typeArguments(text: String): Boolean = text.split('<', '>', ',').all { part ->
+            val bare = part.trim().removeSuffix("?").trim().removePrefix("in ").removePrefix("out ").trim()
+            bare.isEmpty() || bare == "*" || TYPE_NAME.matches(bare)
+        }
 
         private val CAPITALISED_BEFORE = Regex("""\b[A-Z]\w*\s*$""")
+        private val TYPE_NAME = Regex("""([a-z_]\w*\s*\.\s*)*[A-Z]\w*(\s*\.\s*[A-Z]\w*)*""")
+        private const val MAX_TYPE_ARGUMENTS = 300
+        private const val MAX_TYPE_NESTING = 8
 
         /**
-         * The code view of [usedAsValue]: [code], with backticked names that read like a type keyword (`` `as` ``,
-         * `` `is` ``) renamed first, since [code] drops the backticks and an infix call of such a function would then read
-         * as a cast or a type check (A1 leftover L3).
+         * The code view of [usedAsValue]: [code], with every backticked name made plain first (A1 leftover L3, A2 review
+         * L1). [code] drops the backticks, so an infix function named `` `as` ``, `` `-as` `` or `` `is` `` would read as a
+         * cast or a type check. A backticked name that is a plain identifier and no keyword stays itself, so backticks do
+         * not hide a name (`` `KubeGateway` ``); any other becomes `backticked`.
          */
-        fun valueView(source: String): String = code(source.replace(BACKTICKED_TYPE_KEYWORD, "backticked"))
+        fun valueView(source: String): String = code(
+            BACKTICKED.replace(source) { match ->
+                val name = match.groupValues[1]
+                if (BARE_IDENTIFIER.matches(name) && name !in KEYWORDS) name else "backticked"
+            },
+        )
 
-        private val BACKTICKED_TYPE_KEYWORD = Regex("""`(!?is|as\??)`""")
+        private val BACKTICKED = Regex("""`([^`\n]+)`""")
+        private val BARE_IDENTIFIER = Regex("""[A-Za-z_]\w*""")
+        private val KEYWORDS = setOf(
+            "as", "is", "in", "out", "if", "else", "when", "fun", "val", "var", "class", "object", "interface", "typealias",
+            "return", "throw", "try", "catch", "finally", "for", "while", "do", "break", "continue", "this", "super", "null",
+            "true", "false", "package", "import", "by", "where", "get", "set", "init", "constructor", "companion",
+        )
 
-        /** Whether the end of [before] lies in a type argument list: the nearest unclosed bracket on its line is `<`. */
-        private fun inTypeArguments(before: String): Boolean {
-            var depth = 0
+        /**
+         * Whether [before], which starts at [start] in [code], ends in a type argument list: the nearest unclosed bracket
+         * on its line is `<`, and it opens one.
+         */
+        private fun inTypeArguments(code: String, start: Int, before: String, depth: Int): Boolean {
+            var open = 0
             var at = before.length - 1
             while (at >= 0 && before[at] != '\n') {
                 val char = before[at]
                 when {
                     char == '>' && at > 0 && before[at - 1] == '-' -> at--
-                    char in ")]}>" -> depth++
-                    char in "([{<" -> if (depth == 0) return opensTypeArguments(before, at) else depth--
+                    char in ")]}>" -> open++
+                    char in "([{<" -> if (open == 0) return opensTypeArguments(code, start + at, depth) else open--
                 }
                 at--
             }
