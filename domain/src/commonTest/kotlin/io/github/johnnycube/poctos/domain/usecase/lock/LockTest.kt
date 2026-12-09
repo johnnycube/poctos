@@ -8,8 +8,8 @@ import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
-import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -59,7 +59,7 @@ class LockAppTest {
         val vault = FakeCredentialVault()
         sessions.open(ClusterId("a"))
         val session = sessions.session(ClusterId("a"))
-        LockApp(sessions, vault, WriteWindow())()
+        LockApp(sessions, vault, TestWriteAuthority().window)()
         assertEquals(1, sessions.disposeAllCount)
         assertTrue(session.closed)
         assertTrue(sessions.live.value.isEmpty())
@@ -69,7 +69,7 @@ class LockAppTest {
 
     @Test
     fun closesEveryWriteWindowFirst() = runTest {
-        val window = WriteWindow(TestTime())
+        val window = TestWriteAuthority(TestTime()).window
         val epoch = window.lockEpoch
         window.open(ClusterId("a"), epoch)
         LockApp(FakeClusterSessions(), FakeCredentialVault(), window)()
@@ -89,7 +89,7 @@ class WhileUnlockedTest {
         var answer: Outcome<*>? = null
         val load = launch { whileUnlocked { answer = (sessions.open(id) as Outcome.Success).value.version("n1") } }
         runCurrent()
-        LockApp(sessions, FakeCredentialVault(), WriteWindow())()
+        LockApp(sessions, FakeCredentialVault(), TestWriteAuthority().window)()
         assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.VERSION to "n1"), session.cancelled)
         assertEquals(0, session.inFlightAtClose, "the call ended before its session closed")
         runCurrent()

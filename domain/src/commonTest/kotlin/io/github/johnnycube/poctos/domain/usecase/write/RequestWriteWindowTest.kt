@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
 class RequestWriteWindowTest {
-    private fun request(kit: WriteKit) = RequestWriteWindow(kit.clusters, kit.window, kit.reauth, OpenWriteWindow(kit.window, kit.reauth))
+    private fun request(kit: WriteKit) = RequestWriteWindow(kit.clusters, kit.window, kit.reauth, kit.authority.openWriteWindow)
 
     @Test
     fun aFreshAuthenticationForThisClusterOpensTenMinutes() = runTest {

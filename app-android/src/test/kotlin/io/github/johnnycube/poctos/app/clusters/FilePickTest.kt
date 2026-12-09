@@ -5,9 +5,9 @@ import android.os.Build
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
-import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -50,7 +50,7 @@ class FilePickTest {
         val picker = CompletableDeferred<PickedFile>()
         launch { readPickedFile({ picker.await() }, ::read, whileUnlocked) { delivered += it } }
         runCurrent()
-        LockApp(sessions, FakeCredentialVault(), WriteWindow())()
+        LockApp(sessions, FakeCredentialVault(), TestWriteAuthority().window)()
         picker.complete(PickedFile.Document(file))
         runCurrent()
         assertTrue(reads.isEmpty(), "the file was opened")
@@ -61,7 +61,7 @@ class FilePickTest {
     fun `a pick without a file says so, but not to a locked app`() = runTest {
         readPickedFile({ PickedFile.Without(SourceResult.Nothing) }, ::read, whileUnlocked) { delivered += it }
         assertEquals(listOf<SourceResult>(SourceResult.Nothing), delivered)
-        LockApp(sessions, FakeCredentialVault(), WriteWindow())()
+        LockApp(sessions, FakeCredentialVault(), TestWriteAuthority().window)()
         readPickedFile({ PickedFile.Without(SourceResult.Unreadable) }, ::read, whileUnlocked) { delivered += it }
         assertEquals(listOf<SourceResult>(SourceResult.Nothing), delivered)
         assertTrue(reads.isEmpty())

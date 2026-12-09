@@ -7,6 +7,9 @@ plugins {
 }
 
 kotlin {
+    // The test fixture TestWriteAuthority builds a write authority of its own through the domain's test entries, which
+    // are marked internally (SecondWriteAuthority): only this flag opts in, and WriteGateArchitectureTest keeps it here.
+    compilerOptions.freeCompilerArgs.add("-opt-in=io.github.johnnycube.poctos.domain.write.SecondWriteAuthority")
     jvm {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)

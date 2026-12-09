@@ -73,7 +73,7 @@ object MinifiedProbe {
                 addedAt = Clock.System.now(),
             )
             val identity = VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem)
-            val session = when (val created = TalosSessionFactory(Dispatchers.IO).create(cluster) { Outcome.Success(identity) }) {
+            val session = when (val created = TalosSessionFactory.readOnly(Dispatchers.IO).create(cluster) { Outcome.Success(identity) }) {
                 is Outcome.Failure -> return@runBlocking "FAILED session: ${created.failure}"
                 is Outcome.Success -> created.value
             }

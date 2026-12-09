@@ -15,7 +15,6 @@ import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.usecase.write.EtcdRisk
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
-import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
@@ -23,13 +22,11 @@ import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
 import io.github.johnnycube.poctos.domain.write.WriteFriction
-import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Clock
-import kotlin.time.TimeSource
 
 /**
  * Reboot and shutdown of every node of a throwaway Talos cluster through the real gate and gateway, where
@@ -60,20 +57,20 @@ class LiveTalosWritesTest {
         // The roles poctos records for the cluster: the certificate's, or os:admin to see Talos refuse by itself.
         for (recorded in listOf(live.roles, TalosRoles(setOf(TalosRole.ADMIN))).distinct()) {
             // Skipped here unless every member runs in docker on Talos 1.12 or newer (LiveWriteGuard).
-            val guarded = live.sessions(recorded)
+            val reauth = FakeReauth()
+            val guarded = live.sessions(recorded, reauth)
             val cluster = guarded.cluster
             val repository = guarded.repository
             val sessions = guarded.sessions
             val members = guarded.members
             try {
-                val window = WriteWindow(TimeSource.Monotonic)
-                val reauth = FakeReauth()
+                val window = guarded.authority.window
                 val log = FakeActionLog()
                 val seen = SeenLeaving()
                 val plan = PlanMachineWrite(repository, sessions, window, log, seen, Clock.System)
-                val send = SendMachineWrite(repository, sessions, window, log, seen, Clock.System, SequentialIds())
+                val send = guarded.authority.sendMachineWrite(repository, sessions, log, seen, Clock.System, SequentialIds())
                 val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(cluster.id)) as Outcome.Success).value
-                assertIs<OpenWriteWindow.Result.Opened>(OpenWriteWindow(window, reauth)(cluster.id, proof))
+                assertIs<OpenWriteWindow.Result.Opened>(guarded.authority.openWriteWindow(cluster.id, proof))
 
                 val controlPlanes = members.count { it.machineType.isControlPlane }
                 for (member in members) {

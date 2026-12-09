@@ -28,9 +28,14 @@ tasks.named("check") {
 // compilation, main and test, it also catches a name split over a concatenation or kept in a constant. A second warning
 // level for the same diagnostic fails the compiler, and the domain's WriteGateArchitectureTest keeps this flag here and
 // every other copy of it, or of a flag that undoes it, out of the repository. The same in pock8s and poctos.
+//
+// Test compilations, and only they, may use domain-testing's TestWriteAuthority, a write authority of their own: its
+// marker is internal, so no source can opt in, and this flag is the only way. domain-testing is on the debug app's
+// classpath too (demo clusters), so main code must not get it. WriteGateArchitectureTest keeps the flag here.
 subprojects {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
         compilerOptions.freeCompilerArgs.add("-Xwarning-level=ERROR_SUPPRESSION:error")
+        if ("Test" in name) compilerOptions.freeCompilerArgs.add("-opt-in=io.github.johnnycube.poctos.domain.testing.WriteAuthorityFixture")
     }
 }
 

@@ -55,7 +55,7 @@ class FakeMachineWrites(private val clusterId: ClusterId) : MachineWrites {
             kept += ticket
             return WriteResult.Unknown("KEPT")
         }
-        val write = ticket.claim()
+        val write = ticket.claimForTests()
         if (write == null || ticket.cluster != clusterId) {
             refusedTickets++
             return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)

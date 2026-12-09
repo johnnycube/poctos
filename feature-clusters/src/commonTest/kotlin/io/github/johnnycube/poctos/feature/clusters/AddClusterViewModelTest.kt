@@ -16,12 +16,12 @@ import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
-import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,7 +56,7 @@ class AddClusterViewModelTest {
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     )
 
-    private suspend fun lock() = LockApp(sessions, vault, WriteWindow())()
+    private suspend fun lock() = LockApp(sessions, vault, TestWriteAuthority().window)()
 
     @Test
     fun aTalosconfigLeadsToItsContextsWithTheCurrentOneChosen() = runTest {

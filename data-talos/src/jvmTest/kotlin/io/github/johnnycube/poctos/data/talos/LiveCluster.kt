@@ -19,12 +19,15 @@ import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckLocalNetwork
+import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assume.assumeTrue
 import java.io.File
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 /**
  * The one place a test takes a live cluster from the environment. The owner's rule (Q71, 8 December 2026): "never
@@ -69,15 +72,17 @@ internal object LiveCluster {
         /**
          * The cluster recorded with [recorded] roles and its sessions, asked first: discovery for the members, then
          * each member's `Version` through these sessions, then [LiveWriteGuard]. Skipped, with the sessions closed,
-         * unless it says yes.
+         * unless it says yes. The gateway is built with the window of a write authority of the test's own, on the same
+         * repository and redeeming [verifier]'s proofs, as the app's graph builds it with its one window.
          */
-        suspend fun sessions(recorded: TalosRoles): Guarded {
+        suspend fun sessions(recorded: TalosRoles, verifier: ReauthProofVerifier): Guarded {
             val cluster = Fixtures.cluster(endpoints = endpoints, nodes = nodes, roles = recorded).copy(caPem = credentials.caPem)
-            val gateway = TalosSessionFactory(Dispatchers.IO)
+            val repository = FakeClusterRepository(listOf(cluster))
+            val authority = TestWriteAuthority(TimeSource.Monotonic, verifier = verifier, clusters = repository)
+            val gateway = TalosSessionFactory(Dispatchers.IO, authority.window)
             val factory = ClusterSessionFactory { stored, _ ->
                 gateway.create(stored) { Outcome.Success(VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem)) }
             }
-            val repository = FakeClusterRepository(listOf(cluster))
             val sessions = DefaultClusterSessions(factory, repository, FakeCredentialVault(), CheckLocalNetwork(FakeLocalNetworkAccess()))
                 .apply { resume() }
             val members: List<ClusterMember>
@@ -93,7 +98,7 @@ internal object LiveCluster {
             val refusal = LiveWriteGuard.refusal(versions)
             if (refusal != null) sessions.disposeAll()
             assumeTrue("no write sent: $refusal", refusal == null)
-            return Guarded(cluster, repository, sessions, members)
+            return Guarded(cluster, repository, authority, sessions, members)
         }
     }
 
@@ -101,6 +106,7 @@ internal object LiveCluster {
     class Guarded internal constructor(
         val cluster: TalosCluster,
         val repository: FakeClusterRepository,
+        val authority: TestWriteAuthority,
         val sessions: DefaultClusterSessions,
         val members: List<ClusterMember>,
     )
@@ -112,7 +118,7 @@ internal object LiveCluster {
         val credentials = checkNotNull(context.credentials)
         val cluster = Fixtures.cluster(endpoints = context.endpoints, nodes = context.nodes).copy(caPem = credentials.caPem)
         val session = (
-            TalosSessionFactory(Dispatchers.IO).create(cluster) {
+            TalosSessionFactory(Dispatchers.IO, TestWriteAuthority().window).create(cluster) {
                 Outcome.Success(VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem))
             } as Outcome.Success
             ).value

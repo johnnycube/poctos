@@ -25,6 +25,7 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
 import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okio.ByteString.Companion.toByteString
@@ -39,7 +40,7 @@ import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountSta
 class TalosResourcesTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)
-    private val factory = TalosSessionFactory(Dispatchers.IO, callTimeout = 5.seconds)
+    private val factory = TalosSessionFactory(Dispatchers.IO, TestWriteAuthority().window, callTimeout = 5.seconds)
 
     @AfterTest
     fun stop() = apid.close()

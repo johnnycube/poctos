@@ -42,7 +42,7 @@ class EtcdRiskTest {
 
     private val kit = WriteKit()
     private val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.seen, kit.time)
-    private val send = SendMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.seen, kit.time, kit.ids)
+    private val send = kit.send()
     private val cp2 = WriteTarget("10.20.0.12", "talos-cp-2", controlPlane = true)
 
     /** The reviewer's probe, which both writes passed: cp-1 is in its shutdown sequence and still answers as a voter. */

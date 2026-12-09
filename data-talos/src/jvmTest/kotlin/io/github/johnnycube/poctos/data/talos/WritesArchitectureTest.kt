@@ -116,7 +116,8 @@ class WritesArchitectureTest {
         val adapter = sources.getValue(WRITE_ADAPTER)
         val send = adapter.substringAfter("override suspend fun send(ticket: WriteTicket)").lines().drop(1)
             .filter { it.isNotBlank() && !it.trimStart().startsWith("//") }
-        assertTrue("ticket.claim() ?: return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)" in send.first(), send.first())
+        assertTrue("ticket.claim(authority) ?: return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)" in send.first(), send.first())
+        assertTrue(BOUND_TO_THE_GRAPHS_WINDOW.containsMatchIn(adapter), "the authority comes from the graph, with no default")
         assertTrue("ticket.cluster != clusterId" in send[1], send[1])
         assertEquals(1, Regex("""override\s+suspend\s+fun""").findAll(adapter).count())
     }
@@ -137,6 +138,12 @@ class WritesArchitectureTest {
 
     private companion object {
         const val WRITE_ADAPTER = "data-talos/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/TalosMachineWrites.kt"
+
+        /**
+         * The adapter's window is a constructor parameter without a default: the gateway hands in the graph's one window,
+         * and nothing builds a second one on the side (review of 9 December 2026).
+         */
+        val BOUND_TO_THE_GRAPHS_WINDOW = Regex("""\n\s*private val authority: WriteWindow,\n""")
 
         const val NAMES = "reboot|shutdown|upgrade"
 

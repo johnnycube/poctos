@@ -16,9 +16,11 @@ import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.Minted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
@@ -49,7 +51,7 @@ class SendMachineWriteTest {
     }
 
     private val sessions = HookedSessions(kit.sessions)
-    private val send = SendMachineWrite(kit.clusters, sessions, kit.window, kit.log, kit.seen, kit.time, kit.ids)
+    private val send = kit.send(sessions = sessions)
 
     private suspend fun reboot(confirmation: Confirmation = Confirmation.Held(), target: WriteTarget = WriteKit.worker) =
         send(kit.cluster.id, target, MachineAction.Reboot, confirmation)
@@ -109,7 +111,7 @@ class SendMachineWriteTest {
     fun theRoleIsCheckedAgainstTheStoredCluster() = runTest {
         val reader = WriteKit(TalosRole.READER)
         reader.openWindow()
-        val result = SendMachineWrite(reader.clusters, reader.sessions, reader.window, reader.log, reader.seen, reader.time, reader.ids)(
+        val result = reader.send()(
             reader.cluster.id,
             WriteKit.worker,
             MachineAction.Shutdown,
@@ -117,6 +119,28 @@ class SendMachineWriteTest {
         )
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_ALLOWED), result)
         assertTrue(reader.session.writes.sent.isEmpty())
+    }
+
+    /**
+     * A second copy of the use case, on the app's one window but with a repository of its own that makes a reader
+     * certificate an admin, gets no ticket: the window reads the role from its own repository (review of 9 December
+     * 2026). The friction is the window's own reading too: a confirmation weaker than the action's is refused there,
+     * whatever the use case checked.
+     */
+    @Test
+    fun aUseCaseWithARepositoryOfItsOwnCannotLowerTheRoleOrTheFriction() = runTest {
+        val reader = WriteKit(TalosRole.READER)
+        reader.openWindow()
+        val lowered = FakeClusterRepository(listOf(reader.cluster.copy(identity = kit.cluster.identity)))
+        val rogue = reader.send(clusters = lowered)
+        val shutdown = rogue(reader.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Typed("talos-worker-1"))
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_ALLOWED), shutdown)
+        assertTrue(reader.session.writes.sent.isEmpty())
+
+        kit.openWindow()
+        val held = Confirmation.Held()
+        assertEquals(Minted.Denied::class, kit.window.ticket(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, held)::class)
+        assertEquals(WriteResult.Accepted("actor-1", ""), reboot(held), "the refusal did not spend the confirmation")
     }
 
     @Test

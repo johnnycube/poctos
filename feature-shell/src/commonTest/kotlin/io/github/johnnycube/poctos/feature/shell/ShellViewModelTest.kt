@@ -13,6 +13,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
@@ -51,7 +52,7 @@ class ShellViewModelTest {
     private val caDates = FakeCertificateDates()
 
     private val reauth = FakeReauth()
-    private var writeWindow: WriteWindow? = null
+    private var authority: TestWriteAuthority? = null
 
     private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()) = ShellViewModel(
         saved,
@@ -308,7 +309,10 @@ class ShellViewModelTest {
         assertFalse(restored.back())
     }
 
-    private fun TestScope.window(): WriteWindow = writeWindow ?: WriteWindow(testScheduler.timeSource).also { writeWindow = it }
+    private fun TestScope.authority(): TestWriteAuthority =
+        authority ?: TestWriteAuthority(testScheduler.timeSource, verifier = reauth, clusters = clusters).also { authority = it }
+
+    private fun TestScope.window(): WriteWindow = authority().window
 
     /** The chip of a cluster with an open write window counts its time down, on Home, in the rail and in the bar. */
     @Test
@@ -316,7 +320,7 @@ class ShellViewModelTest {
         val shell = viewModel()
         assertNull(shell.state.value.rail.clusters.first { it.id == edge.id }.writeWindowLeft)
         val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(edge.id)) as Outcome.Success).value
-        OpenWriteWindow(window(), reauth)(edge.id, proof)
+        authority().openWriteWindow(edge.id, proof)
         shell.onIntent(ShellIntent.OpenCluster(edge.id))
         assertEquals(10.minutes, shell.state.value.bar.cluster?.writeWindowLeft)
         assertEquals(10.minutes, shell.state.value.clusters.first { it.badge.id == edge.id }.badge.writeWindowLeft)

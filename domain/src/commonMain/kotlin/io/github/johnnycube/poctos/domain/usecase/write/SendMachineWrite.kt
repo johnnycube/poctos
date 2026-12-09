@@ -7,7 +7,6 @@ import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.LastWrite
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineType
-import io.github.johnnycube.poctos.domain.model.MachineWrite
 import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.Outcome
@@ -22,6 +21,8 @@ import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.Minted
+import io.github.johnnycube.poctos.domain.write.SecondWriteAuthority
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.TicketRefusal
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
@@ -46,9 +47,10 @@ import kotlin.time.Duration.Companion.seconds
  * The one way a write reaches a machine (spec, "Sending").
  *
  * 1. Loads the cluster itself: a screen names it, never hands in its roles. Checks the role, that [Confirmation] answers
- *    the action's friction and was not used before, and that it names the attempt of a previous write to this machine
- *    whose outcome is unknown.
- * 2. Asks the window for a [WriteTicket], bound to the lock epoch and to the window open now. No window, no ticket.
+ *    the action's friction, and that it names the attempt of a previous write to this machine whose outcome is unknown.
+ * 2. Asks the window for a [WriteTicket], bound to the lock epoch and to the window open now. No window, no ticket. The
+ *    window, the app's one write authority, checks the role and the friction again from its own repository and spends
+ *    the confirmation, so a second copy of this use case on another repository gets nothing weaker.
  * 3. Opens the session and asks the node again what it is, as [PlanMachineWrite] did: minutes may have passed since,
  *    and the address may belong to another machine now. A node that names another machine, or cannot say, gets
  *    nothing. A control plane node is judged again as the plan judged it ([EtcdRisk]): a member may have gone down
@@ -62,7 +64,7 @@ import kotlin.time.Duration.Companion.seconds
  * Nothing is repeated, whatever the result. A confirmation that does not match is not an action and is not logged.
  */
 @Inject
-class SendMachineWrite(
+class SendMachineWrite private constructor(
     private val clusters: ClusterRepository,
     private val sessions: ClusterSessions,
     private val window: WriteWindow,
@@ -75,12 +77,15 @@ class SendMachineWrite(
         val config = clusters.find(cluster) ?: return WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.UnknownCluster(cluster))
         if (!config.identity.roles.allows(action.kind)) return WriteResult.NotSent(NotSentReason.NOT_ALLOWED)
         if (!confirmation.answers(WriteDecisions.friction(action.kind, target))) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
-        if (!confirmation.spend()) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
         val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())
         if (previous?.unknown == true && confirmation.acknowledgedUnknown != previous.attempt) {
+            confirmation.spend()
             return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
         }
-        val ticket = window.ticket(cluster, MachineWrite(target.node, action)) ?: return WriteResult.NotSent(NotSentReason.NO_WINDOW)
+        val ticket = when (val minted = window.ticket(cluster, target, action, confirmation)) {
+            is Minted.Issued -> minted.ticket
+            is Minted.Denied -> return WriteResult.NotSent(minted.reason, minted.failure)
+        }
         val record = Record(config, target, action, ids.newId())
 
         val session = try {
@@ -214,6 +219,21 @@ class SendMachineWrite(
     }
 
     companion object {
+        /**
+         * A copy of this use case for `domain-testing`'s `TestWriteAuthority` only. The constructor is private as defence
+         * in depth; a copy on another repository would still get nothing the window's own repository does not allow.
+         */
+        @SecondWriteAuthority
+        fun forTests(
+            clusters: ClusterRepository,
+            sessions: ClusterSessions,
+            window: WriteWindow,
+            log: ActionLog,
+            seen: SeenLeaving,
+            clock: Clock,
+            ids: IdGenerator,
+        ): SendMachineWrite = SendMachineWrite(clusters, sessions, window, log, seen, clock, ids)
+
         /** A reboot's or a shutdown's call ends in the library after its call timeout (10 s) per endpoint. */
         val SEND_BOUND: Duration = 1.minutes
 

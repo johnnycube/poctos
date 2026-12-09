@@ -21,6 +21,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
 import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
@@ -30,14 +31,11 @@ import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.RequestWriteWindow
-import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
-import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteFriction
-import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,19 +65,20 @@ class MachineWritesViewModelTest {
     private inner class Kit(val scope: TestScope, role: TalosRole = TalosRole.ADMIN) {
         val clusters = FakeClusterRepository(listOf(DemoTalos.homelab.copy(identity = DemoTalos.homelab.identity.copy(roles = Fixtures.roles(role)))))
         val sessions = FakeClusterSessions(script = DemoTalos::script)
-        val window = WriteWindow(scope.testScheduler.timeSource)
         val reauth = FakeReauth()
+        val authority = TestWriteAuthority(scope.testScheduler.timeSource, verifier = reauth, clusters = clusters)
+        val window = authority.window
         val log = FakeActionLog()
         val time = TestTime()
         val seen = SeenLeaving()
         val session get() = sessions.session(DemoTalos.homelab.id)
         val useCases = MachineWritesUseCases(
             ObserveWriteAccess(clusters, window),
-            RequestWriteWindow(clusters, window, reauth, OpenWriteWindow(window, reauth)),
+            RequestWriteWindow(clusters, window, reauth, authority.openWriteWindow),
             CloseWriteWindow(window),
             ObserveLastWrite(log),
             PlanMachineWrite(clusters, sessions, window, log, seen, time),
-            SendMachineWrite(clusters, sessions, window, log, seen, time, SequentialIds("attempt-")),
+            authority.sendMachineWrite(clusters, sessions, log, seen, time, SequentialIds("attempt-")),
             FollowMachineWrite(sessions, scope.testScheduler.timeSource, seen, time),
             ObserveReloads(sessions),
             WhileUnlocked(sessions),

@@ -12,9 +12,14 @@ import kotlin.test.fail
 /**
  * The domain's half of "only through `SendMachineWrite`" (CONTRIBUTING.md, product rules), checked on the sources.
  *
- * The compiler keeps everything outside `domain` away: a ticket's constructor, `WriteWindow.open` and `ticket` are
- * internal, and [noModuleSuppressesTheVisibilityChecks] makes sure no module talks the compiler out of that. This test
- * keeps the inside narrow, so a later use case cannot mint a ticket, open a window or reach the write port on the side.
+ * The guarantee is the app's one write authority: every ticket names the window that minted it, and the gateway refuses
+ * a ticket of any other window (`WriteTicket.claim`; `data-talos`'s adapter holds the graph's window). The compiler keeps
+ * the rest outside `domain` away as defence in depth: the constructors of tickets, open windows, the window and the write
+ * use cases are private (an internal one is reachable through a type alias), `WriteWindow.open` and `ticket` are
+ * internal, and the test-only factories sit behind an internal opt-in marker. [noModuleSuppressesTheVisibilityChecks]
+ * and [onlyTheTestFixturesOptIntoASecondWriteAuthority] make sure no module talks the compiler out of that, Metro's
+ * generated factory included. This test keeps the inside narrow, so a later use case cannot mint a ticket, open a
+ * window or reach the write port on the side.
  * `data-talos` has the other half: only its write adapter calls the library's writes, and only with a ticket.
  *
  * The rules match names, not call shapes: a constructor reference (`::WriteTicket`), an alias (`val port =
@@ -48,8 +53,13 @@ class WriteGateArchitectureTest {
 
     @Test
     fun onlyTheWindowMintsTickets() {
-        // A call or a constructor reference; the type in a signature or an import does not count.
-        assertEquals(setOf("write/WriteWindow.kt"), filesMatching(mints("WriteTicket")))
+        // A call or a constructor reference; the type in a signature or an import does not count. The constructors are
+        // private, so only the type's own factory calls one, and only the window calls the factories.
+        val home = mapOf("WriteTicket" to "write/WriteTicket.kt", "OpenWindow" to "write/WriteWindow.kt")
+        for ((type, file) in home) {
+            assertEquals(setOf(file), filesMatching(mints(type)), type)
+            assertEquals(setOf("write/WriteWindow.kt"), filesMatching(issues(type)), type)
+        }
     }
 
     @Test
@@ -61,7 +71,9 @@ class WriteGateArchitectureTest {
 
     @Test
     fun onlyTheSendingUseCaseSpendsAConfirmation() {
-        assertEquals(setOf("write/WriteDecisions.kt", "usecase/write/SendMachineWrite.kt"), filesMatching(Regex("""\bspend\b""")))
+        // The window spends the confirmation it minted a ticket for; the use case one it refuses for an unknown outcome.
+        val spending = setOf("write/WriteDecisions.kt", "write/WriteWindow.kt", "usecase/write/SendMachineWrite.kt")
+        assertEquals(spending, filesMatching(Regex("""\bspend\b""")))
     }
 
     // The rules both apps share.
@@ -114,6 +126,21 @@ class WriteGateArchitectureTest {
         // A type in a signature, an import, a comment and plain string contents are no mint.
         listOf("fun a(t: WriteTicket) = t", "import a.WriteTicket", "// WriteTicket(a)\nval a = \"WriteTicket(a)\"")
             .forEach { assertFalse(mints("WriteTicket").containsMatchIn(code(it)), it) }
+        listOf(
+            "fun a() = WriteTicket.issue(cluster, write, mark, this, 0L, 1L)",
+            "fun a() = WriteTicket . `issue`(cluster, write, mark, this, 0L, 1L)",
+            "fun a() = WriteTicket.Companion.issue(cluster, write, mark, this, 0L, 1L)",
+            "val a = WriteTicket::issue",
+            "val a = WriteTicket.Companion::issue",
+            "fun a() = with(WriteTicket) { issue(cluster, write, mark, this, 0L, 1L) }",
+            "fun a() = WriteTicket.run { issue(cluster, write, mark, this, 0L, 1L) }",
+            "val factory = WriteTicket.Companion",
+            "import io.github.johnnycube.$APP.domain.write.WriteTicket.Companion.issueTicket",
+            "fun a(w: WriteWindow) = with(WriteTicket) { w.issueTicket(cluster, write, mark, 0L, 1L) }",
+            "val a = WriteTicket::issueTicket",
+        ).forEach { assertTrue(issues("WriteTicket").containsMatchIn(code(it)), it) }
+        listOf("fun issue(a: Int) = a", "fun a(t: WriteTicket) = t.claim(window)", "val p = verifier.issue(purpose)")
+            .forEach { assertFalse(issues("WriteTicket").containsMatchIn(code(it)), it) }
     }
 
     /** Review of pock8s M4-4: a rule that needs a receiver misses a scope function's bare call. */
@@ -209,9 +236,52 @@ class WriteGateArchitectureTest {
             "freeCompilerArgs.add(\"-Xwarning-level=ERROR_SUPPRESSION:warning\")",
             "freeCompilerArgs.add(\"-Xdont-warn-on-error-suppression\")",
             "freeCompilerArgs.add(\"-Xsuppress-warning=ERROR_SUPPRESSION\")",
+            // Review of 9 December 2026: Metro's factory reaches a private constructor behind an error-level deprecation.
+            "@Suppress(\"DEPRECATION_ERROR\") fun a(w: WriteWindow) = SendMachineWrite.MetroFactory.newInstance(c, s, w, l, n, k, i)",
+            "@file:Suppress(\"DEPRECATION\", \"DEPRECATION_ERROR\")",
+            "val f = SendMachineWrite.MetroFactory",
+            "val f = SendMachineWrite . MetroFactory . Companion",
+            "@Suppress(\"OPT_IN_USAGE_ERROR\") fun a(w: WriteWindow) = OpenWriteWindow.forTests(w)",
+            "@Suppress(\"OPT_IN_USAGE_FUTURE_ERROR\")",
         ).forEach { assertTrue(suppressesVisibility(it), it) }
         listOf("@Suppress(\"DEPRECATION\")", "@Suppress(\"MagicNumber\", \"CyclomaticComplexMethod\",)", "val invisible = true")
             .forEach { assertFalse(suppressesVisibility(it), it) }
+    }
+
+    /**
+     * The test-only factories of the write authority sit behind an internal opt-in marker in `domain`
+     * (`SecondWriteAuthority`), and the fixture that uses them behind one in `domain-testing` (`WriteAuthorityFixture`).
+     * Only a compiler flag opts in, as no other module can name an internal marker. This test keeps the flags where they
+     * are: `domain-testing`'s build file for the first, the root build file, for test compilations, for the second. A
+     * flag anywhere else would hand main code a second write authority, or a ticket without a permit, in the debug app,
+     * which has `domain-testing` on its classpath for the demo clusters.
+     */
+    @Test
+    fun onlyTheTestFixturesOptIntoASecondWriteAuthority() {
+        val repository = module.canonicalFile.parentFile
+        val flags = ShippedSources.files(repository, setOf("kts", "properties"), tests = true).flatMap { file ->
+            file.readLines().map { it.trim() }.filter { OPT_IN.containsMatchIn(it) && it != COMPOSE_TEST_API }
+                .map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
+        }.toList()
+        assertSameLines(OPT_IN_FLAGS, flags)
+        val naming = ShippedSources.files(repository, setOf("kt", "kts", "properties"), tests = true)
+            .filter { MARKERS.containsMatchIn(it.readText()) }
+            .map { it.relativeTo(repository).invariantSeparatorsPath }
+            .filterNot { path -> MARKER_HOMES.any { path.startsWith(it) } || path == "domain/src/jvmTest/kotlin/io/github/johnnycube/$APP/domain/WriteGateArchitectureTest.kt" }
+            .toList()
+        assertEquals(emptyList(), naming)
+    }
+
+    @Test
+    fun theOptInScanSeesEveryShape() {
+        listOf(
+            "compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.SecondWriteAuthority\")",
+            "freeCompilerArgs += listOf(\"-Xopt-in=\" + marker)",
+            "compilerOptions { optIn.add(marker) }",
+            "languageSettings.optIn(\"io.github.johnnycube.$APP.domain.testing.\" + \"WriteAuthorityFixture\")",
+            "kotlin.compiler.OPTIN=x",
+        ).forEach { assertTrue(OPT_IN.containsMatchIn(it), it) }
+        listOf("val option = 1", "// a plain line").forEach { assertFalse(OPT_IN.containsMatchIn(it), it) }
     }
 
     /**
@@ -882,6 +952,12 @@ class WriteGateArchitectureTest {
         /** A call or a constructor reference; the type in a signature or an import does not count. */
         fun mints(type: String) = Regex("""::\s*$type\b|\b$type\s*\(""")
 
+        /** A call or a reference of a type's internal factory, also through its companion or a scope function. */
+        fun issues(type: String) = Regex(
+            """\b$type\s*(\.\s*Companion\s*)?(\.|::)\s*issue\w*|\b$type\s*\.\s*Companion\b|\bwith\s*\(\s*$type\b|""" +
+                """\b$type\s*\.\s*(run|let|apply|also)\b""",
+        )
+
         /**
          * A window holder that opens a window in any form: a call with or without a receiver (`with(window) { open(…) }`)
          * or a reference. Not `sessions.open` or `sessions::open`, which open a session, and not a declaration.
@@ -957,13 +1033,39 @@ class WriteGateArchitectureTest {
             (if (type < 0) parts else parts.take(type + 1)).joinToString(".")
         }.toSet()
 
+        /** An opt-in in a build or properties file, in any spelling: `-opt-in=`, `-Xopt-in=`, `optIn`. */
+        val OPT_IN = Regex("""opt-?in""", RegexOption.IGNORE_CASE)
+
+        /** Every opt-in flag of the repository's build files, line by line ([onlyTheTestFixturesOptIntoASecondWriteAuthority]). */
+        val OPT_IN_FLAGS = listOf(
+            "build.gradle.kts: if (\"Test\" in name) compilerOptions.freeCompilerArgs.add(" +
+                "\"-opt-in=io.github.johnnycube.$APP.domain.testing.WriteAuthorityFixture\")",
+            "domain-testing/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.SecondWriteAuthority\")",
+        )
+
+        /** The UI modules' test source sets opt into Compose's test API; that line is no write authority's business. */
+        const val COMPOSE_TEST_API = "languageSettings.optIn(\"androidx.compose.ui.test.ExperimentalTestApi\")"
+
+        /** The two internal opt-in markers of the write authority's test-only factories, by name. */
+        val MARKERS = Regex("""\b(SecondWriteAuthority|WriteAuthorityFixture)\b""")
+
+        /** Where [MARKERS] may be named: the domain and `domain-testing` (sources and build file) and the root build file. */
+        val MARKER_HOMES = listOf("domain/src/commonMain/", "domain-testing/src/commonMain/", "domain-testing/build.gradle.kts", "build.gradle.kts")
+
         /** In the root build file only, once: every Kotlin compilation fails on a suppressed error. */
         const val ERROR_SUPPRESSION_IS_AN_ERROR = "\"-Xwarning-level=ERROR_SUPPRESSION:error\""
 
-        /** Flags that suppress the visibility errors, undo [ERROR_SUPPRESSION_IS_AN_ERROR] or open a module to another. */
+        /**
+         * Flags that suppress the visibility errors, undo [ERROR_SUPPRESSION_IS_AN_ERROR] or open a module to another; and
+         * the suppressions the compiler accepts although they reach past the write authority's fences: `DEPRECATION_ERROR`
+         * guards Metro's generated factory, which calls a private `@Inject` constructor (`X.MetroFactory.newInstance`),
+         * and `OPT_IN_USAGE_ERROR` guards the test-only factories of the authority (`SecondWriteAuthority`). Nothing in
+         * the repository suppresses either, and no source names the generated factory.
+         */
         private val FORBIDDEN = Regex(
             """"INVISIBLE_[A-Z_]+"|-Xfriend-paths|friendPaths|-Xdont-warn-on-error-suppression|-Xsuppress-version-warnings""" +
-                """|-Xwarning-level|ERROR_SUPPRESSION|-Xsuppress-warning""",
+                """|-Xwarning-level|ERROR_SUPPRESSION|-Xsuppress-warning""" +
+                """|"DEPRECATION_ERROR"|"OPT_IN_[A-Z_]+"|\bMetroFactory\b""",
         )
 
         private val SUPPRESS = Regex("""@(\w+:)?(kotlin\.)?Suppress\s*\(""")

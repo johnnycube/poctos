@@ -19,6 +19,7 @@ import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkAddress
 import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.NodeIdentity
+import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
@@ -27,10 +28,13 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.model.UnmetCondition
 import io.github.johnnycube.poctos.domain.model.VaultSecret
+import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.flatMap
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
 import io.github.johnnycube.poctos.domain.port.MachineWrites
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
+import io.github.johnnycube.poctos.domain.write.WriteTicket
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.TalosClients
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
@@ -69,10 +73,27 @@ import io.github.johnnycube.taloskmp.client.ServiceHealth as TalosServiceHealth
 class TalosSessionFactory internal constructor(
     private val ioContext: CoroutineContext,
     private val callTimeout: Duration,
+    /**
+     * The app's one write authority, from its graph. Every session's `MachineWrites` claims tickets with it, so a ticket
+     * of any other window sends nothing. Null only for [readOnly]: then no session sends a write at all.
+     */
+    private val authority: WriteWindow?,
     private val newClient: (List<TalosEndpoint>, String, TalosIdentity, Duration) -> TalosClient,
 ) : ClusterSessionFactory {
-    constructor(ioContext: CoroutineContext, callTimeout: Duration = 10.seconds) :
-        this(ioContext, callTimeout, { endpoints, ca, identity, timeout -> TalosClients.create(endpoints, ca, identity, timeout) })
+    constructor(ioContext: CoroutineContext, authority: WriteWindow, callTimeout: Duration = 10.seconds) :
+        this(ioContext, callTimeout, authority, ::newTalosClient)
+
+    /** Whether every session's `MachineWrites` claims tickets with [window]; for the app's graph test. */
+    fun claimsTicketsWith(window: WriteWindow): Boolean = authority === window
+
+    internal companion object {
+        /**
+         * Sessions without a write authority, whose `MachineWrites` refuses every ticket: for `MinifiedGatewayTest`'s
+         * probe, which only reads and runs from the jar R8 shrinks, where no test fixture can build a window.
+         */
+        fun readOnly(ioContext: CoroutineContext, callTimeout: Duration = 10.seconds): TalosSessionFactory =
+            TalosSessionFactory(ioContext, callTimeout, authority = null, ::newTalosClient)
+    }
 
     override suspend fun create(
         cluster: TalosCluster,
@@ -92,7 +113,7 @@ class TalosSessionFactory internal constructor(
             withContext(ioContext) {
                 built = newClient(endpoints, cluster.caPem, TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()), callTimeout)
             }
-            Outcome.Success(TalosClusterSession(cluster.id, checkNotNull(built), ioContext))
+            Outcome.Success(TalosClusterSession(cluster.id, checkNotNull(built), ioContext, authority))
         } catch (e: CancellationException) {
             // A lock cancelled the open while the client was built: nobody would close it, and it holds the key.
             built?.close()
@@ -104,13 +125,23 @@ class TalosSessionFactory internal constructor(
     }
 }
 
+private fun newTalosClient(endpoints: List<TalosEndpoint>, ca: String, identity: TalosIdentity, timeout: Duration): TalosClient =
+    TalosClients.create(endpoints, ca, identity, timeout)
+
+/** The writes of a session without a write authority ([TalosSessionFactory.readOnly]): no ticket sends anything. */
+private object NoWrites : MachineWrites {
+    override suspend fun send(ticket: WriteTicket): WriteResult = WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
+}
+
 /** One cluster's [TalosClient] behind the domain's `MachineApi`, every exception turned into a [TalosFailure]. */
 internal class TalosClusterSession(
     override val clusterId: ClusterId,
     private val client: TalosClient,
     private val ioContext: CoroutineContext,
+    /** The app's one write authority: [writes] sends only tickets it minted, and nothing without one. */
+    authority: WriteWindow?,
 ) : ManagedClusterSession {
-    override val writes: MachineWrites = TalosMachineWrites(clusterId, client, ioContext)
+    override val writes: MachineWrites = authority?.let { TalosMachineWrites(clusterId, client, ioContext, it) } ?: NoWrites
 
     override fun close() = client.close()
 

@@ -6,6 +6,7 @@ import dev.talos.api.machine.ShutdownRequest
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineAction
+import io.github.johnnycube.poctos.domain.model.MachineWrite
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
@@ -29,8 +30,8 @@ import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckLocalNetwork
-import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
@@ -58,8 +59,10 @@ class TalosWritesTest {
     private val apid = FakeApid(pki)
     private val writes = FakeWrites()
     private val time = TestTime()
-    private val window = WriteWindow(time)
     private val reauth = FakeReauth()
+    private val clusters = FakeClusterRepository()
+    private val authority = TestWriteAuthority(time, verifier = reauth, clusters = clusters)
+    private val window = authority.window
     private val log = FakeActionLog()
     private val node = "10.20.0.21"
     private val target = WriteTarget(node, "talos-worker-1", controlPlane = false)
@@ -100,7 +103,7 @@ class TalosWritesTest {
         vararg certificateRoles: String,
         callTimeout: Duration = 5.seconds,
     ): ClusterSessions {
-        val gateway = TalosSessionFactory(Dispatchers.IO, callTimeout)
+        val gateway = TalosSessionFactory(Dispatchers.IO, window, callTimeout)
         val factory = ClusterSessionFactory { cluster, _ -> gateway.create(cluster) { Outcome.Success(identity(*certificateRoles)) } }
         return DefaultClusterSessions(factory, FakeClusterRepository(clusters), FakeCredentialVault(), CheckLocalNetwork(FakeLocalNetworkAccess()))
             .apply { resume() }
@@ -108,7 +111,7 @@ class TalosWritesTest {
 
     private suspend fun openWindow(cluster: ClusterId) {
         val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(cluster)) as Outcome.Success).value
-        assertIs<OpenWriteWindow.Result.Opened>(OpenWriteWindow(window, reauth)(cluster, proof))
+        assertIs<OpenWriteWindow.Result.Opened>(authority.openWriteWindow(cluster, proof))
     }
 
     private suspend fun send(
@@ -118,11 +121,11 @@ class TalosWritesTest {
         confirmation: Confirmation,
         callTimeout: Duration = 5.seconds,
     ): WriteResult {
-        val cluster = cluster("lab", stored)
+        val cluster = cluster("lab", stored).also { clusters.save(it) }
         val sessions = sessions(listOf(cluster), *certificateRoles, callTimeout = callTimeout)
         openWindow(cluster.id)
         return try {
-            SendMachineWrite(FakeClusterRepository(listOf(cluster)), sessions, window, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, action, confirmation)
+            authority.sendMachineWrite(clusters, sessions, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, action, confirmation)
         } finally {
             sessions.disposeAll()
         }
@@ -200,12 +203,14 @@ class TalosWritesTest {
         // A kept ticket is logged as unknown; the next one names that attempt, as the sheet would.
         val unknown = log.all.lastOrNull { it.cluster == cluster.id && it.node == target.node && it.outcome == ActionOutcome.UNKNOWN }
         val confirmation = Confirmation.Held(acknowledgedUnknown = unknown?.attempt)
-        SendMachineWrite(FakeClusterRepository(listOf(cluster)), fakes, window, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, MachineAction.Reboot, confirmation)
+        clusters.save(cluster)
+        authority.sendMachineWrite(clusters, fakes, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, MachineAction.Reboot, confirmation)
         return fakes.session(cluster.id).writes.kept.single()
     }
 
-    private suspend fun gateway(cluster: TalosCluster): ManagedClusterSession =
-        (TalosSessionFactory(Dispatchers.IO, 5.seconds).create(cluster) { Outcome.Success(identity("os:admin")) } as Outcome.Success).value
+    /** The real gateway, built with [window] as the app's graph builds it with the graph's one window. */
+    private suspend fun gateway(cluster: TalosCluster, authority: WriteWindow = window): ManagedClusterSession =
+        (TalosSessionFactory(Dispatchers.IO, authority, 5.seconds).create(cluster) { Outcome.Success(identity("os:admin")) } as Outcome.Success).value
 
     @Test
     fun aTicketIsSentOnce() = runBlocking<Unit> {
@@ -227,6 +232,49 @@ class TalosWritesTest {
         val ticket = keptTicket(lab)
         gateway(edge).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(ticket)) }
         gateway(lab).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(ticket)) }
+        assertTrue(apid.requests.isEmpty())
+    }
+
+    /**
+     * Review of 9 December 2026: a second authority (a second window, built by a test fixture here, by Metro's generated
+     * factory under a suppression in the review's probe) mints genuine tickets of its own. The gateway is built with the
+     * app's one window and sends none of them, and none without a role or a confirmation that the window minted directly.
+     */
+    @Test
+    fun aTicketOfASecondAuthoritySendsNothing() = runBlocking<Unit> {
+        val lab = cluster("lab", TalosRole.ADMIN).also { clusters.save(it) }
+        val secondReauth = FakeReauth()
+        val second = TestWriteAuthority(time, verifier = secondReauth, clusters = FakeClusterRepository(listOf(lab)))
+        val secondProof = (secondReauth.authenticate(ReauthPurpose.OpenWriteWindow(lab.id)) as Outcome.Success).value
+        assertIs<OpenWriteWindow.Result.Opened>(second.openWriteWindow(lab.id, secondProof))
+        val fakes = FakeClusterSessions { _, session -> DemoTalos.homelabMachines().forEach { session.machines[it.member.node] = it } }
+        fakes.session(lab.id).writes.keepTickets = true
+        second.sendMachineWrite(second.clusters, fakes, log, SeenLeaving(), time, SequentialIds())(lab.id, target, MachineAction.Reboot, Confirmation.Held())
+        val minted = fakes.session(lab.id).writes.kept.single()
+        assertTrue(minted.issuedBy(second.window) && !minted.issuedBy(window))
+        openWindow(lab.id)
+        val forged = authority.ticket(lab.id, MachineWrite(node, MachineAction.Reboot))
+        val forger = TestWriteAuthority(time).ticket(lab.id, MachineWrite(node, MachineAction.Reboot))
+        gateway(lab).use { session ->
+            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), session.writes.send(minted))
+            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), session.writes.send(forger))
+        }
+        gateway(lab, authority = second.window).use { session ->
+            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), session.writes.send(minted), "spent at the first gateway")
+        }
+        assertTrue(apid.requests.isEmpty())
+        // The same shape from the gateway's own window, its window open, is sent: the refusals above are the authority's.
+        gateway(lab).use { assertIs<WriteResult.Accepted>(it.writes.send(forged)) }
+    }
+
+    /** The read-only factory of `MinifiedGatewayTest`'s probe has no write authority: its sessions send no ticket. */
+    @Test
+    fun aSessionWithoutAWriteAuthoritySendsNothing() = runBlocking<Unit> {
+        val lab = cluster("lab", TalosRole.ADMIN).also { clusters.save(it) }
+        openWindow(lab.id)
+        val ticket = authority.ticket(lab.id, MachineWrite(node, MachineAction.Reboot))
+        val readOnly = TalosSessionFactory.readOnly(Dispatchers.IO, 5.seconds).create(lab) { Outcome.Success(identity("os:admin")) }
+        (readOnly as Outcome.Success).value.use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(ticket)) }
         assertTrue(apid.requests.isEmpty())
     }
 

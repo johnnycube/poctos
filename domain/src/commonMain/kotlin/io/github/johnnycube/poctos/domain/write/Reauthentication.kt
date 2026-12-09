@@ -33,10 +33,11 @@ fun interface ReauthPrompt {
 
 /**
  * Opens a write window: the only way to open one. Call it right after the prompt: if the app locked or went to the
- * background meanwhile, the window stays closed ([Result.Interrupted]), however good the proof.
+ * background meanwhile, the window stays closed ([Result.Interrupted]), however good the proof. The proof is checked by
+ * the window's own verifier, fixed when the app's graph built the window: no caller hands in another.
  */
 @Inject
-class OpenWriteWindow(private val window: WriteWindow, private val verifier: ReauthProofVerifier) {
+class OpenWriteWindow private constructor(private val window: WriteWindow) {
     sealed interface Result {
         data class Opened(val window: OpenWindow) : Result
 
@@ -48,7 +49,13 @@ class OpenWriteWindow(private val window: WriteWindow, private val verifier: Rea
     }
 
     suspend operator fun invoke(cluster: ClusterId, proof: ReauthProof, epoch: Long = window.lockEpoch): Result {
-        if (!verifier.redeem(proof, ReauthPurpose.OpenWriteWindow(cluster))) return Result.ProofRejected
+        if (!window.redeems(proof, ReauthPurpose.OpenWriteWindow(cluster))) return Result.ProofRejected
         return window.open(cluster, epoch)?.let(Result::Opened) ?: Result.Interrupted
+    }
+
+    companion object {
+        /** The opener of a window of a second write authority, for `domain-testing`'s `TestWriteAuthority` only. */
+        @SecondWriteAuthority
+        fun forTests(window: WriteWindow): OpenWriteWindow = OpenWriteWindow(window)
     }
 }

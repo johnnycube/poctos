@@ -4,6 +4,7 @@ import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,9 +13,10 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class OpenWriteWindowTest {
-    private val window = WriteWindow(TestTime())
     private val reauth = FakeReauth()
-    private val open = OpenWriteWindow(window, reauth)
+    private val authority = TestWriteAuthority(TestTime(), verifier = reauth)
+    private val window = authority.window
+    private val open = authority.openWriteWindow
     private val lab = ClusterId("lab")
 
     private suspend fun proof(cluster: ClusterId = lab): ReauthProof =
@@ -51,5 +53,15 @@ class OpenWriteWindowTest {
         assertEquals(OpenWriteWindow.Result.Interrupted, open(lab, proof, epoch))
         assertFalse(window.isOpen(lab))
         assertTrue(window.windows.value.isEmpty())
+    }
+
+    @Test
+    fun onlyTheVerifierTheWindowWasBuiltWithCounts() = runTest {
+        val other = FakeReauth()
+        val proof = (other.authenticate(ReauthPurpose.OpenWriteWindow(lab)) as Outcome.Success).value
+        assertEquals(OpenWriteWindow.Result.ProofRejected, open(lab, proof), "a proof another verifier issued")
+        val second = TestWriteAuthority(TestTime(), verifier = other)
+        assertIs<OpenWriteWindow.Result.Opened>(second.openWriteWindow(lab, proof))
+        assertFalse(window.isOpen(lab), "opening a second authority's window opens nothing here")
     }
 }

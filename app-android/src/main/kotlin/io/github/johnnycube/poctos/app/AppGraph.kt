@@ -110,6 +110,8 @@ interface AppGraph {
     val talosconfigSources: TalosconfigSources
     val localNetworkAccess: AndroidLocalNetworkAccess
     val clusterRepository: ClusterRepository
+    val writeWindow: WriteWindow
+    val talosSessionFactory: TalosSessionFactory
     val licencesUseCases: LicencesUseCases
 
     @DependencyGraph.Factory
@@ -238,11 +240,9 @@ interface AppGraph {
     @SingleIn(AppScope::class)
     fun provideActionLog(database: PoctosDatabase): ActionLog = SqlActionLog(database, Dispatchers.IO)
 
-    // Writes (spec, "Writes"). One window registry for the process, on the clock that counts deep sleep.
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun provideWriteWindow(timeSource: TimeSource.WithComparableMarks): WriteWindow = WriteWindow(timeSource)
+    // Writes (spec, "Writes"). The write authority (WriteWindow, OpenWriteWindow, SendMachineWrite) comes from the
+    // domain's `@Inject` constructors, which are private: one window for the process, on the time source above, which
+    // counts deep sleep, with the re-authentication verifier bound below, fixed for its life, and the cluster repository.
 
     /** What the polls saw of machines leaving, for the etcd judgement of the next write: one for the process. */
     @Provides
@@ -316,9 +316,16 @@ interface AppGraph {
     @Binds
     val DefaultClusterSessions.bindClusterSessions: ClusterSessions
 
-    /** The client key leaves the vault only when a session opens, and lives as long as that session. */
+    /**
+     * The gateway, with the graph's one window: every session's writes send only tickets it minted. The client key leaves
+     * the vault only when a session opens, and lives as long as that session.
+     */
     @Provides
-    fun provideClusterSessionFactory(): ClusterSessionFactory = BuildVariant.clusterSessionFactory(TalosSessionFactory(Dispatchers.IO))
+    @SingleIn(AppScope::class)
+    fun provideTalosSessionFactory(authority: WriteWindow): TalosSessionFactory = TalosSessionFactory(Dispatchers.IO, authority)
+
+    @Provides
+    fun provideClusterSessionFactory(gateway: TalosSessionFactory): ClusterSessionFactory = BuildVariant.clusterSessionFactory(gateway)
 
     /**
      * The CA's end date for the certificate warnings, read with Bouncy Castle as at the import. One for the app, so

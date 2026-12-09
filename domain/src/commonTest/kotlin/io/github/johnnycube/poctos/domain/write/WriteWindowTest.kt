@@ -3,10 +3,18 @@ package io.github.johnnycube.poctos.domain.write
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.model.NotSentReason
+import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.model.WriteTarget
+import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
+import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -16,12 +24,25 @@ import kotlin.time.Instant
 
 class WriteWindowTest {
     private val time = TestTime()
-    private val window = WriteWindow(time)
+    private val clusters = FakeClusterRepository(listOf(Fixtures.cluster(id = "lab", roles = Fixtures.roles(TalosRole.ADMIN))))
+    private val authority = TestWriteAuthority(time, clusters = clusters)
+    private val window = authority.window
     private val lab = ClusterId("lab")
     private val edge = ClusterId("edge")
+    private val target = WriteTarget("10.0.0.1", "talos-worker-1", controlPlane = false)
     private val reboot = MachineWrite("10.0.0.1", MachineAction.Reboot)
 
     private fun open(cluster: ClusterId = lab) = assertNotNull(window.open(cluster, window.lockEpoch))
+
+    private suspend fun WriteWindow.mint(
+        cluster: ClusterId = lab,
+        action: MachineAction = MachineAction.Reboot,
+        confirmation: Confirmation = Confirmation.Held(),
+    ): Minted = ticket(cluster, target, action, confirmation)
+
+    private suspend fun issued(): WriteTicket = assertIs<Minted.Issued>(window.mint()).ticket
+
+    private fun Minted.reason(): NotSentReason = assertIs<Minted.Denied>(this).reason
 
     @Test
     fun aWindowLastsTenMinutesOnTheMonotonicClock() {
@@ -60,55 +81,98 @@ class WriteWindowTest {
     }
 
     @Test
-    fun noTicketWithoutAWindow() {
-        assertNull(window.ticket(lab, reboot))
+    fun noTicketWithoutAWindow() = runTest {
+        assertEquals(NotSentReason.NO_WINDOW, window.mint().reason())
     }
 
     @Test
-    fun aTicketIsClaimedOnce() {
+    fun aTicketIsClaimedOnce() = runTest {
         open()
-        val ticket = assertNotNull(window.ticket(lab, reboot))
+        val ticket = issued()
         assertNull(ticket.refusal())
-        assertEquals(reboot, ticket.claim())
-        assertNull(ticket.claim())
+        assertEquals(reboot, ticket.claim(window))
+        assertNull(ticket.claim(window))
         assertEquals(TicketRefusal.USED, ticket.refusal())
     }
 
     @Test
-    fun aTicketIsVoidAfterALockOrTheBackground() {
+    fun aTicketIsVoidAfterALockOrTheBackground() = runTest {
         open()
-        val ticket = assertNotNull(window.ticket(lab, reboot))
+        val ticket = issued()
         window.closeAll()
         open()
         assertEquals(TicketRefusal.LOCKED, ticket.refusal())
-        assertNull(ticket.claim())
+        assertNull(ticket.claim(window))
     }
 
     @Test
-    fun aTicketIsVoidOnceItsWindowClosedEvenWithANewOneOpen() {
+    fun aTicketIsVoidOnceItsWindowClosedEvenWithANewOneOpen() = runTest {
         open()
-        val ticket = assertNotNull(window.ticket(lab, reboot))
+        val ticket = issued()
         window.close(lab)
         open()
         assertEquals(TicketRefusal.WINDOW_CLOSED, ticket.refusal())
-        assertNull(ticket.claim())
+        assertNull(ticket.claim(window))
     }
 
     @Test
-    fun aTicketRunsOutAfterFifteenSeconds() {
+    fun aTicketRunsOutAfterFifteenSeconds() = runTest {
         open()
-        val ticket = assertNotNull(window.ticket(lab, reboot))
+        val ticket = issued()
         time.advanceBy(15.seconds)
         assertEquals(TicketRefusal.EXPIRED, ticket.refusal())
-        assertNull(ticket.claim())
+        assertNull(ticket.claim(window))
     }
 
     @Test
-    fun aTicketIsVoidWhenItsWindowRanOut() {
+    fun aTicketIsVoidWhenItsWindowRanOut() = runTest {
         open()
         time.advanceBy(10.minutes - 1.seconds)
-        val ticket = assertNotNull(window.ticket(lab, reboot))
+        val ticket = issued()
         time.advanceBy(1.seconds)
-        assertNull(ticket.claim())
+        assertNull(ticket.claim(window))
+    }
+
+    @Test
+    fun theWindowChecksTheRoleFromItsOwnRepository() = runTest {
+        open()
+        clusters.save(Fixtures.cluster(id = "lab", roles = Fixtures.roles(TalosRole.READER)))
+        assertEquals(NotSentReason.NOT_ALLOWED, window.mint().reason())
+        assertEquals(NotSentReason.SESSION, window.mint(cluster = edge).reason(), "a cluster the window does not know")
+    }
+
+    @Test
+    fun theWindowChecksTheFrictionItselfAndSpendsTheConfirmation() = runTest {
+        open()
+        assertEquals(NotSentReason.NOT_CONFIRMED, window.mint(action = MachineAction.Shutdown).reason(), "held is too weak for a shutdown")
+        val typed = Confirmation.Typed("talos-worker-1")
+        assertIs<Minted.Issued>(window.mint(action = MachineAction.Shutdown, confirmation = typed))
+        assertEquals(NotSentReason.NOT_CONFIRMED, window.mint(action = MachineAction.Shutdown, confirmation = typed).reason(), "spent")
+    }
+
+    @Test
+    fun aTicketIsIssuedByItsWindowAlone() = runTest {
+        open()
+        val ticket = issued()
+        assertTrue(ticket.issuedBy(window))
+        assertFalse(ticket.issuedBy(TestWriteAuthority(time, clusters = clusters).window))
+    }
+
+    @Test
+    fun aTicketOfASecondAuthorityIsRefused() = runTest {
+        val second = TestWriteAuthority(time, clusters = clusters)
+        assertNotNull(second.window.open(lab, second.window.lockEpoch))
+        val ticket = assertIs<Minted.Issued>(second.window.mint()).ticket
+        assertNull(ticket.claim(window), "a gateway of this window does not send another window's ticket")
+        assertNull(ticket.claim(second.window), "and the ticket is spent")
+    }
+
+    @Test
+    fun aForgedShapedTicketIsRefused() = runTest {
+        open()
+        val forger = TestWriteAuthority(time, clusters = clusters)
+        assertNotNull(forger.window.open(lab, forger.window.lockEpoch))
+        assertNull(forger.ticket(lab, reboot).claim(window), "no role, no confirmation, another window: refused")
+        assertEquals(reboot, forger.ticket(lab, reboot).claim(forger.window), "the same shape, claimed by its own window")
     }
 }
