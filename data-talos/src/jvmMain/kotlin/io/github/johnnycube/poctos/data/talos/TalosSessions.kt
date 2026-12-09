@@ -44,6 +44,7 @@ import io.github.johnnycube.taloskmp.client.TalosException
 import io.github.johnnycube.taloskmp.client.TalosIdentity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -123,7 +124,7 @@ class TalosSessionFactory internal constructor(
             // The channel checks every attempt against the cluster the ticket's user confirmed by what the library says it
             // sends (M4-5 step A3): the endpoint of the attempt, from this client's own transports. Nothing reported here.
             val connection = TalosWriteConnection(client)
-            Outcome.Success(TalosClusterSession(cluster.id, client, ioContext, channels?.forCluster(cluster.id, connection)))
+            Outcome.Success(TalosClusterSession(cluster.id, connection, ioContext, channels?.forCluster(cluster.id, connection)))
         } catch (e: CancellationException) {
             // A lock cancelled the open while the client was built: nobody would close it, and it holds the key.
             built?.close()
@@ -143,22 +144,35 @@ private object NoWrites : MachineWrites {
     override suspend fun send(ticket: WriteTicket): WriteResult = WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
 }
 
-/** A session's client as the write channel sees it, with the gateway's one mapping of the library's failures. */
-private class TalosWriteConnection(override val client: TalosClient) : WriteConnection {
+/**
+ * A session's client as the write channel sees it, with the gateway's one mapping of the library's failures. [close]
+ * marks it closed before it closes the client, so a write that fails because of the close finds it closed (A3 review M2).
+ */
+internal class TalosWriteConnection(override val client: TalosClient) : WriteConnection {
+    override val closed = MutableStateFlow(false)
+
     override fun failure(error: TalosException): TalosFailure = TalosFailures.of(error)
+
+    fun close() {
+        closed.value = true
+        client.close()
+    }
 }
 
 /** One cluster's [TalosClient] behind the domain's `MachineApi`, every exception turned into a [TalosFailure]. */
 internal class TalosClusterSession(
     override val clusterId: ClusterId,
-    private val client: TalosClient,
+    /** The session's client, which the write channel shares, and its closed flag. */
+    private val connection: TalosWriteConnection,
     private val ioContext: CoroutineContext,
     /** The write channel's writes for this session: only tickets of the app's one window; nothing without a channel. */
     writes: MachineWrites?,
 ) : ManagedClusterSession {
     override val writes: MachineWrites = writes ?: NoWrites
 
-    override fun close() = client.close()
+    private val client: TalosClient = connection.client
+
+    override fun close() = connection.close()
 
     private suspend fun <T> call(block: suspend TalosClient.() -> T): Outcome<T> = try {
         Outcome.Success(withContext(ioContext) { client.block() })

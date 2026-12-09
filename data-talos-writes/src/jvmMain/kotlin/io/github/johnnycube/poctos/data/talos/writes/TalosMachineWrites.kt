@@ -7,23 +7,33 @@ import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.port.MachineWrites
+import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.TalosException
 import io.github.johnnycube.taloskmp.client.writer
 import io.github.johnnycube.taloskmp.writes.TalosWriter
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The only code in poctos that calls talos-kmp's writes: the module is the only one that declares the writes artifact
  * (`checkCompileClasspaths`), and in it only [writerFor] builds a writer, always with a [TicketCheck] (`WriterBytecodeTest`).
  *
  * Before anything else it refuses a ticket the window the app's graph gave it did not issue, then takes the write once
- * and refuses one for another cluster. The library then asks the [TicketCheck] right before every endpoint attempt: an
- * endpoint the user did not confirm sends nothing and says so ([NotSentReason.SERVER_CHANGED]); a write other than the
- * confirmed one, or a ticket that lapsed meanwhile, sends nothing either ([NotSentReason.TICKET_REFUSED]). It sends
- * exactly the write the ticket holds, once, with the library's defaults: no force and no power cycle (Q68); the
- * library's upgrade is never called (Q66), and the check refuses one. Nothing is repeated here or in the library.
+ * and refuses one for another cluster. It asks the ticket once more right before it builds the writer. The library then
+ * asks the [TicketCheck] right before every endpoint attempt: an endpoint the user did not confirm sends nothing and
+ * says so ([NotSentReason.SERVER_CHANGED]); a write other than the confirmed one, or a ticket that lapsed meanwhile,
+ * sends nothing either ([NotSentReason.TICKET_REFUSED]). It sends exactly the write the ticket holds, once, with the
+ * library's defaults: no force and no power cycle (Q68); the library's upgrade is never called (Q66), and the check
+ * refuses one. Nothing is repeated here or in the library.
+ *
+ * What the call ends with, in this order: the check's refusal, certain and never retried; a cancellation, rethrown as
+ * it is, never taken for "nothing was sent" (the domain's send tells its own from one that came out of the call,
+ * `SENDER_CANCELLED`); the library's unknown outcome; its other failures, through the gateway's mapping; and an
+ * `IllegalStateException`, which is the library's fault with nothing sent while the session is open
+ * ([LIBRARY_REFUSED_DETAIL] in the action log), but an unknown outcome once it closed ([LibraryFault]). On the JVM a
+ * cancellation is an `IllegalStateException` too, so its catch comes first (A3 review M1).
  */
 internal class TalosMachineWrites(
     private val clusterId: ClusterId,
@@ -36,7 +46,10 @@ internal class TalosMachineWrites(
         // Taken first: a ticket for another cluster is spent too, so it cannot be tried on the right one afterwards.
         val write = ticket.takeSend() ?: return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
         if (ticket.cluster != clusterId) return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
-        val armed = writerFor(connection.client, ticket, write)
+        val client = connection.client
+        // Asked here too, without taking the ticket again; talos-kmp asks it once more right before each attempt leaves.
+        if (!ticket.stillAllowed()) return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
+        val armed = client.writerFor(ticket, write)
         return try {
             // talos-kmp runs the call on the transport's streams, which queue no write behind other calls, and asks the
             // check right before each endpoint attempt leaves.
@@ -49,6 +62,9 @@ internal class TalosMachineWrites(
             // Certainly nothing was sent, and nothing is tried again.
             val reason = if (armed.check.refusal == TicketCheck.Refusal.SERVER) NotSentReason.SERVER_CHANGED else NotSentReason.TICKET_REFUSED
             WriteResult.NotSent(reason)
+        } catch (e: CancellationException) {
+            // The request may have left: never "nothing was sent". Before the IllegalStateException below, which it is.
+            throw e
         } catch (e: TalosException.UnknownOutcome) {
             WriteResult.Unknown(e.status ?: NO_ANSWER)
         } catch (e: TalosException) {
@@ -57,30 +73,30 @@ internal class TalosMachineWrites(
             // The library refuses a node it cannot name before any call: nothing left.
             WriteResult.Refused(TalosFailure.Unexpected(e.message.orEmpty().take(MAX_MESSAGE)))
         } catch (e: IllegalStateException) {
-            // The run-time fence of talos-kmp's transports refused a request its writer should not have made: a fault of
-            // the library, with nothing sent. Not tried again.
-            WriteResult.Refused(TalosFailure.Unexpected(LIBRARY_REFUSED))
+            when (connection.libraryFault()) {
+                LibraryFault.CLOSED_IN_FLIGHT -> WriteResult.Unknown(SendMachineWrite.SESSION_CLOSED)
+                LibraryFault.REFUSED -> WriteResult.Refused(LIBRARY_REFUSED, LIBRARY_REFUSED_DETAIL)
+            }
         }
     }
 
-    /** A writer of [client] and the check it asks, for the mapping of a refusal. */
+    /** A writer of the session's client and the check it asks, for the mapping of a refusal. */
     private class Armed(val writer: TalosWriter, val check: TicketCheck)
 
     /**
-     * The one place that builds a writer: of the session's [client], with a [TicketCheck] of [ticket] and the [write] it
+     * The one place that builds a writer: of the session's client, with a [TicketCheck] of [ticket] and the [write] it
      * handed out, built right here. Never `writer()` without a check, never another check (`WriterBytecodeTest`).
+     * Private here, since one adapter sends; pock8s has it internal at the top level of its `TicketCheck.kt`, for its
+     * three.
      */
-    private fun writerFor(client: TalosClient, ticket: WriteTicket, write: MachineWrite): Armed {
+    private fun TalosClient.writerFor(ticket: WriteTicket, write: MachineWrite): Armed {
         val check = TicketCheck(ticket, write)
-        return Armed(client.writer(check), check)
+        return Armed(writer(check), check)
     }
 
     private companion object {
         /** The library could not tell: a timeout, a call that broke after its request left, or an answer not to trust. */
         const val NO_ANSWER = "NO_ANSWER"
         const val MAX_MESSAGE = 300
-
-        /** What the result says when talos-kmp's own fence refused the request (a fault of the library). */
-        const val LIBRARY_REFUSED = "talos-kmp refused to send the write, a fault of the library; nothing was sent"
     }
 }

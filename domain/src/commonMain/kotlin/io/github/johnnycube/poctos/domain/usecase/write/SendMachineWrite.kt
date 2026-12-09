@@ -218,7 +218,7 @@ class SendMachineWrite private constructor(
         suspend fun append(result: WriteResult) {
             when (result) {
                 is WriteResult.Accepted -> append(ActionOutcome.ACCEPTED, result.actorId.take(DETAIL_MAX))
-                is WriteResult.Refused -> append(ActionOutcome.REFUSED, detailOf(result.failure))
+                is WriteResult.Refused -> append(ActionOutcome.REFUSED, result.detail?.take(DETAIL_MAX) ?: detailOf(result.failure))
                 is WriteResult.Unknown -> append(ActionOutcome.UNKNOWN, result.reason.take(DETAIL_MAX))
                 is WriteResult.NotSent -> append(ActionOutcome.NOT_SENT, result.reason.name)
             }

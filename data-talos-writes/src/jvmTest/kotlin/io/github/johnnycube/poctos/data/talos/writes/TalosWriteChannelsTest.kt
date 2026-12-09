@@ -23,15 +23,18 @@ import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
 import io.github.johnnycube.taloskmp.client.TalosWriterProvider
 import io.github.johnnycube.taloskmp.client.WriteAccepted
-import kotlinx.coroutines.test.runTest
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriter
 import io.github.johnnycube.taloskmp.writes.WriteAction
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import java.lang.reflect.Proxy
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -57,6 +60,12 @@ class TalosWriteChannelsTest {
     /** What the next attempts throw after the check said yes, or null for an accepted write. */
     private var failing: Throwable? = null
 
+    /** Runs after an attempt left, before it fails or is accepted: a lock that closes the session under the call. */
+    private var afterSending: () -> Unit = {}
+
+    /** How many writers the channel built. */
+    private var writers = 0
+
     /** The endpoints the client dials, in order, as talos-kmp names them; those in [unreachable] fail and the next is tried. */
     private var dials = listOf("10.0.0.10:50000", "cp-2.lab:50000")
     private val unreachable = mutableSetOf<String>()
@@ -74,6 +83,10 @@ class TalosWriteChannelsTest {
     /** A client that writes as talos-kmp's does: the check before each endpoint attempt, the next endpoint only after one not reached. */
     private val talos: TalosClient = object : TalosClient by reads, TalosWriterProvider {
         override fun writer(check: SendCheck): TalosWriter = object : TalosWriter {
+            init {
+                writers++
+            }
+
             override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted =
                 write(check, OutgoingWrite(WriteAction.REBOOT, node, "-", mode, false, null, false, 1), "reboot($node)")
 
@@ -101,6 +114,7 @@ class TalosWriteChannelsTest {
                     return@forEachIndexed
                 }
                 calls += "$call at $endpoint"
+                afterSending()
                 failing?.let { throw it }
                 return WriteAccepted("actor-1", "")
             }
@@ -110,7 +124,11 @@ class TalosWriteChannelsTest {
 
     private inner class FakeConnection : WriteConnection {
         var reads = 0
-        override val client: TalosClient get() = talos.also { reads++ }
+
+        /** Runs when the channel takes the client: the time a real session may take to hand it over. */
+        var opening: () -> Unit = {}
+        override val closed = MutableStateFlow(false)
+        override val client: TalosClient get() = talos.also { reads++ }.also { opening() }
         override fun failure(error: TalosException): TalosFailure = TalosFailure.Unreachable("mapped: ${error.message}")
     }
 
@@ -265,17 +283,67 @@ class TalosWriteChannelsTest {
         assertEquals(WriteResult.Unknown("NO_ANSWER"), send(ticket()))
     }
 
-    /** The run-time fence of talos-kmp refusing a request is a fault of the library, with nothing sent: no retry, named so. */
+    /**
+     * The run-time fence of talos-kmp refusing a request, while the session is open, is a fault of the library, with
+     * nothing sent: no retry, and the action log says LIBRARY_REFUSED.
+     */
     @Test
     fun theLibrarysOwnRefusalIsAFaultOfTheLibrary() = runTest {
-        failing = IllegalStateException("refused by the transport")
-        val result = assertIs<WriteResult.Refused>(send(ticket()))
-        assertTrue((result.failure as TalosFailure.Unexpected).message.contains("fault of the library"), "$result")
+        failing = IllegalStateException(TRANSPORT_REFUSED)
+        val result = send(ticket())
+        assertEquals(WriteResult.Refused(LIBRARY_REFUSED, LIBRARY_REFUSED_DETAIL), result)
+        assertTrue((LIBRARY_REFUSED as TalosFailure.Unexpected).message.contains("fault of the library"), "$result")
         assertEquals(1, calls.size, "asked once, not again")
+    }
+
+    /**
+     * The same exception from a session that closed while the call was out (a lock, an eviction, a removal) does not
+     * prove that nothing left: an unknown outcome (A3 review M2). talos-kmp 0.3.0 itself ends a write whose client closed
+     * under it as `UnknownOutcome` or `Unavailable`; the fake throws the library's one `IllegalStateException` with the
+     * session closed at that moment, the case kube-kmp has in pock8s.
+     */
+    @Test
+    fun theLibrarysFaultFromAClosedSessionIsAnUnknownOutcome() = runTest {
+        val connection = FakeConnection()
+        failing = IllegalStateException(TRANSPORT_REFUSED)
+        afterSending = { connection.closed.value = true }
+        assertEquals(WriteResult.Unknown("SESSION_CLOSED"), send(ticket(), connection))
+        assertEquals(1, calls.size)
+    }
+
+    /**
+     * A cancellation that comes out of the call after the request left is rethrown as it is, never taken for "nothing was
+     * sent": on the JVM it is an `IllegalStateException`, whose catch would have said so (A3 review M1). The domain's send
+     * then tells it from its own cancellation (`SENDER_CANCELLED`).
+     */
+    @Test
+    fun aCancellationAfterTheRequestLeftIsRethrown() = runTest {
+        failing = CancellationException("the call was cancelled")
+        val ticket = ticket()
+        val thrown = assertFailsWith<CancellationException> { send(ticket) }
+        assertEquals("the call was cancelled", thrown.message)
+        assertEquals(1, calls.size, "the request left")
+    }
+
+    /** Opening the client takes time: a ticket that lapsed meanwhile builds no writer at all. */
+    @Test
+    fun aTicketThatLapsesWhileTheClientOpensBuildsNoWriter() = runTest {
+        val connection = FakeConnection()
+        connection.opening = { authority.window.close(lab.id) }
+        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket(), connection))
+        assertEquals(1, connection.reads)
+        assertEquals(0, writers)
+        assertTrue(calls.isEmpty())
     }
 
     private suspend fun sendShutdown(): WriteResult {
         open()
         return send(authority.ticket(lab.id, MachineWrite("10.0.0.21", MachineAction.Shutdown)))
+    }
+
+    private companion object {
+        /** talos-kmp's message when its transport refuses a request (`notAllowed`). */
+        const val TRANSPORT_REFUSED =
+            "the transport refused /machine.MachineService/Reboot, which this call may not send; nothing was sent. This is a fault of talos-kmp"
     }
 }

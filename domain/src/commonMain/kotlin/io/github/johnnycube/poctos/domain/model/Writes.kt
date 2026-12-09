@@ -38,8 +38,11 @@ sealed interface WriteResult {
     /** The node started the action. [actorId] is the id Talos gave it; [ack] what it said. */
     data class Accepted(val actorId: String, val ack: String) : WriteResult
 
-    /** The node refused, or no endpoint could be reached: nothing happened. */
-    data class Refused(val failure: TalosFailure) : WriteResult
+    /**
+     * The node refused, or no endpoint could be reached: nothing happened. [detail] is the action log's word when the
+     * failure's own would not say it, as `LIBRARY_REFUSED` for a write talos-kmp refused to send (a fault of the library).
+     */
+    data class Refused(val failure: TalosFailure, val detail: String? = null) : WriteResult
 
     /**
      * The write may or may not have happened: [reason] is what made it so, a gRPC status name, `TIMEOUT`,

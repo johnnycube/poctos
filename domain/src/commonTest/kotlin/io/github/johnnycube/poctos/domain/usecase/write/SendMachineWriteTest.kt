@@ -270,6 +270,10 @@ class SendMachineWriteTest {
         writes.answer = { WriteResult.Refused(TalosFailure.Server("FAILED_PRECONDITION", "method is not supported in container mode")) }
         reboot()
         assertEquals("SERVER_FAILED_PRECONDITION", kit.log.all.last().detail)
+        // The channel's own word, for a write talos-kmp refused to send (a fault of the library).
+        writes.answer = { WriteResult.Refused(TalosFailure.Unexpected("talos-kmp refused to send the write"), "LIBRARY_REFUSED") }
+        reboot()
+        assertEquals(ActionOutcome.REFUSED to "LIBRARY_REFUSED", kit.log.all.last().let { it.outcome to it.detail })
     }
 
     @Test

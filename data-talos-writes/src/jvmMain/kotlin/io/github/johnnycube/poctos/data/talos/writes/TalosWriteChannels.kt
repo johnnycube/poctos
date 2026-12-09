@@ -9,6 +9,7 @@ import io.github.johnnycube.poctos.domain.port.MachineWrites
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.TalosException
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The app's write channel (M4-5): the only code that sends a write to a Talos node, and the only module that declares
@@ -54,9 +55,43 @@ class TalosWriteChannels private constructor(private val window: WriteWindow) {
  * talos-kmp names the endpoint of every attempt to the channel's check (`OutgoingWrite.endpoint`).
  */
 interface WriteConnection {
+    /** True once the session closed, set before its client closes. It stops changing then. */
+    val closed: StateFlow<Boolean>
+
     /** The session's client. */
     val client: TalosClient
 
     /** The domain's failure for [error] (the gateway's `TalosFailures`). */
     fun failure(error: TalosException): TalosFailure
 }
+
+/**
+ * Why talos-kmp failed a write with an `IllegalStateException`. talos-kmp 0.3.0 throws it for a fault of the library:
+ * its transport refused a request its writer should not have made, and nothing was sent. A client closed during a
+ * write ends it as `TalosException.UnknownOutcome` or `TalosException.Unavailable` instead (its `TalosWriter`
+ * contract). The session closes its client on a lock, an eviction or a removal, though, and an exception that comes
+ * out of a closed session is not taken as proof that nothing left (A3 review M2): the same two outcomes as in pock8s,
+ * whose kube-kmp does throw `IllegalStateException` for a client closed during the call.
+ */
+internal enum class LibraryFault {
+    /** The session closed while the call was out: the write may have been applied. */
+    CLOSED_IN_FLIGHT,
+
+    /** The library refused the call: nothing was sent. Never tried again. */
+    REFUSED,
+}
+
+/**
+ * Tells the two [LibraryFault]s apart by the session's own state after the call failed. The one place that decides it:
+ * when talos-kmp types the in-flight outcome, as kube-kmp does with its M3 on feat/writes-l1, this function and the
+ * catch that calls it change. A client the session closed before the call counts as in flight too, which errs on the
+ * side of "look at the node".
+ */
+internal fun WriteConnection.libraryFault(): LibraryFault =
+    if (closed.value) LibraryFault.CLOSED_IN_FLIGHT else LibraryFault.REFUSED
+
+/** What the user sees when talos-kmp refused to send a write (a fault of the library): nothing went out. */
+internal val LIBRARY_REFUSED: TalosFailure = TalosFailure.Unexpected("talos-kmp refused to send the write, a fault of the library; nothing was sent")
+
+/** The action log's word for [LIBRARY_REFUSED]. */
+internal const val LIBRARY_REFUSED_DETAIL = "LIBRARY_REFUSED"
