@@ -14,6 +14,7 @@ import java.lang.classfile.instruction.TypeCheckInstruction
 import java.lang.reflect.AccessFlag
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -68,15 +69,15 @@ class WriterBytecodeTest {
         val news = code.withIndex().filter { (_, e) -> e is NewObjectInstruction }
         assertEquals(listOf("$CHANNEL/TicketCheck", "$CHANNEL/TalosMachineWrites\$Armed"), news.map { (it.value as NewObjectInstruction).className().asInternalName() })
         val built = code.withIndex().first { (_, e) -> e is InvokeInstruction && e.owner().asInternalName() == "$CHANNEL/TicketCheck" && e.name().stringValue() == "<init>" }
-        val stored = code[built.index + 1] as StoreInstruction
+        val stored = assertIs<StoreInstruction>(code[built.index + 1], "the check is held in a local")
         assertEquals(1, code.count { it is StoreInstruction && it.slot() == stored.slot() }, "the check's local is written once")
         val call = code.indexOfFirst { it is InvokeInstruction && buildsAWriter(it) }
         assertTrue(call > built.index, "the writer is built after the check")
         // The compiler casts the check to the parameter's type right before the call; nothing else may come between.
         val cast = code[call - 1] as? TypeCheckInstruction
         assertTrue(cast == null || cast.type().asInternalName() == SEND_CHECK, "only the cast to SendCheck: $cast")
-        val argument = code[if (cast == null) call - 1 else call - 2] as LoadInstruction
-        assertEquals(stored.slot(), argument.slot(), "the writer's check is the TicketCheck built here")
+        val argument = code[if (cast == null) call - 1 else call - 2]
+        assertTrue(argument is LoadInstruction && argument.slot() == stored.slot(), "the writer's check is the TicketCheck built here, not $argument")
     }
 
     @Test
