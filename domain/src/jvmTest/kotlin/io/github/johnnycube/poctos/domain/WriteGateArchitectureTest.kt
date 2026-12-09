@@ -830,6 +830,8 @@ class WriteGateArchitectureTest {
             "javax.crypto.AEADBadTagException", "javax.crypto.Cipher", "javax.crypto.KeyGenerator", "javax.crypto.SecretKey",
             "javax.crypto.SecretKeyFactory",
             "javax.crypto.spec.GCMParameterSpec", "javax.crypto.spec.SecretKeySpec",
+            // Gradle's injection of its services into a task of the build logic (the write fence's canary).
+            "javax.inject.Inject",
             "javax.xml.XMLConstants",
             "javax.xml.parsers.DocumentBuilderFactory",
         )
@@ -1044,8 +1046,11 @@ class WriteGateArchitectureTest {
 
         /** Every opt-in flag of the repository's build files, line by line ([onlyTheTestFixturesOptIntoASecondWriteAuthority]). */
         val OPT_IN_FLAGS = listOf(
-            "build.gradle.kts: if (\"Test\" in name) compilerOptions.freeCompilerArgs.add(" +
-                "\"-opt-in=io.github.johnnycube.$APP.domain.testing.WriteAuthorityFixture\")",
+            // The test fixtures' marker, for the test compilations by their own names; and the write fence reading what
+            // every compilation enables, for checkCompileClasspaths and the canary.
+            "build.gradle.kts: if (isTest(compilation)) compilerOptions.freeCompilerArgs.add(\"-opt-in=\$fenceFixtureMarker\")",
+            "build.gradle.kts: options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets" +
+                ".flatMap { it.languageSettings.optInAnnotationsInUse }).map { \"-opt-in=\$it\" }",
             "domain-testing/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.SecondWriteAuthority\")",
         )
 

@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
+
 plugins {
     // Root lifecycle tasks, so `./gradlew build` also runs the checks of the build logic itself.
     base
@@ -29,13 +31,11 @@ tasks.named("check") {
 // level for the same diagnostic fails the compiler, and the domain's WriteGateArchitectureTest keeps this flag here and
 // every other copy of it, or of a flag that undoes it, out of the repository. The same in pock8s and poctos.
 //
-// Test compilations, and only they, may use domain-testing's TestWriteAuthority, a write authority of their own: its
-// marker is internal, so no source can opt in, and this flag is the only way. domain-testing is on the debug app's
-// classpath too (demo clusters), so main code must not get it. WriteGateArchitectureTest keeps the flag here.
+// The write fence relies on this flag (M4-5): a module without the library's writes artifact on its compile classpath
+// cannot call a write, because the compiler's missing-class errors can then not be suppressed either.
 subprojects {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
         compilerOptions.freeCompilerArgs.add("-Xwarning-level=ERROR_SUPPRESSION:error")
-        if ("Test" in name) compilerOptions.freeCompilerArgs.add("-opt-in=io.github.johnnycube.poctos.domain.testing.WriteAuthorityFixture")
     }
 }
 
@@ -186,4 +186,178 @@ project(":domain") {
             },
         )
     }
+}
+
+// The write fence (M4-5, backlog). Only the write channel, data-talos-writes, may have talos-kmp's writes artifact on a
+// compile classpath and enable its marker; without the artifact no source can call a write, and the flag above keeps
+// the compiler's errors about it from being suppressed. Built in step A1 before the channel exists, so every rule here
+// holds with no such module. The same in pock8s and poctos.
+//
+// - checkCompileClasspaths (build-logic, CompileClasspaths.kt) in every module, part of check, judges what each Kotlin
+//   compilation, main and test, really compiles against: the resolved graph of its compile classpath and the files its
+//   compile task hands the compiler. The writes artifact, by module identity also when an included build provides it,
+//   and the write marker belong to the channel alone; a main compilation reads from the repository only other modules'
+//   main output (compiled test classes never) and never gets the test fixtures' marker. It runs after the classpaths it
+//   judges are built.
+// - The gateways build for the JVM alone, which Android consumes: the classpath fence does not hold on Kotlin/Native.
+//   Any other target in data-talos or data-talos-writes fails the build here, at configuration.
+// - checkWriteFence (build-logic, WriteFence.kt) in the gateways is the canary: it compiles the snippets in
+//   build-logic/src/main/resources/writeFence/<module> with the catalog's Kotlin compiler against the module's own
+//   classpath and arguments and requires the errors each snippet expects. A task of its own with its own heap. The
+//   corpus is empty until the channel exists.
+// - The test fixtures' marker goes to the test compilations alone, decided by the compilation's own name, not by a task
+//   name: `test`, `hostTest`, `debugUnitTest`, `debugAndroidTest`. Every other compilation is judged as main.
+//
+// Each report carries this build's id; the domain's WriteFenceReportsTest, in a task of its own that runs after every
+// one of them, fails unless every module's reports are of this build, judged the compilations listed here and say OK.
+val fenceWriteMarker = "io.github.johnnycube.taloskmp.writes.TalosWriteApi"
+val fenceFixtureMarker = "io.github.johnnycube.poctos.domain.testing.WriteAuthorityFixture"
+val fenceWritesModule = "data-talos-writes"
+// The catalog's Kotlin version, read here: inside `subprojects` the catalog accessor would look in the module.
+val fenceKotlin = libs.versions.kotlin
+val moduleFolders = subprojects.associate { it.name to it.projectDir.absolutePath }
+val fenceCompilations = sortedMapOf<String, MutableList<String>>()
+val fenceChecks = mutableListOf<String>()
+val gatewayModules = subprojects.filter { io.github.johnnycube.poctos.buildlogic.ModuleKind.of(it.name) in io.github.johnnycube.poctos.buildlogic.ModuleKind.GATEWAYS }.map { it.name }.sorted()
+subprojects {
+    val module = this
+    val kind = io.github.johnnycube.poctos.buildlogic.ModuleKind.of(name)
+    val compilationNames = fenceCompilations.getOrPut(name) { mutableListOf() }
+    fun eachTarget(action: (org.jetbrains.kotlin.gradle.plugin.KotlinTarget) -> Unit) {
+        pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+            extensions.getByType<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension>().targets.configureEach { action(this) }
+        }
+        afterEvaluate {
+            (extensions.findByName("kotlin") as? org.jetbrains.kotlin.gradle.dsl.KotlinSingleTargetExtension<*>)?.let { action(it.target) }
+        }
+    }
+    eachTarget { target ->
+        io.github.johnnycube.poctos.buildlogic.GatewayTargetRules.violation(path, kind, target.name, target.platformType.name)
+            ?.let { throw GradleException(it) }
+    }
+    // A compilation is a test compilation by its own name, as a source set is (`test`, `hostTest`, `debugUnitTest`,
+    // `debugAndroidTest`); every other one, a variant, a shared set's metadata or the desktop's `dev`, is judged as main.
+    fun isTest(compilation: org.jetbrains.kotlin.gradle.plugin.KotlinCompilation<*>): Boolean =
+        io.github.johnnycube.poctos.buildlogic.CompileClasspathRules.isTestNamed(compilation.name)
+    // A compilation's compiler arguments, every marker it enables spelled as a flag, from its task and its source sets.
+    fun argumentsOf(compilation: org.jetbrains.kotlin.gradle.plugin.KotlinCompilation<*>): List<String> = compilation.compileTaskProvider.get().compilerOptions.let { options ->
+        options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets.flatMap { it.languageSettings.optInAnnotationsInUse }).map { "-opt-in=$it" }
+    }
+    val classpaths = tasks.register<io.github.johnnycube.poctos.buildlogic.CheckCompileClasspaths>("checkCompileClasspaths") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Fails if a compilation resolves the writes artifact outside the write channel, or a main one compiles test output."
+        buildId.set(thisBuild)
+        moduleName.set(module.name)
+        repository.set(rootDir.absolutePath)
+        modules.set(moduleFolders)
+        writesModule.set(fenceWritesModule)
+        writeMarker.set(fenceWriteMarker)
+        fixtureMarker.set(fenceFixtureMarker)
+        report.set(layout.buildDirectory.file("reports/compile-classpaths.txt"))
+    }
+    fenceChecks += "$path:checkCompileClasspaths"
+    tasks.matching { it.name == LifecycleBasePlugin.CHECK_TASK_NAME }.configureEach { dependsOn(classpaths) }
+    eachTarget { target ->
+        target.compilations.configureEach {
+            val compilation = this
+            val label = "${target.name.ifEmpty { target.platformType.name }}/${compilation.name}"
+            compilationNames += label
+            val compileTask = compilation.compileTaskProvider
+            compileTask.configure {
+                if (isTest(compilation)) compilerOptions.freeCompilerArgs.add("-opt-in=$fenceFixtureMarker")
+            }
+            val configuration = configurations.named(compilation.compileDependencyConfigurationName)
+            val libraries = compileTask.map { (it as org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool).libraries }
+            classpaths.configure {
+                dependsOn(libraries)
+                compilations.add(
+                    provider {
+                        val graph = configuration.get().incoming.resolutionResult.allComponents.filterNot { component ->
+                            val id = component.id
+                            id is org.gradle.api.artifacts.component.ProjectComponentIdentifier && id.build.buildPath == ":" && id.projectPath == module.path
+                        }.map { component ->
+                            val id = component.id as? org.gradle.api.artifacts.component.ProjectComponentIdentifier
+                            io.github.johnnycube.poctos.buildlogic.ResolvedModule(
+                                coordinates = component.moduleVersion?.let { "${it.group}:${it.name}" }.orEmpty(),
+                                build = id?.build?.buildPath,
+                                project = id?.projectPath,
+                                variants = component.variants.map { it.displayName },
+                                capabilities = component.variants.flatMap { variant -> variant.capabilities.map { "${it.group}:${it.name}" } },
+                            )
+                        }
+                        io.github.johnnycube.poctos.buildlogic.CompilationClasspath(
+                            name = label,
+                            main = !isTest(compilation),
+                            modules = graph,
+                            files = libraries.get().files.map { it.absolutePath }.sorted(),
+                            arguments = argumentsOf(compilation),
+                        )
+                    },
+                )
+            }
+        }
+    }
+    // The canary, in the gateways: the catalog's compiler against the module's own main view.
+    if (kind in io.github.johnnycube.poctos.buildlogic.ModuleKind.GATEWAYS) {
+        val fenceCompiler = configurations.create("writeFenceCompiler") {
+            isCanBeConsumed = false
+        }
+        dependencies.add(fenceCompiler.name, "org.jetbrains.kotlin:kotlin-compiler-embeddable:${fenceKotlin.get()}")
+        val canary = tasks.register<io.github.johnnycube.poctos.buildlogic.CheckWriteFence>("checkWriteFence") {
+            group = LifecycleBasePlugin.VERIFICATION_GROUP
+            description = "Compiles the write fence's snippets with the build's Kotlin compiler and checks every error it reports."
+            compiler.from(fenceCompiler)
+            buildId.set(thisBuild)
+            catalogVersion.set(fenceKotlin)
+            pluginVersion.set(provider { getKotlinPluginVersion() })
+            snippets.from(fileTree(rootDir.resolve("build-logic/src/main/resources/writeFence/${module.name}")) { include("*.snippet") })
+            workDirectory.set(layout.buildDirectory.dir("write-fence"))
+            report.set(layout.buildDirectory.file("reports/write-fence.txt"))
+        }
+        fenceChecks += "$path:checkWriteFence"
+        tasks.matching { it.name == LifecycleBasePlugin.CHECK_TASK_NAME }.configureEach { dependsOn(canary) }
+        eachTarget { target ->
+            if (target.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.jvm) {
+                val main = target.compilations.getByName(org.jetbrains.kotlin.gradle.plugin.KotlinCompilation.MAIN_COMPILATION_NAME)
+                canary.configure {
+                    moduleClasspath.from(main.compileDependencyFiles, main.output.classesDirs)
+                    compilerArguments.set(
+                        provider {
+                            val options = main.compileTaskProvider.get().compilerOptions as org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
+                            listOf("-jvm-target", options.jvmTarget.get().target) + argumentsOf(main)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+// WriteFenceReportsTest leaves the domain's jvmTest, which stays a fast loop, for a task of its own: it runs after every
+// module's checkCompileClasspaths and every gateway's checkWriteFence, and with the domain's check.
+project(":domain") {
+    tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
+        filter { excludeTestsMatching("*.WriteFenceReportsTest") }
+    }
+    val reports = tasks.register<Test>("checkWriteFenceReports") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Fails unless every module's write fence checks ran in this build and passed."
+        val jvmTest = tasks.named<Test>("jvmTest")
+        testClassesDirs = files(jvmTest.map { it.testClassesDirs })
+        classpath = files(jvmTest.map { it.classpath })
+        useJUnit()
+        filter { includeTestsMatching("*.WriteFenceReportsTest") }
+        dependsOn(fenceChecks)
+        inputs.property("buildId", thisBuild)
+        jvmArgumentProviders.add(
+            CommandLineArgumentProvider {
+                listOf(
+                    "-Dpoctos.fence.buildId=$thisBuild",
+                    "-Dpoctos.fence.modules=${moduleFolders.keys.sorted().joinToString(",")}",
+                    "-Dpoctos.fence.gateways=${gatewayModules.joinToString(",")}",
+                ) + fenceCompilations.map { (name, labels) -> "-Dpoctos.fence.compilations.$name=${labels.sorted().joinToString(",")}" }
+            },
+        )
+    }
+    tasks.matching { it.name == LifecycleBasePlugin.CHECK_TASK_NAME }.configureEach { dependsOn(reports) }
 }

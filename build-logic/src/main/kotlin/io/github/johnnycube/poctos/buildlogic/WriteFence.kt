@@ -1,0 +1,193 @@
+package io.github.johnnycube.poctos.buildlogic
+
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Classpath
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+import org.gradle.process.ExecOperations
+import java.io.ByteArrayOutputStream
+import java.io.File
+import javax.inject.Inject
+
+/** One compiler error by the file it is in, its line and its internal name (`MISSING_DEPENDENCY_CLASS`). */
+data class FenceDiagnostic(val file: String, val line: Int, val id: String) : Comparable<FenceDiagnostic> {
+    override fun compareTo(other: FenceDiagnostic): Int = compareValuesBy(this, other, { it.file }, { it.line }, { it.id })
+
+    override fun toString(): String = "$file:$line $id"
+}
+
+/**
+ * How the write fence's canary reads its snippets and the compiler's answer. A snippet line that must not compile ends
+ * in `// expect: ID, …`; a snippet without such a line must compile cleanly (a positive control). The compiler, run
+ * with `-Xrender-internal-diagnostic-names`, reports `file:line:col: error: [ID] message`; the canary requires exactly
+ * the expected errors, so a typo or a missing import that fails for another reason fails the canary instead of passing
+ * as a fence.
+ */
+object FenceDiagnostics {
+    private val EXPECT = Regex("""//\s*expect:\s*([A-Z_,\s]+)$""")
+
+    private val ERROR = Regex("""^(?:e:\s*)?(?:file://)?(\S+?\.kt):(\d+):\d+:?\s+(?:error:\s+)?\[([A-Z_]+)]""", RegexOption.MULTILINE)
+
+    private val VERSION = Regex("""kotlinc-jvm\s+(\S+)""")
+
+    /** The errors the snippet [text], compiled as [file], expects. */
+    fun expected(file: String, text: String): List<FenceDiagnostic> = text.lines().flatMapIndexed { index, line ->
+        EXPECT.find(line.trimEnd())?.groupValues?.get(1)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+            ?.map { FenceDiagnostic(file, index + 1, it) }.orEmpty()
+    }.sorted()
+
+    /** The errors in the compiler's [output], by file name. */
+    fun reported(output: String): List<FenceDiagnostic> = ERROR.findAll(output).map { match ->
+        FenceDiagnostic(File(match.groupValues[1]).name, match.groupValues[2].toInt(), match.groupValues[3])
+    }.toList().sorted()
+
+    /** The compiler version that `-version` printed, or null. */
+    fun version(output: String): String? = VERSION.find(output)?.groupValues?.get(1)
+
+    /**
+     * What differs between [expected] and the compiler's [output]: missing and unexpected errors, and an error the
+     * compiler gave about itself (a bad flag, a missing class path) that names no snippet line. Empty when they agree.
+     */
+    fun differences(expected: List<FenceDiagnostic>, output: String): List<String> {
+        val reported = reported(output)
+        val missing = expected.toMutableList().apply { reported.forEach { remove(it) } }
+        val unexpected = reported.toMutableList().apply { expected.forEach { remove(it) } }
+        val unparsed = output.lines().filter { line ->
+            (line.contains(" error: ") || line.startsWith("error: ") || line.startsWith("e: ")) && ERROR.find(line) == null
+        }
+        return missing.map { "expected, but the compiler did not report it: $it" } +
+            unexpected.map { "reported, but not expected: $it" } +
+            unparsed.map { "the compiler failed outside the snippets: $it" }
+    }
+}
+
+/**
+ * The canary of the write fence (M4-5 design, 8.2): it compiles the module's snippets with the build's own Kotlin
+ * compiler against exactly the module's view, its resolved main compile classpath and class output and the arguments
+ * its compile task gets, and requires the errors each snippet expects. `checkCompileClasspaths` is the guarantee; this
+ * shows that the compiler still refuses what the design says it refuses, so a Kotlin upgrade or a build change that
+ * weakens the fence is seen at once.
+ *
+ * A task of its own, part of `check`, that runs the compiler in a JVM of its own with its own heap ([HEAP]): the
+ * compiler does not fit the test executor's default heap.
+ * The compiler is a configuration of its own, pinned to the catalog's Kotlin version, and the task fails when that is
+ * not the version of the Kotlin Gradle plugin or when the compiler reports another. The snippets are files of the
+ * build logic with a non-Kotlin extension (`.snippet`), copied to a work folder as `.kt`, so no module gets a source
+ * folder and the scans do not read them. The task spells none of the compiler flags the architecture test guards: it
+ * gets the module's own compiler arguments from the root build file and adds `-Xrender-internal-diagnostic-names`.
+ *
+ * Its report is `build-id`, the compiler version, the snippets and `OK`; the domain's `WriteFenceReportsTest` asserts
+ * it for every gateway. The corpus is empty until the writes module exists (step A3 adds it).
+ */
+abstract class CheckWriteFence : DefaultTask() {
+    @get:Inject
+    abstract val processes: ExecOperations
+
+    /** `kotlin-compiler-embeddable` at the catalog's version, from the root build file's own configuration. */
+    @get:Classpath
+    abstract val compiler: ConfigurableFileCollection
+
+    @get:Input
+    abstract val buildId: Property<String>
+
+    /** `kotlin` of the version catalog, which the compiler configuration resolves. */
+    @get:Input
+    abstract val catalogVersion: Property<String>
+
+    /** The version of the Kotlin Gradle plugin that compiles the build. */
+    @get:Input
+    abstract val pluginVersion: Property<String>
+
+    /** The module's snippets (`*.snippet`); none yet. */
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val snippets: ConfigurableFileCollection
+
+    /** The module's resolved main compile classpath and its class output. */
+    @get:Classpath
+    abstract val moduleClasspath: ConfigurableFileCollection
+
+    /** The arguments of the module's main compile task, copied by the root build file. */
+    @get:Input
+    abstract val compilerArguments: ListProperty<String>
+
+    @get:Internal
+    abstract val workDirectory: DirectoryProperty
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val problems = mutableListOf<String>()
+        if (catalogVersion.get() != pluginVersion.get()) {
+            problems += "the compiler is pinned to ${catalogVersion.get()}, but the Kotlin Gradle plugin is ${pluginVersion.get()}"
+        }
+        val version = FenceDiagnostics.version(compile(listOf("-version")))
+        if (version != catalogVersion.get()) problems += "the compiler reports version $version, not ${catalogVersion.get()}"
+        val sources = snippets.files.filter { it.isFile && it.extension == "snippet" }.sortedBy { it.name }
+        val work = workDirectory.get().asFile.apply { deleteRecursively() }
+        if (sources.isNotEmpty() && problems.isEmpty()) {
+            val copies = sources.map { source -> source.copyTo(work.resolve("src/${source.nameWithoutExtension}.kt"), overwrite = true) }
+            val expected = sources.zip(copies).flatMap { (source, copy) -> FenceDiagnostics.expected(copy.name, source.readText()) }
+            val output = compile(
+                compilerArguments.get() + listOf(
+                    "-Xrender-internal-diagnostic-names", "-no-stdlib", "-no-reflect",
+                    "-classpath", moduleClasspath.files.joinToString(File.pathSeparator) { it.path },
+                    "-d", work.resolve("out").path,
+                ) + copies.map { it.path },
+            )
+            problems += FenceDiagnostics.differences(expected, output)
+        }
+        work.deleteRecursively()
+        val reportFile = report.get().asFile
+        reportFile.parentFile.mkdirs()
+        reportFile.writeText(
+            "build-id: ${buildId.get()}\n" +
+                "compiler: $version\n" +
+                "snippets: ${sources.size}\n" +
+                sources.joinToString("") { "  ${it.name}\n" } +
+                problems.joinToString("") { "VIOLATION $it\n" }.ifEmpty { "$REPORT_OK\n" },
+        )
+        if (problems.isNotEmpty()) {
+            throw GradleException("The write fence's canary failed (M4-5, build-logic WriteFence.kt):\n" + problems.joinToString("\n") { "  - $it" })
+        }
+    }
+
+    /** Runs the compiler once with [arguments] in a JVM of its own and returns what it printed. */
+    private fun compile(arguments: List<String>): String {
+        val output = ByteArrayOutputStream()
+        processes.javaexec {
+            classpath(compiler)
+            mainClass.set(COMPILER)
+            maxHeapSize = HEAP
+            args(arguments)
+            standardOutput = output
+            errorOutput = output
+            isIgnoreExitValue = true
+        }
+        return output.toString(Charsets.UTF_8)
+    }
+
+    companion object {
+        /** The last line of a passing report; the domain's `WriteFenceReportsTest` asserts it. */
+        const val REPORT_OK = "OK"
+
+        /** The main class of `kotlin-compiler-embeddable`'s JVM compiler. */
+        const val COMPILER = "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler"
+
+        /** The compiler's heap, beside the build's: enough for a handful of snippets against one module's classpath. */
+        const val HEAP = "1g"
+    }
+}
