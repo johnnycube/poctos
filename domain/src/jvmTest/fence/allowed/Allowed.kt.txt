@@ -1,0 +1,13 @@
+// Positive control: what code outside `domain` does with the write capabilities today compiles without a diagnostic.
+package fence
+
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.port.ClusterRepository
+import io.github.johnnycube.poctos.domain.write.WriteTicket
+import io.github.johnnycube.poctos.domain.write.WriteWindow
+
+fun port(t: WriteTicket, w: WriteWindow) = if (t.issuedBy(w)) t.claim(w) else null
+fun describe(t: WriteTicket) = "${t.action} ${t.cluster}"
+fun wiring(w: WriteWindow, c: ClusterRepository) = w.readsClustersFrom(c)
+fun countdown(w: WriteWindow, c: ClusterId) = if (w.isOpen(c)) w.remaining(c) else null
+fun close(w: WriteWindow, c: ClusterId) = w.close(c)

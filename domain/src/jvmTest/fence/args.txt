@@ -1,0 +1,1 @@
+-Xwarning-level=ERROR_SUPPRESSION:error

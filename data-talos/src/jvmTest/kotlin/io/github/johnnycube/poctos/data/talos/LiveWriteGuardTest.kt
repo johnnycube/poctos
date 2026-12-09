@@ -268,6 +268,8 @@ class LiveWriteGuardTest {
             "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/MinifiedGatewayTest.kt",
             // The compiled classes and source roots it scans.
             "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/WriteGateArchitectureTest.kt",
+            // The Kotlin compiler, the class path and the snippets of the capabilityFence task, to compile the forgeries.
+            "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/CapabilityFenceTest.kt",
             // The repository root, for the bundled fonts.
             "ui-kit/src/desktopTest/kotlin/io/github/johnnycube/poctos/ui/theme/BundledGlyphsTest.kt",
             "ui-kit/src/desktopTest/kotlin/io/github/johnnycube/poctos/ui/theme/FontLicencesTest.kt",

@@ -863,6 +863,12 @@ class WriteGateArchitectureTest {
             "app-android/build.gradle.kts: doLast {",
             // MinifiedGatewayTest: R8 shrinks the gateway with the app's keep rules and fails on R8's exit code; the
             // gateway's WritesArchitectureTest reruns when any module's source changes.
+            // The compile-time fence of the write authority (CapabilityFenceTest) runs in a task of its own with its own
+            // heap: the compiler it loads is a configuration of its own, the class leaves jvmTest for that task, and the
+            // check runs the task. It adds no source: its snippets are no Kotlin sources of the build.
+            "domain/build.gradle.kts: val fenceCompiler: Configuration by configurations.creating {",
+            "domain/build.gradle.kts: val jvmTestTask = tasks.named<Test>(\"jvmTest\")",
+            "domain/build.gradle.kts: tasks.named(\"check\") { dependsOn(capabilityFence) }",
             "data-talos/build.gradle.kts: val rules = files(rootProject.file(\"app-android/proguard-rules.pro\"), \"src/jvmTest/r8/probe.pro\")",
             "data-talos/build.gradle.kts: doLast {",
             "data-talos/build.gradle.kts: val repositorySources = rootProject.fileTree(rootProject.rootDir) {",

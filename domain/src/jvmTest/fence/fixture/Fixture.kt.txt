@@ -1,0 +1,13 @@
+// Positive control: a test compilation, with the root build file's flag, builds a write authority of its own through
+// `domain-testing`'s fixture; the domain's own test entries stay closed to it.
+package fence
+
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
+import io.github.johnnycube.poctos.domain.testing.FakeReauth
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.write.WriteWindow
+
+fun fixture(c: ClusterId, w: MachineWrite) = TestWriteAuthority().ticket(c, w)
+fun direct() = WriteWindow.forTests(FakeReauth(), FakeClusterRepository())  // expect: OPT_IN_USAGE_ERROR

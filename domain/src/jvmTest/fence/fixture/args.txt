@@ -1,0 +1,1 @@
+-opt-in=io.github.johnnycube.poctos.domain.testing.WriteAuthorityFixture

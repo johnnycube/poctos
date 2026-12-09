@@ -1,0 +1,67 @@
+// Shapes that built a write capability or a second write authority outside `domain` before the review of 9 December
+// 2026, or that a breach would try next. Each line that must not compile names the diagnostics it gets.
+package fence
+
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineAction
+import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.model.WriteTarget
+import io.github.johnnycube.poctos.domain.port.ActionLog
+import io.github.johnnycube.poctos.domain.port.ClusterRepository
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.port.IdGenerator
+import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
+import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.OpenWindow
+import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
+import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
+import io.github.johnnycube.poctos.domain.write.WriteTicket
+import io.github.johnnycube.poctos.domain.write.WriteTicket as Pass
+import io.github.johnnycube.poctos.domain.write.WriteWindow
+import kotlin.time.Clock
+import kotlin.time.ComparableTimeMark
+
+// The forged ticket of the review: a type alias called an internal constructor without a diagnostic.
+typealias Ticket = WriteTicket
+typealias Window = WriteWindow
+typealias Send = SendMachineWrite
+
+fun aliasCall(c: ClusterId, w: MachineWrite, m: ComparableTimeMark, a: WriteWindow) = Ticket(c, w, m, a, 0L, 1L)  // expect: INVISIBLE_REFERENCE
+fun aliasReference() = ::Window  // expect: INVISIBLE_REFERENCE
+fun importAs(c: ClusterId, w: MachineWrite, m: ComparableTimeMark, a: WriteWindow) = Pass(c, w, m, a, 0L, 1L)  // expect: INVISIBLE_REFERENCE
+fun direct(c: ClusterId, w: MachineWrite, m: ComparableTimeMark, a: WriteWindow) = WriteTicket(c, w, m, a, 0L, 1L)  // expect: INVISIBLE_REFERENCE
+fun reference() = ::WriteTicket  // expect: INVISIBLE_REFERENCE
+
+// The factory, through the companion, a scope function, a reference or an alias of the companion.
+fun withCompanion(a: WriteWindow, c: ClusterId, w: MachineWrite, m: ComparableTimeMark) = with(WriteTicket) { a.issueTicket(c, w, m, 0L, 1L) }  // expect: INVISIBLE_REFERENCE, INVISIBLE_REFERENCE
+fun letCompanion() = WriteTicket.Companion.let { it }  // expect: EXPOSED_FUNCTION_RETURN_TYPE, INVISIBLE_REFERENCE
+typealias Factory = WriteTicket.Companion  // expect: EXPOSED_TYPEALIAS_EXPANDED_TYPE, INVISIBLE_REFERENCE
+
+// A second authority: window, window opener and send use case, by constructor or alias.
+fun secondWindow(v: ReauthProofVerifier, c: ClusterRepository) = Window(v, c)  // expect: INVISIBLE_REFERENCE
+fun secondWindowDirect(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow(v, c)  // expect: INVISIBLE_REFERENCE
+fun secondOpener(w: WriteWindow) = OpenWriteWindow(w)  // expect: INVISIBLE_REFERENCE
+fun secondSend(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator) = Send(c, s, w, l, n, k, i)  // expect: INVISIBLE_REFERENCE
+fun secondSendDirect(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator) = SendMachineWrite(c, s, w, l, n, k, i)  // expect: INVISIBLE_REFERENCE
+
+// Their test entries, behind the internal marker: no opt-in outside `domain`.
+fun testWindow(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.forTests(v, c)  // expect: OPT_IN_USAGE_ERROR
+fun testOpener(w: WriteWindow) = OpenWriteWindow.forTests(w)  // expect: OPT_IN_USAGE_ERROR
+fun testSend(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator) = SendMachineWrite.forTests(c, s, w, l, n, k, i)  // expect: OPT_IN_USAGE_ERROR
+fun testTicket(w: WriteWindow, c: ClusterId, m: MachineWrite) = w.ticketForTests(c, m)  // expect: OPT_IN_USAGE_ERROR
+fun testClaim(t: WriteTicket) = t.claimForTests()  // expect: OPT_IN_USAGE_ERROR
+@OptIn(io.github.johnnycube.poctos.domain.write.SecondWriteAuthority::class)  // expect: INVISIBLE_REFERENCE
+fun optedIn(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.forTests(v, c)
+
+// The window's internals: a ticket asked for directly, a window opened by hand, a confirmation spent.
+suspend fun ticket(w: WriteWindow, c: ClusterId, t: WriteTarget, f: Confirmation) = w.ticket(c, t, MachineAction.Reboot, f)  // expect: EXPOSED_FUNCTION_RETURN_TYPE, INVISIBLE_REFERENCE
+fun open(w: WriteWindow, c: ClusterId) = w.open(c, w.lockEpoch)  // expect: INVISIBLE_REFERENCE, INVISIBLE_REFERENCE
+fun openWindow(m: ComparableTimeMark) = OpenWindow(1L, m)  // expect: INVISIBLE_REFERENCE
+fun openWindowFactory(m: ComparableTimeMark) = OpenWindow.issue(1L, m)  // expect: INVISIBLE_REFERENCE
+fun spend(f: Confirmation) = f.spend()  // expect: INVISIBLE_REFERENCE
+fun refusal(t: WriteTicket) = t.refusal()  // expect: INVISIBLE_REFERENCE
+
+// Destructuring a ticket, as a data class would allow; a copy with another window.
+fun destructure(t: WriteTicket) { val (cluster, write) = t }  // expect: COMPONENT_FUNCTION_MISSING, COMPONENT_FUNCTION_MISSING
+fun copy(t: WriteTicket, w: WriteWindow) = t.copy(authority = w)  // expect: UNRESOLVED_REFERENCE
