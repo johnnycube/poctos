@@ -1,0 +1,6 @@
+// The library's upgrade compiles in the write channel: TicketCheck refuses it before it leaves (Q66).
+import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.writer
+import io.github.johnnycube.taloskmp.writes.SendCheck
+
+suspend fun upgrade(client: TalosClient, node: String, image: String, check: SendCheck) = client.writer(check).upgrade(node, image)

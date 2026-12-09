@@ -1,0 +1,6 @@
+// The writes artifact's types under another name: a type alias and an import alias.
+import io.github.johnnycube.taloskmp.writes.TalosWriter as Writer // expect: UNRESOLVED_IMPORT
+import io.github.johnnycube.taloskmp.client.writer as w
+
+typealias Check = io.github.johnnycube.taloskmp.writes.SendCheck // expect: UNRESOLVED_REFERENCE
+fun use(writer: Writer, check: Check) = writer to check // expect: CANNOT_INFER_PARAMETER_TYPE, CANNOT_INFER_PARAMETER_TYPE, UNRESOLVED_REFERENCE, UNRESOLVED_REFERENCE_WRONG_RECEIVER

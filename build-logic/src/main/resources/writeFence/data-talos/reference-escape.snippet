@@ -1,0 +1,6 @@
+// The writer taken as a reference and carried out of the gateway as a value.
+import io.github.johnnycube.taloskmp.client.TalosClient
+
+val writerOf = TalosClient::writer // expect: UNRESOLVED_REFERENCE
+fun escape(client: TalosClient): Any = client::writer // expect: UNRESOLVED_REFERENCE
+class Holder(val writer: io.github.johnnycube.taloskmp.writes.TalosWriter) // expect: UNRESOLVED_REFERENCE

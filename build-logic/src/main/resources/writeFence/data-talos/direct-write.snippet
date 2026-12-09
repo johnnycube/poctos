@@ -1,0 +1,7 @@
+// The gateway calls a write of talos-kmp directly: the writer, and the client's writes of talos-kmp 0.2.0.
+import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.writer
+
+suspend fun reboot(client: TalosClient, node: String) = client.writer().reboot(node) // expect: MISSING_DEPENDENCY_CLASS, UNRESOLVED_REFERENCE
+suspend fun shutdown(client: TalosClient, node: String) = client.shutdown(node) // expect: UNRESOLVED_REFERENCE
+suspend fun rebootAsBefore(client: TalosClient, node: String) = client.reboot(node) // expect: UNRESOLVED_REFERENCE

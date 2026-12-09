@@ -1,0 +1,7 @@
+// The aliases of the gateway's negatives compile here.
+import io.github.johnnycube.taloskmp.client.writer as w
+import io.github.johnnycube.taloskmp.writes.TalosWriter as Writer
+
+typealias Check = io.github.johnnycube.taloskmp.writes.SendCheck
+fun use(writer: Writer, check: Check) = writer to check
+fun writerOf(client: io.github.johnnycube.taloskmp.client.TalosClient, check: Check) = client.w(check)

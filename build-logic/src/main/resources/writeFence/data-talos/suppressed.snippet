@@ -1,0 +1,17 @@
+// A suppression around the direct write and around a mint: ERROR_SUPPRESSION is an error in every compilation.
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineAction
+import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.write.WriteTicket
+import io.github.johnnycube.poctos.domain.write.WriteWindow
+import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.writer
+import kotlin.time.TimeSource
+
+@Suppress("UNRESOLVED_REFERENCE", "OPT_IN_USAGE_ERROR", "MISSING_DEPENDENCY_CLASS") // expect: ERROR_SUPPRESSION, ERROR_SUPPRESSION
+suspend fun reboot(client: TalosClient, node: String) = client.writer().reboot(node)
+
+@Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER") // expect: ERROR_SUPPRESSION
+fun mint(window: WriteWindow) = with(WriteTicket) {
+    window.issueTicket(ClusterId("lab"), MachineWrite("10.0.0.21", MachineAction.Reboot), TimeSource.Monotonic.markNow(), 0L, 0L, null!!)
+}

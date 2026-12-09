@@ -1,0 +1,16 @@
+// The gateway mints a ticket or builds the channel's check itself.
+import io.github.johnnycube.poctos.data.talos.writes.TicketCheck // expect: INVISIBLE_REFERENCE
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineAction
+import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.write.ConfirmedServer
+import io.github.johnnycube.poctos.domain.write.WriteTicket
+import io.github.johnnycube.poctos.domain.write.WriteWindow
+import kotlin.time.TimeSource
+
+val write = MachineWrite("10.0.0.21", MachineAction.Reboot)
+fun mint(window: WriteWindow) = with(WriteTicket) { // expect: INVISIBLE_REFERENCE
+    window.issueTicket(ClusterId("lab"), write, TimeSource.Monotonic.markNow(), 0L, 0L, ConfirmedServer.NOWHERE) // expect: INVISIBLE_REFERENCE, INVISIBLE_REFERENCE
+}
+fun forge(window: WriteWindow) = WriteTicket(ClusterId("lab"), write, TimeSource.Monotonic.markNow(), window, 0L, 0L, ConfirmedServer.NOWHERE) // expect: INVISIBLE_REFERENCE, INVISIBLE_REFERENCE
+fun check(ticket: WriteTicket): Any = TicketCheck(ticket, write) // expect: INVISIBLE_REFERENCE, MISSING_DEPENDENCY_SUPERCLASS

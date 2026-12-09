@@ -80,7 +80,10 @@ class WriteFenceReportsTest {
         const val GATEWAY = "data-talos"
         const val MIN_MODULES = 10
 
-        /** How many snippets each gateway's corpus holds; none until step A3 puts the writes artifact on the write channel. */
-        val SNIPPETS = mapOf("data-talos" to 0, "data-talos-writes" to 0)
+        /**
+         * How many snippets each gateway's corpus holds (M4-5 step A3): the gateway's negatives, each line with the errors
+         * it must get, and the write channel's positive controls, which must compile.
+         */
+        val SNIPPETS = mapOf("data-talos" to 9, "data-talos-writes" to 3)
     }
 }

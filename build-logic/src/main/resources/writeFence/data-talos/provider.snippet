@@ -1,0 +1,9 @@
+// A client of the gateway's own that hands out a writer: TalosWriterProvider sits in the client artifact, its types do
+// not. Without the marker's class on the classpath the compiler cannot see the opt-in, so declaring the interface as a
+// supertype compiles; a writer it could hand out or be asked for does not.
+import io.github.johnnycube.taloskmp.client.TalosWriterProvider
+
+abstract class OwnWriter : TalosWriterProvider
+class OwnClient : TalosWriterProvider // expect: ABSTRACT_MEMBER_NOT_IMPLEMENTED
+fun ask(provider: TalosWriterProvider) = provider.writer(null!!) // expect: MISSING_DEPENDENCY_CLASS, MISSING_DEPENDENCY_CLASS
+fun askToo(provider: TalosWriterProvider): Any = provider.writer { true } // expect: ARGUMENT_TYPE_MISMATCH, MISSING_DEPENDENCY_CLASS, MISSING_DEPENDENCY_CLASS

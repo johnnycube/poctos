@@ -1,0 +1,8 @@
+// A check of the gateway's own, as a SAM lambda and as an object, handed to the writer.
+import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.writer
+import io.github.johnnycube.taloskmp.writes.SendCheck // expect: UNRESOLVED_IMPORT
+
+val always = SendCheck { true } // expect: UNRESOLVED_REFERENCE
+val alwaysToo = object : SendCheck { override fun allows(write: io.github.johnnycube.taloskmp.writes.OutgoingWrite) = true } // expect: UNRESOLVED_REFERENCE, UNRESOLVED_REFERENCE
+suspend fun reboot(client: TalosClient, node: String) = client.writer { true }.reboot(node) // expect: ARGUMENT_TYPE_MISMATCH, MISSING_DEPENDENCY_CLASS, MISSING_DEPENDENCY_CLASS, UNRESOLVED_REFERENCE

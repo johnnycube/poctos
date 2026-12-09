@@ -1,0 +1,14 @@
+// The twins of the gateway's negatives compile in the write channel, which declares the artifact and opts in by its
+// build file: the fence is the classpath and the marker, not the shapes. The channel's bytecode test holds its own code.
+import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.writer
+import io.github.johnnycube.taloskmp.writes.OutgoingWrite
+import io.github.johnnycube.taloskmp.writes.SendCheck
+import io.github.johnnycube.taloskmp.writes.TalosWriter
+
+suspend fun reboot(client: TalosClient, node: String) = client.writer().reboot(node)
+suspend fun shutdown(client: TalosClient, node: String, check: SendCheck) = client.writer(check).shutdown(node)
+val always = SendCheck { true }
+val alwaysToo = object : SendCheck { override fun allows(write: OutgoingWrite) = true }
+val writerOf = TalosClient::writer
+class Holder(val writer: TalosWriter)
