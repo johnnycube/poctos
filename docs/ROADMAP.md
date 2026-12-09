@@ -17,7 +17,7 @@ version. `docs/RELEASING.md` has the steps for the tag and the release.
 | 0.4 | More to read | P3-1 to P3-6 | Built, not released: disks, mounts and network of a machine as `talosctl get` shows them, each on its own screen. Cluster health, certificate warnings and the version skew on the member list. "Every 30 s" keeps asking through connection failures (Q56) | talos-kmp: resource get and list, merged |
 | 0.5 | Bridges | P2-8, P2-4, P2-11 | Open the same cluster in pock8s. QR import of a talosconfig. Omni and proxy endpoints: imported, or refused with a reason | |
 | 0.6 | Writes behind a window | P2-3 | Reboot and shutdown of a machine, and nothing else. Only inside a time-limited write window that a fresh authentication opens. Only with a certificate whose Talos role allows that call | Its own spec section. talos-kmp: the write calls reboot and shutdown |
-| 1.0 | Release | P9-1 to P9-4, P9-3 without its Play listing | The accessibility, large font and tablet pass. The performance budget. The reproducible build. The complete guide | talos-kmp 1.0 (proposed). The gate below |
+| 1.0 | Release | P9-1 to P9-4, P9-3 without its Play listing, P9-6 | The accessibility, large font and tablet pass. The performance budget. The reproducible build. The complete guide | talos-kmp 1.0 (proposed). The gate below |
 
 Which Talos versions the app can talk to follows the library: see `../talos-kmp/docs/COMPATIBILITY.md`.
 
