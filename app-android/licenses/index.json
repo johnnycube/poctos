@@ -179,7 +179,8 @@
       "modules": [
         "io.github.johnnycube:talos-kmp-api",
         "io.github.johnnycube:talos-kmp-client",
-        "io.github.johnnycube:talos-kmp-config"
+        "io.github.johnnycube:talos-kmp-config",
+        "io.github.johnnycube:talos-kmp-writes"
       ]
     },
     {
