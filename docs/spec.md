@@ -951,9 +951,14 @@ Not sent (the window closed, the app locked, the session did not open) says why 
 - Live (`LiveTalosWritesTest`, a throwaway docker cluster). The owner's rule (Q71, 8 December 2026): "never reboot a
   real machine. At most docker Talos VMs". It runs only when every node reports the platform `container` and Talos
   1.12 or newer (`LiveWriteGuard`, talos-kmp's rule), whatever the talosconfig names, so no write can change a
-  machine. No option, environment variable or property lifts the guard, and `LiveWriteGuardTest` holds every test
-  that reads a cluster from the environment and plans or sends a write to asking the guard, and requiring its yes,
-  before the first one, with the scan shown failing on a test that does not. Each write to each node is planned and sent through the gate: with a role that allows
+  machine. No option, environment variable or property lifts the guard. A live cluster comes from `LiveCluster` only,
+  the one test source of the repository that reads the environment (`LiveWriteGuardTest` scans them all, and allows
+  system properties only in the tests that read the build's own and connect to nothing). `LiveCluster.read` hands
+  out the reads of a session, never its writes; `LiveCluster.Write.sessions` hands out sessions with writes only
+  after it asked every member for its `Version` through those very sessions and the guard said yes. The scan is
+  shown failing on each way around it a review found: a second function in the guarded test, the environment read
+  in a helper of another file, a write through `with(client)`, `getenv` imported or referenced, a guard asked on
+  versions a test made up, sessions handed out before the yes. Each write to each node is planned and sent through the gate: with a role that allows
   it, the node answers `FAILED_PRECONDITION` ("not supported in container mode"); with one that does not, the gate
   refuses, and sent as if the certificate were `os:admin`, Talos refuses with `PERMISSION_DENIED`. On a cluster of
   one control plane node, that node's plan is refused as the only control plane, and its send is not sent (Q67). A

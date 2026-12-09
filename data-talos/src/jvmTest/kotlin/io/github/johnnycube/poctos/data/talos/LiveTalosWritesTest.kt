@@ -4,26 +4,15 @@ import io.github.johnnycube.poctos.domain.model.ActionOutcome
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.Outcome
-import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.TalosRoles
-import io.github.johnnycube.poctos.domain.model.TalosVersion
-import io.github.johnnycube.poctos.domain.model.TalosconfigText
-import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.model.allows
-import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
-import io.github.johnnycube.poctos.domain.session.DefaultClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeActionLog
-import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
-import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
-import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
-import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
-import io.github.johnnycube.poctos.domain.usecase.cluster.CheckLocalNetwork
 import io.github.johnnycube.poctos.domain.usecase.write.EtcdRisk
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
@@ -34,10 +23,7 @@ import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteWindow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import org.junit.Assume.assumeTrue
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -48,7 +34,7 @@ import kotlin.time.TimeSource
  * Reboot and shutdown of every node of a throwaway Talos cluster through the real gate and gateway, where
  * Talos refuses each before it acts: `POCTOS_IT_WRITE_TALOSCONFIG` names a talosconfig of that cluster, of any role.
  * Skipped unless it is set, and skipped whatever it names unless every node runs in docker on Talos 1.12 or newer
- * ([LiveWriteGuard], talos-kmp's rule): a node in docker refuses reboot and shutdown with
+ * ([LiveCluster.Write.sessions] asks [LiveWriteGuard], talos-kmp's rule): a node in docker refuses reboot and shutdown with
  * `FAILED_PRECONDITION`, anything else would carry them out. No test here changes a machine; a real reboot cannot run
  * in docker. Prints the outcomes, never the talosconfig.
  *
@@ -67,34 +53,18 @@ import kotlin.time.TimeSource
 class LiveTalosWritesTest {
     @Test
     fun everyWriteToEveryNodeIsRefusedWhereItCannotChangeAnything() = runBlocking<Unit> {
-        val path = System.getenv("POCTOS_IT_WRITE_TALOSCONFIG").orEmpty()
-        assumeTrue("POCTOS_IT_WRITE_TALOSCONFIG is not set", path.isNotEmpty())
-        val preview = (
-            TalosconfigImport(Clock.System, Dispatchers.IO).read(TalosconfigText(SecretValue(File(path).readText()))) as Outcome.Success
-            ).value
-        val context = preview.contexts.first { it.name == preview.currentContext }
-        val credentials = checkNotNull(context.credentials)
-        println("context ${context.name}: roles ${context.roles.names}")
+        val live = LiveCluster.write()
+        println("context ${live.name}: roles ${live.roles.names}")
 
         // The roles poctos records for the cluster: the certificate's, or os:admin to see Talos refuse by itself.
-        for (recorded in listOf(context.roles, TalosRoles(setOf(TalosRole.ADMIN))).distinct()) {
-            val cluster = Fixtures.cluster(endpoints = context.endpoints, nodes = context.nodes, roles = recorded)
-                .copy(caPem = credentials.caPem)
-            val gateway = TalosSessionFactory(Dispatchers.IO)
-            val factory = ClusterSessionFactory { stored, _ ->
-                gateway.create(stored) { Outcome.Success(VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem)) }
-            }
-            val repository = FakeClusterRepository(listOf(cluster))
-            val sessions = DefaultClusterSessions(factory, repository, FakeCredentialVault(), CheckLocalNetwork(FakeLocalNetworkAccess()))
-                .apply { resume() }
+        for (recorded in listOf(live.roles, TalosRoles(setOf(TalosRole.ADMIN))).distinct()) {
+            // Skipped here unless every member runs in docker on Talos 1.12 or newer (LiveWriteGuard).
+            val guarded = live.sessions(recorded)
+            val cluster = guarded.cluster
+            val repository = guarded.repository
+            val sessions = guarded.sessions
+            val members = guarded.members
             try {
-                val session = (sessions.open(cluster.id) as Outcome.Success).value
-                val members = (session.members(null) as Outcome.Success).value
-                val versions: Map<String, TalosVersion> = members.map { it.node }.distinct()
-                    .associateWith { (session.version(it) as Outcome.Success).value }
-                val refusal = LiveWriteGuard.refusal(versions)
-                assumeTrue("no write sent: $refusal", refusal == null)
-
                 val window = WriteWindow(TimeSource.Monotonic)
                 val reauth = FakeReauth()
                 val log = FakeActionLog()
@@ -108,7 +78,7 @@ class LiveTalosWritesTest {
                     val shown = WriteTarget(member.node, member.hostname, controlPlane = true)
                     for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
                         val planned = plan(cluster.id, shown, action.kind)
-                        val certificateAllows = context.roles.allows(action.kind)
+                        val certificateAllows = live.roles.allows(action.kind)
                         val label = "${member.hostname} (${member.node}) ${action.kind}, recorded ${recorded.names}"
                         if (!recorded.allows(action.kind)) {
                             assertIs<WritePlan.NotAllowed>(planned, label)

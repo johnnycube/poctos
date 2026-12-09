@@ -5,8 +5,9 @@ import io.github.johnnycube.poctos.domain.model.TalosVersion
 /**
  * Whether [LiveTalosWritesTest] may send writes to a cluster: only where Talos refuses every one of them before it
  * acts, whatever the role. The owner's rule (Q71, 8 December 2026): "never reboot a real machine. At most docker Talos
- * VMs". Nothing lifts it: no option, environment variable or property, and `LiveWriteGuardTest` holds every test that
- * takes a cluster from the environment and sends writes to asking here first. talos-kmp's rule for its own live test (`LiveWriteGuard` there), on poctos's model:
+ * VMs". Nothing lifts it: no option, environment variable or property. [LiveCluster], the one test source that reads
+ * the environment, asks here on the cluster's own answers before it hands out sessions with writes
+ * (`LiveWriteGuardTest`). talos-kmp's rule for its own live test (`LiveWriteGuard` there), on poctos's model:
  *
  * - Every node runs in docker: its `Version` reports the platform `container`, where Talos refuses reboot and shutdown with
  *   `FAILED_PRECONDITION`. The role does not count: Talos 1.6 to 1.11 run apid without RBAC unless it is

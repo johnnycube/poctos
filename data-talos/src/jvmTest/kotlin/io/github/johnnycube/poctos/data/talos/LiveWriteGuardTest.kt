@@ -1,10 +1,22 @@
 package io.github.johnnycube.poctos.data.talos
 
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.ContextCredentials
+import io.github.johnnycube.poctos.domain.model.ContextPreview
+import io.github.johnnycube.poctos.domain.model.SecretValue
+import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.model.TalosRoles
 import io.github.johnnycube.poctos.domain.model.TalosVersion
+import io.github.johnnycube.poctos.domain.model.VaultSecret
+import io.github.johnnycube.poctos.domain.port.ClusterSession
+import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSession
 import io.github.johnnycube.poctos.domain.testing.KotlinSource
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -12,8 +24,9 @@ import kotlin.test.assertTrue
 /**
  * The live write test runs only where Talos refuses every write before it acts. The owner's rule (Q71, 8 December
  * 2026): "never reboot a real machine. At most docker Talos VMs". So every node must run in docker on Talos 1.12 or
- * newer, there is no option, environment variable or property that lifts it, and every test that takes a cluster
- * from the environment and sends a write asks [LiveWriteGuard] first and stops unless it says yes.
+ * newer, and there is no option, environment variable or property that lifts it. A live cluster comes only from
+ * [LiveCluster], the one test source that reads the environment, and it hands out sessions with writes only after it
+ * asked [LiveWriteGuard] on the cluster's own answers and got a yes.
  */
 class LiveWriteGuardTest {
     private fun version(tag: String, platform: String) = TalosVersion(tag, "", "Talos", "amd64", platform)
@@ -39,46 +52,105 @@ class LiveWriteGuardTest {
         assertNotNull(LiveWriteGuard.refusal(emptyMap()))
     }
 
-    /** Q71: no test that reads the environment sends a write without the guard's yes, before its first plan or send. */
+    /**
+     * Q71, review M1: only [LiveCluster] reads the environment, in every test source of the repository, so a test gets a
+     * live cluster from it or not at all. A scan for "reads the environment and writes" missed a second function, a
+     * helper in another file and calls it did not know; this one asks nothing of what the test does next.
+     */
     @Test
-    fun everyTestThatSendsWritesToAClusterFromTheEnvironmentAsksTheGuardFirst() {
-        val repository = File("..").canonicalFile
-        assertTrue(repository.resolve("settings.gradle.kts").isFile, "ran in ${File(".").absolutePath}")
-        val live = testSources(repository).filterValues { readsTheEnvironment(it) && sendsWrites(it) }
-        assertEquals(setOf("data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/LiveTalosWritesTest.kt"), live.keys)
-        assertEquals(emptyList(), live.filterValues { !asksTheGuardFirst(it) }.keys.toList())
+    fun onlyTheLiveClusterReadsTheEnvironment() {
+        val sources = testSources(repository())
+        assertEquals(setOf(LIVE_CLUSTER), environmentReaders(sources))
     }
 
-    /** The scan above, on a live test that sends without asking, one that asks too late, and the guarded one. */
+    /**
+     * System properties are set by the build, but `-D` could carry a path too: only the tests listed may read them, and
+     * none of those connects to a cluster.
+     */
     @Test
-    fun theRuleCatchesALiveWriteTestWithoutTheGuard() {
-        val unguarded = """
-            fun a() = runBlocking {
-                val path = System.getenv("X")
-                val send = SendMachineWrite(repository, sessions, window, log, clock, ids)
-                send(cluster.id, target, MachineAction.Reboot, Confirmation.Held())
+    fun onlyKnownTestsReadSystemPropertiesAndNoneConnects() {
+        val sources = testSources(repository())
+        assertEquals(emptySet(), propertyReaders(sources) - PROPERTY_READERS)
+        assertEquals(emptyList(), PROPERTY_READERS.filter { CONNECTS.containsMatchIn(KotlinSource.code(sources.getValue(it))) })
+    }
+
+    /** The helper asks the guard on the versions it read itself, and hands out sessions with writes only after its yes. */
+    @Test
+    fun theLiveClusterAsksTheGuardOnWhatItWillWriteTo() {
+        assertEquals(emptyList(), liveClusterProblems(File("..").canonicalFile.resolve(LIVE_CLUSTER).readText()))
+    }
+
+    /** A read-only live cluster hands out reads only, and neither entry hands out what would connect another way. */
+    @Test
+    fun theLiveClusterHandsOutNoWayAroundTheGuard() {
+        val read = LiveCluster.Read("x", TalosRoles(setOf(TalosRole.ADMIN)), emptyList(), null, FakeClusterSession(ClusterId("x")))
+        assertFalse(read.api is ClusterSession, "the reads are not the session")
+        val forbidden = listOf(
+            ClusterSession::class.java,
+            ClusterSessions::class.java,
+            ClusterSessionFactory::class.java,
+            ContextCredentials::class.java,
+            ContextPreview::class.java,
+            SecretValue::class.java,
+            VaultSecret::class.java,
+        )
+        for (type in listOf(LiveCluster::class.java, LiveCluster.Read::class.java, LiveCluster.Write::class.java)) {
+            // The compiler's synthetic accessors for lambdas cannot be called from Kotlin source.
+            for (method in type.methods.filterNot { it.isSynthetic }) {
+                val leak = forbidden.firstOrNull { it.isAssignableFrom(method.returnType) }
+                assertNull(leak, "${type.simpleName}.${method.name} returns ${leak?.simpleName}")
             }
-        """
-        val late = """
-            fun a() = runBlocking {
-                val path = System.getenv("X")
-                val send = SendMachineWrite(repository, sessions, window, log, clock, ids)
-                send(cluster.id, target, MachineAction.Reboot, Confirmation.Held())
-                val refusal = LiveWriteGuard.refusal(versions)
-                assumeTrue("no", refusal == null)
-            }
-        """
-        val guarded = """
-            fun a() = runBlocking {
-                val path = System.getenv("X")
-                val send = SendMachineWrite(repository, sessions, window, log, clock, ids)
-                val refusal = LiveWriteGuard.refusal(versions)
-                assumeTrue("no", refusal == null)
-                send(cluster.id, target, MachineAction.Reboot, Confirmation.Held())
-            }
-        """
-        for (text in listOf(unguarded, late, guarded)) assertTrue(readsTheEnvironment(text) && sendsWrites(text))
-        assertEquals(listOf(false, false, true), listOf(unguarded, late, guarded).map(::asksTheGuardFirst))
+        }
+    }
+
+    /** The scans above, on the shapes the review found past the earlier scan, and on ways to name the environment. */
+    @Test
+    fun theRulesCatchTheWaysAround() {
+        val elsewhere = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/"
+        val shapes = mapOf(
+            // (a) A second function in the guarded test that reads the environment and writes.
+            "${elsewhere}LiveTalosWritesTest.kt" to """
+                class LiveTalosWritesTest {
+                    @Test fun guarded() = runBlocking { val live = LiveCluster.write() }
+                    private suspend fun unguarded(client: TalosClient) {
+                        val path = System.getenv("X").orEmpty()
+                        client.reboot(path)
+                    }
+                }
+            """,
+            // (b) The environment read in a helper, the write in another file.
+            "${elsewhere}ReviewProbeLiveConfig.kt" to """internal object C { val path: String get() = System.getenv("X").orEmpty() }""",
+            // (c) A write the earlier scan did not know, through `with`.
+            "${elsewhere}ReviewProbeWith.kt" to """suspend fun go(client: TalosClient) { val p = System.getenv("X"); with(client) { reboot(p) } }""",
+            "${elsewhere}Imported.kt" to "import java.lang.System.getenv\nfun p() = getenv(\"X\")",
+            "${elsewhere}Reference.kt" to "val read = System::getenv",
+            "${elsewhere}Spelled.kt" to "val p = java.lang.System.`getenv`(\"X\")",
+            "${elsewhere}Process.kt" to "val p = ProcessBuilder().environment()[\"X\"]",
+        )
+        assertEquals(shapes.keys, environmentReaders(shapes))
+        val properties = mapOf(
+            "${elsewhere}Home.kt" to """val p = File(System.getProperty("user.home"), "x")""",
+            "${elsewhere}Number.kt" to """val n = Integer.getInteger("x")""",
+            "${elsewhere}All.kt" to """val all = System.getProperties()""",
+        )
+        assertEquals(properties.keys, propertyReaders(properties))
+
+        val helper = File("..").canonicalFile.resolve(LIVE_CLUSTER).readText()
+        fun changed(from: String, to: String): String {
+            assertTrue(from in helper, from)
+            return helper.replace(from, to)
+        }
+        val ways = mapOf(
+            "a guard input of its own" to changed("LiveWriteGuard.refusal(versions)", "LiveWriteGuard.refusal(mapOf(\"x\" to Fixtures.version()))"),
+            "versions not read from the cluster" to changed("associateWith { (session.version(it)", "associateWith { (Outcome.Success(Fixtures.version())"),
+            "no yes required" to changed("assumeTrue(\"no write sent: \$refusal\", refusal == null)", "println(refusal)"),
+            "a second way in" to changed("    private suspend fun context(", "    fun raw() = System.getenv(\"Y\")\n\n    private suspend fun context("),
+            "sessions before the yes" to changed(
+                "            val refusal = LiveWriteGuard",
+                "            Guarded(cluster, repository, sessions, members)\n            val refusal = LiveWriteGuard",
+            ),
+        )
+        for ((way, text) in ways) assertTrue(liveClusterProblems(text).isNotEmpty(), way)
     }
 
     /** The guard itself reads nothing that could lift it: no environment, no property, no file. */
@@ -92,6 +164,10 @@ class LiveWriteGuardTest {
         assertTrue("container" in guard, "the guard names the docker platform")
     }
 
+    private fun repository(): File = File("..").canonicalFile.also {
+        assertTrue(it.resolve("settings.gradle.kts").isFile, "ran in ${File(".").absolutePath}")
+    }
+
     private fun testSources(repository: File): Map<String, String> = repository.walkTopDown()
         .onEnter { it.name != "build" && !it.name.startsWith(".") }
         .filter { it.isFile && it.extension == "kt" }
@@ -99,21 +175,61 @@ class LiveWriteGuardTest {
         .filter { (path, _) -> Regex("""/src/[^/]*[Tt]est[^/]*/""").containsMatchIn(path) }
         .associate { (path, file) -> path to file.readText() }
 
-    private fun readsTheEnvironment(text: String): Boolean = Regex("""System\.(getenv|getProperty)\b""").containsMatchIn(KotlinSource.code(text))
+    private fun environmentReaders(sources: Map<String, String>): Set<String> =
+        sources.filterValues { ENVIRONMENT.containsMatchIn(KotlinSource.code(it)) }.keys
 
-    private fun sendsWrites(text: String): Boolean = WRITE.containsMatchIn(KotlinSource.code(text))
+    private fun propertyReaders(sources: Map<String, String>): Set<String> =
+        sources.filterValues { PROPERTIES.containsMatchIn(KotlinSource.code(it)) }.keys
 
-    /** The guard is asked, and its yes is required, before the first write is planned or sent. */
-    private fun asksTheGuardFirst(text: String): Boolean {
+    /**
+     * What is wrong with [text] as [LiveCluster]: the environment read once; the guard asked once, on `versions`, which
+     * the helper reads from the cluster's own `Version` answers; its yes required before the one place that hands out
+     * sessions with writes.
+     */
+    private fun liveClusterProblems(text: String): List<String> {
         val code = KotlinSource.code(text)
-        val asked = Regex("""LiveWriteGuard\.refusal\(""").find(code)?.range?.first ?: return false
-        val required = Regex("""assumeTrue\([^)]*refusal\s*==\s*null\s*\)""").find(code, asked)?.range?.first ?: return false
-        val firstWrite = Regex("""\b(plan|send)\(""").find(code)?.range?.first ?: return true
-        return required < firstWrite
+        val problems = mutableListOf<String>()
+        if (ENVIRONMENT.findAll(code).count() != 1) problems += "the environment is read other than once"
+        val guards = Regex("""LiveWriteGuard\.refusal\(""").findAll(code).toList()
+        if (guards.size != 1) return problems + "the guard is asked other than once"
+        val guard = guards.single().range.last + 1
+        if (!Regex("""\s*versions\s*\)""").matchesAt(code, guard)) problems += "the guard is not asked on the versions read"
+        if (!Regex("""\bversions\s*=\s*members\.map\s*\{\s*it\.node\s*}\s*\.distinct\(\)\s*\.associateWith\s*\{\s*\(\s*session\.version\(it\)""")
+                .containsMatchIn(code)
+        ) {
+            problems += "the versions are not the cluster's own answers"
+        }
+        val required = Regex("""assumeTrue\([^)]*refusal\s*==\s*null\s*\)""").find(code, guard)?.range?.first
+        val handedOut = Regex("""(?<!class )\bGuarded\(""").findAll(code).toList()
+        when {
+            required == null -> problems += "the guard's yes is not required"
+            handedOut.size != 1 -> problems += "sessions with writes are handed out other than once"
+            handedOut.single().range.first < required -> problems += "sessions with writes are handed out before the yes"
+        }
+        if (Regex("""\bDefaultClusterSessions\(""").findAll(code).count() != 1) problems += "sessions are built other than once"
+        return problems
     }
 
     private companion object {
-        /** What sends or prepares a write: the gate, the port, the adapter, the library's calls. */
-        val WRITE = Regex("""\b(SendMachineWrite|PlanMachineWrite|MachineWrites|TalosMachineWrites)\b|\.(reboot|shutdown)\(""")
+        const val LIVE_CLUSTER = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/LiveCluster.kt"
+
+        /** The tests that read the system properties the build sets for them; none connects to a cluster. */
+        val PROPERTY_READERS = setOf(
+            // The shrunk gateway's class path and java.home, to run it in a JVM of its own against FakeApid.
+            "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/MinifiedGatewayTest.kt",
+            // The compiled classes and source roots it scans.
+            "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/WriteGateArchitectureTest.kt",
+            // The repository root, for the bundled fonts.
+            "ui-kit/src/desktopTest/kotlin/io/github/johnnycube/poctos/ui/theme/BundledGlyphsTest.kt",
+            "ui-kit/src/desktopTest/kotlin/io/github/johnnycube/poctos/ui/theme/FontLicencesTest.kt",
+        )
+
+        /** Any read of the environment: `System.getenv` however it is named, imported or referenced, and a process's. */
+        val ENVIRONMENT = Regex("""\bgetenv\b|\benvironment\s*\(|\bProcessEnvironment\b""")
+
+        val PROPERTIES = Regex("""\bgetPropert(y|ies)\b|\b(Integer|Long)\s*\.\s*get(Integer|Long)\b|\bBoolean\s*\.\s*getBoolean\b""")
+
+        /** What connects to a cluster: the gateway's factory, the library's client, the import of a talosconfig, the sessions. */
+        val CONNECTS = Regex("""\b(TalosSessionFactory|TalosClients?|TalosconfigImport|DefaultClusterSessions|LiveCluster)\b""")
     }
 }

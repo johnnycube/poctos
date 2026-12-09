@@ -3,49 +3,30 @@ package io.github.johnnycube.poctos.data.talos
 import io.github.johnnycube.poctos.domain.model.LogEvent
 import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Outcome
-import io.github.johnnycube.poctos.domain.model.SecretValue
-import io.github.johnnycube.poctos.domain.model.TalosconfigText
-import io.github.johnnycube.poctos.domain.model.VaultSecret
-import io.github.johnnycube.poctos.domain.testing.Fixtures
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.Assume.assumeTrue
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The gateway against a real Talos cluster: import the talosconfig named by `POCTOS_IT_TALOSCONFIG` (a throwaway cluster,
- * never a production one), then ask every member every question the machine screen and its areas ask, and follow the
- * logs of its services and its kernel log to their first lines. Skipped when the variable is
- * empty, so CI skips it. Prints the outcomes, never the talosconfig.
+ * The gateway against a real Talos cluster: import the talosconfig named by `POCTOS_IT_TALOSCONFIG` through
+ * [LiveCluster] (a throwaway cluster, never a production one), then ask every member every question the machine screen
+ * and its areas ask, and follow the logs of its services and its kernel log to their first lines. Skipped when the
+ * variable is empty, so CI skips it. [LiveCluster.Read] hands out reads only. Prints the outcomes, never the
+ * talosconfig.
  */
 class LiveTalosTest {
     @Test
     fun everyCallAgainstEveryMember() = runBlocking<Unit> {
-        val path = System.getenv("POCTOS_IT_TALOSCONFIG").orEmpty()
-        assumeTrue("POCTOS_IT_TALOSCONFIG is not set", path.isNotEmpty())
-        val preview = (
-            TalosconfigImport(Clock.System, Dispatchers.IO).read(TalosconfigText(SecretValue(File(path).readText()))) as Outcome.Success
-            ).value
-        val context = preview.contexts.first { it.name == preview.currentContext }
-        assertTrue(context.importable, "issues: ${context.issues}")
-        println("context ${context.name}: roles ${context.roles.names}, advice ${context.roles.advice}")
-        val credentials = checkNotNull(context.credentials)
-        val cluster = Fixtures.cluster(endpoints = context.endpoints, nodes = context.nodes).copy(caPem = credentials.caPem)
-        val session = (
-            TalosSessionFactory(Dispatchers.IO).create(cluster) {
-                Outcome.Success(VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem))
-            } as Outcome.Success
-            ).value
+        val live = LiveCluster.read()
+        println("context ${live.name}: roles ${live.roles.names}, advice ${live.roles.advice}")
+        val session = live.api
         try {
-            val members = session.members(cluster.defaultNode)
+            val members = session.members(live.defaultNode)
             println("members: $members")
             val list = (members as Outcome.Success).value
             assertTrue(list.isNotEmpty())
@@ -80,7 +61,7 @@ class LiveTalosTest {
                 }
             }
         } finally {
-            session.close()
+            live.close()
         }
     }
 
