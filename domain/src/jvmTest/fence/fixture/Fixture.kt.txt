@@ -9,5 +9,5 @@ import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 
-fun fixture(c: ClusterId, w: MachineWrite) = TestWriteAuthority().ticket(c, w)
+suspend fun fixture(c: ClusterId, w: MachineWrite) = TestWriteAuthority().ticket(c, w)
 fun direct() = WriteWindow.forTests(FakeReauth(), FakeClusterRepository())  // expect: OPT_IN_USAGE_ERROR

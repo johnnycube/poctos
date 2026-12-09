@@ -29,6 +29,7 @@ include(
     ":data-db",
     ":data-vault",
     ":data-talos",
+    ":data-talos-writes",
     ":ui-kit",
     ":ui-testing",
     ":feature-shell",

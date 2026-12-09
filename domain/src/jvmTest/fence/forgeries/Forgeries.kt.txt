@@ -3,6 +3,7 @@
 package fence
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineWrite
 import io.github.johnnycube.poctos.domain.model.WriteTarget
@@ -12,6 +13,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.ConfirmedServer
 import io.github.johnnycube.poctos.domain.write.OpenWindow
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
@@ -27,14 +29,14 @@ typealias Ticket = WriteTicket
 typealias Window = WriteWindow
 typealias Send = SendMachineWrite
 
-fun aliasCall(c: ClusterId, w: MachineWrite, m: ComparableTimeMark, a: WriteWindow) = Ticket(c, w, m, a, 0L, 1L)  // expect: INVISIBLE_REFERENCE
+fun aliasCall(c: ClusterId, w: MachineWrite, m: ComparableTimeMark, a: WriteWindow, s: ConfirmedServer) = Ticket(c, w, m, a, 0L, 1L, s)  // expect: INVISIBLE_REFERENCE
 fun aliasReference() = ::Window  // expect: INVISIBLE_REFERENCE
-fun importAs(c: ClusterId, w: MachineWrite, m: ComparableTimeMark, a: WriteWindow) = Pass(c, w, m, a, 0L, 1L)  // expect: INVISIBLE_REFERENCE
-fun direct(c: ClusterId, w: MachineWrite, m: ComparableTimeMark, a: WriteWindow) = WriteTicket(c, w, m, a, 0L, 1L)  // expect: INVISIBLE_REFERENCE
+fun importAs(c: ClusterId, w: MachineWrite, m: ComparableTimeMark, a: WriteWindow, s: ConfirmedServer) = Pass(c, w, m, a, 0L, 1L, s)  // expect: INVISIBLE_REFERENCE
+fun direct(c: ClusterId, w: MachineWrite, m: ComparableTimeMark, a: WriteWindow, s: ConfirmedServer) = WriteTicket(c, w, m, a, 0L, 1L, s)  // expect: INVISIBLE_REFERENCE
 fun reference() = ::WriteTicket  // expect: INVISIBLE_REFERENCE
 
 // The factory, through the companion, a scope function, a reference or an alias of the companion.
-fun withCompanion(a: WriteWindow, c: ClusterId, w: MachineWrite, m: ComparableTimeMark) = with(WriteTicket) { a.issueTicket(c, w, m, 0L, 1L) }  // expect: INVISIBLE_REFERENCE, INVISIBLE_REFERENCE
+fun withCompanion(a: WriteWindow, c: ClusterId, w: MachineWrite, m: ComparableTimeMark, s: ConfirmedServer) = with(WriteTicket) { a.issueTicket(c, w, m, 0L, 1L, s) }  // expect: INVISIBLE_REFERENCE, INVISIBLE_REFERENCE
 fun letCompanion() = WriteTicket.Companion.let { it }  // expect: EXPOSED_FUNCTION_RETURN_TYPE, INVISIBLE_REFERENCE
 typealias Factory = WriteTicket.Companion  // expect: EXPOSED_TYPEALIAS_EXPANDED_TYPE, INVISIBLE_REFERENCE
 
@@ -49,7 +51,7 @@ fun secondSendDirect(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l
 fun testWindow(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.forTests(v, c)  // expect: OPT_IN_USAGE_ERROR
 fun testOpener(w: WriteWindow) = OpenWriteWindow.forTests(w)  // expect: OPT_IN_USAGE_ERROR
 fun testSend(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator) = SendMachineWrite.forTests(c, s, w, l, n, k, i)  // expect: OPT_IN_USAGE_ERROR
-fun testTicket(w: WriteWindow, c: ClusterId, m: MachineWrite) = w.ticketForTests(c, m)  // expect: OPT_IN_USAGE_ERROR
+suspend fun testTicket(w: WriteWindow, c: ClusterId, m: MachineWrite) = w.ticketForTests(c, m)  // expect: OPT_IN_USAGE_ERROR
 fun testClaim(t: WriteTicket) = t.claimForTests()  // expect: OPT_IN_USAGE_ERROR
 @OptIn(io.github.johnnycube.poctos.domain.write.SecondWriteAuthority::class)  // expect: INVISIBLE_REFERENCE
 fun optedIn(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.forTests(v, c)
@@ -65,3 +67,8 @@ fun refusal(t: WriteTicket) = t.refusal()  // expect: INVISIBLE_REFERENCE
 // Destructuring a ticket, as a data class would allow; a copy with another window.
 fun destructure(t: WriteTicket) { val (cluster, write) = t }  // expect: COMPONENT_FUNCTION_MISSING, COMPONENT_FUNCTION_MISSING
 fun copy(t: WriteTicket, w: WriteWindow) = t.copy(authority = w)  // expect: UNRESOLVED_REFERENCE
+
+// The server a ticket carries (M4-5 step A2): only the window reads it from its repository.
+fun confirmedServer(c: TalosCluster) = ConfirmedServer.of(c)  // expect: INVISIBLE_REFERENCE
+fun confirmedServerCopy(s: ConfirmedServer) = s.copy(endpoints = null)  // expect: INVISIBLE_REFERENCE
+fun nowhere() = ConfirmedServer.NOWHERE  // expect: INVISIBLE_REFERENCE

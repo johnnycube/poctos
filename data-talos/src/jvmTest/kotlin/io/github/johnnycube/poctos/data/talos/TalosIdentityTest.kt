@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.data.talos
 
 import cosi.resource.Resource
 import cosi.resource.Spec
+import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.Outcome
@@ -34,7 +35,7 @@ class TalosIdentityTest {
         val (keys, certificate) = pki.client("os:operator")
         val identity = VaultSecret.TalosIdentity(TestPki.pem(certificate), SecretValue(TestPki.goEd25519KeyPem(keys)))
         val cluster = Fixtures.cluster(endpoints = listOf(apid.endpoint)).copy(caPem = TestPki.pem(pki.ca))
-        val created = TalosSessionFactory(Dispatchers.IO, TestWriteAuthority().window, callTimeout = 5.seconds).create(cluster) { Outcome.Success(identity) }
+        val created = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(TestWriteAuthority().window), callTimeout = 5.seconds).create(cluster) { Outcome.Success(identity) }
         return (created as Outcome.Success).value
     }
 

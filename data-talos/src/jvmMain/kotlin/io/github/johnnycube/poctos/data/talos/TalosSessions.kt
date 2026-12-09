@@ -1,5 +1,8 @@
 package io.github.johnnycube.poctos.data.talos
 
+import io.github.johnnycube.poctos.data.talos.writes.ConnectedClient
+import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
+import io.github.johnnycube.poctos.data.talos.writes.WriteConnection
 import io.github.johnnycube.poctos.domain.model.AddressScope
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
@@ -74,17 +77,21 @@ class TalosSessionFactory internal constructor(
     private val ioContext: CoroutineContext,
     private val callTimeout: Duration,
     /**
-     * The app's one write authority, from its graph. Every session's `MachineWrites` claims tickets with it, so a ticket
-     * of any other window sends nothing. Null only for [readOnly]: then no session sends a write at all.
+     * The app's one write channel, from its graph, built with its one write window: every session's `MachineWrites`
+     * comes from it, so a ticket of any other window sends nothing (M4-5 step A2). Null only for [readOnly]: then no
+     * session sends a write at all.
      */
-    private val authority: WriteWindow?,
+    private val channels: TalosWriteChannels?,
     private val newClient: (List<TalosEndpoint>, String, TalosIdentity, Duration) -> TalosClient,
 ) : ClusterSessionFactory {
-    constructor(ioContext: CoroutineContext, authority: WriteWindow, callTimeout: Duration = 10.seconds) :
-        this(ioContext, callTimeout, authority, ::newTalosClient)
+    constructor(ioContext: CoroutineContext, channels: TalosWriteChannels, callTimeout: Duration = 10.seconds) :
+        this(ioContext, callTimeout, channels, ::newTalosClient)
 
-    /** Whether every session's `MachineWrites` claims tickets with [window]; for the app's graph test. */
-    fun claimsTicketsWith(window: WriteWindow): Boolean = authority === window
+    /** Whether every session's `MachineWrites` comes from [channels]; for the app's graph test. */
+    fun sendsThrough(channels: TalosWriteChannels): Boolean = this.channels === channels
+
+    /** Whether every session's `MachineWrites` sends only the tickets [window] issued; for the app's graph test. */
+    fun sendsOnlyTicketsOf(window: WriteWindow): Boolean = channels?.sendsOnlyTicketsOf(window) == true
 
     internal companion object {
         /**
@@ -92,7 +99,7 @@ class TalosSessionFactory internal constructor(
          * probe, which only reads and runs from the jar R8 shrinks, where no test fixture can build a window.
          */
         fun readOnly(ioContext: CoroutineContext, callTimeout: Duration = 10.seconds): TalosSessionFactory =
-            TalosSessionFactory(ioContext, callTimeout, authority = null, ::newTalosClient)
+            TalosSessionFactory(ioContext, callTimeout, channels = null, ::newTalosClient)
     }
 
     override suspend fun create(
@@ -113,7 +120,10 @@ class TalosSessionFactory internal constructor(
             withContext(ioContext) {
                 built = newClient(endpoints, cluster.caPem, TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()), callTimeout)
             }
-            Outcome.Success(TalosClusterSession(cluster.id, checkNotNull(built), ioContext, authority))
+            val client = checkNotNull(built)
+            // The channel compares the cluster this client was built for with the one the ticket's user confirmed.
+            val connection = TalosWriteConnection(ConnectedClient(client, cluster.endpoints, cluster.caFingerprint))
+            Outcome.Success(TalosClusterSession(cluster.id, client, ioContext, channels?.forCluster(cluster.id, connection, ioContext)))
         } catch (e: CancellationException) {
             // A lock cancelled the open while the client was built: nobody would close it, and it holds the key.
             built?.close()
@@ -128,9 +138,14 @@ class TalosSessionFactory internal constructor(
 private fun newTalosClient(endpoints: List<TalosEndpoint>, ca: String, identity: TalosIdentity, timeout: Duration): TalosClient =
     TalosClients.create(endpoints, ca, identity, timeout)
 
-/** The writes of a session without a write authority ([TalosSessionFactory.readOnly]): no ticket sends anything. */
+/** The writes of a session without a write channel ([TalosSessionFactory.readOnly]): no ticket sends anything. */
 private object NoWrites : MachineWrites {
     override suspend fun send(ticket: WriteTicket): WriteResult = WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
+}
+
+/** A session's client as the write channel sees it, with the gateway's one mapping of the library's failures. */
+private class TalosWriteConnection(override val client: ConnectedClient) : WriteConnection {
+    override fun failure(error: TalosException): TalosFailure = TalosFailures.of(error)
 }
 
 /** One cluster's [TalosClient] behind the domain's `MachineApi`, every exception turned into a [TalosFailure]. */
@@ -138,10 +153,10 @@ internal class TalosClusterSession(
     override val clusterId: ClusterId,
     private val client: TalosClient,
     private val ioContext: CoroutineContext,
-    /** The app's one write authority: [writes] sends only tickets it minted, and nothing without one. */
-    authority: WriteWindow?,
+    /** The write channel's writes for this session: only tickets of the app's one window; nothing without a channel. */
+    writes: MachineWrites?,
 ) : ManagedClusterSession {
-    override val writes: MachineWrites = authority?.let { TalosMachineWrites(clusterId, client, ioContext, it) } ?: NoWrites
+    override val writes: MachineWrites = writes ?: NoWrites
 
     override fun close() = client.close()
 
@@ -351,7 +366,7 @@ internal object TalosFailures {
         is TalosException.DeadlineExceeded -> TalosFailure.Timeout
         is TalosException.Failed -> TalosFailure.Server(e.status, cap(e.message))
         is TalosException.Protocol -> TalosFailure.Protocol(cap(e.message))
-        // Only a write (reboot, shutdown) ends this way, and `TalosMachineWrites` catches it first: it is
+        // Only a write (reboot, shutdown) ends this way, and the write channel catches it first: it is
         // `WriteResult.Unknown`, never a failure. Mapped here only so the mapping stays total.
         is TalosException.UnknownOutcome -> TalosFailure.Protocol(cap(e.message))
     }

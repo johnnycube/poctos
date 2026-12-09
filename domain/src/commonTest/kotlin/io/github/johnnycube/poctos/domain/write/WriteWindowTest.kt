@@ -175,4 +175,43 @@ class WriteWindowTest {
         assertNull(forger.ticket(lab, reboot).claim(window), "no role, no confirmation, another window: refused")
         assertEquals(reboot, forger.ticket(lab, reboot).claim(forger.window), "the same shape, claimed by its own window")
     }
+
+    /** The write channel's way in (M4-5 step A2): the write once, and the ticket asked again without taking it. */
+    @Test
+    fun takeSendHandsOutTheWriteOnceAndStillAllowedFollowsTheWindow() = runTest {
+        open()
+        val ticket = issued()
+        assertFalse(ticket.stillAllowed(), "nothing handed out yet")
+        assertEquals(reboot, ticket.takeSend())
+        assertTrue(ticket.stillAllowed())
+        assertNull(ticket.takeSend())
+        assertNull(ticket.claim(window))
+        window.close(lab)
+        assertFalse(ticket.stillAllowed(), "the window closed")
+
+        open()
+        val late = issued()
+        assertEquals(reboot, late.takeSend())
+        time.advanceBy(WriteWindow.TICKET_LIFETIME)
+        assertFalse(late.stillAllowed(), "expired")
+
+        open()
+        val locked = issued()
+        window.closeAll()
+        assertNull(locked.takeSend())
+    }
+
+    /** The ticket carries the cluster's endpoints and CA as the window read them from its own repository (Q13). */
+    @Test
+    fun aTicketCarriesTheClusterTheWindowRead() = runTest {
+        open()
+        val ticket = issued()
+        val stored = Fixtures.cluster(id = "lab", roles = Fixtures.roles(TalosRole.ADMIN))
+        assertTrue(ticket.server.admits(stored.endpoints, stored.caFingerprint))
+        assertTrue(ticket.server.admits(stored.endpoints.take(1), stored.caFingerprint), "a client of fewer of its endpoints")
+        assertFalse(ticket.server.admits(listOf("10.9.9.9"), stored.caFingerprint))
+        assertFalse(ticket.server.admits(stored.endpoints, io.github.johnnycube.poctos.domain.model.CaFingerprint("00".repeat(32))))
+        // A forged ticket for a cluster its window does not know goes nowhere.
+        assertFalse(TestWriteAuthority(time).ticket(edge, reboot).server.admits(stored.endpoints, stored.caFingerprint))
+    }
 }

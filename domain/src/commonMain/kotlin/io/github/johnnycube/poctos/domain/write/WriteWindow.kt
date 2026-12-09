@@ -52,7 +52,7 @@ internal sealed interface Minted {
  * open a window with a verifier of its own. Closing is always allowed.
  *
  * The app's one write authority: only this class mints [WriteTicket]s ([ticket]), with itself as their issuer, and the
- * gateway's `MachineWrites` is built with the graph's window and refuses a ticket of any other ([WriteTicket.claim]);
+ * write channel's `MachineWrites` is built with the graph's window and refuses a ticket of any other ([WriteTicket.issuedBy]);
  * that identity is the guarantee. The window reads every input of a ticket itself: the cluster and its role from
  * [clusters], the graph's repository, and whether the confirmation answers the action's friction, so a second
  * `SendMachineWrite` with a repository of its own cannot lower either. The private constructor is defence in depth (a
@@ -116,7 +116,7 @@ class WriteWindow private constructor(
         if (!confirmation.answers(WriteDecisions.friction(action.kind, target))) return Minted.Denied(NotSentReason.NOT_CONFIRMED)
         if (!confirmation.spend()) return Minted.Denied(NotSentReason.NOT_CONFIRMED)
         val window = current(cluster) ?: return Minted.Denied(NotSentReason.NO_WINDOW)
-        return Minted.Issued(mint(cluster, MachineWrite(target.node, action), window.session))
+        return Minted.Issued(mint(cluster, MachineWrite(target.node, action), window.session, ConfirmedServer.of(config)))
     }
 
     /** Whether this window reads its clusters from [repository]; for the app's graph test. */
@@ -128,13 +128,14 @@ class WriteWindow private constructor(
      * gateway of another window refuses it.
      */
     @SecondWriteAuthority
-    fun ticketForTests(cluster: ClusterId, write: MachineWrite): WriteTicket {
+    suspend fun ticketForTests(cluster: ClusterId, write: MachineWrite): WriteTicket {
         check(builtForTests) { "Only a window built for tests mints without a confirmation." }
-        return mint(cluster, write, current(cluster)?.session ?: NO_SESSION)
+        val server = clusters.find(cluster)?.let(ConfirmedServer::of) ?: ConfirmedServer.NOWHERE
+        return mint(cluster, write, current(cluster)?.session ?: NO_SESSION, server)
     }
 
-    private fun mint(cluster: ClusterId, write: MachineWrite, session: Long): WriteTicket =
-        with(WriteTicket) { issueTicket(cluster, write, timeSource.markNow() + ticketLifetime, lockEpoch, session) }
+    private fun mint(cluster: ClusterId, write: MachineWrite, session: Long, server: ConfirmedServer): WriteTicket =
+        with(WriteTicket) { issueTicket(cluster, write, timeSource.markNow() + ticketLifetime, lockEpoch, session, server) }
 
     /** Why a ticket of [epoch] and window [session] may not go out now, or null when it may. */
     internal fun refusal(cluster: ClusterId, epoch: Long, session: Long): TicketRefusal? = when {

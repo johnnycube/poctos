@@ -3,7 +3,9 @@ package io.github.johnnycube.poctos.data.talos
 import cosi.resource.Spec
 import dev.talos.api.machine.RebootRequest
 import dev.talos.api.machine.ShutdownRequest
+import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
+import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineWrite
@@ -103,7 +105,7 @@ class TalosWritesTest {
         vararg certificateRoles: String,
         callTimeout: Duration = 5.seconds,
     ): ClusterSessions {
-        val gateway = TalosSessionFactory(Dispatchers.IO, window, callTimeout)
+        val gateway = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(window), callTimeout)
         val factory = ClusterSessionFactory { cluster, _ -> gateway.create(cluster) { Outcome.Success(identity(*certificateRoles)) } }
         return DefaultClusterSessions(factory, FakeClusterRepository(clusters), FakeCredentialVault(), CheckLocalNetwork(FakeLocalNetworkAccess()))
             .apply { resume() }
@@ -208,9 +210,13 @@ class TalosWritesTest {
         return fakes.session(cluster.id).writes.kept.single()
     }
 
-    /** The real gateway, built with [window] as the app's graph builds it with the graph's one window. */
-    private suspend fun gateway(cluster: TalosCluster, authority: WriteWindow = window): ManagedClusterSession =
-        (TalosSessionFactory(Dispatchers.IO, authority, 5.seconds).create(cluster) { Outcome.Success(identity("os:admin")) } as Outcome.Success).value
+    /** The real gateway, its write channel built with [window] as the app's graph builds it with the graph's one window. */
+    private suspend fun gateway(cluster: TalosCluster, authority: WriteWindow = window): ManagedClusterSession {
+        val created = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(authority), 5.seconds).create(cluster) {
+            Outcome.Success(identity("os:admin"))
+        }
+        return (created as Outcome.Success).value
+    }
 
     @Test
     fun aTicketIsSentOnce() = runBlocking<Unit> {
@@ -222,6 +228,28 @@ class TalosWritesTest {
             assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), session.writes.send(ticket))
         }
         assertEquals(1, writes.received.size)
+    }
+
+    /**
+     * M4-5 step A2 (Q13): a session of the ticket's cluster id whose client was built for other endpoints or another CA
+     * sends nothing; the ticket names the cluster the user confirmed, not only its id.
+     */
+    @Test
+    fun aClientOfAnotherServerSendsNothing() = runBlocking<Unit> {
+        val lab = cluster("lab", TalosRole.ADMIN)
+        openWindow(lab.id)
+        val moved = keptTicket(lab)
+        gateway(lab.copy(endpoints = listOf("10.99.0.1"))).use {
+            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(moved))
+        }
+        val otherCa = keptTicket(lab)
+        gateway(lab.copy(caFingerprint = CaFingerprint("00".repeat(32)))).use {
+            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(otherCa))
+        }
+        gateway(lab).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(moved), "and the ticket is spent") }
+        assertTrue(apid.requests.isEmpty())
+        // The cluster as confirmed sends.
+        gateway(lab).use { assertIs<WriteResult.Accepted>(it.writes.send(keptTicket(lab))) }
     }
 
     @Test
@@ -237,8 +265,8 @@ class TalosWritesTest {
 
     /**
      * Review of 9 December 2026: a second authority (a second window, built by a test fixture here, by Metro's generated
-     * factory under a suppression in the review's probe) mints genuine tickets of its own. The gateway is built with the
-     * app's one window and sends none of them, and none without a role or a confirmation that the window minted directly.
+     * factory under a suppression in the review's probe) mints genuine tickets of its own. The gateway's write channel is
+     * built with the app's one window and sends none of them, and none without a role or a confirmation that the window minted directly.
      */
     @Test
     fun aTicketOfASecondAuthoritySendsNothing() = runBlocking<Unit> {
@@ -259,9 +287,8 @@ class TalosWritesTest {
             assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), session.writes.send(minted))
             assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), session.writes.send(forger))
         }
-        gateway(lab, authority = second.window).use { session ->
-            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), session.writes.send(minted), "spent at the first gateway")
-        }
+        // Not spent by the refusal (M4-5 step A2): the write channel asks the issuer before it takes the write, and a
+        // ticket of another window is no business of the app's channel.
         assertTrue(apid.requests.isEmpty())
         // The same shape from the gateway's own window, its window open, is sent: the refusals above are the authority's.
         gateway(lab).use { assertIs<WriteResult.Accepted>(it.writes.send(forged)) }

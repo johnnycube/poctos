@@ -82,7 +82,11 @@ class LiveWriteGuardTest {
     @Test
     fun onlyTheListedTestsConnect() {
         val sources = sources(repository())
-        assertEquals(CONNECTING_TESTS, connectors(sources))
+        assertEquals(CONNECTING_TESTS + CLIENT_FAKES, connectors(sources))
+        // The write channel's test names the client's type for a fake of its own, and builds no real one.
+        for (path in CLIENT_FAKES) {
+            assertTrue(!Regex("""\b(TalosClients|TalosSessionFactory|TalosconfigImport)\b""").containsMatchIn(KotlinSource.code(sources.getValue(path))), path)
+        }
         for (path in CONNECTING_TESTS) {
             val code = KotlinSource.code(sources.getValue(path))
             if (path == MINIFIED_PROBE) {
@@ -286,7 +290,12 @@ class LiveWriteGuardTest {
         val CONNECTING = Regex("""\b(TalosconfigImport|TalosSessionFactory|TalosClients?)\b""")
 
         /** Where the gateway and the app build sessions for real. */
-        val PRODUCTION = listOf("data-talos/src/jvmMain/", "app-android/src/main/")
+        val PRODUCTION = listOf("data-talos/src/jvmMain/", "data-talos-writes/src/jvmMain/", "app-android/src/main/")
+
+        /** The write channel's test, whose client is a fake that records its calls (M4-5, step A2). */
+        val CLIENT_FAKES = setOf(
+            "data-talos-writes/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/writes/TalosWriteChannelsTest.kt",
+        )
 
         const val MINIFIED_PROBE = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/MinifiedProbe.kt"
 

@@ -335,25 +335,28 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * The app's graph builds the gateway, with the graph's one guard, and nothing else does (A0 review): a second
-     * gateway built with a second guard would send that guard's tickets. Outside the gateway's own modules, only the
-     * graph names [GATEWAY] other than as a type: a call of its factory or constructor, a reference, the companion held
-     * as a value (review of A1, L3), `?.`, an `if`, a scope function or an alias all count (its confirmation pass). The
-     * graph's one line that builds it is the only such use.
+     * The app's graph builds the gateway and the write channel, each with the graph's one write window, and nothing else
+     * does (A0 review; M4-5, step A2): a second gateway or a second channel built with a second window would send that
+     * window's tickets. Outside the modules that declare them ([GATEWAY_TYPES]), only the graph names [GATEWAY] or
+     * [WRITE_CHANNEL] other than as a type: a call of its factory or constructor, a reference, the companion held as a
+     * value (review of A1, L3), `?.`, an `if`, a scope function or an alias all count (its confirmation pass). The graph's
+     * one line that builds each is the only such use.
      */
     @Test
     fun onlyTheGraphBuildsTheGateway() {
         val repository = module.canonicalFile.parentFile
-        val building = mainSources(repository, except = GATEWAY_MODULES).flatMap { file ->
-            val text = code(file.readText())
-            lines(text, usedAsValue(text, GATEWAY)).map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
-        }.toList()
+        val building = GATEWAY_TYPES.flatMap { (type, homes) ->
+            mainSources(repository, except = homes).flatMap { file ->
+                val text = valueView(file.readText())
+                lines(text, usedAsValue(text, type)).map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
+            }.toList()
+        }
         assertSameLines(GATEWAY_BUILDERS, building)
     }
 
     @Test
     fun theGatewayScanSeesEveryShape() {
-        fun built(source: String): Boolean = code(source).let { usedAsValue(it, GATEWAY).any() }
+        fun built(source: String): Boolean = valueView(source).let { usedAsValue(it, GATEWAY).any() }
         listOf(
             "val g = $GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)",
             "val g = $GATEWAY . Companion . $GATEWAY_FACTORY(ports, keys, guard)",
@@ -382,6 +385,13 @@ class WriteGateArchitectureTest {
             "import io.github.johnnycube.$APP.data.$GATEWAY.Companion",
             "val g = io.github.johnnycube.$APP.data.$GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)",
             "val g = $GATEWAY\n    .$GATEWAY_FACTORY(ports, keys, guard)",
+            // The A1 leftovers (review pass 3, L3): a comparison before the companion is no type argument list, and a
+            // backticked infix function named like a type keyword is a call.
+            "val g = Pair(1 < 2, $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard)",
+            "val g = listOf(1 <$GATEWAY)",
+            "infix fun Any.`as`(x: Any) = x\nval g = 1 `as` $GATEWAY",
+            "infix fun Any.`is`(x: Any) = x\nval g = 1 `is` $GATEWAY",
+            "infix fun Any.`as?`(x: Any) = x\nval g = 1 `as?` $GATEWAY",
         ).forEach { assertTrue(built(it), it) }
         listOf(
             "fun a(gateway: $GATEWAY) = gateway.sessionFactory",
@@ -578,6 +588,26 @@ class WriteGateArchitectureTest {
         }.toList()
         assertTrue(mainSources(repository, except = emptySet()).count() > MIN_SOURCES * 2)
         assertSameLines(OTHER_WRITES, reaching)
+    }
+
+    /** The write channel's package is no port; every other way to the port still counts (M4-5, step A2). */
+    @Test
+    fun theSessionPortScanSeesEveryShape() {
+        listOf(
+            "override val writes: MachineWrites = NoWrites",
+            "import io.github.johnnycube.$APP.data.talos.writes.TalosWriteChannels",
+            "import io . github . johnnycube . $APP . data . talos . writes . WriteConnection",
+            "package io.github.johnnycube.$APP.data.talos.writes",
+            "val c = io.github.johnnycube.$APP.data.talos.writes.TalosWriteChannels",
+        ).forEach { assertFalse(SESSION_PORTS.containsMatchIn(code(it)), it) }
+        listOf(
+            "suspend fun a(s: ClusterSession, t: WriteTicket) = s.writes.send(t)",
+            "suspend fun a(talos: ClusterSession, t: WriteTicket) = talos.writes.send(t)",
+            "suspend fun a(t: WriteTicket) = data.talos.writes.send(t)",
+            "suspend fun a(t: WriteTicket) = my.data.talos.writes.send(t)",
+            "val w = session::writes",
+            "fun a(writes: MachineWrites) = writes",
+        ).forEach { assertTrue(SESSION_PORTS.containsMatchIn(code(it)), it) }
     }
 
     /**
@@ -1086,7 +1116,7 @@ class WriteGateArchitectureTest {
         /** Where [WRITE_MARKER] may be named: the root build file, for the check, and the write channel's build file. */
         val WRITE_MARKER_HOMES = setOf("build.gradle.kts", "data-talos-writes/build.gradle.kts")
 
-        /** The gateway and its write channel, which hold the library and the credentials (the second does not exist yet). */
+        /** The gateway and its write channel, which hold the library and the credentials. */
         val GATEWAY_MODULES = setOf("data-talos", "data-talos-writes")
 
         /**
@@ -1095,9 +1125,17 @@ class WriteGateArchitectureTest {
          */
         const val GATEWAY = "TalosSessionFactory"
         const val GATEWAY_FACTORY = "readOnly"
+
+        /** The write channel's type (M4-5, step A2), which only the graph builds too. */
+        const val WRITE_CHANNEL = "TalosWriteChannels"
+
+        /** Each type the graph alone builds, and the modules that declare and use it, which the scan leaves out. */
+        val GATEWAY_TYPES = mapOf(GATEWAY to GATEWAY_MODULES, WRITE_CHANNEL to setOf("data-talos-writes"))
         val GATEWAY_BUILDERS = listOf(
             "app-android/src/main/kotlin/io/github/johnnycube/poctos/app/AppGraph.kt: " +
-                "fun provideTalosSessionFactory(authority: WriteWindow): TalosSessionFactory = TalosSessionFactory(Dispatchers.IO, authority)",
+                "fun provideTalosWriteChannels(authority: WriteWindow): TalosWriteChannels = TalosWriteChannels.create(authority)",
+            "app-android/src/main/kotlin/io/github/johnnycube/poctos/app/AppGraph.kt: " +
+                "fun provideTalosSessionFactory(channels: TalosWriteChannels): TalosSessionFactory = TalosSessionFactory(Dispatchers.IO, channels)",
         )
 
         /**
@@ -1105,7 +1143,7 @@ class WriteGateArchitectureTest {
          * dot, a class by its full name. Bouncy Castle reads the talosconfig's keys and certificates; its TLS is not here.
          */
         val GATEWAY_NAMES = listOf(
-            "io.github.johnnycube.poctos.domain.",
+            "io.github.johnnycube.poctos.domain.", "io.github.johnnycube.poctos.data.talos.writes.",
             "io.github.johnnycube.taloskmp.client.", "io.github.johnnycube.taloskmp.config.",
             "kotlin.", "kotlinx.coroutines.",
             "org.bouncycastle.asn1.", "org.bouncycastle.cert.", "org.bouncycastle.jce.provider.", "org.bouncycastle.openssl.",
@@ -1157,11 +1195,21 @@ class WriteGateArchitectureTest {
             "data-talos/build.gradle.kts: val repositorySources = rootProject.fileTree(rootProject.rootDir) {",
         )
 
-        /** The ports of a session that change a machine; its declaration (`override val writes`) does not count. */
-        val SESSION_PORTS = Regex("""(?<!val )\bwrites\b""")
+        /**
+         * The ports of a session that change a machine; its declaration (`override val writes`) and the write channel's
+         * package path (`io.github.johnnycube.poctos.data.talos.writes`, by import or fully qualified) do not count. Any
+         * other prefix does: a receiver named `talos` is a receiver.
+         */
+        val SESSION_PORTS = Regex("""(?<!val )(?<!\bio\s{0,20}\.\s{0,20}github\s{0,20}\.\s{0,20}johnnycube\s{0,20}\.\s{0,20}""" +
+            """$APP\s{0,20}\.\s{0,20}data\s{0,20}\.\s{0,20}talos\s{0,20}\.\s{0,20})\bwrites\b""")
 
         /** The other uses of [SESSION_PORTS] outside the domain and its fakes ([noOtherModuleReachesAPortOfASession]). */
-        val OTHER_WRITES = emptyList<String>()
+        val OTHER_WRITES = listOf(
+            // The gateway's sessions hand on the write channel's writes (M4-5, step A2).
+            "data-talos/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/TalosSessions.kt: writes: MachineWrites?,",
+            "data-talos/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/TalosSessions.kt: " +
+                "override val writes: MachineWrites = writes ?: NoWrites",
+        )
 
         // The same in pock8s and poctos.
 
@@ -1343,9 +1391,28 @@ class WriteGateArchitectureTest {
             if (line.startsWith("import ")) return !IMPORT_AS.containsMatchIn(line)
             val near = code.substring(maxOf(0, name.first - 200), name.first)
             val before = (PACKAGE_BEFORE.find(near)?.let { near.substring(0, it.range.first) } ?: near).trimEnd()
-            return (before.endsWith(":") && !before.endsWith("::") && !before.endsWith("?:")) || before.endsWith("<") ||
+            return (before.endsWith(":") && !before.endsWith("::") && !before.endsWith("?:")) || opensTypeArguments(before, before.length - 1) ||
                 TYPE_KEYWORD.containsMatchIn(before) || (before.endsWith(",") && inTypeArguments(before))
         }
+
+        /**
+         * Whether the `<` at [at] opens a type argument list: it follows a capitalised name (`List<`, `Map <`), not a value
+         * it compares (`1 < 2`, A1 leftover L3). A generic call with lower-case name (`listOf<T>()`) counts as a value,
+         * which keeps the scan on the strict side.
+         */
+        private fun opensTypeArguments(text: String, at: Int): Boolean =
+            at >= 0 && text[at] == '<' && CAPITALISED_BEFORE.containsMatchIn(text.substring(0, at))
+
+        private val CAPITALISED_BEFORE = Regex("""\b[A-Z]\w*\s*$""")
+
+        /**
+         * The code view of [usedAsValue]: [code], with backticked names that read like a type keyword (`` `as` ``,
+         * `` `is` ``) renamed first, since [code] drops the backticks and an infix call of such a function would then read
+         * as a cast or a type check (A1 leftover L3).
+         */
+        fun valueView(source: String): String = code(source.replace(BACKTICKED_TYPE_KEYWORD, "backticked"))
+
+        private val BACKTICKED_TYPE_KEYWORD = Regex("""`(!?is|as\??)`""")
 
         /** Whether the end of [before] lies in a type argument list: the nearest unclosed bracket on its line is `<`. */
         private fun inTypeArguments(before: String): Boolean {
@@ -1356,7 +1423,7 @@ class WriteGateArchitectureTest {
                 when {
                     char == '>' && at > 0 && before[at - 1] == '-' -> at--
                     char in ")]}>" -> depth++
-                    char in "([{<" -> if (depth == 0) return char == '<' else depth--
+                    char in "([{<" -> if (depth == 0) return opensTypeArguments(before, at) else depth--
                 }
                 at--
             }

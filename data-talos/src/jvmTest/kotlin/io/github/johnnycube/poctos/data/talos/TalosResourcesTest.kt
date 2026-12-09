@@ -12,6 +12,7 @@ import dev.talos.api.resource.definitions.enums.NethelpersOperationalState
 import dev.talos.api.resource.definitions.enums.NethelpersScope
 import dev.talos.api.resource.definitions.network.AddressStatusSpec
 import dev.talos.api.resource.definitions.network.LinkStatusSpec
+import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.domain.model.AddressScope
 import io.github.johnnycube.poctos.domain.model.Disk
 import io.github.johnnycube.poctos.domain.model.HardwareType
@@ -40,7 +41,7 @@ import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountSta
 class TalosResourcesTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)
-    private val factory = TalosSessionFactory(Dispatchers.IO, TestWriteAuthority().window, callTimeout = 5.seconds)
+    private val factory = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(TestWriteAuthority().window), callTimeout = 5.seconds)
 
     @AfterTest
     fun stop() = apid.close()

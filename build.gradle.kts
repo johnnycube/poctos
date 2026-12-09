@@ -193,8 +193,8 @@ project(":domain") {
 
 // The write fence (M4-5, backlog). Only the write channel, data-talos-writes, may have talos-kmp's writes artifact on a
 // compile classpath and enable its marker; without the artifact no source can call a write, and the flag above keeps
-// the compiler's errors about it from being suppressed. Built in step A1 before the channel exists, so every rule here
-// holds with no such module. The same in pock8s and poctos.
+// the compiler's errors about it from being suppressed. Built in step A1 before the channel existed; step A2 made the
+// module, and step A3 gives it the writes artifact. The same in pock8s and poctos.
 //
 // - checkCompileClasspaths (build-logic, CompileClasspaths.kt) in every module, part of check, judges what each Kotlin
 //   compilation, main and test, really compiles against: the resolved graph of its compile classpath and the files its
@@ -207,7 +207,7 @@ project(":domain") {
 // - checkWriteFence (build-logic, WriteFence.kt) in the gateways is the canary: it compiles the snippets in
 //   build-logic/src/main/resources/writeFence/<module> with the catalog's Kotlin compiler against the module's own
 //   classpath and arguments and requires the errors each snippet expects. A task of its own with its own heap. The
-//   corpus is empty until the channel exists.
+//   corpus is empty until step A3 gives the channel the writes artifact.
 // - The test fixtures' marker goes to the test compilations alone, decided by the compilation's own name, not by a task
 //   name: `test`, `hostTest`, `debugUnitTest`, `debugAndroidTest`. Every other compilation is judged as main.
 //

@@ -52,6 +52,7 @@ class WriteFenceReportsTest {
         val id = property("buildId")
         val gateways = property("gateways").split(',').filter { it.isNotEmpty() }
         assertTrue(GATEWAY in gateways, "gateways: $gateways")
+        assertEquals(SNIPPETS.keys, gateways.toSet(), "every gateway runs the canary, the write channel too")
         val bad = gateways.mapNotNull { name ->
             val lines = report(name, "write-fence.txt")
             val corpus = repository.resolve("build-logic/src/main/resources/writeFence/$name")
@@ -79,7 +80,7 @@ class WriteFenceReportsTest {
         const val GATEWAY = "data-talos"
         const val MIN_MODULES = 10
 
-        /** How many snippets each gateway's corpus holds; none until the write channel exists (step A3). */
-        val SNIPPETS = mapOf("data-talos" to 0)
+        /** How many snippets each gateway's corpus holds; none until step A3 puts the writes artifact on the write channel. */
+        val SNIPPETS = mapOf("data-talos" to 0, "data-talos-writes" to 0)
     }
 }

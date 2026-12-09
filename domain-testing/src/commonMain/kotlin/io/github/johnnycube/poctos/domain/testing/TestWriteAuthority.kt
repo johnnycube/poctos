@@ -66,5 +66,5 @@ class TestWriteAuthority(
      * A ticket straight from [window], without a role, a confirmation or an open window: the shape of a forged ticket. A
      * gateway of this authority sends it if its window is open; a gateway of any other refuses it.
      */
-    fun ticket(cluster: ClusterId, write: MachineWrite): WriteTicket = window.ticketForTests(cluster, write)
+    suspend fun ticket(cluster: ClusterId, write: MachineWrite): WriteTicket = window.ticketForTests(cluster, write)
 }

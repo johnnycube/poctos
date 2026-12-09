@@ -4,6 +4,7 @@ import dev.talos.api.common.ContainerDriver
 import dev.talos.api.common.Data
 import dev.talos.api.machine.DmesgRequest
 import dev.talos.api.machine.LogsRequest
+import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.domain.model.LogEvent
 import io.github.johnnycube.poctos.domain.model.LogLine
 import io.github.johnnycube.poctos.domain.model.LogSource
@@ -39,7 +40,7 @@ import kotlin.time.Duration.Companion.seconds
 class TalosLogTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)
-    private val factory = TalosSessionFactory(Dispatchers.IO, TestWriteAuthority().window, callTimeout = 5.seconds)
+    private val factory = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(TestWriteAuthority().window), callTimeout = 5.seconds)
 
     @AfterTest
     fun stop() = apid.close()

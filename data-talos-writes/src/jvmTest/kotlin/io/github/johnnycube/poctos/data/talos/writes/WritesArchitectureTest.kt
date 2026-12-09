@@ -1,4 +1,4 @@
-package io.github.johnnycube.poctos.data.talos
+package io.github.johnnycube.poctos.data.talos.writes
 
 import io.github.johnnycube.poctos.domain.testing.KotlinSource
 import io.github.johnnycube.poctos.domain.testing.ShippedSources
@@ -18,7 +18,8 @@ import kotlin.test.assertTrue
  * `client::reboot`. A write built around the library, from the protocol's own requests, the machine service or a gRPC
  * method path, is the domain's `theGatewaysNameOnlyTheAllowedPackages`: the gateway names none of the protocol's
  * packages and no gRPC client. The domain's `WriteGateArchitectureTest` shows that only the window makes the tickets
- * [TalosMachineWrites] takes.
+ * [TalosMachineWrites] takes, and that only the app's graph builds the write channel ([TalosWriteChannels]) the adapter
+ * lives in (M4-5 step A2).
  */
 class WritesArchitectureTest {
     private val repository = File("..").canonicalFile
@@ -106,15 +107,46 @@ class WritesArchitectureTest {
         assertEquals(emptyList(), offenders(mapOf("x/src/commonMain/Fine.kt" to harmless)))
     }
 
+    /**
+     * M4-5 step A2: before anything else the adapter refuses a ticket the graph's window did not issue, then takes the
+     * write once and refuses one for another cluster; then it compares the client's cluster with the ticket's
+     * ([everyAdapterComparesTheClientsServerWithTheTickets]).
+     */
     @Test
-    fun theWriteAdapterClaimsItsTicketBeforeAnything() {
+    fun theWriteAdapterChecksItsTicketBeforeAnything() {
         val adapter = sources.getValue(WRITE_ADAPTER)
         val send = adapter.substringAfter("override suspend fun send(ticket: WriteTicket)").lines().drop(1)
             .filter { it.isNotBlank() && !it.trimStart().startsWith("//") }
-        assertTrue("ticket.claim(authority) ?: return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)" in send.first(), send.first())
-        assertTrue(BOUND_TO_THE_GRAPHS_WINDOW.containsMatchIn(adapter), "the authority comes from the graph, with no default")
-        assertTrue("ticket.cluster != clusterId" in send[1], send[1])
+        assertEquals("if (!ticket.issuedBy(window)) return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)", send[0].trim())
+        assertEquals("val write = ticket.takeSend() ?: return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)", send[1].trim())
+        assertTrue(BOUND_TO_THE_GRAPHS_WINDOW.containsMatchIn(adapter), "the window comes from the graph, with no default")
+        assertTrue("ticket.cluster != clusterId" in send[2], send[2])
         assertEquals(1, Regex("""override\s+suspend\s+fun""").findAll(adapter).count())
+    }
+
+    /**
+     * M4-5 step A2 (Q13): the adapter compares the client it is about to send on with the cluster the ticket's user
+     * confirmed after it took the write and before the call, and asks the ticket again right before the call.
+     */
+    @Test
+    fun everyAdapterComparesTheClientsServerWithTheTickets() {
+        val adapter = code(sources.getValue(WRITE_ADAPTER))
+        val check = SERVER_CHECK.find(adapter)
+        assertTrue(check != null, "the adapter compares the client's cluster with the ticket's")
+        val call = WRITE_CALL.find(adapter)
+        assertTrue(call != null && check.range.first < call.range.first, "before the call")
+        assertTrue(adapter.indexOf("ticket.takeSend()") in 0 until check.range.first, "after the write was taken")
+        val still = adapter.indexOf("ticket.stillAllowed()")
+        assertTrue(still > check.range.first && still < call.range.first, "and the ticket asked again right before the call")
+    }
+
+    /** Only the channel's adapter takes a ticket's write: no other main code of the repository calls takeSend or claim. */
+    @Test
+    fun onlyTheChannelsAdapterTakesATicket() {
+        val takers = sources.filterKeys { it != WRITE_ADAPTER && !it.startsWith("domain/") && !it.startsWith("domain-testing/") }
+            .flatMap { (file, text) -> TICKET_USE.findAll(code(text)).map { "$file: ${it.value}" }.toList() }
+        assertEquals(emptyList(), takers)
+        assertTrue(TICKET_USE.containsMatchIn("val w = t.takeSend()") && TICKET_USE.containsMatchIn("t.claim(window)"))
     }
 
     private fun upgrades(files: Map<String, String>): List<String> = files.flatMap { (file, text) ->
@@ -126,13 +158,20 @@ class WritesArchitectureTest {
     }
 
     private companion object {
-        const val WRITE_ADAPTER = "data-talos/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/TalosMachineWrites.kt"
+        const val WRITE_ADAPTER =
+            "data-talos-writes/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/writes/TalosMachineWrites.kt"
 
         /**
          * The adapter's window is a constructor parameter without a default: the gateway hands in the graph's one window,
          * and nothing builds a second one on the side (review of 9 December 2026).
          */
-        val BOUND_TO_THE_GRAPHS_WINDOW = Regex("""\n\s*private val authority: WriteWindow,\n""")
+        val BOUND_TO_THE_GRAPHS_WINDOW = Regex("""\n\s*private val window: WriteWindow,\n""")
+
+        /** The comparison of the client's endpoints and CA with the ticket's confirmed cluster. */
+        val SERVER_CHECK = Regex("""if \(!ticket\.server\.admits\(connected\.endpoints, connected\.caFingerprint\)\) return""")
+
+        /** A ticket's write taken: the channel's way in, or the claim the domain keeps. */
+        val TICKET_USE = Regex("""\.\s*(takeSend|claim|claimForTests)\s*\(""")
 
         const val NAMES = "reboot|shutdown|upgrade"
 

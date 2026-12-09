@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.data.talos
 
+import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.ContextCredentials
 import io.github.johnnycube.poctos.domain.model.ContextPreview
@@ -79,7 +80,7 @@ internal object LiveCluster {
             val cluster = Fixtures.cluster(endpoints = endpoints, nodes = nodes, roles = recorded).copy(caPem = credentials.caPem)
             val repository = FakeClusterRepository(listOf(cluster))
             val authority = TestWriteAuthority(TimeSource.Monotonic, verifier = verifier, clusters = repository)
-            val gateway = TalosSessionFactory(Dispatchers.IO, authority.window)
+            val gateway = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(authority.window))
             val factory = ClusterSessionFactory { stored, _ ->
                 gateway.create(stored) { Outcome.Success(VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem)) }
             }
@@ -118,7 +119,7 @@ internal object LiveCluster {
         val credentials = checkNotNull(context.credentials)
         val cluster = Fixtures.cluster(endpoints = context.endpoints, nodes = context.nodes).copy(caPem = credentials.caPem)
         val session = (
-            TalosSessionFactory(Dispatchers.IO, TestWriteAuthority().window).create(cluster) {
+            TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(TestWriteAuthority().window)).create(cluster) {
                 Outcome.Success(VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem))
             } as Outcome.Success
             ).value

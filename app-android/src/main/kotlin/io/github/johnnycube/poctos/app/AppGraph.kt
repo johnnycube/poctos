@@ -21,6 +21,7 @@ import io.github.johnnycube.poctos.data.db.SqlClusterRepository
 import io.github.johnnycube.poctos.data.talos.TalosCertificateDates
 import io.github.johnnycube.poctos.data.talos.TalosSessionFactory
 import io.github.johnnycube.poctos.data.talos.TalosconfigImport
+import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.data.vault.AuthPrompt
 import io.github.johnnycube.poctos.data.vault.BiometricPromptAuthenticator
 import io.github.johnnycube.poctos.data.vault.ForegroundActivities
@@ -112,6 +113,7 @@ interface AppGraph {
     val clusterRepository: ClusterRepository
     val writeWindow: WriteWindow
     val talosSessionFactory: TalosSessionFactory
+    val talosWriteChannels: TalosWriteChannels
     val licencesUseCases: LicencesUseCases
 
     @DependencyGraph.Factory
@@ -317,12 +319,20 @@ interface AppGraph {
     val DefaultClusterSessions.bindClusterSessions: ClusterSessions
 
     /**
-     * The gateway, with the graph's one window: every session's writes send only tickets it minted. The client key leaves
-     * the vault only when a session opens, and lives as long as that session.
+     * The write channel, with the graph's one window: it sends only the tickets that window issued, and only to the
+     * cluster their user confirmed (M4-5 step A2). Nothing else builds one.
      */
     @Provides
     @SingleIn(AppScope::class)
-    fun provideTalosSessionFactory(authority: WriteWindow): TalosSessionFactory = TalosSessionFactory(Dispatchers.IO, authority)
+    fun provideTalosWriteChannels(authority: WriteWindow): TalosWriteChannels = TalosWriteChannels.create(authority)
+
+    /**
+     * The gateway, with the graph's one write channel: every session's writes come from it. The client key leaves the
+     * vault only when a session opens, and lives as long as that session.
+     */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideTalosSessionFactory(channels: TalosWriteChannels): TalosSessionFactory = TalosSessionFactory(Dispatchers.IO, channels)
 
     @Provides
     fun provideClusterSessionFactory(gateway: TalosSessionFactory): ClusterSessionFactory = BuildVariant.clusterSessionFactory(gateway)

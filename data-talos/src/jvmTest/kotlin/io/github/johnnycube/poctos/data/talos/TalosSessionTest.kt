@@ -13,6 +13,7 @@ import dev.talos.api.resource.definitions.cluster.MemberSpec
 import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusStatus
+import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.Outcome
@@ -49,7 +50,7 @@ import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
 class TalosSessionTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)
-    private val factory = TalosSessionFactory(Dispatchers.IO, TestWriteAuthority().window, callTimeout = 5.seconds)
+    private val factory = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.create(TestWriteAuthority().window), callTimeout = 5.seconds)
 
     /** Holds the answer of a call that the test lets the server keep open. */
     private val answer = CountDownLatch(1)
@@ -275,7 +276,7 @@ class TalosSessionTest {
         val building = CountDownLatch(1)
         val built = CompletableDeferred<RecordingClient>()
         val release = CountDownLatch(1)
-        val factory = TalosSessionFactory(Dispatchers.IO, 5.seconds, TestWriteAuthority().window) { endpoints, ca, identity, timeout ->
+        val factory = TalosSessionFactory(Dispatchers.IO, 5.seconds, TalosWriteChannels.create(TestWriteAuthority().window)) { endpoints, ca, identity, timeout ->
             building.countDown()
             release.await(10, TimeUnit.SECONDS)
             RecordingClient(TalosClients.create(endpoints, ca, identity, timeout)).also { built.complete(it) }

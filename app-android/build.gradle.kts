@@ -309,6 +309,7 @@ dependencies {
     implementation(project(":data-db"))
     implementation(project(":data-vault"))
     implementation(project(":data-talos"))
+    implementation(project(":data-talos-writes"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.lifecycle.process)

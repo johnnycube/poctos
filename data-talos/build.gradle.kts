@@ -21,6 +21,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.talos.kmp.config)
             implementation(libs.talos.kmp.client)
+            // The write channel (M4-5): the sessions take their MachineWrites from it, and send no write themselves.
+            implementation(project(":data-talos-writes"))
             // Certificates of a talosconfig are read with Bouncy Castle, as talos-kmp reads them: the JDK and Android
             // name Ed25519 keys differently, and older Android cannot parse Ed25519 certificates at all.
             implementation(libs.bouncycastle.prov)
