@@ -21,15 +21,21 @@ import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.NotSentReason as LibraryNotSent
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
+import io.github.johnnycube.taloskmp.client.TalosFenceRefusedException
 import io.github.johnnycube.taloskmp.client.TalosWriterProvider
 import io.github.johnnycube.taloskmp.client.WriteAccepted
+import io.github.johnnycube.taloskmp.writes.ConnectionTrust
 import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriter
+import io.github.johnnycube.taloskmp.writes.TrustKind
 import io.github.johnnycube.taloskmp.writes.WriteAction
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.lang.reflect.Proxy
+import java.security.MessageDigest
+import java.util.Base64
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.test.Test
@@ -63,6 +69,9 @@ class TalosWriteChannelsTest {
     /** Runs after an attempt left, before it fails or is accepted: a lock that closes the session under the call. */
     private var afterSending: () -> Unit = {}
 
+    /** A client the session closed: every write fails before an attempt, as talos-kmp's does. */
+    private var clientClosed = false
+
     /** How many writers the channel built. */
     private var writers = 0
 
@@ -72,6 +81,9 @@ class TalosWriteChannelsTest {
 
     /** Called after a failed attempt, before the next is asked: the library's own wait between endpoints. */
     private var betweenAttempts: () -> Unit = {}
+
+    /** The trust the client's attempts report: by default exactly the fixtures' CA PEM, one certificate. */
+    private var trust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf(digest(FIXTURE_CA)))
 
     /** Changes what an attempt says before the check is asked: a client that would send another write than asked. */
     private var tamper: (OutgoingWrite) -> OutgoingWrite = { it }
@@ -88,10 +100,10 @@ class TalosWriteChannelsTest {
             }
 
             override suspend fun reboot(node: String, mode: RebootMode): WriteAccepted =
-                write(check, OutgoingWrite(WriteAction.REBOOT, node, "-", mode, false, null, false, 1), "reboot($node)")
+                write(check, OutgoingWrite(WriteAction.REBOOT, node, "-", trust, mode, false, null, false, 1), "reboot($node)")
 
             override suspend fun shutdown(node: String, force: Boolean): WriteAccepted =
-                write(check, OutgoingWrite(WriteAction.SHUTDOWN, node, "-", null, force, null, false, 1), "shutdown($node)")
+                write(check, OutgoingWrite(WriteAction.SHUTDOWN, node, "-", trust, null, force, null, false, 1), "shutdown($node)")
 
             override suspend fun upgrade(
                 node: String,
@@ -100,13 +112,15 @@ class TalosWriteChannelsTest {
                 force: Boolean,
                 rebootMode: RebootMode,
                 timeout: Duration,
-            ): WriteAccepted = write(check, OutgoingWrite(WriteAction.UPGRADE, node, "-", rebootMode, force, image, stage, 1), "upgrade($node)")
+            ): WriteAccepted = write(check, OutgoingWrite(WriteAction.UPGRADE, node, "-", trust, rebootMode, force, image, stage, 1), "upgrade($node)")
         }
 
         private fun write(check: SendCheck, asked: OutgoingWrite, call: String): WriteAccepted {
+            // As talos-kmp: a closed client sends nothing, and its writer does not ask the check.
+            if (clientClosed) throw TalosException.Unavailable("the client was closed")
             dials.forEachIndexed { index, endpoint ->
                 val attempt = tamper(
-                    OutgoingWrite(asked.action, asked.node, endpoint, asked.rebootMode, asked.force, asked.image, asked.stage, index + 1),
+                    OutgoingWrite(asked.action, asked.node, endpoint, trust, asked.rebootMode, asked.force, asked.image, asked.stage, index + 1),
                 )
                 if (!check.allows(attempt)) throw TalosException.NotSent(LibraryNotSent.REFUSED, attempt.attempt)
                 if (endpoint in unreachable) {
@@ -231,16 +245,16 @@ class TalosWriteChannelsTest {
     @Test
     fun anAttemptThatIsNotTheConfirmedWriteSendsNothing() = runTest {
         val changes = listOf<(OutgoingWrite) -> OutgoingWrite>(
-            { OutgoingWrite(it.action, "10.0.0.22", it.endpoint, it.rebootMode, it.force, it.image, it.stage, it.attempt) },
-            { OutgoingWrite(WriteAction.SHUTDOWN, it.node, it.endpoint, null, false, null, false, it.attempt) },
-            { OutgoingWrite(WriteAction.UPGRADE, it.node, it.endpoint, RebootMode.DEFAULT, false, "ghcr.io/x/installer:v1", false, it.attempt) },
-            { OutgoingWrite(it.action, it.node, it.endpoint, RebootMode.POWERCYCLE, false, null, false, it.attempt) },
+            { OutgoingWrite(it.action, "10.0.0.22", it.endpoint, it.trust, it.rebootMode, it.force, it.image, it.stage, it.attempt) },
+            { OutgoingWrite(WriteAction.SHUTDOWN, it.node, it.endpoint, it.trust, null, false, null, false, it.attempt) },
+            { OutgoingWrite(WriteAction.UPGRADE, it.node, it.endpoint, it.trust, RebootMode.DEFAULT, false, "ghcr.io/x/installer:v1", false, it.attempt) },
+            { OutgoingWrite(it.action, it.node, it.endpoint, it.trust, RebootMode.POWERCYCLE, false, null, false, it.attempt) },
         )
         changes.forEach { change ->
             tamper = change
             assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket()))
         }
-        tamper = { OutgoingWrite(it.action, it.node, it.endpoint, null, true, null, false, it.attempt) }
+        tamper = { OutgoingWrite(it.action, it.node, it.endpoint, it.trust, null, true, null, false, it.attempt) }
         assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), sendShutdown())
         assertTrue(calls.isEmpty())
     }
@@ -284,12 +298,12 @@ class TalosWriteChannelsTest {
     }
 
     /**
-     * The run-time fence of talos-kmp refusing a request, while the session is open, is a fault of the library, with
-     * nothing sent: no retry, and the action log says LIBRARY_REFUSED.
+     * talos-kmp's path guard refusing a request (`TalosFenceRefusedException`) is a fault of the library, with nothing
+     * sent: no retry, and the action log says LIBRARY_REFUSED.
      */
     @Test
     fun theLibrarysOwnRefusalIsAFaultOfTheLibrary() = runTest {
-        failing = IllegalStateException(TRANSPORT_REFUSED)
+        failing = TalosFenceRefusedException(REFUSED_PATH)
         val result = send(ticket())
         assertEquals(WriteResult.Refused(LIBRARY_REFUSED, LIBRARY_REFUSED_DETAIL), result)
         assertTrue((LIBRARY_REFUSED as TalosFailure.Unexpected).message.contains("fault of the library"), "$result")
@@ -297,18 +311,43 @@ class TalosWriteChannelsTest {
     }
 
     /**
-     * The same exception from a session that closed while the call was out (a lock, an eviction, a removal) does not
-     * prove that nothing left: an unknown outcome (A3 review M2). talos-kmp 0.3.0 itself ends a write whose client closed
-     * under it as `UnknownOutcome` or `Unavailable`; the fake throws the library's one `IllegalStateException` with the
-     * session closed at that moment, the case kube-kmp has in pock8s.
+     * Any other `IllegalStateException` is no proof that nothing left: the channel does not catch it, and the domain's
+     * send makes it an unknown outcome (`EXCEPTION`).
      */
     @Test
-    fun theLibrarysFaultFromAClosedSessionIsAnUnknownOutcome() = runTest {
+    fun anotherIllegalStateIsNotTakenForNothingSent() = runTest {
+        failing = IllegalStateException("something else")
+        val ticket = ticket()
+        assertFailsWith<IllegalStateException> { send(ticket) }
+    }
+
+    /**
+     * A write the session's close cut short (a lock, an eviction, a removal) ends, in talos-kmp, as `UnknownOutcome`:
+     * the request may have left. The channel names the reason, `SESSION_CLOSED`.
+     */
+    @Test
+    fun aWriteTheSessionsCloseCutShortIsAnUnknownOutcome() = runTest {
         val connection = FakeConnection()
-        failing = IllegalStateException(TRANSPORT_REFUSED)
+        failing = TalosException.UnknownOutcome(null, "the call to 10.0.0.10:50000 broke after the write may have left")
         afterSending = { connection.closed.value = true }
         assertEquals(WriteResult.Unknown("SESSION_CLOSED"), send(ticket(), connection))
         assertEquals(1, calls.size)
+    }
+
+    /** A client the session closed before an attempt fails it as `Unavailable`, before the check: nothing was sent. */
+    @Test
+    fun aClientClosedBeforeAnAttemptSendsNothing() = runTest {
+        val connection = FakeConnection()
+        connection.opening = {
+            connection.closed.value = true
+            clientClosed = true
+        }
+        assertEquals(WriteResult.NotSent(NotSentReason.SESSION), send(ticket(), connection))
+        assertTrue(calls.isEmpty())
+        // Unavailable from an open session is the gateway's failure, as before.
+        clientClosed = false
+        failing = TalosException.Unavailable("down")
+        assertEquals(WriteResult.Refused(TalosFailure.Unreachable("mapped: down")), send(ticket()))
     }
 
     /**
@@ -341,9 +380,81 @@ class TalosWriteChannelsTest {
         return send(authority.ticket(lab.id, MachineWrite("10.0.0.21", MachineAction.Shutdown)))
     }
 
+    /**
+     * Another CA, on the confirmed endpoints, is another server: what the attempt's connection trusts is compared with
+     * the confirmed cluster's stored CA, so a session built with another CA sends nothing (A2 review L5, closed).
+     */
+    @Test
+    fun anotherCaIsAnotherServer() = runTest {
+        trust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf(digest(OTHER_CA)))
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(ticket()))
+        trust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf(digest(FIXTURE_CA).uppercase()))
+        assertIs<WriteResult.Accepted>(send(ticket()), "the same digest in capitals is the same CA")
+        assertEquals(1, calls.size)
+    }
+
+    /**
+     * Every certificate of the CA PEM is a trust anchor, so the whole list is bound, in order: one certificate more, one
+     * fewer, or the same two in another order is another server; the confirmed bundle of two is sent.
+     */
+    @Test
+    fun anAddedCertificateIsAnotherServer() = runTest {
+        trust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf(digest(FIXTURE_CA), digest(OTHER_CA)))
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(ticket()), "one added to the confirmed one")
+        val bundle = registered(pem(CA_ONE, CA_TWO))
+        trust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf(digest(CA_ONE)))
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(ticketOf(bundle), cluster = bundle.id), "the first alone")
+        trust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf(digest(CA_TWO), digest(CA_ONE)))
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(ticketOf(bundle), cluster = bundle.id), "another order")
+        assertTrue(calls.isEmpty())
+        trust = ConnectionTrust(TrustKind.CUSTOM_CA, listOf(digest(CA_ONE), digest(CA_TWO)))
+        assertEquals(WriteResult.Accepted("actor-1", ""), send(ticketOf(bundle), cluster = bundle.id))
+    }
+
+    /** A connection whose trust talos-kmp cannot name (a transport a consumer built) never matches a confirmed CA. */
+    @Test
+    fun anUnknownTrustIsAnotherServer() = runTest {
+        trust = ConnectionTrust(TrustKind.UNKNOWN)
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(ticket()))
+        // A stored CA that holds no certificate admits no trust at all.
+        val empty = registered("no certificate here")
+        trust = ConnectionTrust(TrustKind.UNKNOWN)
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(ticketOf(empty), cluster = empty.id))
+        assertTrue(calls.isEmpty())
+    }
+
+    /** A registration of [lab]'s endpoints under another id with [caPem], stored where the window reads it. */
+    private suspend fun registered(caPem: String): io.github.johnnycube.poctos.domain.model.TalosCluster {
+        val cluster = Fixtures.cluster(id = "bundle-${clusters.observeAll().first().size}", endpoints = lab.endpoints, roles = Fixtures.roles(TalosRole.ADMIN))
+            .copy(caPem = caPem)
+        clusters.save(cluster)
+        return cluster
+    }
+
+    private suspend fun ticketOf(cluster: io.github.johnnycube.poctos.domain.model.TalosCluster): WriteTicket {
+        val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(cluster.id)) as Outcome.Success).value
+        assertIs<OpenWriteWindow.Result.Opened>(authority.openWriteWindow(cluster.id, proof))
+        return authority.ticket(cluster.id, reboot)
+    }
+
     private companion object {
-        /** talos-kmp's message when its transport refuses a request (`notAllowed`). */
-        const val TRANSPORT_REFUSED =
-            "the transport refused /machine.MachineService/Reboot, which this call may not send; nothing was sent. This is a fault of talos-kmp"
+        /** The DER bytes of the fixtures' CA PEM, whose body is `TEST`. */
+        val FIXTURE_CA: ByteArray = Base64.getDecoder().decode("TEST")
+        val OTHER_CA: ByteArray = "another CA".encodeToByteArray()
+        val CA_ONE: ByteArray = "the first CA of a bundle".encodeToByteArray()
+        val CA_TWO: ByteArray = "the second CA of a bundle".encodeToByteArray()
+
+        /** The SHA-256 of [der], lowercase hex: what talos-kmp reports per certificate. */
+        fun digest(der: ByteArray): String =
+            MessageDigest.getInstance("SHA-256").digest(der).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+
+        /** A PEM of one `CERTIFICATE` block per DER, in order, with 64 characters per line. */
+        fun pem(vararg ders: ByteArray): String = ders.joinToString("") { der ->
+            "-----BEGIN CERTIFICATE-----\n" + Base64.getEncoder().encodeToString(der).chunked(64).joinToString("\n") +
+                "\n-----END CERTIFICATE-----\n"
+        }
+
+        /** A path talos-kmp's guard refuses: a write method without the writer's gate. */
+        const val REFUSED_PATH = "/machine.MachineService/Reboot"
     }
 }

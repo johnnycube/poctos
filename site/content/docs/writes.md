@@ -121,10 +121,10 @@ such:
 - **Not sent.** The window closed, the app locked, the connection could not be opened, the machine at the address
   answered as another machine or not at all right before the write left, or etcd could no longer be shown to keep
   its quorum, and poctos says that nothing was sent. poctos checks right before each endpoint is tried that the write
-  goes to an endpoint of the cluster you confirmed. If it would go elsewhere, because the cluster's endpoints changed
-  since you confirmed, poctos says "The write would have gone to another server than the one you confirmed. Open the
-  cluster and confirm again." and the action log names it `SERVER_CHANGED`. A server with another certificate
-  authority at a confirmed endpoint is not reached at all: the connection refuses it.
+  goes to an endpoint of the cluster you confirmed, over a connection that trusts exactly that cluster's certificate
+  authority. If it would go elsewhere, because the cluster's endpoints or its certificate authority changed since you
+  confirmed, poctos says "The write would have gone to another server than the one you confirmed. Open the cluster
+  and confirm again." and the action log names it `SERVER_CHANGED`.
 
 Following is a read: it goes on after the window closed, pauses while poctos is locked and continues after you unlock.
 

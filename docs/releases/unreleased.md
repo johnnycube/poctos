@@ -22,8 +22,9 @@
   write authority: every write ticket names the window that minted it, and one write channel, built once with the
   app's one window, sends only tickets of that window, which checks the role and the confirmation from its own
   settings, never from the caller. Right before each endpoint is tried, the channel checks that the write is exactly
-  the one you confirmed and goes to an endpoint of the cluster you confirmed; otherwise nothing is sent, and for
-  another endpoint poctos tells you: "The write would have gone to another server than the one you confirmed. Open
+  the one you confirmed and goes to an endpoint of the cluster you confirmed, over a connection that trusts exactly its
+  certificate authority; otherwise nothing is sent, and for
+  another server poctos tells you: "The write would have gone to another server than the one you confirmed. Open
   the cluster and confirm again." A lock or a closed window while the library waits for the next endpoint stops the
   write too. Only that channel's code can send a write at all: the build gives talos-kmp's write
   API to no other part of the app, and tests compile the forgeries reviews found and check that the compiler refuses

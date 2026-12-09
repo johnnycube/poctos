@@ -12,6 +12,7 @@ import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.TalosException
+import io.github.johnnycube.taloskmp.client.TalosFenceRefusedException
 import io.github.johnnycube.taloskmp.client.writer
 import io.github.johnnycube.taloskmp.writes.TalosWriter
 import kotlin.coroutines.cancellation.CancellationException
@@ -28,12 +29,14 @@ import kotlin.coroutines.cancellation.CancellationException
  * library's defaults: no force and no power cycle (Q68); the library's upgrade is never called (Q66), and the check
  * refuses one. Nothing is repeated here or in the library.
  *
- * What the call ends with, in this order: the check's refusal, certain and never retried; a cancellation, rethrown as
- * it is, never taken for "nothing was sent" (the domain's send tells its own from one that came out of the call,
- * `SENDER_CANCELLED`); the library's unknown outcome; its other failures, through the gateway's mapping; and an
- * `IllegalStateException`, which is the library's fault with nothing sent while the session is open
- * ([LIBRARY_REFUSED_DETAIL] in the action log), but an unknown outcome once it closed ([LibraryFault]). On the JVM a
- * cancellation is an `IllegalStateException` too, so its catch comes first (A3 review M1).
+ * What the call ends with, in this order, as in pock8s: the check's refusal, certain and never retried; a cancellation,
+ * rethrown as it is, never taken for "nothing was sent" (the domain's send tells its own from one that came out of the
+ * call, `SENDER_CANCELLED`); the library's unknown outcome, `SESSION_CLOSED` when the session closed under it; its
+ * other failures, through the gateway's mapping, but `Unavailable` from a closed session is "not sent"
+ * ([NotSentReason.SESSION]): talos-kmp gives it for a client closed before an attempt, with nothing sent; and
+ * `TalosFenceRefusedException`, its path guard refusing the request, a fault of the library with nothing sent
+ * ([LIBRARY_REFUSED_DETAIL] in the action log), never retried. On the JVM a cancellation is an `IllegalStateException`,
+ * as that exception is, so its catch comes first (A3 review M1).
  */
 internal class TalosMachineWrites(
     private val clusterId: ClusterId,
@@ -63,20 +66,23 @@ internal class TalosMachineWrites(
             val reason = if (armed.check.refusal == TicketCheck.Refusal.SERVER) NotSentReason.SERVER_CHANGED else NotSentReason.TICKET_REFUSED
             WriteResult.NotSent(reason)
         } catch (e: CancellationException) {
-            // The request may have left: never "nothing was sent". Before the IllegalStateException below, which it is.
+            // The request may have left: never "nothing was sent". Before the fence refusal below: both are IllegalStateExceptions.
             throw e
         } catch (e: TalosException.UnknownOutcome) {
-            WriteResult.Unknown(e.status ?: NO_ANSWER)
+            WriteResult.Unknown(if (connection.closed.value) SendMachineWrite.SESSION_CLOSED else e.status ?: NO_ANSWER)
         } catch (e: TalosException) {
-            WriteResult.Refused(connection.failure(e))
+            // A client closed before an attempt is Unavailable, with nothing sent.
+            if (e is TalosException.Unavailable && connection.closed.value) {
+                WriteResult.NotSent(NotSentReason.SESSION)
+            } else {
+                WriteResult.Refused(connection.failure(e))
+            }
         } catch (e: IllegalArgumentException) {
             // The library refuses a node it cannot name before any call: nothing left.
             WriteResult.Refused(TalosFailure.Unexpected(e.message.orEmpty().take(MAX_MESSAGE)))
-        } catch (e: IllegalStateException) {
-            when (connection.libraryFault()) {
-                LibraryFault.CLOSED_IN_FLIGHT -> WriteResult.Unknown(SendMachineWrite.SESSION_CLOSED)
-                LibraryFault.REFUSED -> WriteResult.Refused(LIBRARY_REFUSED, LIBRARY_REFUSED_DETAIL)
-            }
+        } catch (e: TalosFenceRefusedException) {
+            // talos-kmp's path guard refused the request: a fault of the library, nothing sent, not tried again.
+            WriteResult.Refused(LIBRARY_REFUSED, LIBRARY_REFUSED_DETAIL)
         }
     }
 

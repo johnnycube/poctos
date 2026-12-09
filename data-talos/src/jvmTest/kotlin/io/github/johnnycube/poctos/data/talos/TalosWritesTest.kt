@@ -232,8 +232,8 @@ class TalosWritesTest {
     /**
      * M4-5 steps A2 and A3 (Q13): a session of the ticket's cluster id whose client was built for other endpoints sends
      * nothing, decided by the endpoint talos-kmp names for the attempt; the ticket names the cluster the user confirmed,
-     * not only its id. A client of the confirmed endpoints that trusts another CA is no longer refused by the channel (the
-     * library does not report the CA): the TLS handshake refuses the server, so the request still never leaves.
+     * not only its id. A client of the confirmed endpoints that trusts another CA is refused by the channel too: talos-kmp
+     * names the trust of every attempt (`OutgoingWrite.trust`), and the check compares it with the confirmed CA.
      */
     @Test
     fun aClientOfAnotherServerSendsNothing() = runBlocking<Unit> {
@@ -245,13 +245,32 @@ class TalosWritesTest {
         }
         val otherCa = keptTicket(lab)
         gateway(lab.trusting(TestPki.pem(TestPki().ca))).use {
-            assertIs<WriteResult.Refused>(it.writes.send(otherCa))
+            assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), it.writes.send(otherCa))
         }
         clusters.save(lab)
         gateway(lab).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(moved), "and the ticket is spent") }
         assertTrue(apid.requests.isEmpty())
         // The cluster as confirmed sends.
         gateway(lab).use { assertIs<WriteResult.Accepted>(it.writes.send(keptTicket(lab))) }
+    }
+
+    /**
+     * The channel reads the stored CA PEM as talos-kmp does: the SHA-256 of each certificate, in order. A write goes out
+     * only when the two agree, so this holds the channel's reading to the library's, on a bundle of two certificates
+     * written with a comment and CRLF line ends. A session that trusts only the first of the confirmed two sends nothing.
+     */
+    @Test
+    fun aCaBundleIsReadAsTheLibraryReadsIt() = runBlocking<Unit> {
+        val bundle = "# the lab's CA, and the next one\r\n" + (TestPki.pem(pki.ca) + TestPki.pem(TestPki().ca)).replace("\n", "\r\n")
+        val lab = cluster("lab", TalosRole.ADMIN).trusting(bundle)
+        clusters.save(lab)
+        openWindow(lab.id)
+        gateway(lab).use { assertIs<WriteResult.Accepted>(it.writes.send(keptTicket(lab))) }
+        val first = keptTicket(lab)
+        gateway(lab.trusting(TestPki.pem(pki.ca))).use {
+            assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), it.writes.send(first))
+        }
+        assertEquals(1, writes.received.size)
     }
 
     /**

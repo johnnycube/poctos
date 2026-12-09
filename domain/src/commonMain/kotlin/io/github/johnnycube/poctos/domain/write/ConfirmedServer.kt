@@ -3,8 +3,8 @@ package io.github.johnnycube.poctos.domain.write
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 
 /**
- * Where a ticket's write may go (M4-5, design question Q13): the confirmed cluster's endpoints, as the window read them
- * from its own repository when it minted the ticket. The write channel's check compares the endpoint of every attempt
+ * Where a ticket's write may go (M4-5, design question Q13): the confirmed cluster's endpoints and the CA its client must
+ * trust, as the window read them from its own repository when it minted the ticket. The write channel's check compares the endpoint of every attempt
  * talos-kmp is about to send (`OutgoingWrite.endpoint`, from the client's own transports) with them ([admits]), so a
  * client built for another cluster sends nothing, whatever cluster id the gateway wired it to (step A3; in step A2 the
  * channel compared the gateway's report instead).
@@ -15,14 +15,17 @@ import io.github.johnnycube.poctos.domain.model.TalosCluster
  * no library, and the strictest friction of a server (Q96, [sameServer]) is decided here; the write channel's tests hold it
  * to the library's parser.
  *
- * Only the endpoint is bound. The CA the client trusts is no longer compared: the library does not report it, and the
- * gateway's word for it was what step A3 dropped. A client built for the same endpoints with another CA would reach only
- * a server that CA vouches for, and the friction of a write is the strictest of every registration of the server (Q96).
+ * The CA is bound too ([caPem]): talos-kmp names the trust of every attempt (`OutgoingWrite.trust`, the SHA-256 of each
+ * certificate of the client's CA, from its own TLS setup), and the write channel compares it with the digests of this PEM,
+ * every certificate in order. The domain has no SHA-256 of its own, so the channel computes them. A client of the
+ * confirmed endpoints that trusts another CA, or one more certificate, sends nothing.
  */
 @ConsistentCopyVisibility
 data class ConfirmedServer private constructor(
     /** The normalised endpoints, or null when one of the stored ones does not read as an endpoint: then nothing is admitted. */
     val endpoints: Set<String>?,
+    /** The confirmed cluster's stored CA PEM, every certificate the client must trust and nothing more; null admits no trust. */
+    val caPem: String?,
 ) {
     /** Whether an attempt dialled at [endpoint] (`host:port`, as talos-kmp names it) goes to the confirmed cluster. */
     fun admits(endpoint: String): Boolean {
@@ -30,13 +33,13 @@ data class ConfirmedServer private constructor(
         return normalised(endpoint)?.let(confirmed::contains) == true
     }
 
-    override fun toString(): String = "ConfirmedServer(${endpoints?.joinToString() ?: "none"})"
+    override fun toString(): String = "ConfirmedServer(${endpoints?.joinToString() ?: "none"}${if (caPem == null) ", no CA" else ""})"
 
     internal companion object {
         /** What a client of [cluster] is compared with. */
         fun of(cluster: TalosCluster): ConfirmedServer {
             val endpoints = cluster.endpoints.map(::normalised)
-            return ConfirmedServer(endpoints.takeIf { it.isNotEmpty() && null !in it }?.filterNotNull()?.toSet())
+            return ConfirmedServer(endpoints.takeIf { it.isNotEmpty() && null !in it }?.filterNotNull()?.toSet(), cluster.caPem)
         }
 
         /**
@@ -52,7 +55,7 @@ data class ConfirmedServer private constructor(
         }
 
         /** For a ticket whose cluster the window does not know (a test's forged ticket): admits nothing. */
-        val NOWHERE: ConfirmedServer = ConfirmedServer(null)
+        val NOWHERE: ConfirmedServer = ConfirmedServer(null, null)
 
         private const val APID_PORT = 50000
         private const val MAX_PORT = 65535

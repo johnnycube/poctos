@@ -904,8 +904,8 @@ session's sends nothing. The channel takes the session's client and asks the tic
 same pre-check as pock8s's). Then one private extension, `TalosClient.writerFor(ticket, write)`, builds the library's
 writer of that client, always as `writer(TicketCheck(ticket, write))`, never `writer()` without a check, and returns
 it with its check (`Armed`); the channel calls `reboot(node)` or `shutdown(node)` on it. talos-kmp asks the check right before every endpoint attempt leaves, with
-exactly what that attempt sends (`OutgoingWrite`: the action, the node, the endpoint, the reboot mode, force, image,
-stage). `TicketCheck` (internal, final, its one constructor takes the ticket and the write it handed out) says yes only
+exactly what that attempt sends (`OutgoingWrite`: the action, the node, the endpoint, the connection's trust, the
+reboot mode, force, image, stage). `TicketCheck` (internal, final, its one constructor takes the ticket and the write it handed out) says yes only
 when, checked in this order (its `Refusal`: `SERVER`, `MISMATCH`, `LAPSED`):
 
 - the attempt's endpoint is one of the confirmed cluster's (`WriteTicket.server`, a `ConfirmedServer` the window reads
@@ -913,7 +913,13 @@ when, checked in this order (its `Refusal`: `SERVER`, `MISMATCH`, `LAPSED`):
   compared structurally, not as text, and read exactly as talos-kmp's `TalosEndpoint.parse` reads them: a leading
   `https://` and trailing slashes dropped, the host without case, an IPv6 host with or without brackets, and port 50000
   when none is given. The domain keeps that reading of its own, as it has no library; `TalosWriteChannelsTest` holds it
-  to the library's parser;
+  to the library's parser. And the attempt's connection trusts exactly the confirmed cluster's CA: talos-kmp fills in
+  `OutgoingWrite.trust` from the client's own TLS setup, `CUSTOM_CA` with the SHA-256 of the DER of each certificate of
+  its CA PEM, in order, lowercase hex. The check computes the same list from the CA PEM the window stored in the ticket
+  (`ConfirmedServer.caPem`, the cluster's stored PEM, so no migration) and requires both to be equal: another CA, one
+  certificate more or fewer, another order, a stored PEM without a certificate, or a trust the library cannot name
+  (`UNKNOWN`) is another server (`SERVER`). The domain has no SHA-256, so the channel computes the digests (`trustOf`);
+  `TalosWritesTest.aCaBundleIsReadAsTheLibraryReadsIt` holds that reading to the library's, on a bundle of two;
 - the attempt is exactly the confirmed write: the same action, reboot or shutdown and never an upgrade (Q66), the same
   node, the default reboot mode, no force, no image, no stage (Q68);
 - the ticket still holds (`stillAllowed()`): not expired, no lock or background since the confirmation, the same window
@@ -928,19 +934,24 @@ tried again. The channel catches what the call ends with in this order, as pock8
 
 1. `TalosException.NotSent`: `SERVER_CHANGED` when the check's first refusal was the server, else `TICKET_REFUSED`.
 2. A cancellation: rethrown as it is, never taken for "nothing was sent", since the request may have left. On the JVM a
-   cancellation is an `IllegalStateException`, so this catch comes before that one (A3 review M1). The domain's send
-   tells its own cancellation from one that came out of the call (`SENDER_CANCELLED`, an unknown outcome).
-3. `TalosException.UnknownOutcome`: an unknown outcome, by its gRPC status or `NO_ANSWER`.
-4. Any other `TalosException`: refused, through the gateway's mapping (`WriteConnection.failure`). An
-   `IllegalArgumentException`, a node the library cannot name before any call, is refused too.
-5. An `IllegalStateException`, through `WriteConnection.libraryFault()`. While the session is open it is talos-kmp's
-   own transport fence refusing a request its writer should not have made, a fault of the library with nothing sent:
-   refused, "talos-kmp refused to send the write, a fault of the library; nothing was sent", logged as
-   `LIBRARY_REFUSED`, and not tried again. Once the session closed (on a lock, an eviction or a removal, which close
-   its client) it proves nothing: an unknown outcome, `SESSION_CLOSED` (A3 review M2). The session marks its
-   connection closed before it closes the client. talos-kmp 0.3.0 itself ends a write whose client closed under it
-   as `UnknownOutcome` or `Unavailable`, not as this exception, so the second case is a guard; `libraryFault()` is the
-   one place to change when the library types the in-flight outcome, as kube-kmp does (its M3 on feat/writes-l1).
+   cancellation is an `IllegalStateException`, as the library's fence refusal is, so this catch comes first (A3 review
+   M1). The domain's send tells its own cancellation from one that came out of the call (`SENDER_CANCELLED`, an
+   unknown outcome).
+3. `TalosException.UnknownOutcome`: an unknown outcome, by its gRPC status or `NO_ANSWER`; `SESSION_CLOSED` when the
+   session closed (a lock, an eviction or a removal close its client), which talos-kmp reports for a write the close
+   cut short, even before its request left.
+4. Any other `TalosException`: refused, through the gateway's mapping (`WriteConnection.failure`), but
+   `TalosException.Unavailable` from a closed session is "not sent" (`NotSentReason.SESSION`): talos-kmp gives it for
+   a client closed before an attempt, with nothing sent. An `IllegalArgumentException`, a node the library cannot name
+   before any call, is refused too.
+5. `TalosFenceRefusedException`: talos-kmp's path guard refused a request its writer should not have made, a fault of
+   the library with nothing sent: refused, "talos-kmp refused to send the write, a fault of the library; nothing was
+   sent", logged as `LIBRARY_REFUSED`, and not tried again. Any other `IllegalStateException` is not caught: the
+   domain's send makes it an unknown outcome (`EXCEPTION`).
+
+The session marks its connection closed (`WriteConnection.closed`) before it closes its client, so the outcome of a
+write the close cut short names it. Since talos-kmp types its fence refusal and its closed client (feat/writes-l1),
+nothing is decided from an untyped `IllegalStateException` any more; the interim `LibraryFault` of the A3 review is gone.
 
 talos-kmp runs the call on its transport's streams, which queue no write behind other calls; the channel adds nothing
 for that.
@@ -950,18 +961,25 @@ What stays different from pock8s, and why: poctos has one adapter, so `writerFor
 exec, port forward). A refusal is `WriteResult.Refused` with a `TalosFailure` and an optional log word (`detail`),
 where pock8s has `WriteResult.Failed` with a `KubeFailure`; both log `LIBRARY_REFUSED`. A cancellation out of the call
 is rethrown here, and the domain's send makes it `SENDER_CANCELLED`; pock8s's channel makes it `SESSION_CLOSED` itself.
+The closed client has two typed outcomes here (`Unavailable` before an attempt, `UnknownOutcome` under way), where
+kube-kmp has one exception with a flag (`KubeClientClosedException(maybeSent)`). A Talos client always trusts its
+cluster's CA, so poctos has no insecure or plain-HTTP trust to refuse; pock8s does.
 A write here has no body: the check compares the action, node, endpoint and flags that talos-kmp names, not a request
 body. The write channel's module is JVM only, so its ABI dump is a JVM dump, without a klib dump.
 
 Only the identity of the cluster is bound, not the certificate (owner decision Q97: one identity per registration).
-The CA is no longer compared (step A2 compared the CA the gateway reported): talos-kmp does not report the CA of an
-attempt, and a client of the confirmed endpoints that trusts another CA reaches only a server that CA vouches for, which
-the TLS handshake decides before the request leaves (`TalosWritesTest.aClientOfAnotherServerSendsNothing`). The friction
-of a write is the strictest of every registration of the same server (Q96, "Writes"). `TalosWriteChannelsTest` shows a
+The CA is compared at send again, attempt by attempt, now from what the library reports and not from the gateway's
+word (step A2 compared the CA the gateway reported; step A3 at first bound only the endpoint): a client of the confirmed
+endpoints that trusts another CA sends nothing (`TalosWritesTest.aClientOfAnotherServerSendsNothing`). That closes the
+A2 review's limit L5 and the A3 limit that the CA was only bound when the ticket was minted. The friction of a write is
+the strictest of every registration of the same server (Q96, "Writes"). `TalosWriteChannelsTest` shows a
 ticket of a second window, a client of another endpoint, a write that is not the confirmed one, a ticket that lapses
 between two endpoint attempts, a ticket that lapses while the client opens (no writer is built), a ticket for another
-cluster and the library's own refusal, each sending nothing; and a cancellation out of the call rethrown, and the
-library's fault from a closed session an unknown outcome.
+cluster, the library's own refusal, a client closed before an attempt, another CA (`anotherCaIsAnotherServer`), one
+certificate more or fewer or reordered (`anAddedCertificateIsAnotherServer`) and a trust the library cannot name
+(`anUnknownTrustIsAnotherServer`), each sending nothing; a cancellation out of the call rethrown, another
+`IllegalStateException` not taken for "nothing sent", and a write the session's close cut short an unknown outcome
+(`SESSION_CLOSED`).
 
 **The write fence (pock8s M4-5 step A1).** Only the write channel, `data-talos-writes`, may compile against talos-kmp's
 writes artifact; a module without it cannot call a write, and no `@Suppress` changes that, because the root build file
@@ -1155,8 +1173,9 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   of another cluster, a client of another server.
 - `data-talos-writes`: the channel's refusals on a client whose writer asks the check before every endpoint attempt as
   talos-kmp's does (`TalosWriteChannelsTest`: a second window, another endpoint, another write, a lapse between two
-  attempts, a lapse while the client opens, another cluster, the library's own refusal, the same exception from a
-  closed session, a cancellation out of the call; the domain's reading of an endpoint against talos-kmp's parser),
+  attempts, a lapse while the client opens, another cluster, another CA, an added certificate, an unknown trust, the
+  library's own refusal, a client closed before or during the write, a cancellation out of the call; the domain's
+  reading of an endpoint against talos-kmp's parser),
   `WriterBytecodeTest` on the module's classes and its ABI dump, and `WritesArchitectureTest` on who uses a ticket.
   The canary's corpus (`checkWriteFence`) in both gateways.
 - `domain`: the window, the ticket, the proofs, the gate (role, friction, window, lock, one write per confirmation,
