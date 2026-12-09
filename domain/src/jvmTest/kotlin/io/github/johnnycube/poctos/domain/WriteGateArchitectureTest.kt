@@ -243,6 +243,11 @@ class WriteGateArchitectureTest {
             "val f = SendMachineWrite . MetroFactory . Companion",
             "@Suppress(\"OPT_IN_USAGE_ERROR\") fun a(w: WriteWindow) = OpenWriteWindow.forTests(w)",
             "@Suppress(\"OPT_IN_USAGE_FUTURE_ERROR\")",
+            // M4-5 (T12): every opt-in error the compiler lets a suppression open, whatever the marker.
+            "@Suppress(\"OPT_IN_USAGE\")",
+            "@Suppress(\"OPT_IN_OVERRIDE_ERROR\") override fun a() = Unit",
+            "@Suppress(\"OPT_IN_TO_INHERITANCE_ERROR\") class A : B",
+            "@file:Suppress(\"MagicNumber\", \"OPT_IN_USAGE_ERROR\")",
         ).forEach { assertTrue(suppressesVisibility(it), it) }
         listOf("@Suppress(\"DEPRECATION\")", "@Suppress(\"MagicNumber\", \"CyclomaticComplexMethod\",)", "val invisible = true")
             .forEach { assertFalse(suppressesVisibility(it), it) }
@@ -282,6 +287,145 @@ class WriteGateArchitectureTest {
             "kotlin.compiler.OPTIN=x",
         ).forEach { assertTrue(OPT_IN.containsMatchIn(it), it) }
         listOf("val option = 1", "// a plain line").forEach { assertFalse(OPT_IN.containsMatchIn(it), it) }
+    }
+
+    /**
+     * The write fence (M4-5): the library's write marker is enabled only by the write channel's build file, never named
+     * in a source, so no `@OptIn` anywhere can stand in for it. The root build file names it for `checkCompileClasspaths`,
+     * which keeps it out of every other module's compiler arguments. The marker is a second wall; the guarantee is the
+     * compile classpath.
+     */
+    @Test
+    fun onlyTheWriteChannelNamesTheWriteMarker() {
+        val repository = module.canonicalFile.parentFile
+        val naming = ShippedSources.files(repository, setOf("kt", "kts", "properties"), tests = true)
+            .filter { Regex("""\b$WRITE_MARKER\b""").containsMatchIn(it.readText()) }
+            .map { it.relativeTo(repository).invariantSeparatorsPath }
+            .filterNot { it in WRITE_MARKER_HOMES || it == "domain/src/jvmTest/kotlin/io/github/johnnycube/$APP/domain/WriteGateArchitectureTest.kt" }
+            .toList()
+        assertEquals(emptyList(), naming)
+        assertTrue(WRITE_MARKER in repository.resolve("build.gradle.kts").readText(), "the root build file hands the marker to the check")
+    }
+
+    /**
+     * The app's graph builds the gateway, with the graph's one guard, and nothing else does (A0 review): a second
+     * gateway built with a second guard would send that guard's tickets. Outside the gateway's own modules, only the
+     * graph calls [GATEWAY]'s factory or constructor, by call, reference, companion, scope function or alias.
+     */
+    @Test
+    fun onlyTheGraphBuildsTheGateway() {
+        val repository = module.canonicalFile.parentFile
+        val building = mainSources(repository, except = GATEWAY_MODULES).flatMap { file ->
+            linesMatching(code(file.readText()), builds(GATEWAY, GATEWAY_FACTORY)).map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
+        }.toList()
+        assertSameLines(GATEWAY_BUILDERS, building)
+    }
+
+    @Test
+    fun theGatewayScanSeesEveryShape() {
+        val built = builds(GATEWAY, GATEWAY_FACTORY)
+        listOf(
+            "val g = $GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)",
+            "val g = $GATEWAY . Companion . $GATEWAY_FACTORY(ports, keys, guard)",
+            "val make = $GATEWAY::$GATEWAY_FACTORY",
+            "val make = ::$GATEWAY",
+            "val g = $GATEWAY(context, guard)",
+            "val g = with($GATEWAY) { $GATEWAY_FACTORY(ports, keys, guard) }",
+            "val g = $GATEWAY.run { $GATEWAY_FACTORY(ports, keys, guard) }",
+            "import io.github.johnnycube.$APP.data.$GATEWAY as G",
+            "typealias G = io.github.johnnycube.$APP.data.$GATEWAY",
+            "val g = \"\${$GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)}\"",
+        ).forEach { assertTrue(built.containsMatchIn(code(it)), it) }
+        listOf("fun a(gateway: $GATEWAY) = gateway.sessionFactory", "import io.github.johnnycube.$APP.data.$GATEWAY", "val $GATEWAY_FACTORY = 1")
+            .forEach { assertFalse(built.containsMatchIn(code(it)), it) }
+    }
+
+    /**
+     * Raw HTTP or gRPC around the library (M4-5, T11): a gateway holds the credentials and has an HTTP stack on its
+     * classpath, so it could build a write the library never sees. Its main code names only the packages and classes
+     * of [GATEWAY_NAMES], by import or fully qualified: the app's domain and its own package, the library's packages,
+     * Kotlin's, coroutines and serialization, and a few classes one by one. A request API (Ktor's `request`, OkHttp, a
+     * gRPC or Wire client) is none of them. Names of the Java platform are left to [mainCodeUsesOnlyTheAllowedJavaClasses],
+     * which allows no HTTP client of the JDK. This replaces the gateway's earlier rule on raw Ktor requests and the
+     * protocol rules; an entry no longer used leaves the list.
+     */
+    @Test
+    fun theGatewaysNameOnlyTheAllowedPackages() {
+        val repository = module.canonicalFile.parentFile
+        val scanned = mainSources(repository, except = emptySet()).filter { it.relativeTo(repository).invariantSeparatorsPath.substringBefore('/') in GATEWAY_MODULES }.toList()
+        assertTrue(scanned.size > 2, "scanned ${scanned.size} files of the gateways")
+        val named = scanned.flatMap { file -> gatewayNames(code(file.readText())).map { it to file.relativeTo(repository).invariantSeparatorsPath } }
+            .groupBy({ it.first }, { it.second })
+        assertEquals(emptyMap(), named.filterKeys { !allowedInGateway(it) }, "names outside the gateways' list")
+        assertEquals(emptyList(), GATEWAY_NAMES.filter { entry -> named.keys.none { allowedBy(entry, it) } }, "allowed, but no longer used")
+    }
+
+    @Test
+    fun theGatewayNameScanSeesEveryShape() {
+        listOf(
+            "import io.ktor.client.request.post" to "io.ktor.client.request.post",
+            "suspend fun a() = io.ktor.client.request.post(url)" to "io.ktor.client.request.post",
+            "val r = io . ktor . client . request . HttpRequestBuilder()" to "io.ktor.client.request.HttpRequestBuilder",
+            "import io.ktor.client.*" to "io.ktor.client.*",
+            "import io.ktor.client.HttpClient as Http" to "io.ktor.client.HttpClient",
+            "import io.ktor.http.HttpMethod" to "io.ktor.http.HttpMethod",
+            "val c = okhttp3.OkHttpClient()" to "okhttp3.OkHttpClient",
+            "import okhttp3.Request" to "okhttp3.Request",
+            "import com.squareup.wire.GrpcClient" to "com.squareup.wire.GrpcClient",
+            "import io.grpc.ManagedChannel" to "io.grpc.ManagedChannel",
+            "val s = \"\${okhttp3.Request.Builder()}\"" to "okhttp3.Request",
+            "import io.github.johnnycube.kubekmp.writes.KubeWriter" to "io.github.johnnycube.kubekmp.writes.KubeWriter",
+            "import io.github.johnnycube.taloskmp.api.machine.RebootRequest" to "io.github.johnnycube.taloskmp.api.machine.RebootRequest",
+            // Talos's protocol around the library: its requests and its generated machine service client.
+            "import dev.talos.api.machine.UpgradeRequest" to "dev.talos.api.machine.UpgradeRequest",
+            "fun a() = dev.talos.api.machine.GrpcMachineServiceClient(grpc)" to "dev.talos.api.machine.GrpcMachineServiceClient",
+            "import com.squareup.wire.GrpcCall" to "com.squareup.wire.GrpcCall",
+            "import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider" to "org.bouncycastle.jsse.provider.BouncyCastleJsseProvider",
+        ).forEach { (shape, name) ->
+            assertEquals(setOf(name), gatewayNames(code(shape)), shape)
+            assertFalse(allowedInGateway(name), name)
+        }
+        // The JDK's own HTTP client is the Java class list's: it allows none.
+        assertEquals(emptySet(), gatewayNames(code("import java.net.http.HttpClient")))
+        assertFalse("java.net.http.HttpClient" in ALLOWED_JAVA || "java.net.HttpURLConnection" in ALLOWED_JAVA)
+        // A receiver, a string, a comment and a name without a package name nothing.
+        listOf("client.list(pods)", "val s = \"io.ktor.client.request.post\"", "// okhttp3.OkHttpClient()", "val io = 1", "x.io.ktor")
+            .forEach { assertEquals(emptySet(), gatewayNames(code(it)), it) }
+    }
+
+    /**
+     * What Kotlin imports by default from `java.lang` needs no import, so the Java class list does not see it (M4-5,
+     * T9): a process (`ProcessBuilder`, `Runtime`), a thread of its own, the stack walker that hands out classes, a
+     * module layer, or native code loaded by name. No main code names them, but the uses listed in [JAVA_LANG_USES].
+     */
+    @Test
+    fun noMainCodeStartsAProcessAThreadOrNativeCode() {
+        val repository = module.canonicalFile.parentFile
+        val found = mainSources(repository, except = emptySet()).flatMap { file ->
+            linesMatching(code(file.readText()), JAVA_LANG).map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
+        }.toList()
+        assertSameLines(JAVA_LANG_USES, found)
+    }
+
+    @Test
+    fun theJavaLangScanSeesEveryShape() {
+        listOf(
+            "val p = ProcessBuilder(\"kubectl\", \"delete\", \"pod\", name).start()",
+            "Runtime.getRuntime().exec(arrayOf(\"sh\"))",
+            "val r = Runtime::getRuntime",
+            "Thread { send() }.start()",
+            "val t = Thread.ofVirtual()",
+            "val h = ProcessHandle.current()",
+            "fun a(p: Process) = p.waitFor()",
+            "System.load(path)",
+            "System . loadLibrary(name)",
+            "val l = System::loadLibrary",
+            "val w = StackWalker.getInstance()",
+            "val m = ModuleLayer.boot()",
+            "val g = ThreadGroup(\"x\")",
+        ).forEach { assertTrue(JAVA_LANG.containsMatchIn(code(it)), it) }
+        listOf("val s = \"ProcessBuilder\"", "// Thread-safe", "val threads = 2", "fun processed() = Unit", "System.currentTimeMillis()")
+            .forEach { assertFalse(JAVA_LANG.containsMatchIn(code(it)), it) }
     }
 
     /**
@@ -836,6 +980,43 @@ class WriteGateArchitectureTest {
             "javax.xml.parsers.DocumentBuilderFactory",
         )
 
+        /** The library's write marker ([onlyTheWriteChannelNamesTheWriteMarker]). */
+        const val WRITE_MARKER = "TalosWriteApi"
+
+        /** Where [WRITE_MARKER] may be named: the root build file, for the check, and the write channel's build file. */
+        val WRITE_MARKER_HOMES = setOf("build.gradle.kts", "data-talos-writes/build.gradle.kts")
+
+        /** The gateway and its write channel, which hold the library and the credentials (the second does not exist yet). */
+        val GATEWAY_MODULES = setOf("data-talos", "data-talos-writes")
+
+        /**
+         * The gateway's type and its factory, which only the graph calls ([onlyTheGraphBuildsTheGateway]): the graph builds
+         * the session factory with its one write window; the read-only factory is the gateway's own.
+         */
+        const val GATEWAY = "TalosSessionFactory"
+        const val GATEWAY_FACTORY = "readOnly"
+        val GATEWAY_BUILDERS = listOf(
+            "app-android/src/main/kotlin/io/github/johnnycube/poctos/app/AppGraph.kt: " +
+                "fun provideTalosSessionFactory(authority: WriteWindow): TalosSessionFactory = TalosSessionFactory(Dispatchers.IO, authority)",
+        )
+
+        /**
+         * What the gateways' main code may name ([theGatewaysNameOnlyTheAllowedPackages]): a package by its name and a
+         * dot, a class by its full name. Bouncy Castle reads the talosconfig's keys and certificates; its TLS is not here.
+         */
+        val GATEWAY_NAMES = listOf(
+            "io.github.johnnycube.poctos.domain.",
+            "io.github.johnnycube.taloskmp.client.", "io.github.johnnycube.taloskmp.config.",
+            "kotlin.", "kotlinx.coroutines.",
+            "org.bouncycastle.asn1.", "org.bouncycastle.cert.", "org.bouncycastle.jce.provider.", "org.bouncycastle.openssl.",
+            "org.bouncycastle.operator.jcajce.",
+        )
+
+        /** The main code's uses of [JAVA_LANG]: SQLCipher's native library, loaded by its fixed name. */
+        val JAVA_LANG_USES = listOf(
+            "data-db/src/androidMain/kotlin/io/github/johnnycube/poctos/data/db/SqlCipherDatabases.kt: System.loadLibrary(\"\")",
+        )
+
         /** The build files' own uses of what [noBuildFileAddsASourceFolder] forbids, each with its reason. */
         val ALLOWED_BUILD_FILE_LINES = listOf(
             // The project names.
@@ -1040,6 +1221,47 @@ class WriteGateArchitectureTest {
             val type = parts.indexOfFirst { it.first().isUpperCase() }
             (if (type < 0) parts else parts.take(type + 1)).joinToString(".")
         }.toSet()
+
+        /**
+         * A gateway built outside its module: [type]'s [factory] by call or reference, also through the companion or a
+         * scope function, its constructor by call or reference, or an alias of the type.
+         */
+        fun builds(type: String, factory: String) = Regex(
+            """\b$type\s*(\.\s*Companion\s*)?(\.|::)\s*$factory\b|::\s*$type\b|\b$type\s*\(|\bwith\s*\(\s*$type\b|""" +
+                """\b$type\s*\.\s*(Companion|run|let|apply|also)\b|import\s+[\w.]*\b$type\s+as\b|typealias\s+\w+\s*=\s*[\w.]*\b$type\b""",
+        )
+
+        /** The top-level package names a library on a gateway's classpath starts with, by import or fully qualified. */
+        private val QUALIFIED = Regex("""(?<!\.\s{0,20})\b(io|okhttp3|okio|com|org|net|dev|kotlinx|kotlin|android|androidx)(\s*\.\s*\w+)+(\s*\.\s*\*)?""")
+
+        private val IMPORT = Regex("""^\s*import\s+(\w+(\s*\.\s*\w+)*(\s*\.\s*\*)?)""", RegexOption.MULTILINE)
+
+        /**
+         * The names [code] uses by import or fully qualified, each up to its first capitalised segment (a class), or whole
+         * (a function, a star import). Package and import lines are judged by their import only; Java's are left out.
+         */
+        fun gatewayNames(code: String): Set<String> {
+            fun name(found: String): String {
+                val parts = found.replace(Regex("""\s+"""), "").split('.').filter { it.isNotEmpty() }
+                val type = parts.indexOfFirst { it.first().isUpperCase() }
+                return (if (type < 0) parts else parts.take(type + 1)).joinToString(".")
+            }
+            val imports = IMPORT.findAll(code).map { name(it.groupValues[1]) }
+            val body = code.lines().filterNot { it.trimStart().startsWith("import ") || it.trimStart().startsWith("package ") }.joinToString("\n")
+            return (imports + QUALIFIED.findAll(body).map { name(it.value) })
+                .filterNot { it.startsWith("java.") || it.startsWith("javax.") || it.startsWith("com.sun.") }
+                .toSet()
+        }
+
+        fun allowedBy(entry: String, name: String): Boolean = if (entry.endsWith('.')) name.startsWith(entry) else name == entry
+
+        fun allowedInGateway(name: String): Boolean = GATEWAY_NAMES.any { allowedBy(it, name) }
+
+        /** The `java.lang` names Kotlin imports by default that start a process or a thread, walk the stack or load code. */
+        val JAVA_LANG = Regex(
+            """\b(ProcessBuilder|ProcessHandle|Process|Runtime|Thread|ThreadGroup|StackWalker|ModuleLayer)\b|""" +
+                """\bSystem\s*(\.|::)\s*(load|loadLibrary|mapLibraryName)\b""",
+        )
 
         /** An opt-in in a build or properties file, in any spelling: `-opt-in=`, `-Xopt-in=`, `optIn`. */
         val OPT_IN = Regex("""opt-?in""", RegexOption.IGNORE_CASE)

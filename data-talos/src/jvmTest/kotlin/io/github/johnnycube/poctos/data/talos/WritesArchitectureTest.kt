@@ -15,8 +15,9 @@ import kotlin.test.assertTrue
  *
  * The scan matches the names, whatever the receiver and whatever the shape: `client.reboot(…)`, an alias's
  * `talos.reboot(…)`, `it.upgrade(…)` in a `let`, a bare `shutdown(…)` in `with(client) { … }`, a reference
- * `client::reboot`. The protocol's own requests and the machine service are forbidden too, so no code builds a write
- * around the library. The domain's `WriteGateArchitectureTest` shows that only the window makes the tickets
+ * `client::reboot`. A write built around the library, from the protocol's own requests, the machine service or a gRPC
+ * method path, is the domain's `theGatewaysNameOnlyTheAllowedPackages`: the gateway names none of the protocol's
+ * packages and no gRPC client. The domain's `WriteGateArchitectureTest` shows that only the window makes the tickets
  * [TalosMachineWrites] takes.
  */
 class WritesArchitectureTest {
@@ -35,8 +36,8 @@ class WritesArchitectureTest {
     }
 
     /**
-     * Q66: the library's `upgrade`, its request and its gRPC method are named nowhere, the write adapter included, so
-     * no code path of poctos can send one.
+     * Q66: the library's `upgrade` is named nowhere, the write adapter included, so no code path of poctos can send one.
+     * Its request and its gRPC method are in the protocol's packages, which the gateway may not name.
      */
     @Test
     fun nothingNamesTheUpgradeOfTheLibraryTheWriteAdapterIncluded() {
@@ -58,8 +59,6 @@ class WritesArchitectureTest {
             "suspend fun a() { with(client) { upgrade(node, image) } }",
             "val go = client::upgrade",
             "suspend fun a() = client.`upgrade`(node, image)",
-            "fun a() = UpgradeRequest(image = image)",
-            "fun a() = \"/machine.MachineService/Upgrade\"",
         )
         shapes.forEach { assertTrue(upgrades(mapOf(WRITE_ADAPTER to it)).isNotEmpty(), it) }
     }
@@ -84,10 +83,6 @@ class WritesArchitectureTest {
             "let" to "suspend fun a() { client.let { it.reboot(node) } }",
             "reference" to "suspend fun a() { val go = client::reboot\n go(node) }",
             "trailing lambda" to "suspend fun a() { client.shutdown { } }",
-            "request" to "fun a() = RebootRequest()",
-            "upgrade request" to "import dev.talos.api.machine.UpgradeRequest\nfun a() = Unit",
-            "machine service" to "fun a() = GrpcMachineServiceClient(grpc)",
-            "method path" to "fun a() = \"/machine.MachineService/Reboot\".also { }",
             "template" to "suspend fun a() = \"${'$'}{client.reboot(node)}\"",
             "template in a raw string" to "suspend fun a() = \"\"\"x ${'$'}{client.let { it.upgrade(node, \"i\") }}\"\"\"",
             "backticks" to "suspend fun a() = client.`shutdown`(node)",
@@ -123,17 +118,11 @@ class WritesArchitectureTest {
     }
 
     private fun upgrades(files: Map<String, String>): List<String> = files.flatMap { (file, text) ->
-        val raw = text.lines().filter { UPGRADE_PATH.containsMatchIn(it) }.map { "$file: ${it.trim()}" }
-        val code = code(text)
-        (UPGRADE.findAll(code) + UPGRADE_PROTOCOL.findAll(code)).map { "$file: ${it.value.trim()}" }.toList() + raw
+        UPGRADE.findAll(code(text)).map { "$file: ${it.value.trim()}" }.toList()
     }
 
     private fun offenders(files: Map<String, String>): List<String> = files.flatMap { (file, text) ->
-        val raw = text.lines().filter { METHOD_PATH.containsMatchIn(it) }.map { "$file: ${it.trim()}" }
-        val code = code(text)
-        val writes = WRITE.findAll(code).map { "$file: ${it.value.trim()}" }
-        val protocol = PROTOCOL.findAll(code).map { "$file: ${it.value}" }
-        (writes + protocol).toList() + raw
+        WRITE.findAll(code(text)).map { "$file: ${it.value.trim()}" }.toList()
     }
 
     private companion object {
@@ -150,18 +139,8 @@ class WritesArchitectureTest {
         /** A member call or reference (`.name`, `::name`), or a bare call (`name(`, `name {`) as inside `with`. */
         val WRITE = Regex("""(\.|::)\s*($NAMES)\b|(?<![\w.:])($NAMES)\s*[({]""")
 
-        /** The protocol's write requests and the generated machine service client. */
-        val PROTOCOL = Regex("""\b(Reboot|Shutdown|Upgrade)(Request|Response)\b|\bGrpcMachineServiceClient\b|\bMachineServiceClient\b""")
-
-        /** A write's gRPC method, even in a string. */
-        val METHOD_PATH = Regex("""machine\.MachineService/(Reboot|Shutdown|Upgrade)\b""")
-
         /** The library's upgrade as a call or a reference, in any shape [WRITE] knows. */
         val UPGRADE = Regex("""(\.|::)\s*upgrade\b|(?<![\w.:])upgrade\s*[({]""")
-
-        val UPGRADE_PROTOCOL = Regex("""\bUpgrade(Request|Response)\b""")
-
-        val UPGRADE_PATH = Regex("""machine\.MachineService/Upgrade\b""")
 
         /** A whole call of the library's reboot or shutdown, with its arguments up to the first closing parenthesis. */
         val WRITE_CALL = Regex("""\bclient\.(reboot|shutdown)\([^)]*\)""")
