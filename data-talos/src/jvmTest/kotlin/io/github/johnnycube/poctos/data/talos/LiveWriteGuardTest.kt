@@ -276,6 +276,8 @@ class LiveWriteGuardTest {
             "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/CapabilityFenceTest.kt",
             // The build's id, the modules and their compilations, to read the write fence's reports (M4-5).
             "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/WriteFenceReportsTest.kt",
+            // The write channel's ABI dump, which its bytecode test reads (A3 review L2).
+            "data-talos-writes/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/writes/WriterBytecodeTest.kt",
             // The repository root, for the bundled fonts.
             "ui-kit/src/desktopTest/kotlin/io/github/johnnycube/poctos/ui/theme/BundledGlyphsTest.kt",
             "ui-kit/src/desktopTest/kotlin/io/github/johnnycube/poctos/ui/theme/FontLicencesTest.kt",

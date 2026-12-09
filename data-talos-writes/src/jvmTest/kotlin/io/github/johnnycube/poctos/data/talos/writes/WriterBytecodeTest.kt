@@ -1,6 +1,8 @@
 package io.github.johnnycube.poctos.data.talos.writes
 
 import java.io.File
+import io.github.johnnycube.taloskmp.writes.TalosWriter
+import java.lang.classfile.Attributes
 import java.lang.classfile.ClassFile
 import java.lang.classfile.ClassModel
 import java.lang.classfile.MethodModel
@@ -12,10 +14,13 @@ import java.lang.classfile.instruction.NewObjectInstruction
 import java.lang.classfile.instruction.StoreInstruction
 import java.lang.classfile.instruction.TypeCheckInstruction
 import java.lang.reflect.AccessFlag
+import java.util.jar.JarFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * Inside the write channel, the compile fence holds nothing: this module declares talos-kmp's writes artifact and opts in
@@ -29,8 +34,10 @@ import kotlin.test.assertTrue
  * - `TicketCheck` is the module's only `SendCheck`: final, with one constructor (the ticket and the write it handed
  *   out); no lambda becomes a `SendCheck`, and nothing names `SendCheck.Always`;
  * - no class of the module is a `TalosWriter` or a `TalosWriterProvider`;
- * - no class other modules may use names a type of the writes artifact in a signature, so the gateway, which may not
- *   compile against it, never needs it.
+ * - no public declaration names a type of the writes artifact, so the gateway, which may not compile against it, never
+ *   needs it. What is public is the module's committed ABI dump (`checkKotlinAbi` ties it to the code); the artifact's
+ *   types are the classes of the jar that holds `TalosWriter`, which include `RebootMode` and `WriteAccepted` in the
+ *   client's package (A3 review L2).
  */
 class WriterBytecodeTest {
     private val classes: Map<String, ClassModel> = run {
@@ -39,6 +46,23 @@ class WriterBytecodeTest {
         root.walkTopDown().filter { it.isFile && it.extension == "class" }
             .map { ClassFile.of().parse(it.readBytes()) }
             .associateBy { it.thisClass().asInternalName() }
+    }
+
+    /** Every class of talos-kmp's writes artifact: the jar or folder that holds `TalosWriter` on the test classpath. */
+    private val artifact: Set<String> = run {
+        val root = File(TalosWriter::class.java.protectionDomain.codeSource.location.toURI())
+        val entries = if (root.isDirectory) {
+            root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toList()
+        } else {
+            JarFile(root).use { jar -> jar.entries().asSequence().map { it.name }.toList() }
+        }
+        entries.filter { it.endsWith(".class") && !it.startsWith("META-INF/") && it != "module-info.class" }.map { it.removeSuffix(".class") }.toSet()
+    }
+
+    /** The module's committed ABI dump: what other modules may use. */
+    private val dump: List<String> = run {
+        val dir = File(System.getProperty("poctos.writes.apiDir") ?: fail("poctos.writes.apiDir is not set"))
+        dir.resolve("data-talos-writes.api").readLines()
     }
 
     private fun ClassModel.invocations() = methods().flatMap { method ->
@@ -90,9 +114,15 @@ class WriterBytecodeTest {
         val constructors = check.methods().filter { it.methodName().stringValue() == "<init>" }
         assertEquals(listOf("(L$DOMAIN/write/WriteTicket;L$DOMAIN/model/MachineWrite;)V"), constructors.map { it.methodType().stringValue() })
         classes.values.forEach { model ->
+            assertTrue(model.superclass().map { it.asInternalName() != "$CHANNEL/TicketCheck" }.orElse(true), "nothing extends the check")
+        }
+    }
+
+    @Test
+    fun noClassIsAWriterOrAWriterProvider() {
+        classes.values.forEach { model ->
             val implemented = model.interfaces().map { it.asInternalName() } + model.superclass().map { it.asInternalName() }.orElse("")
             assertTrue(implemented.none { it in setOf(WRITER, WRITER_PROVIDER) }, "${model.thisClass().asInternalName()} is no writer")
-            assertTrue(model.superclass().map { it.asInternalName() != "$CHANNEL/TicketCheck" }.orElse(true), "nothing extends the check")
         }
     }
 
@@ -113,26 +143,46 @@ class WriterBytecodeTest {
         }
     }
 
-    /** What other modules use: every class but the internal ones, whose sources the test reads to be sure they are. */
+    /**
+     * Every line of the ABI dump, and the generic signature of every class and member it lists (the JVM dump has
+     * descriptors only, so a `List<TalosWriter>` would read as a `List`), names no class of the writes artifact.
+     */
     @Test
-    fun noClassOtherModulesUseNamesATypeOfTheWritesArtifact() {
-        val sources = File("src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/writes")
-        INTERNAL.forEach { assertTrue("internal class $it(" in sources.resolve("$it.kt").readText(), "$it is internal") }
-        val exposed = classes.values
-            .filter { model -> model.flags().has(AccessFlag.PUBLIC) && INTERNAL.none { model.thisClass().asInternalName().startsWith("$CHANNEL/$it") } }
-        assertTrue(exposed.any { it.thisClass().asInternalName() == "$CHANNEL/WriteConnection" }, exposed.map { it.thisClass().asInternalName() }.toString())
-        val naming = exposed.flatMap { model ->
-            val members = model.methods().filter { visible(it.flags().flags()) }.map { it.methodName().stringValue() to it.methodType().stringValue() + signature(it) } +
-                model.fields().filter { visible(it.flags().flags()) }.map { it.fieldName().stringValue() to it.fieldType().stringValue() }
-            members.filter { (_, descriptor) -> WRITES_ARTIFACT in descriptor }.map { (member, _) -> "${model.thisClass().asInternalName()}.$member" }
+    fun noPublicDeclarationNamesATypeOfTheWritesArtifact() {
+        assertTrue("io/github/johnnycube/taloskmp/client/RebootMode" in artifact && "io/github/johnnycube/taloskmp/client/WriteAccepted" in artifact, "$artifact")
+        assertTrue(WRITER in artifact && SEND_CHECK in artifact, "$artifact")
+        assertTrue(dump.any { it.startsWith("public abstract interface class $CHANNEL/WriteConnection") }, "the dump is read: $dump")
+        assertEquals(emptyList(), dump.filter { line -> artifact.any { names(line, it) } })
+        var owner: ClassModel? = null
+        val signatures = dump.flatMap { line ->
+            val declared = CLASS_LINE.find(line)?.groupValues?.get(1)
+            if (declared != null) {
+                owner = classes.getValue(declared)
+                return@flatMap listOf("$declared: ${classSignature(owner)}")
+            }
+            val member = MEMBER_LINE.find(line) ?: return@flatMap emptyList()
+            val (kind, name, descriptor) = member.destructured
+            val model = assertNotNull(owner, line)
+            val signature = if (kind == "fun") {
+                signature(model.methods().single { it.methodName().stringValue() == name && it.methodType().stringValue() == descriptor })
+            } else {
+                model.fields().single { it.fieldName().stringValue() == name && it.fieldType().stringValue() == descriptor }
+                    .findAttribute(Attributes.signature()).map { it.signature().stringValue() }.orElse("")
+            }
+            listOf("${model.thisClass().asInternalName()}.$name: $signature")
         }
-        assertEquals(emptyList(), naming)
+        assertTrue(signatures.any { it.startsWith("$CHANNEL/WriteConnection.getClosed: ") && "StateFlow<Ljava/lang/Boolean;>" in it }, "$signatures")
+        assertEquals(emptyList(), signatures.filter { line -> artifact.any { names(line, it) } })
     }
 
-    private fun signature(method: MethodModel): String =
-        method.findAttribute(java.lang.classfile.Attributes.signature()).map(SignatureAttribute::asMethodSignature).map { it.signatureString() }.orElse("")
+    /** Whether [text] names the class [type] (an internal name), also as the outer class of a nested one. */
+    private fun names(text: String, type: String): Boolean = Regex(Regex.escape(type) + """(?!\w)""").containsMatchIn(text)
 
-    private fun visible(flags: Set<AccessFlag>) = AccessFlag.PUBLIC in flags || AccessFlag.PROTECTED in flags
+    private fun classSignature(model: ClassModel?): String =
+        model?.findAttribute(Attributes.signature())?.map { it.signature().stringValue() }?.orElse("").orEmpty()
+
+    private fun signature(method: MethodModel): String =
+        method.findAttribute(Attributes.signature()).map(SignatureAttribute::asMethodSignature).map { it.signatureString() }.orElse("")
 
     private fun buildsAWriter(call: InvokeInstruction): Boolean {
         val owner = call.owner().asInternalName()
@@ -149,7 +199,10 @@ class WriterBytecodeTest {
         const val WRITER_KT = "io/github/johnnycube/taloskmp/client/WriterKt"
         const val WRITER_PROVIDER = "io/github/johnnycube/taloskmp/client/TalosWriterProvider"
 
-        /** The module's internal classes, which only it uses, and their nested classes. */
-        val INTERNAL = listOf("TalosMachineWrites", "TicketCheck")
+        /** A class line of the JVM ABI dump, `public final class a/b/C : d/E {`. */
+        val CLASS_LINE = Regex("""^\S.*\bclass (\S+)""")
+
+        /** A member line, `\tpublic final fun name (descriptor)type` or `\tpublic static final field NAME Ltype;`. */
+        val MEMBER_LINE = Regex("""^\s.*\b(fun|field) (\S+) (\S+)$""")
     }
 }

@@ -1176,6 +1176,9 @@ class WriteGateArchitectureTest {
             "domain/build.gradle.kts: tasks.named(\"check\") { dependsOn(capabilityFence) }",
             "data-talos/build.gradle.kts: val rules = files(rootProject.file(\"app-android/proguard-rules.pro\"), \"src/jvmTest/r8/probe.pro\")",
             "data-talos/build.gradle.kts: doLast {",
+            // The write channel's WriterBytecodeTest reads the module's ABI dump (A3 review L2): a declared input of its
+            // jvmTest, no source.
+            "data-talos-writes/build.gradle.kts: tasks.named<Test>(\"jvmTest\") {",
         )
 
         // The same in pock8s and poctos.
@@ -1485,6 +1488,8 @@ class WriteGateArchitectureTest {
             "domain-testing/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.SecondWriteAuthority\")",
             // The write channel, the one module that may write with talos-kmp (M4-5 step A3).
             "data-talos-writes/build.gradle.kts: compilerOptions { optIn.add(\"io.github.johnnycube.taloskmp.writes.TalosWriteApi\") }",
+            // Kotlin's ABI validation, whose dump WriterBytecodeTest reads (A3 review L2); a build-script API, no flag.
+            "data-talos-writes/build.gradle.kts: @OptIn(ExperimentalAbiValidation::class)",
         )
 
         /** The UI modules' test source sets opt into Compose's test API; that line is no write authority's business. */
