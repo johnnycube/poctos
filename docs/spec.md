@@ -876,25 +876,39 @@ and `ticketForTests` refuses on a window the graph built. `domain-testing` is on
 
 **The write fence (pock8s M4-5 step A1).** Only the write channel, `data-talos-writes`, may compile against talos-kmp's
 writes artifact; a module without it cannot call a write, and no `@Suppress` changes that, because the root build file
-raises a suppressed error to an error in every compilation. `ModuleDependencyRules` knows the kind (it may depend on
+raises a suppressed error to an error in every compilation; `checkCompileClasspaths` requires that flag in every
+compilation's arguments and refuses any argument it does not know, so a module that sets its arguments instead of
+adding to them, or adds one that lowers warnings, fails. `ModuleDependencyRules` knows the kind (it may depend on
 `domain` alone, and only `data-talos` and the app may depend on it) and lets no other module declare the artifact.
 `checkCompileClasspaths` (build-logic, wired by the root build file in every module, part of `check`) judges what each
 Kotlin compilation, main and test, really resolves and hands the compiler: the writes artifact by module identity, also
-when an included build substitutes it, and talos-kmp's write marker only in the write channel; the test fixtures'
+when an included build substitutes it, by what the dependents requested (a renamed project that substitutes it) and by
+content (any jar, klib or class folder holding the library's writes package, whatever its name), and talos-kmp's write
+marker only in the write channel; the test fixtures'
 marker in no main compilation (the root build file gives it to the test compilations by their own names, `test`,
-`hostTest`, `debugUnitTest`, not by a task's name); and in a main compilation, every file from the repository is
-another module's main output, never compiled test classes. The gateways build for the JVM alone, which Android
+`hostTest`, `debugUnitTest`, not by a task's name); and in a main compilation, every file, wherever it lies, is
+explained: a resolved artifact of a module or project from a variant not named like a test, the main output (class
+folders of the compilations that are not tests, and the Android library jars of a variant not named like a test) of
+the module or of a project it depends on, the module's own Kotlin metadata transforms or a variant's R classes, or a
+file under Gradle's module and transform caches, this Kotlin's Kotlin/Native distribution or the Android SDK's
+platforms and build tools; a `files(…)` dependency, a jar packed from test output or a folder outside the build is
+not. The gateways build for the JVM alone, which Android
 consumes: the classpath fence does not hold on Kotlin/Native, so another target fails the build. `checkWriteFence`, a
 task of its own with its own heap in each gateway, compiles the snippets of `build-logic/src/main/resources/writeFence/<module>`
-with the catalog's Kotlin compiler, which must be the plugin's, against the module's own classpath and arguments and
-requires exactly the errors each snippet expects; the corpus is empty until the write channel exists. Every report
+with the catalog's Kotlin compiler, which must be the plugin's, against the module's own classpath and arguments,
+with the module's name, language and API version (the gateways apply no compiler plugin; A3 adds plugin options if the
+channel applies one), each snippet on its own, and requires exactly the errors each snippet expects, a non-zero exit
+for a snippet that expects errors, a zero exit and class files for a positive control, and no crash or internal error
+in the output; the corpus is empty until the write channel exists, and `WriteFenceReportsTest` pins each corpus's
+size, so deleting it fails once it has snippets. Every report
 carries the build's id, and the domain's `WriteFenceReportsTest`, in the task `checkWriteFenceReports` that runs after
 all of them, fails unless each module's reports are of this build, judged the compilations the root build file found
 and say `OK`. The same in pock8s (`data-kube-writes`, `KubeWriteApi`).
 
 **What still rests on a scan.** Outside the identity and the compiler: who in `domain` mints, asks the window for a
-ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERROR`, `OPT_IN_*`, friend paths, and no
-source naming `MetroFactory`); the opt-in flags of the two markers, kept to their two build-file lines; that no main
+ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERROR`, `OPT_IN_*`, friend paths, no
+source naming `MetroFactory`, and every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` naming its warnings
+in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified or referenced `Suppress`); the opt-in flags of the two markers, kept to their two build-file lines; that no main
 code outside `domain` reaches a session's ports; reflection and the Java class list; and the build-file text rules with
 `checkSourceFolders`. `Confirmation` values are public and made only by `ui-kit`'s confirmation sheet (the
 confirmation-maker rule; a follow-up, pock8s backlog M4-7). The window checks a typed hostname against the target the caller names; that
@@ -902,7 +916,9 @@ the target's hostname belongs to its node is what `SendMachineWrite` asks the no
 the window. A second gateway built with a second window would accept that window's tickets; `TalosSessionFactory`
 takes the window as a constructor argument and only the graph builds the one the app uses, which
 `onlyTheGraphBuildsTheGateway` checks: outside the gateway and its write channel, only `AppGraph` builds a
-`TalosSessionFactory`, by its constructor, its factory, a reference, the companion, a scope function or an alias. Of the
+`TalosSessionFactory`, by its constructor, its factory, a reference, the companion, a scope function or an alias, and
+no code holds the companion as a value (after `=`, `(`, `,`, `{`, `return`), from which a later call would reach the
+factory. Of the
 write fence (below), the opt-in rule is a scan: no source names talos-kmp's `TalosWriteApi`, so no `@OptIn` can stand in
 for the write channel's build-file line, and `DEPRECATION_ERROR` stays a scan only, as no compiler flag raises it beyond
 an error.
@@ -920,7 +936,11 @@ so no request of Talos's protocol, no generated machine service client and no gR
 library (this replaces the earlier rules on the protocol's requests and method paths); an entry no longer used leaves
 the list, and the Java class list covers the JDK's own HTTP clients. No main code names what Kotlin imports from
 `java.lang` without an import to start a process or a thread, walk the stack, make a module layer or load native code
-(`ProcessBuilder`, `Runtime`, `Thread`, `System.loadLibrary` and their kin), but SQLCipher's library load. Outside `domain` and its
+(`ProcessBuilder`, `Runtime`, `Thread`, `System.loadLibrary` and their kin), nor `kotlin.concurrent`'s `thread`,
+`timer` or `fixedRateTimer`, but SQLCipher's library load. No main code outside the gateways names a request API
+(`noOtherMainCodeNamesARequestApi`): OkHttp, Wire, gRPC, Talos's protocol (`dev.talos.api`), Ktor's request builders
+or the JDK's HTTP clients, so the list of the gateways and this rule together keep the earlier coverage of the
+protocol's requests. Outside `domain` and its
 fakes, no main code names a port of a session (`writes`; in pock8s also `exec`) but the uses the test lists.
 Architecture tests in `domain` and `data-talos` check it as the compiler reads the sources (`KotlinSource`, as pock8s's:
 no comments, no backticks, the code in string templates included), on every Kotlin file of the repository outside the
