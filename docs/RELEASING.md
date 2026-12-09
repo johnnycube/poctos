@@ -349,8 +349,8 @@ workflow ignores that input and builds against `.github/talos-kmp-ref` only.
 talos-kmp is private, and a workflow's own token cannot read another private repository, so both workflows check it
 out with the read-only deploy key `TALOS_KMP_DEPLOY_KEY`. Without the secret their first step fails and says so.
 Pull requests from forks and Dependabot do not receive Actions secrets; if Dependabot is enabled, add the deploy key
-as a Dependabot secret of the same name. When talos-kmp becomes public, delete the secret, the deploy key and the
-`ssh-key` lines.
+as a Dependabot secret of the same name. The repositories stay private (Q84, 8 December 2026), so the deploy key
+stays; should talos-kmp ever become public, delete the secret, the deploy key and the `ssh-key` lines.
 
 Both workflows run on Linux only. Their permissions are `contents: read` (the release's publish job alone gets
 `contents: write`), every action is pinned to a commit with its release in a comment, the same pins as pock8s,

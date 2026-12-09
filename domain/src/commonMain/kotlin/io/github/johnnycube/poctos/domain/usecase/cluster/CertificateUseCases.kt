@@ -10,9 +10,9 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import kotlin.time.Clock
 
 /**
- * Whether the client certificate or the CA of [TalosCluster] expires within [CertificateExpiry.WarningPeriod] or has
- * expired (P3-5, Q57). Reads nothing secret and asks no node: the client certificate's date was stored at the import,
- * the CA is stored as it is.
+ * Whether the client certificate of [TalosCluster] expires within [CertificateExpiry.WarningPeriod] (30 days) or the
+ * CA within [CertificateExpiry.CaWarningPeriod] (90 days, Q62), or either has expired (P3-5, Q57). Reads nothing
+ * secret and asks no node: the client certificate's date was stored at the import, the CA is stored as it is.
  */
 @Inject
 class CheckCertificates(private val dates: CertificateDates, private val clock: Clock) {

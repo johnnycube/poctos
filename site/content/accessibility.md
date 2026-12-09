@@ -84,9 +84,8 @@ The first two are part of the accessibility, large font and tablet pass that is 
 
 ## Report a problem
 
-Open an issue in the project's repository:
-[github.com/johnnycube/poctos/issues](https://github.com/johnnycube/poctos/issues). Say what you tried, what
-happened, and which device, Android version and assistive technology you use.
+Use the contact on the [imprint page](https://johanneskueber.com/imprint/). Say what you tried, what happened, and
+which device, Android version and assistive technology you use.
 
-While the repository is private, its issues are closed to the public. Use the contact on the
-[imprint page](https://johanneskueber.com/imprint/).
+The project's repository is private, so its issues are not open to the public. If you have access to it, you can
+also open an issue there: [github.com/johnnycube/poctos/issues](https://github.com/johnnycube/poctos/issues).
