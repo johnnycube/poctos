@@ -436,3 +436,40 @@ project(":domain") {
     }
     tasks.matching { it.name == LifecycleBasePlugin.CHECK_TASK_NAME }.configureEach { dependsOn(reports) }
 }
+
+// The tests that read files outside their module declare those files as inputs (A2 confirmation pass N2): with the
+// build cache on, a test whose inputs did not change comes from the cache, so a change only in what it reads would
+// otherwise pass on an old result. The write-safety scans, and the guard of the live tests, read the repository as
+// ShippedSources does: every file outside each build's output, the caches, the tooling folders and the notes. The
+// licence tests read the licence folders, the NOTICE and LICENSE and the library's NOTICE.
+val buildOutputs = (allprojects.map { it.projectDir } + rootDir.resolve("build-logic"))
+    .map { dir -> (dir.relativeTo(rootDir).invariantSeparatorsPath + "/build/**").removePrefix("/") }
+val repositoryFiles = fileTree(rootDir) {
+    exclude(buildOutputs)
+    exclude("**/.gradle/**", "**/.git/**", "**/.kotlin/**", "**/.idea/**", "**/node_modules/**", ".notes/**")
+}
+val licenceFiles = files("NOTICE", "LICENSE", "../talos-kmp/NOTICE", "ui-kit/licenses", "app-android/licenses")
+val repositoryReaders = mapOf(
+    ":domain" to setOf("jvmTest", "checkWriteFenceReports"),
+    ":data-talos" to setOf("jvmTest"),
+    ":data-talos-writes" to setOf("jvmTest"),
+)
+// A null task name: every test task of the module.
+val licenceReaders = mapOf<String, String?>(
+    ":feature-shell" to "desktopTest",
+    ":app-android" to null,
+)
+repositoryReaders.forEach { (path, names) ->
+    project(path) {
+        tasks.withType<Test>().matching { it.name in names }.configureEach {
+            inputs.files(repositoryFiles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("repositoryFiles")
+        }
+    }
+}
+licenceReaders.forEach { (path, name) ->
+    project(path) {
+        tasks.withType<Test>().matching { name == null || it.name == name }.configureEach {
+            inputs.files(licenceFiles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("licenceFiles")
+        }
+    }
+}

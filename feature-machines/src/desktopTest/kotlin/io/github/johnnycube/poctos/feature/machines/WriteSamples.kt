@@ -130,4 +130,7 @@ object WriteSamples {
         progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.Unknown("TIMEOUT"), follow = following(MachineActionKind.REBOOT, FollowStep.OUT_OF_REACH, failure = away)),
     )
     val notSent = closed.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.WINDOW_CLOSED)))
+    val serverChanged = open.copy(
+        progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.SERVER_CHANGED)),
+    )
 }

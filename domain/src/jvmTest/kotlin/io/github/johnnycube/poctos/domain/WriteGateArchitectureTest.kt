@@ -356,7 +356,7 @@ class WriteGateArchitectureTest {
 
     @Test
     fun theGatewayScanSeesEveryShape() {
-        fun built(source: String): Boolean = valueView(source).let { usedAsValue(it, GATEWAY).any() }
+        fun built(source: String): Boolean = valueView(source).let { code -> GATEWAY_TYPES.keys.any { usedAsValue(code, it).any() } }
         listOf(
             "val g = $GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)",
             "val g = $GATEWAY . Companion . $GATEWAY_FACTORY(ports, keys, guard)",
@@ -400,6 +400,12 @@ class WriteGateArchitectureTest {
             "val g = listOf(Int.MAX_VALUE < Int.MIN_VALUE, $GATEWAY, Int.MIN_VALUE > Int.MAX_VALUE)",
             "fun a(A: Int, B: Int) = listOf(A < B, $GATEWAY, B > A)",
             "val g = `$GATEWAY`.$GATEWAY_FACTORY(ports, keys, guard)",
+            // A2 confirmation pass N1: a backtick in a string or a character literal opens no name.
+            "val g = Pair(\"`\", $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard).also { \"`\" }",
+            "val g = Pair('`', $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard).also { '`' }",
+            "val g = Pair(\"\"\"`\"\"\", $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard).also { \"`\" }",
+            "val g = Pair(\"`\", $WRITE_CHANNEL).second.forTests(g).also { \"`\" }",
+            "val g = Pair('`', $WRITE_CHANNEL).second.forTests(g).also { '`' }",
         ).forEach { assertTrue(built(it), it) }
         listOf(
             "fun a(gateway: $GATEWAY) = gateway.sessionFactory",
@@ -1196,8 +1202,8 @@ class WriteGateArchitectureTest {
             "app-android/build.gradle.kts: doLast { if (signingProblem != null) throw GradleException(\"\$signingProblem See docs/RELEASING.md.\") }",
             "app-android/build.gradle.kts: doLast {",
             "app-android/build.gradle.kts: doLast {",
-            // MinifiedGatewayTest: R8 shrinks the gateway with the app's keep rules and fails on R8's exit code; the
-            // gateway's WritesArchitectureTest reruns when any module's source changes.
+            // MinifiedGatewayTest: R8 shrinks the gateway with the app's keep rules and fails on R8's exit code. (The
+            // files the gateway's LiveWriteGuardTest reads are inputs declared by the root build file, A2 confirmation N2.)
             // The compile-time fence of the write authority (CapabilityFenceTest) runs in a task of its own with its own
             // heap: the compiler it loads is a configuration of its own, the class leaves jvmTest for that task, and the
             // check runs the task. It adds no source: its snippets are no Kotlin sources of the build.
@@ -1206,7 +1212,6 @@ class WriteGateArchitectureTest {
             "domain/build.gradle.kts: tasks.named(\"check\") { dependsOn(capabilityFence) }",
             "data-talos/build.gradle.kts: val rules = files(rootProject.file(\"app-android/proguard-rules.pro\"), \"src/jvmTest/r8/probe.pro\")",
             "data-talos/build.gradle.kts: doLast {",
-            "data-talos/build.gradle.kts: val repositorySources = rootProject.fileTree(rootProject.rootDir) {",
         )
 
         /**
@@ -1464,26 +1469,8 @@ class WriteGateArchitectureTest {
         private const val MAX_TYPE_ARGUMENTS = 300
         private const val MAX_TYPE_NESTING = 8
 
-        /**
-         * The code view of [usedAsValue]: [code], with every backticked name made plain first (A1 leftover L3, A2 review
-         * L1). [code] drops the backticks, so an infix function named `` `as` ``, `` `-as` `` or `` `is` `` would read as a
-         * cast or a type check. A backticked name that is a plain identifier and no keyword stays itself, so backticks do
-         * not hide a name (`` `KubeGateway` ``); any other becomes `backticked`.
-         */
-        fun valueView(source: String): String = code(
-            BACKTICKED.replace(source) { match ->
-                val name = match.groupValues[1]
-                if (BARE_IDENTIFIER.matches(name) && name !in KEYWORDS) name else "backticked"
-            },
-        )
-
-        private val BACKTICKED = Regex("""`([^`\n]+)`""")
-        private val BARE_IDENTIFIER = Regex("""[A-Za-z_]\w*""")
-        private val KEYWORDS = setOf(
-            "as", "is", "in", "out", "if", "else", "when", "fun", "val", "var", "class", "object", "interface", "typealias",
-            "return", "throw", "try", "catch", "finally", "for", "while", "do", "break", "continue", "this", "super", "null",
-            "true", "false", "package", "import", "by", "where", "get", "set", "init", "constructor", "companion",
-        )
+        /** The code view of [usedAsValue]: [code], with the backticked names that are no plain identifier renamed. */
+        fun valueView(source: String): String = KotlinSource.valueCode(source)
 
         /**
          * Whether [before], which starts at [start] in [code], ends in a type argument list: the nearest unclosed bracket

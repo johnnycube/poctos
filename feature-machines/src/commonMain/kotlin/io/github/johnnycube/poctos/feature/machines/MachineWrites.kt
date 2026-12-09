@@ -116,6 +116,7 @@ import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.write.WriteConfirmation
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 object WriteTags {
@@ -453,32 +454,32 @@ private fun FollowSteps(host: String, follow: FollowState) {
     }
 }
 
+/** Why a write was not sent: the words, and whether they go inside "Not sent: … Nothing was sent." */
+internal data class NotSentWording(val words: StringResource, val wrapped: Boolean)
+
 /**
- * Why a write was not sent, as a sentence. A server that changed since the confirmation has a sentence of its own, the
- * same as pock8s's (A2 review L6): it asks the user to confirm again, not only says what happened.
+ * The wording of each reason. A server that changed since the confirmation has a sentence of its own, the same as
+ * pock8s's (A2 review L6): it asks the user to confirm again, not only says what happened.
  */
-@Composable
-private fun notSentText(reason: NotSentReason): String =
-    if (reason == NotSentReason.SERVER_CHANGED) {
-        stringResource(Res.string.write_not_sent_server_changed)
-    } else {
-        stringResource(Res.string.write_progress_not_sent, notSentWords(reason))
-    }
+internal fun notSentWording(reason: NotSentReason): NotSentWording = when (reason) {
+    NotSentReason.NO_WINDOW, NotSentReason.WINDOW_CLOSED -> NotSentWording(Res.string.write_not_sent_window, wrapped = true)
+    NotSentReason.LOCKED, NotSentReason.CANCELLED -> NotSentWording(Res.string.write_not_sent_locked, wrapped = true)
+    NotSentReason.SESSION -> NotSentWording(Res.string.write_not_sent_session, wrapped = true)
+    NotSentReason.LOG_UNAVAILABLE -> NotSentWording(Res.string.write_not_sent_log, wrapped = true)
+    NotSentReason.OTHER_MACHINE -> NotSentWording(Res.string.write_not_sent_other_machine, wrapped = true)
+    NotSentReason.UNVERIFIED -> NotSentWording(Res.string.write_not_sent_unverified, wrapped = true)
+    NotSentReason.ETCD_QUORUM -> NotSentWording(Res.string.write_not_sent_etcd, wrapped = true)
+    NotSentReason.NOT_ALLOWED, NotSentReason.NOT_CONFIRMED, NotSentReason.TICKET_REFUSED ->
+        NotSentWording(Res.string.write_not_sent_other, wrapped = true)
+    NotSentReason.SERVER_CHANGED -> NotSentWording(Res.string.write_not_sent_server_changed, wrapped = false)
+}
 
 @Composable
-private fun notSentWords(reason: NotSentReason): String = stringResource(
-    when (reason) {
-        NotSentReason.NO_WINDOW, NotSentReason.WINDOW_CLOSED -> Res.string.write_not_sent_window
-        NotSentReason.LOCKED, NotSentReason.CANCELLED -> Res.string.write_not_sent_locked
-        NotSentReason.SESSION -> Res.string.write_not_sent_session
-        NotSentReason.LOG_UNAVAILABLE -> Res.string.write_not_sent_log
-        NotSentReason.OTHER_MACHINE -> Res.string.write_not_sent_other_machine
-        NotSentReason.UNVERIFIED -> Res.string.write_not_sent_unverified
-        NotSentReason.ETCD_QUORUM -> Res.string.write_not_sent_etcd
-        NotSentReason.NOT_ALLOWED, NotSentReason.NOT_CONFIRMED, NotSentReason.TICKET_REFUSED -> Res.string.write_not_sent_other
-        NotSentReason.SERVER_CHANGED -> Res.string.write_not_sent_server_changed
-    },
-)
+private fun notSentText(reason: NotSentReason): String {
+    val wording = notSentWording(reason)
+    val words = stringResource(wording.words)
+    return if (wording.wrapped) stringResource(Res.string.write_progress_not_sent, words) else words
+}
 
 @Composable
 private fun roleLine(roles: List<String>, kind: MachineActionKind?): String {

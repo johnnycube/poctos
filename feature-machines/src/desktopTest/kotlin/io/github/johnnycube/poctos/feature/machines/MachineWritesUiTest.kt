@@ -10,12 +10,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.NotSentReason
+import io.github.johnnycube.poctos.feature.machines.resources.Res
+import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_server_changed
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The Actions of a machine: writes are disabled outside the window, open inside it, and an unknown outcome has no retry. */
 @OptIn(ExperimentalTestApi::class)
@@ -65,5 +69,26 @@ class MachineWritesUiTest {
             onNode(hasClickAction() and hasText(words, substring = true, ignoreCase = true)).assertDoesNotExist()
         }
         onNodeWithText("Outcome unknown").assertExists()
+    }
+
+    /**
+     * A2 confirmation pass N4: a write the channel did not send because the cluster's endpoints or CA changed says so in
+     * a sentence of its own, not inside "Not sent: … Nothing was sent."; every other reason keeps that frame.
+     */
+    @Test
+    fun aServerThatChangedHasASentenceOfItsOwn() = runDesktopComposeUiTest(width = 400, height = 900) {
+        val state = WriteSamples.serverChanged
+        val machine = WriteSamples.workerState.copy(route = state.route)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineScreenWithWrites(machine, {}, state, {}) } }
+        onNodeWithText(SERVER_CHANGED_TEXT).assertExists()
+        onNodeWithText("Not sent:", substring = true).assertDoesNotExist()
+        val wording = notSentWording(NotSentReason.SERVER_CHANGED)
+        assertEquals(NotSentWording(Res.string.write_not_sent_server_changed, wrapped = false), wording)
+        assertTrue(NotSentReason.entries.filter { it != NotSentReason.SERVER_CHANGED }.all { notSentWording(it).wrapped })
+    }
+
+    private companion object {
+        const val SERVER_CHANGED_TEXT =
+            "The write would have gone to another server than the one you confirmed. Open the cluster and confirm again."
     }
 }

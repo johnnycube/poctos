@@ -57,4 +57,16 @@ class KotlinSourceTest {
         )
         assertEquals("val s = \"open", KotlinSource.withoutComments("val s = \"open"))
     }
+
+    /** A2 confirmation pass N1: names outside literals are renamed; a backtick inside a literal is no name. */
+    @Test
+    fun valueCodeRenamesBacktickedNamesOutsideLiterals() {
+        assertEquals("val g = 1 backticked X", KotlinSource.valueCode("val g = 1 `-as` X"))
+        assertEquals("val g = 1 backticked X", KotlinSource.valueCode("val g = 1 `as` X"))
+        assertEquals("val g = X.a", KotlinSource.valueCode("val g = `X`.a"))
+        assertEquals("val g = Pair(\"\", X).also { \"\" }", KotlinSource.valueCode("val g = Pair(\"`\", X).also { \"`\" }"))
+        assertEquals("val g = Pair(' ', X).also { ' ' }", KotlinSource.valueCode("val g = Pair('`', X).also { '`' }"))
+        assertEquals("val g = \"\" backticked ", KotlinSource.valueCode("val g = \"${'$'}`-as`\""))
+        assertEquals("val g = 1 as X", KotlinSource.code("val g = 1 `as` X"), "code keeps the name")
+    }
 }

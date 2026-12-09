@@ -17,12 +17,21 @@ object KotlinSource {
     fun code(source: String): String = Lexer(source, keepText = false).run { code(inTemplate = false) }
 
     /**
+     * [code], with every backticked name that is no plain identifier, or is a keyword, renamed `backticked`: the view of
+     * the scans that tell a type from a value. [code] drops the backticks, so an infix function named `` `as` ``,
+     * `` `-as` `` or `` `is` `` would read as a cast or a type check. A plain backticked name stays itself
+     * (`` `KubeGateway` ``), so backticks hide no name. Done here, where the literals are known: a backtick inside a
+     * string or a character literal is no name and starts none (A2 confirmation pass N1).
+     */
+    fun valueCode(source: String): String = Lexer(source, keepText = false, renameBackticked = true).run { code(inTemplate = false) }
+
+    /**
      * The source without its comments, strings and character literals kept as they are: for the build files, whose
      * names (a source set's, a build type's) are strings. Backticks go, as in [code].
      */
     fun withoutComments(source: String): String = Lexer(source, keepText = true).run { code(inTemplate = false) }
 
-    private class Lexer(private val text: String, private val keepText: Boolean) {
+    private class Lexer(private val text: String, private val keepText: Boolean, private val renameBackticked: Boolean = false) {
         private var at = 0
         private val out = StringBuilder()
 
@@ -137,11 +146,24 @@ object KotlinSource {
 
         private fun backticked() {
             at++
-            while (at < text.length && text[at] != '`' && text[at] != '\n') out.append(text[at++])
+            val start = at
+            while (at < text.length && text[at] != '`' && text[at] != '\n') at++
+            val name = text.substring(start, at)
             if (at < text.length && text[at] == '`') at++
+            val plain = name.isNotEmpty() && name.first().isIdentifierStart() && name.all { it.isIdentifierPart() } && name !in KEYWORDS
+            out.append(if (renameBackticked && !plain) "backticked" else name)
         }
 
         private fun Char.isIdentifierStart() = this == '_' || isLetter()
+
+        private companion object {
+            /** Kotlin's hard and soft keywords and modifiers that change how the scans read what follows them. */
+            val KEYWORDS = setOf(
+                "as", "is", "in", "out", "if", "else", "when", "fun", "val", "var", "class", "object", "interface", "typealias",
+                "return", "throw", "try", "catch", "finally", "for", "while", "do", "break", "continue", "this", "super", "null",
+                "true", "false", "package", "import", "by", "where", "get", "set", "init", "constructor", "companion",
+            )
+        }
 
         private fun Char.isIdentifierPart() = this == '_' || isLetterOrDigit()
     }
