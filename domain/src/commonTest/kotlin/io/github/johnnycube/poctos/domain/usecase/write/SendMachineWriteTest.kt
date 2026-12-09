@@ -18,6 +18,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.Minted
@@ -105,6 +106,20 @@ class SendMachineWriteTest {
         assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Held()))
         assertTrue(writes.sent.isEmpty())
         assertTrue(kit.log.all.isEmpty(), "what was not confirmed is no action")
+    }
+
+    /**
+     * Q96: a read-only registration of the same server next to the admin one changes nothing for a write through the
+     * admin one: every registration asks the action's friction today, so the strictest is the same (`WriteDecisionsTest`).
+     */
+    @Test
+    fun aSecondRegistrationOfTheServerAsksTheSameFriction() = runTest {
+        kit.clusters.save(kit.cluster.copy(id = ClusterId("lab-reader"), identity = kit.cluster.identity.copy(roles = Fixtures.roles(TalosRole.READER))))
+        kit.openWindow()
+        val notConfirmed = WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+        assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Held()))
+        assertTrue(reboot() is WriteResult.Accepted)
+        assertEquals(1, writes.sent.size)
     }
 
     @Test

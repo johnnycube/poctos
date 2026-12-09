@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.domain.write
 
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Duration
@@ -22,6 +23,31 @@ object WriteDecisions {
     fun friction(kind: MachineActionKind, target: WriteTarget): WriteFriction = when (kind) {
         MachineActionKind.REBOOT -> WriteFriction.Hold
         MachineActionKind.SHUTDOWN -> WriteFriction.TypedHostname(target.hostname)
+    }
+
+    /**
+     * The friction of [kind] on [target] through [cluster], as the window and the plan decide it: the strictest of every
+     * registration in [registrations] of the same server as [cluster] ([ConfirmedServer.sameServer]), so a second
+     * registration of a cluster cannot be a weaker way to write (owner decision Q96, 9 December 2026; spec, "Writes").
+     *
+     * Every cluster counts as production today, and the friction depends on the action alone, so each registration of a
+     * server asks the same: the rule changes nothing until a registration can differ. [ofServer] takes each one's friction,
+     * so such a change goes through here.
+     */
+    fun friction(kind: MachineActionKind, target: WriteTarget, cluster: TalosCluster, registrations: List<TalosCluster>): WriteFriction =
+        // What one registration asks: the action's own friction, the same for every cluster today.
+        ofServer(cluster, registrations) { friction(kind, target) }
+
+    /** The strictest friction [frictionOf] gives any registration in [registrations] of the same server as [cluster]. */
+    internal fun ofServer(cluster: TalosCluster, registrations: List<TalosCluster>, frictionOf: (TalosCluster) -> WriteFriction): WriteFriction =
+        strictest((registrations.filter { ConfirmedServer.sameServer(cluster, it) } + cluster).map(frictionOf))
+
+    /** The strictest of [frictions]: a typed hostname over a hold. */
+    internal fun strictest(frictions: List<WriteFriction>): WriteFriction = frictions.maxBy { friction ->
+        when (friction) {
+            WriteFriction.Hold -> 1
+            is WriteFriction.TypedHostname -> 2
+        }
     }
 }
 

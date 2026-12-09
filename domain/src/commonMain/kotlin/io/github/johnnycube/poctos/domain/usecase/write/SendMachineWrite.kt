@@ -82,7 +82,8 @@ class SendMachineWrite private constructor(
     suspend operator fun invoke(cluster: ClusterId, target: WriteTarget, action: MachineAction, confirmation: Confirmation): WriteResult {
         val config = clusters.find(cluster) ?: return WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.UnknownCluster(cluster))
         if (!config.identity.roles.allows(action.kind)) return WriteResult.NotSent(NotSentReason.NOT_ALLOWED)
-        if (!confirmation.answers(WriteDecisions.friction(action.kind, target))) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+        val friction = WriteDecisions.friction(action.kind, target, config, clusters.observeAll().first())
+        if (!confirmation.answers(friction)) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
         val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())
         if (previous?.unknown == true && confirmation.acknowledgedUnknown != previous.attempt) {
             confirmation.spend()

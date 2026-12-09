@@ -120,7 +120,7 @@ class PlanMachineWrite(
             roles = roles.names,
             target = target,
             action = action,
-            friction = WriteDecisions.friction(action, target),
+            friction = WriteDecisions.friction(action, target, config, clusters.observeAll().first()),
             etcd = remaining,
             previousUnknown = previous,
         )

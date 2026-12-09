@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 
 /**
  * Where a ticket's write may go (M4-5 steps A2 and A3, Q13): the endpoint of one attempt, compared structurally with the
- * confirmed cluster's.
+ * confirmed cluster's; and which registrations are the same server (Q96).
  */
 class ConfirmedServerTest {
     private val ca = CaFingerprint("ab".repeat(32))
@@ -54,5 +54,20 @@ class ConfirmedServerTest {
         ).forEach { assertNull(ConfirmedServer.normalised(it), it) }
         assertFalse(server("cp-1.lab", "cp-2.lab/v1").admits("cp-1.lab:50000"), "a stored endpoint that does not read")
         assertFalse(ConfirmedServer.NOWHERE.admits("cp-1.lab:50000"))
+    }
+
+    /** Q96: registrations of one server share the CA or an endpoint; either is enough, and neither makes it another server. */
+    @Test
+    fun registrationsOfTheSameServerShareTheCaOrAnEndpoint() {
+        val lab = Fixtures.cluster(id = "lab", endpoints = listOf("cp-1.lab", "cp-2.lab")).copy(caFingerprint = ca)
+        val sameCa = Fixtures.cluster(id = "lab-vip", endpoints = listOf("10.0.0.5")).copy(caFingerprint = CaFingerprint("AB".repeat(32)))
+        val sameEndpoint = Fixtures.cluster(id = "lab-old", endpoints = listOf("https://CP-2.lab/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
+        val other = Fixtures.cluster(id = "edge", endpoints = listOf("cp-1.edge", "cp-1.lab:50001")).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
+        assertTrue(ConfirmedServer.sameServer(lab, lab))
+        assertTrue(ConfirmedServer.sameServer(lab, sameCa))
+        assertTrue(ConfirmedServer.sameServer(lab, sameEndpoint))
+        assertTrue(ConfirmedServer.sameServer(sameEndpoint, lab))
+        assertFalse(ConfirmedServer.sameServer(lab, other))
+        assertFalse(ConfirmedServer.sameServer(other, sameCa))
     }
 }

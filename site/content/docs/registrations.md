@@ -36,11 +36,13 @@ every entry with the same CA, so a second import of the same cluster counts ([Re
 
 ## Two registrations of the same server
 
-Planned, not in the app yet: a write will get the strictest friction of any registration that points to the same
-server, so that the read-only registration cannot become a weaker way to write. The owner has decided it, and it is
-on the backlog (P9-6), but the spec does not state it yet. Today poctos has no per-cluster safety setting to differ: every cluster counts
-as production, with its own 10-minute write window. Importing a cluster again adds a second registration; the review
-notes a cluster with the same name and CA that is already in the app.
+A write gets the strictest friction of every registration that points to the same server, so the read-only
+registration can never become a weaker way to write. poctos counts two registrations as the same server when they
+share the CA or an endpoint. Today every cluster counts as production and asks the same: hold to reboot, type the
+hostname to shut down. So nothing changes for you yet; the rule holds as soon as a registration could ask less.
+
+Each registration keeps its own name in the sheet and its own 10-minute write window. Importing a cluster again adds a
+second registration; the review notes a cluster with the same name and CA that is already in the app.
 
 ## Create a read-only talosconfig
 

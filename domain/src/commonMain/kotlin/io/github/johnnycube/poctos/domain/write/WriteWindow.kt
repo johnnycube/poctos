@@ -14,6 +14,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
@@ -117,7 +118,8 @@ class WriteWindow private constructor(
     internal suspend fun ticket(cluster: ClusterId, target: WriteTarget, action: MachineAction, confirmation: Confirmation): Minted {
         val config = clusters.find(cluster) ?: return Minted.Denied(NotSentReason.SESSION, TalosFailure.UnknownCluster(cluster))
         if (!config.identity.roles.allows(action.kind)) return Minted.Denied(NotSentReason.NOT_ALLOWED)
-        if (!confirmation.answers(WriteDecisions.friction(action.kind, target))) return Minted.Denied(NotSentReason.NOT_CONFIRMED)
+        val friction = WriteDecisions.friction(action.kind, target, config, clusters.observeAll().first())
+        if (!confirmation.answers(friction)) return Minted.Denied(NotSentReason.NOT_CONFIRMED)
         if (!confirmation.spend()) return Minted.Denied(NotSentReason.NOT_CONFIRMED)
         val window = current(cluster) ?: return Minted.Denied(NotSentReason.NO_WINDOW)
         return Minted.Issued(mint(cluster, MachineWrite(target.node, action), window.session, ConfirmedServer.of(config)))

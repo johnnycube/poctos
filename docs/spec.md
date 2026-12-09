@@ -665,9 +665,18 @@ The questions P2-3 left to the owner, decided on 8 December 2026. Each lives in 
 | --- | --- | --- |
 | Q64. One write window per cluster, or one for the app? | Per cluster, as built | `WriteWindow`, keyed by cluster |
 | Q65. The friction per action | As built: reboot, hold for one second; shutdown, the full hostname typed, with its domain, as the list shows it | `WriteDecisions.friction` |
-| Q66. The upgrade | Out of the app, into the backlog for after 1.0 (P2-26): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function" | `MachineAction` has no upgrade; `WritesArchitectureTest` keeps talos-kmp's `upgrade` unreachable |
+| Q66. The upgrade | Out of the app, into the backlog for after 1.0 (P2-26): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function" | `MachineAction` has no upgrade; only the write channel compiles against talos-kmp's writes, and its `TicketCheck` refuses an upgrade before it leaves |
 | Q67. A write that takes etcd below quorum, or the only control plane node | Refused, with the reason and nothing to confirm; also when poctos cannot tell. The owner: "same as q66": allowing them after a warning goes to the backlog for after 1.0 (P2-28) | `EtcdRisk.of` and `EtcdRisk.refused`, in `PlanMachineWrite` and again in `SendMachineWrite` |
-| Q68. Force, staged upgrade, power cycle | None before 1.0, "backlog after 1.0" (P2-27): the library's defaults are sent | `MachineAction` has no such field; `WritesArchitectureTest` holds the adapter to `reboot(node)` and `shutdown(node)` |
+| Q68. Force, staged upgrade, power cycle | None before 1.0, "backlog after 1.0" (P2-27): the library's defaults are sent | `MachineAction` has no such field; `TicketCheck` refuses any write but the library's defaults before it leaves |
+
+Decided by the owner on 9 December 2026 (Q96, backlog P9-6): a write gets the strictest friction of every registration
+of the same server, so a second registration of a cluster, say a read-only one beside an admin one (Q97), can never be a
+weaker way to write. Two registrations are the same server when they share the CA fingerprint, the trust anchor of a
+Talos cluster, or an endpoint read as talos-kmp reads it (`ConfirmedServer.sameServer`). The sheet, the window and the
+send all take it from `WriteDecisions.friction(kind, target, cluster, registrations)`, with every registration of the
+repository; the sheet still names the registration the user opened, and the window is that registration's own. Every
+cluster counts as production today, so every registration asks the same and the rule changes nothing yet; it holds the
+moment a registration can ask less.
 
 What P2-3 had built for the upgrade, and what it taught, is kept for when it comes back (the code is in the history
 before this decision, P2-26 has the list): talos-kmp's `upgrade` with the library's answer timeout of 5 minutes; the
@@ -680,8 +689,8 @@ warning when it is not the image's.
 
 ### What talos-kmp guarantees
 
-talos-kmp (`TalosClient.reboot`, `shutdown`, KDoc section "Writes") gives the app these properties; poctos relies on
-them and does not build them again. The library also has `upgrade`, which poctos never calls (Q66).
+talos-kmp (its writes artifact, `TalosWriter.reboot` and `shutdown`, since 0.3.0) gives the app these properties; poctos
+relies on them and does not build them again. The library also has `upgrade`, which poctos never sends (Q66).
 
 - **One node.** Every write names exactly one node; there is no fan-out.
 - **At most once.** The library never repeats a write, and its transport never sends a request twice. It moves on to

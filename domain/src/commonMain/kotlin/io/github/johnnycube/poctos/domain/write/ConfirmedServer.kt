@@ -12,11 +12,12 @@ import io.github.johnnycube.poctos.domain.model.TalosCluster
  * Endpoints are compared structurally, never as strings, read as talos-kmp's `TalosEndpoint.parse` reads them
  * ([normalised]): the host lower-cased, an IPv6 host with or without brackets, and the port made explicit (50000, apid's,
  * when absent). An endpoint that does not read that way admits nothing. The domain keeps this reading of its own: it has
- * no library; the write channel's tests hold it to the library's parser.
+ * no library, and the strictest friction of a server (Q96, [sameServer]) is decided here; the write channel's tests hold it
+ * to the library's parser.
  *
  * Only the endpoint is bound. The CA the client trusts is no longer compared: the library does not report it, and the
- * gateway's word for it was what step A3 dropped. A client built for the same endpoints with another CA reaches only a
- * server that CA vouches for.
+ * gateway's word for it was what step A3 dropped. A client built for the same endpoints with another CA would reach only
+ * a server that CA vouches for, and the friction of a write is the strictest of every registration of the server (Q96).
  */
 @ConsistentCopyVisibility
 data class ConfirmedServer private constructor(
@@ -36,6 +37,18 @@ data class ConfirmedServer private constructor(
         fun of(cluster: TalosCluster): ConfirmedServer {
             val endpoints = cluster.endpoints.map(::normalised)
             return ConfirmedServer(endpoints.takeIf { it.isNotEmpty() && null !in it }?.filterNotNull()?.toSet())
+        }
+
+        /**
+         * Whether [a] and [b] are registrations of the same server (Q96): they share the CA, the one trust anchor of a Talos
+         * cluster (an imported context of the same cluster carries the same CA, as `EtcdRisk` counts them), or they share
+         * an endpoint as [normalised] reads it. Both, so neither another CA on the same address nor another address with
+         * the same CA is a weaker way in.
+         */
+        fun sameServer(a: TalosCluster, b: TalosCluster): Boolean {
+            if (a.id == b.id || a.caFingerprint.sha256Hex.equals(b.caFingerprint.sha256Hex, ignoreCase = true)) return true
+            val mine = a.endpoints.mapNotNull(::normalised).toSet()
+            return b.endpoints.mapNotNull(::normalised).any { it in mine }
         }
 
         /** For a ticket whose cluster the window does not know (a test's forged ticket): admits nothing. */
