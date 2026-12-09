@@ -900,12 +900,13 @@ The graph test checks that the channel and `SendMachineWrite` use the graph's wi
 
 Each send takes its steps in this order: the ticket must be one the graph's window issued (`issuedBy(window)`, which
 spends nothing); `takeSend()` hands out its write once while the ticket holds; a ticket for another cluster than the
-session's sends nothing. Then one private function, `writerFor`, builds the library's writer of the session's client,
-always as `client.writer(TicketCheck(ticket, write))`, never `writer()` without a check, and the channel calls
-`reboot(node)` or `shutdown(node)` on it. talos-kmp asks the check right before every endpoint attempt leaves, with
+session's sends nothing. The channel takes the session's client and asks the ticket once more (`stillAllowed()`, the
+same pre-check as pock8s's). Then one private extension, `TalosClient.writerFor(ticket, write)`, builds the library's
+writer of that client, always as `writer(TicketCheck(ticket, write))`, never `writer()` without a check, and returns
+it with its check (`Armed`); the channel calls `reboot(node)` or `shutdown(node)` on it. talos-kmp asks the check right before every endpoint attempt leaves, with
 exactly what that attempt sends (`OutgoingWrite`: the action, the node, the endpoint, the reboot mode, force, image,
 stage). `TicketCheck` (internal, final, its one constructor takes the ticket and the write it handed out) says yes only
-when:
+when, checked in this order (its `Refusal`: `SERVER`, `MISMATCH`, `LAPSED`):
 
 - the attempt's endpoint is one of the confirmed cluster's (`WriteTicket.server`, a `ConfirmedServer` the window reads
   from its own repository when it mints the ticket), whatever cluster id the gateway wired the client to. Endpoints are
@@ -923,10 +924,34 @@ answers the same for the same state however often it is asked. It notes why it f
 refused endpoint ends as `NotSentReason.SERVER_CHANGED`, logged by that name and shown as "The write would have gone to
 another server than the one you confirmed. Open the cluster and confirm again."; any other refusal as
 `TICKET_REFUSED`. talos-kmp reports either as `TalosException.NotSent`: certainly nothing was sent, and nothing is
-tried again. An `IllegalStateException` from a write is talos-kmp's own transport fence refusing a request its writer
-should not have made, a fault of the library with nothing sent: the channel reports it as refused, "talos-kmp refused
-to send the write, a fault of the library; nothing was sent", and does not try again. talos-kmp runs the call on its
-transport's streams, which queue no write behind other calls; the channel adds nothing for that.
+tried again. The channel catches what the call ends with in this order, as pock8s does:
+
+1. `TalosException.NotSent`: `SERVER_CHANGED` when the check's first refusal was the server, else `TICKET_REFUSED`.
+2. A cancellation: rethrown as it is, never taken for "nothing was sent", since the request may have left. On the JVM a
+   cancellation is an `IllegalStateException`, so this catch comes before that one (A3 review M1). The domain's send
+   tells its own cancellation from one that came out of the call (`SENDER_CANCELLED`, an unknown outcome).
+3. `TalosException.UnknownOutcome`: an unknown outcome, by its gRPC status or `NO_ANSWER`.
+4. Any other `TalosException`: refused, through the gateway's mapping (`WriteConnection.failure`). An
+   `IllegalArgumentException`, a node the library cannot name before any call, is refused too.
+5. An `IllegalStateException`, through `WriteConnection.libraryFault()`. While the session is open it is talos-kmp's
+   own transport fence refusing a request its writer should not have made, a fault of the library with nothing sent:
+   refused, "talos-kmp refused to send the write, a fault of the library; nothing was sent", logged as
+   `LIBRARY_REFUSED`, and not tried again. Once the session closed (on a lock, an eviction or a removal, which close
+   its client) it proves nothing: an unknown outcome, `SESSION_CLOSED` (A3 review M2). The session marks its
+   connection closed before it closes the client. talos-kmp 0.3.0 itself ends a write whose client closed under it
+   as `UnknownOutcome` or `Unavailable`, not as this exception, so the second case is a guard; `libraryFault()` is the
+   one place to change when the library types the in-flight outcome, as kube-kmp does (its M3 on feat/writes-l1).
+
+talos-kmp runs the call on its transport's streams, which queue no write behind other calls; the channel adds nothing
+for that.
+
+What stays different from pock8s, and why: poctos has one adapter, so `writerFor` is private to
+`TalosMachineWrites`, where pock8s has it internal at the top level of its `TicketCheck.kt` for its three (writes,
+exec, port forward). A refusal is `WriteResult.Refused` with a `TalosFailure` and an optional log word (`detail`),
+where pock8s has `WriteResult.Failed` with a `KubeFailure`; both log `LIBRARY_REFUSED`. A cancellation out of the call
+is rethrown here, and the domain's send makes it `SENDER_CANCELLED`; pock8s's channel makes it `SESSION_CLOSED` itself.
+A write here has no body: the check compares the action, node, endpoint and flags that talos-kmp names, not a request
+body. The write channel's module is JVM only, so its ABI dump is a JVM dump, without a klib dump.
 
 Only the identity of the cluster is bound, not the certificate (owner decision Q97: one identity per registration).
 The CA is no longer compared (step A2 compared the CA the gateway reported): talos-kmp does not report the CA of an
@@ -934,7 +959,9 @@ attempt, and a client of the confirmed endpoints that trusts another CA reaches 
 the TLS handshake decides before the request leaves (`TalosWritesTest.aClientOfAnotherServerSendsNothing`). The friction
 of a write is the strictest of every registration of the same server (Q96, "Writes"). `TalosWriteChannelsTest` shows a
 ticket of a second window, a client of another endpoint, a write that is not the confirmed one, a ticket that lapses
-between two endpoint attempts, a ticket for another cluster and the library's own refusal, each sending nothing.
+between two endpoint attempts, a ticket that lapses while the client opens (no writer is built), a ticket for another
+cluster and the library's own refusal, each sending nothing; and a cancellation out of the call rethrown, and the
+library's fault from a closed session an unknown outcome.
 
 **The write fence (pock8s M4-5 step A1).** Only the write channel, `data-talos-writes`, may compile against talos-kmp's
 writes artifact; a module without it cannot call a write, and no `@Suppress` changes that, because the root build file
@@ -994,11 +1021,19 @@ Its internal `readOnly()`, for the R8 probe of `MinifiedGatewayTest`, has no wri
 Only `SendMachineWrite` touches a session's `MachineWrites`, only the window mints tickets, only `OpenWriteWindow` opens
 a window, and only the write channel can write at all: no other module compiles against talos-kmp's writes artifact.
 Inside the channel the compiler holds nothing, so `WriterBytecodeTest` reads the module's compiled classes, where every
-source shape has become one of a few instructions: exactly one call builds a writer (talos-kmp's `TalosClient.writer`
-or a `TalosWriterProvider.writer`), in `writerFor`, never `writer$default`; its check is a `TicketCheck` built right
-before in that method; `TicketCheck` is final, with its one constructor, and the module's only `SendCheck`; no lambda
-becomes a check and nothing names `SendCheck.Always`; no class is a writer or a writer provider; and no class other
-modules use names a type of the writes artifact. The upgrade, a reboot mode and force (Q66, Q68) are refused by the
+source shape has become one of a few instructions. Its tests have the same names as pock8s's: the module is read
+(`theModuleIsRead`); exactly one call builds a writer (talos-kmp's `TalosClient.writer` or a
+`TalosWriterProvider.writer`), in `writerFor`, never `writer$default` (`exactlyOneCallBuildsAWriterInWriterFor`); its
+check is a `TicketCheck` built right before in that method (`theCheckIsATicketCheckBuiltRightBefore`); `TicketCheck`
+is final, with its one constructor, the module's only `SendCheck`, and nothing extends it
+(`theTicketCheckIsTheOnlyCheckAndFinal`); no class is a writer or a writer provider
+(`noClassIsAWriterOrAWriterProvider`); no lambda becomes a check and nothing names `SendCheck.Always`
+(`noLambdaIsACheckAndNothingNamesTheCheckThatAllowsEverything`); and no public declaration names a type of the writes
+artifact (`noPublicDeclarationNamesATypeOfTheWritesArtifact`). What is public is the module's committed ABI dump,
+`data-talos-writes/api/data-talos-writes.api` (Kotlin's ABI validation; `check` runs `checkKotlinAbi`, and
+`updateKotlinAbi` writes the dump after a deliberate change), with the generic signatures of the classes and members
+it lists, which the JVM dump leaves out. The artifact's types are the classes of the jar that holds `TalosWriter`,
+which include `RebootMode` and `WriteAccepted` in the client's package (A3 review L2). The upgrade, a reboot mode and force (Q66, Q68) are refused by the
 check before an attempt leaves, which `TalosWriteChannelsTest` shows. `WritesArchitectureTest` (in `data-talos-writes`)
 keeps tickets used by the channel alone: no other main code outside the domain takes a ticket's write or asks a ticket
 anything. The scans of step A2 that named the library's writes, their shapes, the upgrade and the adapter's order of
@@ -1120,9 +1155,10 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   of another cluster, a client of another server.
 - `data-talos-writes`: the channel's refusals on a client whose writer asks the check before every endpoint attempt as
   talos-kmp's does (`TalosWriteChannelsTest`: a second window, another endpoint, another write, a lapse between two
-  attempts, another cluster, the library's own refusal; the domain's reading of an endpoint against talos-kmp's
-  parser), `WriterBytecodeTest` on the module's classes, and `WritesArchitectureTest` on who uses a ticket. The
-  canary's corpus (`checkWriteFence`) in both gateways.
+  attempts, a lapse while the client opens, another cluster, the library's own refusal, the same exception from a
+  closed session, a cancellation out of the call; the domain's reading of an endpoint against talos-kmp's parser),
+  `WriterBytecodeTest` on the module's classes and its ABI dump, and `WritesArchitectureTest` on who uses a ticket.
+  The canary's corpus (`checkWriteFence`) in both gateways.
 - `domain`: the window, the ticket, the proofs, the gate (role, friction, window, lock, one write per confirmation,
   the log rows, the bound, a session that closes), the etcd judgement and its refusals (Q67: one of three down
   refuses a second, the only control plane node, a learner is no voter, a healthy cluster of three is allowed, and
