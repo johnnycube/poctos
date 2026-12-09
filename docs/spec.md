@@ -1213,6 +1213,19 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   refuses, and sent as if the certificate were `os:admin`, Talos refuses with `PERMISSION_DENIED`. On a cluster of
   one control plane node, that node's plan is refused as the only control plane, and its send is not sent (Q67). A
   real reboot cannot run in docker, and there is no live test of one.
+- Live, the write channel (`LiveWriteChannelTest`, M4-5 step A4), on the same guard and the same cluster: what the
+  channel's check decides about attempts that really leave, every write to a worker. Reboot and shutdown leave once and
+  end as Talos refused them, two rows in the action log. The endpoint stored with `https://`, a trailing slash, an
+  IPv6 literal with and without brackets, written out in full or IPv4-mapped in upper case: admitted. Two endpoints,
+  the first cut right after the check allowed its attempt: while that attempt waits for a handshake, a lock or a closed
+  window refuses the second attempt (`TICKET_REFUSED`), and nothing reaches the second endpoint; the app's full lock
+  closes the session under it (`SESSION_CLOSED`, unknown); without either the second attempt goes out. The
+  registration edited after its session opened: another endpoint, port, address of the same node or CA, or one CA
+  certificate more, is `SERVER_CHANGED` with its row; the same endpoint and CA written another way send. A second,
+  read-only registration of the cluster offers and sends no write, and the writable one asks the strictest friction of
+  both (Q96). A relay on the loopback (`[::1]`, and the cut endpoint) copies bytes only, so TLS runs end to end; apid's
+  certificate must name `::1`, one patch with no reboot. `LiveCluster.Write.sessions` takes the endpoints to store
+  (`recordAs`); the guard judges whatever answers there.
 
 ## Persistence
 
