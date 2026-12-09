@@ -952,13 +952,17 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   real machine. At most docker Talos VMs". It runs only when every node reports the platform `container` and Talos
   1.12 or newer (`LiveWriteGuard`, talos-kmp's rule), whatever the talosconfig names, so no write can change a
   machine. No option, environment variable or property lifts the guard. A live cluster comes from `LiveCluster` only,
-  the one test source of the repository that reads the environment (`LiveWriteGuardTest` scans them all, and allows
-  system properties only in the tests that read the build's own and connect to nothing). `LiveCluster.read` hands
+  the one source of the repository but the build scripts that reads the environment (`LiveWriteGuardTest` scans
+  every source, main, test and support sets alike, and allows system properties only in the tests that read the
+  build's own and connect to nothing). Outside the gateway, the app and `LiveCluster`, only a listed set of tests
+  against `FakeApid` and the test PKI, and the shrunk gateway's probe, may name `TalosconfigImport`,
+  `TalosSessionFactory` or `TalosClient(s)`, so a talosconfig read from a fixed path is caught as well. `LiveCluster.read` hands
   out the reads of a session, never its writes; `LiveCluster.Write.sessions` hands out sessions with writes only
   after it asked every member for its `Version` through those very sessions and the guard said yes. The scan is
   shown failing on each way around it a review found: a second function in the guarded test, the environment read
-  in a helper of another file, a write through `with(client)`, `getenv` imported or referenced, a guard asked on
-  versions a test made up, sessions handed out before the yes. Each write to each node is planned and sent through the gate: with a role that allows
+  in a helper of another file or of a test-support module's main set, a write through `with(client)`, `getenv`
+  imported or referenced, a talosconfig from a fixed path, a guard asked on versions a test made up, sessions handed
+  out before the yes. Each write to each node is planned and sent through the gate: with a role that allows
   it, the node answers `FAILED_PRECONDITION` ("not supported in container mode"); with one that does not, the gate
   refuses, and sent as if the certificate were `os:admin`, Talos refuses with `PERMISSION_DENIED`. On a cluster of
   one control plane node, that node's plan is refused as the only control plane, and its send is not sent (Q67). A

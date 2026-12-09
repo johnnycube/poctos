@@ -53,14 +53,14 @@ class LiveWriteGuardTest {
     }
 
     /**
-     * Q71, review M1: only [LiveCluster] reads the environment, in every test source of the repository, so a test gets a
-     * live cluster from it or not at all. A scan for "reads the environment and writes" missed a second function, a
-     * helper in another file and calls it did not know; this one asks nothing of what the test does next.
+     * Q71, reviews M1 and L-d: only [LiveCluster] reads the environment, of every source of the repository but the build
+     * scripts, so a test gets a live cluster from it or not at all. A scan for "reads the environment and writes" missed
+     * a second function, a helper in another file and calls it did not know, and a scan of the test source sets alone
+     * missed a helper in a test-support module's main set; this one asks nothing of what the test does next.
      */
     @Test
     fun onlyTheLiveClusterReadsTheEnvironment() {
-        val sources = testSources(repository())
-        assertEquals(setOf(LIVE_CLUSTER), environmentReaders(sources))
+        assertEquals(setOf(LIVE_CLUSTER), environmentReaders(sources(repository())))
     }
 
     /**
@@ -69,9 +69,28 @@ class LiveWriteGuardTest {
      */
     @Test
     fun onlyKnownTestsReadSystemPropertiesAndNoneConnects() {
-        val sources = testSources(repository())
+        val sources = sources(repository())
         assertEquals(emptySet(), propertyReaders(sources) - PROPERTY_READERS)
         assertEquals(emptyList(), PROPERTY_READERS.filter { CONNECTS.containsMatchIn(KotlinSource.code(sources.getValue(it))) })
+    }
+
+    /**
+     * Review L-d: a talosconfig needs no environment to be read, a fixed path will do. So outside the gateway, the app and
+     * [LiveCluster], only the tests listed name what imports a talosconfig or connects to a cluster, and each of them
+     * works against `FakeApid` or the test PKI, or is the shrunk gateway's probe, which writes nothing.
+     */
+    @Test
+    fun onlyTheListedTestsConnect() {
+        val sources = sources(repository())
+        assertEquals(CONNECTING_TESTS, connectors(sources))
+        for (path in CONNECTING_TESTS) {
+            val code = KotlinSource.code(sources.getValue(path))
+            if (path == MINIFIED_PROBE) {
+                assertTrue(!Regex("""\b(reboot|shutdown|upgrade)\b""").containsMatchIn(code), "$path writes")
+            } else {
+                assertTrue(Regex("""\b(FakeApid|TestPki)\b""").containsMatchIn(code), "$path works against no fake apid")
+            }
+        }
     }
 
     /** The helper asks the guard on the versions it read itself, and hands out sessions with writes only after its yes. */
@@ -127,7 +146,29 @@ class LiveWriteGuardTest {
             "${elsewhere}Spelled.kt" to "val p = java.lang.System.`getenv`(\"X\")",
             "${elsewhere}Process.kt" to "val p = ProcessBuilder().environment()[\"X\"]",
         )
-        assertEquals(shapes.keys, environmentReaders(shapes))
+        // (d) The environment read in a test-support module's main set, or the debug app's, outside every test source set.
+        val support = mapOf(
+            "domain-testing/src/jvmMain/kotlin/io/github/johnnycube/poctos/domain/testing/ReviewProbeEnv.kt" to
+                """object ReviewProbeEnv { fun path(): String = System.getenv("X").orEmpty() }""",
+            "app-android/src/debug/kotlin/io/github/johnnycube/poctos/app/Debug.kt" to """val p = System.getenv("X")""",
+        )
+        assertEquals(shapes.keys + support.keys, environmentReaders(shapes + support))
+        assertEquals(emptySet(), environmentReaders(mapOf("data-talos/build.gradle.kts" to """val p = System.getenv("X")""")))
+        // (e) A talosconfig from a fixed path, no environment at all; a client handed in and written through `with`.
+        val gateway = "data-talos/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/TalosSessions.kt"
+        val connecting = mapOf(
+            "${elsewhere}ReviewProbeD.kt" to """
+                suspend fun viaFile() {
+                    val text = File("/nonexistent/review-probe/talosconfig").readText()
+                    TalosconfigImport(Clock.System, Dispatchers.IO).read(TalosconfigText(SecretValue(text)))
+                }
+            """,
+            "${elsewhere}Handed.kt" to """suspend fun go(client: TalosClient) { with(client) { reboot("10.5.0.2") } }""",
+            "${elsewhere}Factory.kt" to "val f = TalosSessionFactory(Dispatchers.IO)",
+            "${elsewhere}Clients.kt" to "val c = TalosClients.create(endpoints)",
+            gateway to "class TalosSessionFactory",
+        )
+        assertEquals(connecting.keys - gateway, connectors(connecting))
         val properties = mapOf(
             "${elsewhere}Home.kt" to """val p = File(System.getProperty("user.home"), "x")""",
             "${elsewhere}Number.kt" to """val n = Integer.getInteger("x")""",
@@ -168,18 +209,26 @@ class LiveWriteGuardTest {
         assertTrue(it.resolve("settings.gradle.kts").isFile, "ran in ${File(".").absolutePath}")
     }
 
-    private fun testSources(repository: File): Map<String, String> = repository.walkTopDown()
+    /** Every Kotlin and Java source of the repository: main, test and support sets and build scripts alike. */
+    private fun sources(repository: File): Map<String, String> = repository.walkTopDown()
         .onEnter { it.name != "build" && !it.name.startsWith(".") }
-        .filter { it.isFile && it.extension == "kt" }
-        .map { it.relativeTo(repository).invariantSeparatorsPath to it }
-        .filter { (path, _) -> Regex("""/src/[^/]*[Tt]est[^/]*/""").containsMatchIn(path) }
-        .associate { (path, file) -> path to file.readText() }
+        .filter { it.isFile && it.extension in setOf("kt", "kts", "java") }
+        .associate { it.relativeTo(repository).invariantSeparatorsPath to it.readText() }
+
+    /** The build scripts and build-logic: they pass the live variables on to the test JVM and read the release key's. */
+    private fun isBuildScript(path: String): Boolean = path.endsWith(".gradle.kts") || path.startsWith("build-logic/")
 
     private fun environmentReaders(sources: Map<String, String>): Set<String> =
-        sources.filterValues { ENVIRONMENT.containsMatchIn(KotlinSource.code(it)) }.keys
+        sources.filter { (path, text) -> !isBuildScript(path) && ENVIRONMENT.containsMatchIn(KotlinSource.code(text)) }.keys
 
     private fun propertyReaders(sources: Map<String, String>): Set<String> =
-        sources.filterValues { PROPERTIES.containsMatchIn(KotlinSource.code(it)) }.keys
+        sources.filter { (path, text) -> !isBuildScript(path) && PROPERTIES.containsMatchIn(KotlinSource.code(text)) }.keys
+
+    /** The sources that name what imports a talosconfig or connects, but for the gateway's, the app's and [LiveCluster]. */
+    private fun connectors(sources: Map<String, String>): Set<String> = sources.filter { (path, text) ->
+        PRODUCTION.none { path.startsWith(it) } && path != LIVE_CLUSTER && !isBuildScript(path) &&
+            CONNECTING.containsMatchIn(KotlinSource.code(text))
+    }.keys
 
     /**
      * What is wrong with [text] as [LiveCluster]: the environment read once; the guard asked once, on `versions`, which
@@ -224,10 +273,29 @@ class LiveWriteGuardTest {
             "ui-kit/src/desktopTest/kotlin/io/github/johnnycube/poctos/ui/theme/FontLicencesTest.kt",
         )
 
-        /** Any read of the environment: `System.getenv` however it is named, imported or referenced, and a process's. */
-        val ENVIRONMENT = Regex("""\bgetenv\b|\benvironment\s*\(|\bProcessEnvironment\b""")
+        /** Any read of the environment: `System.getenv` however it is named, imported or referenced, a process's, Gradle's. */
+        val ENVIRONMENT = Regex("""\bgetenv\b|\benvironment\s*\(|\bProcessEnvironment\b|\benvironmentVariable\b""")
 
         val PROPERTIES = Regex("""\bgetPropert(y|ies)\b|\b(Integer|Long)\s*\.\s*get(Integer|Long)\b|\bBoolean\s*\.\s*getBoolean\b""")
+
+        /** What imports a talosconfig or connects to a cluster: the import, the gateway's factory, the library's client. */
+        val CONNECTING = Regex("""\b(TalosconfigImport|TalosSessionFactory|TalosClients?)\b""")
+
+        /** Where the gateway and the app build sessions for real. */
+        val PRODUCTION = listOf("data-talos/src/jvmMain/", "app-android/src/main/")
+
+        const val MINIFIED_PROBE = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/MinifiedProbe.kt"
+
+        /** The gateway's tests against `FakeApid` and the test PKI, and the probe of the shrunk gateway. */
+        val CONNECTING_TESTS = setOf(
+            "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosIdentityTest.kt",
+            "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosLogTest.kt",
+            "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosResourcesTest.kt",
+            "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosSessionTest.kt",
+            "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosWritesTest.kt",
+            "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosconfigImportTest.kt",
+            MINIFIED_PROBE,
+        )
 
         /** What connects to a cluster: the gateway's factory, the library's client, the import of a talosconfig, the sessions. */
         val CONNECTS = Regex("""\b(TalosSessionFactory|TalosClients?|TalosconfigImport|DefaultClusterSessions|LiveCluster)\b""")
