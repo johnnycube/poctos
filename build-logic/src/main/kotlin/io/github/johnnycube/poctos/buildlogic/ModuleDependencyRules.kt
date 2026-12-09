@@ -15,7 +15,16 @@ enum class ModuleKind {
     /** Screenshot and Compose test helpers shared by the UI modules. Test configurations only, like [DOMAIN_TESTING]. */
     UI_TESTING,
     DATA,
+
+    /** The Talos gateway: the only module besides [DATA_TALOS_WRITES] that knows talos-kmp, and it reads only. */
     DATA_TALOS,
+
+    /**
+     * The write channel of the gateway (M4-5): the only module that may declare talos-kmp's writes artifact and opt in to
+     * its writes. It depends on `domain` alone among the app's modules, and only [DATA_TALOS] and the app use it. It is
+     * created by a later step; until then the rules hold with no such module.
+     */
+    DATA_TALOS_WRITES,
     FEATURE,
     APP,
     ;
@@ -28,6 +37,7 @@ enum class ModuleKind {
             "ui-kit" to UI_KIT,
             "ui-testing" to UI_TESTING,
             "data-talos" to DATA_TALOS,
+            "data-talos-writes" to DATA_TALOS_WRITES,
         )
 
         private val prefixes = listOf(
@@ -43,6 +53,13 @@ enum class ModuleKind {
          */
         fun of(moduleName: String): ModuleKind? =
             exact[moduleName] ?: prefixes.firstOrNull { (prefix, _) -> moduleName.startsWith(prefix) }?.second
+
+        /**
+         * The modules that hold the client library and the credentials: the gateway and its write channel. They build for
+         * the JVM alone, which Android consumes, because the write fence is the compile classpath and Kotlin/Native does
+         * not keep a library's implementation dependencies off it (M4-5 design, E3).
+         */
+        val GATEWAYS: Set<ModuleKind> = setOf(DATA_TALOS, DATA_TALOS_WRITES)
     }
 }
 
@@ -75,7 +92,10 @@ object ModuleDependencyRules {
         ModuleKind.UI_KIT to setOf(ModuleKind.DOMAIN, ModuleKind.NAVIGATION),
         ModuleKind.UI_TESTING to setOf(ModuleKind.DOMAIN, ModuleKind.NAVIGATION, ModuleKind.UI_KIT),
         ModuleKind.DATA to setOf(ModuleKind.DOMAIN),
-        ModuleKind.DATA_TALOS to setOf(ModuleKind.DOMAIN),
+        // The gateway hands the write channel the clients it builds; the one named exception to "adapters never depend
+        // on each other".
+        ModuleKind.DATA_TALOS to setOf(ModuleKind.DOMAIN, ModuleKind.DATA_TALOS_WRITES),
+        ModuleKind.DATA_TALOS_WRITES to setOf(ModuleKind.DOMAIN),
         ModuleKind.FEATURE to setOf(ModuleKind.DOMAIN, ModuleKind.UI_KIT, ModuleKind.NAVIGATION),
         // Everything except another shell and the test helpers: test doubles must never ship in the app.
         ModuleKind.APP to ModuleKind.entries.toSet() - ModuleKind.APP - ModuleKind.DOMAIN_TESTING - ModuleKind.UI_TESTING,
@@ -96,6 +116,16 @@ object ModuleDependencyRules {
 
     /** Only the Talos gateway adapter knows the client library (CONTRIBUTING.md, "Architecture rules"). */
     private const val TALOS_KMP_PREFIX = "talos-kmp"
+
+    /**
+     * The library's writes artifact (M4-5). Only the write channel declares it, in any configuration, tests included:
+     * a module without it on its compile classpath cannot call a write. `checkCompileClasspaths` judges what resolves.
+     */
+    const val WRITES_ARTIFACT = "talos-kmp-writes"
+
+    /** The modules that may declare [TALOS_KMP_PREFIX] artifacts, and the one that may declare [WRITES_ARTIFACT]. */
+    private val libraryKinds = setOf(ModuleKind.DATA_TALOS, ModuleKind.DATA_TALOS_WRITES)
+    private val writesKind = ModuleKind.DATA_TALOS_WRITES
 
     private val bucketSuffixes = listOf("Api", "Implementation", "CompileOnly", "CompileOnlyApi", "RuntimeOnly")
     private val bucketNames = setOf("api", "implementation", "compileOnly", "compileOnlyApi", "runtimeOnly")
@@ -163,9 +193,13 @@ object ModuleDependencyRules {
 
     private fun externalViolation(modulePath: String, kind: ModuleKind, dependency: DeclaredDependency): String? {
         val (group, name) = dependency.target.split(':', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-        if (name.startsWith(TALOS_KMP_PREFIX) && kind != ModuleKind.DATA_TALOS) {
+        if (isWritesArtifact(name) && kind != writesKind) {
             return "$modulePath must not depend on ${dependency.target} in ${dependency.configuration}. " +
-                "Only data-talos may use talos-kmp."
+                "Only data-talos-writes may use talos-kmp's writes."
+        }
+        if (name.startsWith(TALOS_KMP_PREFIX) && kind !in libraryKinds) {
+            return "$modulePath must not depend on ${dependency.target} in ${dependency.configuration}. " +
+                "Only data-talos and data-talos-writes may use talos-kmp."
         }
         if (kind == ModuleKind.DOMAIN && !isTestConfiguration(dependency.configuration)) {
             val coordinate = "$group:$name"
@@ -176,6 +210,9 @@ object ModuleDependencyRules {
         }
         return null
     }
+
+    /** The writes artifact by name, or one of its platform artifacts (`talos-kmp-writes-jvm`). */
+    fun isWritesArtifact(name: String): Boolean = name == WRITES_ARTIFACT || name.startsWith("$WRITES_ARTIFACT-")
 
     private val ModuleKind.label: String get() = name.lowercase().replace('_', '-')
 }

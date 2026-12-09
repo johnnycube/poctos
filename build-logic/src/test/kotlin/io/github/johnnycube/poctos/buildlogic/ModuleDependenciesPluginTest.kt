@@ -83,7 +83,7 @@ class ModuleDependenciesPluginTest {
 
         val result = runner("checkModuleDependencies").buildAndFail()
 
-        assertTrue(result.output.contains("Only data-talos may use talos-kmp"), result.output)
+        assertTrue(result.output.contains("Only data-talos and data-talos-writes may use talos-kmp"), result.output)
     }
 
     @Test
