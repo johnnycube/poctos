@@ -1041,9 +1041,10 @@ ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERRO
 source naming `MetroFactory`, matched ignoring case; every suppressed name a plain literal in upper case, as the
 compiler matches a name ignoring case but makes a suppressed error an error only for the upper-case spelling, pock8s
 review of M4-7 H1; and every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` naming its warnings
-in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags, kept to their build-file lines (the two markers of the write authority, the write channel's opt-in to talos-kmp's marker, and `ui-kit`'s to the confirmation marker); no `actual typealias` and no `expect` class, interface or object in main code
+in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags, kept to their build-file lines (the two markers of the write authority, the write channel's opt-in to talos-kmp's marker, and `ui-kit`'s to the confirmation marker); no `expect` and no `actual` declaration of any kind in main code
 outside `domain` but data-db's `DriverLock` (an `expect` class actualised by an alias of a kind of confirmation would
-make one without the marker; pock8s review of M4-7 M1); reflection and the Java class list; and the build-file text
+make one without the marker; pock8s review of M4-7 M1; the scan finds the modifier itself, without comments and
+strings, so no annotation, nested argument or `@[…]` between it and the declaration hides one, N1); reflection and the Java class list; and the build-file text
 rules with `checkSourceFolders`. Inside `ui-kit`, that only its confirmation sheet makes a `Confirmation`
 (the compiler keeps the constructors to the module since P2-30, below). The window checks a typed hostname against the target the caller names; that
 the target's hostname belongs to its node is what `SendMachineWrite` asks the node right before the send (step 3), not
