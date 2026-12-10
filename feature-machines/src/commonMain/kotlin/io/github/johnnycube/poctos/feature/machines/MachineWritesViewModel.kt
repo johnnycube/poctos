@@ -69,8 +69,14 @@ data class MachineWritesState(
     val sheet: WriteSheet? = null,
     val progress: WriteProgress? = null,
 ) {
-    /** A write to this machine is under way or followed: its actions are disabled until the progress view closes. */
+    /** The progress view of a write is open: the machine's actions are disabled until it closes. */
     val busy: Boolean get() = progress != null
+
+    /**
+     * The write is still on its way, or the machine is still followed after it. Not after a refusal, a write that was
+     * not sent, or a machine that is back or off: their result is final, and the Actions must not call it under way.
+     */
+    val underWay: Boolean get() = progress != null && (progress.result == null || progress.follow?.done == false)
 }
 
 sealed interface WriteIntent {

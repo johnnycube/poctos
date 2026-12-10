@@ -200,6 +200,37 @@ class MachineWritesViewModelTest {
         assertEquals(1, kit.session.writes.sent.size)
     }
 
+    /** The emulator walk of 0.2.0: a refused reboot was still called under way beside its result. */
+    @Test
+    fun aRefusedWriteIsNotUnderWayWhileItsResultIsShown() = runWrites {
+        val kit = Kit(this)
+        kit.session.writes.answer = { WriteResult.Refused(TalosFailure.Timeout) }
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+        assertIs<WriteResult.Refused>(vm.state.value.progress?.result)
+        assertNull(vm.state.value.progress?.follow)
+        assertTrue(vm.state.value.busy, "the actions stay disabled while the result is shown")
+        assertFalse(vm.state.value.underWay)
+    }
+
+    @Test
+    fun anAcceptedWriteIsUnderWayUntilTheMachineIsBack() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING), Outcome.Failure(TalosFailure.Timeout), running()))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+        assertIs<WriteResult.Accepted>(vm.state.value.progress?.result)
+        assertTrue(vm.state.value.underWay)
+        advanceTimeBy(10.seconds)
+        assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step)
+        assertFalse(vm.state.value.underWay)
+        assertTrue(vm.state.value.busy)
+    }
+
     @Test
     fun theWindowIsCheckedAtSendTime() = runWrites {
         val kit = Kit(this)

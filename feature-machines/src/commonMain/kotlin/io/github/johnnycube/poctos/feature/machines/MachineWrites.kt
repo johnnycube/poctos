@@ -187,7 +187,7 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
         MachineActionKind.entries.filter { it !in access.allowed }.forEach { kind ->
             Text(roleLine(access.roles, kind), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
-        if (state.busy) Text(stringResource(Res.string.write_busy), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+        if (state.underWay) Text(stringResource(Res.string.write_busy), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         LastWriteLine(state.lastWrite)
     }
 }

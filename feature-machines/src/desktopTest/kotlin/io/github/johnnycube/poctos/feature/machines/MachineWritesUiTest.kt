@@ -5,9 +5,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -57,6 +59,17 @@ class MachineWritesUiTest {
     @Test
     fun whileAWriteIsFollowedNoOtherStarts() = runDesktopComposeUiTest(width = 400, height = 900) {
         setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(WriteSamples.leaving, { intents += it }) } }
+        MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
+    }
+
+    @Test
+    fun aFollowedWriteIsCalledUnderWayAndARefusedOneIsNot() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var state by mutableStateOf(WriteSamples.leaving)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(state, { intents += it }) } }
+        onAllNodesWithText("A write to this machine is under way.").assertCountEquals(1)
+        state = WriteSamples.refused
+        waitForIdle()
+        onAllNodesWithText("A write to this machine is under way.").assertCountEquals(0)
         MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
     }
 
