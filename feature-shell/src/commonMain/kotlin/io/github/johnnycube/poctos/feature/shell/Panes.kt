@@ -33,7 +33,7 @@ internal object PaneLayout {
         return if (hasRoom && besideItsList && below != null) {
             Panes(primary = below, secondary = top)
         } else if (hasRoom && top is Route.Members) {
-            // The same two panes as with a machine open, so opening one moves nothing under the finger.
+            // Two panes before a machine is open too, the second saying what opens there; their shares are in PaneShares.
             Panes(primary = top, emptyDetail = true)
         } else {
             Panes(primary = top)

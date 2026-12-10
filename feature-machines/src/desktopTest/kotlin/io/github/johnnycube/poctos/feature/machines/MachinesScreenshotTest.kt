@@ -122,8 +122,9 @@ class MachinesScreenshotTest {
     @Test
     fun listAndPlaceholder() {
         val besideTheList: @Composable (ScreenshotVariant, MembersState) -> Unit = { variant, state ->
-            // The shell's shares beside the empty pane (feature-shell's PaneShares): pock8s's, so a tablet shows the table.
-            val listShare = if (variant.layoutClass == LayoutClass.MEDIUM) 0.5f else 1.4f / 2.4f
+            // The shell's shares beside the empty pane (feature-shell's PaneShares): on medium the same as beside a machine,
+            // on expanded pock8s's 1.4 to 1, so a tablet shows the table.
+            val listShare = if (variant.layoutClass == LayoutClass.MEDIUM) 0.45f else 1.4f / 2.4f
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(listShare).fillMaxHeight()) { MembersScreen(state, {}) }
                 VerticalDivider(color = PoctosTheme.colors.line)

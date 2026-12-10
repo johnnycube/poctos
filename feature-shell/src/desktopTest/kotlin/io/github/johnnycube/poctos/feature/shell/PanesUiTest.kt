@@ -71,8 +71,8 @@ class PanesUiTest {
 
     /**
      * A member list with no machine open (Q117): medium and expanded windows draw the composition root's placeholder
-     * beside it, the list at pock8s's share (1.4 to 1 on expanded, half on medium), wide enough for the table on a tablet;
-     * a phone shows the list alone.
+     * beside it: on medium at the list's share beside a machine, so opening one moves nothing, and on expanded at pock8s's
+     * 1.4 to 1, wide enough for the table on a tablet. A phone shows the list alone.
      */
     @Test
     fun aListWithNoMachineOpenHasThePlaceholderBesideIt() = runDesktopComposeUiTest(width = 1280, height = 800) {
@@ -102,7 +102,7 @@ class PanesUiTest {
         onNodeWithTag(ShellTags.SECONDARY_PANE).assertDoesNotExist()
         runOnIdle { layout = LayoutClass.MEDIUM }
         onNodeWithTag(PLACEHOLDER).assertExists()
-        assertShare(PaneShares.MEDIUM_BESIDE_EMPTY)
+        assertShare(PaneShares.MEDIUM)
     }
 
     private fun SemanticsNodeInteractionsProvider.assertShare(expected: Float) {

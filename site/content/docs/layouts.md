@@ -19,10 +19,9 @@ the member list.
 
 ## Medium windows
 
-On a foldable or a phone in landscape the dock stays. The member list takes half of the screen and shows its rows;
-the other half says what opens there until you choose a machine. The machine then opens beside the list, with the
-open machine marked. Where the list has the whole width, in split screen for example, it is a table with a header you
-can sort by; see [Members](../members/).
+On a foldable or a phone in landscape the dock stays. The member list takes a little under half of the screen and
+shows its rows; the rest says what opens there until you choose a machine. The machine then opens in its place, so the
+list does not move, and the open machine is marked. To sort, tap **Sort** above the rows; see [Members](../members/).
 
 {{< screenshot src="feature-machines/members-and-placeholder/medium-dark.png" alt="A foldable with the member list on the left and, on the right, an empty pane with a machine icon that says: No machine open. Choose a machine in the list to see its status, services, etcd and logs here." caption="The member list on a foldable, no machine open yet" >}}
 
@@ -31,8 +30,8 @@ can sort by; see [Members](../members/).
 On large windows a rail on the left holds Home, your clusters and **+** to add one; a cluster in the rail is one tap
 away. A breadcrumb on top shows the open cluster and machine, and stays empty until you open one.
 
-The member list is a table beside a pane that says what opens there, and shows every column, Version included, where
-it has the room, as on a desktop window. The machine opens beside the list, as on medium
+The member list is a table with a header you can sort by, beside a pane that says what opens there: Status, Hostname,
+Role and Addresses on a tablet, and Version too on a wide desktop window. The machine opens beside the list, as on medium
 windows, and where it has the room it reads in two columns: status, version, memory and load on the left, services and
 etcd on the right. Each column scrolls on its own. The list beside it shows its rows, or a table where the list still
 has the room, as on a larger tablet or a desktop window.

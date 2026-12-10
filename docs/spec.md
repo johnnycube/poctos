@@ -151,7 +151,7 @@ machine is marked on wide windows.
 Where the list has the room it is a table, as pock8s's resource list (Q50): columns Status, Hostname, Role and
 Addresses, and Version from 840 dp; the table needs 520 dp. Both widths are those of the list itself, not of the
 window, and grow with the font size. Since Q117 a pane stands beside the list on medium and expanded windows even
-before a machine is open (see "Context chrome and layout"), so a medium window shows the rows, the list having half of
+before a machine is open (see "Context chrome and layout"), so a medium window shows the rows, the list having 45 % of
 it; an expanded window shows the table beside that pane, about 700 dp on a 1280 dp tablet, without Version, and the
 rows beside a machine, where the list has about 450 dp. The status column
 shows the glyph and the word or reason, wrapping in its cell; a node's failure folds to two lines with **Show all**,
@@ -406,9 +406,9 @@ expanded ones. Medium and expanded windows show the machine beside the member li
 45 % of a medium window's content and 38 % of an expanded one's, the machine the rest. The open machine is the
 selection; it lives on the drill stack, which is saved, so rotation, resizing and process death keep it. Until a
 machine is open, the pane beside the list says what opens there (Q117): "No machine open" while the list loads or
-shows machines, "No machine to open" when it is empty or failed. The list then takes pock8s's share, half of a medium
-window and 1.4 to 1 of an expanded one, so a tablet still shows the table; it narrows to its share beside a machine
-when one opens. Compact shows the machine alone, and Back returns to the list. Tab goes from the list's pane to the
+shows machines, "No machine to open" when it is empty or failed. On a medium window the list keeps its 45 %, so opening
+a machine moves nothing. On an expanded one it takes pock8s's 1.4 to 1 beside the empty pane, so a tablet still shows
+the table, and narrows to its 38 % and its rows when a machine opens. Compact shows the machine alone, and Back returns to the list. Tab goes from the list's pane to the
 machine's. The status language,
 the activity indicator (400 ms delay, 500 ms minimum, placeholders in the rows' geometry) are pock8s's; the look is
 poctos's own (next section). The app follows the system's light or dark setting and offers true black.

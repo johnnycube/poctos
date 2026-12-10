@@ -135,8 +135,9 @@ private fun PaneArea(
     if (secondary == null && !panes.emptyDetail) {
         Box(modifier.fillMaxWidth().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
     } else {
-        // The list keeps the narrower share beside a machine, which has the long values. Beside the empty pane it has
-        // pock8s's share, half on medium and 1.4 to 1 on expanded, so a tablet still shows the table there.
+        // The list keeps the narrower share beside a machine, which has the long values. On medium the empty pane gets the
+        // same share, so opening a machine moves nothing; on expanded the list has pock8s's 1.4 to 1 beside the empty
+        // pane, so a tablet shows the table, and goes to its rows when a machine opens.
         val listShare = PaneShares.list(layoutClass, machineOpen = secondary != null)
         Row(modifier.fillMaxWidth()) {
             Box(Modifier.weight(listShare).fillMaxHeight().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
@@ -150,14 +151,12 @@ private fun PaneArea(
 
 /** How much of the window the list takes beside the second pane. */
 internal object PaneShares {
-    const val MEDIUM_BESIDE_MACHINE = 0.45f
+    const val MEDIUM = 0.45f
     const val EXPANDED_BESIDE_MACHINE = 0.38f
-    const val MEDIUM_BESIDE_EMPTY = 0.5f
     const val EXPANDED_BESIDE_EMPTY = 1.4f / 2.4f
 
     fun list(layoutClass: LayoutClass, machineOpen: Boolean): Float = when {
-        layoutClass == LayoutClass.MEDIUM && machineOpen -> MEDIUM_BESIDE_MACHINE
-        layoutClass == LayoutClass.MEDIUM -> MEDIUM_BESIDE_EMPTY
+        layoutClass == LayoutClass.MEDIUM -> MEDIUM
         machineOpen -> EXPANDED_BESIDE_MACHINE
         else -> EXPANDED_BESIDE_EMPTY
     }
