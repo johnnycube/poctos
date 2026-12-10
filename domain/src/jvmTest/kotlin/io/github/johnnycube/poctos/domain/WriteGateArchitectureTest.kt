@@ -642,6 +642,62 @@ class WriteGateArchitectureTest {
     }
 
     /**
+     * An `expect` class whose `actual` is a type alias of a kind of confirmation makes one without the marker: common
+     * code calls the expected constructor, which carries no opt-in, and the alias's target is checked only where it is
+     * declared (review of M4-7, M1: `expect class Held(held: Boolean)` and `actual typealias Held = Confirmation.Held`
+     * compiled in a feature, with no suppression). The same would hold for any other opt-in on a constructor. Main
+     * code outside `domain` declares no `actual` type alias, and no `expect` class, interface or object but the ones of
+     * [EXPECTED_CLASSIFIERS]; an `actual class` stays a class of its own, which cannot be a confirmation (the interface
+     * is sealed and its kinds final).
+     */
+    @Test
+    fun noMainCodeOutsideTheDomainAliasesAnExpectedClass() {
+        val repository = module.canonicalFile.parentFile
+        val found = mainSources(repository, except = setOf("domain"))
+            .flatMap { file ->
+                val path = file.relativeTo(repository).invariantSeparatorsPath
+                expectedOrAliased(code(file.readText())).map { "$path: $it" }
+            }
+            .toSet()
+        assertEquals(EXPECTED_CLASSIFIERS, found)
+    }
+
+    @Test
+    fun theExpectedClassScanSeesEveryShape() {
+        mapOf(
+            "expect class Held(held: Boolean)" to "expect class Held",
+            "internal expect class Held" to "expect class Held",
+            "expect  open class Held" to "expect class Held",
+            "expect abstract class Held" to "expect class Held",
+            "expect value class Held(val held: Boolean)" to "expect class Held",
+            "expect interface Held" to "expect interface Held",
+            "expect fun interface Held" to "expect interface Held",
+            "expect object Held" to "expect object Held",
+            "expect enum class Held" to "expect class Held",
+            "expect annotation class Held" to "expect class Held",
+            "expect /* x */ class Held" to "expect class Held",
+            "expect\nclass Held" to "expect class Held",
+            "actual typealias Held = Confirmation.Sheet" to "actual typealias Held",
+            "public actual typealias Held = Confirmation.Sheet" to "actual typealias Held",
+            "actual internal typealias Held = Confirmation.Sheet" to "actual typealias Held",
+            "actual @Deprecated(\"x\") typealias Held = Confirmation.Sheet" to "actual typealias Held",
+            "actual\ntypealias Held = Confirmation.Sheet" to "actual typealias Held",
+            "actual typealias `Held` = Confirmation.Sheet" to "actual typealias Held",
+        ).forEach { (shape, seen) -> assertEquals(listOf(seen), expectedOrAliased(code(shape)), shape) }
+        listOf(
+            "expect fun Held.asConfirmation(): Confirmation",
+            "actual fun Held.asConfirmation(): Confirmation = this",
+            "internal actual class DriverLock",
+            "actual val platform: String = \"jvm\"",
+            "typealias Held = Boolean",
+            "val expect = 1\nclass Held",
+            "fun expect(a: Int) = a\nobject Held",
+            "// expect class Held",
+            "val a = \"actual typealias Held\"",
+        ).forEach { assertEquals(emptyList(), expectedOrAliased(code(it)), it) }
+    }
+
+    /**
      * Reflection gets past every text scan and past `internal` too: an internal member is public in the bytecode under
      * a mangled name, so `WriteWindow::class.java.methods.first { … }` opens a window and a nested class's constructor
      * builds a held confirmation, from strings no scan reads. So does a getter taken as a function reference
@@ -1333,6 +1389,26 @@ class WriteGateArchitectureTest {
          * Whether a source makes a confirmation: `Confirmation.<kind>`, a reference, an import of one or an alias of
          * the class, or a call of anything named like a kind (`Ok.Sheet()` after `import … as Ok`, `with(Confirmation)`).
          */
+        /**
+         * The `expect` classes, interfaces and objects of main code outside `domain` today: the database driver's lock,
+         * whose `actual`s are classes of their own.
+         */
+        val EXPECTED_CLASSIFIERS = setOf(
+            "data-db/src/commonMain/kotlin/io/github/johnnycube/$APP/data/db/LazySqlDriver.kt: expect class DriverLock",
+        )
+
+        /** A modifier or an annotation that may stand between `expect` or `actual` and the keyword of a declaration. */
+        private const val MODIFIER = """(?:(?:public|internal|private|protected|abstract|open|final|sealed|data|value|enum|""" +
+            """annotation|inner|inline|fun|external|expect|actual)\b|@[\w.]+(?:\([^()]*\))?)"""
+
+        private val EXPECTED = Regex("""\bexpect\s+(?:$MODIFIER\s*)*?(class|interface|object)\s+`?(\w+)""")
+        private val ALIASED = Regex("""\bactual\s+(?:$MODIFIER\s*)*?typealias\s+`?(\w+)""")
+
+        /** What [code] declares of an `expect` class, interface or object, or of an `actual` type alias. */
+        fun expectedOrAliased(code: String): List<String> =
+            EXPECTED.findAll(code).map { "expect ${it.groupValues[1]} ${it.groupValues[2]}" }.toList() +
+                ALIASED.findAll(code).map { "actual typealias ${it.groupValues[1]}" }.toList()
+
         val CONFIRMATION_MADE = Regex(
             """\bConfirmation\s*\.\s*($CONFIRMATIONS)\b|::\s*($CONFIRMATIONS)\b|import\s+[\w.]*\bConfirmation\s*\.|""" +
                 """import\s+[\w.]*\bConfirmation\b[\w.]*\s+as\b|typealias\s+\w+\s*=\s*[\w.]*\bConfirmation\b|""" +
