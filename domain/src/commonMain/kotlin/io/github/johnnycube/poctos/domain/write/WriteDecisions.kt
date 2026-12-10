@@ -61,20 +61,42 @@ sealed interface WriteFriction {
 }
 
 /**
+ * Marks the constructors of every [Confirmation]: only the design system's confirmation sheet makes one, from the
+ * button the user held or the name the user typed (pock8s backlog M4-7, here P2-30). A feature passes a confirmation
+ * on and never makes one; one that built a held confirmation itself would skip the hold.
+ *
+ * The marker is internal: no source outside `domain` can name it, so `@OptIn` of it does not compile there, and the
+ * build raises a suppressed visibility error to an error. Only a compiler flag opts in: `ui-kit`'s build file, for its
+ * main code, and the root build file, for every test compilation. `checkCompileClasspaths` refuses the flag in any other
+ * main compilation, `WriteGateArchitectureTest` keeps it to those two build-file lines and refuses a suppression of the
+ * opt-in error, which the compiler would accept, and the `checkConfirmationFence` canary compiles the forgeries in a
+ * feature module and their twins in `ui-kit`.
+ */
+@RequiresOptIn(
+    level = RequiresOptIn.Level.ERROR,
+    message = "Makes a confirmation. Only ui-kit's confirmation sheet does: a feature passes on the one the sheet made.",
+)
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.CONSTRUCTOR)
+internal annotation class ConfirmationMaker
+
+/**
  * What the user did in the confirmation sheet: one confirmation, good for one write. Only ui-kit's confirmation makes
- * these (`WriteGateArchitectureTest`), from the button the user held or the name the user typed; a feature passes them
- * on. `SendMachineWrite` spends a confirmation the first time it takes it, so the same one never sends a second write.
+ * these, from the button the user held or the name the user typed; a feature passes them on. The compiler keeps the
+ * makers to `ui-kit` ([ConfirmationMaker] on every constructor; the class is sealed and each kind final, none a data
+ * class, whose `copy` would skip the constructor), and `WriteGateArchitectureTest` keeps them to its one sheet.
+ * `SendMachineWrite` spends a confirmation the first time it takes it, so the same one never sends a second write.
  * [acknowledgedUnknown] is the attempt of a previous write with an unknown outcome that the sheet named; a write after
  * one is sent only with it.
  */
 sealed class Confirmation(val acknowledgedUnknown: String?) {
     private val spent = MutableStateFlow(false)
 
-    class Held(acknowledgedUnknown: String? = null) : Confirmation(acknowledgedUnknown) {
+    class Held @ConfirmationMaker constructor(acknowledgedUnknown: String? = null) : Confirmation(acknowledgedUnknown) {
         override fun toString(): String = "Held"
     }
 
-    class Typed(val text: String, acknowledgedUnknown: String? = null) : Confirmation(acknowledgedUnknown) {
+    class Typed @ConfirmationMaker constructor(val text: String, acknowledgedUnknown: String? = null) : Confirmation(acknowledgedUnknown) {
         override fun toString(): String = "Typed"
     }
 

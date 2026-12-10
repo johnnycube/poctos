@@ -1,5 +1,6 @@
 // Positive control: a test compilation, with the root build file's flag, builds a write authority of its own through
-// `domain-testing`'s fixture; the domain's own test entries stay closed to it.
+// `domain-testing`'s fixture; the domain's own test entries stay closed to it. With the root build file's second flag
+// for tests, it makes the confirmations its cases send (P2-30).
 package fence
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
@@ -7,7 +8,9 @@ import io.github.johnnycube.poctos.domain.model.MachineWrite
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 
 suspend fun fixture(c: ClusterId, w: MachineWrite) = TestWriteAuthority().ticket(c, w)
 fun direct() = WriteWindow.forTests(FakeReauth(), FakeClusterRepository())  // expect: OPT_IN_USAGE_ERROR
+fun confirmed() = listOf(Confirmation.Held(), Confirmation.Typed("talos-worker-2", acknowledgedUnknown = "attempt-1"))

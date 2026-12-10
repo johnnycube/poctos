@@ -1,6 +1,7 @@
 // What the compiler does NOT stop, so `WriteGateArchitectureTest` forbids it in every source: a suppression of the
 // error-level deprecation on Metro's generated factory, which calls a private `@Inject` constructor, and of the
-// opt-in error on the test entries. Both compile; the identity of the one write authority is what still holds.
+// opt-in error on the test entries and on the constructors of a confirmation (P2-30). They compile; the identity of
+// the one write authority is what still holds for the first two, the suppression rule for the last.
 package fence
 
 import io.github.johnnycube.poctos.domain.port.ActionLog
@@ -8,6 +9,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
+import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteWindow
@@ -25,3 +27,6 @@ fun window(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.MetroFact
 
 @Suppress("OPT_IN_USAGE_ERROR")
 fun testWindow(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.forTests(v, c)
+
+@Suppress("OPT_IN_USAGE_ERROR")
+fun held() = Confirmation.Held()

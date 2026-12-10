@@ -75,3 +75,15 @@ fun nowhere() = ConfirmedServer.NOWHERE  // expect: INVISIBLE_REFERENCE
 
 // The ticket's old way in for a gateway, which spent a ticket of another window (A2 review L7): gone.
 fun claimed(t: WriteTicket, w: WriteWindow) = t.claim(w)  // expect: UNRESOLVED_REFERENCE
+
+// A confirmation is made by ui-kit's confirmation sheet alone (P2-30, pock8s M4-7): no constructor of either kind, no
+// alias, no reference, no kind or subclass of its own, and no opt-in by annotation outside `domain`.
+typealias Firm = Confirmation.Held
+fun confirmationHeld() = Confirmation.Held()  // expect: OPT_IN_USAGE_ERROR
+fun confirmationTyped() = Confirmation.Typed("talos-worker-2")  // expect: OPT_IN_USAGE_ERROR
+fun confirmationAlias() = Firm("attempt-1")  // expect: OPT_IN_USAGE_ERROR
+fun confirmationReference() = Confirmation::Typed  // expect: OPT_IN_USAGE_ERROR
+class OwnConfirmation : Confirmation(null)  // expect: SEALED_INHERITOR_IN_DIFFERENT_MODULE, SEALED_INHERITOR_IN_DIFFERENT_PACKAGE
+class FirmerHeld : Confirmation.Held()  // expect: FINAL_SUPERTYPE, OPT_IN_USAGE_ERROR
+@OptIn(io.github.johnnycube.poctos.domain.write.ConfirmationMaker::class)  // expect: INVISIBLE_REFERENCE
+fun confirmationOptedIn() = Confirmation.Held()

@@ -215,6 +215,9 @@ project(":domain") {
 // one of them, fails unless every module's reports are of this build, judged the compilations listed here and say OK.
 val fenceWriteMarker = "io.github.johnnycube.taloskmp.writes.TalosWriteApi"
 val fenceFixtureMarker = "io.github.johnnycube.poctos.domain.testing.WriteAuthorityFixture"
+// The domain's marker on the constructors of a confirmation (P2-30): ui-kit's build file enables it for the
+// confirmation sheet, and the test compilations get it here, so tests make the confirmations they send.
+val fenceConfirmationMarker = "io.github.johnnycube.poctos.domain.write.ConfirmationMaker"
 val fenceWritesModule = "data-talos-writes"
 // The library's writes package, which checkCompileClasspaths looks for in every jar and class folder a compiler gets.
 val fenceWritesPackage = fenceWriteMarker.substringBeforeLast('.')
@@ -326,7 +329,7 @@ subprojects {
             compilationNames += label
             val compileTask = compilation.compileTaskProvider
             compileTask.configure {
-                if (isTest(compilation)) compilerOptions.freeCompilerArgs.add("-opt-in=$fenceFixtureMarker")
+                if (isTest(compilation)) compilerOptions.freeCompilerArgs.addAll("-opt-in=$fenceFixtureMarker", "-opt-in=$fenceConfirmationMarker")
             }
             if (!isTest(compilation)) ownMainOutputs += compilation.output.classesDirs
             val configuration = configurations.named(compilation.compileDependencyConfigurationName)

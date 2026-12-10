@@ -304,6 +304,27 @@ class WriteGateArchitectureTest {
         assertEquals(emptyList(), naming)
     }
 
+    /**
+     * The constructors of every `Confirmation` need the domain's internal marker `ConfirmationMaker` (M4-7). No source
+     * outside `domain` can name it, so only a compiler flag opts in: `ui-kit`'s build file for the confirmation sheet,
+     * and the root build file for the test compilations ([OPT_IN_FLAGS] pins both lines; `checkCompileClasspaths`
+     * refuses the flag in any other main compilation). Inside `domain`, only the file that declares it names it, so no
+     * domain code opts in with an annotation either.
+     */
+    @Test
+    fun onlyTheConfirmationSheetsModuleOptsIntoMakingConfirmations() {
+        val repository = module.canonicalFile.parentFile
+        val naming = ShippedSources.files(repository, setOf("kt", "kts", "properties"), tests = true)
+            .filter { CONFIRMATION_MARKER_NAMED.containsMatchIn(it.readText()) }
+            .map { it.relativeTo(repository).invariantSeparatorsPath }
+            .filterNot { it in CONFIRMATION_MARKER_HOMES || it == "domain/src/jvmTest/kotlin/io/github/johnnycube/$APP/domain/WriteGateArchitectureTest.kt" }
+            .toSet()
+        assertEquals(emptySet(), naming)
+        CONFIRMATION_MARKER_HOMES.forEach { home ->
+            assertTrue(CONFIRMATION_MARKER_NAMED.containsMatchIn(repository.resolve(home).readText()), "$home names the marker")
+        }
+    }
+
     @Test
     fun theOptInScanSeesEveryShape() {
         listOf(
@@ -556,6 +577,10 @@ class WriteGateArchitectureTest {
      * What the user did is a `Confirmation`, and only the design system's confirmation sheet makes one, from the button
      * the user held, the name the user typed or (pock8s) the diff the user accepted. A feature passes it on; a feature
      * that built a held confirmation itself would skip the hold.
+     *
+     * Since M4-7 the compiler keeps the constructors to `ui-kit` (an internal opt-in marker that only its build file and
+     * the tests enable; [onlyTheConfirmationSheetsModuleOptsIntoMakingConfirmations]). The compiler sees modules, not
+     * files: this scan keeps the makers inside `ui-kit` to its one sheet, and stays the second wall if a flag ever slips.
      */
     @Test
     fun onlyTheConfirmationSheetOfTheDesignSystemMakesConfirmations() {
@@ -1482,10 +1507,13 @@ class WriteGateArchitectureTest {
         val OPT_IN_FLAGS = listOf(
             // The test fixtures' marker, for the test compilations by their own names; and the write fence reading what
             // every compilation enables, for checkCompileClasspaths and the canary.
-            "build.gradle.kts: if (isTest(compilation)) compilerOptions.freeCompilerArgs.add(\"-opt-in=\$fenceFixtureMarker\")",
+            "build.gradle.kts: if (isTest(compilation)) compilerOptions.freeCompilerArgs.addAll(\"-opt-in=\$fenceFixtureMarker\", " +
+                "\"-opt-in=\$fenceConfirmationMarker\")",
             "build.gradle.kts: silenced + options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets" +
                 ".flatMap { it.languageSettings.optInAnnotationsInUse }).map { \"-opt-in=\$it\" }",
             "domain-testing/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.SecondWriteAuthority\")",
+            // The confirmation sheet's module alone makes confirmations in main code (P2-30, pock8s M4-7).
+            "ui-kit/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.ConfirmationMaker\")",
             // The write channel, the one module that may write with talos-kmp (M4-5 step A3).
             "data-talos-writes/build.gradle.kts: compilerOptions { optIn.add(\"io.github.johnnycube.taloskmp.writes.TalosWriteApi\") }",
             // Kotlin's ABI validation, whose dump WriterBytecodeTest reads (A3 review L2); a build-script API, no flag.
@@ -1494,6 +1522,19 @@ class WriteGateArchitectureTest {
 
         /** The UI modules' test source sets opt into Compose's test API; that line is no write authority's business. */
         const val COMPOSE_TEST_API = "languageSettings.optIn(\"androidx.compose.ui.test.ExperimentalTestApi\")"
+
+        /** The marker on the constructors of a confirmation (M4-7), by name or by the root build file's constant. */
+        val CONFIRMATION_MARKER_NAMED = Regex("""\bConfirmationMaker\b|\bfenceConfirmationMarker\b""")
+
+        /**
+         * Where [CONFIRMATION_MARKER_NAMED] may stand: the file that declares the marker and the confirmations, the root
+         * build file (the test compilations, `checkCompileClasspaths`) and `ui-kit`'s build file.
+         */
+        val CONFIRMATION_MARKER_HOMES = setOf(
+            "domain/src/commonMain/kotlin/io/github/johnnycube/$APP/domain/write/WriteDecisions.kt",
+            "build.gradle.kts",
+            "ui-kit/build.gradle.kts",
+        )
 
         /** The two internal opt-in markers of the write authority's test-only factories, by name. */
         val MARKERS = Regex("""\b(SecondWriteAuthority|WriteAuthorityFixture)\b""")

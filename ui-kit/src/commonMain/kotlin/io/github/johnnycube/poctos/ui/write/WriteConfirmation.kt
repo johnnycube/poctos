@@ -31,8 +31,9 @@ import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The last step of a write's sheet, and the only code that makes a [Confirmation] (`WriteGateArchitectureTest`): from
- * the button the user held for a second, or from the hostname the user typed. The screen above it says what happens;
+ * The last step of a write's sheet, and the only code that makes a [Confirmation]: from the button the user held for a
+ * second, or from the hostname the user typed. The compiler keeps the makers to `ui-kit`, whose build file alone opts in
+ * to the constructors, and `WriteGateArchitectureTest` keeps them to this file (P2-30). The screen above it says what happens;
  * this part asks for the act. [action] labels the button with the outcome ("Reboot talos-worker-2"), never "OK", and
  * [cancel] the way out ("Keep running").
  *

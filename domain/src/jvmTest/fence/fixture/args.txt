@@ -1,1 +1,2 @@
 -opt-in=io.github.johnnycube.poctos.domain.testing.WriteAuthorityFixture
+-opt-in=io.github.johnnycube.poctos.domain.write.ConfirmationMaker

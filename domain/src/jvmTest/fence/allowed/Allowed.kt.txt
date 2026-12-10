@@ -3,6 +3,8 @@ package fence
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
+import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 
@@ -13,3 +15,7 @@ fun describe(t: WriteTicket) = "${t.action} ${t.cluster}"
 fun wiring(w: WriteWindow, c: ClusterRepository) = w.readsClustersFrom(c)
 fun countdown(w: WriteWindow, c: ClusterId) = if (w.isOpen(c)) w.remaining(c) else null
 fun close(w: WriteWindow, c: ClusterId) = w.close(c)
+
+// A confirmation the sheet made, passed on and read: what the machines feature does with one.
+fun passOn(c: Confirmation, send: (Confirmation) -> Unit) = send(c)
+fun answers(c: Confirmation) = c.answers(WriteFriction.Hold) && c.acknowledgedUnknown == null

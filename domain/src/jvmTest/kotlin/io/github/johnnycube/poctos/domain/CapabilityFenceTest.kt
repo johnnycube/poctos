@@ -21,9 +21,11 @@ import kotlin.test.assertTrue
  * `WriteGateArchitectureTest` read them.
  *
  * - `forgeries`: the shapes of the review and their kin (alias, alias reference, import alias, scope function on the
- *   companion, copy, destructuring) and a second authority, by constructor, by test entry or by opt-in.
+ *   companion, copy, destructuring), a second authority, by constructor, by test entry or by opt-in, and a
+ *   confirmation made outside `ui-kit`'s confirmation sheet (P2-30, pock8s M4-7).
  * - `allowed` and `fixture`: positive controls. What code outside `domain` does today compiles; a test compilation
- *   with the root build file's flag builds an authority of its own through `domain-testing`, and only through it.
+ *   with the root build file's flags builds an authority of its own through `domain-testing`, and only through it, and
+ *   makes the confirmations its cases send.
  * - `unguarded`: what the compiler lets through (suppressions of Metro's deprecated factory and of the opt-in error),
  *   which is why the architecture test forbids them and why the identity of the one authority is the guarantee.
  *
