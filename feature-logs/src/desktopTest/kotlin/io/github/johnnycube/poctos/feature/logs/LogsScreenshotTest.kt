@@ -32,6 +32,9 @@ class LogsScreenshotTest {
     fun ended() = ScreenshotMatrix.capture("logs-ended") { LogsScreen(LogSamples.ended, {}, {}) }
 
     @Test
+    fun endedEmpty() = ScreenshotMatrix.capture("logs-ended-empty", phone) { LogsScreen(LogSamples.endedEmpty, {}, {}) }
+
+    @Test
     fun followedAgain() = ScreenshotMatrix.capture("logs-followed-again", phone) { LogsScreen(LogSamples.followedAgain, {}, {}) }
 
     /** The stream broke while lines were shown: the failure over them, calm, and Follow again. */

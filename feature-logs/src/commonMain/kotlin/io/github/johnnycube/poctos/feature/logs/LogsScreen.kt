@@ -57,9 +57,11 @@ import io.github.johnnycube.poctos.feature.logs.resources.logs_copy_description
 import io.github.johnnycube.poctos.feature.logs.resources.logs_broke
 import io.github.johnnycube.poctos.feature.logs.resources.logs_ended
 import io.github.johnnycube.poctos.feature.logs.resources.logs_ended_empty
+import io.github.johnnycube.poctos.feature.logs.resources.logs_ended_empty_title
 import io.github.johnnycube.poctos.feature.logs.resources.logs_filter_clear
 import io.github.johnnycube.poctos.feature.logs.resources.logs_filter_placeholder
 import io.github.johnnycube.poctos.feature.logs.resources.logs_filtered_empty
+import io.github.johnnycube.poctos.feature.logs.resources.logs_filtered_empty_title
 import io.github.johnnycube.poctos.feature.logs.resources.logs_follow
 import io.github.johnnycube.poctos.feature.logs.resources.logs_follow_again
 import io.github.johnnycube.poctos.feature.logs.resources.logs_follow_description
@@ -72,6 +74,7 @@ import io.github.johnnycube.poctos.feature.logs.resources.logs_subtitle_kernel
 import io.github.johnnycube.poctos.feature.logs.resources.logs_subtitle_machine
 import io.github.johnnycube.poctos.feature.logs.resources.logs_subtitle_service
 import io.github.johnnycube.poctos.feature.logs.resources.logs_waiting
+import io.github.johnnycube.poctos.feature.logs.resources.logs_waiting_title
 import io.github.johnnycube.poctos.feature.logs.resources.logs_wrap
 import io.github.johnnycube.poctos.feature.logs.resources.logs_wrap_description
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
@@ -79,6 +82,7 @@ import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.RowAction
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.ToggleChip
+import io.github.johnnycube.poctos.ui.empty.EmptyPane
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
@@ -105,6 +109,7 @@ object LogsTags {
     const val COPIED = "logs-copied"
     const val STOPPED = "logs-stopped"
     const val FAILURE = "logs-failure"
+    /** The empty state of a log: no line yet, none that matches, or ended without one. */
     const val EMPTY = "logs-empty"
 }
 
@@ -177,15 +182,25 @@ fun LogsScreen(
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (state.content) {
                     LogsContent.LINES -> LogList(state, onIntent, wrap, listState)
-                    LogsContent.FILTERED_EMPTY -> Block {
-                        Muted(stringResource(Res.string.logs_filtered_empty))
-                        RowAction(onClick = { setFilter("") }) { Text(stringResource(Res.string.logs_filter_clear)) }
-                    }
-                    LogsContent.WAITING -> Block { Muted(stringResource(Res.string.logs_waiting)) }
-                    LogsContent.ENDED_EMPTY -> Block {
-                        Muted(stringResource(Res.string.logs_ended_empty))
-                        RowAction(onClick = { onIntent(LogsIntent.Retry) }) { Text(stringResource(Res.string.logs_follow_again)) }
-                    }
+                    // Each empty log says why it is empty and what helps (Q117); the filtered one is never "no lines".
+                    LogsContent.FILTERED_EMPTY -> EmptyPane(
+                        PoctosIcons.Search,
+                        stringResource(Res.string.logs_filtered_empty_title),
+                        stringResource(Res.string.logs_filtered_empty),
+                        Modifier.testTag(LogsTags.EMPTY),
+                    ) { RowAction(onClick = { setFilter("") }) { Text(stringResource(Res.string.logs_filter_clear)) } }
+                    LogsContent.WAITING -> EmptyPane(
+                        PoctosIcons.File,
+                        stringResource(Res.string.logs_waiting_title),
+                        stringResource(Res.string.logs_waiting),
+                        Modifier.testTag(LogsTags.EMPTY),
+                    )
+                    LogsContent.ENDED_EMPTY -> EmptyPane(
+                        PoctosIcons.File,
+                        stringResource(Res.string.logs_ended_empty_title),
+                        stringResource(Res.string.logs_ended_empty),
+                        Modifier.testTag(LogsTags.EMPTY),
+                    ) { RowAction(onClick = { onIntent(LogsIntent.Retry) }) { Text(stringResource(Res.string.logs_follow_again)) } }
                     LogsContent.FAILED -> Block {
                         val failure = requireNotNull(state.failure)
                         FailureSentence(failure, Modifier.testTag(LogsTags.FAILURE))
@@ -450,7 +465,7 @@ private fun FailureSentence(failure: TalosFailure, modifier: Modifier = Modifier
 @Composable
 private fun Block(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimensions.ScreenInset).testTag(LogsTags.EMPTY),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Dimensions.ScreenInset),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { content() }
 }

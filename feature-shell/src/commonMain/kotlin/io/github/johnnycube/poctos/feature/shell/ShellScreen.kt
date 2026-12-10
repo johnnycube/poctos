@@ -50,13 +50,15 @@ object ShellTags {
  * instead of the dock. The model is the same at every size: one drill stack.
  *
  * [routeContent] draws the routes of the feature modules, plugged in by the composition root; Home is the shell's own.
- * Esc goes back while no text field holds focus.
+ * [emptyDetail] draws the pane beside a list whose detail is not open ([Panes.emptyDetail]), also by the composition
+ * root, which knows what the list holds. Esc goes back while no text field holds focus.
  */
 @Composable
 fun ShellScreen(
     state: ShellState,
     onIntent: (ShellIntent) -> Unit,
     modifier: Modifier = Modifier,
+    emptyDetail: @Composable (Route) -> Unit = {},
     routeContent: @Composable (Route) -> Unit = {},
 ) {
     val layoutClass = LocalLayoutClass.current
@@ -86,12 +88,12 @@ fun ShellScreen(
                 ContextRail(state.bar, state.rail, actions)
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     ContextBreadcrumb(state.bar, actions, Modifier.statusBarsPadding())
-                    PaneArea(state, layoutClass, content, Modifier.weight(1f))
+                    PaneArea(state, layoutClass, content, emptyDetail, Modifier.weight(1f))
                 }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                PaneArea(state, layoutClass, content, Modifier.weight(1f).statusBarsPadding())
+                PaneArea(state, layoutClass, content, emptyDetail, Modifier.weight(1f).statusBarsPadding())
                 ContextDock(state.bar, actions)
             }
         }
@@ -113,7 +115,13 @@ private fun actionsOf(state: ShellState, onIntent: (ShellIntent) -> Unit) = Cont
  * can keep showing the old one until its first answer arrives.
  */
 @Composable
-private fun PaneArea(state: ShellState, layoutClass: LayoutClass, routeContent: @Composable (Route) -> Unit, modifier: Modifier) {
+private fun PaneArea(
+    state: ShellState,
+    layoutClass: LayoutClass,
+    routeContent: @Composable (Route) -> Unit,
+    emptyDetail: @Composable (Route) -> Unit,
+    modifier: Modifier,
+) {
     val panes = PaneLayout.panesFor(state.stack, layoutClass)
     val holder = rememberSaveableStateHolder()
     val primaryHandoff = remember { PaneHandoff() }
@@ -124,15 +132,33 @@ private fun PaneArea(state: ShellState, layoutClass: LayoutClass, routeContent: 
         }
     }
     val secondary = panes.secondary
-    if (secondary == null) {
+    if (secondary == null && !panes.emptyDetail) {
         Box(modifier.fillMaxWidth().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
     } else {
-        // The list keeps the narrower share; the machine has the long values.
-        val listShare = if (layoutClass == LayoutClass.MEDIUM) 0.45f else 0.38f
+        // The list keeps the narrower share beside a machine, which has the long values. Beside the empty pane it has
+        // pock8s's share, half on medium and 1.4 to 1 on expanded, so a tablet still shows the table there.
+        val listShare = PaneShares.list(layoutClass, machineOpen = secondary != null)
         Row(modifier.fillMaxWidth()) {
             Box(Modifier.weight(listShare).fillMaxHeight().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
             VerticalDivider(color = PoctosTheme.colors.line)
-            Box(Modifier.weight(1f - listShare).fillMaxHeight().testTag(ShellTags.SECONDARY_PANE)) { pane(secondary, secondaryHandoff) }
+            Box(Modifier.weight(1f - listShare).fillMaxHeight().testTag(ShellTags.SECONDARY_PANE)) {
+                if (secondary != null) pane(secondary, secondaryHandoff) else emptyDetail(panes.primary)
+            }
         }
+    }
+}
+
+/** How much of the window the list takes beside the second pane. */
+internal object PaneShares {
+    const val MEDIUM_BESIDE_MACHINE = 0.45f
+    const val EXPANDED_BESIDE_MACHINE = 0.38f
+    const val MEDIUM_BESIDE_EMPTY = 0.5f
+    const val EXPANDED_BESIDE_EMPTY = 1.4f / 2.4f
+
+    fun list(layoutClass: LayoutClass, machineOpen: Boolean): Float = when {
+        layoutClass == LayoutClass.MEDIUM && machineOpen -> MEDIUM_BESIDE_MACHINE
+        layoutClass == LayoutClass.MEDIUM -> MEDIUM_BESIDE_EMPTY
+        machineOpen -> EXPANDED_BESIDE_MACHINE
+        else -> EXPANDED_BESIDE_EMPTY
     }
 }

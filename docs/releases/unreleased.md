@@ -8,6 +8,13 @@
 - **The member list keeps its sort when poctos starts again.** Each cluster remembers the column and the direction
   you sorted its machines by, in the encrypted database, and forgets them when you remove the cluster. Nothing about
   the machines is stored.
+- **An empty list says why it is empty and what helps.** A cluster whose discovery lists no machines, a member list
+  the certificate is not allowed to read, a machine with no disks, mounts, links or addresses, a log without lines yet,
+  a log that ended empty and a filter that matches no line each show an icon, a short title and one sentence, with the
+  button that helps where there is one: **Refresh**, **Retry**, **Clear the filter** or **Follow again**. A screen
+  reader reads the title and the sentence together.
+- **On a foldable or a tablet the space beside the member list says what opens there** until you choose a machine.
+  On a tablet the list keeps the room for its table there.
 
 ## Fixed
 

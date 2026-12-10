@@ -29,12 +29,15 @@ class ShellScreenshotTest {
     @Test
     fun homeRemoval() = ScreenshotMatrix.capture("home-removal") { ShellScreen(ShellSamples.removal, onIntent = {}) }
 
-    /** The chrome around a feature route; the route itself is a stand-in here. */
+    /** The chrome around a feature route, and from medium on the pane beside a list; both are stand-ins here. */
     @Test
     fun clusterChrome() = ScreenshotMatrix.capture("cluster-chrome") {
-        ShellScreen(ShellSamples.members, onIntent = {}) { route ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(route.toString()) }
-        }
+        ShellScreen(
+            ShellSamples.members,
+            onIntent = {},
+            routeContent = { route -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(route.toString()) } },
+            emptyDetail = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("empty detail") } },
+        )
     }
 
     @Test

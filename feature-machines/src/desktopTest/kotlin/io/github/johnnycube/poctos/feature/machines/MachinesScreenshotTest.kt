@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import kotlin.test.Test
 
 class MachinesScreenshotTest {
@@ -109,6 +111,31 @@ class MachinesScreenshotTest {
 
     @Test
     fun membersEmpty() = ScreenshotMatrix.capture("members-empty") { MembersScreen(MachineSamples.membersEmpty, {}) }
+
+    @Test
+    fun membersDenied() = ScreenshotMatrix.capture("members-denied") { MembersScreen(MachineSamples.membersDenied, {}) }
+
+    /**
+     * The list with no machine open beside it (Q117), at the shares the shell gives them: the placeholder says what
+     * opens there. And beside a list with no machine, it says there is none to open.
+     */
+    @Test
+    fun listAndPlaceholder() {
+        val besideTheList: @Composable (ScreenshotVariant, MembersState) -> Unit = { variant, state ->
+            // The shell's shares beside the empty pane (feature-shell's PaneShares): pock8s's, so a tablet shows the table.
+            val listShare = if (variant.layoutClass == LayoutClass.MEDIUM) 0.5f else 1.4f / 2.4f
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(listShare).fillMaxHeight()) { MembersScreen(state, {}) }
+                VerticalDivider(color = PoctosTheme.colors.line)
+                Box(Modifier.weight(1f - listShare).fillMaxHeight()) { MachinePlaceholder(state) }
+            }
+        }
+        val wide = listOf(ScreenshotSize.MEDIUM, ScreenshotSize.EXPANDED)
+        ScreenshotMatrix.capture("members-and-placeholder", sizes = wide) { besideTheList(it, MachineSamples.members) }
+        ScreenshotMatrix.capture("members-empty-and-placeholder", sizes = listOf(ScreenshotSize.EXPANDED)) {
+            besideTheList(it, MachineSamples.membersEmpty)
+        }
+    }
 
     @Test
     fun controlPlane() = ScreenshotMatrix.capture("machine-control-plane", height = 1500) { MachineScreen(MachineSamples.controlPlane, {}) }
@@ -240,6 +267,7 @@ class MachinesScreenshotTest {
         }
         ScreenshotMatrix.capture("area-mounts-unknown-type", phone) { AreaScreen(MachineSamples.mountsUnknownType, {}) }
         ScreenshotMatrix.capture("area-disks-none", phone) { AreaScreen(MachineSamples.disksNone, {}) }
+        ScreenshotMatrix.capture("area-network-no-addresses") { AreaScreen(MachineSamples.networkNoAddresses, {}) }
         ScreenshotMatrix.capture("area-loading", phone) { AreaScreen(MachineSamples.areaLoading, {}) }
     }
 

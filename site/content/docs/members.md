@@ -11,7 +11,13 @@ poctos asks the cluster's first node for its members, the list that Talos's clus
 `talosctl get members` shows). When the talosconfig names no node, it asks the endpoint. Control plane nodes come
 first, then the workers, each group by hostname.
 
-If discovery lists no machines, the screen asks whether cluster discovery is turned off in the machine config.
+If discovery lists no machines, the screen says **No machines found**: cluster discovery may be turned off in the
+machine config; turn it on, then tap **Refresh**. If the node refuses to list them, the screen says **Not allowed to
+list the machines**, with the node's own words and **Retry**: the certificate's roles do not allow it, and a
+talosconfig with the `os:reader` role reads everything poctos shows. Any other failure shows what went wrong and the
+action that can help.
+
+{{< screenshot src="feature-machines/members-empty/compact-dark.png" alt="The member list of a cluster without machines: a cluster icon, No machines found, a sentence that cluster discovery may be turned off in the machine config, and a Refresh button" caption="A cluster whose discovery lists no machines" >}}
 
 ## One row per machine
 

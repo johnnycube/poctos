@@ -57,9 +57,18 @@ class PanesTest {
         assertEquals(Panes(text), PaneLayout.panesFor(DrillStack(Route.Home).push(text), LayoutClass.EXPANDED))
     }
 
+    /** A member list with no machine open keeps the pane beside it for a placeholder (Q117), where there is room for one. */
+    @Test
+    fun aListWithNoMachineOpenHasAnEmptyPaneBesideItFromMediumOn() {
+        val stack = DrillStack(Route.Home).push(members)
+        assertEquals(Panes(members), PaneLayout.panesFor(stack, LayoutClass.COMPACT))
+        assertEquals(Panes(members, emptyDetail = true), PaneLayout.panesFor(stack, LayoutClass.MEDIUM))
+        assertEquals(Panes(members, emptyDetail = true), PaneLayout.panesFor(stack, LayoutClass.EXPANDED))
+    }
+
     @Test
     fun everythingElseIsOnePane() {
-        assertEquals(Panes(members), PaneLayout.panesFor(DrillStack(members), LayoutClass.EXPANDED))
+        assertEquals(Panes(Route.Home), PaneLayout.panesFor(DrillStack(Route.Home), LayoutClass.EXPANDED))
         assertEquals(Panes(Route.AddCluster), PaneLayout.panesFor(DrillStack(members).push(Route.AddCluster), LayoutClass.EXPANDED))
         val otherCluster = Route.Machine(ClusterId("other"), "n", "h", controlPlane = false)
         assertEquals(Panes(otherCluster), PaneLayout.panesFor(DrillStack(members).push(otherCluster), LayoutClass.EXPANDED))

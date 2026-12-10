@@ -29,6 +29,7 @@ import io.github.johnnycube.poctos.feature.logs.LogsScreen
 import io.github.johnnycube.poctos.feature.logs.LogsViewModel
 import io.github.johnnycube.poctos.feature.machines.AreaScreen
 import io.github.johnnycube.poctos.feature.machines.AreaViewModel
+import io.github.johnnycube.poctos.feature.machines.MachinePlaceholder
 import io.github.johnnycube.poctos.feature.machines.MachineScreenWithWrites
 import io.github.johnnycube.poctos.feature.machines.MachineViewModel
 import io.github.johnnycube.poctos.feature.machines.MachineWritesViewModel
@@ -105,8 +106,27 @@ private fun Unlocked(graph: AppGraph) {
         state = state,
         onIntent = shell::onIntent,
         routeContent = { route -> RouteContent(route, graph, shell) },
+        emptyDetail = { route -> EmptyDetail(route, graph, shell) },
     )
 }
+
+/**
+ * The pane beside a member list with no machine open (Q117). It reads the list's own ViewModel, the same one the list
+ * pane has (same key), so it can say when there is no machine to open.
+ */
+@Composable
+private fun EmptyDetail(route: Route, graph: AppGraph, shell: ShellViewModel) {
+    if (route !is Route.Members) return
+    val members = membersViewModel(route, graph, shell)
+    val membersState by members.state.collectAsStateWithLifecycle()
+    MachinePlaceholder(membersState)
+}
+
+@Composable
+private fun membersViewModel(route: Route.Members, graph: AppGraph, shell: ShellViewModel): MembersViewModel =
+    viewModel(key = "members:${route.cluster.value}") {
+        MembersViewModel(route.cluster, graph.machineUseCases, shell.navigator, createSavedStateHandle())
+    }
 
 /**
  * The screens behind the shell's routes. The member list, the machine screen, an area and a log get one ViewModel per
@@ -150,9 +170,7 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
             )
         }
         is Route.Members -> {
-            val members = viewModel(key = "members:${route.cluster.value}") {
-                MembersViewModel(route.cluster, graph.machineUseCases, shell.navigator, createSavedStateHandle())
-            }
+            val members = membersViewModel(route, graph, shell)
             val membersState by members.state.collectAsStateWithLifecycle()
             MembersScreen(membersState, members::onIntent)
         }

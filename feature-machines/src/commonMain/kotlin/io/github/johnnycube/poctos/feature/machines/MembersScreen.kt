@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.MachineType
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.machine_control_plane
 import io.github.johnnycube.poctos.feature.machines.resources.machine_unknown_type
@@ -76,7 +77,10 @@ import io.github.johnnycube.poctos.feature.machines.resources.members_column_hos
 import io.github.johnnycube.poctos.feature.machines.resources.members_column_role
 import io.github.johnnycube.poctos.feature.machines.resources.members_column_status
 import io.github.johnnycube.poctos.feature.machines.resources.members_column_version
+import io.github.johnnycube.poctos.feature.machines.resources.members_denied
+import io.github.johnnycube.poctos.feature.machines.resources.members_denied_title
 import io.github.johnnycube.poctos.feature.machines.resources.members_empty
+import io.github.johnnycube.poctos.feature.machines.resources.members_empty_title
 import io.github.johnnycube.poctos.feature.machines.resources.members_loading
 import io.github.johnnycube.poctos.feature.machines.resources.members_refreshing
 import io.github.johnnycube.poctos.feature.machines.resources.members_sort
@@ -96,8 +100,11 @@ import io.github.johnnycube.poctos.ui.activity.SkeletonBlock
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.chips.RowAction
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
+import io.github.johnnycube.poctos.ui.empty.EmptyState
+import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
@@ -123,6 +130,8 @@ object MembersTags {
     const val REFRESH = "members-refresh"
     const val HEADER = "members-header"
     const val SORT = "members-sort"
+    const val EMPTY = "members-empty"
+    const val DENIED = "members-denied"
 
     fun member(hostname: String): String = "member-$hostname"
 
@@ -201,6 +210,15 @@ fun MembersScreen(
                 when {
                     // Scrolls: a long failure at a large font size is taller than a phone, and it is shown whole.
                     // The certificate notices stay below it: an expired certificate is often why the list failed.
+                    // Not allowed is no fault to retry away: it says so, with the server's words and the role that reads.
+                    failure is TalosFailure.PermissionDenied && state.rows.isEmpty() ->
+                        Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            NotPermitted(failure, onRetry = { onIntent(MembersIntent.Refresh) })
+                            if (state.certificates.isNotEmpty()) ClusterNotices(state)
+                        }
                     failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         FailureBlock(
                             failure,
@@ -220,6 +238,30 @@ fun MembersScreen(
         if (choosingSort && presentation == MembersPresentation.ROWS) {
             SortChoice(state.sort, layout, onChoose = { onIntent(MembersIntent.SortBy(it)) }, onDismiss = { choosingSort = false })
         }
+    }
+}
+
+/**
+ * The member list refused for the certificate's roles: an empty state that says so and which role reads, with the
+ * server's own words under it as untrusted text (nothing hidden), and Retry for a talosconfig replaced meanwhile.
+ */
+@Composable
+private fun NotPermitted(failure: TalosFailure.PermissionDenied, onRetry: () -> Unit) {
+    EmptyState(
+        PoctosIcons.Lock,
+        stringResource(Res.string.members_denied_title),
+        stringResource(Res.string.members_denied),
+        Modifier.padding(top = 24.dp).testTag(MembersTags.DENIED),
+    ) {
+        UntrustedText(
+            failure.message,
+            style = PoctosTheme.type.monoSmall,
+            color = PoctosTheme.colors.textMuted,
+            maxLines = Int.MAX_VALUE,
+            allowLineBreaks = true,
+            maxLength = EXPANDABLE_MAX_LENGTH,
+        )
+        FailureAction(failure, onRetry = onRetry, onResolve = {})
     }
 }
 
@@ -296,14 +338,17 @@ private fun MemberList(
                 }
             }
         }
-        if (state.rows.isEmpty()) {
+        if (state.rows.isEmpty() && state.failure == null) {
             item(key = "empty") {
-                Text(
-                    stringResource(Res.string.members_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = PoctosTheme.colors.textMuted,
-                    modifier = Modifier.padding(Dimensions.ScreenInset),
-                )
+                Box(Modifier.fillParentMaxWidth().padding(top = 24.dp).testTag(MembersTags.EMPTY), contentAlignment = Alignment.TopCenter) {
+                    EmptyState(
+                        PoctosIcons.Cluster,
+                        stringResource(Res.string.members_empty_title),
+                        stringResource(Res.string.members_empty),
+                    ) {
+                        RowAction(onClick = { onIntent(MembersIntent.Refresh) }) { Text(stringResource(Res.string.refresh)) }
+                    }
+                }
             }
         }
         itemsIndexed(state.rows, key = { _, row -> row.member.id }) { index, row ->

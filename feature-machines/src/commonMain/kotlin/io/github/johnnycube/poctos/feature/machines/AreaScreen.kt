@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -45,6 +46,7 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.area_addresses
 import io.github.johnnycube.poctos.feature.machines.resources.area_addresses_none
+import io.github.johnnycube.poctos.feature.machines.resources.area_addresses_none_title
 import io.github.johnnycube.poctos.feature.machines.resources.area_disk_cdrom
 import io.github.johnnycube.poctos.feature.machines.resources.area_disk_read_only
 import io.github.johnnycube.poctos.feature.machines.resources.area_disk_rotational
@@ -52,10 +54,12 @@ import io.github.johnnycube.poctos.feature.machines.resources.area_disk_serial
 import io.github.johnnycube.poctos.feature.machines.resources.area_disks
 import io.github.johnnycube.poctos.feature.machines.resources.area_disks_command
 import io.github.johnnycube.poctos.feature.machines.resources.area_disks_none
+import io.github.johnnycube.poctos.feature.machines.resources.area_disks_none_title
 import io.github.johnnycube.poctos.feature.machines.resources.area_link_mtu
 import io.github.johnnycube.poctos.feature.machines.resources.area_link_speed
 import io.github.johnnycube.poctos.feature.machines.resources.area_links
 import io.github.johnnycube.poctos.feature.machines.resources.area_links_none
+import io.github.johnnycube.poctos.feature.machines.resources.area_links_none_title
 import io.github.johnnycube.poctos.feature.machines.resources.area_loading
 import io.github.johnnycube.poctos.feature.machines.resources.area_machine
 import io.github.johnnycube.poctos.feature.machines.resources.area_more_not_shown
@@ -65,6 +69,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.area_mount_volume
 import io.github.johnnycube.poctos.feature.machines.resources.area_mounts
 import io.github.johnnycube.poctos.feature.machines.resources.area_mounts_command
 import io.github.johnnycube.poctos.feature.machines.resources.area_mounts_none
+import io.github.johnnycube.poctos.feature.machines.resources.area_mounts_none_title
 import io.github.johnnycube.poctos.feature.machines.resources.area_network
 import io.github.johnnycube.poctos.feature.machines.resources.area_network_command
 import io.github.johnnycube.poctos.feature.machines.resources.area_refreshing
@@ -98,6 +103,7 @@ import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.empty.EmptyState
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusBadge
@@ -126,6 +132,9 @@ object AreaTags {
     fun address(address: String): String = "address-$address"
 
     fun mount(id: String): String = "mount-$id"
+
+    /** The empty state of a part the machine lists none of: `disk`, `mount`, `link` or `address`. */
+    fun none(part: String): String = "area-none-$part"
 
     /** "N more not shown" under a list longer than [AREA_ITEMS_SHOWN]. */
     fun more(part: String): String = "area-more-$part"
@@ -224,10 +233,12 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
                                 }
                             }
                             is AreaContent.Disks -> AreaList(firstList, oneColumn) {
-                                areaItems("disk", content.disks, Res.string.area_disks_none, actions, ItemSpacing) { DiskLine(it) }
+                                val none = Res.string.area_disks_none_title to Res.string.area_disks_none
+                                areaItems("disk", content.disks, none, actions, ItemSpacing) { DiskLine(it) }
                             }
                             is AreaContent.Mounts -> AreaList(firstList, oneColumn) {
-                                areaItems("mount", content.mounts, Res.string.area_mounts_none, actions, ItemSpacing) { MountLine(it) }
+                                val none = Res.string.area_mounts_none_title to Res.string.area_mounts_none
+                                areaItems("mount", content.mounts, none, actions, ItemSpacing) { MountLine(it) }
                             }
                         }
                     }
@@ -296,7 +307,8 @@ private fun LazyListScope.failureItem(failure: TalosFailure, actions: PartAction
 private fun <T> LazyListScope.areaItems(
     part: String,
     outcome: Outcome<Shown<T>>,
-    none: StringResource,
+    /** The title and the sentence of the empty state when the machine lists none (Q117). */
+    none: Pair<StringResource, StringResource>,
     actions: PartActions,
     spacing: Dp,
     item: @Composable (T) -> Unit,
@@ -307,12 +319,9 @@ private fun <T> LazyListScope.areaItems(
             val shown = outcome.value
             if (shown.items.isEmpty()) {
                 item(key = "$part-none") {
-                    Text(
-                        stringResource(none),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PoctosTheme.colors.textMuted,
-                        modifier = Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 10.dp),
-                    )
+                    Box(Modifier.fillParentMaxWidth().testTag(AreaTags.none(part)), contentAlignment = Alignment.TopCenter) {
+                        EmptyState(PoctosIcons.Node, stringResource(none.first), stringResource(none.second))
+                    }
                 }
             }
             itemsIndexed(shown.items, key = { index, _ -> "$part:${shown.keys[index]}" }) { index, value ->
@@ -408,12 +417,13 @@ private fun DiskLine(disk: Disk) = ItemColumn(AreaTags.disk(disk.id)) {
 
 private fun LazyListScope.links(links: Outcome<Shown<LinkRow>>, actions: PartActions) {
     sectionHeading("links-heading", Res.string.area_links, AreaTags.LINKS)
-    areaItems("link", links, Res.string.area_links_none, actions, SectionItemSpacing) { LinkLine(it) }
+    areaItems("link", links, Res.string.area_links_none_title to Res.string.area_links_none, actions, SectionItemSpacing) { LinkLine(it) }
 }
 
 private fun LazyListScope.addresses(addresses: Outcome<Shown<NetworkAddress>>, actions: PartActions) {
     sectionHeading("addresses-heading", Res.string.area_addresses, AreaTags.ADDRESSES)
-    areaItems("address", addresses, Res.string.area_addresses_none, actions, SectionItemSpacing) { AddressLine(it) }
+    val none = Res.string.area_addresses_none_title to Res.string.area_addresses_none
+    areaItems("address", addresses, none, actions, SectionItemSpacing) { AddressLine(it) }
 }
 
 /** A link with its state by glyph and word, never by colour alone, then its kind, hardware address, MTU and speed. */

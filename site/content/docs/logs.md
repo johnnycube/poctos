@@ -29,7 +29,7 @@ as the node writes them, and the newest line stays in view while **Follow** is o
 
 Type in **Filter lines** to keep only the lines that contain the text, whatever their case; the matches are
 highlighted. The count under the title says how many of the lines kept match. The filter stays when you rotate or
-resize the window.
+resize the window. When no line matches, the log says **No line matches**, with **Clear the filter**.
 
 ## Copy
 
@@ -62,8 +62,9 @@ when you come back, it follows again from the lines it kept and asks only for ne
 again" where lines may be missing. The same happens after the app locked and you unlock it. Rotating or resizing does
 not reconnect.
 
-A log the node does not write to shows "No lines yet"; its activity indicator stops after a few seconds, since Talos
-does not say when a stream has opened.
+A log the node does not write to shows **No lines yet**: new lines appear as the node writes them. Its activity
+indicator stops after a few seconds, since Talos does not say when a stream has opened. A log the node ended without
+a line says **The log ended empty**, with **Follow again**.
 
 When the node ends the stream, or the connection breaks, the lines read so far stay, and a banner above them says why,
 with **Follow again**. When the log cannot be opened at all, because the node cannot be reached, the certificate's

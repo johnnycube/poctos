@@ -26,7 +26,7 @@ The maintainer's task list tracks the tasks, and `docs/ROADMAP.md` says what com
 | Certificate warnings for the talosconfig's client certificate and CA only | Decided by the owner on 8 December 2026 (Q57). `os:reader` may not read the machines' certificates. See "Member list" |
 | Mounts are the mount statuses | Decided by the owner on 8 December 2026 (Q58): `talosctl get mountstatus`, what talos-kmp's `mounts()` reads. See "Machine areas" |
 | A machine's disks, mounts and network each on a route of its own | A node lists a link and addresses per pod and a mount per volume; inline they would make the phone's machine screen endless, and on their own they are asked only when opened. See "Machine areas" |
-| The member list's sort is kept across a restart | Decided by the owner (Q117): "sort order across restart should be stored". The sort is stored per cluster in the encrypted database. See "Member list" |
+| The member list's sort is kept across a restart; an empty list or pane says why it is empty | Decided by the owner (Q117): "sort order across restart should be stored, placeholder should be shown (not dummy data but maybe like a 404 data not found icon with text? - do something useful here)". The sort is stored per cluster in the encrypted database; the empty states are one shared component in both apps. See "Member list" and "Empty states" |
 | Cluster health from the answers poctos already reads | `talosctl health` runs checks that need more than `os:reader`. See "Member list" |
 
 ## Product scope
@@ -150,9 +150,10 @@ machine is marked on wide windows.
 
 Where the list has the room it is a table, as pock8s's resource list (Q50): columns Status, Hostname, Role and
 Addresses, and Version from 840 dp; the table needs 520 dp. Both widths are those of the list itself, not of the
-window, and grow with the font size. So a medium window shows the table, and the rows again while a machine is open
-beside the list; an expanded window shows the table with every column, and the rows beside a machine on a 1280 dp
-tablet, where the list has about 450 dp; twice the font size on a medium window shows the rows. The status column
+window, and grow with the font size. Since Q117 a pane stands beside the list on medium and expanded windows even
+before a machine is open (see "Context chrome and layout"), so a medium window shows the rows, the list having half of
+it; an expanded window shows the table beside that pane, about 700 dp on a 1280 dp tablet, without Version, and the
+rows beside a machine, where the list has about 450 dp. The status column
 shows the glyph and the word or reason, wrapping in its cell; a node's failure folds to two lines with **Show all**,
 as in a row. The table's rows are at least 48 dp high and grow with their content.
 
@@ -168,6 +169,12 @@ encrypted database (table `list_sort`, see "Persistence"), so a restart keeps it
 stored sort, and a sort chosen before the stored one has been read wins over it. A stored sort that is missing,
 unreadable or names a column the list no longer has gives the default; a store that fails to save loses the sort of
 the next restart, nothing else. Only the cluster's id, the list and the column's name are stored, never a machine.
+
+An empty list says why (Q117, "Empty states"): when discovery lists no machine, "No machines found" says cluster
+discovery may be turned off in the machine config, with **Refresh**; when the list call was refused
+(`PermissionDenied`), "Not allowed to list the machines" says the certificate's roles do not allow it and that an
+`os:reader` talosconfig reads everything poctos shows, with the server's words and **Retry**. Any other failure keeps
+its failure block.
 
 Above the rows, scrolling with them, the list says what it found about the cluster as a whole (since 0.4):
 
@@ -368,7 +375,8 @@ node.
 Each list is lazy, with a stable key per item, and keeps the first 500 items (`AREA_ITEMS_SHOWN`), then says how many
 more the node listed: a node with many pods has thousands of links. A detail part longer than 64 characters is cut
 on its own, so a long model or kind never pushes the MTU, speed or serial out. A failed call shows its failure in the
-list's place with the action that can help. A node whose Talos lacks the
+list's place with the action that can help. A list the node answered with nothing says so in an empty state ("No
+disks", "No mounts", "No links", "No addresses"), with why it can be empty. A node whose Talos lacks the
 resource type answers `UnknownResourceType`, said calmly ("This machine's Talos version does not have …"). Every text
 from the node goes through `UntrustedText`. Each area has its own refresh and "Every 30 s", kept in its saved state.
 
@@ -395,10 +403,30 @@ As in pock8s, with the cluster and the node as the two context values: a dock wi
 (with its role marker) and the node chip on compact and medium windows; a rail with the clusters and a breadcrumb on
 expanded ones. Medium and expanded windows show the machine beside the member list it was opened from: the list takes
 45 % of a medium window's content and 38 % of an expanded one's, the machine the rest. The open machine is the
-selection; it lives on the drill stack, which is saved, so rotation, resizing and process death keep it. Compact shows
-the machine alone, and Back returns to the list. Tab goes from the list's pane to the machine's. The status language,
+selection; it lives on the drill stack, which is saved, so rotation, resizing and process death keep it. Until a
+machine is open, the pane beside the list says what opens there (Q117): "No machine open" while the list loads or
+shows machines, "No machine to open" when it is empty or failed. The list then takes pock8s's share, half of a medium
+window and 1.4 to 1 of an expanded one, so a tablet still shows the table; it narrows to its share beside a machine
+when one opens. Compact shows the machine alone, and Back returns to the list. Tab goes from the list's pane to the
+machine's. The status language,
 the activity indicator (400 ms delay, 500 ms minimum, placeholders in the rows' geometry) are pock8s's; the look is
 poctos's own (next section). The app follows the system's light or dark setting and offers true black.
+
+### Empty states
+
+Decided by the owner (Q117): a list or pane with nothing to show says why, never with made-up rows. One component,
+ui-kit's `EmptyState` (and `EmptyPane`, which centres it in the space it has and scrolls when it does not fit), has the
+same shape in both apps: an icon of the app's set (40 dp, muted), a short title, one sentence that says why the list is
+empty and what to do, and at most one action under it. TalkBack reads the title and the sentence as one heading; the
+action is its own stop. The muted sentence has a contrast of 5.7:1 in the light theme, 6.9:1 in the dark one and
+8.3:1 in true black. The cases are told apart:
+
+- **Nothing exists yet**: the member list with no machine in discovery, a machine's area the node answered with
+  nothing, a log without a line yet or one that ended without a line (**Follow again**).
+- **Filtered to nothing**: the log's filter, with **Clear the filter**.
+- **Not permitted**: the member list refused, with the server's words and **Retry**.
+- **Nothing open**: the pane beside the member list until a machine is open says what opens there.
+- **An error** keeps its failure block, never an empty state.
 
 ### Look: the sibling contract
 
@@ -462,7 +490,6 @@ at ab9df73.
 | Table rows | at least 48 dp, growing with their content | 48 dp | a node's failure and a status reason wrap in their cell, and the text grows with the font size |
 | Sorted header | ink and semibold, with the chevron | violet, with the chevron | no accent hue |
 | Two targets per row | none: a row opens its machine | body drills, info zone opens the detail | a machine has nothing to drill into |
-| An empty detail pane | none: the list takes the width until a machine is open | a placeholder beside the list | a cluster has few machines; the width shows the table's every column instead. Decided 2026-12-07, to be reviewed |
 | Arrow keys in a list | move between the rows and stop at the ends | none | a keyboard walks a table row by row; Tab alone also stops at every **Show all** |
 
 **How the side-by-side check is made.** Before a change of either app's look is merged, the goldens of the same

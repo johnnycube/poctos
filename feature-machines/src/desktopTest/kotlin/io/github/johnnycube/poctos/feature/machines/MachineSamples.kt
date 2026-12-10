@@ -94,6 +94,12 @@ internal object MachineSamples {
     )
     val membersEmpty = MembersState(loading = false)
 
+    /** The member list refused for the certificate's roles (Q117): not an error to retry away, said as such. */
+    val membersDenied = MembersState(
+        loading = false,
+        failure = TalosFailure.PermissionDenied("rpc error: code = PermissionDenied desc = not authorized"),
+    )
+
     private fun detail(machine: FakeMachine, controlPlane: Boolean): MachineDetail {
         fun <T> call(call: TalosCall, value: T): Outcome<T> = machine.failures[call]?.let { Outcome.Failure(it) } ?: Outcome.Success(value)
         return MachineDetail(
@@ -189,6 +195,11 @@ internal object MachineSamples {
         content = AreaContent.Mounts(Outcome.Failure(TalosFailure.UnknownResourceType("MountStatuses.block.talos.dev"))),
     )
     val disksNone = disks.copy(content = AreaContent.Disks(Outcome.Success(Shown.of(emptyList(), Disk::id))))
+
+    /** A machine in maintenance mode: links, but no address on any of them yet. */
+    val networkNoAddresses = network.copy(
+        content = AreaContent.Network.of(NetworkDetail(Outcome.Success(homelab[4].links), Outcome.Success(emptyList()))),
+    )
     val areaLoading = AreaState(workerArea(MachineArea.DISKS))
 
     val loading = MachineState(route(homelab[0]))

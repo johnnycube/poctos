@@ -4,7 +4,16 @@
     <string name="members_title">Machines</string>
     <string name="members_loading">Loading the machines of this cluster</string>
     <string name="members_refreshing">Refreshing the machines</string>
-    <string name="members_empty">Discovery lists no machines. Is cluster discovery turned off in the machine config?</string>
+    <string name="members_empty_title">No machines found</string>
+    <string name="members_empty">Discovery lists no machines. Cluster discovery may be turned off in the machine config; turn it on, then refresh.</string>
+    <string name="members_denied_title">Not allowed to list the machines</string>
+    <string name="members_denied">This certificate's roles do not allow it. A talosconfig with the os:reader role can read everything poctos shows.</string>
+    <!-- The pane beside the member list while no machine is open (Q117). -->
+    <string name="members_none_open_title">No machine open</string>
+    <string name="members_none_open">Choose a machine in the list to see its status, services, etcd and logs here.</string>
+    <string name="members_nothing_to_open_title">No machine to open</string>
+    <string name="members_nothing_to_open_failed">The list of machines could not be read. Once it loads, choose a machine to see it here.</string>
+    <string name="members_nothing_to_open_empty">Discovery lists no machines, so there is none to open here.</string>
     <string name="members_status_loading">Asking</string>
     <string name="machine_control_plane">control plane</string>
     <string name="machine_worker">worker</string>
@@ -104,18 +113,22 @@
     <string name="area_refreshing">Refreshing</string>
     <!-- Under an area's title: "talos-worker-1 · 10.20.0.21". -->
     <string name="area_machine">%1$s · %2$s</string>
+    <string name="area_disks_none_title">No disks</string>
     <string name="area_disks_none">This machine reports no disks. A machine in a container has none.</string>
     <string name="area_disk_serial">Serial %1$s</string>
     <string name="area_disk_read_only">read-only</string>
     <string name="area_disk_rotational">rotational</string>
     <string name="area_disk_cdrom">optical drive</string>
     <string name="area_links">Links</string>
-    <string name="area_links_none">This machine reports no links.</string>
+    <string name="area_links_none_title">No links</string>
+    <string name="area_links_none">This machine reports no network links.</string>
     <string name="area_link_mtu">MTU %1$s</string>
     <string name="area_link_speed">%1$s Mbit/s</string>
     <string name="area_addresses">Addresses</string>
-    <string name="area_addresses_none">This machine reports no addresses.</string>
-    <string name="area_mounts_none">This machine reports no mounts.</string>
+    <string name="area_addresses_none_title">No addresses</string>
+    <string name="area_addresses_none">This machine reports no addresses yet. They appear once its links get one.</string>
+    <string name="area_mounts_none_title">No mounts</string>
+    <string name="area_mounts_none">This machine reports no mounts yet. They appear once its volumes are mounted.</string>
     <string name="area_mount_volume">volume %1$s</string>
     <string name="area_mount_read_only">read-only</string>
     <string name="area_mount_encrypted">encrypted</string>

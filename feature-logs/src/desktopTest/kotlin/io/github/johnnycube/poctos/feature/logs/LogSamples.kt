@@ -64,6 +64,9 @@ object LogSamples {
     /** The stream ended; followed again later, with the marker where the gap is. */
     val ended = kernel.copy(phase = LogPhase.Ended)
 
+    /** The node ended the stream before a single line. */
+    val endedEmpty = LogsState(route = kernelRoute, phase = LogPhase.Ended)
+
     val followedAgain = kernel.copy(
         rows = kernel.rows + LogRow.Marker(9, LogMarker.FollowedAgain) +
             rows(listOf("kern:    info: [2026-12-08T09:30:12.000000000Z]: eth0: link up"), from = 10),

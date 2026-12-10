@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -22,6 +23,7 @@ import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * The member list and the machine beside it, as the shell lays them out. The routes are stand-ins with one control
@@ -67,8 +69,52 @@ class PanesUiTest {
         onNodeWithTag(MACHINE).assertExists()
     }
 
+    /**
+     * A member list with no machine open (Q117): medium and expanded windows draw the composition root's placeholder
+     * beside it, the list at pock8s's share (1.4 to 1 on expanded, half on medium), wide enough for the table on a tablet;
+     * a phone shows the list alone.
+     */
+    @Test
+    fun aListWithNoMachineOpenHasThePlaceholderBesideIt() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        var layout by mutableStateOf(LayoutClass.EXPANDED)
+        val placeholderFor = mutableListOf<Route>()
+        setContent {
+            PoctosTheme {
+                ProvideLayoutClass(layout) {
+                    ShellScreen(
+                        ShellSamples.members,
+                        onIntent = {},
+                        routeContent = routeContent,
+                        emptyDetail = { route ->
+                            placeholderFor += route
+                            Text(PLACEHOLDER, Modifier.testTag(PLACEHOLDER))
+                        },
+                    )
+                }
+            }
+        }
+        onNodeWithTag(LIST).assertExists()
+        onNodeWithTag(PLACEHOLDER).assertExists()
+        assertEquals(members, placeholderFor.last())
+        assertShare(PaneShares.EXPANDED_BESIDE_EMPTY)
+        runOnIdle { layout = LayoutClass.COMPACT }
+        onNodeWithTag(PLACEHOLDER).assertDoesNotExist()
+        onNodeWithTag(ShellTags.SECONDARY_PANE).assertDoesNotExist()
+        runOnIdle { layout = LayoutClass.MEDIUM }
+        onNodeWithTag(PLACEHOLDER).assertExists()
+        assertShare(PaneShares.MEDIUM_BESIDE_EMPTY)
+    }
+
+    private fun SemanticsNodeInteractionsProvider.assertShare(expected: Float) {
+        val list = onNodeWithTag(ShellTags.PRIMARY_PANE).fetchSemanticsNode().size.width.toFloat()
+        val beside = onNodeWithTag(ShellTags.SECONDARY_PANE).fetchSemanticsNode().size.width.toFloat()
+        // Shares of the content area, without the rail; the divider takes a pixel from them.
+        assertEquals(expected, list / (list + beside), absoluteTolerance = 0.01f)
+    }
+
     private companion object {
         const val LIST = "stand-in-list"
         const val MACHINE = "stand-in-machine"
+        const val PLACEHOLDER = "stand-in-placeholder"
     }
 }
