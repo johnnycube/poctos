@@ -10,7 +10,7 @@ key, Play App Signing with a key that Google generates plus a separate upload ke
 uploaded to Google.
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
-(for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`; `v0.3.0` since the write channel moved to its writes artifact), never against
+(for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`; `v0.3.0` when the write channel moved to its writes artifact, `v0.3.1` since), never against
 a branch.
 
 ## The release key
