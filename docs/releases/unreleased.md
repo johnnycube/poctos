@@ -3,6 +3,12 @@
   only v*.md.
 -->
 
+## Changed
+
+- **The member list keeps its sort when poctos starts again.** Each cluster remembers the column and the direction
+  you sorted its machines by, in the encrypted database, and forgets them when you remove the cluster. Nothing about
+  the machines is stored.
+
 ## Fixed
 
 - **poctos locks before it shows anything when the phone slept while you were away.** On Android 14 and newer,

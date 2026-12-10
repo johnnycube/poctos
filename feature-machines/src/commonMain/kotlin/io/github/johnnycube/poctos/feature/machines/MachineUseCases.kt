@@ -2,6 +2,8 @@ package io.github.johnnycube.poctos.feature.machines
 
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
+import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
+import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadDisks
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdMembers
@@ -30,4 +32,7 @@ class MachineUseCases(
     val loadDisks: LoadDisks,
     val loadNetwork: LoadNetwork,
     val loadMounts: LoadMounts,
+    /** The member list's order across restarts (Q117). */
+    val loadListSort: LoadListSort,
+    val saveListSort: SaveListSort,
 )

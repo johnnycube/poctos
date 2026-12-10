@@ -1,7 +1,9 @@
 package io.github.johnnycube.poctos.domain.testing
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.SortedList
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
@@ -13,6 +15,7 @@ import io.github.johnnycube.poctos.domain.port.CertificateDates
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.IdGenerator
+import io.github.johnnycube.poctos.domain.port.ListSortStore
 import io.github.johnnycube.poctos.domain.port.TalosconfigReader
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,4 +107,23 @@ class SequentialIds(private val prefix: String = "id-") : IdGenerator {
 /** The CA dates by PEM text; a text not in [byPem] has none, as a PEM that is not a certificate. */
 class FakeCertificateDates(var byPem: Map<String, Instant> = emptyMap()) : CertificateDates {
     override suspend fun notAfter(pem: String): Instant? = byPem[pem]
+}
+
+/** The stored sort orders, in memory. [failing] makes every call throw, as a database that cannot be opened would. */
+class FakeListSortStore(initial: Map<Pair<ClusterId, SortedList>, ListSort> = emptyMap()) : ListSortStore {
+    val stored: MutableMap<Pair<ClusterId, SortedList>, ListSort> = initial.toMutableMap()
+    var failing: Boolean = false
+    var saves: Int = 0
+        private set
+
+    override suspend fun find(cluster: ClusterId, list: SortedList): ListSort? {
+        check(!failing) { "store unavailable" }
+        return stored[cluster to list]
+    }
+
+    override suspend fun save(cluster: ClusterId, list: SortedList, sort: ListSort) {
+        check(!failing) { "store unavailable" }
+        saves++
+        stored[cluster to list] = sort
+    }
 }

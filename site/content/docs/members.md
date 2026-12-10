@@ -103,7 +103,8 @@ the list and choose the column; the chosen one says its direction, and choosing 
 Sorting by status puts the machines that need attention first: failed, warning, progressing, unknown, suspended, then
 ready, and the machines that have not answered yet last. Numbers sort by their value, so `talos-worker-2` comes before
 `talos-worker-10` and `10.20.0.9` before `10.20.0.11`. The order stays when you rotate the device or resize the
-window; it starts in Talos's order again when the app starts.
+window, and when the app starts again: poctos keeps each cluster's sort in its encrypted database, with the cluster
+and removed with it. It keeps only the column and the direction, nothing about the machines.
 
 ## With a keyboard or a screen reader
 

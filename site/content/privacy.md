@@ -16,7 +16,8 @@ poctos collects nothing about you and sends nothing to the project.
 - **Credentials** (the client certificate and its private key of each cluster) live in the encrypted vault on the
   device. They never leave it, except that the certificate is presented to your machines when poctos connects.
 - **Cluster settings** live in an encrypted database on the device: each cluster's name, endpoints, nodes, CA and its
-  fingerprint, the certificate's roles, expiry and key type.
+  fingerprint, the certificate's roles, expiry and key type, and the column and direction you sorted its member list
+  by.
 - **Machine data** (members, status, services, etcd) is held in memory while you look at it and is not written to
   disk.
 - The talosconfig itself is not stored. A pasted talosconfig is cleared from the clipboard right after reading it.

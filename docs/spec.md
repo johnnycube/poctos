@@ -26,6 +26,7 @@ The maintainer's task list tracks the tasks, and `docs/ROADMAP.md` says what com
 | Certificate warnings for the talosconfig's client certificate and CA only | Decided by the owner on 8 December 2026 (Q57). `os:reader` may not read the machines' certificates. See "Member list" |
 | Mounts are the mount statuses | Decided by the owner on 8 December 2026 (Q58): `talosctl get mountstatus`, what talos-kmp's `mounts()` reads. See "Machine areas" |
 | A machine's disks, mounts and network each on a route of its own | A node lists a link and addresses per pod and a mount per volume; inline they would make the phone's machine screen endless, and on their own they are asked only when opened. See "Machine areas" |
+| The member list's sort is kept across a restart | Decided by the owner (Q117): "sort order across restart should be stored". The sort is stored per cluster in the encrypted database. See "Member list" |
 | Cluster health from the answers poctos already reads | `talosctl health` runs checks that need more than `os:reader`. See "Member list" |
 
 ## Product scope
@@ -162,7 +163,11 @@ table. The action is not among the title's actions, which do not wrap and would 
 large font size. The default is the role, ascending, which is the order above; ties keep it. Status ascending puts the
 machines that need attention first (failed, warning, progressing, unknown, suspended, ready) and those still asked
 last. Numbers in hostnames, addresses and versions sort by their value. The sort is kept in the list's
-`SavedStateHandle`, so rotation, resizing and process death keep it; it is not kept across a restart of the app.
+`SavedStateHandle`, so rotation, resizing and process death keep it, and since Q117 it is stored per cluster in the
+encrypted database (table `list_sort`, see "Persistence"), so a restart keeps it too. The saved state wins over the
+stored sort, and a sort chosen before the stored one has been read wins over it. A stored sort that is missing,
+unreadable or names a column the list no longer has gives the default; a store that fails to save loses the sort of
+the next restart, nothing else. Only the cluster's id, the list and the column's name are stored, never a machine.
 
 Above the rows, scrolling with them, the list says what it found about the cluster as a whole (since 0.4):
 
@@ -458,7 +463,6 @@ at ab9df73.
 | Sorted header | ink and semibold, with the chevron | violet, with the chevron | no accent hue |
 | Two targets per row | none: a row opens its machine | body drills, info zone opens the detail | a machine has nothing to drill into |
 | An empty detail pane | none: the list takes the width until a machine is open | a placeholder beside the list | a cluster has few machines; the width shows the table's every column instead. Decided 2026-12-07, to be reviewed |
-| The sort across a restart | not kept: Talos's order again | kept per kind | a cluster's few machines are quickly sorted again, and nothing of a list is stored beyond its saved state; to be revisited after 1.0. Decided 2026-12-07, to be reviewed |
 | Arrow keys in a list | move between the rows and stop at the ends | none | a keyboard walks a table row by row; Tab alone also stops at every **Show all** |
 
 **How the side-by-side check is made.** Before a change of either app's look is merged, the goldens of the same
@@ -1279,9 +1283,11 @@ Not sent (the window closed, the app locked, the session did not open) says why 
 
 ## Persistence
 
-SQLDelight schema v2 under SQLCipher with two tables. `cluster`: id, name, endpoints, nodes, CA PEM, CA SHA-256,
+SQLDelight schema v3 under SQLCipher with three tables. `cluster`: id, name, endpoints, nodes, CA PEM, CA SHA-256,
 roles, certificate expiry, key algorithm, added at. `action_log` (since 0.6, migration `1.sqm`): the writes, see "The
-action log". Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per
+action log". `list_sort` (since Q117, migration `2.sqm`): the sort of a list per cluster, its column's name and
+direction, removed with its cluster (`ON DELETE CASCADE`); a row for a cluster that is not stored is not written.
+Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per
 cluster: the client certificate PEM and the private key PEM. Removing a cluster disposes its session, deletes its
 vault entry, then its row. Resetting the vault after an invalidated key removes the clusters too, because they cannot
 connect without their keys.

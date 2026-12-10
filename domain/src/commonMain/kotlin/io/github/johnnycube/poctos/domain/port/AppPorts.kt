@@ -2,7 +2,9 @@ package io.github.johnnycube.poctos.domain.port
 
 import io.github.johnnycube.poctos.domain.model.ActionLogEntry
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.SortedList
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
 import io.github.johnnycube.poctos.domain.model.TalosconfigText
@@ -96,4 +98,16 @@ interface ActionLog {
      * one here (`EtcdRisk`: an accepted reboot followed by a refused one still takes the machine away).
      */
     suspend fun sentSince(cluster: ClusterId, node: String, since: Instant): List<ActionLogEntry>
+}
+
+/**
+ * The order the user chose for a list, per cluster (Q117), kept across restarts in the encrypted database. It holds the
+ * cluster's id, the list and the column's name, nothing of the cluster's machines; removing the cluster removes it.
+ */
+interface ListSortStore {
+    /** Null when nothing is stored, also for a cluster that is not stored, and for a row this build cannot read. */
+    suspend fun find(cluster: ClusterId, list: SortedList): ListSort?
+
+    /** Replaces the stored order. A cluster that is not stored (removed meanwhile) keeps nothing. */
+    suspend fun save(cluster: ClusterId, list: SortedList, sort: ListSort)
 }

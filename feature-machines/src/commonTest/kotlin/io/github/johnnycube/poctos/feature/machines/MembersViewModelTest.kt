@@ -4,7 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
+import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
+import io.github.johnnycube.poctos.domain.model.SortedList
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.HealthFinding
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -659,6 +661,54 @@ class MembersViewModelTest {
         assertTrue(again.autoRefresh)
         assertEquals(MemberSort(MemberColumn.ADDRESSES), again.sort)
         assertEquals(setOf("members.sort.column", "members.sort.descending", "members.autoRefresh"), savedState.keys())
+    }
+
+    /** A restart (Q117): a new ViewModel with an empty saved state opens the list in the order stored for the cluster. */
+    @Test
+    fun theSortChosenIsRestoredAfterARestart() = runTest {
+        viewModel().apply {
+            onIntent(MembersIntent.SortBy(MemberColumn.HOSTNAME))
+            onIntent(MembersIntent.SortBy(MemberColumn.HOSTNAME))
+        }
+        assertEquals(ListSort("HOSTNAME", descending = true), harness.sorts.stored[cluster to SortedList.MEMBERS])
+        val restarted = viewModel(savedState = SavedStateHandle()).state.value
+        assertEquals(MemberSort(MemberColumn.HOSTNAME, descending = true), restarted.sort)
+        assertEquals("talos-worker-2", restarted.hostnames().first())
+    }
+
+    /** Each cluster keeps its own order; another cluster's list opens in the default. */
+    @Test
+    fun theStoredSortBelongsToItsCluster() = runTest {
+        harness.sorts.stored[cluster to SortedList.MEMBERS] = ListSort("STATUS", descending = false)
+        val other = viewModel(id = DemoTalos.clusters.first { it.id != cluster }.id).state.value
+        assertEquals(MemberSort(), other.sort)
+        assertEquals(MemberSort(MemberColumn.STATUS), viewModel().state.value.sort)
+    }
+
+    /** Nothing stored, a column this build does not know, or a store that cannot be read: the default, never a failure. */
+    @Test
+    fun aMissingOrUnknownOrUnreadableStoredSortIsTheDefault() = runTest {
+        assertEquals(MemberSort(), viewModel().state.value.sort)
+        harness.sorts.stored[cluster to SortedList.MEMBERS] = ListSort("UPTIME", descending = true)
+        assertEquals(MemberSort(), viewModel().state.value.sort)
+        harness.sorts.stored[cluster to SortedList.MEMBERS] = ListSort("VERSION", descending = true)
+        harness.sorts.failing = true
+        val state = viewModel().state.value
+        assertEquals(MemberSort(), state.sort)
+        assertNull(state.failure)
+        // A choice still sorts while the store cannot keep it.
+        viewModel().apply { onIntent(MembersIntent.SortBy(MemberColumn.ADDRESSES)) }.also {
+            assertEquals(MemberSort(MemberColumn.ADDRESSES), it.state.value.sort)
+        }
+    }
+
+    /** The saved state of a recreation is newer than the store: the store is not read over it. */
+    @Test
+    fun theSavedStateWinsOverTheStoredSort() = runTest {
+        val savedState = SavedStateHandle()
+        viewModel(savedState = savedState).onIntent(MembersIntent.SortBy(MemberColumn.ADDRESSES))
+        harness.sorts.stored[cluster to SortedList.MEMBERS] = ListSort("STATUS", descending = true)
+        assertEquals(MemberSort(MemberColumn.ADDRESSES), viewModel(savedState = savedState).state.value.sort)
     }
 
     @Test

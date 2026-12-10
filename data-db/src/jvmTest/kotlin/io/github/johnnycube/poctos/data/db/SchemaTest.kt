@@ -15,9 +15,9 @@ class SchemaTest {
     }
 
     @Test
-    fun `the schema has the cluster table and the action log and nothing that holds credentials`() {
-        assertEquals(listOf("action_log", "cluster"), db.tables())
-        assertEquals(2, PoctosDatabase.Schema.version)
+    fun `the schema has the cluster table, the action log, the list sorts and nothing that holds credentials`() {
+        assertEquals(listOf("action_log", "cluster", "list_sort"), db.tables())
+        assertEquals(3, PoctosDatabase.Schema.version)
     }
 
     @Test

@@ -9,7 +9,9 @@ import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
+import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.SortedList
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.ClusterHealth
 import io.github.johnnycube.poctos.domain.status.ClusterHealthReport
@@ -147,8 +149,9 @@ sealed interface MembersIntent {
  *
  * Loads again by itself after an unlock or a granted permission (the sessions' revision), while the list is on the
  * stack ([loadOnReloads]). The sort and the auto refresh choice are kept in [savedState], so rotation, resizing and
- * process death keep them, and a lock too: the lock removes the screen, not this ViewModel. The selection is the
- * machine on the drill stack.
+ * process death keep them, and a lock too: the lock removes the screen, not this ViewModel. The sort is also stored per
+ * cluster (Q117), so a restart of the app opens the list in the order last chosen; the saved state, when there is one,
+ * is the newer of the two. The selection is the machine on the drill stack.
  */
 class MembersViewModel(
     val cluster: ClusterId,
@@ -160,8 +163,14 @@ class MembersViewModel(
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(MembersState(autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
-    private val sort = MutableStateFlow(restoreSort())
+    private val sort = MutableStateFlow(restoreSort() ?: MemberSort())
     private var loadJob: Job? = null
+
+    /** Set by the user's first choice, so a stored order that arrives later never replaces it. */
+    private var chosen = false
+
+    /** The last store of the order: each waits for the one before, so quick taps reach the database in their order. */
+    private var storeJob: Job? = null
 
     val state: StateFlow<MembersState> = combine(mutableState, sort, navigator.stack) { state, sort, stack ->
         state.copy(
@@ -172,6 +181,7 @@ class MembersViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value.copy(sort = sort.value))
 
     init {
+        if (savedState.get<String>(SORT_COLUMN) == null) viewModelScope.launch { restoreStoredSort() }
         viewModelScope.launch { loadOnReloads(useCases.observeReloads(), navigator.stack, Route.Members(cluster)) { load() } }
     }
 
@@ -179,7 +189,17 @@ class MembersViewModel(
         when (intent) {
             MembersIntent.Refresh -> load()
             is MembersIntent.Open -> open(intent.member)
-            is MembersIntent.SortBy -> sort.update { it.by(intent.column) }.also { saveSort() }
+            is MembersIntent.SortBy -> {
+                chosen = true
+                sort.update { it.by(intent.column) }
+                saveSort()
+                val stored = ListSort(sort.value.column.name, sort.value.descending)
+                val before = storeJob
+                storeJob = viewModelScope.launch {
+                    before?.join()
+                    useCases.saveListSort(cluster, SortedList.MEMBERS, stored)
+                }
+            }
             is MembersIntent.AutoRefresh -> {
                 savedState[AUTO_REFRESH] = intent.on
                 mutableState.update { it.copy(autoRefresh = intent.on) }
@@ -188,9 +208,16 @@ class MembersViewModel(
         }
     }
 
-    private fun restoreSort(): MemberSort {
-        val column = savedState.get<String>(SORT_COLUMN)?.let { name -> MemberColumn.entries.firstOrNull { it.name == name } }
-        return column?.let { MemberSort(it, savedState.get<Boolean>(SORT_DESCENDING) == true) } ?: MemberSort()
+    private fun restoreSort(): MemberSort? =
+        MemberSort.of(savedState.get<String>(SORT_COLUMN), savedState.get<Boolean>(SORT_DESCENDING) == true)
+
+    /** The order stored for this cluster; nothing stored, a column this build does not know or a failed read keep the default. */
+    private suspend fun restoreStoredSort() {
+        val stored = useCases.loadListSort(cluster, SortedList.MEMBERS) ?: return
+        val restored = MemberSort.of(stored.column, stored.descending) ?: return
+        if (chosen) return
+        sort.value = restored
+        saveSort()
     }
 
     private fun saveSort() {

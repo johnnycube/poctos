@@ -28,6 +28,10 @@ data class MemberSort(val column: MemberColumn = MemberColumn.ROLE, val descendi
     }
 
     companion object {
+        /** The sort a saved or stored column name stands for; null for a name this build does not know. */
+        fun of(column: String?, descending: Boolean): MemberSort? =
+            MemberColumn.entries.firstOrNull { it.name == column }?.let { MemberSort(it, descending) }
+
         /** Ties keep the default order, whichever way the column runs. */
         private val DefaultOrder: Comparator<MemberRow> = compareBy<MemberRow> { roleRank(it.member.machineType) }
             .then { a, b -> NaturalOrder.compare(a.member.hostname, b.member.hostname) }

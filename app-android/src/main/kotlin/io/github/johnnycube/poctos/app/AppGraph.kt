@@ -17,6 +17,7 @@ import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.Storage
 import io.github.johnnycube.poctos.data.db.PoctosDatabase
 import io.github.johnnycube.poctos.data.db.SqlActionLog
+import io.github.johnnycube.poctos.data.db.SqlListSortStore
 import io.github.johnnycube.poctos.data.db.SqlClusterRepository
 import io.github.johnnycube.poctos.data.talos.TalosCertificateDates
 import io.github.johnnycube.poctos.data.talos.TalosSessionFactory
@@ -32,6 +33,7 @@ import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
 import io.github.johnnycube.poctos.data.vault.UserAuthenticator
 import io.github.johnnycube.poctos.data.vault.WrappingKey
 import io.github.johnnycube.poctos.domain.port.ActionLog
+import io.github.johnnycube.poctos.domain.port.ListSortStore
 import io.github.johnnycube.poctos.domain.port.CertificateDates
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
@@ -51,6 +53,8 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
 import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.usecase.licence.ReadLicenceFile
+import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
+import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
@@ -144,6 +148,8 @@ interface AppGraph {
         loadDisks: LoadDisks,
         loadNetwork: LoadNetwork,
         loadMounts: LoadMounts,
+        loadListSort: LoadListSort,
+        saveListSort: SaveListSort,
     ): MachineUseCases = MachineUseCases(
         loadMembers,
         loadMachineStatus,
@@ -157,6 +163,8 @@ interface AppGraph {
         loadDisks,
         loadNetwork,
         loadMounts,
+        loadListSort,
+        saveListSort,
     )
 
     @Provides
@@ -242,6 +250,10 @@ interface AppGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideActionLog(database: PoctosDatabase): ActionLog = SqlActionLog(database, Dispatchers.IO)
+
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideListSortStore(database: PoctosDatabase): ListSortStore = SqlListSortStore(database, Dispatchers.IO)
 
     // Writes (spec, "Writes"). The write authority (WriteWindow, OpenWriteWindow, SendMachineWrite) comes from the
     // domain's `@Inject` constructors, which are private: one window for the process, on the time source above, which

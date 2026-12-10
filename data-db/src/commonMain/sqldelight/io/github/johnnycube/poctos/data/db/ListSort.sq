@@ -1,0 +1,21 @@
+-- The order the user chose for a list of one cluster (Q117), so it survives a restart. Only the cluster's id, the list
+-- and the column's name: nothing of the cluster's machines. Removing the cluster removes its rows.
+CREATE TABLE list_sort (
+    cluster_id TEXT NOT NULL REFERENCES cluster (id) ON DELETE CASCADE,
+    list TEXT NOT NULL CHECK (list IN ('MEMBERS')),
+    -- The name of the screen's column enum entry; a name the screen does not know reads as its default.
+    sort_column TEXT NOT NULL CHECK (length(sort_column) BETWEEN 1 AND 32 AND sort_column NOT GLOB '*[^A-Z0-9_]*'),
+    descending INTEGER NOT NULL CHECK (descending IN (0, 1)),
+    PRIMARY KEY (cluster_id, list)
+);
+
+selectSort:
+SELECT sort_column, descending FROM list_sort WHERE cluster_id = ? AND list = ?;
+
+-- Inserts only for a stored cluster: a cluster removed while its screen was open keeps nothing.
+upsertSort:
+INSERT INTO list_sort (cluster_id, list, sort_column, descending)
+SELECT :cluster_id, :list, :sort_column, :descending WHERE EXISTS (SELECT 1 FROM cluster WHERE id = :cluster_id)
+ON CONFLICT (cluster_id, list) DO UPDATE SET
+    sort_column = excluded.sort_column,
+    descending = excluded.descending;
