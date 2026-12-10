@@ -17,6 +17,7 @@ import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.port.ListSortStore
 import io.github.johnnycube.poctos.domain.port.TalosconfigReader
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -115,8 +116,20 @@ class FakeListSortStore(initial: Map<Pair<ClusterId, SortedList>, ListSort> = em
     var failing: Boolean = false
     var saves: Int = 0
         private set
+    private var held: CompletableDeferred<Unit>? = null
+
+    /** Lets [find] wait until [release], as a slow database read does, so a choice can come before the stored sort. */
+    fun hold() {
+        if (held == null) held = CompletableDeferred()
+    }
+
+    fun release() {
+        held?.complete(Unit)
+        held = null
+    }
 
     override suspend fun find(cluster: ClusterId, list: SortedList): ListSort? {
+        held?.await()
         check(!failing) { "store unavailable" }
         return stored[cluster to list]
     }

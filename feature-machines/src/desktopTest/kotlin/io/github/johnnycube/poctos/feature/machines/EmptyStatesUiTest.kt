@@ -4,8 +4,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -41,16 +43,33 @@ class EmptyStatesUiTest {
         }
     }
 
-    /** Not permitted: the roles refused the list. Said as such with the server's words, never as "no machines". */
+    /**
+     * Not permitted: the roles refused the list. Its own block, as pock8s's forbidden list, never an empty state and never
+     * "no machines": a heading, the role that reads, the server's words and Retry.
+     */
     @Test
-    fun aRefusedListSaysItIsNotAllowedWithTheServersWords() {
+    fun aRefusedListIsItsOwnBlockWithTheRoleAndTheServersWords() {
         val intents = mutableListOf<MembersIntent>()
         ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.membersDenied, intents::add) }) {
-            onEmptyText().assertReads("Not allowed to list the machines", "os:reader")
-            onNodeWithText("not authorized", substring = true).assertExists()
+            onNodeWithTag(EmptyStateTags.TEXT).assertDoesNotExist()
             onNodeWithTag(MembersTags.EMPTY).assertDoesNotExist()
+            onNodeWithTag(MembersTags.DENIED).assertExists()
+            onNode(hasText("No permission to list the machines") and isHeading()).assertExists()
+            onNodeWithText("needs the os:reader role", substring = true).assertExists()
+            onNodeWithText("not authorized", substring = true).assertExists()
             onNode(hasText("Retry") and hasClickAction()).performClick()
             assertEquals(listOf<MembersIntent>(MembersIntent.Refresh), intents)
+        }
+    }
+
+    /** A Retry or Refresh that asks again is busy until the answer, so the tap is seen (review L3). */
+    @Test
+    fun retryAndRefreshShowThatTheyAsk() {
+        ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.membersDenied.copy(refreshing = true), {}) }) {
+            onNode(hasText("Retry") and hasClickAction()).assertIsNotEnabled()
+        }
+        ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.membersEmpty.copy(refreshing = true), {}) }) {
+            onNode(hasText("Refresh") and hasClickAction()).assertIsNotEnabled()
         }
     }
 
@@ -94,7 +113,7 @@ class EmptyStatesUiTest {
         ScreenshotMatrix.render(compact, height = 1600, content = { AreaScreen(MachineSamples.networkNoAddresses, {}) }) {
             onNodeWithTag(AreaTags.none("address")).assertExists()
             onNodeWithTag(AreaTags.none("link")).assertDoesNotExist()
-            onEmptyText().assertReads("No addresses", "once its links get one")
+            onEmptyText().assertReads("No addresses", "Refresh to ask again once its links have one")
         }
         val failed = MachineSamples.disks.copy(content = AreaContent.Disks(Outcome.Failure(TalosFailure.Timeout)))
         ScreenshotMatrix.render(compact, content = { AreaScreen(failed, {}) }) {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.machine_control_plane
 import io.github.johnnycube.poctos.feature.machines.resources.machine_unknown_type
@@ -95,6 +97,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.sort_sorted_ascend
 import io.github.johnnycube.poctos.feature.machines.resources.sort_sorted_descending
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.ActivitySpinner
+import io.github.johnnycube.poctos.ui.activity.ButtonProgress
 import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonBlock
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
@@ -113,6 +116,7 @@ import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.status.StatusBadge
+import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.status.statusWord
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
@@ -210,13 +214,11 @@ fun MembersScreen(
                 when {
                     // Scrolls: a long failure at a large font size is taller than a phone, and it is shown whole.
                     // The certificate notices stay below it: an expired certificate is often why the list failed.
-                    // Not allowed is no fault to retry away: it says so, with the server's words and the role that reads.
+                    // Not allowed is no fault to retry away and no empty list: its own block says so, as pock8s's
+                    // forbidden list does, with the role that reads and the server's words.
                     failure is TalosFailure.PermissionDenied && state.rows.isEmpty() ->
-                        Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            NotPermitted(failure, onRetry = { onIntent(MembersIntent.Refresh) })
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            Forbidden(failure, retrying = state.refreshing, onRetry = { onIntent(MembersIntent.Refresh) })
                             if (state.certificates.isNotEmpty()) ClusterNotices(state)
                         }
                     failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -225,11 +227,13 @@ fun MembersScreen(
                             onRetry = { onIntent(MembersIntent.Refresh) },
                             onResolve = { onIntent(MembersIntent.Resolve) },
                             modifier = Modifier.padding(Dimensions.ScreenInset),
+                            retrying = state.refreshing,
                         )
                         if (state.certificates.isNotEmpty()) ClusterNotices(state)
                     }
                     state.loading -> MembersSkeleton()
-                    else -> StaleContent(state.refreshing, stringResource(Res.string.members_refreshing)) {
+                    // An empty list stays live while it asks again: its Refresh shows the progress (review L3).
+                    else -> StaleContent(state.refreshing && state.rows.isNotEmpty(), stringResource(Res.string.members_refreshing)) {
                         MemberList(state, onIntent, listState, presentation)
                     }
                 }
@@ -242,28 +246,46 @@ fun MembersScreen(
 }
 
 /**
- * The member list refused for the certificate's roles: an empty state that says so and which role reads, with the
- * server's own words under it as untrusted text (nothing hidden), and Retry for a talosconfig replaced meanwhile.
+ * The member list refused for the certificate's roles: its own block, never an empty list (Q117, as pock8s's forbidden
+ * list), with the warning glyph and its word, the role that reads, the server's own words as untrusted text (nothing
+ * hidden), and Retry for a talosconfig replaced meanwhile, busy while it asks.
  */
 @Composable
-private fun NotPermitted(failure: TalosFailure.PermissionDenied, onRetry: () -> Unit) {
-    EmptyState(
-        PoctosIcons.Lock,
-        stringResource(Res.string.members_denied_title),
-        stringResource(Res.string.members_denied),
-        Modifier.padding(top = 24.dp).testTag(MembersTags.DENIED),
+private fun Forbidden(failure: TalosFailure.PermissionDenied, retrying: Boolean, onRetry: () -> Unit) {
+    val word = statusWord(HealthState.WARNING)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Dimensions.ScreenInset, vertical = 24.dp).testTag(MembersTags.DENIED),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        UntrustedText(
-            failure.message,
-            style = PoctosTheme.type.monoSmall,
-            color = PoctosTheme.colors.textMuted,
-            maxLines = Int.MAX_VALUE,
-            allowLineBreaks = true,
-            maxLength = EXPANDABLE_MAX_LENGTH,
-        )
-        FailureAction(failure, onRetry = onRetry, onResolve = {})
+        StatusGlyph(HealthState.WARNING, Modifier.semantics { contentDescription = word }, size = 32.dp)
+        Column(
+            Modifier.widthIn(max = ForbiddenMaxWidth),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                stringResource(Res.string.members_denied_title),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            Text(stringResource(Res.string.members_denied), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            UntrustedText(
+                failure.message,
+                style = PoctosTheme.type.monoSmall,
+                color = PoctosTheme.colors.textMuted,
+                maxLines = Int.MAX_VALUE,
+                allowLineBreaks = true,
+                maxLength = EXPANDABLE_MAX_LENGTH,
+            )
+            FailureAction(failure, onRetry = onRetry, onResolve = {}, retrying = retrying)
+        }
     }
 }
+
+/** pock8s's forbidden block is as wide. */
+private val ForbiddenMaxWidth = 480.dp
 
 /**
  * How the member list is drawn. pock8s picks its presentation by the window size class and whether its detail pane is
@@ -307,64 +329,77 @@ private fun MemberList(
 ) {
     val columns = presentation.columns
     val focus = LocalFocusManager.current
-    LazyColumn(
-        Modifier.fillMaxSize().testTag(MembersTags.LIST),
-        state = listState,
-        contentPadding = PaddingValues(bottom = 16.dp),
-    ) {
-        state.failure?.let { failure ->
-            item(key = "failure") {
-                FailureBlock(
-                    failure,
-                    onRetry = { onIntent(MembersIntent.Refresh) },
-                    onResolve = { onIntent(MembersIntent.Resolve) },
-                    modifier = Modifier.padding(Dimensions.ScreenInset),
-                )
+    val notices = state.certificates.isNotEmpty() || state.versionSkew.isNotEmpty() || state.health != null
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The empty state stands in the middle of the list, as pock8s's does; below notices it follows them.
+        val emptyHeight = if (notices) 0.dp else maxHeight - ListBottomPadding
+        LazyColumn(
+            Modifier.fillMaxSize().testTag(MembersTags.LIST),
+            state = listState,
+            contentPadding = PaddingValues(bottom = ListBottomPadding),
+        ) {
+            state.failure?.let { failure ->
+                item(key = "failure") {
+                    FailureBlock(
+                        failure,
+                        onRetry = { onIntent(MembersIntent.Refresh) },
+                        onResolve = { onIntent(MembersIntent.Resolve) },
+                        modifier = Modifier.padding(Dimensions.ScreenInset),
+                    )
+                }
             }
-        }
-        // What the list says about the cluster scrolls away with it, so on a phone the machines are one swipe off.
-        if (state.certificates.isNotEmpty() || state.versionSkew.isNotEmpty() || state.health != null) {
-            item(key = "notices") {
-                ClusterNotices(state)
-                HorizontalDivider(color = PoctosTheme.colors.line)
-            }
-        }
-        // The header stays at the top while the rows scroll under it, so a column can be sorted from anywhere.
-        if (columns.isNotEmpty() && state.rows.isNotEmpty()) {
-            stickyHeader(key = "header") {
-                Column(Modifier.background(PoctosTheme.colors.canvas)) {
-                    TableHeader(columns, state.sort, onSort = { onIntent(MembersIntent.SortBy(it)) })
+            // What the list says about the cluster scrolls away with it, so on a phone the machines are one swipe off.
+            if (notices) {
+                item(key = "notices") {
+                    ClusterNotices(state)
                     HorizontalDivider(color = PoctosTheme.colors.line)
                 }
             }
-        }
-        if (state.rows.isEmpty() && state.failure == null) {
-            item(key = "empty") {
-                Box(Modifier.fillParentMaxWidth().padding(top = 24.dp).testTag(MembersTags.EMPTY), contentAlignment = Alignment.TopCenter) {
-                    EmptyState(
-                        PoctosIcons.Cluster,
-                        stringResource(Res.string.members_empty_title),
-                        stringResource(Res.string.members_empty),
-                    ) {
-                        RowAction(onClick = { onIntent(MembersIntent.Refresh) }) { Text(stringResource(Res.string.refresh)) }
+            // The header stays at the top while the rows scroll under it, so a column can be sorted from anywhere.
+            if (columns.isNotEmpty() && state.rows.isNotEmpty()) {
+                stickyHeader(key = "header") {
+                    Column(Modifier.background(PoctosTheme.colors.canvas)) {
+                        TableHeader(columns, state.sort, onSort = { onIntent(MembersIntent.SortBy(it)) })
+                        HorizontalDivider(color = PoctosTheme.colors.line)
                     }
                 }
             }
-        }
-        itemsIndexed(state.rows, key = { _, row -> row.member.id }) { index, row ->
-            val selected = row.member.node == state.selectedNode
-            val open = { onIntent(MembersIntent.Open(row.member)) }
-            // The arrow keys move between rows, as between the lines of any list, and stop at its ends; Tab goes on.
-            val ends = RowEnds(first = index == 0, last = index == state.rows.lastIndex)
-            Column(Modifier.onPreviewKeyEvent { event -> arrowMovesFocus(event, focus, ends) }) {
-                if (columns.isEmpty()) MemberLine(row, selected, open) else TableRow(row, columns, selected, open)
-                HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
+            if (state.rows.isEmpty() && state.failure == null) {
+                item(key = "empty") {
+                    Box(
+                        Modifier.fillParentMaxWidth().heightIn(min = emptyHeight).testTag(MembersTags.EMPTY),
+                        contentAlignment = if (notices) Alignment.TopCenter else Alignment.Center,
+                    ) {
+                        EmptyState(
+                            PoctosIcons.Cluster,
+                            stringResource(Res.string.members_empty_title),
+                            stringResource(Res.string.members_empty),
+                        ) {
+                            // Busy while it asks again, so a tap on an empty list is seen to do something (review L3).
+                            RowAction(onClick = { onIntent(MembersIntent.Refresh) }, enabled = !state.refreshing, busy = state.refreshing) {
+                                ButtonProgress(state.refreshing) { Text(stringResource(Res.string.refresh)) }
+                            }
+                        }
+                    }
+                }
+            }
+            itemsIndexed(state.rows, key = { _, row -> row.member.id }) { index, row ->
+                val selected = row.member.node == state.selectedNode
+                val open = { onIntent(MembersIntent.Open(row.member)) }
+                // The arrow keys move between rows, as between the lines of any list, and stop at its ends; Tab goes on.
+                val ends = RowEnds(first = index == 0, last = index == state.rows.lastIndex)
+                Column(Modifier.onPreviewKeyEvent { event -> arrowMovesFocus(event, focus, ends) }) {
+                    if (columns.isEmpty()) MemberLine(row, selected, open) else TableRow(row, columns, selected, open)
+                    HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
+                }
             }
         }
     }
 }
 
 private data class RowEnds(val first: Boolean, val last: Boolean)
+
+private val ListBottomPadding = 16.dp
 
 /** An arrow key at an end of the list is taken and does nothing, so Up never leaves for the header nor Down for the pane. */
 private fun arrowMovesFocus(event: KeyEvent, focus: FocusManager, ends: RowEnds): Boolean {

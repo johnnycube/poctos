@@ -26,7 +26,7 @@ The maintainer's task list tracks the tasks, and `docs/ROADMAP.md` says what com
 | Certificate warnings for the talosconfig's client certificate and CA only | Decided by the owner on 8 December 2026 (Q57). `os:reader` may not read the machines' certificates. See "Member list" |
 | Mounts are the mount statuses | Decided by the owner on 8 December 2026 (Q58): `talosctl get mountstatus`, what talos-kmp's `mounts()` reads. See "Machine areas" |
 | A machine's disks, mounts and network each on a route of its own | A node lists a link and addresses per pod and a mount per volume; inline they would make the phone's machine screen endless, and on their own they are asked only when opened. See "Machine areas" |
-| The member list's sort is kept across a restart; an empty list or pane says why it is empty | Decided by the owner (Q117): "sort order across restart should be stored, placeholder should be shown (not dummy data but maybe like a 404 data not found icon with text? - do something useful here)". The sort is stored per cluster in the encrypted database; the empty states are one shared component in both apps. See "Member list" and "Empty states" |
+| The member list's sort is kept across a restart; an empty list or pane says why it is empty | Decided by the owner on 10 December 2026 (Q117): "sort order across restart should be stored, placeholder should be shown (not dummy data but maybe like a 404 data not found icon with text? - do something useful here)". The sort is stored per cluster in the encrypted database; the empty states are one shared component in both apps. See "Member list" and "Empty states" |
 | Cluster health from the answers poctos already reads | `talosctl health` runs checks that need more than `os:reader`. See "Member list" |
 
 ## Product scope
@@ -171,10 +171,10 @@ unreadable or names a column the list no longer has gives the default; a store t
 the next restart, nothing else. Only the cluster's id, the list and the column's name are stored, never a machine.
 
 An empty list says why (Q117, "Empty states"): when discovery lists no machine, "No machines found" says cluster
-discovery may be turned off in the machine config, with **Refresh**; when the list call was refused
-(`PermissionDenied`), "Not allowed to list the machines" says the certificate's roles do not allow it and that an
-`os:reader` talosconfig reads everything poctos shows, with the server's words and **Retry**. Any other failure keeps
-its failure block.
+discovery may be turned off in the machine config, with **Refresh**. A refused list (`PermissionDenied`) is no empty
+list: as pock8s's forbidden list, its own block with the warning glyph says "No permission to list the machines", that
+reading them needs the `os:reader` role, the server's words and **Retry**. Any other failure keeps its failure block.
+**Refresh** and **Retry** are busy while they ask, and the activity bar runs, also when the list has no rows.
 
 Above the rows, scrolling with them, the list says what it found about the cluster as a whole (since 0.4):
 
@@ -377,7 +377,7 @@ Each list is lazy, with a stable key per item, and keeps the first 500 items (`A
 more the node listed: a node with many pods has thousands of links. A detail part longer than 64 characters is cut
 on its own, so a long model or kind never pushes the MTU, speed or serial out. A failed call shows its failure in the
 list's place with the action that can help. A list the node answered with nothing says so in an empty state ("No
-disks", "No mounts", "No links", "No addresses"), with why it can be empty. A node whose Talos lacks the
+disks", "No mounts", "No links", "No addresses"), with why it can be empty; a refresh asks again. A node whose Talos lacks the
 resource type answers `UnknownResourceType`, said calmly ("This machine's Talos version does not have …"). Every text
 from the node goes through `UntrustedText`. Each area has its own refresh and "Every 30 s", kept in its saved state.
 
@@ -415,7 +415,7 @@ poctos's own (next section). The app follows the system's light or dark setting 
 
 ### Empty states
 
-Decided by the owner (Q117): a list or pane with nothing to show says why, never with made-up rows. One component,
+Decided by the owner on 10 December 2026 (Q117): a list or pane with nothing to show says why, never with made-up rows. One component,
 ui-kit's `EmptyState` (and `EmptyPane`, which centres it in the space it has and scrolls when it does not fit), has the
 same shape in both apps: an icon of the app's set (40 dp, muted), a short title, one sentence that says why the list is
 empty and what to do, and at most one action under it. TalkBack reads the title and the sentence as one heading; the
@@ -425,9 +425,8 @@ action is its own stop. The muted sentence has a contrast of 5.7:1 in the light 
 - **Nothing exists yet**: the member list with no machine in discovery, a machine's area the node answered with
   nothing, a log without a line yet or one that ended without a line (**Follow again**).
 - **Filtered to nothing**: the log's filter, with **Clear the filter**.
-- **Not permitted**: the member list refused, with the server's words and **Retry**.
 - **Nothing open**: the pane beside the member list until a machine is open says what opens there.
-- **An error** keeps its failure block, never an empty state.
+- **An error** keeps its failure block, and a refused list its own block (see "Member list"), never an empty state.
 
 ### Look: the sibling contract
 

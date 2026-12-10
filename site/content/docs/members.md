@@ -12,10 +12,11 @@ poctos asks the cluster's first node for its members, the list that Talos's clus
 first, then the workers, each group by hostname.
 
 If discovery lists no machines, the screen says **No machines found**: cluster discovery may be turned off in the
-machine config; turn it on, then tap **Refresh**. If the node refuses to list them, the screen says **Not allowed to
-list the machines**, with the node's own words and **Retry**: the certificate's roles do not allow it, and a
-talosconfig with the `os:reader` role reads everything poctos shows. Any other failure shows what went wrong and the
-action that can help.
+machine config; turn it on, then tap **Refresh**. If the node refuses to list them, the screen says **No permission to
+list the machines**, with the warning sign: reading them needs the `os:reader` role, which reads everything poctos
+shows. Under it are the node's own words and **Retry**, for when you imported a talosconfig with that role meanwhile.
+Any other failure shows what went wrong and the action that can help. **Refresh** and **Retry** show that they are
+asking until the answer comes.
 
 {{< screenshot src="feature-machines/members-empty/compact-dark.png" alt="The member list of a cluster without machines: a cluster icon, No machines found, a sentence that cluster discovery may be turned off in the machine config, and a Refresh button" caption="A cluster whose discovery lists no machines" >}}
 

@@ -676,6 +676,34 @@ class MembersViewModelTest {
         assertEquals("talos-worker-2", restarted.hostnames().first())
     }
 
+    /** A sort chosen while the stored one is still being read wins: the stored sort arrives late and changes nothing. */
+    @Test
+    fun aSortChosenBeforeTheStoredOneArrivesWins() = runTest {
+        harness.sorts.stored[cluster to SortedList.MEMBERS] = ListSort("STATUS", descending = false)
+        harness.sorts.hold()
+        val members = viewModel(savedState = SavedStateHandle())
+        members.onIntent(MembersIntent.SortBy(MemberColumn.HOSTNAME))
+        harness.sorts.release()
+        testScheduler.advanceUntilIdle()
+        assertEquals(MemberSort(MemberColumn.HOSTNAME), members.state.value.sort)
+        assertEquals(ListSort("HOSTNAME", descending = false), harness.sorts.stored[cluster to SortedList.MEMBERS])
+    }
+
+    /** Refresh on an empty or a refused list says it is asking, as it does on a list with rows (review L3). */
+    @Test
+    fun aRefreshOfAnEmptyOrRefusedListShowsThatItAsks() = runTest {
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.PermissionDenied("not authorized")
+        val members = viewModel()
+        assertFalse(members.state.value.refreshing)
+        harness.homelab.hold(TalosCall.MEMBERS)
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.state.value.refreshing)
+        assertTrue(members.state.value.failure is TalosFailure.PermissionDenied, "the refusal stays until the answer")
+        harness.homelab.release()
+        testScheduler.advanceUntilIdle()
+        assertFalse(members.state.value.refreshing)
+    }
+
     /** Each cluster keeps its own order; another cluster's list opens in the default. */
     @Test
     fun theStoredSortBelongsToItsCluster() = runTest {

@@ -64,8 +64,8 @@ report on says **State unknown**.
 
 Each list shows its first 500 items and then says how many more there are; `talosctl get` lists them all. A node with
 many pods can have thousands of links. A list the node answers with nothing says so and why it can be empty: **No
-disks** (a machine in a container has none), **No mounts** or **No addresses** yet (they appear once its volumes are
-mounted or its links get an address), **No links**.
+disks** (a machine in a container has none), **No mounts** or **No addresses** (refresh, or turn on **Every 30 s**, to
+ask again once its volumes are mounted or its links have an address), **No links**.
 
 A Talos version that does not have one of these resources yet says so in its place ("This machine's Talos version
 does not have …"); everything else on the machine still shows. All of them need only the `os:reader` role.

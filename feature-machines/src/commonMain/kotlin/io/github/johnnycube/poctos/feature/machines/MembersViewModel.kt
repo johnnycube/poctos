@@ -236,7 +236,8 @@ class MembersViewModel(
         loadJob = viewModelScope.launch {
             useCases.whileUnlocked {
                 val certificates = useCases.loadCertificateNotices(cluster)
-                mutableState.update { it.copy(refreshing = !it.loading && it.rows.isNotEmpty(), certificates = certificates) }
+                // Also with no rows: Refresh and Retry on an empty or refused list show that they ask (review L3).
+                mutableState.update { it.copy(refreshing = !it.loading, certificates = certificates) }
                 when (val members = useCases.loadMembers(cluster)) {
                     is Outcome.Failure -> mutableState.update {
                         it.copy(loading = false, refreshing = false, failure = members.failure)

@@ -8,13 +8,16 @@
 - **The member list keeps its sort when poctos starts again.** Each cluster remembers the column and the direction
   you sorted its machines by, in the encrypted database, and forgets them when you remove the cluster. Nothing about
   the machines is stored.
-- **An empty list says why it is empty and what helps.** A cluster whose discovery lists no machines, a member list
-  the certificate is not allowed to read, a machine with no disks, mounts, links or addresses, a log without lines yet,
-  a log that ended empty and a filter that matches no line each show an icon, a short title and one sentence, with the
-  button that helps where there is one: **Refresh**, **Retry**, **Clear the filter** or **Follow again**. A screen
-  reader reads the title and the sentence together.
+- **An empty list says why it is empty and what helps.** A cluster whose discovery lists no machines, a machine with
+  no disks, mounts, links or addresses, a log that stayed quiet, a log that ended empty and a filter that matches no
+  line each show an icon, a short title and one sentence, with the button that helps where there is one: **Refresh**,
+  **Clear the filter** or **Follow again**. A screen reader reads the title and the sentence together. A log that is
+  still opening shows only its activity, not "No lines yet".
+- **A member list the certificate may not read says so in its own block**, as pock8s does: the warning sign, the
+  role that reads the machines, the node's own words and **Retry**. **Refresh** and **Retry** show that they are
+  asking, also when the list has no rows.
 - **On a foldable or a tablet the space beside the member list says what opens there** until you choose a machine.
-  On a tablet the list keeps the room for its table there.
+  On a foldable the list keeps its width when a machine opens; on a tablet it keeps the room for its table until then.
 
 ## Fixed
 
