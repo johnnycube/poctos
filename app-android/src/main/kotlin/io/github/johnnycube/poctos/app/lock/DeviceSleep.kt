@@ -22,8 +22,9 @@ object AndroidDeviceClocks : DeviceClocks {
  * Tells whether the device suspended while the app was away. Android suspends only with the screen off, so a device
  * that slept had its screen turned off, which is a lock even when the app never heard of it: on Android 14 and newer a
  * backgrounded app is frozen soon after it is cached, and its screen-off broadcast waits until it returns, a frame or
- * more after its first draw. The difference of the two clocks grows only in deep sleep, so it has no false positive;
- * a short screen-off without a suspend is not seen.
+ * more after its first draw. The difference of the two clocks grows only in a kernel suspend, so it has no false
+ * positive; a screen-off while the device stayed awake is not seen: one too short for a suspend, or one while another
+ * app holds a wakelock (music, navigation, a call, a hotspot, sometimes charging) and keeps the CPU awake for minutes.
  */
 class SleepWatch(private val clocks: DeviceClocks) {
     private var sleptWhenAway: Long? = null

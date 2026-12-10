@@ -38,6 +38,9 @@ interface LockSignals {
     /** An activity of the app started again. */
     fun onForeground()
 
+    /** Whether the app is unlocked now. Only then can a screen-off that arrives with the screen on again add a lock. */
+    val unlocked: Boolean
+
     /** Screen off, device locked, a return after the device slept: lock at once. */
     fun lockNow()
 }
@@ -53,7 +56,8 @@ interface LockSignals {
  *   app returns and by a timer while it is away; at once on screen off and device lock. On Android 14 and newer a
  *   cached app is frozen: then neither the timer nor the screen-off broadcast runs until the app returns. The timer's
  *   overdue message and the check on return lock before the first frame, and so does a return after the device slept
- *   ([LockTriggers]); a screen-off too short for a sleep locks when its held broadcast arrives, a frame or so later.
+ *   ([LockTriggers]); a screen-off while the device stayed awake (too short for a sleep, or another app held a
+ *   wakelock, as music playing does) locks when its held broadcast arrives, a frame or so later.
  *   Until then the key stays in the frozen process's memory.
  * - Going to the background closes every write window at once, before any timeout (spec, "The write window"): a window
  *   opened for one task never waits for the user's return.
@@ -85,6 +89,8 @@ class AppLock(
 ) : LockSignals {
     private val mutableState = MutableStateFlow<LockState>(LockState.Locked())
     val state: StateFlow<LockState> = mutableState.asStateFlow()
+
+    override val unlocked: Boolean get() = mutableState.value == LockState.Unlocked
 
     /** Bumped by every lock, so an unlock that finishes after a lock does not undo it. */
     private var epoch = 0L

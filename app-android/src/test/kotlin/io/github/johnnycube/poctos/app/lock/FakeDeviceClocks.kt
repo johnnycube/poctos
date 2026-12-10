@@ -20,3 +20,8 @@ class FakeDeviceClocks : DeviceClocks {
 
     override fun elapsedRealtimeMillis(): Long = elapsed
 }
+
+/** The screen for a test: on until a test turns it off. */
+class FakeScreen(var on: Boolean = true) : ScreenState {
+    override fun isInteractive(): Boolean = on
+}

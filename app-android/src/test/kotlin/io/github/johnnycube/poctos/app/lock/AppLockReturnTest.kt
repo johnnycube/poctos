@@ -1,7 +1,9 @@
 package io.github.johnnycube.poctos.app.lock
 
 import android.app.Application
+import android.content.Intent
 import android.os.Build
+import android.os.Looper
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -22,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.time.Duration
@@ -43,6 +46,7 @@ class AppLockReturnTest {
     private class Away(scope: TestScope) {
         val time = TestTime()
         val clocks = FakeDeviceClocks()
+        val screen = FakeScreen()
         val owner = Owner()
         val vault = FakeCredentialVault(unlocked = false)
         val sessions = FakeClusterSessions()
@@ -58,7 +62,13 @@ class AppLockReturnTest {
         )
 
         init {
-            LockTriggers(ApplicationProvider.getApplicationContext<Application>(), lock, clocks).register(owner)
+            LockTriggers(ApplicationProvider.getApplicationContext<Application>(), lock, clocks, screen).register(owner)
+        }
+
+        /** The screen-off broadcast the freezer held, delivered now. */
+        fun heldScreenOff() {
+            ApplicationProvider.getApplicationContext<Application>().sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+            shadowOf(Looper.getMainLooper()).idle()
         }
 
         fun leave() {
@@ -154,5 +164,38 @@ class AppLockReturnTest {
         away.comeBack()
         assertEquals(listOf<LockState>(LockState.Unlocked, LockState.Locked()), seenAtStart, "first start, then the return")
         assertEquals(listOf<LockState>(LockState.Locked()), emitted, "no state but the lock after the return")
+    }
+
+    /**
+     * After the return locked, the prompt opens; the screen-off the freezer held arrives 100 to 390 ms later with the
+     * screen on. It must not make that unlock discard itself, and it must still lock an app that is unlocked.
+     */
+    @Test
+    fun `the held screen-off after a sleep lock leaves the unlock in progress`() = runTest {
+        val away = unlocked()
+        away.leave()
+        away.asleep(10.seconds)
+        away.comeBack()
+        assertLocked(away, "slept")
+        away.lock.unlockOnResume()
+        assertEquals(LockState.Unlocking, away.lock.state.value, "the prompt is open")
+        away.heldScreenOff()
+        assertEquals(LockState.Unlocking, away.lock.state.value, "the stale screen-off changed nothing")
+        runCurrent()
+        assertEquals(LockState.Unlocked, away.lock.state.value, "the prompt's unlock counts")
+        assertEquals(VaultState.Unlocked, away.vault.state.value, "the prompt's unlock counts")
+        assertEquals(1, away.sessions.disposeAllCount, "one lock, the return's")
+    }
+
+    @Test
+    fun `a screen-off that arrives with the screen on still locks an unlocked app`() = runTest {
+        val away = unlocked()
+        away.leave()
+        away.awake(30.seconds)
+        away.comeBack()
+        runCurrent()
+        away.assertUnlocked("back within the 60 seconds, the device awake (music playing)")
+        away.heldScreenOff()
+        assertLocked(away, "the held screen-off")
     }
 }
