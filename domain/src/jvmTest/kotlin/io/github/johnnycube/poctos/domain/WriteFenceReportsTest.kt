@@ -74,9 +74,11 @@ class WriteFenceReportsTest {
             val corpus = repository.resolve("build-logic/src/main/resources/$corpusFolder/$name")
                 .listFiles { file -> file.extension == "snippet" }.orEmpty().size
             val compiled = lines.firstOrNull { it.startsWith("snippets: ") }?.removePrefix("snippets: ")?.toIntOrNull()
+            val mustFail = name in MUST_FAIL
             when {
                 lines.firstOrNull() != "build-id: $id" -> "$name: no canary report of this build"
                 lines.last() != "OK" -> "$name: ${lines.last()}"
+                "must fail: $mustFail" !in lines -> "$name: the canary did not run with must fail: $mustFail"
                 compiled != corpus || corpus != sizes.getValue(name) ->
                     "$name: the canary compiled $compiled snippets of a corpus of $corpus; expected ${sizes.getValue(name)}"
                 else -> null
@@ -105,5 +107,11 @@ class WriteFenceReportsTest {
          * `ui-kit`'s two twins must.
          */
         val CONFIRMATION_SNIPPETS = mapOf("feature-machines" to 5, "ui-kit" to 2)
+
+        /**
+         * The canaries whose every snippet must fail (review of M4-7, L3): the gateway's and the feature's. A snippet
+         * there without `// expect:` fails the canary instead of passing as a positive control.
+         */
+        val MUST_FAIL = setOf(GATEWAY, "feature-machines")
     }
 }

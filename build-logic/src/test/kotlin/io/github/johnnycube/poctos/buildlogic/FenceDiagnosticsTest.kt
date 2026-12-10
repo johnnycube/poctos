@@ -74,6 +74,14 @@ class FenceDiagnosticsTest {
         assertEquals(1, FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 1, classFiles = 0).size)
         assertTrue("wrote no class file" in FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 0, classFiles = 0).single())
         assertTrue("exited with 0" in FenceDiagnostics.verdict("Direct.snippet", expected, errors, exitCode = 0, classFiles = 0).first())
+        // Review of M4-7 (L3): in a corpus that must fail, a snippet that names no error is no control, even if it
+        // fails; one that names its errors passes as before.
+        val compiled = FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 0, classFiles = 2, mustFail = true)
+        assertTrue("must fail" in compiled.single(), compiled.toString())
+        val failed = FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 1, classFiles = 0, mustFail = true)
+        assertTrue(failed.any { "must fail" in it }, failed.toString())
+        val named = FenceDiagnostics.verdict("Direct.snippet", expected, errors, exitCode = 1, classFiles = 0, mustFail = true)
+        assertEquals(emptyList(), named)
         // A compiler that crashed after printing what was expected has not refused anything.
         val crashed = errors + "\nexception: java.lang.IllegalStateException: boom\n    at org.jetbrains.kotlin.Foo.bar(Foo.kt:1)"
         assertTrue(FenceDiagnostics.verdict("Direct.snippet", expected, crashed, exitCode = 1, classFiles = 0).single().contains("crashed"))

@@ -405,7 +405,7 @@ subprojects {
     }
     // A canary: the catalog's compiler against the module's own main view, on the snippets of [corpus] for this module.
     // The gateways run the write fence's; feature-machines and ui-kit the confirmation fence's (M4-7).
-    fun canary(taskName: String, corpus: String, reportName: String, fence: String) {
+    fun canary(taskName: String, corpus: String, reportName: String, fence: String, failing: Boolean) {
         val fenceCompiler = configurations.create("${corpus}Compiler") {
             isCanBeConsumed = false
         }
@@ -414,6 +414,7 @@ subprojects {
             group = LifecycleBasePlugin.VERIFICATION_GROUP
             description = "Compiles the $fence's snippets with the build's Kotlin compiler and checks every error it reports."
             title.set(fence)
+            mustFail.set(failing)
             compiler.from(fenceCompiler)
             buildId.set(thisBuild)
             catalogVersion.set(fenceKotlin)
@@ -449,10 +450,11 @@ subprojects {
         }
     }
     if (kind in io.github.johnnycube.poctos.buildlogic.ModuleKind.GATEWAYS) {
-        canary("checkWriteFence", "writeFence", "write-fence", "write fence")
+        canary("checkWriteFence", "writeFence", "write-fence", "write fence", failing = name != fenceWritesModule)
     }
     if (name in confirmationCanaries) {
-        canary("checkConfirmationFence", "confirmationFence", "confirmation-fence", "confirmation fence")
+        val failing = name != fenceConfirmationModule
+        canary("checkConfirmationFence", "confirmationFence", "confirmation-fence", "confirmation fence", failing)
     }
 }
 
