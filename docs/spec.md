@@ -1035,9 +1035,9 @@ and say `OK`. The same in pock8s (`data-kube-writes`, `KubeWriteApi`).
 **What still rests on a scan.** Outside the identity and the compiler: who in `domain` mints, asks the window for a
 ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERROR`, `OPT_IN_*`, friend paths, no
 source naming `MetroFactory`, and every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` naming its warnings
-in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags, kept to their build-file lines (the two markers of the write authority, and the write channel's opt-in to talos-kmp's marker); reflection and the Java class list; and the build-file text rules with
-`checkSourceFolders`. `Confirmation` values are public and made only by `ui-kit`'s confirmation sheet (the
-confirmation-maker rule; a follow-up, pock8s backlog M4-7). The window checks a typed hostname against the target the caller names; that
+in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags, kept to their build-file lines (the two markers of the write authority, the write channel's opt-in to talos-kmp's marker, and `ui-kit`'s to the confirmation marker); reflection and the Java class list; and the build-file text rules with
+`checkSourceFolders`. Inside `ui-kit`, that only its confirmation sheet makes a `Confirmation`
+(the compiler keeps the constructors to the module since P2-30, below). The window checks a typed hostname against the target the caller names; that
 the target's hostname belongs to its node is what `SendMachineWrite` asks the node right before the send (step 3), not
 the window. A second gateway or write channel built with a second window would accept that window's tickets;
 `TalosSessionFactory` takes the write channel as a constructor argument, `TalosWriteChannels` has a private
@@ -1050,6 +1050,24 @@ companion held as a value, `?.`, an `if`, a scope function, an alias) fails. Of 
 write fence (below), the opt-in rule is a scan: no source names talos-kmp's `TalosWriteApi`, so no `@OptIn` can stand in
 for the write channel's build-file line, and `DEPRECATION_ERROR` stays a scan only, as no compiler flag raises it beyond
 an error.
+
+**Confirmations come from the confirmation sheet (backlog P2-30, pock8s M4-7).** What the user did, a held button or a
+typed hostname, is a `Confirmation`, and only `ui-kit`'s confirmation sheet (`WriteConfirmation`) makes one; the
+machines feature passes it on. The compiler enforces it: `Held` and `Typed` are final classes whose constructors carry
+the domain's internal opt-in marker `ConfirmationMaker` (level error), neither is a data class (a `copy` would make one
+without the constructor), and `Confirmation` is sealed. No source outside `domain` can name an internal marker, so
+`@OptIn` of it fails with an invisible reference, whose suppression the build makes an error; only a compiler flag opts
+in, set by `ui-kit`'s build file and, for every test compilation by its own name, by the root build file.
+`checkCompileClasspaths` refuses the flag in a main compilation of any other module, Kotlin/Native and metadata
+compilations included (opt-in is checked by the compiler's front end on every target, unlike the write fence's
+classpath). The canary `checkConfirmationFence` compiles the forgeries against `feature-machines`'s own classpath and
+arguments (each constructor, a type alias, an import alias, references, `@OptIn`, its suppression, a kind or subclass of
+the feature's own, `copy`, destructuring and spending a confirmation again) and requires each error; `ui-kit` compiles
+their twins; `WriteFenceReportsTest` pins both corpora. What stays a scan: a suppression of the opt-in error (`OPT_IN_*`,
+which the compiler accepts; the suppression rule), the flag's two build-file lines and the marker named only where it
+is declared and in those two build files, and inside `ui-kit` the one file that makes confirmations (kept as the second
+wall). The run-time checks are unchanged: `SendMachineWrite` spends a confirmation the first time it takes it, and the
+window requires it to answer the friction it decides from its own repository.
 Its internal `readOnly()`, for the R8 probe of `MinifiedGatewayTest`, has no write channel, and its sessions send nothing.
 
 Only `SendMachineWrite` touches a session's `MachineWrites`, only the window mints tickets, only `OpenWriteWindow` opens
