@@ -188,6 +188,7 @@ class WriteGateArchitectureTest {
             "import io.github.johnnycube.$APP.domain.WriteTicket   as   Pass",
             "typealias Pass = io.github.johnnycube.$APP.domain.WriteTicket",
             "internal typealias Pass = WriteTicket",
+            "typealias/**/Pass = WriteTicket",
         ).forEach { assertTrue(ALIAS.containsMatchIn(code(it)), it) }
         listOf("import io.github.johnnycube.$APP.domain.WriteTicket", "val alias = \"typealias A = B\"")
             .forEach { assertFalse(ALIAS.containsMatchIn(code(it)), it) }
@@ -634,6 +635,7 @@ class WriteGateArchitectureTest {
             "fun a() = with(Confirmation) { $made() }",
             "fun a() = Confirmation.run { $made() }",
             "typealias Answer = io.github.johnnycube.$APP.domain.Confirmation",
+            "typealias/**/K = Confirmation",
             "fun a() = \"\${io.github.johnnycube.$APP.domain.Confirmation.$made()}\"",
         ).forEach { assertTrue(CONFIRMATION_MADE.containsMatchIn(code(it)), it) }
         CONFIRMATIONS.split('|').forEach { name -> assertTrue(CONFIRMATION_MADE.containsMatchIn(code("val a = Confirmation.$name")), name) }
@@ -689,6 +691,11 @@ class WriteGateArchitectureTest {
             "expect @Deprecated(\"x\", ReplaceWith(\"y\")) class HeldC(held: Boolean)" to "expect class HeldC",
             "actual @[Deprecated(\"x\")] typealias HeldD = Confirmation.Sheet" to "actual typealias HeldD",
             "actual@[Deprecated(\"x\") JvmSuppressWildcards] typealias HeldD = Confirmation.Sheet" to "actual typealias HeldD",
+            // A block comment parts two words as a space does (the review after N1).
+            "expect/* c */class HeldE(held: Boolean)" to "expect class HeldE",
+            "actual/**/typealias HeldF = Confirmation.Sheet" to "actual typealias HeldF",
+            "public/**/actual typealias Held = Confirmation.Sheet" to "actual typealias Held",
+            "actual/* a\n b */internal/**/fun/**/held() = 1" to "actual fun held",
             "actual @Deprecated(\"x\", ReplaceWith(\"y(z)\", \"a.b\")) @JvmName(\"h\") fun held() = 1" to "actual fun held",
             "@Deprecated(\"x\") actual typealias Held = Confirmation.Sheet" to "actual typealias Held",
             "expect @Suppress(\"X\") /* c */\n    class Held" to "expect class Held",

@@ -5,13 +5,15 @@ package io.github.johnnycube.poctos.domain.testing
  * a rule that matches a name must see every use of the name, and nothing that only talks about it. The same in
  * pock8s and poctos, so the two apps scan alike.
  *
- * - Comments go, nested block comments included, so a KDoc that names a call is not one.
+ * - Comments go, nested block comments included, so a KDoc that names a call is not one. A block comment leaves a
+ *   space and the line breaks it held: the compiler reads `expect/* c */class` as two words, and so must the scan.
  * - A string literal becomes `""`, but the code of its templates stays: `"${client.reboot(node)}"` and `"$writes"` run
  *   code, and the scan sees `client.reboot(node)` and `writes` beside the empty literal.
  * - Backticks go: ``client.`reboot`(node)`` is `client.reboot(node)` to the compiler, so it is to the scan as well.
  * - A character literal becomes `' '`, so `'"'` opens no string.
  *
- * Line breaks outside comments and strings stay where they were, so a rule may still work line by line (imports).
+ * Line breaks outside strings stay where they were, a block comment's included, so a rule may still work line by line
+ * (imports) and a line keeps its number.
  */
 object KotlinSource {
     fun code(source: String): String = Lexer(source, keepText = false).run { code(inTemplate = false) }
@@ -72,8 +74,11 @@ object KotlinSource {
             while (at < text.length && text[at] != '\n') at++
         }
 
+        /** A space for the comment, then each line break it held: it parts the words around it, as for the compiler. */
         private fun skipBlockComment() {
             var depth = 0
+            var breaks = 0
+            out.append(' ')
             while (at < text.length) {
                 when {
                     text.startsWith("/*", at) -> {
@@ -83,11 +88,12 @@ object KotlinSource {
                     text.startsWith("*/", at) -> {
                         depth--
                         at += 2
-                        if (depth == 0) return
+                        if (depth == 0) break
                     }
-                    else -> at++
+                    else -> if (text[at++] == '\n') breaks++
                 }
             }
+            repeat(breaks) { out.append('\n') }
         }
 
         /** `""`, then the code of each template, each set apart by spaces; or the literal as it is, if [keepText]. */

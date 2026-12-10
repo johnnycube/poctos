@@ -20,7 +20,7 @@
   and a build check compiles such attempts in a feature and requires the compiler to refuse each one.
 - The architecture checks now refuse a suppressed compiler warning whose name is not written in capitals, which the
   compiler matched anyway without the error the build expected, and platform-specific declarations outside the core,
-  such as a type alias that could have stood in for a confirmation, whatever annotations stand before them. A build
-  check's forgery that forgets to name its expected error now fails instead of passing as a control.
+  such as a type alias that could have stood in for a confirmation, whatever annotations or comments stand around
+  them. A build check's forgery that forgets to name its expected error now fails instead of passing as a control.
 - The build's write-safety checks no longer fail now and then on a busy machine: they read what the build is made of
   before any task runs, instead of while other tasks change it.

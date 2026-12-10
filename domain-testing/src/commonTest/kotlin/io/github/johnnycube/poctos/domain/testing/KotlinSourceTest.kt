@@ -10,7 +10,7 @@ class KotlinSourceTest {
     @Test
     fun commentsAndStringContentsGo() {
         assertEquals("val a = \"\" ", code("val a = \"client.reboot(node)\" // client.reboot(node)"))
-        assertEquals("val a = 1", code("val a = /* one /* nested */ client.reboot(node) */1"))
+        assertEquals("val a =  1", code("val a = /* one /* nested */ client.reboot(node) */1"))
         assertEquals("val a = \"\"", code("val a = \"\"\"client.reboot(\"node\")\"\"\""))
         assertEquals("val a = \"\" + 1", code("val a = \"say \\\"client.reboot()\\\"\" + 1"))
     }
@@ -47,10 +47,23 @@ class KotlinSourceTest {
         assertEquals("import a.b\n\nval c = 1\n", code("import a.b\n// note\nval c = 1\n"))
     }
 
+    /** A block comment parts the words around it, as it does for the compiler, and keeps the lines it held. */
+    @Test
+    fun aBlockCommentLeavesASpaceAndItsLineBreaks() {
+        assertEquals("expect class Held", code("expect/* c */class Held"))
+        assertEquals("public actual typealias K", code("public/**/actual/**/typealias K"))
+        assertEquals("typealias K = Confirmation", code("typealias/**/K = Confirmation"))
+        assertEquals("a \n\nb\nc", code("a/* one\n/* two\n */ */b\nc"))
+        assertEquals("expect class Held", KotlinSource.withoutComments("expect/* c */class Held"))
+        val source = "import a.b\n/**\n * KDoc\n */\nval c = 1 /* x\n y */ + 2\nval d = 3\n"
+        assertEquals(source.lines().size, code(source).lines().size)
+        assertEquals("val d = 3", code(source).lines()[6])
+    }
+
     @Test
     fun withoutCommentsKeepsTheStrings() {
         assertEquals(
-            "kotlin { sourceSets.create(\"sneakTest\") } \nval c = '\"'  \nval t = \"${'$'}{a /* b */}\"",
+            "kotlin { sourceSets.create(\"sneakTest\") } \nval c = '\"'   \nval t = \"${'$'}{a /* b */}\"",
             KotlinSource.withoutComments(
                 "kotlin { sourceSets.create(\"sneakTest\") } // no\nval c = '\"' /* \"x\" */ \nval t = \"${'$'}{a /* b */}\"",
             ),
