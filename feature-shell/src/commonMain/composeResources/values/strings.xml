@@ -4,7 +4,7 @@
     <string name="home_title">Clusters</string>
     <string name="home_add_cluster">Add cluster</string>
     <string name="home_empty_title">No clusters yet</string>
-    <string name="home_empty_body">Import a talosconfig to browse a Talos cluster. poctos only reads, so a certificate with the os:reader role is all it needs and the safest one to keep on a phone.</string>
+    <string name="home_empty_body">Import a talosconfig to browse a Talos cluster. poctos reboots or shuts down a machine only inside a write window, after a confirmation, with a certificate whose role allows it. For everyday use a certificate with the os:reader role is all it needs and the safest one to keep on a phone.</string>
     <string name="home_import">Import a talosconfig</string>
     <string name="home_certificate_valid">Certificate valid until %1$s</string>
     <string name="home_certificate_expired">Certificate expired on %1$s</string>

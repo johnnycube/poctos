@@ -4,7 +4,7 @@
     <string name="add_title">Add a Talos cluster</string>
     <string name="add_body">poctos reads a talosconfig, the file talosctl uses. Its keys go into the vault on this phone, behind your fingerprint or screen lock, and the talosconfig itself is not kept or sent anywhere.</string>
     <string name="add_reader_title">Use a read-only certificate</string>
-    <string name="add_reader_body">poctos never changes a machine, so a certificate with the os:reader role is all it needs, and the safest one to keep on a phone. With an admin talosconfig, create one with:</string>
+    <string name="add_reader_body">poctos reads machines, and reboots or shuts one down only inside a write window, after a confirmation, with a certificate whose role allows it. For everyday use a certificate with the os:reader role is all it needs, and the safest one to keep on a phone: with it, poctos cannot change a machine. With an admin talosconfig, create one with:</string>
     <string name="add_reader_command">talosctl config new poctos-talosconfig --roles os:reader</string>
     <string name="add_open_file">Open file</string>
     <string name="add_paste">Paste from clipboard</string>
@@ -34,8 +34,8 @@
     <string name="add_field_valid">Valid until</string>
     <string name="add_field_key">Key</string>
     <string name="add_advice_reader">Recommended: this certificate can only read.</string>
-    <string name="add_advice_more">This certificate can change machines (%1$s). poctos only reads, but the key on this phone could do more. A certificate with os:reader is enough.</string>
-    <string name="add_advice_admin">This certificate is an admin certificate (%1$s). poctos only reads, but the key on this phone could reset or wipe the cluster. Prefer a certificate with os:reader; you can still import this one.</string>
+    <string name="add_advice_more">This certificate can change machines (%1$s). poctos reboots or shuts down a machine with it only inside a write window and after a confirmation, but the key on this phone could do more. For everyday use a certificate with os:reader is enough.</string>
+    <string name="add_advice_admin">This certificate is an admin certificate (%1$s). poctos reboots or shuts down a machine with it only inside a write window and after a confirmation, but the key on this phone could reset or wipe the cluster. Prefer a certificate with os:reader for everyday use; you can still import this one.</string>
     <string name="add_advice_none">This certificate has no Talos role, so every call will be refused.</string>
     <plurals name="add_import">
         <item quantity="one">Import %1$d cluster</item>

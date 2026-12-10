@@ -7,11 +7,13 @@ toc: true
 poctos holds Talos client certificates and their private keys on a phone, and decides which CA to trust for a
 cluster. A Talos key with an admin role can reset or wipe machines, so a lost or borrowed phone must not give access
 to any cluster. Every protection below is on from the first launch; you do not have to turn anything on. The model is
-pock8s's, minus what does not apply to a read-only Talos browser.
+pock8s's, minus what does not apply to a Talos browser.
 
-## Read-only
+## Read-only but for two writes
 
-- poctos has no write call of the Talos API at all. Even an admin key cannot be misused through the app.
+- poctos has two write calls of the Talos API, reboot and shutdown of one machine, and no other. Each needs a
+  certificate whose role allows it, a write window that your fingerprint or screen lock opens, and a confirmation
+  that names the machine ([Writes](/docs/writes/)). With an `os:reader` certificate poctos cannot change anything.
 - The import recommends a certificate with the `os:reader` role, which is all poctos needs: it can read machine
   state, but not change anything or read secrets. Certificates with more rights (`os:operator`, `os:etcd:backup`,
   `os:admin`, `os:impersonator`) are imported only after a visible warning, and their role stays visible on Home and

@@ -19,9 +19,9 @@ enum class TalosRole(val wire: String) {
     }
 }
 
-/** What poctos recommends about a certificate's roles, from best to worst for a read-only browser. */
+/** What poctos recommends about a certificate's roles, from best to worst for everyday browsing. */
 enum class RoleAdvice {
-    /** Only `os:reader`: exactly what a read-only app needs. Recommended. */
+    /** Only `os:reader`: exactly what browsing needs, and no write. Recommended. */
     READ_ONLY,
 
     /** More than reading (`os:operator`, `os:etcd:backup`): works, but the phone holds a key that can change machines. */
