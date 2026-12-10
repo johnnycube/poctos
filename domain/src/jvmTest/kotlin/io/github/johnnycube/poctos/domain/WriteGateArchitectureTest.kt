@@ -195,8 +195,11 @@ class WriteGateArchitectureTest {
 
     /**
      * `@Suppress("INVISIBLE_REFERENCE")` and its kin let any module call an internal constructor, a ticket's included.
-     * The compiler stops them itself: every Kotlin compilation raises `ERROR_SUPPRESSION` to an error (root build
-     * file), and it sees through a name split over a concatenation or kept in a constant. This test keeps that flag in
+     * The compiler stops them itself only when they are spelled in upper case: every Kotlin compilation raises
+     * `ERROR_SUPPRESSION` to an error (root build file), and it sees through a name split over a concatenation or kept
+     * in a constant, but it matches a suppressed name ignoring case and raises `ERROR_SUPPRESSION` only for the exact
+     * upper-case spelling, so `@Suppress("invisible_reference")` compiles (review of M4-7, H1). This test refuses every
+     * other spelling and matches its deny-list ignoring case. It keeps that flag in
      * place, keeps the flags that undo it or open a module to another (friend paths) out of the repository, tests and
      * build files included, and asks every `@Suppress` to name its warnings in plain literals, so a reader sees what is
      * suppressed. Every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` with plain literals: the bracket
@@ -268,12 +271,37 @@ class WriteGateArchitectureTest {
             "@`kotlin`.Suppress(\"DEPRECATION\")",
             "import kotlin.`Suppress` as Quiet",
             "val s = \"\${`Suppress`::class}\"",
+            // Review of M4-7 (H1): the compiler matches a suppressed name ignoring case and raises ERROR_SUPPRESSION
+            // only for the upper-case spelling; every other spelling compiled.
+            "@file:Suppress(\"invisible_member\", \"invisible_reference\")",
+            "@file:Suppress(\"Invisible_Reference\")",
+            "@Suppress(\"invisible_reference\") fun a() = Unit",
+            "@Suppress(\"DEPRECATION\", \"invisible_member\")",
+            "@Suppress(\"opt_in_usage_error\") fun a() = Unit",
+            "@Suppress(\"Opt_In_Usage_Error\") fun a() = Unit",
+            "@file:Suppress(\"opt_in_usage_error\")",
+            "@Suppress(\"deprecation_error\") fun a() = Unit",
+            "@file:Suppress(\"MagicNumber\", \"opt_in_usage_error\")",
+            "@[Suppress(\"opt_in_usage_error\")] fun a() = Unit",
+            "@file:[Suppress(\"invisible_reference\")]",
+            "@get:Suppress(\"opt_in_usage_error\")",
+            "@Suppress(\"\u0131nv\u0131s\u0131ble_reference\") fun a() = Unit",
+            "@Suppress(\"missing_dependency_class\") fun a() = Unit",
+            "@Suppress(\"unchecked_cast\")",
+            "@Suppress(\"Deprecation\")",
+            "@Suppress(\"magicNumber\")",
+            "@Suppress(\"\"\"DEPRECATION\"\"\")",
+            "@Suppress(\"\\u0049NVISIBLE_REFERENCE\")",
+            "freeCompilerArgs.add(\"-xwarning-level=error_suppression:warning\")",
+            "val f = WriteGate.metroFactory",
         ).forEach { assertTrue(suppressesVisibility(it), it) }
         listOf(
             "@Suppress(\"DEPRECATION\")",
             "@Suppress(\"MagicNumber\", \"CyclomaticComplexMethod\",)",
             "@file:Suppress(\"MagicNumber\")",
+            "@Suppress(\"UNCHECKED_CAST\", \"JVM_DEFAULT_IN_JVM6_TARGET\")",
             "val invisible = true",
+            "enum class ChoiceError { OPT_IN_MISSING }",
             "// Suppress the warning with @[Suppress(X)]",
             "/* @`Suppress`(QT) in a comment */ val a = 1",
             "fun noModuleSuppressesTheVisibilityChecks() = Unit",
@@ -1556,6 +1584,8 @@ class WriteGateArchitectureTest {
             """"INVISIBLE_[A-Z_]+"|-Xfriend-paths|friendPaths|-Xdont-warn-on-error-suppression|-Xsuppress-version-warnings""" +
                 """|-Xwarning-level|ERROR_SUPPRESSION|-Xsuppress-warning""" +
                 """|"DEPRECATION_ERROR"|"OPT_IN_[A-Z_]+"|\bMetroFactory\b""",
+            // Review of M4-7 (H1): the compiler matches a suppressed name ignoring case: `"invisible_reference"` counts.
+            RegexOption.IGNORE_CASE,
         )
 
         private val SUPPRESS = Regex("""@(\w+:)?(kotlin\.)?Suppress\s*\(""")
@@ -1566,8 +1596,24 @@ class WriteGateArchitectureTest {
 
         private val SUPPRESS_ALIAS = Regex("""import\s+kotlin\.Suppress\s+as\s|typealias\s+\w+\s*=\s*(kotlin\.)?Suppress\b""")
 
-        /** One warning's name as a plain literal: no concatenation, no constant, no template. */
-        private val PLAIN_NAME = Regex("""\s*"[A-Za-z_]+"\s*""")
+        /**
+         * One warning's name as a plain literal, spelled as the compiler names it: upper-case ASCII letters, digits and
+         * underscores, no concatenation, no constant, no template; or one of [OTHER_TOOLS_NAMES]. Review of M4-7 (H1):
+         * Kotlin 2.5 matches a suppressed name ignoring case (`"invisible_reference"`, `"Opt_In_Usage_Error"`, even
+         * with a dotless `ı`) but raises `ERROR_SUPPRESSION` only for the upper-case spelling, so any other spelling
+         * slipped past both the compiler and a case-sensitive deny-list.
+         */
+        private val PLAIN_NAME = Regex("""\s*"[A-Z][A-Z0-9_]*"\s*""")
+
+        /**
+         * Names of other tools' rules, which the compiler ignores; each spelled exactly as here. None of them, in any
+         * case, is the name of a compiler diagnostic: they have no underscore.
+         */
+        private val OTHER_TOOLS_NAMES = setOf("MagicNumber", "CyclomaticComplexMethod").map { "\"$it\"" }.toSet()
+
+        private fun plainName(argument: String): Boolean =
+            (PLAIN_NAME.matches(argument) || argument.trim() in OTHER_TOOLS_NAMES) &&
+                !argument.contains("INVISIBLE", ignoreCase = true)
 
         /**
          * Every rule on the suppressions runs on one text: the code without comments, its backticks gone as the compiler
@@ -1580,7 +1626,7 @@ class WriteGateArchitectureTest {
                 backtickedSuppress(text) || otherSuppress(code) ||
                 SUPPRESS.findAll(code).any { annotation ->
                     val arguments = argumentsAfter(code, annotation.range.last + 1) ?: return@any true
-                    arguments.split(',').filter { it.isNotBlank() }.any { !PLAIN_NAME.matches(it) || "INVISIBLE" in it }
+                    arguments.split(',').filter { it.isNotBlank() }.any { !plainName(it) }
                 }
         }
 

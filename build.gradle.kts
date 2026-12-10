@@ -27,14 +27,18 @@ tasks.named("check") {
 
 // Suppressing a visibility error (INVISIBLE_REFERENCE and its kin) would let a module call another's internals, the
 // write tickets included; the compiler only warns about such a suppression. Raised to an error in every Kotlin
-// compilation, main and test, it also catches a name split over a concatenation or kept in a constant. A second warning
-// level for the same diagnostic fails the compiler, and the domain's WriteGateArchitectureTest keeps this flag here and
-// every other copy of it, or of a flag that undoes it, out of the repository. The same in pock8s and poctos.
+// compilation, main and test, it also catches a name split over a concatenation or kept in a constant. It catches only
+// the upper-case spelling: the compiler matches a suppressed name ignoring case, so a lower-case invisible_reference
+// compiles, and the domain's WriteGateArchitectureTest refuses a name in any other spelling. A second warning level for
+// the same diagnostic fails the compiler, and that test keeps this flag here and every other copy of it, or of a flag
+// that undoes it, out of the repository. The same in pock8s and poctos.
 //
 // The write fence relies on this flag (M4-5): a module without the library's writes artifact on its compile classpath
-// cannot call a write, because the compiler's missing-class errors can then not be suppressed either. A module that sets
-// its compiler arguments instead of adding to them would drop it, so checkCompileClasspaths requires it in every
-// compilation and refuses any argument it does not know.
+// cannot call a write, because the compiler's missing-class errors can then not be suppressed either (in upper case;
+// another spelling is the domain test's, and the compiler's back end cannot generate a call to a missing class anyway,
+// though it lets such a module hold a ticket typed as Any). A module that sets its compiler arguments instead of adding
+// to them would drop it, so checkCompileClasspaths requires it in every compilation and refuses any argument it does
+// not know.
 val suppressionIsAnError = "-Xwarning-level=ERROR_SUPPRESSION:error"
 subprojects {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {

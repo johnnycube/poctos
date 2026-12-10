@@ -105,7 +105,11 @@ data class FenceContext(
 /**
  * The write fence of M4-5 on what each compilation really resolves, not on what a build file declares. A module that
  * does not have the library's writes artifact on its compile classpath cannot call a write, and no `@Suppress` changes
- * that, as long as every compilation raises a suppressed error to an error; so this is the guarantee.
+ * that, as long as every compilation raises a suppressed error to an error; so this is the guarantee. The flag sees
+ * only the upper-case spelling of a name, which the compiler matches ignoring case (review of M4-7, H1): a lower-case
+ * `missing_dependency_class` compiles, so the domain's `WriteGateArchitectureTest` refuses every other spelling. Even
+ * then the compiler's back end fails on a call to a class that is not on the classpath; only passing on a value whose
+ * type is missing, as `Any`, gets through.
  * `checkModuleDependencies` only reads declarations, and the `checkWriteFence` canary only shows that the compiler still
  * refuses. The same in pock8s and poctos.
  *

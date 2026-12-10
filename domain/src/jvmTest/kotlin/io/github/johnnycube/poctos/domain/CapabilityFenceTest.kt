@@ -26,8 +26,9 @@ import kotlin.test.assertTrue
  * - `allowed` and `fixture`: positive controls. What code outside `domain` does today compiles; a test compilation
  *   with the root build file's flags builds an authority of its own through `domain-testing`, and only through it, and
  *   makes the confirmations its cases send.
- * - `unguarded`: what the compiler lets through (suppressions of Metro's deprecated factory and of the opt-in error),
- *   which is why the architecture test forbids them and why the identity of the one authority is the guarantee.
+ * - `unguarded`: what the compiler lets through (suppressions of Metro's deprecated factory and of the opt-in error,
+ *   and a suppression of the visibility errors not spelled in upper case, which opens a write window: review of M4-7,
+ *   H1), which is why the architecture test forbids them and why the identity of the one authority is the guarantee.
  *
  * Runs in its own task (`capabilityFence`, part of `check`) with its own heap; the compiler is loaded in a class loader
  * of its own, so its dependencies never meet the test's.
