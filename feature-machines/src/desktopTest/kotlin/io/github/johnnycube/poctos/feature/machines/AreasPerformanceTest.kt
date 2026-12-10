@@ -18,7 +18,6 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import kotlin.test.Test
-import kotlin.test.assertTrue
 import kotlin.time.Duration
 
 /**
@@ -45,7 +44,7 @@ class AreasPerformanceTest {
             fun measure(all: List<NetworkLink>, more: Boolean, runs: Int = 2): Duration {
                 shown = MachineSamples.network.copy(content = AreaContent.Network.of(NetworkDetail(Outcome.Success(all), Outcome.Success(Fixtures.addresses()))))
                 waitForIdle()
-                assertTrue(composedCount("link-") < 100, "a lazy list composes the rows on screen only, not all ${all.size}")
+                assertComposesOnScreenOnly("link-", all.size)
                 return Budget.bestOf(runs = runs, between = { shown = MachineSamples.network; waitForIdle() }) {
                     val content = AreaContent.Network.of(NetworkDetail(Outcome.Success(all), Outcome.Success(Fixtures.addresses())))
                     shown = MachineSamples.network.copy(content = content)

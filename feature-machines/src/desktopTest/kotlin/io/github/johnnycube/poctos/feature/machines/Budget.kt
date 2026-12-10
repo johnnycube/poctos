@@ -87,5 +87,15 @@ internal object Budget {
 }
 
 /** How many nodes in the semantics tree have a test tag starting with [prefix]: the items a lazy list has composed. */
-    fun SemanticsNodeInteractionsProvider.composedCount(prefix: String): Int =
-        onAllNodes(Budget.hasTestTagStartingWith(prefix)).fetchSemanticsNodes().size
+fun SemanticsNodeInteractionsProvider.composedCount(prefix: String): Int =
+    onAllNodes(Budget.hasTestTagStartingWith(prefix)).fetchSemanticsNodes().size
+
+/**
+ * Asserts that a lazy list composed some of its [total] items, but fewer than [max]: the items on screen only. None at
+ * all fails as well, so a tag [prefix] that matches nothing cannot pass the check.
+ */
+fun SemanticsNodeInteractionsProvider.assertComposesOnScreenOnly(prefix: String, total: Int, max: Int = 100) {
+    val composed = composedCount(prefix)
+    check(composed > 0) { "no item with a test tag starting with \"$prefix\" was composed; is the tag right?" }
+    check(composed < max) { "a lazy list composes the items on screen only, not $composed of $total" }
+}
