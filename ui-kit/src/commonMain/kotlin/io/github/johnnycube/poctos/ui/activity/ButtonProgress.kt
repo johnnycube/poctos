@@ -18,8 +18,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.ui.resources.Res
+import io.github.johnnycube.poctos.ui.resources.button_busy
+import org.jetbrains.compose.resources.stringResource
 
 /** Test tag of the spinner inside a busy button. */
 const val BUTTON_PROGRESS_TAG: String = "button-progress"
@@ -39,7 +43,10 @@ fun ButtonProgress(
     shown: Boolean = rememberActivityShown(busy),
     content: @Composable () -> Unit,
 ) {
-    Box(modifier, contentAlignment = Alignment.Center) {
+    // Said from the first moment of the request, not after the spinner's delay: the button stays enabled while it
+    // runs, so a screen reader has no other sign that a tap would do nothing.
+    val busyText = stringResource(Res.string.button_busy)
+    Box(modifier.semantics { if (busy) stateDescription = busyText }, contentAlignment = Alignment.Center) {
         Box(Modifier.alpha(if (shown) 0f else 1f)) { content() }
         if (shown) {
             ActivitySpinner(

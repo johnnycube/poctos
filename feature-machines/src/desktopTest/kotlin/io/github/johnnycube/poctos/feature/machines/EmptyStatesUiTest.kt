@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -97,6 +98,20 @@ class EmptyStatesUiTest {
                 onNode(hasText(label) and hasClickAction()).assertIsEnabled().assertIsFocused().performClick()
                 assertEquals(listOf<MembersIntent>(MembersIntent.Refresh), intents)
             }
+        }
+    }
+
+    /** With the certificate notice below it, the block and the notice stay together, centred in the pane, and nothing overlaps. */
+    @Test
+    fun aRefusedListWithNoticesStaysCentredAboveThem() {
+        ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.membersDeniedWithNotices, {}) }) {
+            val root = onRoot().getBoundsInRoot()
+            val block = onNodeWithTag(MembersTags.DENIED).getBoundsInRoot()
+            val notices = onNodeWithTag(NoticeTags.NOTICES).getBoundsInRoot()
+            assertTrue(notices.top >= block.bottom, "the notices sit below the block: $notices under $block")
+            val rootHeight = (root.bottom - root.top).value
+            assertTrue(((block.top + notices.bottom) / 2).value in rootHeight * 0.4f..rootHeight * 0.65f, "the pair is centred")
+            onNodeWithTag(NoticeTags.certificate(CertificateKind.CLIENT)).assertExists()
         }
     }
 

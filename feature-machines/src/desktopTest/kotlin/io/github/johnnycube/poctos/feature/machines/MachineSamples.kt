@@ -69,6 +69,7 @@ internal object MachineSamples {
         failure = TalosFailure.Unauthenticated,
         certificates = listOf(CertificateNotice(CertificateKind.CLIENT, Instant.parse("2026-12-01T09:00:00Z"), expired = true)),
     )
+
     val membersSelected = members.copy(selectedNode = homelab[4].member.node)
 
     /** Sorted by status, as the ViewModel hands it over: the machines that need attention first. */
@@ -98,6 +99,11 @@ internal object MachineSamples {
     val membersDenied = MembersState(
         loading = false,
         failure = TalosFailure.PermissionDenied("rpc error: code = PermissionDenied desc = not authorized"),
+    )
+
+    /** The refused list with the certificate notice below it: an expired certificate is often why the roles refuse. */
+    val membersDeniedWithNotices = membersDenied.copy(
+        certificates = listOf(CertificateNotice(CertificateKind.CLIENT, Instant.parse("2026-12-01T09:00:00Z"), expired = true)),
     )
 
     private fun detail(machine: FakeMachine, controlPlane: Boolean): MachineDetail {

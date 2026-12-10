@@ -115,6 +115,11 @@ class MachinesScreenshotTest {
     @Test
     fun membersDenied() = ScreenshotMatrix.capture("members-denied") { MembersScreen(MachineSamples.membersDenied, {}) }
 
+    @Test
+    fun membersDeniedWithNotices() = ScreenshotMatrix.capture("members-denied-notices", sizes = listOf(ScreenshotSize.COMPACT)) {
+        MembersScreen(MachineSamples.membersDeniedWithNotices, {})
+    }
+
     /**
      * The list with no machine open beside it (Q117), at the shares the shell gives them: the placeholder says what
      * opens there. And beside a list with no machine, it says there is none to open.

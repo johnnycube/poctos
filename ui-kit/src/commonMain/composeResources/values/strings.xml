@@ -57,6 +57,8 @@
 
     <!-- Failure actions: the button under a failure. -->
     <string name="failure_action_retry">Retry</string>
+    <!-- What a screen reader says of a button while its request runs. -->
+    <string name="button_busy">Loading</string>
     <string name="failure_action_grant_access">Grant access</string>
     <string name="failure_action_open_settings">Open settings</string>
     <string name="text_show_all">Show all</string>

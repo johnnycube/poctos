@@ -143,6 +143,28 @@ class ActivityIndicatorTest {
         assertEquals(0f, pixels[pixels.width / 2, row + 1].alpha, "the bar is two rows high and draws nothing below")
     }
 
+    /** An enabled busy button tells a screen reader that it loads, from the first moment, and says nothing when idle. */
+    @Test
+    fun aBusyButtonThatStaysEnabledSaysItIsLoading() = test {
+        mainClock.autoAdvance = false
+        var busy by mutableStateOf(false)
+        setContent {
+            Themed(ActivityTiming.Default) {
+                Button(onClick = {}, modifier = Modifier.testTag("button")) { ButtonProgress(busy) { Text("Refresh") } }
+            }
+        }
+        mainClock.advanceTimeBy(16)
+        onNodeWithTag("button").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        busy = true
+        mainClock.advanceTimeBy(100)
+        // Before the spinner's delay: no ring yet, but the state is already said.
+        assertEquals(0, onAllNodesWithTag(BUTTON_PROGRESS_TAG, useUnmergedTree = true).fetchSemanticsNodes().size)
+        onNodeWithTag("button").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Loading"))
+        busy = false
+        mainClock.advanceTimeBy(2_000)
+        onNodeWithTag("button").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
     @Test
     fun aBusyButtonKeepsItsSizeAndSaysItIsInProgress() = test {
         var busy by mutableStateOf(false)
