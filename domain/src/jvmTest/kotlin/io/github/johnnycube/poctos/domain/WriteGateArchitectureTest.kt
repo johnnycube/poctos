@@ -646,9 +646,10 @@ class WriteGateArchitectureTest {
      * code calls the expected constructor, which carries no opt-in, and the alias's target is checked only where it is
      * declared (review of M4-7, M1: `expect class Held(held: Boolean)` and `actual typealias Held = Confirmation.Held`
      * compiled in a feature, with no suppression). The same would hold for any other opt-in on a constructor. Main
-     * code outside `domain` declares no `actual` type alias, and no `expect` class, interface or object but the ones of
-     * [EXPECTED_CLASSIFIERS]; an `actual class` stays a class of its own, which cannot be a confirmation (the interface
-     * is sealed and its kinds final).
+     * code outside `domain` declares nothing `expect` or `actual` but the declarations of [PLATFORM_DECLARATIONS]. The
+     * scan looks for the modifier itself, not for the declaration after it: a list of what may stand in between missed
+     * annotations with nested arguments and the `@[…]` form (review of the M4-7 fixes, N1), so whatever follows the
+     * modifier, other modifiers in any order, annotations, line breaks, the modifier is found ([platformDeclarations]).
      */
     @Test
     fun noMainCodeOutsideTheDomainAliasesAnExpectedClass() {
@@ -656,10 +657,10 @@ class WriteGateArchitectureTest {
         val found = mainSources(repository, except = setOf("domain"))
             .flatMap { file ->
                 val path = file.relativeTo(repository).invariantSeparatorsPath
-                expectedOrAliased(code(file.readText())).map { "$path: $it" }
+                platformDeclarations(code(file.readText())).map { "$path: $it" }
             }
-            .toSet()
-        assertEquals(EXPECTED_CLASSIFIERS, found)
+            .toList()
+        assertEquals(PLATFORM_DECLARATIONS.sorted(), found.sorted())
     }
 
     @Test
@@ -671,6 +672,7 @@ class WriteGateArchitectureTest {
             "expect abstract class Held" to "expect class Held",
             "expect value class Held(val held: Boolean)" to "expect class Held",
             "expect interface Held" to "expect interface Held",
+            "expect sealed interface Held" to "expect interface Held",
             "expect fun interface Held" to "expect interface Held",
             "expect object Held" to "expect object Held",
             "expect enum class Held" to "expect class Held",
@@ -683,18 +685,56 @@ class WriteGateArchitectureTest {
             "actual @Deprecated(\"x\") typealias Held = Confirmation.Sheet" to "actual typealias Held",
             "actual\ntypealias Held = Confirmation.Sheet" to "actual typealias Held",
             "actual typealias `Held` = Confirmation.Sheet" to "actual typealias Held",
-        ).forEach { (shape, seen) -> assertEquals(listOf(seen), expectedOrAliased(code(shape)), shape) }
+            // Annotations with nested arguments and the bracket form (N1), before or after the modifier.
+            "expect @Deprecated(\"x\", ReplaceWith(\"y\")) class HeldC(held: Boolean)" to "expect class HeldC",
+            "actual @[Deprecated(\"x\")] typealias HeldD = Confirmation.Sheet" to "actual typealias HeldD",
+            "actual@[Deprecated(\"x\") JvmSuppressWildcards] typealias HeldD = Confirmation.Sheet" to "actual typealias HeldD",
+            "actual @Deprecated(\"x\", ReplaceWith(\"y(z)\", \"a.b\")) @JvmName(\"h\") fun held() = 1" to "actual fun held",
+            "@Deprecated(\"x\") actual typealias Held = Confirmation.Sheet" to "actual typealias Held",
+            "expect @Suppress(\"X\") /* c */\n    class Held" to "expect class Held",
+            // Modifiers in any order, on lines of their own.
+            "public final actual class Held" to "actual class Held",
+            "actual public final class Held" to "actual class Held",
+            "internal\nexpect\nfun\n<T> held(): T" to "expect fun held",
+            "actual internal inline fun <T> held(): T = TODO()" to "actual fun held",
+            // Every kind of declaration, not only a class or an alias.
+            "expect fun Held.asConfirmation(): Confirmation" to "expect fun Held.asConfirmation",
+            "actual fun Held.asConfirmation(): Confirmation = this" to "actual fun Held.asConfirmation",
+            "internal actual class DriverLock" to "actual class DriverLock",
+            "actual val platform: String = \"jvm\"" to "actual val platform",
+            "expect var platform: String" to "expect var platform",
+            "actual object Held" to "actual object Held",
+            "actual enum class Held { A }" to "actual class Held",
+            "actual constructor()" to "actual constructor",
+            "actual companion object" to "actual object",
+            // Found even where the declaration after it cannot be read.
+            "actual @Deprecated(\"x\" typealias Held = Confirmation.Sheet" to "actual ?",
+        ).forEach { (shape, seen) -> assertEquals(listOf(seen), platformDeclarations(code(shape)), shape) }
+        assertEquals(
+            listOf("expect class A", "expect fun b", "actual typealias C"),
+            platformDeclarations(code("expect class A\nexpect fun b()\nactual typealias C = D")),
+        )
         listOf(
-            "expect fun Held.asConfirmation(): Confirmation",
-            "actual fun Held.asConfirmation(): Confirmation = this",
-            "internal actual class DriverLock",
-            "actual val platform: String = \"jvm\"",
             "typealias Held = Boolean",
             "val expect = 1\nclass Held",
             "fun expect(a: Int) = a\nobject Held",
+            "fun f(actual: Int, expect: Int) = actual + expect",
+            "val ok = compareAndSet(expect = false, update = true)",
+            "val ok = actual == filter.value",
+            "val ok = actual != filter.value",
+            "val blank = plan.actual.isBlank()",
+            "val held = if (ok) actual else expected",
+            "val held = actual in all || actual is Held || actual as? Held != null",
+            "val r = ::actual",
+            "val n = run actual@{ return@actual 1 }",
+            "val expected = 1\nval actually = 2\nclass Held",
             "// expect class Held",
+            "/* actual typealias Held = Confirmation.Sheet */",
             "val a = \"actual typealias Held\"",
-        ).forEach { assertEquals(emptyList(), expectedOrAliased(code(it)), it) }
+            "val a = \"\"\"\nexpect class Held\n\"\"\"",
+            "val a = \"\$actual\"\nclass Held",
+            "val a = \"\${expect}\"\nclass Held",
+        ).forEach { assertEquals(emptyList(), platformDeclarations(code(it)), it) }
     }
 
     /**
@@ -1390,24 +1430,107 @@ class WriteGateArchitectureTest {
          * the class, or a call of anything named like a kind (`Ok.Sheet()` after `import … as Ok`, `with(Confirmation)`).
          */
         /**
-         * The `expect` classes, interfaces and objects of main code outside `domain` today: the database driver's lock,
-         * whose `actual`s are classes of their own.
+         * The `expect` and `actual` declarations of main code outside `domain` today, each as often as it occurs: the
+         * database driver's lock, an `expect` class whose `actual`s are classes of their own.
          */
-        val EXPECTED_CLASSIFIERS = setOf(
+        val PLATFORM_DECLARATIONS = listOf(
             "data-db/src/commonMain/kotlin/io/github/johnnycube/$APP/data/db/LazySqlDriver.kt: expect class DriverLock",
+            "data-db/src/androidMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.android.kt: actual class DriverLock",
+            "data-db/src/androidMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.android.kt: actual fun withLock",
+            "data-db/src/iosMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.ios.kt: actual class DriverLock",
+            "data-db/src/iosMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.ios.kt: actual fun withLock",
+            "data-db/src/jvmMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.jvm.kt: actual class DriverLock",
+            "data-db/src/jvmMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.jvm.kt: actual fun withLock",
         )
 
-        /** A modifier or an annotation that may stand between `expect` or `actual` and the keyword of a declaration. */
-        private const val MODIFIER = """(?:(?:public|internal|private|protected|abstract|open|final|sealed|data|value|enum|""" +
-            """annotation|inner|inline|fun|external|expect|actual)\b|@[\w.]+(?:\([^()]*\))?)"""
+        /**
+         * The modifier `expect` or `actual` in [code]: the word, followed by another word or an annotation, as a modifier
+         * always is. Not a name: one after `.`, `::` or `@` (a label), one followed by `=`, `(`, an operator or `as`,
+         * `is`, `in` or `else`, which no declaration can follow, or a template's name (`"$actual"`, which [code] leaves as
+         * `"" actual `).
+         */
+        private val PLATFORM_MODIFIER =
+            Regex("""(?<![\w.@:$])(?<!"" )\b(expect|actual)\b(?=\s*(?:@[\[\w]|[\p{L}_]))(?!\s+(?:as|is|in|else)\b)""")
 
-        private val EXPECTED = Regex("""\bexpect\s+(?:$MODIFIER\s*)*?(class|interface|object)\s+`?(\w+)""")
-        private val ALIASED = Regex("""\bactual\s+(?:$MODIFIER\s*)*?typealias\s+`?(\w+)""")
+        /** The keywords that start a declaration, and the name each is reported as. */
+        private val DECLARATION_KEYWORDS = setOf("class", "interface", "object", "fun", "val", "var", "typealias", "constructor")
 
-        /** What [code] declares of an `expect` class, interface or object, or of an `actual` type alias. */
-        fun expectedOrAliased(code: String): List<String> =
-            EXPECTED.findAll(code).map { "expect ${it.groupValues[1]} ${it.groupValues[2]}" }.toList() +
-                ALIASED.findAll(code).map { "actual typealias ${it.groupValues[1]}" }.toList()
+        /**
+         * Every `expect` or `actual` modifier in [code] ([KotlinSource.code]), with the declaration it marks: `expect class
+         * Held`, `actual fun withLock`, `actual typealias Held`. Whatever stands between the modifier and the declaration's
+         * keyword is skipped: other modifiers and annotations, with nested arguments or in brackets. A modifier whose
+         * declaration cannot be read is still reported, as `expect ?` or `actual ?`, so the scan never depends on reading it.
+         */
+        fun platformDeclarations(code: String): List<String> =
+            PLATFORM_MODIFIER.findAll(code).map { "${it.value} ${declarationAfter(code, it.range.last + 1) ?: "?"}" }.toList()
+
+        /** The keyword and name of the declaration that starts at or after [from], past modifiers and annotations. */
+        private fun declarationAfter(code: String, from: Int): String? {
+            var at = from
+            fun skipSpace() {
+                while (at < code.length && code[at].isWhitespace()) at++
+            }
+            fun word(): String {
+                val start = at
+                while (at < code.length && (code[at].isLetterOrDigit() || code[at] == '_')) at++
+                return code.substring(start, at)
+            }
+            // Past a balanced bracket or parenthesis that starts at [at]; false if it never closes.
+            fun skipBalanced(): Boolean {
+                var depth = 0
+                while (at < code.length) {
+                    when (code[at++]) {
+                        '(', '[' -> depth++
+                        ')', ']' -> if (--depth == 0) return true
+                    }
+                }
+                return false
+            }
+            repeat(MAX_MODIFIERS) {
+                skipSpace()
+                if (at >= code.length) return null
+                if (code[at] == '@') {
+                    at++
+                    if (at < code.length && code[at] == '[') {
+                        if (!skipBalanced()) return null
+                    } else {
+                        // A name, dotted or with a use-site target, and its arguments.
+                        while (at < code.length && (code[at].isLetterOrDigit() || code[at] in "_.:")) at++
+                        skipSpace()
+                        if (at < code.length && code[at] == '(' && !skipBalanced()) return null
+                    }
+                    return@repeat
+                }
+                val keyword = word().ifEmpty { return null }
+                if (keyword !in DECLARATION_KEYWORDS) return@repeat
+                skipSpace()
+                // `fun interface` is an interface.
+                if (keyword == "fun" && code.startsWith("interface", at) && !code.getOrElse(at + 9) { ' ' }.isLetterOrDigit()) {
+                    at += 9
+                    skipSpace()
+                    return "interface ${word()}".trim()
+                }
+                if (keyword == "constructor") return keyword
+                // A function's or property's type parameters come before its receiver and name.
+                if (code.startsWith("<", at)) {
+                    var depth = 0
+                    while (at < code.length) {
+                        when (code[at++]) {
+                            '<' -> depth++
+                            '>' -> if (--depth == 0) break
+                        }
+                    }
+                    skipSpace()
+                }
+                val start = at
+                while (at < code.length && (code[at].isLetterOrDigit() || code[at] in "_.")) at++
+                return "$keyword ${code.substring(start, at)}".trim()
+            }
+            return null
+        }
+
+        /** How many modifiers and annotations may stand before a declaration's keyword before the scan gives up reading it. */
+        private const val MAX_MODIFIERS = 20
 
         val CONFIRMATION_MADE = Regex(
             """\bConfirmation\s*\.\s*($CONFIRMATIONS)\b|::\s*($CONFIRMATIONS)\b|import\s+[\w.]*\bConfirmation\s*\.|""" +
