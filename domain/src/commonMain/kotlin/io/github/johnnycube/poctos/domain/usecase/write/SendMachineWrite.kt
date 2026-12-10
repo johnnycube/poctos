@@ -153,7 +153,9 @@ class SendMachineWrite private constructor(
      * nothing (the transport marks it, and the closed client tries no further endpoint), so the channel answers
      * [NotSentReason.SESSION] within moments (poctos A4, 10 December 2026). The library guarantees that answer, so it is
      * taken; a sender with no answer by then stays [WriteResult.Unknown] with [SESSION_CLOSED], as every answer the
-     * library cannot vouch for already is.
+     * library cannot vouch for already is. That includes a lock during a TCP connect that hangs: the library ends sockets
+     * from the TLS layer on, so the connect runs to its own timeout, as long as the grace, and may answer too late.
+     * The answer is taken as it is, never made better.
      *
      * Whatever the sender throws is an unknown outcome too, since the request may have left before it threw: the started
      * row then still gets its outcome, and nothing escapes to the screen. A cancellation from inside the sender counts

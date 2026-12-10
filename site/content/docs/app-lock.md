@@ -37,8 +37,10 @@ your clusters. The app locks again:
 ## What a lock does
 
 Locking first closes every [write window](../writes/#the-write-window), so a write you confirmed but that has not
-left yet is not sent; a write already on its way goes on, and poctos records its outcome. A write still waiting for
-its connection to the machine when the app locks is not sent either, and poctos says so. Going to the background
+left yet is not sent; a write already on its way goes on, and poctos records its outcome. A write whose secure
+connection to the machine is still being set up when the app locks is not sent either, and poctos says so. If the
+machine has not even answered the connection yet, poctos may not learn that in time: it then shows the outcome as
+unknown, the careful answer, though nothing was sent. Going to the background
 closes the write windows as well, at once, even though the app itself locks only after 60 seconds. Then locking
 cancels every request that is running: what it would have answered is never shown, and neither is a
 failure, so nothing flashes when you come back. Then it closes the client of every cluster, which lets go of the

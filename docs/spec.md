@@ -859,6 +859,10 @@ the user sees, and never sending a write twice.
    answer is taken. A full lock while an attempt waits for its TLS handshake is the case it is for: talos-kmp ends the
    client's sockets at once, an attempt that never reached the writing of its request sent nothing, and the channel
    says so (`NotSentReason.SESSION`) within moments (`TalosWritesTest.aSessionClosedDuringTheHandshakeAnswersNothingSentWithinTheGrace`).
+   Only from the TLS layer on: talos-kmp's sockets are its to end once the TCP connection is up, so a lock during a TCP
+   connect that hangs is answered only when the connect times out (5 seconds, the same as the grace) and may end as
+   `SESSION_CLOSED`, an unknown outcome, the careful answer. The grace takes the sender's answer as it is, never better
+   (an unknown stays unknown, an accepted write accepted).
    A sender with no answer by then, and the bound, end as an unknown outcome (`SESSION_CLOSED`, `TIMEOUT`), logged as such.
    So does anything the library throws,
    since the request may have left before it threw (`EXCEPTION`), and a cancellation from inside the library
