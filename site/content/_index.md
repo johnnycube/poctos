@@ -1,14 +1,14 @@
 ---
 title: poctos
-description: A read-only browser for Talos Linux clusters on Android. Members, machine status, services and etcd, with a read-only certificate and a strict security model.
+description: A browser for Talos Linux clusters on Android. Members, machine status, services, etcd, logs, disks and network, with a read-only certificate, reboot and shutdown behind a write window, and a strict security model.
 
 # The home page is laid out by layouts/home.html from these values. Strings are inline Markdown; {version} becomes
 # params.version of hugo.yaml. Describe only what is built.
 
-statement: poctos is a read-only browser for Talos Linux clusters on Android.
+statement: poctos is a browser for Talos Linux clusters on Android.
 lead: >-
-  Version {version} reads Talos machines through their API (apid) and never changes them: members, status, services
-  and etcd.
+  Version {version} reads Talos machines through their API (apid): members, status, services, etcd, logs, disks and
+  network. It changes a machine only to reboot or shut it down, inside a write window you open.
 
 hero:
   shot: feature-machines/members/compact
@@ -77,23 +77,32 @@ rows:
       release on a phone, step by step, has not been run yet.
     link: docs/roadmap/
     linkText: Planned for 0.2
-  - state: notyet
+  - state: works
     name: Logs and dmesg
-    text: No logs and no dmesg.
-    link: docs/roadmap/
-    linkText: Planned for 0.3
+    text: >-
+      Follow a service's log or the kernel log of a machine, as `talosctl logs -f` and `talosctl dmesg -f` show
+      them: pause, filter, wrap. Lines stay in memory only.
+    link: docs/logs/
+    linkText: Logs
+  - state: works
+    name: Storage, network and health
+    text: >-
+      Disks, mounts, network links and addresses as `talosctl get` shows them. The cluster's health and etcd's
+      quorum above the members, with warnings for certificates that run out and for mixed Talos versions.
+    link: docs/machine/#storage-and-network
+    linkText: A machine
   - state: notyet
     name: QR import
     text: No import of a talosconfig from a QR code. Import a file or paste the text.
     link: docs/roadmap/
     linkText: Planned for 0.5
-  - state: notyet
-    name: Writes
+  - state: works
+    name: Reboot and shut down
     text: >-
-      No reboot or shutdown: no write call of the Talos API exists in the app. Reset and changes to the
-      machine config are not planned.
-    link: docs/roadmap/
-    linkText: Planned for 0.6
+      One machine at a time, with an `os:operator` or `os:admin` certificate, inside a 10-minute write window your
+      fingerprint or screen lock opens, after a confirmation that names the machine. No upgrade or reset.
+    link: docs/writes/
+    linkText: Writes
   - state: notyet
     name: Kubernetes view
     text: None. That is what [pock8s](https://pock8s.johanneskueber.com) is for.
@@ -147,10 +156,11 @@ screens:
       caption: Home, with the role of each certificate
 
 security:
-  - term: Read-only
+  - term: Two writes
     text: >-
-      poctos has no write call of the Talos API at all. Even an admin key cannot be misused through the app, and a
-      certificate with more rights than `os:reader` is imported only after a visible warning.
+      Reboot and shutdown of one machine are the only write calls of the Talos API in the app. Each needs a
+      write window your fingerprint or screen lock opens and a confirmation, and is checked again right before it
+      leaves. A certificate with more rights than `os:reader` is imported only after a visible warning.
   - term: Server trust
     text: >-
       Every connection is mutual TLS to apid, on port 50000 unless the talosconfig names another. The CA of the

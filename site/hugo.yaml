@@ -76,12 +76,12 @@ params:
   # og:image and twitter:image of every page.
   images: [images/social-preview.png]
 
-  description: A read-only browser for Talos Linux clusters on Android.
+  description: A browser for Talos Linux clusters on Android, read-only but for reboot and shutdown behind a write window.
 
   # The imprint page, one for the websites of pock8s and poctos. The footer links to it.
   imprintURL: "https://johanneskueber.com/imprint/"
 
-  version: "0.1.1"
+  version: "0.2.0"
   repoURL: https://github.com/johnnycube/poctos
   # The source is private until the owner publishes it (decision Q90). true shows the footer link "Source on GitHub".
   sourcePublic: false
