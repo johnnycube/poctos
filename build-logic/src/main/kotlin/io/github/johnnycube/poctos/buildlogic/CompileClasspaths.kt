@@ -87,6 +87,10 @@ data class FenceContext(
     val writesModule: String,
     val writeMarker: String,
     val fixtureMarker: String,
+    /** The domain's marker on the constructors of a confirmation (M4-7), by its qualified name. */
+    val confirmationMarker: String,
+    /** The one module whose main compilations may enable [confirmationMarker]: the confirmation sheet's, `ui-kit`. */
+    val confirmationModule: String,
     val suppressionFlag: String,
     val mainOutputs: Map<String, List<File>> = emptyMap(),
     /** The jars and AARs each module's main targets pack (a target's own artifact task, an AAR bundle not named like a test). */
@@ -114,6 +118,8 @@ data class FenceContext(
  *   on the compiler's path that holds the library's writes package, whatever the file is named.
  * - The write opt-in appears in no compiler argument of any module but the write channel.
  * - The test fixtures' opt-in appears in no main compilation.
+ * - The confirmation opt-in (M4-7) appears in no main compilation of any module but the confirmation sheet's (`ui-kit`):
+ *   only the sheet makes a `Confirmation`. Test compilations get it from the root build file.
  * - A main compilation resolves a project, of this build or an included one, only from one of the build's main
  *   variants ([FenceContext.mainVariants]: the api and runtime elements of its targets that are not tests) and only
  *   with the project's own capability (`group:name`): a custom variant, or one with another capability, fails.
@@ -164,8 +170,11 @@ object CompileClasspathRules {
             val channel = if (module == context.writesModule) emptyList() else writesViolations(compilation, context)
             val fixture = compilation.arguments.filter { compilation.main && context.fixtureMarker in it }
                 .map { "${compilation.name} is a main compilation with the test fixtures' opt-in: $it" }
+            val confirmation = compilation.arguments
+                .filter { compilation.main && module != context.confirmationModule && context.confirmationMarker in it }
+                .map { "${compilation.name} opts in to making confirmations ($it): only ${context.confirmationModule}'s confirmation sheet may" }
             val output = if (compilation.main) unexplained(module, compilation, context) else emptyList()
-            argumentViolations(compilation, context.suppressionFlag) + channel + fixture + output
+            argumentViolations(compilation, context.suppressionFlag) + channel + fixture + confirmation + output
         }.distinct()
 
     private fun argumentViolations(compilation: CompilationClasspath, flag: String): List<String> {
@@ -347,6 +356,14 @@ abstract class CheckCompileClasspaths : DefaultTask() {
     @get:Input
     abstract val fixtureMarker: Property<String>
 
+    /** The domain's marker on the constructors of a confirmation, by its qualified name. */
+    @get:Input
+    abstract val confirmationMarker: Property<String>
+
+    /** The module whose main compilations may opt in to [confirmationMarker]. */
+    @get:Input
+    abstract val confirmationModule: Property<String>
+
     /** The flag every compilation must get, which raises a suppressed error to an error. */
     @get:Input
     abstract val suppressionFlag: Property<String>
@@ -380,6 +397,8 @@ abstract class CheckCompileClasspaths : DefaultTask() {
             writesModule = writesModule.get(),
             writeMarker = writeMarker.get(),
             fixtureMarker = fixtureMarker.get(),
+            confirmationMarker = confirmationMarker.get(),
+            confirmationModule = confirmationModule.get(),
             suppressionFlag = suppressionFlag.get(),
             mainOutputs = mainOutputs.get().mapValues { entry -> entry.value.map(::File) },
             mainArchives = mainArchives.get().mapValues { entry -> entry.value.map(::File) },

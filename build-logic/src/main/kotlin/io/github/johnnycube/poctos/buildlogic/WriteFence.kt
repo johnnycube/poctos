@@ -107,8 +107,14 @@ object FenceDiagnostics {
  * folder and the scans do not read them. The task spells none of the compiler flags the architecture test guards: it
  * gets the module's own compiler arguments from the root build file and adds `-Xrender-internal-diagnostic-names`.
  *
- * Its report is `build-id`, the compiler version, the snippets and `OK`; the domain's `WriteFenceReportsTest` asserts
- * it for every gateway. The corpus is empty until the writes module exists (step A3 adds it).
+ * Its report is `build-id`, the compiler version, the snippets with the compiler's answer to each (its exit code and the
+ * errors it reported by line, or the class files it wrote) and `OK`; the domain's `WriteFenceReportsTest` asserts it
+ * for every gateway. The corpus is empty until the writes module exists (step A3 adds it).
+ *
+ * The confirmation fence (pock8s backlog M4-7, here P2-30) runs the same canary as `checkConfirmationFence`, on its own
+ * corpus (`confirmationFence/<module>`): the shapes that would make a `Confirmation` outside the confirmation sheet
+ * must not compile in a feature, and their twins must compile in `ui-kit`, whose build file opts in to the
+ * constructors.
  */
 abstract class CheckWriteFence : DefaultTask() {
     @get:Inject
@@ -120,6 +126,10 @@ abstract class CheckWriteFence : DefaultTask() {
 
     @get:Input
     abstract val buildId: Property<String>
+
+    /** Which fence this canary shows, for its failure: `write fence` or `confirmation fence`. */
+    @get:Input
+    abstract val title: Property<String>
 
     /** `kotlin` of the version catalog, which the compiler configuration resolves. */
     @get:Input
@@ -160,6 +170,7 @@ abstract class CheckWriteFence : DefaultTask() {
         if (version != catalogVersion.get()) problems += "the compiler reports version $version, not ${catalogVersion.get()}"
         val sources = snippets.files.filter { it.isFile && it.extension == "snippet" }.sortedBy { it.name }
         val work = workDirectory.get().asFile.apply { deleteRecursively() }
+        val answers = mutableMapOf<String, String>()
         if (problems.isEmpty()) {
             sources.forEach { source ->
                 val copy = source.copyTo(work.resolve("${source.nameWithoutExtension}/src/${source.nameWithoutExtension}.kt"), overwrite = true)
@@ -175,6 +186,9 @@ abstract class CheckWriteFence : DefaultTask() {
                 )
                 val classFiles = out.walkTopDown().count { it.isFile && it.extension == "class" }
                 problems += FenceDiagnostics.verdict(source.name, expected, output, exitCode, classFiles)
+                val reported = FenceDiagnostics.reported(output)
+                answers[source.name] = "exit $exitCode, " +
+                    if (reported.isEmpty()) "$classFiles class files" else reported.joinToString { "line ${it.line} ${it.id}" }
             }
         }
         work.deleteRecursively()
@@ -184,11 +198,11 @@ abstract class CheckWriteFence : DefaultTask() {
             "build-id: ${buildId.get()}\n" +
                 "compiler: $version\n" +
                 "snippets: ${sources.size}\n" +
-                sources.joinToString("") { "  ${it.name}\n" } +
+                sources.joinToString("") { "  ${it.name}: ${answers[it.name] ?: "not compiled"}\n" } +
                 problems.joinToString("") { "VIOLATION $it\n" }.ifEmpty { "$REPORT_OK\n" },
         )
         if (problems.isNotEmpty()) {
-            throw GradleException("The write fence's canary failed (M4-5, build-logic WriteFence.kt):\n" + problems.joinToString("\n") { "  - $it" })
+            throw GradleException("The ${title.get()}'s canary failed (build-logic WriteFence.kt):\n" + problems.joinToString("\n") { "  - $it" })
         }
     }
 

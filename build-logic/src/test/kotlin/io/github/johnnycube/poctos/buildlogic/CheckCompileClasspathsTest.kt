@@ -80,6 +80,8 @@ class CheckCompileClasspathsTest {
                     writeMarker.set("lib.writes.WriteMarker")
                     writesPackage.set("lib.writes")
                     fixtureMarker.set("app.testing.FixtureMarker")
+                    confirmationMarker.set("app.guard.ConfirmationMarker")
+                    confirmationModule.set("ui-kit")
                     suppressionFlag.set("-Xsome-level=QUIET:error")
                     mainOutputs.set(provider { mainClasses.mapValues { (_, files) -> files.files.map { it.absolutePath } } })
                     mainArchives.set(provider { mainJars.mapValues { (_, file) -> listOf(file.get().asFile.absolutePath) } })

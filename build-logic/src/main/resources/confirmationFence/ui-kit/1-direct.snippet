@@ -1,0 +1,8 @@
+// Control 1 (P2-30): the twin of the feature's corpus 1. ui-kit's build file opts in, so every kind compiles here.
+package io.github.johnnycube.poctos.ui.canary
+
+import io.github.johnnycube.poctos.domain.write.Confirmation
+
+fun held() = Confirmation.Held()
+fun heldAfterUnknown() = Confirmation.Held(acknowledgedUnknown = "attempt-1")
+fun typed() = Confirmation.Typed("talos-worker-2")

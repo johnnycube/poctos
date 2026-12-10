@@ -1,0 +1,8 @@
+// Corpus 1 (P2-30, pock8s M4-7): a feature makes a confirmation of each kind by its constructor. Only ui-kit's sheet may.
+package io.github.johnnycube.poctos.feature.machines.canary
+
+import io.github.johnnycube.poctos.domain.write.Confirmation
+
+fun held() = Confirmation.Held() // expect: OPT_IN_USAGE_ERROR
+fun heldAfterUnknown() = Confirmation.Held(acknowledgedUnknown = "attempt-1") // expect: OPT_IN_USAGE_ERROR
+fun typed() = Confirmation.Typed("talos-worker-2") // expect: OPT_IN_USAGE_ERROR

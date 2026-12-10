@@ -1,0 +1,8 @@
+// Corpus 4 (P2-30): a kind of the feature's own, a subclass of a kind, an anonymous confirmation.
+package io.github.johnnycube.poctos.feature.machines.canary
+
+import io.github.johnnycube.poctos.domain.write.Confirmation
+
+class Mine : Confirmation(null) // expect: SEALED_INHERITOR_IN_DIFFERENT_MODULE, SEALED_INHERITOR_IN_DIFFERENT_PACKAGE
+class Firmer : Confirmation.Held() // expect: FINAL_SUPERTYPE, OPT_IN_USAGE_ERROR
+fun anonymous(): Confirmation = object : Confirmation(null) {} // expect: SEALED_SUPERTYPE_IN_LOCAL_CLASS

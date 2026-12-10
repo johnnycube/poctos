@@ -53,21 +53,35 @@ class WriteFenceReportsTest {
         val gateways = property("gateways").split(',').filter { it.isNotEmpty() }
         assertTrue(GATEWAY in gateways, "gateways: $gateways")
         assertEquals(SNIPPETS.keys, gateways.toSet(), "every gateway runs the canary, the write channel too")
-        val bad = gateways.mapNotNull { name ->
-            val lines = report(name, "write-fence.txt")
-            val corpus = repository.resolve("build-logic/src/main/resources/writeFence/$name")
+        assertEquals(emptyList(), canaryProblems(id, gateways, "writeFence", "write-fence.txt", SNIPPETS))
+    }
+
+    /**
+     * The confirmation fence's canary (M4-7) ran in the feature, whose snippets make a confirmation and must not compile,
+     * and in `ui-kit`, whose twins must; its corpus is as large as this test says.
+     */
+    @Test
+    fun everyConfirmationCanaryRan() {
+        val id = property("buildId")
+        val canaries = property("confirmationCanaries").split(',').filter { it.isNotEmpty() }
+        assertEquals(CONFIRMATION_SNIPPETS.keys, canaries.toSet(), "a feature and the confirmation sheet's module run the canary")
+        assertEquals(emptyList(), canaryProblems(id, canaries, "confirmationFence", "confirmation-fence.txt", CONFIRMATION_SNIPPETS))
+    }
+
+    private fun canaryProblems(id: String, modules: List<String>, corpusFolder: String, reportName: String, sizes: Map<String, Int>) =
+        modules.mapNotNull { name ->
+            val lines = report(name, reportName)
+            val corpus = repository.resolve("build-logic/src/main/resources/$corpusFolder/$name")
                 .listFiles { file -> file.extension == "snippet" }.orEmpty().size
             val compiled = lines.firstOrNull { it.startsWith("snippets: ") }?.removePrefix("snippets: ")?.toIntOrNull()
             when {
                 lines.firstOrNull() != "build-id: $id" -> "$name: no canary report of this build"
                 lines.last() != "OK" -> "$name: ${lines.last()}"
-                compiled != corpus || corpus != SNIPPETS.getValue(name) ->
-                    "$name: the canary compiled $compiled snippets of a corpus of $corpus; expected ${SNIPPETS.getValue(name)}"
+                compiled != corpus || corpus != sizes.getValue(name) ->
+                    "$name: the canary compiled $compiled snippets of a corpus of $corpus; expected ${sizes.getValue(name)}"
                 else -> null
             }
         }
-        assertEquals(emptyList(), bad)
-    }
 
     private fun report(module: String, name: String): List<String> =
         repository.resolve("$module/build/reports/$name").let { if (it.isFile) it.readLines() else emptyList() }
@@ -85,5 +99,11 @@ class WriteFenceReportsTest {
          * it must get, and the write channel's positive controls, which must compile.
          */
         val SNIPPETS = mapOf("data-talos" to 9, "data-talos-writes" to 3)
+
+        /**
+         * How many snippets each confirmation canary's corpus holds (M4-7): the feature's five shapes must not compile,
+         * `ui-kit`'s two twins must.
+         */
+        val CONFIRMATION_SNIPPETS = mapOf("feature-machines" to 5, "ui-kit" to 2)
     }
 }

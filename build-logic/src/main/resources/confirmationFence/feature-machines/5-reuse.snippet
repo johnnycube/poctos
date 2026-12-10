@@ -1,0 +1,9 @@
+// Corpus 5 (P2-30): no copy, no destructuring, and no way to unspend a confirmation the send use case spent, so one
+// confirmation never sends a second write.
+package io.github.johnnycube.poctos.feature.machines.canary
+
+import io.github.johnnycube.poctos.domain.write.Confirmation
+
+fun retyped(typed: Confirmation.Typed) = typed.copy(text = "talos-worker-2") // expect: UNRESOLVED_REFERENCE
+fun parts(typed: Confirmation.Typed): String { val (text) = typed; return text } // expect: COMPONENT_FUNCTION_MISSING
+fun spendAgain(c: Confirmation) = c.spend() // expect: INVISIBLE_REFERENCE

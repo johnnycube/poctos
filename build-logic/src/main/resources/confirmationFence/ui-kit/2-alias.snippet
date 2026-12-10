@@ -1,0 +1,13 @@
+// Control 2 (P2-30): the twin of the feature's corpus 2, which compiles in ui-kit.
+package io.github.johnnycube.poctos.ui.canary
+
+import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.Confirmation.Typed as Answer
+
+typealias Firm = Confirmation.Held
+
+fun alias() = Firm()
+fun importAlias() = Answer("talos-worker-2")
+fun reference() = Confirmation::Held
+fun aliasReference() = ::Firm
+fun make(): (String, String?) -> Confirmation = Confirmation::Typed

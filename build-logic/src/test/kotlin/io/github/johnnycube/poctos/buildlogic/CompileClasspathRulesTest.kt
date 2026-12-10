@@ -37,10 +37,13 @@ class CompileClasspathRulesTest {
 
     private val context = FenceContext(
         repository = repository,
-        modules = listOf("domain", "domain-testing", "data-talos", "data-talos-writes", "feature-a", "app-android").associateWith { repository.resolve(it) },
+        modules = listOf("domain", "domain-testing", "data-talos", "data-talos-writes", "ui-kit", "feature-a", "app-android")
+            .associateWith { repository.resolve(it) },
         writesModule = "data-talos-writes",
         writeMarker = "lib.writes.WriteMarker",
         fixtureMarker = "app.testing.FixtureMarker",
+        confirmationMarker = "app.guard.ConfirmationMarker",
+        confirmationModule = "ui-kit",
         suppressionFlag = flag,
         mainOutputs = mapOf(
             "domain" to listOf(File("/repo/domain/build/classes/kotlin/jvm/main"), File("/repo/domain/build/classes/kotlin/metadata/commonMain")),
@@ -152,6 +155,26 @@ class CompileClasspathRulesTest {
         assertEquals(1, violations("feature-a", compilation(name = "desktopTest/main", arguments = fixture)).size)
         assertEquals(1, violations("app-android", compilation(name = "android/release", arguments = fixture)).size)
         assertEquals(emptyList(), violations("app-android", compilation(name = "android/debugUnitTest", main = false, arguments = fixture)))
+    }
+
+    /** M4-7: only the confirmation sheet's module makes confirmations in main code; every test may. */
+    @Test
+    fun `the confirmation marker belongs to the confirmation sheet's module and the tests`() {
+        val marked = listOf(flag, "-opt-in=app.guard.ConfirmationMarker")
+        assertEquals(emptyList(), violations("ui-kit", compilation(name = "desktop/main", arguments = marked)))
+        assertEquals(emptyList(), violations("ui-kit", compilation(name = "android/main", arguments = marked)))
+        listOf("feature-a", "app-android", "domain", "domain-testing", "data-talos-writes").forEach { module ->
+            val found = violations(module, compilation(name = "desktop/main", arguments = marked))
+            assertEquals(1, found.size, "$module: $found")
+            assertTrue("only ui-kit's confirmation sheet may" in found.single(), found.single())
+        }
+        // A main compilation named like no test, an Android variant's included.
+        assertEquals(1, violations("app-android", compilation(name = "android/debug", arguments = marked)).size)
+        assertEquals(1, violations("feature-a", compilation(name = "metadata/commonMain", arguments = marked)).size)
+        // The root build file gives it to every test compilation, by the compilation's own name.
+        listOf("desktop/test", "android/debugUnitTest", "android/debugAndroidTest", "jvm/test").forEach { name ->
+            assertEquals(emptyList(), violations("feature-a", compilation(name = name, main = false, arguments = marked)), name)
+        }
     }
 
     @Test

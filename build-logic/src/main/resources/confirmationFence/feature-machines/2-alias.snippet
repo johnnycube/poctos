@@ -1,0 +1,13 @@
+// Corpus 2 (P2-30): the same through a type alias, an import alias and constructor references.
+package io.github.johnnycube.poctos.feature.machines.canary
+
+import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.Confirmation.Typed as Answer
+
+typealias Firm = Confirmation.Held
+
+fun alias() = Firm() // expect: OPT_IN_USAGE_ERROR
+fun importAlias() = Answer("talos-worker-2") // expect: OPT_IN_USAGE_ERROR
+fun reference() = Confirmation::Held // expect: OPT_IN_USAGE_ERROR
+fun aliasReference() = ::Firm // expect: OPT_IN_USAGE_ERROR
+fun make(): (String, String?) -> Confirmation = Confirmation::Typed // expect: OPT_IN_USAGE_ERROR
