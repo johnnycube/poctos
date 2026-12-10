@@ -40,6 +40,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_kind_shutdow
 import io.github.johnnycube.poctos.feature.machines.resources.write_last
 import io.github.johnnycube.poctos.feature.machines.resources.write_last_unknown
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_locked
+import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_lapsed
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_log
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_other
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_other_machine
@@ -465,6 +466,7 @@ internal fun notSentWording(reason: NotSentReason): NotSentWording = when (reaso
     NotSentReason.NO_WINDOW, NotSentReason.WINDOW_CLOSED -> NotSentWording(Res.string.write_not_sent_window, wrapped = true)
     NotSentReason.LOCKED, NotSentReason.CANCELLED -> NotSentWording(Res.string.write_not_sent_locked, wrapped = true)
     NotSentReason.SESSION -> NotSentWording(Res.string.write_not_sent_session, wrapped = true)
+    NotSentReason.LAPSED -> NotSentWording(Res.string.write_not_sent_lapsed, wrapped = true)
     NotSentReason.LOG_UNAVAILABLE -> NotSentWording(Res.string.write_not_sent_log, wrapped = true)
     NotSentReason.OTHER_MACHINE -> NotSentWording(Res.string.write_not_sent_other_machine, wrapped = true)
     NotSentReason.UNVERIFIED -> NotSentWording(Res.string.write_not_sent_unverified, wrapped = true)

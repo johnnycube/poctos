@@ -24,8 +24,9 @@ import kotlin.coroutines.cancellation.CancellationException
  * Before anything else it refuses a ticket the window the app's graph gave it did not issue, then takes the write once
  * and refuses one for another cluster. It asks the ticket once more right before it builds the writer. The library then
  * asks the [TicketCheck] right before every endpoint attempt: an endpoint the user did not confirm sends nothing and
- * says so ([NotSentReason.SERVER_CHANGED]); a write other than the confirmed one, or a ticket that lapsed meanwhile,
- * sends nothing either ([NotSentReason.TICKET_REFUSED]). It sends exactly the write the ticket holds, once, with the
+ * says so ([NotSentReason.SERVER_CHANGED]); a write other than the confirmed one sends nothing either
+ * ([NotSentReason.TICKET_REFUSED]), nor does a ticket that lapsed after the take ([NotSentReason.LAPSED]: a lock, the
+ * window, its time). It sends exactly the write the ticket holds, once, with the
  * library's defaults: no force and no power cycle (Q68); the library's upgrade is never called (Q66), and the check
  * refuses one. Nothing is repeated here or in the library.
  *
@@ -51,7 +52,7 @@ internal class TalosMachineWrites(
         if (ticket.cluster != clusterId) return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
         val client = connection.client
         // Asked here too, without taking the ticket again; talos-kmp asks it once more right before each attempt leaves.
-        if (!ticket.stillAllowed()) return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
+        if (!ticket.stillAllowed()) return WriteResult.NotSent(NotSentReason.LAPSED)
         val armed = client.writerFor(ticket, write)
         return try {
             // talos-kmp runs the call on the transport's streams, which queue no write behind other calls, and asks the
@@ -63,7 +64,12 @@ internal class TalosMachineWrites(
             WriteResult.Accepted(accepted.actorId, accepted.ack)
         } catch (e: TalosException.NotSent) {
             // Certainly nothing was sent, and nothing is tried again.
-            val reason = if (armed.check.refusal == TicketCheck.Refusal.SERVER) NotSentReason.SERVER_CHANGED else NotSentReason.TICKET_REFUSED
+            val reason = when (armed.check.refusal) {
+                TicketCheck.Refusal.SERVER -> NotSentReason.SERVER_CHANGED
+                TicketCheck.Refusal.LAPSED -> NotSentReason.LAPSED
+                // A refusal the check did not note is the library's own: not the user's lock, so not a lapse.
+                TicketCheck.Refusal.MISMATCH, null -> NotSentReason.TICKET_REFUSED
+            }
             WriteResult.NotSent(reason)
         } catch (e: CancellationException) {
             // The request may have left: never "nothing was sent". Before the fence refusal below: both are IllegalStateExceptions.

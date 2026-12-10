@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -173,6 +174,16 @@ class SendMachineWriteTest {
         assertTrue(writes.sent.isEmpty())
         assertEquals(listOf("attempt-1" to ActionOutcome.NOT_SENT), outcomes())
         assertEquals("LOCKED", kit.log.all.single().detail)
+    }
+
+    /** A confirmation that ran out while the session opened lapsed: the user is told so, not that it was refused. */
+    @Test
+    fun aConfirmationThatRunsOutWhileTheSessionOpensLapsed() = runTest {
+        kit.openWindow()
+        sessions.onOpen = { kit.time.advanceBy(WriteWindow.TICKET_LIFETIME) }
+        assertEquals(WriteResult.NotSent(NotSentReason.LAPSED), reboot())
+        assertTrue(writes.sent.isEmpty())
+        assertEquals("EXPIRED", kit.log.all.single().detail)
     }
 
     @Test

@@ -928,11 +928,17 @@ when, checked in this order (its `Refusal`: `SERVER`, `MISMATCH`, `LAPSED`):
 The check is idempotent, side-effect free and thread-safe, as talos-kmp asks of a check: it never takes the ticket, and
 answers the same for the same state however often it is asked. It notes why it first said no, for the outcome only. A
 refused endpoint ends as `NotSentReason.SERVER_CHANGED`, logged by that name and shown as "The write would have gone to
-another server than the one you confirmed. Open the cluster and confirm again."; any other refusal as
-`TICKET_REFUSED`. talos-kmp reports either as `TalosException.NotSent`: certainly nothing was sent, and nothing is
+another server than the one you confirmed. Open the cluster and confirm again."; a ticket that stopped holding as
+`LAPSED`, shown as "Not sent: the app locked or went to the background, the write window closed, or the confirmation
+ran out before it went out. Nothing was sent."; any other refusal (a write other than the confirmed one) as
+`TICKET_REFUSED`, shown as "Not sent: the confirmation was not accepted. Nothing was sent.". talos-kmp reports each as `TalosException.NotSent`: certainly nothing was sent, and nothing is
 tried again. The channel catches what the call ends with in this order, as pock8s does:
 
-1. `TalosException.NotSent`: `SERVER_CHANGED` when the check's first refusal was the server, else `TICKET_REFUSED`.
+1. `TalosException.NotSent`: `SERVER_CHANGED` when the check's first refusal was the server, `LAPSED` when it was the
+   ticket, else `TICKET_REFUSED` (a mismatch, or a refusal the check did not note). The channel's own `stillAllowed()`
+   after it opened the client says `LAPSED` too; a ticket `takeSend()` refuses stays `TICKET_REFUSED`, since used and
+   lapsed look the same there. The domain's send says `LAPSED` for a ticket that ran out before it went to the channel
+   (logged `EXPIRED`), and `LOCKED` or `WINDOW_CLOSED` for the others, as before.
 2. A cancellation: rethrown as it is, never taken for "nothing was sent", since the request may have left. On the JVM a
    cancellation is an `IllegalStateException`, as the library's fence refusal is, so this catch comes first (A3 review
    M1). The domain's send tells its own cancellation from one that came out of the call (`SENDER_CANCELLED`, an
@@ -1133,7 +1139,7 @@ read, which `checkCompileClasspaths` judges on what each compilation resolves.
 A table of the database, never uploaded. A sent write has two rows under one attempt id: "started" before the call
 (time, cluster id and name, the certificate's roles, node, hostname, action), then its outcome:
 accepted with the actor id, refused with the reason, or unknown with what made it so (`TIMEOUT`, `SESSION_CLOSED`, a
-gRPC status). A confirmed write that was not sent gets one row, "not sent", with why (`WINDOW_CLOSED`, `TICKET_REFUSED`,
+gRPC status). A confirmed write that was not sent gets one row, "not sent", with why (`WINDOW_CLOSED`, `LAPSED`, `TICKET_REFUSED`,
 a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`). A "started" row without an outcome, after the
 process died, reads as "outcome unknown". Never a server message beyond a short status, never a key. The table is
 append-only and keeps its newest 5,000 rows; triggers refuse an update and the deletion of a newer row. The rows
@@ -1218,7 +1224,7 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   end as Talos refused them, two rows in the action log. The endpoint stored with `https://`, a trailing slash, an
   IPv6 literal with and without brackets, written out in full or IPv4-mapped in upper case: admitted. Two endpoints,
   the first cut right after the check allowed its attempt: while that attempt waits for a handshake, a lock or a closed
-  window refuses the second attempt (`TICKET_REFUSED`), and nothing reaches the second endpoint; the app's full lock
+  window refuses the second attempt (`LAPSED`), and nothing reaches the second endpoint; the app's full lock
   closes the session under it (`SESSION_CLOSED`, unknown); without either the second attempt goes out. The
   registration edited after its session opened: another endpoint, port, address of the same node or CA, or one CA
   certificate more, is `SERVER_CHANGED` with its row; the same endpoint and CA written another way send. A second,

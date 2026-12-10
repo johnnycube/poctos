@@ -124,7 +124,11 @@ such:
   goes to an endpoint of the cluster you confirmed, over a connection that trusts exactly that cluster's certificate
   authority. If it would go elsewhere, because the cluster's endpoints or its certificate authority changed since you
   confirmed, poctos says "The write would have gone to another server than the one you confirmed. Open the cluster
-  and confirm again." and the action log names it `SERVER_CHANGED`.
+  and confirm again." and the action log names it `SERVER_CHANGED`. If poctos locked or went to the background, the
+  window closed, or the confirmation ran out (it holds for 15 seconds) while poctos prepared the write or tried the
+  next endpoint, poctos says "Not sent: the app locked or went to the background, the write window closed, or the
+  confirmation ran out before it went out. Nothing was sent." and the action log names it `LAPSED`. Confirm again to
+  send it.
 
 Following is a read: it goes on after the window closed, pauses while poctos is locked and continues after you unlock.
 

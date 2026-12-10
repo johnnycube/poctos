@@ -181,7 +181,8 @@ class SendMachineWrite private constructor(
     private fun TicketRefusal.reason(): NotSentReason = when (this) {
         TicketRefusal.LOCKED -> NotSentReason.LOCKED
         TicketRefusal.WINDOW_CLOSED -> NotSentReason.WINDOW_CLOSED
-        TicketRefusal.USED, TicketRefusal.EXPIRED -> NotSentReason.TICKET_REFUSED
+        TicketRefusal.EXPIRED -> NotSentReason.LAPSED
+        TicketRefusal.USED -> NotSentReason.TICKET_REFUSED
     }
 
     /** One write on its way to the log: the rows of one attempt differ only in time, outcome and detail. */

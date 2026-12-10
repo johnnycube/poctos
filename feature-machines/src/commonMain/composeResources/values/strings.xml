@@ -199,6 +199,7 @@
     <string name="write_not_sent_session">the connection to the cluster could not be opened.</string>
     <string name="write_not_sent_log">the action log could not record it.</string>
     <string name="write_not_sent_other">the confirmation was not accepted.</string>
+    <string name="write_not_sent_lapsed">the app locked or went to the background, the write window closed, or the confirmation ran out before it went out.</string>
     <string name="write_not_sent_other_machine">right before the send, the node at this address said it is another machine. Refresh the machines and open the right one.</string>
     <string name="write_not_sent_unverified">right before the send, the node could not say which machine it is.</string>
     <string name="write_not_sent_etcd">right before the send, etcd could no longer be shown to keep its quorum without this machine.</string>

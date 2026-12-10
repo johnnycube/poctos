@@ -1,5 +1,8 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,6 +15,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.feature.machines.resources.Res
+import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_lapsed
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_server_changed
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
@@ -87,7 +91,30 @@ class MachineWritesUiTest {
         assertTrue(NotSentReason.entries.filter { it != NotSentReason.SERVER_CHANGED }.all { notSentWording(it).wrapped })
     }
 
+    /**
+     * A confirmation that lapsed after the channel took it says what may have happened and that nothing was sent, in the
+     * same sentence as pock8s's; a refused ticket keeps its own words.
+     */
+    @Test
+    fun aLapsedConfirmationSaysSoAndARefusedTicketKeepsItsWords() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var state by mutableStateOf(WriteSamples.lapsed)
+        setContent {
+            PoctosTheme(ThemeVariant.DARK) {
+                MachineScreenWithWrites(WriteSamples.workerState.copy(route = state.route), {}, state, {})
+            }
+        }
+        onNodeWithText(LAPSED_TEXT).assertExists()
+        assertEquals(NotSentWording(Res.string.write_not_sent_lapsed, wrapped = true), notSentWording(NotSentReason.LAPSED))
+        state = WriteSamples.ticketRefused
+        waitForIdle()
+        onNodeWithText(LAPSED_TEXT).assertDoesNotExist()
+        onNodeWithText("Not sent: the confirmation was not accepted. Nothing was sent.").assertExists()
+    }
+
     private companion object {
+        const val LAPSED_TEXT =
+            "Not sent: the app locked or went to the background, the write window closed, or the confirmation ran out before it went " +
+                "out. Nothing was sent."
         const val SERVER_CHANGED_TEXT =
             "The write would have gone to another server than the one you confirmed. Open the cluster and confirm again."
     }

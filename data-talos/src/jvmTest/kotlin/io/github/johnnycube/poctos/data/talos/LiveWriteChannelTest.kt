@@ -181,10 +181,10 @@ class LiveWriteChannelTest {
                             assertEquals(1, second.accepted.get(), "$stop: the second attempt did not go to the second endpoint")
                         }
                         Stop.LOCK, Stop.WINDOW_CLOSED -> {
-                            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), result, "$stop")
+                            assertEquals(WriteResult.NotSent(NotSentReason.LAPSED), result, "$stop")
                             assertEquals(0, second.accepted.get(), "$stop: the second endpoint was reached")
                             assertEquals(ActionOutcome.NOT_SENT, bench.log.all.last().outcome, "$stop")
-                            assertEquals(NotSentReason.TICKET_REFUSED.name, bench.log.all.last().detail, "$stop")
+                            assertEquals(NotSentReason.LAPSED.name, bench.log.all.last().detail, "$stop")
                         }
                         Stop.LOCK_APP -> {
                             // The lock closes the session under the waiting write: the send ends without knowing, or

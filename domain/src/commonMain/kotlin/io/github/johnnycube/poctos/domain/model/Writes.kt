@@ -70,8 +70,19 @@ enum class NotSentReason {
     /** The app locked or went to the background after the confirmation. */
     LOCKED,
 
-    /** The ticket was used, ran out, or was for another cluster. */
+    /**
+     * The write channel refused the ticket: what was about to leave was not the confirmed write, or the ticket was used,
+     * foreign, for another cluster, or had lapsed already when the channel took it (which `takeSend` does not tell apart).
+     */
     TICKET_REFUSED,
+
+    /**
+     * The confirmation stopped holding after the write channel took the ticket and before the write left: the app locked
+     * or went to the background, the write window closed, or the ticket ran out, for example while the client opened or
+     * between two endpoints. Nothing was sent; confirming again sends it. Apart from [TICKET_REFUSED], which is a mismatch
+     * or a fault, so the user can tell that their own lock or window stopped it.
+     */
+    LAPSED,
 
     /**
      * The write channel found the session's endpoints or CA other than the ones the user confirmed (M4-5, A2 review L6):

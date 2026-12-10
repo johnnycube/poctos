@@ -133,4 +133,14 @@ object WriteSamples {
     val serverChanged = open.copy(
         progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.SERVER_CHANGED)),
     )
+
+    /** The confirmation lapsed after the channel took the ticket, before the write went out. */
+    val lapsed = open.copy(
+        progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.LAPSED)),
+    )
+
+    /** The channel refused the ticket: a mismatch, or one that was used or for another cluster. */
+    val ticketRefused = open.copy(
+        progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.TICKET_REFUSED)),
+    )
 }

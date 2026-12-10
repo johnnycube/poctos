@@ -97,8 +97,9 @@ interface ClusterSession : MachineApi {
  * mints after a confirmation, so the port cannot be called around it. The adapter claims the ticket before anything
  * else and sends exactly the write [WriteTicket.claim] returns, to that one node; a ticket that was used, ran out, lost
  * its window or the lock state it was confirmed in, or names another cluster, is [WriteResult.NotSent] with
- * [io.github.johnnycube.poctos.domain.model.NotSentReason.TICKET_REFUSED], and nothing goes out. It never repeats a
- * write.
+ * [io.github.johnnycube.poctos.domain.model.NotSentReason.TICKET_REFUSED], and nothing goes out; a ticket that stops
+ * holding after the claim, before the write leaves, is
+ * [io.github.johnnycube.poctos.domain.model.NotSentReason.LAPSED]. It never repeats a write.
  */
 interface MachineWrites {
     suspend fun send(ticket: WriteTicket): WriteResult

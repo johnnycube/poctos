@@ -16,6 +16,7 @@ import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.WriteTicket
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.taloskmp.client.RebootMode
 import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.NotSentReason as LibraryNotSent
@@ -259,15 +260,53 @@ class TalosWriteChannelsTest {
         assertTrue(calls.isEmpty())
     }
 
-    /** The check is asked before every endpoint attempt: a window that closes while the first endpoint fails stops the next. */
+    /**
+     * The check is asked before every endpoint attempt: a window that closes, a lock, or the ticket's time running out
+     * while the first endpoint fails stops the next, and says the confirmation lapsed, not that the ticket was refused.
+     */
     @Test
     fun aTicketThatLapsesBetweenTwoEndpointsSendsNothing() = runTest {
         unreachable += "10.0.0.10:50000"
         betweenAttempts = { authority.window.close(lab.id) }
-        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket()))
+        assertEquals(WriteResult.NotSent(NotSentReason.LAPSED), send(ticket()))
         betweenAttempts = { authority.window.closeAll() }
-        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket()))
+        assertEquals(WriteResult.NotSent(NotSentReason.LAPSED), send(ticket()))
+        betweenAttempts = { time.advanceBy(WriteWindow.TICKET_LIFETIME) }
+        assertEquals(WriteResult.NotSent(NotSentReason.LAPSED), send(ticket()))
         assertTrue(calls.isEmpty())
+    }
+
+    /**
+     * The check says why it refused, and only a ticket that stopped holding is a lapse: after the channel took it, a
+     * closed window, a lock and its run-out time note LAPSED; another write is a MISMATCH and another endpoint SERVER, also
+     * when the ticket has lapsed too (the server first, then the write, then the ticket).
+     */
+    @Test
+    fun theCheckNotesALapseApartFromAMismatchAndAnotherServer() = runTest {
+        val attempt = OutgoingWrite(WriteAction.REBOOT, reboot.node, "10.0.0.10:50000", trust, RebootMode.DEFAULT, false, null, false, 1)
+        val shutdown = OutgoingWrite(WriteAction.SHUTDOWN, reboot.node, "10.0.0.10:50000", trust, null, false, null, false, 1)
+        val elsewhere = OutgoingWrite(WriteAction.REBOOT, reboot.node, "10.9.9.9:50000", trust, RebootMode.DEFAULT, false, null, false, 1)
+        suspend fun taken(): WriteTicket = ticket().also { assertEquals(reboot, it.takeSend()) }
+        fun refusal(ticket: WriteTicket, write: OutgoingWrite = attempt): TicketCheck.Refusal? =
+            TicketCheck(ticket, reboot).let { check -> if (check.allows(write)) null else check.refusal }
+
+        assertEquals(null, refusal(taken()))
+        assertEquals(TicketCheck.Refusal.MISMATCH, refusal(taken(), shutdown))
+        assertEquals(TicketCheck.Refusal.SERVER, refusal(taken(), elsewhere))
+
+        val closed = taken()
+        authority.window.close(lab.id)
+        assertEquals(TicketCheck.Refusal.LAPSED, refusal(closed))
+        assertEquals(TicketCheck.Refusal.MISMATCH, refusal(closed, shutdown), "a mismatch is said first")
+        assertEquals(TicketCheck.Refusal.SERVER, refusal(closed, elsewhere))
+
+        val locked = taken()
+        authority.window.closeAll()
+        assertEquals(TicketCheck.Refusal.LAPSED, refusal(locked))
+
+        val late = taken()
+        time.advanceBy(WriteWindow.TICKET_LIFETIME)
+        assertEquals(TicketCheck.Refusal.LAPSED, refusal(late))
     }
 
     @Test
@@ -369,7 +408,7 @@ class TalosWriteChannelsTest {
     fun aTicketThatLapsesWhileTheClientOpensBuildsNoWriter() = runTest {
         val connection = FakeConnection()
         connection.opening = { authority.window.close(lab.id) }
-        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket(), connection))
+        assertEquals(WriteResult.NotSent(NotSentReason.LAPSED), send(ticket(), connection))
         assertEquals(1, connection.reads)
         assertEquals(0, writers)
         assertTrue(calls.isEmpty())
