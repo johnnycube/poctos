@@ -66,6 +66,43 @@ class LockPlatformTest {
         assertEquals(listOf("lock"), signals.events)
     }
 
+    /**
+     * Android 14 and newer freeze a cached app and hold its screen-off broadcast until it returns, after its first frame
+     * (pock8s's freezer findings, 2026-12-10). A device that slept had its screen off: the lock comes in the return
+     * itself, before the foreground, so nothing of a cluster is drawn first (pock8s's review, App lock 1).
+     */
+    @Test
+    fun `a device that slept while the app was away locks it on return, before the foreground`() {
+        val signals = RecordingSignals()
+        val owner = Owner()
+        val clocks = FakeDeviceClocks()
+        LockTriggers(application, signals, clocks).register(owner)
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        owner.lifecycle.currentState = Lifecycle.State.CREATED
+        clocks.awake(10.seconds)
+        clocks.asleep(20.seconds)
+        clocks.awake(2.seconds)
+        owner.lifecycle.currentState = Lifecycle.State.STARTED
+        assertEquals(listOf("foreground", "background", "lock"), signals.events)
+    }
+
+    @Test
+    fun `a device that stayed awake reports a plain return, and a sleep counts for one return only`() {
+        val signals = RecordingSignals()
+        val owner = Owner()
+        val clocks = FakeDeviceClocks()
+        LockTriggers(application, signals, clocks).register(owner)
+        owner.lifecycle.currentState = Lifecycle.State.STARTED
+        owner.lifecycle.currentState = Lifecycle.State.CREATED
+        clocks.awake(30.seconds)
+        owner.lifecycle.currentState = Lifecycle.State.STARTED
+        assertEquals(listOf("foreground", "background", "foreground"), signals.events, "awake")
+        clocks.asleep(1.seconds)
+        owner.lifecycle.currentState = Lifecycle.State.CREATED
+        owner.lifecycle.currentState = Lifecycle.State.STARTED
+        assertEquals(listOf("foreground", "background", "foreground", "background", "foreground"), signals.events, "slept before")
+    }
+
     @Test
     fun `the monotonic time source counts time the device spends asleep`() {
         val mark = ElapsedRealtimeTimeSource.markNow()

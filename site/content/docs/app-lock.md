@@ -30,9 +30,24 @@ poctos starts locked and asks for your fingerprint, for face unlock where the ph
 class 3), or for the device credential. The lock screen shows nothing about
 your clusters. The app locks again:
 
-- after 60 seconds in the background,
-- at once when the screen turns off,
-- at once when the device locks.
+- after 60 seconds in the background, counted also while the phone sleeps,
+- when the screen turns off,
+- when the device locks.
+
+## When Android pauses poctos
+
+On Android 14 and newer, Android pauses (freezes) an app a short while after you leave it. On a test phone with
+Android 17 that took about 10 seconds after switching to another app, and about a minute after going to the home
+screen. A paused app runs nothing, so poctos cannot lock while it is paused. The lock for a screen that turned off,
+and the lock after 60 seconds, take effect when you return to poctos:
+
+- If 60 seconds have passed, poctos locks before it shows anything.
+- If the phone went to sleep while you were away, poctos locks before it shows anything, also within the 60 seconds.
+- If the screen was off only briefly, too briefly for the phone to go to sleep, poctos locks a fraction of a second
+  after you return, and the screen you left may show for that moment.
+
+Until poctos locks, the vault's key and the decrypted client keys stay in the paused app's memory. Reading them there
+takes full (root) access to the phone or a debugger, and release builds of poctos do not accept a debugger.
 
 ## What a lock does
 

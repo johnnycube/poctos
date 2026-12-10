@@ -38,7 +38,7 @@ interface LockSignals {
     /** An activity of the app started again. */
     fun onForeground()
 
-    /** Screen off, device locked: lock at once. */
+    /** Screen off, device locked, a return after the device slept: lock at once. */
     fun lockNow()
 }
 
@@ -50,7 +50,11 @@ interface LockSignals {
  * - Unlocks only through `UnlockApp`, which is the vault's BiometricPrompt with a `CryptoObject`: the lock screen and
  *   the vault cannot disagree.
  * - Locks after [backgroundTimeout] in the background on the monotonic clock that counts deep sleep, checked when the
- *   app returns and by a timer while it is away; at once on screen off and device lock.
+ *   app returns and by a timer while it is away; at once on screen off and device lock. On Android 14 and newer a
+ *   cached app is frozen: then neither the timer nor the screen-off broadcast runs until the app returns. The timer's
+ *   overdue message and the check on return lock before the first frame, and so does a return after the device slept
+ *   ([LockTriggers]); a screen-off too short for a sleep locks when its held broadcast arrives, a frame or so later.
+ *   Until then the key stays in the frozen process's memory.
  * - Going to the background closes every write window at once, before any timeout (spec, "The write window"): a window
  *   opened for one task never waits for the user's return.
  * - On lock, in this order: the state flips synchronously, so the next frame shows the lock screen, and every write

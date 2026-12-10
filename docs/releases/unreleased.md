@@ -3,6 +3,15 @@
   only v*.md.
 -->
 
+## Fixed
+
+- **poctos locks before it shows anything when the phone slept while you were away.** On Android 14 and newer,
+  Android pauses an app a short while after you leave it, and a paused app learns that the screen turned off only
+  when you return. If you unlocked the phone and opened poctos again within 60 seconds, it could show the screen you
+  left for a fraction of a second before it locked. Now poctos locks before it shows anything if the phone went to
+  sleep in the meantime. After a screen-off too short for the phone to sleep, the lock still comes that fraction of a
+  second late. The guide now says when a lock takes effect while Android has paused poctos.
+
 ## Under the hood
 
 - Only the confirmation sheet can make a confirmation, and the compiler now proves it: code outside the design
