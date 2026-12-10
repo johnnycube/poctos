@@ -485,8 +485,15 @@ repositoryReaders.forEach { (path, names) ->
     project(path) {
         tasks.withType<Test>().matching { it.name in names }.configureEach {
             inputs.files(repositoryFiles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("repositoryFiles")
+            // The write channel's ABI dump is part of what they read: `./gradlew updateKotlinAbi build` writes it first.
+            mustRunAfter(":$fenceWritesModule:updateKotlinAbi")
         }
     }
+}
+// The Kotlin plugin does not order its own check after its update: in `./gradlew updateKotlinAbi build` Gradle rejects
+// the check for reading the dump the update writes, unless the update comes first.
+project(":$fenceWritesModule") {
+    tasks.matching { it.name == "checkKotlinAbi" }.configureEach { mustRunAfter("updateKotlinAbi") }
 }
 licenceReaders.forEach { (path, name) ->
     project(path) {
