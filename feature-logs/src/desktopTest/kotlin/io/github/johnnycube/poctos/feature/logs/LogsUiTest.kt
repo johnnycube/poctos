@@ -162,16 +162,21 @@ class LogsUiTest {
         assertEquals(LogsIntent.Resolve, intents.single())
     }
 
-    /** A log without a line shows its activity for a while, then says it has no lines yet and stops. */
+    /**
+     * A log without a line shows its activity for a while, and nothing in its place: it is opening, not known to be empty.
+     * Once it has stayed quiet, the activity stops and it says it has no lines yet.
+     */
     @Test
     fun aQuietLogStopsItsActivity() = runDesktopComposeUiTest(width = 400, height = 860) {
         mainClock.autoAdvance = false
         setContent { Themed(compact) { LogsScreen(LogSamples.waiting, {}, {}) } }
         mainClock.advanceTimeBy(1_000)
         onNodeWithContentDescription("Opening the log of kubelet", substring = true).assertExists()
-        onNodeWithText("No lines yet", substring = true).assertExists()
+        onNodeWithText("No lines yet", substring = true).assertDoesNotExist()
+        onNodeWithTag(LogsTags.EMPTY).assertDoesNotExist()
         mainClock.advanceTimeBy(QUIET_AFTER_MILLIS)
         onNodeWithContentDescription("Opening the log of kubelet", substring = true).assertDoesNotExist()
+        onNodeWithText("No lines yet", substring = true).assertExists()
     }
 
     /** The filter's text survives a rotation, typed or not yet answered by the ViewModel. */

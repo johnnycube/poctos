@@ -176,7 +176,8 @@ fun LogsScreen(
             CopiedNotice(state.copied, onIntent)
             // Said, not drawn: the service id goes through the same escaping as the text on screen.
             val opening = stringResource(Res.string.logs_opening, spoken(sourceName(state.route.source)), spoken(state.route.hostname))
-            ActivityBar(state.opening && !quietFor(state), opening)
+            val quiet = quietFor(state)
+            ActivityBar(state.opening && !quiet, opening)
             HorizontalDivider(color = PoctosTheme.colors.line)
             if (state.stoppedWithLines) StoppedBanner(state, onIntent, bannerMax)
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -189,12 +190,16 @@ fun LogsScreen(
                         stringResource(Res.string.logs_filtered_empty),
                         Modifier.testTag(LogsTags.EMPTY),
                     ) { RowAction(onClick = { setFilter("") }) { Text(stringResource(Res.string.logs_filter_clear)) } }
-                    LogsContent.WAITING -> EmptyPane(
-                        PoctosIcons.File,
-                        stringResource(Res.string.logs_waiting_title),
-                        stringResource(Res.string.logs_waiting),
-                        Modifier.testTag(LogsTags.EMPTY),
-                    )
+                    // While the log opens it is not known to be empty: only the activity runs, and "No lines yet" waits until
+                    // the log has stayed quiet, as pock8s keeps its loading apart from its empty log.
+                    LogsContent.WAITING -> if (!state.opening || quiet) {
+                        EmptyPane(
+                            PoctosIcons.File,
+                            stringResource(Res.string.logs_waiting_title),
+                            stringResource(Res.string.logs_waiting),
+                            Modifier.testTag(LogsTags.EMPTY),
+                        )
+                    }
                     LogsContent.ENDED_EMPTY -> EmptyPane(
                         PoctosIcons.File,
                         stringResource(Res.string.logs_ended_empty_title),

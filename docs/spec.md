@@ -339,8 +339,9 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   "Followed again" where lines may be missing. A stream that ends or breaks keeps its lines under a banner that says
   why, calm, with **Follow again** outside its scrolling text; a stream that breaks after lines came says only that
   the connection broke, not the unreachable text with its CA hint, since the node was reached. A log the node does not
-  write to looks like one still opening, as Talos does not say when a stream opened: the activity stops after five
-  seconds, and "No lines yet" stays. A failure before the first line (refused, unreachable, TLS, local network) takes
+  write to looks like one still opening, as Talos does not say when a stream opened: until then only the activity
+  runs, and after five seconds it stops and "No lines yet" says the log is quiet (review of Q117: an opening log is not
+  known to be empty). A failure before the first line (refused, unreachable, TLS, local network) takes
   the log's place, with **Retry** or **Grant access**. A log the machine does not have fails as the node's answer.
 - **Nothing of a log is saved.** Saved state holds the filter, follow and wrap. Lines live in the ViewModel's memory
   only. Closing the log (its route leaves the stack) ends the stream at once and lets go of the lines and the choices.
