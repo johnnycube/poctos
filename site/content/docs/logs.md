@@ -65,7 +65,7 @@ not reconnect.
 While a log opens, only its activity indicator runs. A log the node does not write to stops it after a few seconds,
 since Talos does not say when a stream has opened, and then shows **No lines yet**: new lines appear as the node
 writes them. A log the node ended without
-a line says **The log ended empty**, with **Follow again**.
+a line says **The log ended without lines**, with **Follow again**.
 
 When the node ends the stream, or the connection breaks, the lines read so far stay, and a banner above them says why,
 with **Follow again**. When the log cannot be opened at all, because the node cannot be reached, the certificate's

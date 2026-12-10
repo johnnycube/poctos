@@ -45,7 +45,7 @@ class LogsEmptyUiTest {
     fun aLogThatEndedEmptyOffersToFollowAgain() {
         val intents = mutableListOf<LogsIntent>()
         ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.endedEmpty, intents::add, {}) }) {
-            assertReads("The log ended empty", "without a line")
+            assertReads("The log ended without lines", "without a line")
             onNode(hasText("Follow again") and hasClickAction()).performClick()
             assertEquals(LogsIntent.Retry, intents.last())
         }

@@ -33,7 +33,7 @@
     <string name="logs_waiting">New lines appear here as the node writes them.</string>
     <string name="logs_filtered_empty_title">No line matches</string>
     <string name="logs_filtered_empty">No line in the buffer matches the filter. Clear it to see every line.</string>
-    <string name="logs_ended_empty_title">The log ended empty</string>
+    <string name="logs_ended_empty_title">The log ended without lines</string>
     <string name="logs_ended_empty">The node ended the log without a line. Follow it again to read what it writes next.</string>
     <string name="logs_ended">The node ended the stream. The lines read so far stay.</string>
     <string name="logs_stopped">The log stopped. The lines read so far stay.</string>
