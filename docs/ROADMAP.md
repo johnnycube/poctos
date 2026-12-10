@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-The order in which poctos grows from the read-only browser of 0.1.0 into version 1.0. The versions are a sequence,
+The order in which poctos grows from the read-only browser of 0.1 into version 1.0. The versions are a sequence,
 not dates: a version ships when its backlog rows pass their acceptance tests. `docs/spec.md` describes what is built
 and what is decided; the maintainer's task list holds the rows named here with their acceptance tests and status.
 
@@ -11,10 +11,10 @@ version. `docs/RELEASING.md` has the steps for the tag and the release.
 
 | Version | Theme | Backlog rows | What ships | Needs first |
 | --- | --- | --- | --- | --- |
-| 0.1 | Read-only browser | P1-1 to P1-17, R1-1 to R1-3 | Released as 0.1.0. Talosconfig import with role advice, vault and app lock, members, the machine screen with services and etcd, refresh. 0.1.1, a release for testing on a phone, adds what was done since: the narrower keep rules and long machine titles of 0.2 (P2-5, P2-7), the sibling look (P2-18), the licence texts in the APK (P2-19), Home's Manage mode (P2-21), the tablet layouts (P2-22), the lock that cancels the requests in flight (P2-23), the corrected texts on what invalidates the vault key (P2-14), and TLS 1.3 alone through talos-kmp v0.2.0 (P2-15) | |
+| 0.1 | Read-only browser | P1-1 to P1-17, R1-1 to R1-3 | Released as 0.1.0. Talosconfig import with role advice, vault and app lock, members, the machine screen with services and etcd, refresh. 0.1.1, a release for testing on a phone, adds what was done since: the narrower keep rules and long machine titles of 0.2 (P2-5, P2-7), the sibling look (P2-18), the licence texts in the APK (P2-19), Home's Manage mode (P2-21), the tablet layouts (P2-22), the lock that cancels the requests in flight (P2-23), the corrected texts on what invalidates the vault key (P2-14), and TLS 1.3 alone through talos-kmp v0.2.0 (P2-15). 0.2.0, the current release, adds early the logs of 0.3 (P2-2), the reading of 0.4 (P3-1 to P3-6), the reboot and shutdown of 0.6 (P2-3) and the licence screen of 1.0 (P2-20), built against talos-kmp v0.3.1 | |
 | 0.2 | Proven on a phone | P2-1, P2-5, P2-7, P2-10 (the Obtainium part) | The release build checked on a real device with a hardware-backed Keystore. Narrower Bouncy Castle keep rules, so a smaller APK. Long machine titles shown whole on a phone. Obtainium set up and tried | |
 | 0.3 | Logs | P2-2 | Logs and dmesg of a machine and of a service: follow, pause, filter, a bounded buffer | talos-kmp: followed streams (logs, dmesg), in v0.2.0 |
-| 0.4 | More to read | P3-1 to P3-6 | Built, not released: disks, mounts and network of a machine as `talosctl get` shows them, each on its own screen. Cluster health, certificate warnings and the version skew on the member list. "Every 30 s" keeps asking through connection failures (Q56) | talos-kmp: resource get and list, merged |
+| 0.4 | More to read | P3-1 to P3-6 | Released early in 0.2.0: disks, mounts and network of a machine as `talosctl get` shows them, each on its own screen. Cluster health, certificate warnings and the version skew on the member list. "Every 30 s" keeps asking through connection failures (Q56) | talos-kmp: resource get and list, merged |
 | 0.5 | Bridges | P2-8, P2-4, P2-11 | Open the same cluster in pock8s. QR import of a talosconfig. Omni and proxy endpoints: imported, or refused with a reason | |
 | 0.6 | Writes behind a window | P2-3 | Reboot and shutdown of a machine, and nothing else. Only inside a time-limited write window that a fresh authentication opens. Only with a certificate whose Talos role allows that call | Its own spec section. talos-kmp: the write calls reboot and shutdown |
 | 1.0 | Release | P9-1 to P9-4, P9-3 without its Play listing, P9-6 | The accessibility, large font and tablet pass. The performance budget. The reproducible build. The complete guide | talos-kmp 1.0 (proposed). The gate below |
@@ -34,7 +34,8 @@ repository is private" on the website stay.
 
 ### Writes
 
-0.6 is the first version that changes a machine. Before it, no write call of the Talos API existed in the app. The
+0.6 is the first version that changes a machine; its reboot and shutdown are released early in 0.2.0. Before
+them, no write call of the Talos API existed in the app. The
 spec section "Writes" in `docs/spec.md` settles what follows.
 
 Decided by the owner:

@@ -46,7 +46,8 @@ Home with the clusters, member list, machine screen; refresh; dock, rail and bre
 clusters. Released as 0.1.0: a signed APK on GitHub Releases, built by the release workflow as in pock8s
 (`docs/RELEASING.md`). 0.1.1 adds what was done since: the tablet layouts, Home's Manage mode, the lock that cancels
 the requests in flight, the narrower keep rules, the licence texts in the APK, and TLS 1.3 alone through talos-kmp
-v0.2.0.
+v0.2.0. 0.2.0 adds, early, the logs of 0.3, the reading of 0.4, the reboot and shutdown of 0.6 and the licence
+screen of 1.0, built against talos-kmp v0.3.1.
 
 Not in milestone 1: logs and dmesg, any write (reboot, shutdown, reset, apply config), Kubernetes integration, QR
 import, store listings, iOS, desktop and web apps.
@@ -1267,7 +1268,7 @@ connect without their keys.
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
 SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric. talos-kmp as an included build, with Wire,
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
-0.1.0, v0.2.0 for 0.1.1). minSdk 30, targetSdk 37.
+0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0). minSdk 30, targetSdk 37.
 
 ## Decided for later versions
 
