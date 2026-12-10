@@ -27,7 +27,8 @@
   another server poctos tells you: "The write would have gone to another server than the one you confirmed. Open
   the cluster and confirm again." A lock or a closed window while the library waits for the next endpoint stops the
   write too, and so does a confirmation that ran out: poctos says "Not sent: the app locked or went to the background,
-  the write window closed, or the confirmation ran out before it went out. Nothing was sent."
+  the write window closed, or the confirmation ran out before it went out. Nothing was sent." A lock while a write
+  still waits for its connection to the machine is "not sent" too, not an unknown outcome.
   Only that channel's code can send a write at all: the build gives talos-kmp's write
   API to no other part of the app, and tests compile the forgeries reviews found and check that the compiler refuses
   each one. If you registered a cluster twice, say read-only and admin, a write asks for the strictest confirmation of

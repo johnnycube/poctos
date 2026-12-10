@@ -855,7 +855,12 @@ the user sees, and never sending a write twice.
    and the ticket still good (`stillAllowed()`), so a lock while the library waits for the next endpoint stops it.
 4. The send is bounded: 1 minute, since the library ends a reboot's or a shutdown's call after 10 seconds per
    endpoint. It also ends when its session
-   closes, as at a lock. Either ends as an unknown outcome, logged as such. So does anything the library throws,
+   closes, as at a lock: the sender may still answer for 5 seconds after the close (`CLOSED_ANSWER_GRACE`), and its
+   answer is taken. A full lock while an attempt waits for its TLS handshake is the case it is for: talos-kmp ends the
+   client's sockets at once, an attempt that never reached the writing of its request sent nothing, and the channel
+   says so (`NotSentReason.SESSION`) within moments (`TalosWritesTest.aSessionClosedDuringTheHandshakeAnswersNothingSentWithinTheGrace`).
+   A sender with no answer by then, and the bound, end as an unknown outcome (`SESSION_CLOSED`, `TIMEOUT`), logged as such.
+   So does anything the library throws,
    since the request may have left before it threw (`EXCEPTION`), and a cancellation from inside the library
    (`SENDER_CANCELLED`): the "started" row always gets its outcome, and nothing escapes to the screen.
 
@@ -1225,7 +1230,8 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   IPv6 literal with and without brackets, written out in full or IPv4-mapped in upper case: admitted. Two endpoints,
   the first cut right after the check allowed its attempt: while that attempt waits for a handshake, a lock or a closed
   window refuses the second attempt (`LAPSED`), and nothing reaches the second endpoint; the app's full lock
-  closes the session under it (`SESSION_CLOSED`, unknown); without either the second attempt goes out. The
+  closes the session under it (nothing sent, `SESSION`, since the grace after the close; before it `SESSION_CLOSED`,
+  unknown, which the test still accepts until it runs again); without either the second attempt goes out. The
   registration edited after its session opened: another endpoint, port, address of the same node or CA, or one CA
   certificate more, is `SERVER_CHANGED` with its row; the same endpoint and CA written another way send. A second,
   read-only registration of the cluster offers and sends no write, and the writable one still sends (Q96). Friction

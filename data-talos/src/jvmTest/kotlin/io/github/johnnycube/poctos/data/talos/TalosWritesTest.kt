@@ -33,6 +33,7 @@ import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckLocalNetwork
+import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
@@ -40,9 +41,17 @@ import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,6 +59,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * The writes through the real gate and the real gateway against a fake apid that answers them as a Talos node does
@@ -340,6 +350,41 @@ class TalosWritesTest {
         val readOnly = TalosSessionFactory.readOnly(Dispatchers.IO, 5.seconds).create(lab) { Outcome.Success(identity("os:admin")) }
         (readOnly as Outcome.Success).value.use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(ticket)) }
         assertTrue(apid.requests.isEmpty())
+    }
+
+    /**
+     * A full lock while the write's attempt waits for its TLS handshake (seen in the A4 live test, 10 December 2026): the
+     * session closes under it. talos-kmp ends the client's sockets at once, and the attempt, which never reached the point where
+     * the request is written, is one that sent nothing: the channel answers NotSent(SESSION) within moments, well inside
+     * the grace `SendMachineWrite` gives a closed session's sender, and long before the handshake would time out.
+     */
+    @Test
+    fun aSessionClosedDuringTheHandshakeAnswersNothingSentWithinTheGrace() = runBlocking<Unit> {
+        ServerSocket(0, 50, InetAddress.getLoopbackAddress()).use { silent ->
+            val accepted = CopyOnWriteArrayList<Socket>()
+            thread(isDaemon = true, name = "silent endpoint") {
+                // Takes the connection and never answers its handshake.
+                while (!silent.isClosed) runCatching { accepted += silent.accept() }
+            }
+            try {
+                val endpoint = "127.0.0.1:${silent.localPort}"
+                val lab = Fixtures.cluster(id = "lab", name = "lab", endpoints = listOf(endpoint), roles = Fixtures.roles(TalosRole.ADMIN))
+                    .trusting(TestPki.pem(pki.ca))
+                openWindow(lab.id)
+                val ticket = keptTicket(lab)
+                val session = gateway(lab)
+                val dialled = accepted.size
+                val result = async(Dispatchers.IO) { session.writes.send(ticket) }
+                withTimeout(4.seconds) { while (accepted.size == dialled) delay(10) }
+                val closedAt = TimeSource.Monotonic.markNow()
+                session.close()
+                assertEquals(WriteResult.NotSent(NotSentReason.SESSION), result.await())
+                val answeredAfter = closedAt.elapsedNow()
+                assertTrue(answeredAfter < SendMachineWrite.CLOSED_ANSWER_GRACE / 2, "answered $answeredAfter after the close")
+            } finally {
+                accepted.forEach(Socket::close)
+            }
+        }
     }
 
     @Test

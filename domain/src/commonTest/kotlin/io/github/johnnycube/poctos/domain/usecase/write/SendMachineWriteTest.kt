@@ -420,4 +420,41 @@ class SendMachineWriteTest {
         assertEquals(ActionOutcome.UNKNOWN to "SESSION_CLOSED", kit.log.all.last().let { it.outcome to it.detail })
     }
 
+    /**
+     * A full lock while the write's attempt waits for its TLS handshake (poctos A4, 10 December 2026): the session closes,
+     * talos-kmp ends the client's sockets and says, moments later, that nothing left. That answer is believed, not
+     * overtaken by the close: nothing was sent, which the user can act on, where an unknown outcome asks them to check.
+     */
+    @Test
+    fun theSendersAnswerMomentsAfterTheSessionClosedIsBelieved() = runTest {
+        kit.openWindow()
+        val sender = writes
+        sender.hold = CompletableDeferred()
+        sender.answer = { WriteResult.NotSent(NotSentReason.SESSION) }
+        val call = async { reboot() }
+        runCurrent()
+        kit.sessions.disposeAll()
+        advanceTimeBy(SendMachineWrite.CLOSED_ANSWER_GRACE - 1.seconds)
+        sender.release()
+        assertEquals(WriteResult.NotSent(NotSentReason.SESSION), call.await())
+        assertEquals(ActionOutcome.NOT_SENT to "SESSION", kit.log.all.last().let { it.outcome to it.detail })
+    }
+
+    /** An answer later than the grace after the close is not waited for: the outcome stays unknown. */
+    @Test
+    fun theSendersAnswerLongAfterTheSessionClosedIsNotWaitedFor() = runTest {
+        kit.openWindow()
+        val sender = writes
+        sender.hold = CompletableDeferred()
+        sender.answer = { WriteResult.NotSent(NotSentReason.SESSION) }
+        val call = async { reboot() }
+        runCurrent()
+        kit.sessions.disposeAll()
+        advanceTimeBy(SendMachineWrite.CLOSED_ANSWER_GRACE + 1.seconds)
+        assertTrue(call.isCompleted, "the send waited past the grace")
+        sender.release()
+        assertEquals(WriteResult.Unknown(SendMachineWrite.SESSION_CLOSED), call.await())
+        assertEquals(ActionOutcome.UNKNOWN to "SESSION_CLOSED", kit.log.all.last().let { it.outcome to it.detail })
+    }
+
 }

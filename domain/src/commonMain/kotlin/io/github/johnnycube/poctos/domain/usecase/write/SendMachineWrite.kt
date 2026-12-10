@@ -145,7 +145,15 @@ class SendMachineWrite private constructor(
     }
 
     /**
-     * The send, or [WriteResult.Unknown] as soon as the session closes: a closed session must not keep it waiting.
+     * The send, or [WriteResult.Unknown] soon after the session closes: a closed session must not keep it waiting.
+     *
+     * A close does not overtake the sender's own answer at once: for up to [CLOSED_ANSWER_GRACE] after it, the sender
+     * may still say what happened. A full lock while an attempt waits for its TLS handshake closes the session; talos-kmp
+     * then ends the client's sockets at once, and a call that failed before its request was written is one that sent
+     * nothing (the transport marks it, and the closed client tries no further endpoint), so the channel answers
+     * [NotSentReason.SESSION] within moments (poctos A4, 10 December 2026). The library guarantees that answer, so it is
+     * taken; a sender with no answer by then stays [WriteResult.Unknown] with [SESSION_CLOSED], as every answer the
+     * library cannot vouch for already is.
      *
      * Whatever the sender throws is an unknown outcome too, since the request may have left before it threw: the started
      * row then still gets its outcome, and nothing escapes to the screen. A cancellation from inside the sender counts
@@ -166,10 +174,12 @@ class SendMachineWrite private constructor(
                 WriteResult.Unknown(EXCEPTION)
             }
         }
-        select<WriteResult> {
+        val first = select<WriteResult?> {
             sent.onAwait { it }
-            closed.onAwait { it }
-        }.also { coroutineContext.cancelChildren() }
+            closed.onAwait { null }
+        }
+        (first ?: withTimeoutOrNull(CLOSED_ANSWER_GRACE) { sent.await() } ?: closed.await())
+            .also { coroutineContext.cancelChildren() }
     }
 
     /** The target the plan made of what the node said, as [PlanMachineWrite] makes it: the same name, the same type. */
@@ -244,6 +254,9 @@ class SendMachineWrite private constructor(
 
         /** A reboot's or a shutdown's call ends in the library after its call timeout (10 s) per endpoint. */
         val SEND_BOUND: Duration = 1.minutes
+
+        /** How long a send whose session closed may still give its own answer: see [sendWhileOpen]. */
+        val CLOSED_ANSWER_GRACE: Duration = 5.seconds
 
         val LOG_TIMEOUT: Duration = 10.seconds
 
