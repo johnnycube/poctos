@@ -999,7 +999,9 @@ certificate more or fewer or reordered (`anAddedCertificateIsAnotherServer`) and
 
 **The write fence (pock8s M4-5 step A1).** Only the write channel, `data-talos-writes`, may compile against talos-kmp's
 writes artifact; a module without it cannot call a write, and no `@Suppress` changes that, because the root build file
-raises a suppressed error to an error in every compilation; `checkCompileClasspaths` requires that flag in every
+raises a suppressed error to an error in every compilation (for the upper-case spelling; the compiler matches a name
+ignoring case, and the suppression rule refuses any other spelling: a lower-case `missing_dependency_class` lets such a
+module hold a ticket as `Any`, though the compiler's back end still cannot call a missing class); `checkCompileClasspaths` requires that flag in every
 compilation's arguments and refuses any argument it does not know, so a module that sets its arguments instead of
 adding to them, or adds one that lowers warnings, fails. `ModuleDependencyRules` knows the kind (it may depend on
 `domain` alone, and only `data-talos` and the app may depend on it) and lets no other module declare the artifact.
@@ -1019,7 +1021,9 @@ with the catalog's Kotlin compiler, which must be the plugin's, against the modu
 with the module's name, language and API version (the gateway applies no compiler plugin; the write channel applies
 Metro, which only generates the channel's factory, so its snippets compile the same without it), each snippet on its
 own, and requires exactly the errors each snippet expects, a non-zero exit for a snippet that expects errors, a zero
-exit and class files for a positive control, and no crash or internal error in the output. The gateway's nine snippets
+exit and class files for a positive control, and no crash or internal error in the output; in a corpus that must fail
+(the gateway's, and the confirmation fence's feature), a snippet that names no error fails the canary instead of passing
+as a control (pock8s review of M4-7, L3). The gateway's nine snippets
 are the shapes of the design (M4-5 step A3), each line with the exact errors it must get: a write on the writer and on
 the client as talos-kmp 0.2.0 had it, the adapter's upgrade from before Q66, a check as a lambda or an object, the
 writer as a reference carried out as a value, a `TalosWriterProvider` of its own (the marker's class is not on the
@@ -1027,16 +1031,20 @@ gateway's path, so naming the interface as a supertype compiles; no writer can b
 artifact's types under a type alias and an import alias, the marker opted into in source, a suppression around a write
 and around a mint, and a ticket or the channel's check minted by hand. The write channel's three snippets are their
 twins and must compile, so a fence that holds for another reason fails as a control. `WriteFenceReportsTest` pins each
-corpus's size (`SNIPPETS`), so deleting a snippet fails. Every report
+corpus's size (`SNIPPETS`), so deleting a snippet fails, and whether it must fail (`MUST_FAIL`). Every report
 carries the build's id, and the domain's `WriteFenceReportsTest`, in the task `checkWriteFenceReports` that runs after
 all of them, fails unless each module's reports are of this build, judged the compilations the root build file found
 and say `OK`. The same in pock8s (`data-kube-writes`, `KubeWriteApi`).
 
 **What still rests on a scan.** Outside the identity and the compiler: who in `domain` mints, asks the window for a
 ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERROR`, `OPT_IN_*`, friend paths, no
-source naming `MetroFactory`, and every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` naming its warnings
-in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags, kept to their build-file lines (the two markers of the write authority, the write channel's opt-in to talos-kmp's marker, and `ui-kit`'s to the confirmation marker); reflection and the Java class list; and the build-file text rules with
-`checkSourceFolders`. Inside `ui-kit`, that only its confirmation sheet makes a `Confirmation`
+source naming `MetroFactory`, matched ignoring case; every suppressed name a plain literal in upper case, as the
+compiler matches a name ignoring case but makes a suppressed error an error only for the upper-case spelling, pock8s
+review of M4-7 H1; and every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` naming its warnings
+in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags, kept to their build-file lines (the two markers of the write authority, the write channel's opt-in to talos-kmp's marker, and `ui-kit`'s to the confirmation marker); no `actual typealias` and no `expect` class, interface or object in main code
+outside `domain` but data-db's `DriverLock` (an `expect` class actualised by an alias of a kind of confirmation would
+make one without the marker; pock8s review of M4-7 M1); reflection and the Java class list; and the build-file text
+rules with `checkSourceFolders`. Inside `ui-kit`, that only its confirmation sheet makes a `Confirmation`
 (the compiler keeps the constructors to the module since P2-30, below). The window checks a typed hostname against the target the caller names; that
 the target's hostname belongs to its node is what `SendMachineWrite` asks the node right before the send (step 3), not
 the window. A second gateway or write channel built with a second window would accept that window's tickets;
@@ -1056,7 +1064,9 @@ typed hostname, is a `Confirmation`, and only `ui-kit`'s confirmation sheet (`Wr
 machines feature passes it on. The compiler enforces it: `Held` and `Typed` are final classes whose constructors carry
 the domain's internal opt-in marker `ConfirmationMaker` (level error), neither is a data class (a `copy` would make one
 without the constructor), and `Confirmation` is sealed. No source outside `domain` can name an internal marker, so
-`@OptIn` of it fails with an invisible reference, whose suppression the build makes an error; only a compiler flag opts
+`@OptIn` of it fails with an invisible reference, whose suppression the build makes an error when it is spelled in
+upper case (the compiler matches a suppressed name ignoring case, so `@Suppress("invisible_reference")` compiles and
+only the suppression rule refuses it); only a compiler flag opts
 in, set by `ui-kit`'s build file and, for every test compilation by its own name, by the root build file.
 `checkCompileClasspaths` refuses the flag in a main compilation of any other module, Kotlin/Native and metadata
 compilations included (opt-in is checked by the compiler's front end on every target, unlike the write fence's
@@ -1064,7 +1074,10 @@ classpath). The canary `checkConfirmationFence` compiles the forgeries against `
 arguments (each constructor, a type alias, an import alias, references, `@OptIn`, its suppression, a kind or subclass of
 the feature's own, `copy`, destructuring and spending a confirmation again) and requires each error; `ui-kit` compiles
 their twins; `WriteFenceReportsTest` pins both corpora. What stays a scan: a suppression of the opt-in error (`OPT_IN_*`,
-which the compiler accepts; the suppression rule), the flag's two build-file lines and the marker named only where it
+which the compiler accepts; the suppression rule), a suppression of the invisible reference in any spelling but upper
+case (the same rule), an `expect` class actualised by a type alias of a kind
+(`noMainCodeOutsideTheDomainAliasesAnExpectedClass`; latent here, as an `actual typealias` refuses the kinds' default
+arguments), the flag's two build-file lines and the marker named only where it
 is declared and in those two build files, and inside `ui-kit` the one file that makes confirmations (kept as the second
 wall). The run-time checks are unchanged: `SendMachineWrite` spends a confirmation the first time it takes it, and the
 window requires it to answer the friction it decides from its own repository.
@@ -1109,7 +1122,8 @@ Architecture tests in `domain`, `data-talos` and `data-talos-writes` check it as
 no comments, no backticks, the code in string templates included), on every Kotlin file of the repository outside the
 projects' build output and the test source sets, wherever it lies (`ShippedSources`). No module may suppress Kotlin's
 visibility checks: every Kotlin compilation raises `ERROR_SUPPRESSION` to an error (root build file), which catches a
-suppressed `INVISIBLE_REFERENCE` however its name is spelled, and the domain's scan keeps that flag in place, keeps the
+suppressed `INVISIBLE_REFERENCE` split over a concatenation or kept in a constant, but only in the upper-case spelling
+(the compiler matches a suppressed name ignoring case), so the domain's scan refuses a name in any other spelling, keeps that flag in place, keeps the
 flags that undo it out, refuses a suppression of the error-level deprecation of Metro's factories (`DEPRECATION_ERROR`,
 and no source names `MetroFactory`) or of an opt-in error (`OPT_IN_*`), keeps the two opt-in markers of the write
 authority named only in `domain`, `domain-testing` and the root build file and enabled only on their two build-file
