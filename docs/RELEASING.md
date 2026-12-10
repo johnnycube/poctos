@@ -224,18 +224,22 @@ adb shell rm /sdcard/Download/reader-talosconfig.yaml
 
 The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
-Last run: 10 December 2026, for 0.2.0, built against talos-kmp `v0.3.1` (565477b), on the release tree as it stood
-on poctos `release/0.2.0` bb805f6. API 37 emulator, Talos v1.14.7 in docker with one control plane and one worker.
-The review showed `os:reader`, `Ed25519` and the CA fingerprint computed from the talosconfig; the members with the
-cluster health and the control plane machine with its status, version, memory and load, services and etcd loaded.
-Then six locks: two by screen off on an idle machine, three by screen off right after a tap on Refresh of the machine
-and one right after a tap on Refresh of the member list; the app was locked each time, and after each unlock the
-screen loaded again without a failure. Whether a call was still in flight at a lock cannot be seen from outside; the
-loads of the docker cluster take a fraction of a second. The `grep` printed nothing, and neither did one for
-`StrictMode`, `NetworkOnMainThreadException`, `internal_error` and `Failed to read record`. The app's process logged
-one line of a library: Bouncy Castle's warning `String security property [jdk.tls.disabledAlgorithms] defaulted to:
-...` at the first connection, which names no address, host or certificate. The walk of 0.1.1, with talos-kmp
-`v0.2.0`, saw the same.
+Last run: 11 December 2026, for 0.3.0, built against talos-kmp `v0.3.1` (565477b), on the release tree as it stood
+on poctos `release/0.3.0` df63d66. `verifyMinifiedIsRelease` passed, run again with `--rerun` after the build cache
+had restored its result. API 36 emulator, Talos v1.14.7 in docker with one control plane and one worker. The review
+showed `os:reader`, `Ed25519` and the CA fingerprint computed from the talosconfig. Android 16 has no permission for
+the local network, so no **Grant access** was asked for and the members loaded right after the import. The members
+with the cluster health and the control plane machine with its status, version, memory and load, services and etcd
+loaded. Then six locks: two by screen off on an idle machine, three by screen off right after a tap on Refresh of the
+machine and one right after a tap on Refresh of the member list; the app was locked each time, and after each unlock
+the screen loaded again without a failure. Whether a call was still in flight at a lock cannot be seen from outside;
+the loads of the docker cluster take a fraction of a second. At some unlocks the emulator's simulated fingerprint
+cancelled the system's prompt while the keyguard went away; the lock screen then said "Unlock was cancelled", and
+its **Unlock** unlocked. The `grep` printed nothing, and neither did one for `StrictMode`,
+`NetworkOnMainThreadException`, `internal_error` and `Failed to read record`. The app's process logged one line of a
+library: Bouncy Castle's warning `String security property [jdk.tls.disabledAlgorithms] defaulted to: ...` at the
+first connection, which names no address, host or certificate. The walks of 0.1.1, with talos-kmp `v0.2.0`, and of
+0.2.0, with `v0.3.1` on an API 37 emulator, saw the same.
 
 ### Check a release on a phone
 
