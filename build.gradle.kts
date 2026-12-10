@@ -46,6 +46,39 @@ subprojects {
     }
 }
 
+// The checks below judge what the build's model says (a compile task's sources, libraries and arguments, a
+// compilation's source sets, a module's archive tasks), and they read that model on the build's own thread only. With
+// org.gradle.parallel a task's inputs are evaluated on a worker that holds only its own module: a provider that reached
+// into a compile task or a task container there raced with other modules' workers, which realise tasks in the same
+// modules, and failed with ConcurrentModificationException, NoSuchElementException or a silently empty answer. So each
+// such read is a ModelRead, taken once when the task graph is calculated (a check's dependsOn asks for it) or, at the
+// latest, when the graph is ready, before any task runs, and only if a task that uses it is in the graph. At execution
+// time a check only evaluates what was taken: file collections, which Gradle evaluates as any task's inputs, lists of
+// strings and the module's own configurations. Nothing can change the model in between: no build file but this one
+// reaches the task graph or a task's actions (WriteGateArchitectureTest, noBuildFileAddsASourceFolder).
+class ModelRead<T : Any>(private val users: List<String>, private val read: () -> T) {
+    private val value = java.util.concurrent.atomic.AtomicReference<T>()
+
+    /** The value, read now if it was not yet; on the build's own thread only. */
+    fun take(): T = value.get() ?: read().also { value.set(it) }
+
+    /** At the end of configuration: the value, if a task of [users] runs in this build. */
+    fun takeFor(graph: TaskExecutionGraph) {
+        if (users.any { graph.hasTask(it) }) take()
+    }
+
+    /** At execution time: the value taken, never a read of the model. */
+    fun taken(): T = value.get() ?: throw GradleException("The build's model was not read before the tasks ran: the root build file's wiring is broken")
+}
+val modelReads = mutableListOf<ModelRead<*>>()
+fun <T : Any> modelRead(users: List<String>, read: () -> T): ModelRead<T> = ModelRead(users, read).also { modelReads += it }
+gradle.taskGraph.whenReady {
+    val graph = this
+    // By index: a read may realise a task whose configuration adds another read.
+    var next = 0
+    while (next < modelReads.size) modelReads[next++].takeFor(graph)
+}
+
 // Golden screenshots are inputs of the tests that compare against them (ui-testing's ScreenshotMatrix): a changed or
 // deleted golden reruns the comparison instead of reusing a cached pass.
 subprojects {
@@ -107,25 +140,30 @@ subprojects {
     }
     fun files(vararg collections: FileCollection?): List<String> =
         collections.filterNotNull().flatMap { it.files }.map { it.absolutePath }.sorted()
+    // What the module's check and the domain's test read from the model: the file collections, taken on the build's
+    // thread; their files are listed when the check runs, after the tasks that make them.
+    val readUsers = listOf("$path:checkSourceFolders", ":domain:jvmTest")
+    fun readsModel(reader: String, collections: ModelRead<out List<FileCollection>>) =
+        reads(reader, provider { files(*collections.taken().toTypedArray()) }, provider { collections.take() })
     fun readMain(target: org.jetbrains.kotlin.gradle.plugin.KotlinTarget, javaTask: String? = null) {
         // kotlin("jvm")'s one target has no name.
         val name = target.name.ifEmpty { "jvm" }
         target.compilations.matching { it.name == "main" }.configureEach {
             val compilation = this
-            val sets = provider { compilation.allKotlinSourceSets.map { it.kotlin.sourceDirectories } }
-            reads("$name main, its source sets", sets.map { files(*it.toTypedArray()) }, sets)
+            val sets = modelRead(readUsers) { compilation.allKotlinSourceSets.map { it.kotlin.sourceDirectories } }
+            readsModel("$name main, its source sets", sets)
             // Not the task provider's map, which would make the check wait for the compiler: only for what makes its sources.
-            val kotlinSources = provider {
-                (compilation.compileTaskProvider.get() as org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool).sources
+            val kotlinSources = modelRead(readUsers) {
+                listOf((compilation.compileTaskProvider.get() as org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool).sources)
             }
-            reads("$name main, its Kotlin compiler", kotlinSources.map { files(it) }, kotlinSources)
+            readsModel("$name main, its Kotlin compiler", kotlinSources)
             val jvm = compilation as? org.jetbrains.kotlin.gradle.plugin.mpp.KotlinJvmCompilation
             if (javaTask != null || jvm != null) {
-                val javaSources = provider {
+                val javaSources = modelRead(readUsers) {
                     val compile = javaTask?.let { tasks.findByName(it) as? JavaCompile } ?: jvm?.compileJavaTaskProvider?.get()
                     listOfNotNull(compile?.source)
                 }
-                reads("$name main, its Java compiler", javaSources.map { files(*it.toTypedArray()) }, javaSources)
+                readsModel("$name main, its Java compiler", javaSources)
             }
         }
     }
@@ -142,7 +180,7 @@ subprojects {
         }
         if (!compiled) return
         val capital = name.replaceFirstChar { it.uppercase() }
-        val compilerSources = provider {
+        val compilerSources = modelRead(readUsers) {
             val names = setOf("compile${capital}Kotlin", "compile${capital}JavaWithJavac")
             val compile = tasks.matching { it.name in names }.toList()
             check(compile.isNotEmpty()) { "no compile task found for variant $name: the wiring in the root build file is broken" }
@@ -154,7 +192,7 @@ subprojects {
                 }
             }
         }
-        reads("variant $name, its compilers", compilerSources.map { files(*it.toTypedArray()) }, compilerSources)
+        readsModel("variant $name, its compilers", compilerSources)
     }
     pluginManager.withPlugin("com.android.application") {
         extensions.getByType<com.android.build.api.variant.ApplicationAndroidComponentsExtension>()
@@ -240,7 +278,18 @@ val fenceMainVariants = mutableSetOf<String>()
 val fenceMainOutputs = sortedMapOf<String, MutableList<FileCollection>>()
 // The archives each module's main targets pack from that output: a target's own artifact task (`jvmJar`) and an Android
 // AAR bundle not named like a test. A project's resolved artifact explains a file only as one of these or a main output.
-val fenceMainArchives = sortedMapOf<String, MutableList<FileCollection>>()
+val fenceMainArchives = sortedMapOf<String, () -> List<File>>()
+// All three as one module reads them, by module: taken on the build's thread when the graph is ready, as plain paths,
+// because a check reads every module's and must not reach into another module's tasks while tasks run. Reading them
+// realises every module's main compile and archive tasks there, so each path is the one the build uses.
+class FenceMain(val outputs: Map<String, List<String>>, val archives: Map<String, List<String>>, val variants: Set<String>)
+val fenceMain = modelRead(subprojects.map { "${it.path}:checkCompileClasspaths" }) {
+    FenceMain(
+        outputs = fenceMainOutputs.mapValues { (_, outputs) -> outputs.flatMap { it.files }.map { it.absolutePath }.sorted() },
+        archives = fenceMainArchives.mapValues { (_, archives) -> archives().map { it.absolutePath }.sorted() },
+        variants = fenceMainVariants.toSortedSet(),
+    )
+}
 // The catalog's Kotlin version, read here: inside `subprojects` the catalog accessor would look in the module.
 val fenceKotlin = libs.versions.kotlin
 // The folders whose libraries need no other explanation on a compiler's path: this Kotlin's Kotlin/Native distribution
@@ -292,14 +341,11 @@ subprojects {
         silenced + options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets.flatMap { it.languageSettings.optInAnnotationsInUse }).map { "-opt-in=$it" }
     }
     val ownMainOutputs = fenceMainOutputs.getOrPut(name) { mutableListOf() }
-    val ownMainArchives = fenceMainArchives.getOrPut(name) { mutableListOf() }
-    ownMainArchives += files(
-        provider {
-            tasks.withType<org.gradle.api.tasks.bundling.AbstractArchiveTask>()
-                .filter { it.name in mainArchiveTasks || (Regex("bundle\\w*Aar").matches(it.name) && !io.github.johnnycube.poctos.buildlogic.CompileClasspathRules.isTestNamed(it.name)) }
-                .map { it.archiveFile.get().asFile }
-        },
-    )
+    fenceMainArchives[name] = {
+        tasks.withType<org.gradle.api.tasks.bundling.AbstractArchiveTask>()
+            .filter { it.name in mainArchiveTasks || (Regex("bundle\\w*Aar").matches(it.name) && !io.github.johnnycube.poctos.buildlogic.CompileClasspathRules.isTestNamed(it.name)) }
+            .map { it.archiveFile.get().asFile }
+    }
     val classpaths = tasks.register<io.github.johnnycube.poctos.buildlogic.CheckCompileClasspaths>("checkCompileClasspaths") {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
         description = "Fails if a compilation resolves the writes artifact outside the write channel, or a main one compiles test output."
@@ -314,24 +360,10 @@ subprojects {
         confirmationMarker.set(fenceConfirmationMarker)
         confirmationModule.set(fenceConfirmationModule)
         suppressionFlag.set(suppressionIsAnError)
-        // A module whose compile tasks this run never configured has no output yet, and none on any classpath this run
-        // judges (a compilation's dependencies are configured with it).
-        mainOutputs.set(
-            provider {
-                fenceMainOutputs.mapValues { (_, outputs) ->
-                    outputs.flatMap { output -> runCatching { output.files }.getOrDefault(emptySet()) }.map { it.absolutePath }.sorted()
-                }
-            },
-        )
-        mainArchives.set(
-            provider {
-                fenceMainArchives.mapValues { (_, archives) ->
-                    archives.flatMap { archive -> runCatching { archive.files }.getOrDefault(emptySet()) }.map { it.absolutePath }.sorted()
-                }
-            },
-        )
+        mainOutputs.set(provider { fenceMain.taken().outputs })
+        mainArchives.set(provider { fenceMain.taken().archives })
         platformRoots.set(fencePlatformRoots)
-        mainVariants.set(provider { fenceMainVariants.toSortedSet() })
+        mainVariants.set(provider { fenceMain.taken().variants })
         report.set(layout.buildDirectory.file("reports/compile-classpaths.txt"))
     }
     fenceChecks += "$path:checkCompileClasspaths"
@@ -348,11 +380,19 @@ subprojects {
             if (!isTest(compilation)) ownMainOutputs += compilation.output.classesDirs
             val configuration = configurations.named(compilation.compileDependencyConfigurationName)
             val libraries = compileTask.map { (it as org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool).libraries }
+            val main = !isTest(compilation)
+            val android = compilation.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.androidJvm
+            // The compilation's configuration, the files its compile task hands the compiler and its arguments, taken on the
+            // build's thread; the check resolves the configuration and lists the files when it runs.
+            val taken = modelRead(listOf("$path:checkCompileClasspaths")) {
+                Triple(configuration.get(), libraries.get(), argumentsOf(compilation))
+            }
             classpaths.configure {
                 dependsOn(libraries)
                 compilations.add(
                     provider {
-                        val incoming = configuration.get().incoming
+                        val (resolved, libraryFiles, arguments) = taken.taken()
+                        val incoming = resolved.incoming
                         val graph = incoming.resolutionResult.allComponents.filterNot { component ->
                             val id = component.id
                             id is org.gradle.api.artifacts.component.ProjectComponentIdentifier && id.build.buildPath == ":" && id.projectPath == module.path
@@ -370,7 +410,6 @@ subprojects {
                         // What each resolved file is the artifact of; a file dependency has no component. Android compiles
                         // against what Gradle's transforms made of the artifacts (the classes view), so that view counts too.
                         val classes = org.gradle.api.attributes.Attribute.of("artifactType", String::class.java)
-                        val android = compilation.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.androidJvm
                         val views = listOfNotNull(
                             incoming.artifactView { isLenient = true },
                             incoming.artifactView { isLenient = true; attributes { attribute(classes, "android-classes-jar") } }.takeIf { android },
@@ -392,10 +431,10 @@ subprojects {
                         }
                         io.github.johnnycube.poctos.buildlogic.CompilationClasspath(
                             name = label,
-                            main = !isTest(compilation),
+                            main = main,
                             modules = graph,
-                            files = libraries.get().files.map { it.absolutePath }.sorted(),
-                            arguments = argumentsOf(compilation),
+                            files = libraryFiles.files.map { it.absolutePath }.sorted(),
+                            arguments = arguments,
                             artifacts = artifacts,
                         )
                     },
@@ -428,23 +467,23 @@ subprojects {
         eachTarget { target ->
             if (target.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.jvm) {
                 val main = target.compilations.getByName(org.jetbrains.kotlin.gradle.plugin.KotlinCompilation.MAIN_COMPILATION_NAME)
+                // Taken on the build's thread, as the classpath check's arguments.
+                val arguments = modelRead(listOf("$path:$taskName")) {
+                    val task = main.compileTaskProvider.get() as org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+                    val options = task.compilerOptions
+                    // What else decides how the compiler reads the snippets: the module's name (internal visibility),
+                    // its language and API version. The gateway applies no compiler plugin; the write channel applies Metro,
+                    // which only generates the channel's factory, and feature-machines and ui-kit apply Compose's, which
+                    // only rewrites composable functions: the snippets have none, so they compile the same without them.
+                    listOf("-jvm-target", options.jvmTarget.get().target) +
+                        listOfNotNull(options.moduleName.orNull).flatMap { listOf("-module-name", it) } +
+                        listOfNotNull(options.languageVersion.orNull).flatMap { listOf("-language-version", it.version) } +
+                        listOfNotNull(options.apiVersion.orNull).flatMap { listOf("-api-version", it.version) } +
+                        argumentsOf(main)
+                }
                 canary.configure {
                     moduleClasspath.from(main.compileDependencyFiles, main.output.classesDirs)
-                    compilerArguments.set(
-                        provider {
-                            val task = main.compileTaskProvider.get() as org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
-                            val options = task.compilerOptions
-                            // What else decides how the compiler reads the snippets: the module's name (internal visibility),
-                            // its language and API version. The gateway applies no compiler plugin; the write channel applies Metro,
-                            // which only generates the channel's factory, and feature-machines and ui-kit apply Compose's, which
-                            // only rewrites composable functions: the snippets have none, so they compile the same without them.
-                            listOf("-jvm-target", options.jvmTarget.get().target) +
-                                listOfNotNull(options.moduleName.orNull).flatMap { listOf("-module-name", it) } +
-                                listOfNotNull(options.languageVersion.orNull).flatMap { listOf("-language-version", it.version) } +
-                                listOfNotNull(options.apiVersion.orNull).flatMap { listOf("-api-version", it.version) } +
-                                argumentsOf(main)
-                        },
-                    )
+                    compilerArguments.set(provider { arguments.taken() })
                 }
             }
         }
