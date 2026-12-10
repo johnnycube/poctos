@@ -39,7 +39,7 @@ fun FailureAction(
         return
     }
     // Retry sits in the part that failed, often inside a row: an action of a row, not a text action.
-    RowAction(onClick = onRetry, modifier = modifier, enabled = !retrying, busy = retrying) {
+    RowAction(onClick = onRetry, modifier = modifier, busy = retrying) {
         ButtonProgress(retrying) { Text(stringResource(Res.string.failure_action_retry)) }
     }
 }

@@ -217,9 +217,15 @@ fun MembersScreen(
                     // Not allowed is no fault to retry away and no empty list: its own block says so, as pock8s's
                     // forbidden list does, with the role that reads and the server's words.
                     failure is TalosFailure.PermissionDenied && state.rows.isEmpty() ->
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            Forbidden(failure, retrying = state.refreshing, onRetry = { onIntent(MembersIntent.Refresh) })
-                            if (state.certificates.isNotEmpty()) ClusterNotices(state)
+                        // Centred in the space it has, as pock8s's StateBlock; it scrolls when it does not fit.
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            Column(
+                                Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Forbidden(failure, retrying = state.refreshing, onRetry = { onIntent(MembersIntent.Refresh) })
+                                if (state.certificates.isNotEmpty()) ClusterNotices(state)
+                            }
                         }
                     failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         FailureBlock(
@@ -273,7 +279,7 @@ private fun Forbidden(failure: TalosFailure.PermissionDenied, retrying: Boolean,
             Text(stringResource(Res.string.members_denied), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             UntrustedText(
                 failure.message,
-                style = PoctosTheme.type.monoSmall,
+                style = PoctosTheme.type.monoSmall.copy(textAlign = TextAlign.Center),
                 color = PoctosTheme.colors.textMuted,
                 maxLines = Int.MAX_VALUE,
                 allowLineBreaks = true,
@@ -376,7 +382,7 @@ private fun MemberList(
                             stringResource(Res.string.members_empty),
                         ) {
                             // Busy while it asks again, so a tap on an empty list is seen to do something (review L3).
-                            RowAction(onClick = { onIntent(MembersIntent.Refresh) }, enabled = !state.refreshing, busy = state.refreshing) {
+                            RowAction(onClick = { onIntent(MembersIntent.Refresh) }, busy = state.refreshing) {
                                 ButtonProgress(state.refreshing) { Text(stringResource(Res.string.refresh)) }
                             }
                         }

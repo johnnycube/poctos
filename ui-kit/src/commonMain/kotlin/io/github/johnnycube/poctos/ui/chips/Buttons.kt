@@ -104,7 +104,8 @@ private fun Outlined(
 ) {
     val colors = PoctosTheme.colors
     OutlinedButton(
-        onClick = onClick,
+        // A busy button stays enabled, so a keyboard focus on it is kept while its request runs, and takes no tap.
+        onClick = { if (!busy) onClick() },
         modifier = modifier.focusRing(colors.accent, PoctosShapes.control),
         enabled = enabled,
         shape = PoctosShapes.control,
