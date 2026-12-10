@@ -12,7 +12,7 @@ behind a write window. The sibling of [pock8s](https://github.com/johnnycube/poc
 the same design and the same quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath.
 Android first. Kotlin Multiplatform, Compose Multiplatform.
 
-## Status: 0.2.0
+## Status: 0.3.0
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
 window. Signed APKs are attached to the [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium
@@ -38,8 +38,9 @@ What it does:
   it: an endpoint that offers only TLS 1.2 is refused and named as such.
 - **Vault and app lock** exactly as in pock8s: the client key lives in an AES-256-GCM vault whose Keystore key needs
   strong biometrics or the device credential for every unlock. The local database is encrypted with SQLCipher. The
-  app starts locked and locks again after 60 seconds in the background and on screen off. A lock cancels every
-  request in flight and closes the connections; nothing starts again until you unlock.
+  app starts locked and locks again after 60 seconds in the background, on screen off, and before it shows anything
+  when the phone slept while it was away. A lock cancels every request in flight and closes the connections;
+  nothing starts again until you unlock.
 - **Machines:** a cluster's members from discovery, each with its own status. A machine shows its status and unmet
   conditions, Talos version, memory and load, its services with unhealthy ones on top, and on control plane nodes
   the etcd member status and member list. A node or a call that fails says so in its place; nothing is hidden.
@@ -57,7 +58,8 @@ What it does:
   you turn that on.
 - **Adaptive shell:** a dock with the cluster and node on phones, a rail and breadcrumb on tablets. Where there is
   room the member list is a table you sort by its columns, and the machine opens beside it, in two columns where it
-  has the room. Light and dark follow the system.
+  has the room. Each cluster keeps its sort when poctos starts again. An empty list or pane says why it is empty and
+  offers what helps. Light and dark follow the system.
 - **Manage on Home:** removing a cluster is behind **Manage**, and asks first. **Licences** at the foot of Home
   shows the licence of everything inside the app.
 - **Secure by default:** no account, no analytics, no crash upload, screenshots and screen recording blocked, taps
