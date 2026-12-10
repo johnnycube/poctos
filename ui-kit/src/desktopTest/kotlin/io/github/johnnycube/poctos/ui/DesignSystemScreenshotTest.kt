@@ -62,6 +62,7 @@ import io.github.johnnycube.poctos.ui.context.ContextRail
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.context.NodeBadge
 import io.github.johnnycube.poctos.ui.context.RailState
+import io.github.johnnycube.poctos.ui.empty.EmptyPane
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.overlay.Overlay
@@ -360,6 +361,19 @@ class DesignSystemScreenshotTest {
         sizes = listOf(ScreenshotSize.COMPACT),
         themes = listOf(ScreenshotTheme.TRUE_BLACK),
     ) { ActivitySample() }
+
+    /** The empty state (Q117): icon, title, sentence and one action, in every theme, the shape pock8s has too. */
+    @Test
+    fun emptyState() = ScreenshotMatrix.capture(
+        "empty-state",
+        height = 420,
+        sizes = listOf(ScreenshotSize.COMPACT),
+        themes = ScreenshotTheme.entries,
+    ) {
+        EmptyPane(PoctosIcons.Search, "No line matches", "No line in the buffer matches the filter. Clear it to see every line.") {
+            RowAction(onClick = {}) { Text("Clear the filter") }
+        }
+    }
 
     @Composable
     private fun ActivitySample() {
