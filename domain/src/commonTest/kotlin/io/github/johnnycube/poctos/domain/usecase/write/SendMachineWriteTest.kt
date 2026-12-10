@@ -440,6 +440,40 @@ class SendMachineWriteTest {
         assertEquals(ActionOutcome.NOT_SENT to "SESSION", kit.log.all.last().let { it.outcome to it.detail })
     }
 
+    /**
+     * Within the grace the sender's answer is taken as it is, never made better: an unknown outcome stays unknown, and
+     * an accepted write stays accepted. Only the sender knows what left.
+     */
+    @Test
+    fun anUnknownAnswerWithinTheGraceStaysUnknown() = runTest {
+        kit.openWindow()
+        val sender = writes
+        sender.hold = CompletableDeferred()
+        sender.answer = { WriteResult.Unknown(SendMachineWrite.SESSION_CLOSED) }
+        val call = async { reboot() }
+        runCurrent()
+        kit.sessions.disposeAll()
+        advanceTimeBy(1.seconds)
+        sender.release()
+        assertEquals(WriteResult.Unknown(SendMachineWrite.SESSION_CLOSED), call.await())
+        assertEquals(ActionOutcome.UNKNOWN to "SESSION_CLOSED", kit.log.all.last().let { it.outcome to it.detail })
+    }
+
+    @Test
+    fun anAcceptedAnswerWithinTheGraceIsAccepted() = runTest {
+        kit.openWindow()
+        val sender = writes
+        sender.hold = CompletableDeferred()
+        sender.answer = { WriteResult.Accepted("actor-1", "") }
+        val call = async { reboot() }
+        runCurrent()
+        kit.sessions.disposeAll()
+        advanceTimeBy(1.seconds)
+        sender.release()
+        assertEquals(WriteResult.Accepted("actor-1", ""), call.await())
+        assertEquals(ActionOutcome.ACCEPTED to "actor-1", kit.log.all.last().let { it.outcome to it.detail })
+    }
+
     /** An answer later than the grace after the close is not waited for: the outcome stays unknown. */
     @Test
     fun theSendersAnswerLongAfterTheSessionClosedIsNotWaitedFor() = runTest {
