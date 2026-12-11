@@ -1,31 +1,70 @@
 package io.github.johnnycube.poctos.app.clusters
 
+import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import io.github.johnnycube.poctos.app.platform.openAppSettings
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
+import io.github.johnnycube.poctos.feature.clusters.ScanNotice
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.lang.ref.WeakReference
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 
-/** What a source produced: the text, nothing (cancelled, empty clipboard), or something that is not a talosconfig. */
+/**
+ * What a source produced: the text, nothing (cancelled, empty clipboard), something that is not a talosconfig, or a scan
+ * refused for a reason ([Refused]).
+ */
 sealed interface SourceResult {
     data class Text(val text: SecretValue) : SourceResult
 
     data object Nothing : SourceResult
 
     data object Unreadable : SourceResult
+
+    data class Refused(val notice: ScanNotice) : SourceResult
+}
+
+/** What the camera permission request gave. */
+enum class CameraAnswer {
+    GRANTED,
+
+    /** The dialog was closed without an answer: nothing to say. */
+    DISMISSED,
+
+    /** Refused; Android asks again next time. */
+    DENIED,
+
+    /** Refused for good: Android no longer asks, only the app's settings can allow it. */
+    DENIED_FOR_GOOD,
+}
+
+/**
+ * Android does not report "don't ask again". `shouldShowRequestPermissionRationale` is true after one refusal only, and
+ * false both before the first and after the last; so the first time it is seen true is remembered ([deniedBefore]), and
+ * false after that means Android no longer asks. Since Android 11 the second refusal is the last.
+ */
+internal fun cameraAnswer(granted: Boolean, rationale: Boolean, deniedBefore: Boolean): CameraAnswer = when {
+    granted -> CameraAnswer.GRANTED
+    rationale -> CameraAnswer.DENIED
+    deniedBefore -> CameraAnswer.DENIED_FOR_GOOD
+    else -> CameraAnswer.DISMISSED
 }
 
 /** What the system picker gave: a document, not read yet, or the result of a pick without one. */
@@ -60,7 +99,28 @@ suspend fun readPickedFile(
 }
 
 /**
- * Where a talosconfig comes from: the system document picker or the clipboard.
+ * The QR import: [askCamera] asks for the camera over the import screen, then [scan] runs the scanner, only inside
+ * [whileUnlocked], and its result is [deliver]ed there. The permission dialog can outlast a lock (the screen goes off
+ * while it is shown); the scanner is then never opened over the locked app. A lock while the scanner is open cancels
+ * the wait, and a code decoded in that instant is dropped with it: nothing scanned is parsed behind the lock screen.
+ */
+suspend fun readScan(
+    askCamera: suspend () -> CameraAnswer,
+    scan: suspend () -> SourceResult,
+    whileUnlocked: WhileUnlocked,
+    deliver: (SourceResult) -> Unit,
+) {
+    val refusal = when (askCamera()) {
+        CameraAnswer.GRANTED -> null
+        CameraAnswer.DISMISSED -> SourceResult.Nothing
+        CameraAnswer.DENIED -> SourceResult.Refused(ScanNotice.CAMERA_DENIED)
+        CameraAnswer.DENIED_FOR_GOOD -> SourceResult.Refused(ScanNotice.CAMERA_SETTINGS)
+    }
+    whileUnlocked { deliver(refusal ?: scan()) }
+}
+
+/**
+ * Where a talosconfig comes from: the system document picker, the clipboard or the QR scanner.
  *
  * App-scoped, because the import waits for the picker in its ViewModel, which outlives the activity: [attach] registers
  * the result launcher in every new activity, so a result that arrives after a rotation reaches the same waiting
@@ -69,16 +129,94 @@ suspend fun readPickedFile(
  * The file is opened read-only through the content resolver and read once into memory up to [MAX_BYTES]: no persisted
  * URI permission, no copy, no cache file. A pasted talosconfig holds a private key, so the clipboard is cleared as soon
  * as it has been read; otherwise every app with clipboard access, and the keyboard's clipboard history, could keep it.
- * Nothing here is logged.
+ * The scanned text goes from [QrScanActivity] straight to this object in memory ([deliverScan]), never through an
+ * intent extra, and is handed on once. Nothing here is logged.
+ *
+ * The camera permission is asked here, when the user chose the QR code, and nowhere else. "Asked before" is a flag in
+ * private, non-backed-up preferences (no secret), as for the local network permission.
  */
 class TalosconfigSources(private val application: Application) {
+    private val preferences = application.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private var activity: WeakReference<ComponentActivity>? = null
     private var openDocument: ActivityResultLauncher<Array<String>>? = null
+    private var requestCamera: ActivityResultLauncher<String>? = null
+    private var scanQr: ActivityResultLauncher<Intent>? = null
     private var pendingFile: CompletableDeferred<Uri?>? = null
+    private var pendingCamera: CompletableDeferred<Boolean>? = null
+    private var pendingScan: CompletableDeferred<Int>? = null
+    private var scanned: QrDecoded? = null
 
     /** Call from the activity's `onCreate`, before it is started. */
     fun attach(activity: ComponentActivity) {
+        this.activity = WeakReference(activity)
         openDocument = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> pendingFile?.complete(uri) }
+        requestCamera = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            pendingCamera?.complete(granted)
+        }
+        scanQr = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            pendingScan?.complete(result.resultCode)
+        }
     }
+
+    /** Asks for the camera unless it is allowed already. Call it only when the user chose the QR code. */
+    suspend fun askCamera(): CameraAnswer = withContext(Dispatchers.Main) {
+        if (cameraGranted()) return@withContext CameraAnswer.GRANTED
+        val launcher = requestCamera ?: return@withContext CameraAnswer.DISMISSED
+        val answer = CompletableDeferred<Boolean>()
+        pendingCamera?.cancel()
+        pendingCamera = answer
+        launcher.launch(Manifest.permission.CAMERA)
+        val granted = answer.await()
+        val host = activity?.get()?.takeUnless { it.isDestroyed }
+        val rationale = host?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
+        if (rationale) preferences.edit().putBoolean(DENIED_ONCE, true).apply()
+        cameraAnswer(granted, rationale, preferences.getBoolean(DENIED_ONCE, false))
+    }
+
+    /** Opens the app's settings and returns, once the user is back, whether the camera is allowed now. */
+    suspend fun openCameraSettings(): Boolean {
+        openAppSettings(application, activity?.get())
+        return cameraGranted()
+    }
+
+    /**
+     * Runs the scanner and returns what it read, through the same text rules as a paste. Without a camera, or when the
+     * permission was taken back meanwhile, it says so; closed without a code, it gives nothing.
+     */
+    suspend fun scan(): SourceResult = withContext(Dispatchers.Main) {
+        if (!application.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            return@withContext SourceResult.Refused(ScanNotice.NO_CAMERA)
+        }
+        val launcher = scanQr ?: return@withContext SourceResult.Refused(ScanNotice.NO_CAMERA)
+        val result = CompletableDeferred<Int>()
+        pendingScan?.cancel()
+        pendingScan = result
+        scanned = null
+        try {
+            launcher.launch(Intent(application, QrScanActivity::class.java))
+            val code = result.await()
+            val decoded = scanned
+            when {
+                code == Activity.RESULT_OK && decoded != null -> talosconfigFromScan(decoded)
+                code == QrScanActivity.RESULT_CAMERA_DENIED -> SourceResult.Refused(ScanNotice.CAMERA_DENIED)
+                code == QrScanActivity.RESULT_NO_CAMERA -> SourceResult.Refused(ScanNotice.NO_CAMERA)
+                else -> SourceResult.Nothing
+            }
+        } catch (_: ActivityNotFoundException) {
+            SourceResult.Refused(ScanNotice.NO_CAMERA)
+        } finally {
+            // Handed on once, or dropped with a cancelled wait (a lock): never kept for a later scan.
+            scanned = null
+        }
+    }
+
+    /** Called by [QrScanActivity] on the main thread with the first code it decoded; ignored unless a scan waits. */
+    internal fun deliverScan(decoded: QrDecoded) {
+        if (pendingScan?.isActive == true) scanned = decoded
+    }
+
+    private fun cameraGranted(): Boolean =
+        application.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
     /** Shows the system picker and returns what was picked, unread: [read] opens it, see [readPickedFile]. */
     suspend fun pickFile(): PickedFile = withContext(Dispatchers.Main) {
@@ -129,6 +267,21 @@ class TalosconfigSources(private val application: Application) {
 
     private companion object {
         const val BUFFER = 8 * 1024
+        const val PREFERENCES = "camera"
+        const val DENIED_ONCE = "denied_once"
+    }
+}
+
+/**
+ * A decoded QR code, held to the rules of a paste. A code of a series is refused as too large (Q140: one plain-text
+ * code); text that a single code of a talosconfig cannot be, or that breaks the paste rules, is not a talosconfig.
+ */
+internal fun talosconfigFromScan(decoded: QrDecoded): SourceResult = when (decoded) {
+    QrDecoded.PartOfSeries -> SourceResult.Refused(ScanNotice.TOO_LARGE)
+    QrDecoded.Oversized -> SourceResult.Refused(ScanNotice.NOT_A_TALOSCONFIG)
+    is QrDecoded.Text -> when (val result = talosconfigFromText(decoded.text)) {
+        SourceResult.Unreadable -> SourceResult.Refused(ScanNotice.NOT_A_TALOSCONFIG)
+        else -> result
     }
 }
 

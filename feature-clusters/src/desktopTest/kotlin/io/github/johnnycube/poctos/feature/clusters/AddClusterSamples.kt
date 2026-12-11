@@ -19,6 +19,17 @@ internal object AddClusterSamples {
 
     val source = AddClusterState()
     val sourceFailed = AddClusterState(failure = TalosFailure.InvalidTalosconfig("expected a mapping at line 1"))
+
+    /** P2-4: each reason a scan gives no talosconfig. */
+    fun scanRefused(notice: ScanNotice) = AddClusterState(scanNotice = notice)
+
+    /** P2-4: the contexts of a scanned talosconfig, with the reminder to close the QR code. */
+    val contextsScanned = AddClusterState(
+        step = AddClusterStep.CONTEXTS,
+        contexts = listOf(homelab),
+        selected = setOf("homelab"),
+        scanned = true,
+    )
     val contexts = AddClusterState(
         step = AddClusterStep.CONTEXTS,
         contexts = listOf(admin, homelab, broken, operator),

@@ -33,6 +33,11 @@ import kotlinx.coroutines.launch
  * while the app is locked (the file picker can answer behind the lock) is read only through [WhileUnlocked], so it is
  * dropped; a lock also cancels a read that is still running.
  *
+ * A scanned talosconfig takes exactly the path of a file: the same reader, contexts, role advice and review. The scanner
+ * hands its text over only while the app is unlocked, as the file picker does, and this read runs in [WhileUnlocked]
+ * too. What differs is said, never quoted: a scan that gives no talosconfig sets a [ScanNotice], and a scan that does
+ * reminds the user to close the QR code.
+ *
  * One context is preselected: the talosconfig's current context when it can be imported, else the only importable
  * one. A single imported cluster opens straight to its machines; several go to Home.
  */
@@ -62,7 +67,13 @@ class AddClusterViewModel(
         when (intent) {
             is AddClusterIntent.Loaded -> load(intent)
             AddClusterIntent.LoadFailed -> mutableState.update {
-                it.copy(reading = false, failure = TalosFailure.InvalidTalosconfig(UNREADABLE))
+                it.copy(reading = false, scanNotice = null, failure = TalosFailure.InvalidTalosconfig(UNREADABLE))
+            }
+            is AddClusterIntent.ScanRefused -> mutableState.update {
+                it.copy(reading = false, failure = null, clipboardEmpty = false, scanNotice = intent.notice)
+            }
+            AddClusterIntent.CameraAllowed -> mutableState.update {
+                if (it.scanNotice == ScanNotice.CAMERA_DENIED || it.scanNotice == ScanNotice.CAMERA_SETTINGS) it.copy(scanNotice = null) else it
             }
             is AddClusterIntent.Toggle -> mutableState.update { state ->
                 val context = state.contexts.firstOrNull { it.name == intent.context }
@@ -95,15 +106,25 @@ class AddClusterViewModel(
 
     private fun load(intent: AddClusterIntent.Loaded) {
         val text = intent.text
+        val scan = intent.source == ImportSource.QR
         if (text == null || text.isEmpty) {
-            mutableState.update { it.copy(reading = false, clipboardEmpty = intent.fromClipboard, failure = null) }
+            mutableState.update {
+                it.copy(reading = false, clipboardEmpty = intent.source == ImportSource.CLIPBOARD, failure = null, scanNotice = null)
+            }
             return
         }
         work = viewModelScope.launch {
             whileUnlocked {
-                mutableState.update { it.copy(reading = true, failure = null, clipboardEmpty = false) }
+                mutableState.update { it.copy(reading = true, failure = null, clipboardEmpty = false, scanNotice = null) }
                 when (val read = preview(TalosconfigText(text))) {
-                    is Outcome.Failure -> mutableState.update { it.copy(reading = false, failure = read.failure) }
+                    // The reader's message may quote the text; a QR code that is no talosconfig gets its own reason instead.
+                    is Outcome.Failure -> mutableState.update {
+                        if (scan && read.failure is TalosFailure.InvalidTalosconfig) {
+                            it.copy(reading = false, scanNotice = ScanNotice.NOT_A_TALOSCONFIG)
+                        } else {
+                            it.copy(reading = false, failure = read.failure)
+                        }
+                    }
                     is Outcome.Success -> {
                         val contexts = read.value.contexts
                         val importable = contexts.filter { it.importable }
@@ -112,6 +133,7 @@ class AddClusterViewModel(
                             step = AddClusterStep.CONTEXTS,
                             contexts = contexts,
                             selected = setOfNotNull(preselected?.name),
+                            scanned = scan,
                         )
                     }
                 }

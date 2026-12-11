@@ -20,7 +20,8 @@ poctos collects nothing about you and sends nothing to the project.
   by.
 - **Machine data** (members, status, services, etcd) is held in memory while you look at it and is not written to
   disk.
-- The talosconfig itself is not stored. A pasted talosconfig is cleared from the clipboard right after reading it.
+- The talosconfig itself is not stored. A pasted talosconfig is cleared from the clipboard right after reading it. A
+  scanned QR code is read from the camera picture on the phone; no picture is saved.
 - Android backup and device transfer are off, so none of this goes into a cloud backup.
 
 Removing a cluster deletes its settings and its credentials from the device. Uninstalling the app deletes
@@ -33,6 +34,7 @@ everything.
 | Internet | Connecting to your Talos machines |
 | Local network access (Android 17) | Reaching machines on your LAN; asked only when you tap **Grant access** |
 | Network state | Seeing whether a VPN carries a LAN address |
+| Camera | Scanning a talosconfig QR code; asked only when you choose that source. Pictures are read on the phone and never stored |
 | Hide overlay windows | Hiding other apps' overlays while poctos is in front |
 | Biometrics | Unlocking the app and the vault |
 

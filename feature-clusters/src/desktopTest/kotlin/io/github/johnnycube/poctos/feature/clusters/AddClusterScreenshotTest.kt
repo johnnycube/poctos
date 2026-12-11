@@ -59,15 +59,18 @@ class AddClusterScreenshotTest {
     }
 
     /** The contexts at twice the font size on a 320 dp phone: names and endpoints whole, Start over below Review. */
-    /** The source step at twice the font size on a 320 dp phone: the button icons and the lock grow with their labels. */
+    /**
+     * The source step at twice the font size on a 320 dp phone: the button icons and the lock grow with their labels. Tall
+     * enough for all three sources and the camera notice with its Open settings.
+     */
     @Test
     fun sourceOnANarrowPhoneAtALargeFont() = ScreenshotMatrix.capture(
         "add-source-large-font",
         listOf(ScreenshotSize.COMPACT),
-        height = 1600,
+        height = 3400,
         width = 320,
         fontScale = 2f,
-    ) { AddClusterScreen(AddClusterSamples.source, {}, {}, {}) }
+    ) { AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.CAMERA_SETTINGS), {}, {}, {}) }
 
     @Test
     fun contextsOnANarrowPhoneAtALargeFont() = ScreenshotMatrix.capture(
@@ -83,4 +86,34 @@ class AddClusterScreenshotTest {
     fun reviewMixed() = ScreenshotMatrix.capture("add-review-mixed", height = 2000) {
         AddClusterScreen(AddClusterSamples.reviewMixed, {}, {}, {})
     }
+
+    /** P2-4: each reason a scan gives no talosconfig, under the three sources; Open settings once Android stopped asking. */
+    @Test
+    fun sourceCameraDenied() = ScreenshotMatrix.capture("add-source-camera-denied", height = 1100) {
+        AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.CAMERA_DENIED), {}, {}, {})
+    }
+
+    @Test
+    fun sourceCameraSettings() = ScreenshotMatrix.capture("add-source-camera-settings", height = 1100) {
+        AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.CAMERA_SETTINGS), {}, {}, {})
+    }
+
+    @Test
+    fun sourceNoCamera() = ScreenshotMatrix.capture("add-source-no-camera", height = 1100) {
+        AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.NO_CAMERA), {}, {}, {})
+    }
+
+    @Test
+    fun sourceScanTooLarge() = ScreenshotMatrix.capture("add-source-scan-too-large", height = 1100) {
+        AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.TOO_LARGE), {}, {}, {})
+    }
+
+    @Test
+    fun sourceScanNotATalosconfig() = ScreenshotMatrix.capture("add-source-scan-not-a-talosconfig", height = 1100) {
+        AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.NOT_A_TALOSCONFIG), {}, {}, {})
+    }
+
+    /** P2-4: after a scan the contexts step says first to close the QR code. */
+    @Test
+    fun contextsScanned() = ScreenshotMatrix.capture("add-contexts-scanned") { AddClusterScreen(AddClusterSamples.contextsScanned, {}, {}, {}) }
 }

@@ -22,7 +22,7 @@ facts:
   - term: Runs on
     value: Android 11 and newer, phones and tablets
   - term: Needs
-    value: "A talosconfig, as a file or pasted. A certificate with the `os:reader` role is enough"
+    value: "A talosconfig, as a file, pasted or from a QR code. A certificate with the `os:reader` role is enough"
   - term: Talks to
     value: Only the endpoints of the talosconfigs you import, on port 50000 unless an endpoint names another
   - term: Get it from
@@ -91,11 +91,13 @@ rows:
       quorum above the members, with warnings for certificates that run out and for mixed Talos versions.
     link: docs/machine/#storage-and-network
     linkText: A machine
-  - state: notyet
+  - state: works
     name: QR import
-    text: No import of a talosconfig from a QR code. Import a file or paste the text.
-    link: docs/roadmap/
-    linkText: Planned for 0.5
+    text: >-
+      Scan a read-only talosconfig from a QR code in your terminal. The camera is asked for only then, and no
+      picture is stored.
+    link: docs/add-cluster/#scan-a-qr-code
+    linkText: Scan a QR code
   - state: works
     name: Reboot and shut down
     text: >-
@@ -142,7 +144,7 @@ screens:
     - shot: feature-clusters/add-source/compact
       alt: >-
         Add a Talos cluster: the advice to use a read-only certificate with the talosctl command, and the choices
-        Open file and Paste from clipboard
+        Open file, Paste from clipboard and Scan a QR code
       caption: Import a talosconfig
     - shot: feature-clusters/add-review-reader/compact
       alt: >-

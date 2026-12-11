@@ -41,6 +41,12 @@ pock8s's, minus what does not apply to a Talos browser.
 - The client certificate and its key live only in the vault: never in the database, never in logs, never in the app's
   saved state. A talosconfig is never stored as a whole; it is read once into memory, the clipboard is cleared after a
   paste, and the import forgets it when the app locks.
+- A QR code of a talosconfig is the private key on a screen. poctos reads it on the phone and stores no picture: no
+  photo, no video, no file, no log, and its copy of each camera frame is wiped after decoding. The scanner is not
+  open to other apps, closes when you leave poctos or the screen turns off, and hands the text to the import only
+  while the app is unlocked. The risk is the screen that shows the code: put only a read-only key in one, never
+  show it where others or a camera can see it, and close it right after the scan. See
+  [Scan a QR code](/docs/add-cluster/#scan-a-qr-code).
 - The vault is encrypted with AES-256-GCM. Its key sits in the Android Keystore, in StrongBox when the phone has it,
   and can only be used after you authenticate with strong biometrics or the device credential, for every unlock.
 - Talos issues Ed25519 client keys, which the Android Keystore cannot hold or use for this connection on the Android
@@ -94,7 +100,8 @@ you import. Release builds strip the app's log calls. See [Privacy](/privacy/).
   [check its fingerprint](/docs/install/#verify-the-apk) before you install.
 - Every dependency of the build, the Talos API client library included, is checked against pinned SHA-256 sums, and
   the CI actions are pinned by commit.
-- The app's only exported component is its launcher activity.
+- The app's only exported component is its launcher activity. The QR scanner is an activity of its own that no other
+  app can start.
 
 ## Report a vulnerability
 

@@ -19,12 +19,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.johnnycube.poctos.app.clipboard.ProvideClipboard
 import io.github.johnnycube.poctos.app.clusters.SourceResult
 import io.github.johnnycube.poctos.app.clusters.readPickedFile
+import io.github.johnnycube.poctos.app.clusters.readScan
 import io.github.johnnycube.poctos.app.lock.LockGate
 import io.github.johnnycube.poctos.data.vault.KeySecurityLevel
 import io.github.johnnycube.poctos.feature.clusters.AddClusterIntent
 import io.github.johnnycube.poctos.feature.clusters.AddClusterScreen
 import io.github.johnnycube.poctos.feature.clusters.AddClusterStep
 import io.github.johnnycube.poctos.feature.clusters.AddClusterViewModel
+import io.github.johnnycube.poctos.feature.clusters.ImportSource
 import io.github.johnnycube.poctos.feature.logs.LogsScreen
 import io.github.johnnycube.poctos.feature.logs.LogsViewModel
 import io.github.johnnycube.poctos.feature.machines.AreaScreen
@@ -162,11 +164,20 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
                 onOpenFile = {
                     add.viewModelScope.launch {
                         readPickedFile(sources::pickFile, sources::read, graph.whileUnlocked) {
-                            add.onIntent(it.toIntent(fromClipboard = false))
+                            add.onIntent(it.toIntent(ImportSource.FILE))
                         }
                     }
                 },
-                onPaste = { add.onIntent(sources.pasteClipboard().toIntent(fromClipboard = true)) },
+                onPaste = { add.onIntent(sources.pasteClipboard().toIntent(ImportSource.CLIPBOARD)) },
+                // The camera is asked for now and only now; the scanner opens, and its text arrives, only while unlocked.
+                onScanQr = {
+                    add.viewModelScope.launch {
+                        readScan(sources::askCamera, sources::scan, graph.whileUnlocked) { add.onIntent(it.toIntent(ImportSource.QR)) }
+                    }
+                },
+                onOpenCameraSettings = {
+                    add.viewModelScope.launch { if (sources.openCameraSettings()) add.onIntent(AddClusterIntent.CameraAllowed) }
+                },
             )
         }
         is Route.Members -> {
@@ -210,10 +221,11 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
     }
 }
 
-private fun SourceResult.toIntent(fromClipboard: Boolean): AddClusterIntent = when (this) {
-    is SourceResult.Text -> AddClusterIntent.Loaded(text, fromClipboard)
-    SourceResult.Nothing -> AddClusterIntent.Loaded(null, fromClipboard)
+private fun SourceResult.toIntent(source: ImportSource): AddClusterIntent = when (this) {
+    is SourceResult.Text -> AddClusterIntent.Loaded(text, source)
+    SourceResult.Nothing -> AddClusterIntent.Loaded(null, source)
     SourceResult.Unreadable -> AddClusterIntent.LoadFailed
+    is SourceResult.Refused -> AddClusterIntent.ScanRefused(notice)
 }
 
 /** The root of everything the lock hides. */

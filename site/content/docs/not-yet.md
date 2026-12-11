@@ -16,7 +16,6 @@ These are not in it:
   [Writes](../writes/)). No upgrade, no reset, no apply config, no force, no power cycle, and no writes to several
   machines at once. Reset and changes to the machine config are not planned.
 - **No export of the action log.** The machine shows its last write; the log itself stays in the app.
-- **No QR import** of a talosconfig. Import a file or paste the text. Planned for 0.5.
 - **No Kubernetes view.** That is [pock8s](https://pock8s.johanneskueber.com), poctos's sibling for the Kubernetes
   side of the same cluster.
 - **No sign-in through Omni.** A context of an Omni talosconfig, which signs in with Omni's own keys instead of a

@@ -11,6 +11,16 @@
     <string name="add_paste_hint">The clipboard is cleared after a paste, because the talosconfig holds a private key.</string>
     <string name="add_reading">Reading the talosconfig</string>
     <string name="add_clipboard_empty">The clipboard holds no text. Copy the talosconfig first.</string>
+    <string name="add_scan">Scan a QR code</string>
+    <string name="add_scan_body">The camera is used only for this scan.</string>
+
+    <!-- Why a scan gave no talosconfig. Never quotes what was scanned. -->
+    <string name="scan_camera_denied">Camera access was denied. Choose Scan a QR code again to be asked once more, or use another source.</string>
+    <string name="scan_camera_settings">Android no longer asks for camera access for poctos. Allow the camera in the app's settings, or use another source.</string>
+    <string name="scan_open_settings">Open settings</string>
+    <string name="scan_no_camera">No camera is available. Open the file or paste the text instead.</string>
+    <string name="scan_too_large">This QR code is one of several, or holds more than one QR code can. poctos reads a talosconfig from a single QR code of up to about 2.9 KB, enough for one read-only context. Import a larger talosconfig as a file.</string>
+    <string name="scan_not_a_talosconfig">This QR code holds no talosconfig. poctos reads a talosconfig only as plain text in a single QR code, not compressed.</string>
 
     <!-- Import, step 2: choose contexts. -->
     <string name="add_contexts_title">Choose contexts</string>
@@ -19,6 +29,7 @@
         <item quantity="other">%1$d contexts in this talosconfig. Each one becomes a cluster.</item>
     </plurals>
     <string name="add_context_current">current</string>
+    <string name="add_scanned">Scanned. Close the QR code now.</string>
     <string name="add_review">Review</string>
     <string name="add_start_over">Start over</string>
 

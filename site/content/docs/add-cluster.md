@@ -26,23 +26,67 @@ control plane node as its target: add `-n <address>` if your context names none.
 year by default; `--crt-ttl` sets another lifetime. When it expires, create and import a new one.
 
 Copy `poctos-talosconfig` to the phone, import it as below, and then delete the file from the phone again. poctos does
-not need it after the import.
+not need it after the import. Or show it as a QR code on your computer and scan it: see
+[Scan a QR code](#scan-a-qr-code).
 
 An `os:operator` or `os:admin` talosconfig can be imported too, after a visible warning. With it poctos can
 reboot or shut down a machine, each only inside a write window and after a confirmation (see
 [Reboot, shut down](../writes/)), and the key on the phone could do more. To keep both, add the cluster twice, once
 with each key: see [Read-only and admin registrations](../registrations/).
 
-## Two sources
+## Three sources
 
 | Source | What happens |
 | --- | --- |
 | **Open file** | You choose the file in the system picker. poctos reads it once, read-only, and keeps no copy. Files larger than 256 KiB, and files that are not UTF-8 text, are refused. |
 | **Paste from clipboard** | poctos reads the talosconfig from the clipboard and clears the clipboard right away, because the talosconfig holds a private key. |
+| **Scan a QR code** | poctos asks for the camera when you choose this source, and uses it only for this scan. See [Scan a QR code](#scan-a-qr-code). |
 
+Whichever source you use, the same talosconfig gives the same contexts, the same role advice and the same review.
 If the text is not a talosconfig, the screen says so and names the line where reading stopped.
 
-{{< screenshot src="feature-clusters/add-source/compact-dark.png" alt="Add a Talos cluster: the advice to use a read-only certificate with the talosctl config new command, the Open file button and the Paste from clipboard button" caption="The first step: the source" >}}
+{{< screenshot src="feature-clusters/add-source/compact-dark.png" alt="Add a Talos cluster: the advice to use a read-only certificate with the talosctl config new command, and the buttons Open file, Paste from clipboard and Scan a QR code" caption="The first step: the source" >}}
+
+## Scan a QR code
+
+A QR code of a talosconfig is its private key in another form. Anyone who takes a picture of it can use the key
+until the certificate expires. Talos cannot revoke a single certificate.
+
+- Put only a read-only talosconfig in a QR code:
+  `talosctl config new poctos-talosconfig --roles os:reader`.
+- Show the code in a terminal on your own computer, without writing an image file:
+  `qrencode -t ansiutf8 -r poctos-talosconfig`. Make the terminal large enough to show the code whole.
+- Show it only where nobody else can see it: not during a screen share, a video call or a remote desktop session,
+  and not where a camera or another person can see your screen.
+- Do not save it as an image, print it, or send it in a chat.
+- Scan it with poctos only. The camera app, Google Lens and other scanners may keep the picture or send it to a
+  server.
+- Close the code as soon as poctos has read it. Delete `poctos-talosconfig` from your computer if you made it only
+  for the phone.
+- If someone may have seen the code, treat the key as lost: rotate the cluster's CA, or at least never use a
+  read-only key for more than reading.
+
+A QR code holds about 2.9 KB at most. One read-only context fits. A talosconfig with several contexts or an RSA key
+does not; import that one as a file. poctos reads one QR code with the talosconfig as plain text: a talosconfig split
+over several codes, or compressed first, is refused with that reason. If a large code does not scan, bring the phone
+closer, so that the code fills most of the picture.
+
+Tap **Scan a QR code**. The first time, Android asks whether poctos may use the camera. Point the camera at the code;
+poctos reads it on the phone, without a network, and closes the camera at once. No picture is saved, and the
+scanner window is hidden from screenshots like every poctos window. The contexts step then begins with
+**Scanned. Close the QR code now.** From there the import is the same as for a file.
+
+If you refuse the camera once, the screen says so; choose **Scan a QR code** again to be asked once more. After the
+second refusal Android no longer asks: the screen then offers **Open settings**, where you can allow the camera for
+poctos under its permissions. The other sources work without the camera. Leaving poctos or turning the screen off
+closes the scanner; a code read in the moment poctos locks is dropped, so scan it again after the unlock.
+
+A QR code that holds no talosconfig, such as a link or a Wi-Fi code, is refused without showing what it holds.
+
+An `os:operator` or `os:admin` talosconfig from a QR code is imported like one from a file, after the same warning.
+Such a key should not be shown on a screen at all: import it as a file, or better, use a read-only key.
+
+{{< screenshot src="feature-clusters/add-contexts-scanned/compact-dark.png" alt="Choose contexts after a scan: the line Scanned. Close the QR code now. above the context homelab, read-only" caption="After a scan, close the code" >}}
 
 ## Choose contexts
 
@@ -169,4 +213,5 @@ returns Home to its normal list, where a tap opens a cluster.
 | Nowhere | The talosconfig as a whole, and every context you did not choose |
 
 The talosconfig is held in memory during the import only. poctos forgets it when the app locks or when you leave the
-import. A file you pick while the app locks behind the file picker is not opened: unlock, then pick it again.
+import. A file you pick while the app locks behind the file picker is not opened: unlock, then pick it again. A
+scanned code is read the same way, only while the app is unlocked; the camera picture is never stored.

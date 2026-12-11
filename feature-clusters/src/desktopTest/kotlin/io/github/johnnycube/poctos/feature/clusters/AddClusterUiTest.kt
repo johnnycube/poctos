@@ -87,6 +87,49 @@ class AddClusterUiTest {
     }
 
     @Test
+    fun theQrCodeGoesToThePlatformAndSaysTheCameraIsForThisScanOnly() {
+        var scans = 0
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.source, {}, {}, {}, onScanQr = { scans++ }) }) {
+            onNodeWithTag(AddClusterTags.SCAN).performScrollTo().performClick()
+            onNodeWithText("The camera is used only for this scan.").assertExists()
+            onAllNodesWithTag(AddClusterTags.SCAN_NOTICE).assertCountEquals(0)
+            onAllNodesWithTag(AddClusterTags.CAMERA_SETTINGS).assertCountEquals(0)
+        }
+        assertEquals(1, scans)
+    }
+
+    /** Only after Android stopped asking does the notice offer the settings; before, choosing the source asks again. */
+    @Test
+    fun openSettingsComesOnlyAfterTheCameraWasRefusedForGood() {
+        var settings = 0
+        val denied = AddClusterSamples.scanRefused(ScanNotice.CAMERA_DENIED)
+        ScreenshotMatrix.render(compact, height = 1100, content = { AddClusterScreen(denied, {}, {}, {}) }) {
+            onNodeWithText("Choose Scan a QR code again to be asked once more", substring = true).assertExists()
+            onAllNodesWithTag(AddClusterTags.CAMERA_SETTINGS).assertCountEquals(0)
+        }
+        val forGood = AddClusterSamples.scanRefused(ScanNotice.CAMERA_SETTINGS)
+        ScreenshotMatrix.render(
+            compact,
+            height = 1100,
+            content = { AddClusterScreen(forGood, {}, {}, {}, onOpenCameraSettings = { settings++ }) },
+        ) {
+            onNodeWithText("Android no longer asks for camera access", substring = true).assertExists()
+            onNodeWithTag(AddClusterTags.CAMERA_SETTINGS).performScrollTo().performClick()
+        }
+        assertEquals(1, settings)
+    }
+
+    @Test
+    fun theReminderToCloseTheQrCodeShowsOnlyAfterAScan() {
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.contextsScanned, {}, {}, {}) }) {
+            onNodeWithText("Scanned. Close the QR code now.").assertExists()
+        }
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.contexts, {}, {}, {}) }) {
+            onAllNodesWithTag(AddClusterTags.SCANNED).assertCountEquals(0)
+        }
+    }
+
+    @Test
     fun aBlockedContextSaysWhyAndCannotBeChosen() {
         val intents = mutableListOf<AddClusterIntent>()
         ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.contexts, intents::add, {}, {}) }) {
@@ -212,5 +255,34 @@ class AddClusterUiTest {
         recreation.recreate()
         onNodeWithText("Review before import").assertExists()
         onNodeWithTag(AddClusterTags.IMPORT).assertExists()
+    }
+
+    /** P2-4: rotation keeps the scanned contexts and the reminder, and saves nothing of the talosconfig. */
+    @Test
+    fun recreationKeepsTheScannedContextsWithoutSavingTheTalosconfig() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val reader = FakeTalosconfigReader(Outcome.Success(TalosconfigPreview("homelab", AddClusterSamples.contextsScanned.contexts)))
+        val clusters = FakeClusterRepository()
+        val vault = FakeCredentialVault()
+        val viewModel = AddClusterViewModel(
+            PreviewTalosconfig(reader, clusters),
+            ImportClusters(clusters, vault, SequentialIds("id-"), TestTime()),
+            ObserveVaultState(vault),
+            WhileUnlocked(FakeClusterSessions()),
+            RecordingNavigator(),
+            kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined),
+        )
+        val recreation = RecreationTester(this)
+        recreation.setContent {
+            PoctosTheme {
+                val state by viewModel.state.collectAsState()
+                AddClusterScreen(state, viewModel::onIntent, {}, {})
+            }
+        }
+        viewModel.onIntent(AddClusterIntent.Loaded(SecretValue("-----BEGIN ED25519 PRIVATE KEY-----"), ImportSource.QR))
+        waitForIdle()
+        onNodeWithTag(AddClusterTags.SCANNED).assertExists()
+        recreation.recreate()
+        onNodeWithTag(AddClusterTags.SCANNED).assertExists()
+        onNodeWithTag(AddClusterTags.REVIEW).assertExists()
     }
 }

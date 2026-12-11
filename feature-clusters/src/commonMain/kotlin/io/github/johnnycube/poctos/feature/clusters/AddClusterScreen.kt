@@ -78,6 +78,9 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_reading
 import io.github.johnnycube.poctos.feature.clusters.resources.add_review
 import io.github.johnnycube.poctos.feature.clusters.resources.add_review_body
 import io.github.johnnycube.poctos.feature.clusters.resources.add_review_title
+import io.github.johnnycube.poctos.feature.clusters.resources.add_scan
+import io.github.johnnycube.poctos.feature.clusters.resources.add_scan_body
+import io.github.johnnycube.poctos.feature.clusters.resources.add_scanned
 import io.github.johnnycube.poctos.feature.clusters.resources.add_start_over
 import io.github.johnnycube.poctos.feature.clusters.resources.add_title
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_already_imported
@@ -96,6 +99,12 @@ import io.github.johnnycube.poctos.feature.clusters.resources.issue_routes_throu
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_signs_in_through_omni
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_unsupported_key
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_unsupported_sign_in
+import io.github.johnnycube.poctos.feature.clusters.resources.scan_camera_denied
+import io.github.johnnycube.poctos.feature.clusters.resources.scan_camera_settings
+import io.github.johnnycube.poctos.feature.clusters.resources.scan_no_camera
+import io.github.johnnycube.poctos.feature.clusters.resources.scan_not_a_talosconfig
+import io.github.johnnycube.poctos.feature.clusters.resources.scan_open_settings
+import io.github.johnnycube.poctos.feature.clusters.resources.scan_too_large
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.ButtonProgress
 import io.github.johnnycube.poctos.ui.chips.IconAction
@@ -122,6 +131,10 @@ import org.jetbrains.compose.resources.stringResource
 object AddClusterTags {
     const val OPEN_FILE = "add-open-file"
     const val PASTE = "add-paste"
+    const val SCAN = "add-scan"
+    const val SCAN_NOTICE = "add-scan-notice"
+    const val CAMERA_SETTINGS = "add-camera-settings"
+    const val SCANNED = "add-scanned"
     const val REVIEW = "add-review"
     const val IMPORT = "add-import"
     const val BACK = "add-back"
@@ -131,8 +144,10 @@ object AddClusterTags {
 }
 
 /**
- * The import of a talosconfig, stateless. [onOpenFile] and [onPaste] are the platform's: the Android app opens the
- * system file picker or reads the clipboard and answers with [AddClusterIntent.Loaded].
+ * The import of a talosconfig, stateless. [onOpenFile], [onPaste] and [onScanQr] are the platform's: the Android app
+ * opens the system file picker, reads the clipboard or starts the QR scanner and answers with [AddClusterIntent.Loaded]
+ * or [AddClusterIntent.ScanRefused]. [onOpenCameraSettings] opens the app's settings after Android stopped asking for
+ * the camera.
  *
  * Everything from the talosconfig (context names, endpoints, certificate subjects) is drawn as untrusted text. The CA
  * fingerprint is shown in full and grouped, so it can be compared by eye.
@@ -143,6 +158,8 @@ fun AddClusterScreen(
     onIntent: (AddClusterIntent) -> Unit,
     onOpenFile: () -> Unit,
     onPaste: () -> Unit,
+    onScanQr: () -> Unit = {},
+    onOpenCameraSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
@@ -157,7 +174,7 @@ fun AddClusterScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 when (state.step) {
-                    AddClusterStep.SOURCE -> SourceStep(state, onOpenFile, onPaste)
+                    AddClusterStep.SOURCE -> SourceStep(state, onOpenFile, onPaste, onScanQr, onOpenCameraSettings)
                     AddClusterStep.CONTEXTS -> ContextsStep(state, onIntent)
                     AddClusterStep.REVIEW -> ReviewStep(state, onIntent)
                 }
@@ -189,7 +206,13 @@ private fun Title(text: String, onBack: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Unit, onPaste: () -> Unit) {
+private fun ColumnScope.SourceStep(
+    state: AddClusterState,
+    onOpenFile: () -> Unit,
+    onPaste: () -> Unit,
+    onScanQr: () -> Unit,
+    onOpenCameraSettings: () -> Unit,
+) {
     val colors = PoctosTheme.colors
     Title(stringResource(Res.string.add_title))
     Text(stringResource(Res.string.add_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
@@ -228,12 +251,54 @@ private fun ColumnScope.SourceStep(state: AddClusterState, onOpenFile: () -> Uni
         Text(stringResource(Res.string.add_paste), modifier = Modifier.padding(start = 8.dp))
     }
     Text(stringResource(Res.string.add_paste_hint), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+    SecondaryButton(
+        onClick = onScanQr,
+        enabled = !state.reading,
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.SCAN),
+    ) {
+        Icon(PoctosIcons.QrCode, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
+        Text(stringResource(Res.string.add_scan), modifier = Modifier.padding(start = 8.dp))
+    }
+    Text(stringResource(Res.string.add_scan_body), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
     if (state.clipboardEmpty) {
         Text(
             stringResource(Res.string.add_clipboard_empty),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+    }
+    state.scanNotice?.let { ScanNoticeLine(it, onOpenCameraSettings) }
+}
+
+/**
+ * Why the scan gave no talosconfig, with a glyph so the state is not told by colour alone. A refused camera only warns:
+ * the other sources still work. After Android stopped asking, the only way left is the app's settings.
+ */
+@Composable
+private fun ScanNoticeLine(notice: ScanNotice, onOpenCameraSettings: () -> Unit) {
+    val (state, text) = when (notice) {
+        ScanNotice.CAMERA_DENIED -> HealthState.WARNING to Res.string.scan_camera_denied
+        ScanNotice.CAMERA_SETTINGS -> HealthState.WARNING to Res.string.scan_camera_settings
+        ScanNotice.NO_CAMERA -> HealthState.WARNING to Res.string.scan_no_camera
+        ScanNotice.TOO_LARGE -> HealthState.FAILED to Res.string.scan_too_large
+        ScanNotice.NOT_A_TALOSCONFIG -> HealthState.FAILED to Res.string.scan_not_a_talosconfig
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.testTag(AddClusterTags.SCAN_NOTICE).semantics { liveRegion = LiveRegionMode.Polite },
+        ) {
+            StatusGlyph(state, Modifier.padding(top = 2.dp), size = 16.dp.scaledLikeText())
+            Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (notice == ScanNotice.CAMERA_SETTINGS) {
+            TextAction(
+                stringResource(Res.string.scan_open_settings),
+                onClick = onOpenCameraSettings,
+                modifier = Modifier.testTag(AddClusterTags.CAMERA_SETTINGS),
+            )
+        }
     }
 }
 
@@ -246,6 +311,7 @@ private fun ColumnScope.ContextsStep(state: AddClusterState, onIntent: (AddClust
         style = MaterialTheme.typography.bodyMedium,
         color = colors.textMuted,
     )
+    if (state.scanned) ScannedLine()
     state.contexts.forEach { context -> ContextChoice(context, context.name in state.selected, onIntent) }
     // Start over goes below Review when the two do not fit, instead of breaking its label.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -255,6 +321,28 @@ private fun ColumnScope.ContextsStep(state: AddClusterState, onIntent: (AddClust
             modifier = Modifier.testTag(AddClusterTags.REVIEW),
         ) { Text(stringResource(Res.string.add_review)) }
         TextAction(stringResource(Res.string.add_start_over), onClick = { onIntent(AddClusterIntent.StartOver) })
+    }
+}
+
+/** After a scan the QR code is still on a screen, and it is the key: the one thing to do now is to close it. */
+@Composable
+private fun ScannedLine() {
+    val colors = PoctosTheme.colors
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = colors.raised,
+        contentColor = colors.text,
+        border = BorderStroke(1.dp, colors.accent),
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.SCANNED),
+    ) {
+        Row(
+            Modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(PoctosIcons.QrCode, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp.scaledLikeText()))
+            Text(stringResource(Res.string.add_scanned), style = MaterialTheme.typography.titleSmall)
+        }
     }
 }
 

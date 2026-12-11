@@ -55,6 +55,21 @@ object PoctosIcons {
     }
     /** Open a file. */
     val File: ImageVector by lazy { outline("file", "M6 3.5 H14 L18.5 8 V20.5 H6 Z", "M14 3.5 V8 H18.5") }
+
+    /** Scan a QR code: three finder patterns and a few modules. */
+    val QrCode: ImageVector by lazy {
+        outline(
+            "qr-code",
+            "M4 4 H10 V10 H4 Z",
+            "M14 4 H20 V10 H14 Z",
+            "M4 14 H10 V20 H4 Z",
+            "M14 14 V16.5",
+            "M17.5 14 H20",
+            "M20 17.5 V20",
+            "M14 20 H16.5",
+            "M17 17 V17.1",
+        )
+    }
     val Refresh: ImageVector by lazy { outline("refresh", "M19.2 12 A7.2 7.2 0 1 1 16.6 6.4", "M17.2 3.2 V7 H13.4") }
     val Add: ImageVector by lazy { outline("add", "M12 5 V19", "M5 12 H19") }
     val Check: ImageVector by lazy { outline("check", "M5 12.5 L10 17.5 L19 7") }

@@ -27,6 +27,7 @@ The maintainer's task list tracks the tasks, and `docs/ROADMAP.md` says what com
 | Mounts are the mount statuses | Decided by the owner on 8 December 2026 (Q58): `talosctl get mountstatus`, what talos-kmp's `mounts()` reads. See "Machine areas" |
 | A machine's disks, mounts and network each on a route of its own | A node lists a link and addresses per pod and a mount per volume; inline they would make the phone's machine screen endless, and on their own they are asked only when opened. See "Machine areas" |
 | The member list's sort is kept across a restart; an empty list or pane says why it is empty | Decided by the owner on 10 December 2026 (Q117): "sort order across restart should be stored, placeholder should be shown (not dummy data but maybe like a 404 data not found icon with text? - do something useful here)". The sort is stored per cluster in the encrypted database; the empty states are one shared component in both apps. See "Member list" and "Empty states" |
+| QR import: one plain-text code, an admin key as from a file | Decided by the owner on 11 December 2026 (Q140, Q141). One Ed25519 read-only context fits one code; more is a file. Refusing an admin key at the scan protects nothing, the key was on a screen already, and the guide says to put only a read-only key in a code. See "QR import" |
 | Cluster health from the answers poctos already reads | `talosctl health` runs checks that need more than `os:reader`. See "Member list" |
 
 ## Product scope
@@ -115,9 +116,9 @@ cluster settings, so its Manage is a mode of Home with the same entry and the sa
 
 ### Import
 
-1. **Source.** "Open file" (the system document picker, read-only, at most 256 KiB, strict UTF-8) or "Paste from
-   clipboard" (the clipboard is cleared right after reading it). The screen recommends a read-only certificate and
-   shows `talosctl config new poctos-talosconfig --roles os:reader`.
+1. **Source.** "Open file" (the system document picker, read-only, at most 256 KiB, strict UTF-8), "Paste from
+   clipboard" (the clipboard is cleared right after reading it) or "Scan a QR code" ("QR import"). The screen
+   recommends a read-only certificate and shows `talosctl config new poctos-talosconfig --roles os:reader`.
 2. **Contexts.** One row per context with its role advice, endpoints and issues. The current context is preselected
    when it can be imported, else the only importable one. A context with a blocking issue says why and cannot be
    chosen.
@@ -143,6 +144,44 @@ Role advice (`RoleAdvice`), from the certificate's subject organizations:
 
 The talosconfig text and the preview with its keys live only in the import ViewModel's memory, never in a
 `SavedStateHandle`. The ViewModel forgets them when the app locks or the import leaves the stack.
+
+### QR import
+
+Backlog P2-4, owner decisions Q140 and Q141 (11 December 2026). A port of pock8s's scanner with the fixes of the 0.5
+design, which pock8s takes over in its own step so the two scanners stay one design.
+
+- **What a code holds.** One QR code with the talosconfig as plain text, as `qrencode -t ansiutf8 -r
+  poctos-talosconfig` shows it (Q140). A code holds at most 2,953 bytes; one Ed25519 context with an `os:reader`
+  certificate is 1.6 to 1.9 KB, version 29 to 32 at level L. Several contexts or an RSA key do not fit and stay
+  file-only. No gzip, no series of codes: a code of a series (QR structured append) is refused as too large, text
+  that no single code of a talosconfig could be (more than 2,953 bytes, only digits or capitals fit that) and text
+  that breaks the rules of a paste (`talosconfigFromText`: control characters but tab, CR and LF) as no talosconfig,
+  and so is text the reader cannot read. Neither reason quotes what was scanned; for a scan the reader's message,
+  which may quote the text, is not shown.
+- **Same path as a file.** The scanned text goes through the same reader, contexts, role advice, Omni refusal and
+  review as a file or a paste. An `os:operator` or `os:admin` key is imported after the same warning (Q141). The
+  contexts step starts with "Scanned. Close the QR code now." after a scan, and only then.
+- **Camera permission.** `CAMERA`, a runtime permission, asked over the import screen when the user taps "Scan a QR
+  code" and at no other time. The manifest declares `android.hardware.camera`, its autofocus and `camera.any` as not
+  required. A first refusal says so and the source asks again next time; after the second, when Android no longer
+  asks, the notice offers "Open settings" (the app's page in the system settings), as the local network access does.
+  "Refused before" is a flag in private, non-backed-up preferences. A device without a camera gets its own notice.
+- **The scanner.** `QrScanActivity`, not exported, out of the recents, with an empty task affinity, `FLAG_SECURE`
+  like every window. CameraX `Preview` and `ImageAnalysis` (keep only the latest frame) at 1920x1080 in 16:9, else the
+  closest larger, else the closest smaller size: CameraX's default 640x480 leaves about 2.3 pixels a module for a
+  version 32 code at 70 % of the short side, too few (`QrDecodeTest`). ZXing decodes the Y plane on the device, QR
+  only, `TRY_HARDER`, UTF-8. Each frame is copied once without its row padding, and that copy and ZXing's binarised
+  picture are zeroed after every decode. No `ImageCapture`, `VideoCapture`, media store, file, bitmap or log
+  (`ScannerArchitectureTest`). The scanner ends in `onStop` unless the configuration changes: leaving the app or
+  turning the screen off ends the scan, so it never stays over an app that locks.
+- **Behind the lock.** The first decoded result goes to the app-scoped `TalosconfigSources` in memory, never into the
+  result intent, and is handed on once. The scanner opens, and its result reaches the import, only inside
+  `WhileUnlocked` (`readScan`, as `readPickedFile` for a file); the import's read runs there too. A permission answer
+  after a lock opens no camera, and a code decoded in the instant of a lock is dropped.
+- **Known limit.** In the JVM test ZXing reads a version 40 code (2,953 bytes) at 1920x1080 only when it fills about
+  90 % of the short side; at 70 % it does not. The guide says to bring the phone closer. Whether a phone reads a
+  version 30 to 32 code within a few seconds is the phone check of 0.5 (S7); if it does not, Q140's option B (gzip)
+  comes back.
 
 ### Member list
 
@@ -684,9 +723,9 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway". The server certificate must name the address dialled. The system proxy is followed and sees only a CONNECT for the endpoint's host and port. An Omni context, which would need the web PKI, is refused at the import |
 | Shoulder surfing and screenshots | `FLAG_SECURE` on every window; the recents preview is blank |
 | Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip ("Clipboard") |
-| The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock |
+| The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock. A scanned QR code is decoded on the device, no frame is stored and each frame's copy is zeroed; the scan reaches the import only while unlocked ("QR import"). The code on the other screen is the key: the guide says to put only a read-only key in one, never to show it where others or a camera can see it, and to close it at once |
 | Cloud and device backups | Android backup and device transfer excluded for all app data |
-| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
+| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
 | Hostile content from a machine | Hostnames, messages and alarms drawn as text through `UntrustedText`, never as markup, with a length cap |
 | Data at rest | The database holds cluster metadata (name, endpoints, nodes, CA, roles, certificate expiry, key type) and the action log of writes. No key, no machine data |
 | Privacy | No analytics, no crash upload, no account; release builds strip `android.util.Log` |
@@ -1383,7 +1422,7 @@ connect without their keys.
 ## Tech stack
 
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
-SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric. talos-kmp as an included build, with Wire,
+SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import. talos-kmp as an included build, with Wire,
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
 0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 from 0.5 on). minSdk 30, targetSdk 37.
 
@@ -1392,8 +1431,8 @@ OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.gith
 Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the distribution plan and the gate for
 1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
 
-- **The link to pock8s and QR import** come in 0.5 (P2-8, P2-4); Omni and proxy endpoints (P2-11) are built, see
-  "Omni and proxy endpoints".
+- **The link to pock8s** comes in 0.5 (P2-8); QR import (P2-4) and Omni and proxy endpoints (P2-11) are built, see
+  "QR import" and "Omni and proxy endpoints".
 - **Writes** come in 0.6 (P2-3): reboot and shutdown, and nothing else. Built; see "Writes".
 - **After 1.0:** the upgrade (Q66, P2-26); force, the staged upgrade and the power cycle (Q68, P2-27); a write that
   etcd's quorum or the only control plane node would not survive, allowed after a warning (Q67, P2-28).

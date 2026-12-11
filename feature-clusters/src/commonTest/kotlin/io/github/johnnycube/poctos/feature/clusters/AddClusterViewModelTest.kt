@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.clusters
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
@@ -32,6 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -139,9 +141,9 @@ class AddClusterViewModelTest {
     @Test
     fun anEmptyClipboardIsSaidAndNothingIsRead() = runTest {
         val add = viewModel()
-        add.onIntent(AddClusterIntent.Loaded(null, fromClipboard = true))
+        add.onIntent(AddClusterIntent.Loaded(null, source = ImportSource.CLIPBOARD))
         assertTrue(add.state.value.clipboardEmpty)
-        add.onIntent(AddClusterIntent.Loaded(SecretValue(""), fromClipboard = true))
+        add.onIntent(AddClusterIntent.Loaded(SecretValue(""), source = ImportSource.CLIPBOARD))
         assertTrue(reader.reads.isEmpty())
         add.onIntent(AddClusterIntent.Loaded(null))
         assertFalse(add.state.value.clipboardEmpty, "a cancelled file picker is no clipboard problem")
@@ -234,5 +236,149 @@ class AddClusterViewModelTest {
         add.onIntent(AddClusterIntent.StepBack)
         assertEquals(AddClusterState(), add.state.value)
         assertFalse(add.consumesBack)
+    }
+
+    /** P2-4's acceptance: the same talosconfig gives the same contexts whether it came from a file, a paste or a QR code. */
+    @Test
+    fun theSameTalosconfigGivesTheSameContextsFromEverySource() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab, admin, broken)))
+        val states = ImportSource.entries.associateWith { source ->
+            val add = viewModel()
+            add.onIntent(AddClusterIntent.Loaded(text, source))
+            add.state.value
+        }
+        assertEquals(List(3) { text }, reader.reads.map { it.text }, "one reader for every source")
+        val file = states.getValue(ImportSource.FILE)
+        assertEquals(AddClusterStep.CONTEXTS, file.step)
+        assertEquals(file, states.getValue(ImportSource.CLIPBOARD))
+        assertEquals(file, states.getValue(ImportSource.QR).copy(scanned = false))
+        assertTrue(states.getValue(ImportSource.QR).scanned, "only a scan asks to close the QR code")
+        assertFalse(file.scanned)
+    }
+
+    /** Q141: an admin key from a QR code is imported like one from a file, after the same visible warning. */
+    @Test
+    fun aScannedAdminKeyGetsTheRoleWarningOfAFileAndImports() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("admin", listOf(admin)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.Loaded(text, ImportSource.QR))
+        add.onIntent(AddClusterIntent.Continue)
+        assertEquals(AddClusterStep.REVIEW, add.state.value.step)
+        assertEquals(RoleAdvice.ADMIN, add.state.value.chosen.single().roles.advice)
+        assertTrue(add.state.value.scanned)
+        add.onIntent(AddClusterIntent.Import)
+        assertEquals(listOf("admin"), clusters.all.map { it.name })
+        assertEquals(AddClusterState(), add.state.value)
+    }
+
+    /** The first refusal: Android asks again next time. The second: it no longer asks, so the notice offers settings. */
+    @Test
+    fun aCameraRefusedTwiceLeadsToTheSettings() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.ScanRefused(ScanNotice.CAMERA_DENIED))
+        assertEquals(ScanNotice.CAMERA_DENIED, add.state.value.scanNotice)
+        assertEquals(AddClusterStep.SOURCE, add.state.value.step)
+        add.onIntent(AddClusterIntent.ScanRefused(ScanNotice.CAMERA_SETTINGS))
+        assertEquals(ScanNotice.CAMERA_SETTINGS, add.state.value.scanNotice)
+        add.onIntent(AddClusterIntent.CameraAllowed)
+        assertNull(add.state.value.scanNotice, "allowed in the settings: the notice has done its job")
+        assertTrue(reader.reads.isEmpty())
+    }
+
+    @Test
+    fun cameraAllowedLeavesAReasonAboutTheCodeInPlace() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.ScanRefused(ScanNotice.TOO_LARGE))
+        add.onIntent(AddClusterIntent.CameraAllowed)
+        assertEquals(ScanNotice.TOO_LARGE, add.state.value.scanNotice)
+    }
+
+    @Test
+    fun aDeviceWithoutACameraSaysSo() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.ScanRefused(ScanNotice.NO_CAMERA))
+        assertEquals(ScanNotice.NO_CAMERA, add.state.value.scanNotice)
+        assertNull(add.state.value.failure)
+    }
+
+    /** A code of a series (or one beyond a single code's capacity) is refused before anything reads it (Q140). */
+    @Test
+    fun aTooLargeQrCodeIsRefusedWithItsReason() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.ScanRefused(ScanNotice.TOO_LARGE))
+        assertEquals(ScanNotice.TOO_LARGE, add.state.value.scanNotice)
+        assertEquals(AddClusterStep.SOURCE, add.state.value.step)
+        assertTrue(reader.reads.isEmpty())
+    }
+
+    /** The reader's message may quote the text; for a QR code the screen says only that it holds no talosconfig. */
+    @Test
+    fun aScannedTextThatIsNoTalosconfigGetsTheScanReasonAndNoQuote() = runTest {
+        reader.result = Outcome.Failure(TalosFailure.InvalidTalosconfig("expected a mapping: 'WIFI:S:home;P:secret;'"))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.Loaded(SecretValue("WIFI:S:home;P:secret;"), ImportSource.QR))
+        val state = add.state.value
+        assertEquals(ScanNotice.NOT_A_TALOSCONFIG, state.scanNotice)
+        assertNull(state.failure)
+        assertFalse("secret" in state.toString())
+        assertEquals(AddClusterStep.SOURCE, state.step)
+    }
+
+    @Test
+    fun aFileThatIsNoTalosconfigKeepsTheReadersReason() = runTest {
+        reader.result = Outcome.Failure(TalosFailure.InvalidTalosconfig("not YAML"))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.Loaded(text, ImportSource.FILE))
+        assertEquals(TalosFailure.InvalidTalosconfig("not YAML"), add.state.value.failure)
+        assertNull(add.state.value.scanNotice)
+    }
+
+    @Test
+    fun anotherSourceOrAClosedScannerClearsTheScanNotice() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.ScanRefused(ScanNotice.NOT_A_TALOSCONFIG))
+        add.onIntent(AddClusterIntent.Loaded(null, ImportSource.QR))
+        assertNull(add.state.value.scanNotice)
+        assertFalse(add.state.value.clipboardEmpty, "a closed scanner is no clipboard problem")
+        add.onIntent(AddClusterIntent.ScanRefused(ScanNotice.CAMERA_DENIED))
+        add.onIntent(AddClusterIntent.Loaded(text, ImportSource.FILE))
+        assertEquals(AddClusterStep.CONTEXTS, add.state.value.step)
+        assertNull(add.state.value.scanNotice)
+        assertFalse(add.state.value.scanned)
+    }
+
+    /** A code decoded in the instant of a lock is dropped: nothing is parsed behind the lock screen. */
+    @Test
+    fun aScanThatArrivesAfterTheLockIsNotRead() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        lock()
+        add.onIntent(AddClusterIntent.Loaded(text, ImportSource.QR))
+        assertEquals(AddClusterState(), add.state.value)
+        assertTrue(reader.reads.isEmpty())
+    }
+
+    @Test
+    fun aLockForgetsTheScannedContexts() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.Loaded(text, ImportSource.QR))
+        assertTrue(add.state.value.scanned)
+        vault.lock()
+        assertEquals(AddClusterState(), add.state.value)
+    }
+
+    @Test
+    fun theReminderToCloseTheCodeStaysThroughTheReviewAndGoesWithStartOver() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.Loaded(text, ImportSource.QR))
+        add.onIntent(AddClusterIntent.Continue)
+        add.onIntent(AddClusterIntent.StepBack)
+        assertEquals(AddClusterStep.CONTEXTS, add.state.value.step)
+        assertTrue(add.state.value.scanned)
+        add.onIntent(AddClusterIntent.StartOver)
+        assertEquals(AddClusterState(), add.state.value)
     }
 }

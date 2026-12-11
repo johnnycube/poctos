@@ -13,6 +13,14 @@
     <!-- Lets every window hide overlays of other apps (Window.setHideOverlayWindows, API 31+), so a
          tapjacking overlay cannot sit over a confirmation. Normal protection level, granted at install. -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <!-- Only for scanning a talosconfig QR code (backlog P2-4): a runtime permission, asked when the user picks that
+         source and nowhere else. The camera is optional: the CAMERA permission implies android.hardware.camera and its
+         autofocus as required features, so both are declared optional here, and camera.any as in pock8s; a device
+         without a camera still installs the app and imports from a file or by pasting. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Secure by default: nothing about a cluster leaves the device through backups, no cleartext
          traffic and no user-installed CA (docs/spec.md, "Security model"). -->
     <application
@@ -39,5 +47,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Started only by the import; not exported, so no other app can start it or receive what it scans. It ends
+             when it stops, and an empty task affinity keeps it out of other apps' tasks. -->
+        <activity
+            android:name=".app.clusters.QrScanActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
     </application>
 </manifest>

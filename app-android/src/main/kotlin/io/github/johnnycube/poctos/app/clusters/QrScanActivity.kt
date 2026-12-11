@@ -1,0 +1,162 @@
+package io.github.johnnycube.poctos.app.clusters
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.util.Size
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.camera.core.AspectRatio
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import io.github.johnnycube.poctos.R
+import io.github.johnnycube.poctos.app.PoctosApplication
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Scans one QR code that holds a talosconfig (backlog P2-4). Not exported; only the import starts it, after the camera
+ * was allowed ([TalosconfigSources.scan] asks, over the import screen, so the dialog stands beside the sentence that
+ * the camera is used only for this scan).
+ *
+ * A port of pock8s's scanner with three changes the design asks of both apps (poctos-0.5 design, 1.5):
+ * - Analysis at 1920x1080 ([analysisResolution]). CameraX's default of 640x480 leaves about 2.5 pixels per module for
+ *   the version 30 to 32 code of one read-only context, too few to read reliably.
+ * - It ends in [onStop]. Leaving the app or turning the screen off closes the camera and the scan, so the scanner
+ *   never stays on top of an app that locks; only a configuration change keeps it.
+ * - The frame's copy is zeroed after each decode ([QrFrameDecoder]).
+ *
+ * Frames are decoded on the device with ZXing: no `ImageCapture`, no `VideoCapture`, no file, no bitmap, no log. The
+ * first decoded result goes to the app-scoped [TalosconfigSources] in memory, never into the result intent, so it
+ * cannot reach another app or the saved instance state; the import reads it only while the app is unlocked. The window
+ * is `FLAG_SECURE` like every window of the app (`SecureWindowPolicy`).
+ */
+class QrScanActivity : ComponentActivity() {
+    private val done = AtomicBoolean(false)
+    private lateinit var analysis: ExecutorService
+    private val decoder = QrFrameDecoder()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        analysis = Executors.newSingleThreadExecutor()
+        when {
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) -> finishWith(RESULT_NO_CAMERA)
+            // The import asks before it starts the scanner; the permission can still be revoked in between.
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ->
+                finishWith(RESULT_CAMERA_DENIED)
+            else -> startCamera()
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The app went away or the screen went off: no camera and no scan behind it. A decode that won the race has
+        // already delivered; the import reads it only while unlocked.
+        if (!isChangingConfigurations && done.compareAndSet(false, true)) finishWith(RESULT_CANCELED)
+    }
+
+    override fun onDestroy() {
+        analysis.shutdown()
+        super.onDestroy()
+    }
+
+    private fun startCamera() {
+        val preview = PreviewView(this)
+        val hint = TextView(this).apply {
+            setText(R.string.qr_scan_hint)
+            setTextColor(0xFFFFFFFF.toInt())
+            setBackgroundColor(HINT_BACKGROUND)
+        }
+        // Windows are edge to edge: keep the hint clear of the status bar and the camera cutout.
+        ViewCompat.setOnApplyWindowInsetsListener(hint) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(bars.left + PADDING, bars.top + PADDING, bars.right + PADDING, PADDING)
+            insets
+        }
+        setContentView(
+            FrameLayout(this).apply {
+                addView(preview, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                addView(hint, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            },
+        )
+        val future = ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            val provider = try {
+                future.get()
+            } catch (_: Exception) {
+                finishWith(RESULT_NO_CAMERA)
+                return@addListener
+            }
+            if (done.get() || isFinishing) return@addListener
+            val selector = analysisResolution()
+            val previewUse = Preview.Builder().setResolutionSelector(selector).build().also { it.surfaceProvider = preview.surfaceProvider }
+            val analysisUse = ImageAnalysis.Builder()
+                .setResolutionSelector(selector)
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+                .also { it.setAnalyzer(analysis, ::analyse) }
+            try {
+                provider.unbindAll()
+                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, previewUse, analysisUse)
+            } catch (_: IllegalArgumentException) {
+                finishWith(RESULT_NO_CAMERA)
+            } catch (_: IllegalStateException) {
+                finishWith(RESULT_NO_CAMERA)
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun analyse(image: ImageProxy) {
+        image.use {
+            if (done.get()) return
+            val plane = it.planes.firstOrNull() ?: return
+            val decoded = decoder.decode(plane.buffer, plane.rowStride, it.width, it.height) ?: return
+            if (done.compareAndSet(false, true)) {
+                runOnUiThread {
+                    (application as PoctosApplication).graph.talosconfigSources.deliverScan(decoded)
+                    finishWith(RESULT_OK)
+                }
+            }
+        }
+    }
+
+    private fun finishWith(code: Int) {
+        // Ends analysis, and keeps onStop from overwriting the result.
+        done.set(true)
+        setResult(code)
+        finish()
+    }
+
+    companion object {
+        const val RESULT_CAMERA_DENIED = RESULT_FIRST_USER + 1
+        const val RESULT_NO_CAMERA = RESULT_FIRST_USER + 2
+
+        /** The analysis size asked for: about 6 pixels per module for a version 30 code that fills 80 % of the short side. */
+        val ANALYSIS_SIZE = Size(1920, 1080)
+
+        /**
+         * 1920x1080 in 16:9, else the closest larger size, else the closest smaller one: a phone without that size still
+         * scans, at the best size it has. The preview uses the same, so both show the same part of the sensor.
+         */
+        fun analysisResolution(): ResolutionSelector = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy(AspectRatio.RATIO_16_9, AspectRatioStrategy.FALLBACK_RULE_AUTO))
+            .setResolutionStrategy(ResolutionStrategy(ANALYSIS_SIZE, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+            .build()
+
+        private const val PADDING = 48
+        private const val HINT_BACKGROUND = 0x99000000.toInt()
+    }
+}
