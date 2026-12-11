@@ -113,6 +113,7 @@ import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -202,7 +203,15 @@ private fun WindowNotice(notice: WindowRequest) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         StatusGlyph(HealthState.FAILED)
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        // A failure can carry a server's words, such as the names of its certificate: untrusted text, whole.
+        UntrustedText(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = Int.MAX_VALUE,
+            allowLineBreaks = true,
+            maxLength = EXPANDABLE_MAX_LENGTH,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 
@@ -451,7 +460,14 @@ private fun FollowSteps(host: String, follow: FollowState) {
         UntrustedText(stringResource(Res.string.write_progress_late, host), style = MaterialTheme.typography.bodyMedium, maxLines = 4)
     }
     follow.failure?.takeIf { !follow.done && !it.isConnectivity }?.let {
-        Text(stringResource(Res.string.write_progress_poll_failed, failureText(it)), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+        UntrustedText(
+            stringResource(Res.string.write_progress_poll_failed, failureText(it)),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textMuted,
+            maxLines = Int.MAX_VALUE,
+            allowLineBreaks = true,
+            maxLength = EXPANDABLE_MAX_LENGTH,
+        )
     }
 }
 

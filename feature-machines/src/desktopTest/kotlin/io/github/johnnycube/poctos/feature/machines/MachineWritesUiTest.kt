@@ -16,12 +16,19 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.NotSentReason
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_lapsed
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_server_changed
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
+import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -124,7 +131,43 @@ class MachineWritesUiTest {
         onNodeWithText("Not sent: the confirmation was not accepted. Nothing was sent.").assertExists()
     }
 
+    /**
+     * Review L2: the names of a server's certificate reach these lines. They are drawn as untrusted text, a direction
+     * override as its code point, and whole at twice the font size on a small phone.
+     */
+    @Test
+    fun aFailedWindowRequestShowsTheCertificatesNamesAsUntrustedText() = ScreenshotMatrix.render(
+        phone,
+        height = 900,
+        width = 320,
+        fontScale = 2f,
+        content = { MachineActions(WriteSamples.closed.copy(windowNotice = WindowRequest.Failed(mismatch)), {}) },
+    ) {
+        assertWholeContaining(SHOWN_NAMES)
+        onNodeWithText("\u202E", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedPollWhileFollowingShowsTheCertificatesNamesAsUntrustedText() = ScreenshotMatrix.render(
+        phone,
+        height = 900,
+        width = 320,
+        fontScale = 2f,
+        content = {
+            val progress = WriteSamples.leaving.progress!!
+            val state = WriteSamples.leaving.copy(progress = progress.copy(follow = progress.follow!!.copy(failure = mismatch)))
+            MachineWriteOverlay(state, {}, OverlayPlacement.forPalette(LayoutClass.COMPACT))
+        },
+    ) {
+        assertWholeContaining(SHOWN_NAMES)
+        onNodeWithText("\u202E", substring = true).assertDoesNotExist()
+    }
+
+    private val phone = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.LIGHT)
+    private val mismatch = TalosFailure.ServerNameMismatch("talos.lan", listOf("talos-\u202Erekrow", "10.20.0.11"), everyEndpoint = true)
+
     private companion object {
+        const val SHOWN_NAMES = "The certificate names talos-‹U+202E›rekrow, 10.20.0.11."
         const val LAPSED_TEXT =
             "Not sent: the app locked or went to the background, the write window closed, or the confirmation ran out before it went " +
                 "out. Nothing was sent."
