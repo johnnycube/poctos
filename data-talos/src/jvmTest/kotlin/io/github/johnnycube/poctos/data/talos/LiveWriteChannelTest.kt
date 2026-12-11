@@ -350,11 +350,14 @@ class LiveWriteChannelTest {
 
         companion object {
             fun of(endpoint: String): HostPort {
+                // A URL without a port is dialled at 443, as talos-kmp 0.4.0 and talosctl dial it.
+                val url = endpoint.trim().startsWith("https://")
+                val default = if (url) URL_PORT else APID_PORT
                 val value = endpoint.trim().removePrefix("https://").trimEnd('/')
                 return when {
-                    value.startsWith("[") -> HostPort(value.substring(1, value.indexOf(']')), value.substringAfter("]:", "$APID_PORT").toInt())
+                    value.startsWith("[") -> HostPort(value.substring(1, value.indexOf(']')), value.substringAfter("]:", "$default").toInt())
                     value.count { it == ':' } == 1 -> HostPort(value.substringBefore(':'), value.substringAfter(':').toInt())
-                    else -> HostPort(value, APID_PORT)
+                    else -> HostPort(value, default)
                 }
             }
         }
@@ -450,6 +453,7 @@ class LiveWriteChannelTest {
 
     private companion object {
         const val APID_PORT = 50000
+        const val URL_PORT = 443
 
         /** How long the started row waits after the cut: the client sees its pooled connection close, then sends. */
         const val CUT_SETTLE_MS = 500L

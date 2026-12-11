@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.domain.write
 
+import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 
 /**
@@ -10,10 +11,10 @@ import io.github.johnnycube.poctos.domain.model.TalosCluster
  * channel compared the gateway's report instead).
  *
  * Endpoints are compared structurally, never as strings, read as talos-kmp's `TalosEndpoint.parse` reads them
- * ([normalised]): the host lower-cased, an IPv6 host with or without brackets, and the port made explicit (50000, apid's,
- * when absent). An endpoint that does not read that way admits nothing. The domain keeps this reading of its own: it has
- * no library, and the strictest friction of a server (Q96, [sameServer]) is decided here; the write channel's tests hold it
- * to the library's parser.
+ * ([normalised], [EndpointAddress]): the host lower-cased, an IPv6 host with or without brackets, and the port made
+ * explicit (50000, apid's, when absent; 443 for a URL that names none). An endpoint that does not read that way admits
+ * nothing. The domain keeps this reading of its own: it has no library, and the strictest friction of a server (Q96,
+ * [sameServer]) is decided here; the write channel's tests hold it to the library's parser.
  *
  * The CA is bound too ([caPem]): talos-kmp names the trust of every attempt (`OutgoingWrite.trust`, the SHA-256 of each
  * certificate of the client's CA, from its own TLS setup), and the write channel compares it with the digests of this PEM,
@@ -57,35 +58,13 @@ data class ConfirmedServer private constructor(
         /** For a ticket whose cluster the window does not know (a test's forged ticket): admits nothing. */
         val NOWHERE: ConfirmedServer = ConfirmedServer(null, null)
 
-        private const val APID_PORT = 50000
-        private const val MAX_PORT = 65535
-
         /**
          * `host:port` with a lower-case host and an explicit port, an IPv6 host in brackets; null when [endpoint] is none.
-         * It reads an endpoint exactly as talos-kmp's `TalosEndpoint.parse`, which the gateway connects with and the
-         * import checks with (A2 review M1): a leading `https://` and trailing slashes go, `[v6]` and `[v6]:port` keep
-         * their brackets apart, one colon is `host:port`, more than one a bare IPv6 address on apid's port, and the host
-         * has no whitespace and none of `/?#@`. Only the host's case is folded on top, as a host name's case means nothing.
+         * It reads an endpoint as [EndpointAddress.parse], the domain's copy of talos-kmp's `TalosEndpoint.parse`, which
+         * the gateway connects with and the import checks with (A2 review M1), and so names the address an attempt is
+         * dialled at: `https://host` is `host:443` since talos-kmp 0.4.0, as `talosctl` dials it. Only the host's case is
+         * folded on top, as a host name's case means nothing.
          */
-        fun normalised(endpoint: String): String? {
-            val value = endpoint.trim().removePrefix("https://").trimEnd('/')
-            if (value.isEmpty()) return null
-            val (host, port) = if (value.startsWith("[")) {
-                val close = value.indexOf(']')
-                if (close <= 1) return null
-                val rest = value.substring(close + 1)
-                value.substring(1, close) to (if (rest.isEmpty()) APID_PORT else rest.removePrefix(":").toIntOrNull() ?: return null)
-            } else {
-                when (value.count { it == ':' }) {
-                    0 -> value to APID_PORT
-                    1 -> value.substringBefore(':') to (value.substringAfter(':').toIntOrNull() ?: return null)
-                    // A bare IPv6 address, on apid's port.
-                    else -> value to APID_PORT
-                }
-            }
-            if (host.isEmpty() || host.any { it.isWhitespace() || it in "/?#@" } || port !in 1..MAX_PORT) return null
-            val folded = host.lowercase()
-            return if (':' in folded) "[$folded]:$port" else "$folded:$port"
-        }
+        fun normalised(endpoint: String): String? = EndpointAddress.parse(endpoint)?.toString()?.lowercase()
     }
 }

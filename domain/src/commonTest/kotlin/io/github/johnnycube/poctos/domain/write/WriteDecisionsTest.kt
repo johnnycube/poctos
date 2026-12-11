@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 class WriteDecisionsTest {
     private val target = WriteTarget("10.0.0.21", "talos-worker-1.lab", controlPlane = false)
     private val lab = Fixtures.cluster(id = "lab", endpoints = listOf("cp-1.lab")).copy(caFingerprint = CaFingerprint("ab".repeat(32)))
-    private val labAgain = Fixtures.cluster(id = "lab-2", endpoints = listOf("https://cp-1.lab/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
+    private val labAgain = Fixtures.cluster(id = "lab-2", endpoints = listOf("https://cp-1.lab:50000/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
     private val edge = Fixtures.cluster(id = "edge", endpoints = listOf("cp-1.edge")).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
 
     @Test

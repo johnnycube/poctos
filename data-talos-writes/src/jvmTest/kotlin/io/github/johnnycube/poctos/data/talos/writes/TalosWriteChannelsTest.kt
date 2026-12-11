@@ -205,7 +205,7 @@ class TalosWriteChannelsTest {
     /**
      * A cluster whose stored endpoints read as a talosconfig may write them, `https://host/` and `host:port/` (A2 review
      * M1), as the import and the gateway accept them: the ticket's server reads them the same, so the write goes out to
-     * the endpoints talos-kmp names for them.
+     * the endpoints talos-kmp names for them, `https://host/` at 443.
      */
     @Test
     fun aClusterWithEndpointsWrittenAsUrlsSends() = runTest {
@@ -218,7 +218,10 @@ class TalosWriteChannelsTest {
         assertEquals(WriteResult.Accepted("actor-1", ""), send(urlTicket(), cluster = urls.id))
         dials = listOf("cp-3.lab:50000")
         assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(urlTicket(), cluster = urls.id))
-        assertEquals(listOf("reboot(10.0.0.21) at cp-1.lab:50000"), calls)
+        // talos-kmp 0.3 dialled https://cp-1.lab/ at 50000; 0.4.0 dials it at 443 (Q145), and only that is confirmed.
+        dials = listOf("cp-1.lab:50000")
+        assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(urlTicket(), cluster = urls.id))
+        assertEquals(listOf("reboot(10.0.0.21) at cp-1.lab:443"), calls)
     }
 
     /**
@@ -230,7 +233,8 @@ class TalosWriteChannelsTest {
     fun theTicketsReadingOfAnEndpointIsTheLibrarys() = runTest {
         val forms = listOf(
             "10.0.0.10", "10.0.0.10:50001", "CP-1.Lab", "cp-1.lab:50000", "https://cp-1.lab/", "cp-1.lab:50000//", "fd00::1",
-            "[FD00::1]", "[fd00::1]:6443", "https://[fd00::1]/", "[fd00::1]50001", " cp-1.lab ",
+            "[FD00::1]", "[fd00::1]:6443", "https://[fd00::1]/", "[fd00::1]50001", " cp-1.lab ", "https://cp-1.lab:8443",
+            "https://cp-1.lab:50000/", "https://fd00::1",
         )
         forms.forEach { form ->
             val stored = Fixtures.cluster(id = "form", endpoints = listOf(form), roles = Fixtures.roles(TalosRole.ADMIN))
