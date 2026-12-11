@@ -21,10 +21,16 @@ pock8s's, minus what does not apply to a Talos browser.
 
 ## Server trust
 
-- Every connection is mutual TLS to apid, on port 50000 unless the talosconfig names another: poctos authenticates
-  with the client certificate of the talosconfig, and the machine with its server certificate.
-- TLS 1.3 only, as Talos speaks it. An endpoint that offers an older version is refused and named as such, never
-  used.
+- Every connection is mutual TLS to apid, on port 50000 unless the talosconfig names another (443 for an endpoint
+  written as `https://talos.example`, as with `talosctl`): poctos authenticates with the client certificate of the
+  talosconfig, and the machine with its server certificate, which must name the address poctos connects to.
+- poctos follows the phone's proxy: a Wi-Fi proxy, a proxy configuration file, or a SOCKS proxy Android names, as
+  `talosctl` follows `HTTPS_PROXY`. Through an HTTP proxy poctos asks for a tunnel to the endpoint's host and port, so
+  the proxy learns which endpoint you connect to and when, and nothing else: the mutual TLS runs through the tunnel to
+  the machine, the proxy cannot read it, and a change breaks the connection. A proxy that asks for a password or
+  refuses the tunnel leaves the cluster out of reach; poctos sends it nothing more.
+- A talosconfig that signs in through Omni, with keys of a browser login and Omni's web certificate, is refused at the
+  import: it would need a second way to trust a server.
 - The CA of the talosconfig is the only trust anchor for its cluster. System CAs and CAs installed by you or a device
   administrator are never trusted for a cluster, there is no trust on first use and no "continue anyway".
 - Before the import, the review shows the full SHA-256 fingerprint of the CA, so you can compare it.

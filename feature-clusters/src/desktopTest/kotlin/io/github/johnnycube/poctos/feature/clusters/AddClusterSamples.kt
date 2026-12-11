@@ -31,6 +31,11 @@ internal object AddClusterSamples {
         selected = setOf("homelab"),
     )
     val reviewReader = AddClusterState(step = AddClusterStep.REVIEW, contexts = listOf(homelab), selected = setOf("homelab"))
+    /** P2-11, Q145: endpoints written as URLs, one without a port (443) and one with apid's, beside a plain one. */
+    val reviewUrlEndpoint = Fixtures.context(
+        "behind-proxy",
+        endpoints = listOf("https://talos.example.invalid", "https://[2001:db8:20::11]:50000/", "192.168.10.11"),
+    ).let { AddClusterState(step = AddClusterStep.REVIEW, contexts = listOf(it), selected = setOf(it.name)) }
     val reviewMixed = AddClusterState(
         step = AddClusterStep.REVIEW,
         contexts = listOf(admin, operator, custom),

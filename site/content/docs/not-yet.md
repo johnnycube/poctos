@@ -19,7 +19,10 @@ These are not in it:
 - **No QR import** of a talosconfig. Import a file or paste the text. Planned for 0.5.
 - **No Kubernetes view.** That is [pock8s](https://pock8s.johanneskueber.com), poctos's sibling for the Kubernetes
   side of the same cluster.
-- **No Omni or proxy endpoints.** Whether talosconfigs of Omni clusters work is an open question; 0.5 answers it.
+- **No sign-in through Omni.** A context of an Omni talosconfig, which signs in with Omni's own keys instead of a
+  client certificate, is refused with that reason (see [Omni](../add-cluster/#omni)). Use a talosconfig with a client
+  certificate. Omni's sign-in is not planned. Endpoints behind a load balancer or port forward work when it passes TCP
+  through to the nodes ([Endpoints behind a proxy](../add-cluster/#endpoints-behind-a-proxy)).
 - **Android only.** There is no iOS, desktop or web app. The shared code is multiplatform, but the connection to the
   Talos API runs on the JVM for now.
 - **No store listing.** The APK is attached to each [GitHub Release](https://github.com/johnnycube/poctos/releases);

@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.shell
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.TalosCluster
@@ -163,7 +164,8 @@ class ShellViewModel(
 
     private fun row(cluster: TalosCluster, notices: List<CertificateNotice>?, windowLeft: Duration?): ClusterRow = ClusterRow(
         badge = badgeOf(cluster).copy(writeWindowLeft = windowLeft),
-        endpoints = cluster.endpoints,
+        // An endpoint written as a URL goes to its port or 443, not apid's 50000 (Q145): its address says so.
+        endpoints = cluster.endpoints.map { endpoint -> EndpointAddress.parse(endpoint)?.takeIf { it.writtenAsUrl }?.toString() ?: endpoint },
         nodes = cluster.nodes,
         certificateNotAfter = cluster.identity.notAfter,
         certificateNotices = notices,

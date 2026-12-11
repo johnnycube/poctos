@@ -9,8 +9,12 @@ weight: 12
 poctos could not complete a connection to the machine. Either it is not reachable from the phone, or the machine
 presented a certificate that the CA of your talosconfig did not sign, and poctos never trusts any other CA.
 
-- Check that the phone reaches the endpoint on its port, 50000 unless the talosconfig names another: the same Wi-Fi,
-  or the VPN that carries the cluster's network, turned on.
+- Check that the phone reaches the endpoint on its port, 50000 unless the talosconfig names another, and 443 for an
+  endpoint written as `https://talos.example`: the same Wi-Fi, or the VPN that carries the cluster's network, turned on.
+- A cluster imported with poctos 0.3.0 or older whose endpoint is written as `https://talos.example` now connects to
+  port 443, as `talosctl` does; those versions used 50000. Home shows the address it connects to. To keep 50000,
+  import the talosconfig again with the endpoint written as `https://talos.example:50000` or as `talos.example`, and
+  remove the old cluster.
 - On Android 17, check [local network access](../local-network/).
 - Check that the talosconfig belongs to this cluster. A cluster that was recreated has a new CA, and a talosconfig
   of the old one cannot connect. Import a talosconfig of the new cluster.
@@ -40,12 +44,6 @@ With several endpoints, poctos tries the next one first; you see this failure on
 Pull down to refresh, or tap **Retry**, after you fixed the cause. **Every 30 s** stops asking only when every
 endpoint of the cluster answers this way; while another one is just out of reach, it goes on asking.
 
-## A talosconfig from Omni cannot be imported
-
-Its contexts sign in through Omni with Omni's own keys, not with a client certificate, so poctos refuses them with
-that reason. Ask the Omni admin for a talosconfig with a client certificate that reaches the machines directly, or use
-a cluster you reach directly. See [Omni](../add-cluster/#omni).
-
 ## "The endpoint's certificate does not name …"
 
 The full text: "The endpoint's certificate does not name talos.example. Add the name to machine.certSANs; no reboot is
@@ -66,6 +64,19 @@ pauses when every endpoint of the cluster answers this way; then pull down to re
 added the name.
 
 {{< screenshot src="feature-machines/members-name-mismatch/compact-dark.png" alt="The member list failed: the endpoint's certificate does not name k8s-lb.example.invalid; add the name to machine.certSANs, no reboot is needed; the certificate names talos-cp-1, 10.20.0.11, fd00:20::11, 127.0.0.1 and ::1; a Retry button" caption="A name missing from the node's certificate" >}}
+
+## Endpoints behind a proxy or load balancer
+
+A load balancer, port forward or virtual IP in front of the nodes works when it passes TCP through to apid on the nodes
+and its name is in `machine.certSANs` (above). One that ends TLS itself cannot: the client certificate must reach the
+node. Then poctos says that the endpoint does not speak TLS 1.3, or that it cannot be reached. An endpoint written as
+`https://talos.example` goes to port 443, as with `talosctl`; write `https://talos.example:50000` or `talos.example` for
+apid's port. See [Endpoints behind a proxy](../add-cluster/#endpoints-behind-a-proxy).
+
+poctos follows the phone's proxy, a Wi-Fi proxy or a proxy configuration file, as `talosctl` follows `HTTPS_PROXY`.
+If a cluster is reachable without it but not through it, the proxy may refuse the connection or ask for a password,
+which poctos cannot give: the cluster then cannot be reached. Turn the proxy off for that network, or exempt the
+cluster's addresses from it.
 
 ## A talosconfig from Omni cannot be imported
 

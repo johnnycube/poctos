@@ -4,6 +4,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -117,6 +118,26 @@ class AddClusterUiTest {
         }) {
             onNodeWithText(reason).assertExists()
             assertWhole("example-omni-cluster", "https://example.omni.invalid")
+        }
+    }
+
+    /** P2-11, Q145: under each endpoint written as a URL, the address dialled, whole at any font size; under a plain endpoint, nothing. */
+    @Test
+    fun theReviewSaysWhereAnEndpointWrittenAsAUrlGoes() {
+        ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.reviewUrlEndpoint, {}, {}, {}) }) {
+            onNodeWithText(
+                "poctos connects to talos.example.invalid:443: a URL without a port goes to 443, as with talosctl, not to apid's 50000.",
+            ).assertExists()
+            onNodeWithText("poctos connects to [2001:db8:20::11]:50000.").assertExists()
+            onAllNodesWithTag(AddClusterTags.DIALLED).assertCountEquals(2)
+        }
+        ScreenshotMatrix.render(compact, height = 6000, width = 320, fontScale = 2f, content = {
+            AddClusterScreen(AddClusterSamples.reviewUrlEndpoint, {}, {}, {})
+        }) {
+            assertWhole(
+                "poctos connects to talos.example.invalid:443: a URL without a port goes to 443, as with talosctl, not to apid's 50000.",
+                "poctos connects to [2001:db8:20::11]:50000.",
+            )
         }
     }
 

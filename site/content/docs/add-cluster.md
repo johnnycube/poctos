@@ -67,7 +67,8 @@ A context that cannot work says why and cannot be chosen:
 Before anything is stored, the review shows each chosen context:
 
 - the role advice and the roles of the certificate,
-- the endpoints, and the nodes, or "none: the endpoint answers" when the context names no node,
+- the endpoints, and the nodes, or "none: the endpoint answers" when the context names no node; under an endpoint
+  written as a URL, the address poctos connects to (see [Endpoints behind a proxy](#endpoints-behind-a-proxy)),
 - the full SHA-256 fingerprint of the cluster CA,
 - the certificate's subject, the date it is valid until, and the key type.
 
@@ -110,6 +111,34 @@ a talosconfig with a CA, a client certificate and its key." Signing in through O
 [Roadmap](../roadmap/#not-planned).
 
 {{< screenshot src="feature-clusters/add-contexts-omni/compact-dark.png" alt="Choose contexts: example-omni-cluster with its Omni URL cannot be chosen and says that it signs in through Omni and that poctos needs a talosconfig with a client certificate; homelab beside it is chosen" caption="An Omni context says why it cannot be imported" >}}
+
+## Endpoints behind a proxy
+
+An endpoint does not have to be a node: a load balancer, a port forward or a virtual IP in front of the nodes works,
+as long as it passes the TCP connection through to apid. The mutual TLS then runs from the phone to the node, and
+nothing in between can read it. Two things must hold:
+
+- **The node's certificate names the address.** Talos puts each node's own addresses and `machine.certSANs` into
+  apid's certificate. For a DNS name or an address in front of the nodes, add it to `machine.certSANs`; no reboot is
+  needed, for example with `talosctl patch mc --mode no-reboot --patch '{"machine":{"certSANs":["talos.example"]}}'`
+  on each node. Otherwise poctos says that the endpoint's certificate does not name it, and which names it has; see
+  [Troubleshooting](../troubleshooting/#the-endpoints-certificate-does-not-name-).
+- **Nothing ends TLS on the way.** A proxy or load balancer that ends TLS itself cannot pass on the client
+  certificate; poctos then says that the endpoint does not speak TLS 1.3, or that it cannot be reached.
+
+An endpoint written as a URL goes where `talosctl` sends it: `https://talos.example` to port 443,
+`https://talos.example:50000` to the port it names, and `talos.example` without `https://` to apid's port 50000. The
+review says under such an endpoint which address poctos connects to, and Home shows that address for it.
+
+{{< screenshot src="feature-clusters/add-review-url-endpoint/compact-dark.png" alt="Review of the context behind-proxy: under the endpoint https://talos.example.invalid it says that poctos connects to talos.example.invalid:443 because a URL without a port goes to 443, as with talosctl, not to apid's 50000; under https://[2001:db8:20::11]:50000/ that poctos connects to [2001:db8:20::11]:50000" caption="The review says where an endpoint written as a URL goes" >}}
+
+**After an update from poctos 0.3.0 or older:** these versions connected to `https://talos.example` on port 50000. A
+cluster imported then with such an endpoint now connects to port 443, and Home shows it as `talos.example:443`. If apid
+answers on 50000 there, as it does unless something in front of it listens on 443, import the talosconfig again with the
+endpoint written as `https://talos.example:50000` or as `talos.example`, then remove the old cluster.
+
+poctos also follows the phone's proxy, if your network or you set one (a Wi-Fi proxy or a proxy configuration
+file): see [Security](/security/#server-trust).
 
 ## After the import
 

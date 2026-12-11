@@ -37,6 +37,12 @@ class AddClusterScreenshotTest {
     @Test
     fun reviewReader() = ScreenshotMatrix.capture("add-review-reader") { AddClusterScreen(AddClusterSamples.reviewReader, {}, {}, {}) }
 
+    /** P2-11, Q145: the review says where an endpoint written as a URL goes, 443 when it names no port. */
+    @Test
+    fun reviewUrlEndpoint() = ScreenshotMatrix.capture("add-review-url-endpoint", height = 1100) {
+        AddClusterScreen(AddClusterSamples.reviewUrlEndpoint, {}, {}, {})
+    }
+
     /**
      * The CA fingerprint on the narrowest common phone, 320 dp, at the normal and at twice the font size: two halves of
      * eight groups, a half wrapping between groups where it must, never inside one.

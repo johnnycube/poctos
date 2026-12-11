@@ -79,6 +79,17 @@ class ShellViewModelTest {
         assertFalse(state.consumesBack)
     }
 
+    /**
+     * Q145: an endpoint stored as a URL is shown as the address poctos dials, `https://cp-1.lab` as `cp-1.lab:443`, so a
+     * cluster stored when poctos dialled it at 50000 shows the change; the others as stored.
+     */
+    @Test
+    fun homeShowsTheAddressDialledForAnEndpointWrittenAsAUrl() = runTest {
+        clusters.save(Fixtures.cluster(id = "urls", name = "urls", endpoints = listOf("https://cp-1.lab", "https://[fd00::1]:50000/", "10.0.0.3")))
+        val row = viewModel().state.value.clusters.single { it.badge.name == "urls" }
+        assertEquals(listOf("cp-1.lab:443", "[fd00::1]:50000", "10.0.0.3"), row.endpoints)
+    }
+
     /** The notices are worked out apart from the rows; until then a row has none, not "none to say". */
     @Test
     fun aRowHasNoNoticesUntilTheyAreKnown() = runTest {

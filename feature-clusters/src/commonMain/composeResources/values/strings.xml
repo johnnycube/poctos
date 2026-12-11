@@ -27,6 +27,8 @@
     <string name="add_review_body">poctos trusts only this CA for the cluster's connections. If you know its fingerprint, compare it now.</string>
     <string name="add_field_roles">Roles</string>
     <string name="add_field_endpoints">Endpoints</string>
+    <string name="add_endpoint_dialled">poctos connects to %1$s.</string>
+    <string name="add_endpoint_dialled_https">poctos connects to %1$s: a URL without a port goes to 443, as with talosctl, not to apid's 50000.</string>
     <string name="add_field_nodes">Nodes</string>
     <string name="add_field_nodes_none">none: the endpoint answers</string>
     <string name="add_field_ca">CA fingerprint (SHA-256)</string>

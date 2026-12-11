@@ -42,6 +42,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.johnnycube.poctos.domain.model.ContextPreview
+import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
@@ -56,6 +57,8 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_body
 import io.github.johnnycube.poctos.feature.clusters.resources.add_clipboard_empty
 import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_count
 import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_title
+import io.github.johnnycube.poctos.feature.clusters.resources.add_endpoint_dialled
+import io.github.johnnycube.poctos.feature.clusters.resources.add_endpoint_dialled_https
 import io.github.johnnycube.poctos.feature.clusters.resources.add_field_ca
 import io.github.johnnycube.poctos.feature.clusters.resources.add_field_endpoints
 import io.github.johnnycube.poctos.feature.clusters.resources.add_field_key
@@ -121,6 +124,7 @@ object AddClusterTags {
     const val REVIEW = "add-review"
     const val IMPORT = "add-import"
     const val BACK = "add-back"
+    const val DIALLED = "add-dialled"
 
     fun context(name: String): String = "add-context-$name"
 }
@@ -345,7 +349,10 @@ private fun ReviewCard(context: ContextPreview) {
                 Text(context.roles.names.ifEmpty { listOf("–") }.joinToString(", "), style = PoctosTheme.type.mono)
             }
             Field(stringResource(Res.string.add_field_endpoints)) {
-                context.endpoints.forEach { UntrustedText(it, style = PoctosTheme.type.mono, maxLines = NAME_LINES) }
+                context.endpoints.forEach { endpoint ->
+                    UntrustedText(endpoint, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
+                    EndpointAddress.parse(endpoint)?.takeIf { it.writtenAsUrl }?.let { DialledAddress(it) }
+                }
             }
             Field(stringResource(Res.string.add_field_nodes)) {
                 if (context.nodes.isEmpty()) {
@@ -374,6 +381,27 @@ private fun ReviewCard(context: ContextPreview) {
             context.issues.forEach { IssueLine(it) }
         }
     }
+}
+
+/**
+ * Where an endpoint written as a URL goes (P2-11, Q145): its port, or 443 when it names none, as `talosctl` dials it,
+ * not apid's 50000. Said under the endpoint, so the review hides no port.
+ */
+@Composable
+private fun DialledAddress(address: EndpointAddress) {
+    val text = if (address.port == EndpointAddress.URL_PORT) {
+        stringResource(Res.string.add_endpoint_dialled_https, address.toString())
+    } else {
+        stringResource(Res.string.add_endpoint_dialled, address.toString())
+    }
+    UntrustedText(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = PoctosTheme.colors.textMuted,
+        // Whole: the port is the point of it.
+        maxLines = Int.MAX_VALUE,
+        modifier = Modifier.testTag(AddClusterTags.DIALLED),
+    )
 }
 
 @Composable

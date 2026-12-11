@@ -39,6 +39,7 @@ data class ShellState(
 @Immutable
 data class ClusterRow(
     val badge: ClusterBadge,
+    /** As stored, but an endpoint written as a URL as the address dialled (`host:port`), whose port is not apid's. */
     val endpoints: List<String>,
     val nodes: List<String>,
     val certificateNotAfter: Instant?,
