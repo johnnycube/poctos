@@ -2,21 +2,14 @@ package io.github.johnnycube.poctos.app.platform
 
 import android.Manifest
 import android.app.Application
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.johnnycube.poctos.domain.model.HostLocality
 import io.github.johnnycube.poctos.domain.model.LocalNetworkAddresses
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
@@ -24,13 +17,11 @@ import io.github.johnnycube.poctos.domain.port.LocalNetworkAccess
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.lang.ref.WeakReference
 import java.net.InetAddress
 import java.net.UnknownHostException
-import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -96,24 +87,7 @@ class AndroidLocalNetworkAccess(
     /** Returns once the app is back in the foreground: the user went to the settings and came back. */
     override suspend fun openSettings(): LocalNetworkPermission = withContext(Dispatchers.Main.immediate) {
         if (!gated) return@withContext permission()
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", application.packageName, null))
-        val host = activity?.get()?.takeUnless { it.isFinishing || it.isDestroyed }
-        if (host == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val lifecycle = ProcessLifecycleOwner.get().lifecycle
-        suspendCancellableCoroutine { continuation ->
-            var left = false
-            val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_STOP) left = true
-                if (event == Lifecycle.Event.ON_START && left && continuation.isActive) continuation.resume(Unit)
-            }
-            lifecycle.addObserver(observer)
-            continuation.invokeOnCancellation { application.mainExecutor.execute { lifecycle.removeObserver(observer) } }
-            try {
-                (host ?: application).startActivity(intent)
-            } catch (_: ActivityNotFoundException) {
-                if (continuation.isActive) continuation.resume(Unit)
-            }
-        }
+        openAppSettings(application, activity?.get())
         permission()
     }
 
