@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,6 +47,7 @@ import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.clusters.resources.Res
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_admin
@@ -178,21 +180,25 @@ fun AddClusterScreen(
                     AddClusterStep.CONTEXTS -> ContextsStep(state, onIntent)
                     AddClusterStep.REVIEW -> ReviewStep(state, onIntent)
                 }
-                state.failure?.let { failure ->
-                    UntrustedText(
-                        failureText(failure),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PoctosTheme.colors.status(HealthState.FAILED),
-                        maxLines = 6,
-                        allowLineBreaks = true,
-                        // Up to the gateway's 300 characters of a server's message and the sentence around it.
-                        maxLength = EXPANDABLE_MAX_LENGTH,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
+                // The source step shows its failure beside the file and paste buttons it belongs to.
+                if (state.step != AddClusterStep.SOURCE) state.failure?.let { FailureText(it) }
             }
         }
     }
+}
+
+@Composable
+private fun FailureText(failure: TalosFailure) {
+    UntrustedText(
+        failureText(failure),
+        style = MaterialTheme.typography.bodyMedium,
+        color = PoctosTheme.colors.status(HealthState.FAILED),
+        maxLines = 6,
+        allowLineBreaks = true,
+        // Up to the gateway's 300 characters of a server's message and the sentence around it.
+        maxLength = EXPANDABLE_MAX_LENGTH,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable
@@ -251,6 +257,15 @@ private fun ColumnScope.SourceStep(
         Text(stringResource(Res.string.add_paste), modifier = Modifier.padding(start = 8.dp))
     }
     Text(stringResource(Res.string.add_paste_hint), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+    if (state.clipboardEmpty) {
+        Text(
+            stringResource(Res.string.add_clipboard_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    // Only a file or a paste fails here: the reader fails only on what is no talosconfig, which a scan says in its notice.
+    state.failure?.let { FailureText(it) }
     SecondaryButton(
         onClick = onScanQr,
         enabled = !state.reading,
@@ -260,13 +275,6 @@ private fun ColumnScope.SourceStep(
         Text(stringResource(Res.string.add_scan), modifier = Modifier.padding(start = 8.dp))
     }
     Text(stringResource(Res.string.add_scan_body), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
-    if (state.clipboardEmpty) {
-        Text(
-            stringResource(Res.string.add_clipboard_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-    }
     state.scanNotice?.let { ScanNoticeLine(it, onOpenCameraSettings) }
 }
 
@@ -283,24 +291,28 @@ private fun ScanNoticeLine(notice: ScanNotice, onOpenCameraSettings: () -> Unit)
         ScanNotice.TOO_LARGE -> HealthState.FAILED to Res.string.scan_too_large
         ScanNotice.NOT_A_TALOSCONFIG -> HealthState.FAILED to Res.string.scan_not_a_talosconfig
     }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.testTag(AddClusterTags.SCAN_NOTICE).semantics { liveRegion = LiveRegionMode.Polite },
-        ) {
-            StatusGlyph(state, Modifier.padding(top = 2.dp), size = 16.dp.scaledLikeText())
-            Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
-        }
-        if (notice == ScanNotice.CAMERA_SETTINGS) {
-            TextAction(
-                stringResource(Res.string.scan_open_settings),
-                onClick = onOpenCameraSettings,
-                modifier = Modifier.testTag(AddClusterTags.CAMERA_SETTINGS),
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatusGlyph(state, Modifier.padding(top = 2.dp), size = 16.dp.scaledLikeText())
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(text),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(AddClusterTags.SCAN_NOTICE).semantics { liveRegion = LiveRegionMode.Polite },
             )
+            if (notice == ScanNotice.CAMERA_SETTINGS) {
+                TextAction(
+                    stringResource(Res.string.scan_open_settings),
+                    onClick = onOpenCameraSettings,
+                    // The label starts under the notice's text, not at the button's padding.
+                    modifier = Modifier.offset(x = -TEXT_ACTION_INSET).testTag(AddClusterTags.CAMERA_SETTINGS),
+                )
+            }
         }
     }
 }
+
+/** The start padding of a text button's label (Material 3's `TextButtonContentPadding`). */
+private val TEXT_ACTION_INSET = 12.dp
 
 @Composable
 private fun ColumnScope.ContextsStep(state: AddClusterState, onIntent: (AddClusterIntent) -> Unit) {

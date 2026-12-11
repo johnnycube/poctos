@@ -4,6 +4,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -34,8 +35,10 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.assertWhole
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlinx.coroutines.Dispatchers
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class AddClusterUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
@@ -117,6 +120,28 @@ class AddClusterUiTest {
             onNodeWithTag(AddClusterTags.CAMERA_SETTINGS).performScrollTo().performClick()
         }
         assertEquals(1, settings)
+    }
+
+    /** A file or paste that failed says so under the file and paste buttons, not under the QR code's source. */
+    @Test
+    fun aFileFailureStandsByTheFileAndPasteButtons() {
+        ScreenshotMatrix.render(compact, height = 1400, content = { AddClusterScreen(AddClusterSamples.sourceFailed, {}, {}, {}) }) {
+            val paste = onNodeWithTag(AddClusterTags.PASTE).getUnclippedBoundsInRoot()
+            val failure = onNodeWithText("expected a mapping at line 1", substring = true).getUnclippedBoundsInRoot()
+            val scan = onNodeWithTag(AddClusterTags.SCAN).getUnclippedBoundsInRoot()
+            assertTrue(paste.bottom < failure.top && failure.bottom < scan.top, "paste $paste, failure $failure, scan $scan")
+        }
+    }
+
+    /** "Open settings" reads as part of its notice: the label starts where the notice's text starts. */
+    @Test
+    fun openSettingsStartsUnderTheNoticeText() {
+        val forGood = AddClusterSamples.scanRefused(ScanNotice.CAMERA_SETTINGS)
+        ScreenshotMatrix.render(compact, height = 1400, content = { AddClusterScreen(forGood, {}, {}, {}) }) {
+            val notice = onNodeWithTag(AddClusterTags.SCAN_NOTICE).getUnclippedBoundsInRoot()
+            val label = onNodeWithText("Open settings", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue(abs((label.left - notice.left).value) < 0.5f, "notice $notice, label $label")
+        }
     }
 
     @Test

@@ -28,7 +28,7 @@ enum class ScanNotice {
     /** The device has no camera, or none could be opened. */
     NO_CAMERA,
 
-    /** One code of several (QR structured append), or more than one code holds: a talosconfig that size stays a file. */
+    /** One code of several (QR structured append): a talosconfig that needs several codes stays a file. */
     TOO_LARGE,
 
     /** Text that is not a talosconfig in plain text: a link, a Wi-Fi code, compressed or binary data. */

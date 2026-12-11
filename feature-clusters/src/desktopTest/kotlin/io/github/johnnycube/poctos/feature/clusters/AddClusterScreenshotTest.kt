@@ -67,7 +67,7 @@ class AddClusterScreenshotTest {
     fun sourceOnANarrowPhoneAtALargeFont() = ScreenshotMatrix.capture(
         "add-source-large-font",
         listOf(ScreenshotSize.COMPACT),
-        height = 3400,
+        height = 2700,
         width = 320,
         fontScale = 2f,
     ) { AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.CAMERA_SETTINGS), {}, {}, {}) }

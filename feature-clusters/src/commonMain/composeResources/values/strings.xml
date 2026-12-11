@@ -19,7 +19,7 @@
     <string name="scan_camera_settings">Android no longer asks for camera access for poctos. Allow the camera in the app's settings, or use another source.</string>
     <string name="scan_open_settings">Open settings</string>
     <string name="scan_no_camera">No camera is available. Open the file or paste the text instead.</string>
-    <string name="scan_too_large">This QR code is one of several, or holds more than one QR code can. poctos reads a talosconfig from a single QR code of up to about 2.9 KB, enough for one read-only context. Import a larger talosconfig as a file.</string>
+    <string name="scan_too_large">This QR code is one of several. poctos reads a talosconfig from a single QR code of up to about 2.9 KB, enough for one read-only context. Import a larger talosconfig as a file.</string>
     <string name="scan_not_a_talosconfig">This QR code holds no talosconfig. poctos reads a talosconfig only as plain text in a single QR code, not compressed.</string>
 
     <!-- Import, step 2: choose contexts. -->
