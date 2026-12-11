@@ -725,7 +725,7 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip ("Clipboard") |
 | The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock. A scanned QR code is decoded on the device, no frame is stored and each frame's copy is zeroed; the scan reaches the import only while unlocked ("QR import"). The code on the other screen is the key: the guide says to put only a read-only key in one, never to show it where others or a camera can see it, and to close it at once |
 | Cloud and device backups | Android backup and device transfer excluded for all app data |
-| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
+| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. CameraX adds a service, `androidx.camera.core.impl.MetadataHolderService`, disabled and not exported: it only carries CameraX's default configuration as metadata. Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
 | Hostile content from a machine | Hostnames, messages and alarms drawn as text through `UntrustedText`, never as markup, with a length cap |
 | Data at rest | The database holds cluster metadata (name, endpoints, nodes, CA, roles, certificate expiry, key type) and the action log of writes. No key, no machine data |
 | Privacy | No analytics, no crash upload, no account; release builds strip `android.util.Log` |
@@ -1422,7 +1422,7 @@ connect without their keys.
 ## Tech stack
 
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
-SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import. talos-kmp as an included build, with Wire,
+SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import (CameraX's camera-core brings two native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the four ABIs, beside SQLCipher's and androidx.graphics's). talos-kmp as an included build, with Wire,
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
 0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 from 0.5 on). minSdk 30, targetSdk 37.
 

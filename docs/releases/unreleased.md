@@ -3,7 +3,17 @@
   only v*.md.
 -->
 
+## Added
+
+- **Import a talosconfig from a QR code.** The import's first step has a third source, "Scan a QR code", beside the
+  file and the clipboard. It reads one QR code that holds the talosconfig as plain text, up to 2,953 bytes, enough
+  for one read-only context; a larger talosconfig stays a file. The scanned text goes through the same contexts, role
+  warning and review as a file. The camera is asked for when you tap "Scan a QR code" and at no other time; the code
+  is decoded on the phone, no picture is stored, and the scanner ends when you leave the app or the screen goes off.
+  Put only a read-only key in a QR code, and close it as soon as poctos says "Scanned".
+
 ## Changed
+
 
 - **A talosconfig from Omni says why it cannot be imported.** Its contexts sign in through Omni with Omni's own keys
   instead of a client certificate. The import used to list "no CA", "no client certificate" and "no private key";
@@ -24,5 +34,10 @@
 
 ## Under the hood
 
+- The QR import adds CameraX 1.7.0 and ZXing 3.5.4, the `CAMERA` permission (asked only for a scan; the camera is not
+  required, so the app installs on a phone without one) and a scanner activity that no other app can start. CameraX
+  brings two small native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the
+  four ABIs, and a disabled, non-exported service, `androidx.camera.core.impl.MetadataHolderService`, that only holds
+  its default configuration. The launcher stays the only exported activity.
 - Built against talos-kmp v0.4.0. The guide's security page now says that poctos follows the phone's proxy, as it
   did before without saying so.
