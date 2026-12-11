@@ -205,15 +205,22 @@ class TalosconfigSources(private val application: Application) {
         } catch (_: ActivityNotFoundException) {
             SourceResult.Refused(ScanNotice.NO_CAMERA)
         } finally {
-            // Handed on once, or dropped with a cancelled wait (a lock): never kept for a later scan.
+            // Handed on once, or dropped with a cancelled wait (a lock). A lock cancels the await, not the deferred:
+            // cancel and forget it too, or the scanner's delivery posted in that instant would find a scan waiting and
+            // keep the private key here until the next scan.
+            result.cancel()
+            if (pendingScan === result) pendingScan = null
             scanned = null
         }
     }
 
-    /** Called by [QrScanActivity] on the main thread with the first code it decoded; ignored unless a scan waits. */
+    /** Called by [QrScanActivity] on the main thread with the first code it decoded; dropped unless a scan waits. */
     internal fun deliverScan(decoded: QrDecoded) {
         if (pendingScan?.isActive == true) scanned = decoded
     }
+
+    /** For the tests: whether a decoded code is held between the scanner's delivery and [scan]'s return. */
+    internal val holdsScan: Boolean get() = scanned != null
 
     private fun cameraGranted(): Boolean =
         application.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
