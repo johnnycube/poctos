@@ -656,8 +656,9 @@ followed until back, the departure counts for etcd, and the health is unknown, n
 **An endpoint written as a URL is dialled as `talosctl` dials it** (Q145): `https://host` at 443, `https://host:port`
 at its port, a plain `host` at 50000. talos-kmp 0.3.1, which poctos 0.3.0 and older are built on, dialled `https://host`
 at 50000. The domain reads endpoints as the library does in `EndpointAddress`, a copy pinned to `TalosEndpoint.parse`
-by data-talos's `EndpointAddressTest`; the write fence (`ConfirmedServer`) and the same-server rule (Q96) compare
-these addresses, so a stored `https://host` admits an attempt at `host:443` and no longer one at `host:50000`. The
+by data-talos's `EndpointAddressTest`; the write fence (`ConfirmedServer`) compares these addresses, so a stored
+`https://host` admits an attempt at `host:443` and no longer one at `host:50000`. The same-server rule (Q96) compares
+their hosts without the port, so `https://host` and `host` stay registrations of one server. The
 review shows the address dialled under each URL endpoint, and Home shows a stored URL endpoint as that address, so a
 cluster stored when it was dialled at 50000 shows the change. Stored clusters are not rewritten: the guide's upgrade
 note says to import the talosconfig again with `https://host:50000` or `host` to keep apid's port.
@@ -750,7 +751,9 @@ The questions P2-3 left to the owner, decided on 8 December 2026. Each lives in 
 Decided by the owner on 9 December 2026 (Q96, backlog P9-6): a write gets the strictest friction of every registration
 of the same server, so a second registration of a cluster, say a read-only one beside an admin one (Q97), can never be a
 weaker way to write. Two registrations are the same server when they share the CA fingerprint, the trust anchor of a
-Talos cluster, or an endpoint read as talos-kmp reads it (`ConfirmedServer.sameServer`). The sheet, the window and the
+Talos cluster, or an endpoint's host read as talos-kmp reads it, in any case, without a trailing dot and whatever the
+port (`ConfirmedServer.sameServer`; the port was dropped in the review of 0.5 step S3, erring strict, so `https://host`
+at 443 and `host` at 50000 still pair when their CA bundles differ, such as the same CAs in another order). The sheet, the window and the
 send all take it from `WriteDecisions.friction(kind, target, cluster, registrations)`, with every registration of the
 repository; the sheet still names the registration the user opened, and the window is that registration's own. Every
 cluster counts as production today, so every registration asks the same and the rule changes nothing yet; it holds the

@@ -59,23 +59,42 @@ class ConfirmedServerTest {
         assertFalse(ConfirmedServer.NOWHERE.admits("cp-1.lab:50000"))
     }
 
-    /** Q96: registrations of one server share the CA or an endpoint; either is enough, and neither makes it another server. */
+    /**
+     * Q96: registrations of one server share the CA or an endpoint's host; either is enough, and neither makes it another
+     * server. The host counts without its port (review L3, erring strict): `https://cp-2.lab` (443) and `cp-2.lab` (50000)
+     * still pair even when their CA bundles differ, such as the same CAs in another order.
+     */
     @Test
-    fun registrationsOfTheSameServerShareTheCaOrAnEndpoint() {
+    fun registrationsOfTheSameServerShareTheCaOrAnEndpointsHost() {
         val lab = Fixtures.cluster(id = "lab", endpoints = listOf("cp-1.lab", "cp-2.lab")).copy(caFingerprint = ca)
         val sameCa = Fixtures.cluster(id = "lab-vip", endpoints = listOf("10.0.0.5")).copy(caFingerprint = CaFingerprint("AB".repeat(32)))
         val sameEndpoint = Fixtures.cluster(id = "lab-old", endpoints = listOf("https://CP-2.lab:50000/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
-        // The same host at https's port, as a URL without a port is dialled: another address, so another server unless the CA says so.
+        // The same host at https's port, as a URL without a port is dialled: another address, but the same host.
         val otherPort = Fixtures.cluster(id = "lab-443", endpoints = listOf("https://cp-2.lab/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
-        val atApidPort = Fixtures.cluster(id = "lab-50000", endpoints = listOf("https://cp-3.lab/", "cp-2.lab:443")).copy(caFingerprint = CaFingerprint("01".repeat(32)))
-        val other = Fixtures.cluster(id = "edge", endpoints = listOf("cp-1.edge", "cp-1.lab:50001")).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
+        val atAnotherPort = Fixtures.cluster(id = "lab-50001", endpoints = listOf("CP-1.LAB.:50001")).copy(caFingerprint = CaFingerprint("01".repeat(32)))
+        val other = Fixtures.cluster(id = "edge", endpoints = listOf("cp-1.edge", "cp-3.lab:50000")).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
         assertTrue(ConfirmedServer.sameServer(lab, lab))
         assertTrue(ConfirmedServer.sameServer(lab, sameCa))
         assertTrue(ConfirmedServer.sameServer(lab, sameEndpoint))
         assertTrue(ConfirmedServer.sameServer(sameEndpoint, lab))
+        assertTrue(ConfirmedServer.sameServer(lab, otherPort), "https://cp-2.lab/ is cp-2.lab at 443")
+        assertTrue(ConfirmedServer.sameServer(otherPort, lab))
         assertFalse(ConfirmedServer.sameServer(lab, other))
         assertFalse(ConfirmedServer.sameServer(other, sameCa))
-        assertFalse(ConfirmedServer.sameServer(lab, otherPort))
-        assertTrue(ConfirmedServer.sameServer(otherPort, atApidPort), "https://cp-2.lab/ and cp-2.lab:443 dial the same address")
+        assertFalse(ConfirmedServer.sameServer(atAnotherPort, other))
+        // The same host at another port, in capitals and with the root's dot: the same name.
+        assertTrue(ConfirmedServer.sameServer(lab, atAnotherPort))
+    }
+
+    /** IPv6 hosts compare by their address as written in brackets or not, and ports are ignored there too. */
+    @Test
+    fun anIpv6HostPairsAtAnyPort() {
+        val v6 = Fixtures.cluster(id = "v6", endpoints = listOf("[FD00::11]:50000")).copy(caFingerprint = ca)
+        val url = Fixtures.cluster(id = "v6-url", endpoints = listOf("https://[fd00::11]/")).copy(caFingerprint = CaFingerprint("01".repeat(32)))
+        val bare = Fixtures.cluster(id = "v6-bare", endpoints = listOf("fd00::11")).copy(caFingerprint = CaFingerprint("02".repeat(32)))
+        val another = Fixtures.cluster(id = "v6-other", endpoints = listOf("[fd00::12]:50000")).copy(caFingerprint = CaFingerprint("03".repeat(32)))
+        assertTrue(ConfirmedServer.sameServer(v6, url))
+        assertTrue(ConfirmedServer.sameServer(url, bare))
+        assertFalse(ConfirmedServer.sameServer(v6, another))
     }
 }

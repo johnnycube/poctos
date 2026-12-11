@@ -45,15 +45,19 @@ data class ConfirmedServer private constructor(
 
         /**
          * Whether [a] and [b] are registrations of the same server (Q96): they share the CA, the one trust anchor of a Talos
-         * cluster (an imported context of the same cluster carries the same CA, as `EtcdRisk` counts them), or they share
-         * an endpoint as [normalised] reads it. Both, so neither another CA on the same address nor another address with
-         * the same CA is a weaker way in.
+         * cluster (an imported context of the same cluster carries the same CA, as `EtcdRisk` counts them), or an
+         * endpoint's host ([hostOf]), whatever the port. Both, so neither another CA on the same address nor another
+         * address with the same CA is a weaker way in. The port does not count (review L3, erring strict): `https://host`
+         * (443) and `host` (50000) still pair when their CA bundles differ, such as the same CAs in another order.
          */
         fun sameServer(a: TalosCluster, b: TalosCluster): Boolean {
             if (a.id == b.id || a.caFingerprint.sha256Hex.equals(b.caFingerprint.sha256Hex, ignoreCase = true)) return true
-            val mine = a.endpoints.mapNotNull(::normalised).toSet()
-            return b.endpoints.mapNotNull(::normalised).any { it in mine }
+            val mine = a.endpoints.mapNotNull(::hostOf).toSet()
+            return b.endpoints.mapNotNull(::hostOf).any { it in mine }
         }
+
+        /** The host of [endpoint] as [EndpointAddress.parse] reads it, lower-cased and without a trailing dot; null when none. */
+        private fun hostOf(endpoint: String): String? = EndpointAddress.parse(endpoint)?.host?.lowercase()?.removeSuffix(".")
 
         /** For a ticket whose cluster the window does not know (a test's forged ticket): admits nothing. */
         val NOWHERE: ConfirmedServer = ConfirmedServer(null, null)

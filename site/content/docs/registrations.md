@@ -38,7 +38,7 @@ every entry with the same CA, so a second import of the same cluster counts ([Re
 
 A write gets the strictest friction of every registration that points to the same server, so the read-only
 registration can never become a weaker way to write. poctos counts two registrations as the same server when they
-share the CA or an endpoint. Today every cluster counts as production and asks the same: hold to reboot, type the
+share the CA or the host of an endpoint, whatever its port. Today every cluster counts as production and asks the same: hold to reboot, type the
 hostname to shut down. So nothing changes for you yet; the rule holds as soon as a registration could ask less.
 
 Each registration keeps its own name in the sheet and its own 10-minute write window. Importing a cluster again adds a
