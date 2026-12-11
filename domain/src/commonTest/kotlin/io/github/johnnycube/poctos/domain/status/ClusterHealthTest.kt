@@ -404,6 +404,25 @@ class ClusterHealthTest {
         assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
     }
 
+    /** Review M1: a machine out of reach at one endpoint, whose other endpoint lacks its name, is out of reach. */
+    @Test
+    fun aMachineOutOfReachBesideAnEndpointWithoutItsNameIsUnknownNotFailed() {
+        val down = Outcome.Failure(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.3"), everyEndpoint = false))
+        val health = report(machines = allReady() + (cps[2].node to down), etcd = etcdHealthy() + (cps[2].node to down))
+        assertEquals(listOf<HealthFinding>(HealthFinding.MachineUnreachable("cp-3", down.failure)), health.findings)
+        assertEquals(HealthState.UNKNOWN, health.state)
+        assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
+    }
+
+    /** A missing name on every endpoint is a setup to fix: the machine could not be asked, and that is a failure. */
+    @Test
+    fun aMachineWhoseEveryEndpointLacksItsNameIsAFailure() {
+        val refused = Outcome.Failure(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.21"), everyEndpoint = true))
+        val health = report(machines = allReady() + (worker.node to refused))
+        assertEquals(listOf<HealthFinding>(HealthFinding.MachineNotAsked("worker-1", refused.failure)), health.findings)
+        assertEquals(HealthState.FAILED, health.state)
+    }
+
     @Test
     fun aMachineThatRefusedIsAFailure() {
         val refused = Outcome.Failure(TalosFailure.Server("INTERNAL", "boom"))

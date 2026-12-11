@@ -37,6 +37,16 @@ class FailureTest {
         assertFalse(TalosFailure.ServerNameMismatch("lb.lab", listOf("10.0.0.1"), everyEndpoint = true).isConnectivity)
     }
 
+    /**
+     * Review M1: beside an endpoint out of reach, talos-kmp reports the other endpoint's missing name. The machine is
+     * out of reach all the same: a reboot behind it is followed, and the cluster's health is unknown, not failed.
+     */
+    @Test
+    fun aNameMissingOnlyBesideAnEndpointOutOfReachIsConnectivity() {
+        assertTrue(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.2"), everyEndpoint = false).isConnectivity)
+        assertFalse(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.2"), everyEndpoint = false).repeatsUntilFixed)
+    }
+
     @Test
     fun anUnknownResourceTypeIsNotConnectivity() {
         assertFalse(TalosFailure.UnknownResourceType("Disks.block.talos.dev").isConnectivity)

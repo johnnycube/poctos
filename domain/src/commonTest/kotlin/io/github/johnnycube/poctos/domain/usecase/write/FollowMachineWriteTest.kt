@@ -39,6 +39,41 @@ class FollowMachineWriteTest {
         assertEquals((FollowMachineWrite.POLL * 6).inWholeMilliseconds, testScheduler.currentTime)
     }
 
+    /**
+     * Review M1: endpoints [10.0.0.2, talos.lan] with talos.lan missing from the certificate. While 10.0.0.2 reboots,
+     * talos-kmp reports talos.lan's missing name, not the endpoint out of reach; the follow still sees it leave and
+     * come back.
+     */
+    @Test
+    fun aRebootBehindAnEndpointWithoutItsNameIsFollowedUntilBack() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        val mismatch = Outcome.Failure(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.2"), everyEndpoint = false))
+        kit.session.statusScript[node] = ArrayDeque(listOf(running, mismatch, mismatch, status(MachineStage.BOOTING), running))
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
+        val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).toList()
+        assertEquals(
+            listOf(FollowStep.WAITING, FollowStep.OUT_OF_REACH, FollowStep.OUT_OF_REACH, FollowStep.BOOTING, FollowStep.BACK),
+            states.map { it.step },
+        )
+        assertTrue(states.last().done)
+        assertFalse(states.last().noRestartSeen)
+        with(FollowMachineWrite) {
+            assertTrue(mismatch.showsLeaving())
+            assertTrue(gone.showsLeaving())
+        }
+    }
+
+    /** A missing name on every endpoint is a setup to fix, not a machine going away. */
+    @Test
+    fun aNameMissingOnEveryEndpointIsNoDeparture() {
+        val kit = WriteKit()
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
+        val mismatch = Outcome.Failure(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.2"), everyEndpoint = true))
+        val state = follow.next(follow.start(MachineActionKind.REBOOT), mismatch)
+        assertEquals(FollowStep.WAITING, state.step)
+        assertFalse(state.seenLeaving)
+        assertFalse(with(FollowMachineWrite) { mismatch.showsLeaving() })
+    }
 
     @Test
     fun aShutdownEndsWhenTheMachineStaysOutOfReach() = runTest {

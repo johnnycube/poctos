@@ -89,9 +89,11 @@ sealed interface TalosFailure {
 
     /**
      * True for failures where a retry may help on its own: the network, not the configuration. Not
-     * [TlsVersionUnsupported], which asking again does not heal.
+     * [TlsVersionUnsupported], which asking again does not heal. A [ServerNameMismatch] beside an endpoint out of reach
+     * counts: talos-kmp names the missing name over the endpoint that did not answer, and the machine is just as out of
+     * reach, such as while it reboots. On every endpoint it is a setup to fix and does not count.
      */
-    val isConnectivity: Boolean get() = this is Unreachable || this == Timeout
+    val isConnectivity: Boolean get() = this is Unreachable || this == Timeout || (this is ServerNameMismatch && !everyEndpoint)
 
     /**
      * True for failures that asking again repeats until something outside the app changes: every endpoint refused for

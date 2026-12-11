@@ -648,8 +648,10 @@ mutual TLS to apid unchanged; apid's certificate must name the address dialled. 
 `TalosException.ServerNameMismatch` in talos-kmp, `TalosFailure.ServerNameMismatch` here (`host`, the certificate's
 names, at most 16 and each cut at 253 characters, and `everyEndpoint` as for the TLS version): its own sentence names
 the host, says to add it to `machine.certSANs` without a reboot, and lists the names as untrusted text. Nothing was
-sent; the call moves on to the next endpoint first. It is not connectivity (failed glyph), and on every endpoint it
-pauses "Every 30 s". A proxy that ends TLS cannot work; that stays `TlsVersionUnsupported` or `Unreachable`.
+sent; the call moves on to the next endpoint first. On every endpoint it is not connectivity (failed glyph) and
+pauses "Every 30 s". Beside an endpoint out of reach (`everyEndpoint` false) it is connectivity: talos-kmp names the
+missing name over the endpoint that did not answer, and the machine is just as out of reach, so a reboot behind it is
+followed until back, the departure counts for etcd, and the health is unknown, not failed. A proxy that ends TLS cannot work; that stays `TlsVersionUnsupported` or `Unreachable`.
 
 **An endpoint written as a URL is dialled as `talosctl` dials it** (Q145): `https://host` at 443, `https://host:port`
 at its port, a plain `host` at 50000. talos-kmp 0.3.1, which poctos 0.3.0 and older are built on, dialled `https://host`
