@@ -9,7 +9,6 @@ import com.google.zxing.Result
 import com.google.zxing.ResultMetadataType
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
-import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 
 /** What a camera frame gave. The text is a talosconfig's key, so `toString` never shows it. */
@@ -49,25 +48,22 @@ class QrFrameDecoder {
      */
     fun decode(plane: ByteBuffer, rowStride: Int, width: Int, height: Int): QrDecoded? {
         require(width > 0 && height > 0 && rowStride >= width) { "bad frame geometry" }
+        // A plane shorter than its rows say is no frame to read.
+        if (plane.remaining().toLong() < rowStride.toLong() * (height - 1) + width) return null
         val size = width * height
         if (luminance.size != size) luminance = ByteArray(size)
         var bitmap: BinaryBitmap? = null
         try {
             val rows = plane.duplicate()
+            val start = rows.position()
             for (row in 0 until height) {
-                rows.position(row * rowStride)
+                rows.position(start + row * rowStride)
                 rows.get(luminance, row * width, width)
             }
             val source = PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false)
             bitmap = BinaryBitmap(HybridBinarizer(source))
             return classify(reader.decode(bitmap, HINTS))
         } catch (_: ReaderException) {
-            return null
-        } catch (_: BufferUnderflowException) {
-            // A plane shorter than its geometry says: no frame to read.
-            return null
-        } catch (_: IllegalArgumentException) {
-            // A row that starts beyond the plane: the same.
             return null
         } finally {
             luminance.fill(0)

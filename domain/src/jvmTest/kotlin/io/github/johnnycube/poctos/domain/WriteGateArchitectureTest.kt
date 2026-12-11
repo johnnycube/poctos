@@ -1234,6 +1234,8 @@ class WriteGateArchitectureTest {
             "java.security.UnrecoverableKeyException",
             "java.security.spec.PKCS8EncodedKeySpec", "java.security.spec.X509EncodedKeySpec",
             "java.util.Properties", "java.util.UUID",
+            // The QR scanner's analysis thread and its once-only result (P2-4), as in pock8s's scanner.
+            "java.util.concurrent.ExecutorService", "java.util.concurrent.Executors", "java.util.concurrent.atomic.AtomicBoolean",
             "java.util.zip.ZipFile",
             "javax.crypto.AEADBadTagException", "javax.crypto.Cipher", "javax.crypto.KeyGenerator", "javax.crypto.SecretKey",
             "javax.crypto.SecretKeyFactory",
