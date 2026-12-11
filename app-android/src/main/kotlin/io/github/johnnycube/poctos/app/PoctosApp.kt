@@ -170,8 +170,9 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
                 },
                 onPaste = { add.onIntent(sources.pasteClipboard().toIntent(ImportSource.CLIPBOARD)) },
                 // The camera is asked for now and only now; the scanner opens, and its text arrives, only while unlocked.
+                // A second tap while one runs starts nothing.
                 onScanQr = {
-                    add.viewModelScope.launch {
+                    sources.scans.start(add.viewModelScope) {
                         readScan(sources::askCamera, sources::scan, graph.whileUnlocked) { add.onIntent(it.toIntent(ImportSource.QR)) }
                     }
                 },

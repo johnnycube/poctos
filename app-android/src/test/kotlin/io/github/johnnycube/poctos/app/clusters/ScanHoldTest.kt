@@ -9,11 +9,14 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import io.github.johnnycube.poctos.domain.model.SecretValue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,5 +79,21 @@ class ScanHoldTest {
         assertFalse(sources.holdsScan)
         sources.deliverScan(key)
         assertFalse(sources.holdsScan, "a delivery without a waiting scan was kept")
+    }
+
+    /** L6: a second tap while the camera is asked or the scanner is open starts nothing. */
+    @Test
+    fun `a second tap while a scan runs starts nothing`() = runTest {
+        val running = CompletableDeferred<Unit>()
+        var runs = 0
+        assertTrue(sources.scans.start(this) { runs++; running.await() })
+        assertFalse(sources.scans.start(this) { runs++ })
+        runCurrent()
+        assertEquals(1, runs)
+        running.complete(Unit)
+        runCurrent()
+        assertTrue(sources.scans.start(this) { runs++ })
+        runCurrent()
+        assertEquals(2, runs)
     }
 }

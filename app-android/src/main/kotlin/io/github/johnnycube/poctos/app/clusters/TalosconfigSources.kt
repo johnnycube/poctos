@@ -146,6 +146,9 @@ class TalosconfigSources(private val application: Application) {
     private var pendingScan: CompletableDeferred<Int>? = null
     private var scanned: QrDecoded? = null
 
+    /** The QR import's run: a second tap while the camera is asked or the scanner is open starts nothing. */
+    val scans = SingleFlight()
+
     /** Call from the activity's `onCreate`, before it is started. */
     fun attach(activity: ComponentActivity) {
         this.activity = WeakReference(activity)
