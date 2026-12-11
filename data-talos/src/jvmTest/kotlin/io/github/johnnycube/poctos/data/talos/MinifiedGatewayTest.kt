@@ -121,9 +121,15 @@ class MinifiedGatewayTest {
         FakeApid(pki, presented = pki.server(notBefore = now.minus(2, ChronoUnit.DAYS), notAfter = now.minus(1, ChronoUnit.DAYS)))
     }
 
-    /** OkHttp checks the address after the handshake, on the certificate Bouncy Castle parsed. */
+    /**
+     * OkHttp's check of the address runs after the handshake, on the certificate Bouncy Castle parsed; since talos-kmp
+     * 0.4.0 the mismatch is its own failure (P2-11), shrunk and plain alike.
+     */
     @Test
-    fun aServerCertificateForAnotherAddressIsRefused() = assertRefusedAlike("Hostname 127.0.0.1 not verified") { pki ->
+    fun aServerCertificateForAnotherAddressIsRefused() = assertRefusedAlike(
+        "does not name 127.0.0.1; it names 192.0.2.1",
+        failure = "ServerNameMismatch",
+    ) { pki ->
         FakeApid(pki, presented = pki.server(ip = "192.0.2.1"))
     }
 
