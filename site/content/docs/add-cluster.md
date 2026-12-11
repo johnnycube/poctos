@@ -58,7 +58,8 @@ A context that cannot work says why and cannot be chosen:
 - it has no private key, or one that is not an unencrypted Ed25519, ECDSA or RSA key,
 - the private key does not belong to the certificate,
 - the certificate was not issued by the context's CA, so Talos would refuse it.
-- it signs in through Omni, or another way than with a client certificate: see [Omni](#omni).
+- it signs in through Omni, names a cluster for Omni to route to, or signs in another way than with a client
+  certificate: see [Omni](#omni).
 
 {{< screenshot src="feature-clusters/add-contexts/compact-dark.png" alt="Choose contexts: four contexts, homelab chosen as read-only, edge-admin can reset the cluster, old-laptop blocked because its private key does not belong to the certificate, basement can change machines with an expired certificate" caption="Choose contexts" >}}
 
@@ -105,10 +106,15 @@ it cannot be chosen:
 > machines directly and needs a talosconfig with a client certificate. Ask the Omni admin for one, or use a cluster
 > you reach directly.
 
-The other contexts of the same file import as usual. A context that signs in with a user name and password, or in a
-way poctos does not know, is refused the same way: "This context signs in without a client certificate. poctos needs
-a talosconfig with a CA, a client certificate and its key." Signing in through Omni is not planned; see the
-[Roadmap](../roadmap/#not-planned).
+The other contexts of the same file import as usual. A context with a client certificate that still names a cluster
+for Omni to route to is refused with its own reason, as poctos routes nothing through Omni:
+
+> This context names an Omni cluster to route through. poctos connects to the machines directly, so it cannot use
+> this context. Ask for a talosconfig without Omni routing.
+
+A context that signs in with a user name and password, or in a way poctos does not know, has a reason of its own too:
+"This context signs in without a client certificate. poctos needs a talosconfig with a CA, a client certificate and
+its key." Signing in through Omni comes after 1.0 or never; see the [Roadmap](../roadmap/#not-planned).
 
 {{< screenshot src="feature-clusters/add-contexts-omni/compact-dark.png" alt="Choose contexts: example-omni-cluster with its Omni URL cannot be chosen and says that it signs in through Omni and that poctos needs a talosconfig with a client certificate; homelab beside it is chosen" caption="An Omni context says why it cannot be imported" >}}
 
@@ -120,8 +126,8 @@ nothing in between can read it. Two things must hold:
 
 - **The node's certificate names the address.** Talos puts each node's own addresses and `machine.certSANs` into
   apid's certificate. For a DNS name or an address in front of the nodes, add it to `machine.certSANs`; no reboot is
-  needed, for example with `talosctl patch mc --mode no-reboot --patch '{"machine":{"certSANs":["talos.example"]}}'`
-  on each node. Otherwise poctos says that the endpoint's certificate does not name it, and which names it has; see
+  needed, for example with
+  `talosctl -n <node> patch mc --mode no-reboot --patch '{"machine":{"certSANs":["talos.example"]}}'` for each node. Otherwise poctos says that the endpoint's certificate does not name it, and which names it has; see
   [Troubleshooting](../troubleshooting/#the-endpoints-certificate-does-not-name-).
 - **Nothing ends TLS on the way.** A proxy or load balancer that ends TLS itself cannot pass on the client
   certificate; poctos then says that the endpoint does not speak TLS 1.3, or that it cannot be reached.

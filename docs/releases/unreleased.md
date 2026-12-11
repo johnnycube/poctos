@@ -8,7 +8,9 @@
 - **A talosconfig from Omni says why it cannot be imported.** Its contexts sign in through Omni with Omni's own keys
   instead of a client certificate. The import used to list "no CA", "no client certificate" and "no private key";
   now it gives the one reason and asks for a talosconfig with a client certificate. The other contexts of the same
-  file import as usual. A context that signs in with a user name and password is refused the same way.
+  file import as usual. A context with a client certificate that names a cluster for Omni to route to says that
+  poctos routes nothing through Omni, and one that signs in with a user name and password says that it signs in
+  without a client certificate.
 - **An endpoint written as `https://talos.example` goes to port 443**, as `talosctl` sends it;
   `https://talos.example:port` goes to its port, and `talos.example` without `https://` to apid's 50000 as before.
   poctos 0.3.0 and older sent `https://talos.example` to 50000. The review says under such an endpoint where poctos

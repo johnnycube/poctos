@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
@@ -18,6 +19,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
+import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
@@ -118,6 +120,19 @@ class AddClusterUiTest {
         }) {
             onNodeWithText(reason).assertExists()
             assertWhole("example-omni-cluster", "https://example.omni.invalid")
+        }
+    }
+
+    /** Review L4: a context that only names a cluster for Omni to route to says that, not that it signs in through Omni. */
+    @Test
+    fun aContextRoutedThroughOmniSaysSoInOneReason() {
+        val reason = "This context names an Omni cluster to route through. poctos connects to the machines directly, so it cannot " +
+            "use this context. Ask for a talosconfig without Omni routing."
+        val routed = Fixtures.omniContext(name = "routed", endpoints = listOf("omni.invalid:443")).copy(issues = listOf(ImportIssue.ROUTES_THROUGH_OMNI))
+        val state = AddClusterSamples.contextsOmni.copy(contexts = listOf(routed) + AddClusterSamples.contextsOmni.contexts.drop(1))
+        ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(state, {}, {}, {}) }) {
+            onNodeWithText(reason).assertExists()
+            onNodeWithText("signs in through Omni", substring = true).assertDoesNotExist()
         }
     }
 

@@ -60,5 +60,6 @@
     <string name="issue_not_yet_valid">The certificate is not valid yet. Check the phone's clock.</string>
     <string name="issue_already_imported">A cluster with this name and CA is already here. Importing adds a second one.</string>
     <string name="issue_signs_in_through_omni">This context signs in through Omni, with Omni's own keys instead of a client certificate. poctos connects to the machines directly and needs a talosconfig with a client certificate. Ask the Omni admin for one, or use a cluster you reach directly.</string>
+    <string name="issue_routes_through_omni">This context names an Omni cluster to route through. poctos connects to the machines directly, so it cannot use this context. Ask for a talosconfig without Omni routing.</string>
     <string name="issue_unsupported_sign_in">This context signs in without a client certificate. poctos needs a talosconfig with a CA, a client certificate and its key.</string>
 </resources>

@@ -82,7 +82,9 @@ cluster's addresses from it.
 
 Its contexts sign in through Omni with Omni's own keys, not with a client certificate, so poctos refuses them with
 that reason. Ask the Omni admin for a talosconfig with a client certificate that reaches the machines directly, or use
-a cluster you reach directly. See [Omni](../add-cluster/#omni).
+a cluster you reach directly. A context with a client certificate that names a cluster for Omni to route to is
+refused too, as poctos routes nothing through Omni: ask for a talosconfig without Omni routing. See
+[Omni](../add-cluster/#omni).
 
 ## "The node did not answer in time."
 

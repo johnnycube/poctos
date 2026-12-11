@@ -159,14 +159,34 @@ class TalosconfigImportTest {
         assertFalse("someone" in preview.toString())
     }
 
-    /** A SideroV1 sign-in or a cluster name is Omni's, whatever else the context holds: poctos would not reach the machines. */
+    /** A SideroV1 sign-in is Omni's, whatever else the context holds, a cluster to route to included. */
     @Test
     fun aContextWithACertificateIsStillRefusedWhenItSignsInThroughOmni() = runTest {
         val withCertificate = pki.context("lab", "https://omni.invalid").copy(auth = "siderov1:\n  identity: someone@example.invalid")
-        val routed = pki.context("routed", "omni.invalid:443").copy(cluster = "lab")
-        val preview = read(pki.talosconfig(null, withCertificate, routed))
+        val routedToo = withCertificate.copy(name = "lab-routed", cluster = "lab")
+        val preview = read(pki.talosconfig(null, withCertificate, routedToo))
+        assertEquals(2, preview.contexts.size)
         preview.contexts.forEach { context ->
             assertEquals(listOf(ImportIssue.SIGNS_IN_THROUGH_OMNI), context.issues, context.name)
+            assertEquals(null, context.credentials, context.name)
+            assertEquals(null, context.caFingerprint, context.name)
+            assertFalse(context.importable, context.name)
+        }
+    }
+
+    /**
+     * Review L4: a client certificate and no sign-in of its own, but a `cluster` for Omni to route to. It does not sign in
+     * through Omni; it names a cluster that only Omni's proxy routes by, which poctos, connecting to the machines
+     * directly, cannot use. Refused with that reason, alone, with or without the certificate.
+     */
+    @Test
+    fun aContextThatOnlyNamesAClusterToRouteToIsRefusedForThat() = runTest {
+        val routed = pki.context("routed", "omni.invalid:443").copy(cluster = "lab")
+        val routedBare = TestPki.Context("routed-bare", listOf("omni.invalid:443"), ca = null, crt = null, key = null, cluster = "lab")
+        val preview = read(pki.talosconfig(null, routed, routedBare))
+        assertEquals(2, preview.contexts.size)
+        preview.contexts.forEach { context ->
+            assertEquals(listOf(ImportIssue.ROUTES_THROUGH_OMNI), context.issues, context.name)
             assertEquals(null, context.credentials, context.name)
             assertEquals(null, context.caFingerprint, context.name)
             assertFalse(context.importable, context.name)
@@ -177,7 +197,10 @@ class TalosconfigImportTest {
     fun anotherSignInIsRefusedWithItsOwnReason() = runTest {
         val basic = TestPki.Context("basic", listOf("10.0.0.1"), ca = null, crt = null, key = null, auth = "basic:\n  username: u\n  password: p")
         val other = pki.context("other", "10.0.0.1").copy(auth = "token:\n  value: t")
-        val preview = read(pki.talosconfig(null, basic, other))
+        // The sign-in is the reason, a cluster to route to beside it or not.
+        val basicRouted = basic.copy(name = "basic-routed", cluster = "lab")
+        val preview = read(pki.talosconfig(null, basic, other, basicRouted))
+        assertEquals(3, preview.contexts.size)
         preview.contexts.forEach { context ->
             assertEquals(listOf(ImportIssue.UNSUPPORTED_SIGN_IN), context.issues, context.name)
             assertEquals(null, context.credentials, context.name)

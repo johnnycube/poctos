@@ -635,8 +635,10 @@ URL, signs requests with a SideroV1 key that a browser login to Omni registered 
 `cluster` Omni routes to; Omni's endpoint has a certificate of the public web PKI. poctos would need a SideroV1 signer,
 a key made and kept on the phone, a browser login to register it, and trust in the system CAs for that endpoint, a
 second trust model beside "the talosconfig's CA is the only anchor". So the reader (`TalosconfigImport`) refuses such
-a context for its sign-in alone, from talos-kmp's `TalosContext.signIn` and `cluster`: `SIDERO_V1` or a `cluster` is
-`ImportIssue.SIGNS_IN_THROUGH_OMNI`, `BASIC` and `OTHER` are `UNSUPPORTED_SIGN_IN`. That one issue replaces every
+a context for its sign-in alone, from talos-kmp's `TalosContext.signIn` and `cluster`: `SIDERO_V1` is
+`ImportIssue.SIGNS_IN_THROUGH_OMNI`, `BASIC` and `OTHER` are `UNSUPPORTED_SIGN_IN`, and no sign-in of its own with a
+`cluster` is `ROUTES_THROUGH_OMNI` (review L4: such a context may hold a client certificate, but it names a cluster
+that only Omni's proxy routes to, and poctos connects to the machines directly). That one issue replaces every
 other, so the user sees the reason, not "no CA, no certificate, no key", and the preview carries no CA, certificate or
 credentials of it. The text asks for a talosconfig with a client certificate and does not use Omni's term for one
 (Q144). The other contexts of the file import as usual. talos-kmp keeps only the kind of `auth`; the identity and a
