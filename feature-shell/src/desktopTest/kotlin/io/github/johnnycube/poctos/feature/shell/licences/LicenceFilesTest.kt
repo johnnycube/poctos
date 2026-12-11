@@ -10,7 +10,7 @@ class LicenceFilesTest {
     fun theIndexParsesAndHasBouncyCastleWireAndTheTalosProtocolDefinitions() {
         val ids = LicenceFiles.entries.map { it.id }
         assertEquals(ids.distinct(), ids)
-        listOf("bouncycastle", "wire", "talos-protos", "talos-kmp", "sqlcipher", "okhttp").forEach { assertTrue(it in ids, "$it is not in the index") }
+        listOf("bouncycastle", "wire", "talos-protos", "talos-kmp", "sqlcipher", "okhttp", "zxing").forEach { assertTrue(it in ids, "$it is not in the index") }
         assertEquals("Mozilla Public License 2.0", LicenceFiles.entry("talos-protos").licence)
         assertEquals(LicenceGroup.PROTOCOL, LicenceFiles.entry("talos-protos").group)
     }

@@ -321,6 +321,11 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
+    // The QR scanner (P2-4): CameraX for the picture and the frames, ZXing to decode them on the device.
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.zxing.core)
 
     // The demo clusters of debug builds are served by the hand-written fakes (src/debug). Release never sees them;
     // build-logic fails any release configuration that reaches domain-testing.

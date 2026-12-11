@@ -188,7 +188,7 @@
       "group": "libraries",
       "name": "AndroidX and Jetpack",
       "licence": "Apache License 2.0",
-      "note": "Android platform libraries, also in their Kotlin Multiplatform builds.",
+      "note": "Android platform libraries, also in their Kotlin Multiplatform builds: activity, lifecycle, camera, biometric.",
       "texts": [
         "Apache-2.0.txt"
       ],
@@ -345,16 +345,62 @@
       ]
     },
     {
-      "id": "guava",
+      "id": "zxing",
       "group": "libraries",
-      "name": "Guava ListenableFuture",
+      "name": "ZXing",
       "licence": "Apache License 2.0",
-      "note": "A small part of Guava that AndroidX needs.",
+      "note": "Reads talosconfig QR codes.",
       "texts": [
         "Apache-2.0.txt"
       ],
       "modules": [
-        "com.google.guava:*"
+        "com.google.zxing:*"
+      ]
+    },
+    {
+      "id": "guava",
+      "group": "libraries",
+      "name": "Guava and Google annotations",
+      "licence": "Apache License 2.0",
+      "note": "Guava and the annotation libraries it brings.",
+      "texts": [
+        "Apache-2.0.txt"
+      ],
+      "modules": [
+        "com.google.guava:*",
+        "com.google.code.findbugs:*",
+        "com.google.errorprone:*",
+        "com.google.j2objc:*",
+        "com.google.auto.value:*"
+      ]
+    },
+    {
+      "id": "dagger-inject",
+      "group": "libraries",
+      "name": "Dagger and the Jakarta and javax inject annotations",
+      "licence": "Apache License 2.0",
+      "note": "Dependency injection annotations. The notice of the Jakarta Dependency Injection project is included.",
+      "texts": [
+        "Apache-2.0.txt",
+        "JakartaInject-NOTICE.txt"
+      ],
+      "modules": [
+        "com.google.dagger:*",
+        "javax.inject:*",
+        "jakarta.inject:*"
+      ]
+    },
+    {
+      "id": "checker-qual",
+      "group": "libraries",
+      "name": "Checker Framework qualifiers",
+      "licence": "MIT License",
+      "note": "Nullness and other annotations.",
+      "texts": [
+        "CheckerFramework-MIT.txt"
+      ],
+      "modules": [
+        "org.checkerframework:*"
       ]
     },
     {
