@@ -19,14 +19,22 @@ class FailureTest {
 
     /** Q56: polling pauses only for what asking again repeats. */
     @Test
-    fun onlyATlsRefusalOfEveryEndpointAndARefusedCertificateRepeatUntilFixed() {
+    fun onlyATlsRefusalOrANameMissingOnEveryEndpointAndARefusedCertificateRepeatUntilFixed() {
         assertTrue(TalosFailure.TlsVersionUnsupported(everyEndpoint = true).repeatsUntilFixed)
+        assertTrue(TalosFailure.ServerNameMismatch("lb.lab", listOf("10.0.0.1"), everyEndpoint = true).repeatsUntilFixed)
+        assertFalse(TalosFailure.ServerNameMismatch("lb.lab", listOf("10.0.0.1"), everyEndpoint = false).repeatsUntilFixed)
         assertTrue(TalosFailure.Unauthenticated.repeatsUntilFixed)
         assertFalse(TalosFailure.TlsVersionUnsupported(everyEndpoint = false).repeatsUntilFixed)
         assertFalse(TalosFailure.Unreachable("connection refused").repeatsUntilFixed)
         assertFalse(TalosFailure.Timeout.repeatsUntilFixed)
         assertFalse(TalosFailure.PermissionDenied("not authorized").repeatsUntilFixed)
         assertFalse(TalosFailure.UnknownResourceType("Disks.block.talos.dev").repeatsUntilFixed)
+    }
+
+    /** P2-11: the endpoint answered with a certificate of the cluster that lacks its name, a setup to fix. */
+    @Test
+    fun aNameMissingFromTheCertificateIsNotConnectivity() {
+        assertFalse(TalosFailure.ServerNameMismatch("lb.lab", listOf("10.0.0.1"), everyEndpoint = true).isConnectivity)
     }
 
     @Test

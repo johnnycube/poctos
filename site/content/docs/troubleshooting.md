@@ -46,6 +46,33 @@ Its contexts sign in through Omni with Omni's own keys, not with a client certif
 that reason. Ask the Omni admin for a talosconfig with a client certificate that reaches the machines directly, or use
 a cluster you reach directly. See [Omni](../add-cluster/#omni).
 
+## "The endpoint's certificate does not name …"
+
+The full text: "The endpoint's certificate does not name talos.example. Add the name to machine.certSANs; no reboot is
+needed. The certificate names …", with the name poctos connected to and the names the certificate has.
+
+The endpoint answered with a certificate of your cluster's CA, so a node of the cluster is behind it, but that
+certificate does not name the address you connect to. Talos puts each node's own addresses and `machine.certSANs` into
+it. An endpoint at a DNS name, a load balancer, a port forward or a virtual IP needs its name or address in
+`machine.certSANs`. Add it with your admin talosconfig, on each node behind the endpoint; no reboot is needed:
+
+```
+talosctl -n <node> patch mc --mode no-reboot --patch '{"machine":{"certSANs":["talos.example"]}}'
+```
+
+Or use one of the names the message lists as the endpoint, and import the talosconfig again. Nothing was sent to the
+node. With several endpoints, poctos tries the next one first. Asking again fails the same way, so **Every 30 s**
+pauses when every endpoint of the cluster answers this way; then pull down to refresh, or tap **Retry**, after you
+added the name.
+
+{{< screenshot src="feature-machines/members-name-mismatch/compact-dark.png" alt="The member list failed: the endpoint's certificate does not name k8s-lb.example.invalid; add the name to machine.certSANs, no reboot is needed; the certificate names talos-cp-1, 10.20.0.11, fd00:20::11, 127.0.0.1 and ::1; a Retry button" caption="A name missing from the node's certificate" >}}
+
+## A talosconfig from Omni cannot be imported
+
+Its contexts sign in through Omni with Omni's own keys, not with a client certificate, so poctos refuses them with
+that reason. Ask the Omni admin for a talosconfig with a client certificate that reaches the machines directly, or use
+a cluster you reach directly. See [Omni](../add-cluster/#omni).
+
 ## "The node did not answer in time."
 
 The machine did not answer within 10 seconds. It may be busy, rebooting or behind a slow link. Refresh later.

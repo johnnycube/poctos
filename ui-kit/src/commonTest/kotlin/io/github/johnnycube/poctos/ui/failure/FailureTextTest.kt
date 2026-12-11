@@ -37,6 +37,26 @@ class FailureTextTest {
         onNodeWithText(TLS_VERSION).assertExists()
     }
 
+    /** P2-11: says which name is missing, where to add it, that no reboot is needed, and which names the certificate has. */
+    @Test
+    fun aNameMissingFromTheCertificateSaysWhereToAddIt() = runComposeUiTest(testTimeout = 5.minutes) {
+        setContent {
+            Column {
+                Text(failureText(TalosFailure.ServerNameMismatch("k8s-lb.example", listOf("talos-cp-1", "10.0.0.1"), everyEndpoint = true)))
+                Text(failureText(TalosFailure.ServerNameMismatch("::1", emptyList(), everyEndpoint = false)))
+            }
+        }
+
+        onNodeWithText(
+            "The endpoint's certificate does not name k8s-lb.example. Add the name to machine.certSANs; no reboot is needed. " +
+                "The certificate names talos-cp-1, 10.0.0.1.",
+        ).assertExists()
+        onNodeWithText(
+            "The endpoint's certificate does not name ::1. Add the name to machine.certSANs; no reboot is needed. " +
+                "The certificate names no host.",
+        ).assertExists()
+    }
+
     private companion object {
         const val TLS_VERSION = "The endpoint does not speak TLS 1.3, which every Talos node speaks, so something other than " +
             "the node answers there: a proxy or load balancer that ends TLS, a firewall that inspects TLS, or another service " +

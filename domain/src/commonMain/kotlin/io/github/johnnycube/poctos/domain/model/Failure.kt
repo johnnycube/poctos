@@ -39,6 +39,18 @@ sealed interface TalosFailure {
      */
     data class TlsVersionUnsupported(val everyEndpoint: Boolean, val detail: String? = null) : TalosFailure
 
+    /**
+     * The endpoint answered with a certificate of the cluster's CA that does not name [host], the host poctos dialled
+     * (P2-11). Talos puts the node's addresses and `machine.certSANs` into apid's certificate, so this is an endpoint at
+     * another name or address, a load balancer, a port forward or a DNS name, that `certSANs` lacks; adding [host] there
+     * fixes it without a reboot, asking again does not. Nothing was sent. [certificateNames] are the names the certificate
+     * has, text of the server's certificate: untrusted, at most 16, each capped by the gateway.
+     *
+     * [everyEndpoint] says that every endpoint of the cluster failed so. False when another one failed otherwise, out of
+     * reach for example: that one may answer again soon.
+     */
+    data class ServerNameMismatch(val host: String, val certificateNames: List<String>, val everyEndpoint: Boolean) : TalosFailure
+
     data object Timeout : TalosFailure
 
     /** apid did not accept the client certificate: expired, revoked by a new CA, or from another cluster. */
@@ -83,10 +95,12 @@ sealed interface TalosFailure {
 
     /**
      * True for failures that asking again repeats until something outside the app changes: every endpoint refused for
-     * the TLS version, or the node refused the client certificate. "Every 30 s" pauses on them and on nothing else that
-     * a call answers; an endpoint out of reach, such as a node that reboots, may answer again soon.
+     * the TLS version, every endpoint's certificate lacks its name, or the node refused the client certificate. "Every
+     * 30 s" pauses on them and on nothing else that a call answers; an endpoint out of reach, such as a node that
+     * reboots, may answer again soon.
      */
-    val repeatsUntilFixed: Boolean get() = (this is TlsVersionUnsupported && everyEndpoint) || this == Unauthenticated
+    val repeatsUntilFixed: Boolean
+        get() = (this is TlsVersionUnsupported && everyEndpoint) || (this is ServerNameMismatch && everyEndpoint) || this == Unauthenticated
 }
 
 /**

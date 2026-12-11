@@ -276,6 +276,8 @@ class SendMachineWrite private constructor(
         fun detailOf(failure: TalosFailure): String = when (failure) {
             is TalosFailure.Server -> "SERVER_${failure.status.take(DETAIL_MAX)}"
             is TalosFailure.TlsVersionUnsupported -> "TLS_VERSION"
+            // Not SERVER_NAME_MISMATCH, which would read as a server's status NAME_MISMATCH.
+            is TalosFailure.ServerNameMismatch -> "NAME_MISMATCH"
             else -> failure::class.simpleName?.let(::screaming) ?: "FAILED"
         }
 

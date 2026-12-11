@@ -9,6 +9,8 @@ import io.github.johnnycube.poctos.ui.resources.failure_invalid_talosconfig
 import io.github.johnnycube.poctos.ui.resources.failure_local_network
 import io.github.johnnycube.poctos.ui.resources.failure_local_network_blocked
 import io.github.johnnycube.poctos.ui.resources.failure_local_network_denied
+import io.github.johnnycube.poctos.ui.resources.failure_name_mismatch
+import io.github.johnnycube.poctos.ui.resources.failure_name_mismatch_no_names
 import io.github.johnnycube.poctos.ui.resources.failure_not_found
 import io.github.johnnycube.poctos.ui.resources.failure_permission_denied
 import io.github.johnnycube.poctos.ui.resources.failure_protocol
@@ -26,7 +28,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * One sentence per failure, the same on every screen. Server-supplied parts (gRPC status messages, a host from the
- * talosconfig) are included as they are, so the result must be drawn with `UntrustedText`.
+ * talosconfig, the names of a server's certificate) are included as they are, so the result must be drawn with
+ * `UntrustedText`.
  */
 @Composable
 fun failureText(failure: TalosFailure): String = when (failure) {
@@ -35,6 +38,11 @@ fun failureText(failure: TalosFailure): String = when (failure) {
     TalosFailure.AuthenticationCancelled -> stringResource(Res.string.failure_auth_cancelled)
     is TalosFailure.Unreachable -> stringResource(Res.string.failure_unreachable)
     is TalosFailure.TlsVersionUnsupported -> stringResource(Res.string.failure_tls_version)
+    is TalosFailure.ServerNameMismatch -> if (failure.certificateNames.isEmpty()) {
+        stringResource(Res.string.failure_name_mismatch_no_names, failure.host)
+    } else {
+        stringResource(Res.string.failure_name_mismatch, failure.host, failure.certificateNames.joinToString(", "))
+    }
     TalosFailure.Timeout -> stringResource(Res.string.failure_timeout)
     TalosFailure.Unauthenticated -> stringResource(Res.string.failure_unauthenticated)
     is TalosFailure.PermissionDenied -> stringResource(Res.string.failure_permission_denied, failure.message)

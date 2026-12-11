@@ -491,4 +491,11 @@ class SendMachineWriteTest {
         assertEquals(ActionOutcome.UNKNOWN to "SESSION_CLOSED", kit.log.all.last().let { it.outcome to it.detail })
     }
 
+    /** The log keeps a fixed word per failure, never the server's words; a name missing from a certificate has its own. */
+    @Test
+    fun aFailureIsLoggedAsAFixedWord() {
+        assertEquals("NAME_MISMATCH", SendMachineWrite.detailOf(TalosFailure.ServerNameMismatch("lb.lab", listOf("cp-1"), everyEndpoint = true)))
+        assertEquals("TLS_VERSION", SendMachineWrite.detailOf(TalosFailure.TlsVersionUnsupported(everyEndpoint = true)))
+        assertEquals("PERMISSION_DENIED", SendMachineWrite.detailOf(TalosFailure.PermissionDenied("not authorized")))
+    }
 }

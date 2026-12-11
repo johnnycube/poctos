@@ -29,6 +29,18 @@ class ScreenFailureUiTest {
         onNodeWithText("Retry").performScrollTo().assertIsDisplayed()
     }
 
+    /** P2-11: the name missing from the certificate, with the names it has, is as long and shown whole the same way. */
+    @Test
+    fun theMemberListScrollsToTheEndOfANameMismatch() = ScreenshotMatrix.render(
+        phone,
+        height = 560,
+        width = 320,
+        fontScale = 2f,
+        content = { MembersScreen(MachineSamples.membersNameMismatch, {}) },
+    ) {
+        onNodeWithText("Retry").performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun theMachineScrollsToTheEndOfItsFailure() = ScreenshotMatrix.render(
         phone,

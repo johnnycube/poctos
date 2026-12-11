@@ -367,10 +367,23 @@ internal fun machineTypeOf(spec: String): MachineType = when (spec) {
 internal object TalosFailures {
     private const val MAX_MESSAGE = 300
 
+    /** talos-kmp hands over at most 16 names of a certificate; so does the gateway, whatever the library does. */
+    private const val MAX_NAMES = 16
+
+    /** The longest DNS name; a longer name is no name, and is cut. */
+    private const val MAX_NAME = 253
+
     fun of(e: TalosException): TalosFailure = when (e) {
         // Before Unavailable, which it extends: talos-kmp reports it when no endpoint answered and one of them spoke an
         // older TLS, because that is a setup to fix and says more than an endpoint out of reach.
-        is TalosException.TlsVersionUnsupported -> TalosFailure.TlsVersionUnsupported(everyEndpointRefused(e), cap(e.message))
+        is TalosException.TlsVersionUnsupported -> TalosFailure.TlsVersionUnsupported(everyEndpointFailedAs(e), cap(e.message))
+        // Also before Unavailable: talos-kmp reports it when no endpoint answered and none spoke an older TLS. The names
+        // are the server certificate's: bounded here, drawn as untrusted text.
+        is TalosException.ServerNameMismatch -> TalosFailure.ServerNameMismatch(
+            e.endpoint.host,
+            e.certificateNames.take(MAX_NAMES).map { cap(it, MAX_NAME) },
+            everyEndpointFailedAs(e),
+        )
         is TalosException.Unavailable -> TalosFailure.Unreachable(cap(e.message))
         is TalosException.Unauthenticated -> TalosFailure.Unauthenticated
         is TalosException.PermissionDenied -> TalosFailure.PermissionDenied(cap(e.message))
@@ -392,10 +405,10 @@ internal object TalosFailures {
      * the one it reports. With kotlinx.coroutines' debug mode (assertions on) the exception that arrives may be its copy,
      * with the one thrown as its cause and the suppressed ones there.
      */
-    private fun everyEndpointRefused(e: TalosException.TlsVersionUnsupported): Boolean =
-        generateSequence<Throwable>(e) { it.cause as? TalosException.TlsVersionUnsupported }
+    private inline fun <reified T : TalosException> everyEndpointFailedAs(e: T): Boolean =
+        generateSequence<Throwable>(e) { it.cause as? T }
             .flatMap { it.suppressed.asSequence() }
-            .all { it is TalosException.TlsVersionUnsupported }
+            .all { it is T }
 
-    private fun cap(message: String?): String = message.orEmpty().let { if (it.length > MAX_MESSAGE) it.take(MAX_MESSAGE) + "…" else it }
+    private fun cap(message: String?, max: Int = MAX_MESSAGE): String = message.orEmpty().let { if (it.length > max) it.take(max) + "…" else it }
 }

@@ -89,6 +89,15 @@ internal object MachineSamples {
             detail = "10.20.0.11:50000 does not speak TLS 1.3, the only version this client accepts",
         ),
     )
+    /** P2-11: the endpoint is a load balancer whose name apid's certificate lacks; the names come from the certificate. */
+    val membersNameMismatch = MembersState(
+        loading = false,
+        failure = TalosFailure.ServerNameMismatch(
+            host = "k8s-lb.example.invalid",
+            certificateNames = listOf("talos-cp-1", "10.20.0.11", "fd00:20::11", "127.0.0.1", "::1"),
+            everyEndpoint = true,
+        ),
+    )
     val membersLocalNetwork = MembersState(
         loading = false,
         failure = TalosFailure.LocalNetworkDenied("10.20.0.11", LocalNetworkPermission.NOT_ASKED),

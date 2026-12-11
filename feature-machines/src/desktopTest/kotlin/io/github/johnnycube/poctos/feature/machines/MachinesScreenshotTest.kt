@@ -106,6 +106,10 @@ class MachinesScreenshotTest {
         }
     }
 
+    /** P2-11: a name missing from apid's certificate, a setup to fix: failed glyph, the name, where to add it, the names it has. */
+    @Test
+    fun membersNameMismatch() = ScreenshotMatrix.capture("members-name-mismatch") { MembersScreen(MachineSamples.membersNameMismatch, {}) }
+
     @Test
     fun membersLocalNetwork() = ScreenshotMatrix.capture("members-local-network") { MembersScreen(MachineSamples.membersLocalNetwork, {}) }
 

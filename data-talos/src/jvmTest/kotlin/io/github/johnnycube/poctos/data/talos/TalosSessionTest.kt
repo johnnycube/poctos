@@ -25,6 +25,8 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.TalosClients
+import io.github.johnnycube.taloskmp.client.TalosEndpoint
+import io.github.johnnycube.taloskmp.client.TalosException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -210,6 +212,57 @@ class TalosSessionTest {
             val result = session(endpoints = listOf(old.endpoint, apid.endpoint)).use { it.version(null) }
             assertEquals("v1", (result as Outcome.Success).value.tag)
         }
+    }
+
+    /**
+     * P2-11: an endpoint the certificate does not name, such as a load balancer whose name `machine.certSANs` lacks, is
+     * its own failure with the names the certificate has; nothing is sent, and asking again repeats it.
+     */
+    @Test
+    fun aCertificateThatDoesNotNameTheEndpointSaysSo() = runBlocking<Unit> {
+        FakeApid(pki, presented = pki.server(ip = "10.20.0.11")).use { balancer ->
+            balancer.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+            val result = session(endpoints = listOf(balancer.endpoint)).use { it.version(null) }
+            val expected = TalosFailure.ServerNameMismatch("127.0.0.1", listOf("10.20.0.11"), everyEndpoint = true)
+            assertEquals(Outcome.Failure(expected), result)
+            assertTrue(expected.repeatsUntilFixed)
+            assertEquals(0, balancer.requests.size)
+        }
+    }
+
+    /** Beside an endpoint out of reach, which may come back, not every endpoint lacked its name; in either order. */
+    @Test
+    fun aNameMismatchBesideAnEndpointOutOfReachIsNotEveryEndpoint() = runBlocking<Unit> {
+        FakeApid(pki, presented = pki.server(ip = "10.20.0.11")).use { balancer ->
+            val closed = "127.0.0.1:${ServerSocket(0).use { it.localPort }}"
+            for (endpoints in listOf(listOf(balancer.endpoint, closed), listOf(closed, balancer.endpoint))) {
+                val result = session(endpoints = endpoints).use { it.version(null) }
+                val failure = assertIs<TalosFailure.ServerNameMismatch>((result as Outcome.Failure).failure, "$endpoints")
+                assertFalse(failure.everyEndpoint, "$endpoints")
+                assertFalse(failure.repeatsUntilFixed, "$endpoints")
+            }
+        }
+    }
+
+    @Test
+    fun aCallMovesOnFromAnEndpointWithoutItsNameToApid() = runBlocking<Unit> {
+        FakeApid(pki, presented = pki.server(ip = "10.20.0.11")).use { balancer ->
+            apid.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+            val result = session(endpoints = listOf(balancer.endpoint, apid.endpoint)).use { it.version(null) }
+            assertEquals("v1", (result as Outcome.Success).value.tag)
+        }
+    }
+
+    /** The names come from the server's certificate: at most 16 reach the screen, each cut at a DNS name's 253 characters. */
+    @Test
+    fun theCertificatesNamesAreBounded() {
+        val names = (1..20).map { "n$it.lab" } + "x".repeat(400)
+        val mismatch = TalosException.ServerNameMismatch(TalosEndpoint("lb.lab", 443), names.reversed(), "does not name lb.lab")
+        val failure = assertIs<TalosFailure.ServerNameMismatch>(TalosFailures.of(mismatch))
+        assertEquals("lb.lab", failure.host)
+        assertEquals(16, failure.certificateNames.size)
+        assertEquals("x".repeat(253) + "…", failure.certificateNames.first())
+        assertTrue(failure.everyEndpoint)
     }
 
     @Test
