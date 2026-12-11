@@ -15,7 +15,7 @@ version. `docs/RELEASING.md` has the steps for the tag and the release.
 | 0.2 | Proven on a phone | P2-1, P2-5, P2-7, P2-10 (the Obtainium part) | The release build checked on a real device with a hardware-backed Keystore. Narrower Bouncy Castle keep rules, so a smaller APK. Long machine titles shown whole on a phone. Obtainium set up and tried | |
 | 0.3 | Logs | P2-2 | Released early in 0.2.0: logs and dmesg of a machine and of a service: follow, pause, filter, a bounded buffer | talos-kmp: followed streams (logs, dmesg), in v0.2.0 |
 | 0.4 | More to read | P3-1 to P3-6 | Released early in 0.2.0: disks, mounts and network of a machine as `talosctl get` shows them, each on its own screen. Cluster health, certificate warnings and the version skew on the member list. "Every 30 s" keeps asking through connection failures (Q56) | talos-kmp: resource get and list, merged |
-| 0.5 | Bridges | P2-8, P2-4, P2-11 | Open the same cluster in pock8s. QR import of a talosconfig. Omni and proxy endpoints: imported, or refused with a reason | |
+| 0.5 | Bridges | P2-8, P2-4, P2-11 | Open the same cluster in pock8s. QR import of a talosconfig. Omni and proxy endpoints: an Omni context is refused with its reason (Q144), endpoints behind a proxy that passes TCP through work, and a name missing from the node's certificate is said as such | talos-kmp v0.4.0: how a context signs in, `ServerNameMismatch`, URL endpoints dialled at 443 (Q145), the system proxy documented |
 | 0.6 | Writes behind a window | P2-3 | Released early in 0.2.0: reboot and shutdown of a machine, and nothing else. Only inside a time-limited write window that a fresh authentication opens. Only with a certificate whose Talos role allows that call | Its own spec section. talos-kmp: the write calls reboot and shutdown |
 | 1.0 | Release | P9-1 to P9-4, P9-3 without its Play listing, P9-6 | The accessibility, large font and tablet pass. The performance budget. The reproducible build. The complete guide | talos-kmp 1.0 (proposed). The gate below |
 
@@ -77,6 +77,7 @@ Decided by the owner. None of these is part of 1.0, and some may never come:
 | P2-26, upgrade of a machine | After 1.0. Decided by the owner on 8 December 2026 (Q66): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function". Built in P2-3 and taken out before any release |
 | P2-27, force, staged upgrade, power cycle | After 1.0. Decided by the owner on 8 December 2026 (Q68) |
 | P2-28, a write that breaks etcd's quorum or takes the only control plane node, after a warning | After 1.0. Refused until then; decided by the owner on 8 December 2026 (Q67): "same as q66" |
+| Signing in through Omni | After 1.0 or never. Decided by the owner on 11 December 2026 (Q144). It needs a SideroV1 key on the phone, a browser login to Omni and trust in Omni's web certificate, a second trust model. Until then an Omni context is refused with its reason |
 | Reset of a machine | If it ever comes: only with the typed hostname and a second confirmation, never one tap |
 | Applying or patching a machine config | |
 | Bootstrap | |

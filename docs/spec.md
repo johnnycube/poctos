@@ -121,15 +121,16 @@ cluster settings, so its Manage is a mode of Home with the same entry and the sa
 2. **Contexts.** One row per context with its role advice, endpoints and issues. The current context is preselected
    when it can be imported, else the only importable one. A context with a blocking issue says why and cannot be
    chosen.
-3. **Review.** Per chosen context: role advice, roles, endpoints, nodes (or "the endpoint answers"), the full SHA-256
-   fingerprint of the CA, certificate subject, expiry and key type, and the non-blocking issues. The user compares the
+3. **Review.** Per chosen context: role advice, roles, endpoints (under one written as a URL, the address dialled),
+   nodes (or "the endpoint answers"), the full SHA-256 fingerprint of the CA, certificate subject, expiry and key
+   type, and the non-blocking issues. The user compares the
    fingerprint if they know it, then imports.
 
 Issues found by the reader (`ImportIssue`):
 
 | Blocks the import | Warns only |
 | --- | --- |
-| no endpoints, an endpoint or node that is not a host, no CA or an unreadable CA, no certificate or an unreadable one, no key, an unsupported or encrypted key, a key that does not belong to the certificate, a certificate not issued by the context's CA | expired, not yet valid, a cluster with this name and CA already imported |
+| no endpoints, an endpoint or node that is not a host, no CA or an unreadable CA, no certificate or an unreadable one, no key, an unsupported or encrypted key, a key that does not belong to the certificate, a certificate not issued by the context's CA; alone and instead of all these, a sign-in through Omni or another sign-in than the client certificate (see "Omni and proxy endpoints") | expired, not yet valid, a cluster with this name and CA already imported |
 
 Role advice (`RoleAdvice`), from the certificate's subject organizations:
 
@@ -391,7 +392,8 @@ process death and a lock. The ViewModel belongs to the activity, so the choice a
 the machine or the cluster and comes back, for as long as the app runs. A locked app shows the lock screen instead,
 so the timer stops and nothing polls behind it; a refresh that races the lock asks nothing. The timer also pauses on
 what asking again repeats until something outside the app changes (`TalosFailure.repeatsUntilFixed`, Q56):
-`TlsVersionUnsupported` on every endpoint (`everyEndpoint`), or `Unauthenticated`, the client certificate refused.
+`TlsVersionUnsupported` or `ServerNameMismatch` on every endpoint (`everyEndpoint`), or `Unauthenticated`, the client
+certificate refused.
 Every screen follows the same rule: the member list pauses when its list failed that way; a machine or an area when
 it could not be asked at all for that reason, or when every one of its parts failed that way. Anything else polls on: a node out of reach or slow, such as one
 that reboots, comes back, and a part that answered may answer again. A pause is never silent: the toggle stays on, says "Paused" to
@@ -624,6 +626,46 @@ with talos-kmp v0.2.0, which poctos 0.1.1 is built against; 0.1.1 still shows th
 talos-kmp v0.1.1, which poctos 0.1.0 was built against, offered TLS 1.2 too, and the app no longer compiles against
 it.
 
+### Omni and proxy endpoints
+
+Decided for 0.5 (P2-11; owner Q144 and Q145, 11 December 2026), with talos-kmp v0.4.0.
+
+**Omni is refused with one reason.** A context of an Omni talosconfig has no CA, certificate or key: it names Omni's
+URL, signs requests with a SideroV1 key that a browser login to Omni registered (`auth.siderov1`), and names the
+`cluster` Omni routes to; Omni's endpoint has a certificate of the public web PKI. poctos would need a SideroV1 signer,
+a key made and kept on the phone, a browser login to register it, and trust in the system CAs for that endpoint, a
+second trust model beside "the talosconfig's CA is the only anchor". So the reader (`TalosconfigImport`) refuses such
+a context for its sign-in alone, from talos-kmp's `TalosContext.signIn` and `cluster`: `SIDERO_V1` or a `cluster` is
+`ImportIssue.SIGNS_IN_THROUGH_OMNI`, `BASIC` and `OTHER` are `UNSUPPORTED_SIGN_IN`. That one issue replaces every
+other, so the user sees the reason, not "no CA, no certificate, no key", and the preview carries no CA, certificate or
+credentials of it. The text asks for a talosconfig with a client certificate and does not use Omni's term for one
+(Q144). The other contexts of the file import as usual. talos-kmp keeps only the kind of `auth`; the identity and a
+password never reach poctos. Signing in through Omni is under "After 1.0 or never".
+
+**Proxies that pass TCP through work.** A load balancer, port forward or virtual IP in front of the nodes carries the
+mutual TLS to apid unchanged; apid's certificate must name the address dialled. Talos puts the node's addresses and
+`machine.certSANs` into it. A certificate of the cluster's CA that does not name the host is
+`TalosException.ServerNameMismatch` in talos-kmp, `TalosFailure.ServerNameMismatch` here (`host`, the certificate's
+names, at most 16 and each cut at 253 characters, and `everyEndpoint` as for the TLS version): its own sentence names
+the host, says to add it to `machine.certSANs` without a reboot, and lists the names as untrusted text. Nothing was
+sent; the call moves on to the next endpoint first. It is not connectivity (failed glyph), and on every endpoint it
+pauses "Every 30 s". A proxy that ends TLS cannot work; that stays `TlsVersionUnsupported` or `Unreachable`.
+
+**An endpoint written as a URL is dialled as `talosctl` dials it** (Q145): `https://host` at 443, `https://host:port`
+at its port, a plain `host` at 50000. talos-kmp 0.3.1, which poctos 0.3.0 and older are built on, dialled `https://host`
+at 50000. The domain reads endpoints as the library does in `EndpointAddress`, a copy pinned to `TalosEndpoint.parse`
+by data-talos's `EndpointAddressTest`; the write fence (`ConfirmedServer`) and the same-server rule (Q96) compare
+these addresses, so a stored `https://host` admits an attempt at `host:443` and no longer one at `host:50000`. The
+review shows the address dialled under each URL endpoint, and Home shows a stored URL endpoint as that address, so a
+cluster stored when it was dialled at 50000 shows the change. Stored clusters are not rewritten: the guide's upgrade
+note says to import the talosconfig again with `https://host:50000` or `host` to keep apid's port.
+
+**The system proxy is followed.** talos-kmp's client follows Java's default `ProxySelector`, on Android the network's
+proxy (a Wi-Fi proxy or the local proxy Android runs for a PAC file), and a SOCKS proxy it names; `talosctl` follows
+`HTTPS_PROXY` the same way. An HTTP proxy gets a CONNECT for the endpoint's host and port and nothing else; TLS runs
+through the tunnel to apid. A proxy that asks for credentials or refuses the tunnel makes the endpoint unreachable.
+The guide's security page says so.
+
 ## Security model
 
 pock8s's model, minus what does not apply to a Talos browser that is read-only but for two writes:
@@ -634,7 +676,7 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | Unlocked phone in other hands | App lock on every new process, on screen off and device lock, and after 60 seconds in the background on the monotonic clock. On Android 14 and newer Android freezes a cached app about 10 seconds after it is cached (an app is cached at once when the user moves on to another app, about 60 seconds after the user goes to the home screen, so it froze after 70 to 79 seconds there; measured on the Android 17 emulator, pock8s's freezer findings of 10 December 2026): a frozen app runs no timer, and its screen-off broadcast is held until it returns. Those locks then take effect on the return, before the first frame when the 60 seconds have passed (the timer's overdue message runs first, and the check on return uses the clock that counts deep sleep), when the device is still locked, and when the device slept while the app was away (`LockTriggers`: `elapsedRealtime` minus `uptimeMillis` grew between the background report and the return; the device suspends only with the screen off). A screen-off while the device stayed awake is not seen there: one too short for a suspend, or one while another app holds a wakelock (music, navigation, a call, a hotspot, sometimes charging), which keeps the CPU awake for minutes while the freezer holds the broadcast; say music playing, the screen off for 40 seconds and the app opened at 50 seconds. The held broadcast then locks a frame or so after the first draw, a race no permission-free API closes (`isInteractive` is true at both ends, the broadcast is not sticky, the screen's history needs `PACKAGE_USAGE_STATS`). A held broadcast that arrives with the screen on again while the app is not unlocked is stale and adds no lock, so it does not make the unlock the return's lock prompted for discard itself; an unlocked app locks on every screen-off. Until the lock, the vault's content key and the sessions' clients, which hold the decrypted client keys, stay in the frozen process's memory; reading them needs root or a debugger, and release builds are not debuggable. Whether that memory is in the threat model is a discussion point for after 1.0 (pock8s's Q110, "Open questions"; backlog). A lock cancels every request in flight before it closes the sessions; nothing a request answers after the lock reaches a screen. An unlock waits for the last lock's cleanup |
 | A key that can do too much | `os:reader` recommended at the first step; admin and operator certificates warned in the review. With such a key, a write still needs a write window opened by a fresh authentication, a confirmation per write and the right role ("Writes") |
 | A write by mistake, twice, or in other hands | Every cluster counts as production: 10-minute window per cluster, closed on background and lock; a confirmation that names cluster, machine and consequence, held or typed; a single-use ticket checked when the gateway sends; never a retry; an unknown outcome said as such; every write logged before and after the call |
-| Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway" |
+| Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway". The server certificate must name the address dialled. The system proxy is followed and sees only a CONNECT for the endpoint's host and port. An Omni context, which would need the web PKI, is refused at the import |
 | Shoulder surfing and screenshots | `FLAG_SECURE` on every window; the recents preview is blank |
 | Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip ("Clipboard") |
 | The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock |
@@ -1336,20 +1378,22 @@ connect without their keys.
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
 SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric. talos-kmp as an included build, with Wire,
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
-0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0). minSdk 30, targetSdk 37.
+0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 from 0.5 on). minSdk 30, targetSdk 37.
 
 ## Decided for later versions
 
 Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the distribution plan and the gate for
 1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
 
-- **The link to pock8s, QR import, and Omni and proxy endpoints** come in 0.5 (P2-8, P2-4, P2-11).
+- **The link to pock8s and QR import** come in 0.5 (P2-8, P2-4); Omni and proxy endpoints (P2-11) are built, see
+  "Omni and proxy endpoints".
 - **Writes** come in 0.6 (P2-3): reboot and shutdown, and nothing else. Built; see "Writes".
 - **After 1.0:** the upgrade (Q66, P2-26); force, the staged upgrade and the power cycle (Q68, P2-27); a write that
   etcd's quorum or the only control plane node would not survive, allowed after a warning (Q67, P2-28).
 - **After 1.0 or never:** reset of a machine, and if it ever comes only with the typed hostname and a second
   confirmation; applying or patching a machine config; bootstrap; etcd operations (snapshot, defragmentation,
-  removing a member); a Keystore-held Ed25519 key (P2-6, decision 0001); iOS and desktop apps (P2-12).
+  removing a member); a Keystore-held Ed25519 key (P2-6, decision 0001); iOS and desktop apps (P2-12); signing in
+  through Omni (Q144).
 - **Distribution:** GitHub Releases with Obtainium is the first-class channel, and F-Droid follows once the repositories are
   public (not with 1.0; Q90, 9 December 2026), through reproducible builds; both carry the owner's signature. Google Play is not part of 1.0. It can follow
   later with its own signing key and the same package name; the release key is never handed to Google, so there
@@ -1361,7 +1405,6 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
 
 - Logs: whether to offer the other logs a machine lists (`logIds`) that are not services.
 - Writes: an export of the action log.
-- Omni and talosconfigs whose contexts use proxy endpoints: import them, or refuse them with a reason.
 - How the link to pock8s names the same cluster there.
 - A CA bundle's date is its latest certificate's end. If the nodes still serve only the old CA's chain, its end
   matters too; poctos cannot tell from the talosconfig alone.
