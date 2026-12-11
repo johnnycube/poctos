@@ -6,6 +6,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Size
+import android.view.WindowManager
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.test.core.app.ApplicationProvider
@@ -16,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The scanner's own decisions that need no camera: the size it asks for, and when it ends without one. */
@@ -54,5 +56,24 @@ class QrScanActivityTest {
         assertTrue(activity.isFinishing)
         assertEquals(QrScanActivity.RESULT_CAMERA_DENIED, shadowOf(activity).resultCode)
         assertEquals(Activity.RESULT_FIRST_USER + 1, QrScanActivity.RESULT_CAMERA_DENIED)
+    }
+
+    /** Leaving the app or turning the screen off ends the scan: the scanner never stays over an app that locks. */
+    @Test
+    fun `it ends when it stops`() {
+        shadowOf(application.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, true)
+        shadowOf(application).grantPermissions(Manifest.permission.CAMERA)
+        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
+        assertFalse(controller.get().isFinishing)
+        controller.pause().stop()
+        assertTrue(controller.get().isFinishing)
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(controller.get()).resultCode)
+    }
+
+    @Test
+    fun `its window is secure`() {
+        shadowOf(application.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, false)
+        val activity = Robolectric.buildActivity(QrScanActivity::class.java).create().get()
+        assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
     }
 }
