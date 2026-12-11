@@ -73,14 +73,15 @@ own() { [[ "$1" =~ ^(https?:)?//${SITE_HOST//./\\.}(:[0-9]+)?([/?#]|$) ]]; }
 
 # Example endpoints of the guide (`https://talos.example`): names reserved for documentation, which never resolve
 # (RFC 2606 and 6761: .example, .invalid, .test), and the IPv6 documentation prefix 2001:db8::/32 (RFC 3849). Takes a
-# URL without its scheme. The whole authority must be such a host with a port at most: "talos.example.com" is not one,
+# URL without its scheme. The whole authority must be such a host with a port at most (empty, as RFC 3986 allows, so
+# prose such as "written as https://talos.example: the …" passes): "talos.example.com" is not one,
 # and neither is "talos.example:@evil.com/", whose host is evil.com.
 reserved() {
   local authority="${1%%[/?#]*}"
   authority="${authority,,}"
   [[ "$authority" == *@* ]] && return 1
-  [[ "$authority" =~ ^\[2001:db8:[0-9a-f:]*\](:[0-9]+)?$ ]] && return 0
-  [[ "$authority" =~ ^([a-z0-9-]+\.)+(example|invalid|test)\.?(:[0-9]+)?$ ]]
+  [[ "$authority" =~ ^\[2001:db8:[0-9a-f:]*\](:[0-9]*)?$ ]] && return 0
+  [[ "$authority" =~ ^([a-z0-9-]+\.)+(example|invalid|test)\.?(:[0-9]*)?$ ]]
 }
 
 # Checks own() and reserved() on what they must accept and refuse, before every run. `./check-offline.sh --self-test`
@@ -88,12 +89,12 @@ reserved() {
 self_test() {
   local broken=0 url
   for url in "talos.example" "talos.example/" "talos.example:50000" "TALOS.Example.:443/x" "example.omni.invalid" \
-    "a.test/x?y#z" "[2001:db8:20::11]:50000/" "[2001:DB8::1]" "[2001:db8::1]/path"; do
+    "a.test/x?y#z" "[2001:db8:20::11]:50000/" "[2001:DB8::1]" "[2001:db8::1]/path" "talos.example:"; do
     reserved "$url" || { echo "FAIL: self-test: reserved refuses $url"; broken=1; }
   done
   for url in "talos.example:@evil.com/" "talos.example:x@evil.com/path" "[2001:db8::1]@evil.com/" \
     "talos.example@evil.com" "talos.example.com" "evil.com" "example" "host" "[fd00::1]:50000" "[2001:db8::1]x" \
-    "[2001:db8::1]:x" "talos.example:x" "talos.example:" "[2001:db8::1]:@evil.com" "evil.com/talos.example" \
+    "[2001:db8::1]:x" "talos.example:x" "talos.example::1" "[2001:db8::1]:@evil.com" "evil.com/talos.example" \
     "evil.com?talos.example" "evil.com#talos.example" "evil.com/[2001:db8::1]"; do
     reserved "$url" && { echo "FAIL: self-test: reserved accepts $url"; broken=1; }
   done
