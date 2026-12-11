@@ -17,6 +17,7 @@
 #    the step is skipped with a message and the result says so; with A11Y=require it fails instead.
 #
 # Usage: ./check-offline.sh                 (from any directory; needs hugo, grep with -P; node and chromium for step 4)
+#        ./check-offline.sh --self-test     only the check of what counts as our host or an example host
 #        A11Y=require ./check-offline.sh    before a merge: a pass then always includes the accessibility checks
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -65,6 +66,52 @@ ALLOW=(
   "unicodepowersymbol.com"
   "unlicense.org"
 )
+
+# Whether a URL (with or without its scheme) is on our own host. The whole authority must be the host, with a port at
+# most: no "user@" in front of another host, no longer name that only starts with ours.
+own() { [[ "$1" =~ ^(https?:)?//${SITE_HOST//./\\.}(:[0-9]+)?([/?#]|$) ]]; }
+
+# Example endpoints of the guide (`https://talos.example`): names reserved for documentation, which never resolve
+# (RFC 2606 and 6761: .example, .invalid, .test), and the IPv6 documentation prefix 2001:db8::/32 (RFC 3849). Takes a
+# URL without its scheme. The whole authority must be such a host with a port at most: "talos.example.com" is not one,
+# and neither is "talos.example:@evil.com/", whose host is evil.com.
+reserved() {
+  local authority="${1%%[/?#]*}"
+  authority="${authority,,}"
+  [[ "$authority" == *@* ]] && return 1
+  [[ "$authority" =~ ^\[2001:db8:[0-9a-f:]*\](:[0-9]+)?$ ]] && return 0
+  [[ "$authority" =~ ^([a-z0-9-]+\.)+(example|invalid|test)\.?(:[0-9]+)?$ ]]
+}
+
+# Checks own() and reserved() on what they must accept and refuse, before every run. `./check-offline.sh --self-test`
+# runs this alone.
+self_test() {
+  local broken=0 url
+  for url in "talos.example" "talos.example/" "talos.example:50000" "TALOS.Example.:443/x" "example.omni.invalid" \
+    "a.test/x?y#z" "[2001:db8:20::11]:50000/" "[2001:DB8::1]" "[2001:db8::1]/path"; do
+    reserved "$url" || { echo "FAIL: self-test: reserved refuses $url"; broken=1; }
+  done
+  for url in "talos.example:@evil.com/" "talos.example:x@evil.com/path" "[2001:db8::1]@evil.com/" \
+    "talos.example@evil.com" "talos.example.com" "evil.com" "example" "host" "[fd00::1]:50000" "[2001:db8::1]x" \
+    "[2001:db8::1]:x" "talos.example:x" "talos.example:" "[2001:db8::1]:@evil.com" "evil.com/talos.example" \
+    "evil.com?talos.example" "evil.com#talos.example" "evil.com/[2001:db8::1]"; do
+    reserved "$url" && { echo "FAIL: self-test: reserved accepts $url"; broken=1; }
+  done
+  for url in "https://$SITE_HOST" "https://$SITE_HOST/" "//$SITE_HOST/css/x.css" "http://$SITE_HOST:1313/" \
+    "https://$SITE_HOST?x" "https://$SITE_HOST#top"; do
+    own "$url" || { echo "FAIL: self-test: own refuses $url"; broken=1; }
+  done
+  for url in "https://$SITE_HOST:@evil.com/" "https://$SITE_HOST@evil.com/" "https://$SITE_HOST.evil.com/" \
+    "https://$SITE_HOST:x@evil.com/" "https://evil.com/$SITE_HOST" "https://x$SITE_HOST/"; do
+    own "$url" && { echo "FAIL: self-test: own accepts $url"; broken=1; }
+  done
+  return "$broken"
+}
+self_test || exit 1
+if [[ "${1:-}" == "--self-test" ]]; then
+  echo "PASS: self-test of own() and reserved()"
+  exit 0
+fi
 
 # Hugo skips a mount whose source is missing without a word, so check the sources from outside site/ and the licence
 # texts first.
@@ -147,7 +194,6 @@ mapfile -t files < <(find public -type f \( -name '*.html' -o -name '*.css' -o -
 echo "== Scan: ${#files[@]} text files in public/"
 
 fail=0
-own() { [[ "$1" =~ ^(https?:)?//${SITE_HOST//./\\.}(/|:|$) ]]; }
 
 # Everything that makes a browser load a resource. Quotes are optional, because the minifier drops them.
 q="[\"']?"
@@ -172,21 +218,6 @@ if grep -lP '(?i)<(iframe|embed|object)\b' "${files[@]}" 2>/dev/null; then
   echo "FAIL: the files above embed content (iframe, embed or object)"
   fail=1
 fi
-
-# Example endpoints of the guide (`https://talos.example`): names reserved for documentation, which never resolve
-# (RFC 2606 and 6761: .example, .invalid, .test), and the IPv6 documentation prefix 2001:db8::/32 (RFC 3849). The
-# whole host must be such a name, so "talos.example.com" is not one.
-reserved() {
-  local host="${1%%/*}"
-  if [[ "$host" == \[* ]]; then
-    host="${host#[}"
-    [[ "${host,,}" == 2001:db8:* ]]
-    return
-  fi
-  host="${host%%:*}"
-  host="${host%.}"
-  [[ "${host,,}" =~ ^([a-z0-9-]+\.)*(example|invalid|test)$ ]]
-}
 
 # Every absolute URL: our host, an example of the guide, or the allow-list.
 declare -A seen=()
