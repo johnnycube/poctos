@@ -38,6 +38,14 @@ internal object ShellSamples {
     )
     val rows = listOf(basement, edge, homelab)
 
+    /** P2-11: endpoints written as URLs, shown as the addresses dialled, the port of each one added (Q145). */
+    val behindProxy = ClusterRow(
+        ClusterBadge(ClusterId("behind-proxy"), "behind-proxy", RoleAdvice.READ_ONLY, listOf("os:reader")),
+        endpoints = listOf("talos-api.example.invalid:443", "talos-vip.example.invalid:443", "10.20.0.11"),
+        nodes = listOf("10.20.0.11"),
+        certificateNotAfter = Instant.parse("2027-12-01T09:00:00Z"),
+    )
+
     val home = ShellState(ready = true, clusters = rows, rail = RailState(rows.map { it.badge }))
 
     val empty = ShellState(ready = true)

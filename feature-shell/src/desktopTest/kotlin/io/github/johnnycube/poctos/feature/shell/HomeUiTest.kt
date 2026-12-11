@@ -49,6 +49,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.math.abs
@@ -481,6 +482,20 @@ class HomeUiTest {
                 // certificate notice is tall enough that Remove, centred beside it, starts below the name's line.
                 assertEquals(below, remove.left < name.right, "Remove below the name at font scale $fontScale")
                 assertEquals(below, title.top >= add.bottom, "Title below Add cluster at font scale $fontScale")
+            }
+        }
+    }
+
+    /**
+     * Review of P2-11: Home shows an endpoint written as a URL with the port it is dialled at, and that port must not
+     * be cut, on a phone at twice the font size and beside the name on a wide screen, the last endpoint or not.
+     */
+    @Test
+    fun everyEndpointIsShownWholeWithItsPort() {
+        val state = ShellSamples.home.copy(clusters = listOf(ShellSamples.behindProxy))
+        listOf(Triple(compact, 320, 2f), Triple(compact, 360, 1f), Triple(expanded, ScreenshotSize.EXPANDED.width, 1f)).forEach { (variant, width, fontScale) ->
+            ScreenshotMatrix.render(variant, width = width, fontScale = fontScale, content = { ShellScreen(state, {}) }) {
+                assertWholeContaining("talos-api.example.invalid:443", "talos-vip.example.invalid:443", "10.20.0.11")
             }
         }
     }

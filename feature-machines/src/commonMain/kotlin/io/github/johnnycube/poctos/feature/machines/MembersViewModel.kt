@@ -117,8 +117,8 @@ data class MembersState(
     /**
      * Whether "Every 30 s" asks again now (Q56): it polls on through failures of the connection, since a node that
      * reboots comes back, and pauses only when the list failed with what asking again repeats until something changes
-     * ([TalosFailure.repeatsUntilFixed]): every endpoint refused for the TLS version, or the node refused the client
-     * certificate. A refresh by hand always asks.
+     * ([TalosFailure.repeatsUntilFixed]): every endpoint refused for the TLS version, every endpoint's certificate lacks
+     * its name, or the node refused the client certificate. A refresh by hand always asks.
      */
     val polls: Boolean get() = autoRefresh && failure?.repeatsUntilFixed != true
 

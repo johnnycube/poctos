@@ -395,12 +395,7 @@ private fun ClusterLine(
         when {
             wide -> {
                 ClusterText(row, wide = true, Modifier.weight(1f))
-                UntrustedText(
-                    row.endpoints.joinToString(", "),
-                    style = PoctosTheme.type.monoSmall,
-                    color = colors.textMuted,
-                    modifier = Modifier.weight(0.8f),
-                )
+                Endpoints(row.endpoints, Modifier.weight(0.8f))
                 if (managing) remove()
             }
             // At a large font size on a phone, Remove moves below the text instead of squeezing it to a few letters.
@@ -424,15 +419,28 @@ private fun ClusterText(row: ClusterRow, wide: Boolean, modifier: Modifier = Mod
                 color = if (badge.advice == RoleAdvice.READ_ONLY) colors.textMuted else colors.text,
             )
         }
-        if (!wide) {
+        if (!wide) Endpoints(row.endpoints)
+        CertificateLine(row)
+    }
+}
+
+/**
+ * The endpoints, each a text of its own that wraps to the next line as a whole: a long one is cut in its middle, never
+ * at its end, so the port Home adds to an endpoint written as a URL (Q145) stays in view, the last endpoint or not.
+ */
+@Composable
+private fun Endpoints(endpoints: List<String>, modifier: Modifier = Modifier) {
+    val colors = PoctosTheme.colors
+    val lines = detailLines()
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        endpoints.forEachIndexed { index, endpoint ->
             UntrustedText(
-                row.endpoints.joinToString(", "),
+                if (index < endpoints.lastIndex) "$endpoint," else endpoint,
                 style = PoctosTheme.type.monoSmall,
                 color = colors.textMuted,
-                maxLines = detailLines(),
+                maxLines = lines,
             )
         }
-        CertificateLine(row)
     }
 }
 

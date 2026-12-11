@@ -21,7 +21,7 @@ These are not in it:
   side of the same cluster.
 - **No sign-in through Omni.** A context of an Omni talosconfig, which signs in with Omni's own keys instead of a
   client certificate, is refused with that reason (see [Omni](../add-cluster/#omni)). Use a talosconfig with a client
-  certificate. Omni's sign-in is not planned. Endpoints behind a load balancer or port forward work when it passes TCP
+  certificate. Signing in through Omni comes after 1.0 or never. Endpoints behind a load balancer or port forward work when it passes TCP
   through to the nodes ([Endpoints behind a proxy](../add-cluster/#endpoints-behind-a-proxy)).
 - **Android only.** There is no iOS, desktop or web app. The shared code is multiplatform, but the connection to the
   Talos API runs on the JVM for now.
