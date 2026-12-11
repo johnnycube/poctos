@@ -74,4 +74,15 @@ enum class ImportIssue(val blocks: Boolean) {
 
     /** A cluster with this context name and CA is already stored. Importing adds a second one. */
     ALREADY_IMPORTED(blocks = false),
+
+    /**
+     * The context signs in through Omni (P2-11, Q144): a SideroV1 key that a browser login registered, or a `cluster`
+     * that a proxy routes by, and Omni's endpoint with the public web PKI. poctos connects to the machines with a client
+     * certificate and the context's CA alone, so it cannot use it. Reported alone: the parts it lacks (CA, certificate,
+     * key) are not the reason.
+     */
+    SIGNS_IN_THROUGH_OMNI(blocks = true),
+
+    /** The context signs in another way, a user name and password or a method `talosctl` does not know. Reported alone. */
+    UNSUPPORTED_SIGN_IN(blocks = true),
 }

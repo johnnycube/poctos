@@ -8,7 +8,8 @@
 # 2. Fails on any warning or error of the build.
 # 3. Scans public/ for http:// and https:// references. Anything that loads a resource (src=, srcset=, <link href=,
 #    @import, url(, <iframe>, <embed>, <object>) must point to this site. Every other absolute URL must be on our own
-#    host or match the allow-list below: plain links and identifiers that a browser never fetches by itself.
+#    host, name a host reserved for documentation (the guide's example endpoints), or match the allow-list below:
+#    plain links and identifiers that a browser never fetches by itself.
 #
 # 4. Runs a11y-check.mjs on public/: every page loads and has text, contrast of every text, a visible focus outline
 #    on every tab stop forwards and backwards, no tab stop in a hidden or covered part, no sideways scrolling at
@@ -172,13 +173,29 @@ if grep -lP '(?i)<(iframe|embed|object)\b' "${files[@]}" 2>/dev/null; then
   fail=1
 fi
 
-# Every absolute URL: our host or the allow-list.
+# Example endpoints of the guide (`https://talos.example`): names reserved for documentation, which never resolve
+# (RFC 2606 and 6761: .example, .invalid, .test), and the IPv6 documentation prefix 2001:db8::/32 (RFC 3849). The
+# whole host must be such a name, so "talos.example.com" is not one.
+reserved() {
+  local host="${1%%/*}"
+  if [[ "$host" == \[* ]]; then
+    host="${host#[}"
+    [[ "${host,,}" == 2001:db8:* ]]
+    return
+  fi
+  host="${host%%:*}"
+  host="${host%.}"
+  [[ "${host,,}" =~ ^([a-z0-9-]+\.)*(example|invalid|test)$ ]]
+}
+
+# Every absolute URL: our host, an example of the guide, or the allow-list.
 declare -A seen=()
 while IFS= read -r hit; do
   file="${hit%%:*}"
   url="${hit#*:}"
   own "$url" && continue
   rest="${url#*://}"
+  reserved "$rest" && continue
   ok=0
   for prefix in "${ALLOW[@]}"; do
     [[ "$rest" == "$prefix"* ]] && { ok=1; break; }

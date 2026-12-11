@@ -89,7 +89,9 @@ import io.github.johnnycube.poctos.feature.clusters.resources.issue_no_endpoints
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_no_key
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_not_issued_by_ca
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_not_yet_valid
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_signs_in_through_omni
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_unsupported_key
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_unsupported_sign_in
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.ButtonProgress
 import io.github.johnnycube.poctos.ui.chips.IconAction
@@ -433,6 +435,8 @@ internal fun issueText(issue: ImportIssue): String = stringResource(
         ImportIssue.CERTIFICATE_EXPIRED -> Res.string.issue_expired
         ImportIssue.CERTIFICATE_NOT_YET_VALID -> Res.string.issue_not_yet_valid
         ImportIssue.ALREADY_IMPORTED -> Res.string.issue_already_imported
+        ImportIssue.SIGNS_IN_THROUGH_OMNI -> Res.string.issue_signs_in_through_omni
+        ImportIssue.UNSUPPORTED_SIGN_IN -> Res.string.issue_unsupported_sign_in
     },
 )
 

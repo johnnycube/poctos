@@ -58,6 +58,7 @@ A context that cannot work says why and cannot be chosen:
 - it has no private key, or one that is not an unencrypted Ed25519, ECDSA or RSA key,
 - the private key does not belong to the certificate,
 - the certificate was not issued by the context's CA, so Talos would refuse it.
+- it signs in through Omni, or another way than with a client certificate: see [Omni](#omni).
 
 {{< screenshot src="feature-clusters/add-contexts/compact-dark.png" alt="Choose contexts: four contexts, homelab chosen as read-only, edge-admin can reset the cluster, old-laptop blocked because its private key does not belong to the certificate, basement can change machines with an expired certificate" caption="Choose contexts" >}}
 
@@ -91,6 +92,24 @@ poctos reads the Talos roles from the certificate and says what the key could do
 The same words appear on Home and on the cluster chip, so you always see what the key on the phone could do.
 
 {{< screenshot src="feature-clusters/add-review-mixed/compact-dark.png" alt="Review of three contexts: an admin certificate with a warning, an operator certificate that has expired and duplicates a cluster already in the app, and a certificate without a Talos role" caption="The review warns before an admin or operator key is stored" >}}
+
+## Omni
+
+A talosconfig from Omni reaches the cluster through Omni and signs in with Omni's own keys, which a browser login
+registers, not with a client certificate. poctos connects to the machines directly, with the client certificate of a
+talosconfig and its CA as the only trust, so it cannot use such a context. The import shows it with one reason, and
+it cannot be chosen:
+
+> This context signs in through Omni, with Omni's own keys instead of a client certificate. poctos connects to the
+> machines directly and needs a talosconfig with a client certificate. Ask the Omni admin for one, or use a cluster
+> you reach directly.
+
+The other contexts of the same file import as usual. A context that signs in with a user name and password, or in a
+way poctos does not know, is refused the same way: "This context signs in without a client certificate. poctos needs
+a talosconfig with a CA, a client certificate and its key." Signing in through Omni is not planned; see the
+[Roadmap](../roadmap/#not-planned).
+
+{{< screenshot src="feature-clusters/add-contexts-omni/compact-dark.png" alt="Choose contexts: example-omni-cluster with its Omni URL cannot be chosen and says that it signs in through Omni and that poctos needs a talosconfig with a client certificate; homelab beside it is chosen" caption="An Omni context says why it cannot be imported" >}}
 
 ## After the import
 

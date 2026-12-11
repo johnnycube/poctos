@@ -76,6 +76,8 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
             context.ca?.let { appendLine("    ca: ${b64(it)}") }
             context.crt?.let { appendLine("    crt: ${b64(it)}") }
             context.key?.let { appendLine("    key: ${b64(it)}") }
+            context.auth?.let { auth -> appendLine("    auth:"); auth.lines().forEach { appendLine("      $it") } }
+            context.cluster?.let { appendLine("    cluster: $it") }
         }
     }
 
@@ -86,6 +88,10 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         val ca: String?,
         val crt: String?,
         val key: String?,
+        /** The `auth` mapping, as YAML lines below it (`siderov1:` and so on); null for none. */
+        val auth: String? = null,
+        /** The `cluster` key, as Omni's talosconfigs carry it. */
+        val cluster: String? = null,
     )
 
     /** A complete context of this PKI with a client of [roles]. */

@@ -18,6 +18,12 @@ class AddClusterScreenshotTest {
     @Test
     fun contexts() = ScreenshotMatrix.capture("add-contexts", height = 1100) { AddClusterScreen(AddClusterSamples.contexts, {}, {}, {}) }
 
+    /** P2-11: an Omni context refused with its one reason, beside a context that imports. */
+    @Test
+    fun contextsOmni() = ScreenshotMatrix.capture("add-contexts-omni", height = 1000) {
+        AddClusterScreen(AddClusterSamples.contextsOmni, {}, {}, {})
+    }
+
     /** The focus ring on a context choice, a container: 4 dp outside its 8 dp corner. */
     @Test
     fun focusContextChoice() = ScreenshotMatrix.capture(

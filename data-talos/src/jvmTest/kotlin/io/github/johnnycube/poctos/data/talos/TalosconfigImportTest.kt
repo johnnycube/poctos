@@ -136,4 +136,72 @@ class TalosconfigImportTest {
         val preview = read(pki.talosconfig(null, pki.context("lab", "10.0.0.1")))
         assertFalse("PRIVATE KEY" in preview.toString())
     }
+
+    /** An Omni talosconfig's context, as Omni writes it: an Omni URL, a SideroV1 identity, a cluster, no certificate. */
+    private val omni = TestPki.Context(
+        "example-omni-cluster",
+        listOf("https://example.omni.invalid"),
+        ca = null,
+        crt = null,
+        key = null,
+        auth = "siderov1:\n  identity: someone@example.invalid",
+        cluster = "cluster",
+    )
+
+    /** P2-11, Q144: one reason that says why, not the three missing parts, and no identity anywhere. */
+    @Test
+    fun anOmniContextIsRefusedForItsSignInAlone() = runTest {
+        val preview = read(pki.talosconfig(omni.name, omni)).contexts.single()
+        assertEquals(listOf(ImportIssue.SIGNS_IN_THROUGH_OMNI), preview.issues)
+        assertFalse(preview.importable)
+        assertEquals(null, preview.credentials)
+        assertEquals(listOf("https://example.omni.invalid"), preview.endpoints)
+        assertFalse("someone" in preview.toString())
+    }
+
+    /** A SideroV1 sign-in or a cluster name is Omni's, whatever else the context holds: poctos would not reach the machines. */
+    @Test
+    fun aContextWithACertificateIsStillRefusedWhenItSignsInThroughOmni() = runTest {
+        val withCertificate = pki.context("lab", "https://omni.invalid").copy(auth = "siderov1:\n  identity: someone@example.invalid")
+        val routed = pki.context("routed", "omni.invalid:443").copy(cluster = "lab")
+        val preview = read(pki.talosconfig(null, withCertificate, routed))
+        preview.contexts.forEach { context ->
+            assertEquals(listOf(ImportIssue.SIGNS_IN_THROUGH_OMNI), context.issues, context.name)
+            assertEquals(null, context.credentials, context.name)
+            assertEquals(null, context.caFingerprint, context.name)
+            assertFalse(context.importable, context.name)
+        }
+    }
+
+    @Test
+    fun anotherSignInIsRefusedWithItsOwnReason() = runTest {
+        val basic = TestPki.Context("basic", listOf("10.0.0.1"), ca = null, crt = null, key = null, auth = "basic:\n  username: u\n  password: p")
+        val other = pki.context("other", "10.0.0.1").copy(auth = "token:\n  value: t")
+        val preview = read(pki.talosconfig(null, basic, other))
+        preview.contexts.forEach { context ->
+            assertEquals(listOf(ImportIssue.UNSUPPORTED_SIGN_IN), context.issues, context.name)
+            assertEquals(null, context.credentials, context.name)
+            assertFalse(context.importable, context.name)
+        }
+        assertFalse("password" in preview.toString() || ": p" in preview.toString())
+    }
+
+    /** The other contexts of the same file import as usual. */
+    @Test
+    fun theOtherContextsOfAnOmniFileImport() = runTest {
+        val preview = read(pki.talosconfig(omni.name, omni, pki.context("lab", "10.0.0.1")))
+        assertEquals(listOf("example-omni-cluster", "lab"), preview.contexts.map { it.name })
+        assertFalse(preview.contexts[0].importable)
+        assertTrue(preview.contexts[1].importable)
+        assertEquals(emptyList(), preview.contexts[1].issues)
+    }
+
+    /** An endpoint written as a URL with a certificate is an ordinary context (Q145: it is dialled at 443). */
+    @Test
+    fun aContextWithAUrlEndpointImports() = runTest {
+        val preview = read(pki.talosconfig(null, pki.context("lab", "https://cp-1.lab"))).contexts.single()
+        assertEquals(emptyList(), preview.issues)
+        assertEquals(listOf("https://cp-1.lab"), preview.endpoints)
+        assertTrue(preview.importable)
+    }
 }

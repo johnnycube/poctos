@@ -13,6 +13,7 @@ import io.github.johnnycube.poctos.domain.model.TalosconfigText
 import io.github.johnnycube.poctos.domain.port.TalosconfigReader
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.config.TalosContext
+import io.github.johnnycube.taloskmp.config.TalosSignIn
 import io.github.johnnycube.taloskmp.config.Talosconfig
 import io.github.johnnycube.taloskmp.config.TalosconfigException
 import kotlinx.coroutines.withContext
@@ -24,7 +25,8 @@ import kotlin.time.toKotlinInstant
 /**
  * The talosconfig reader of the import: talos-kmp parses the file, this checks every context the way Talos would at the
  * first call, so the review can say what is wrong before anything is stored. The CA, the certificate and the key must
- * be there and belong together; the certificate's subject organizations are its Talos roles.
+ * be there and belong together; the certificate's subject organizations are its Talos roles. A context that signs in
+ * another way, through Omni above all, is refused for that alone.
  *
  * Nothing is kept: the preview carries the material the user may import, and the text is dropped when the caller drops
  * it. Messages never quote the input, which holds a private key.
@@ -44,6 +46,10 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
     }
 
     private fun preview(context: TalosContext): ContextPreview {
+        signInIssue(context)?.let { issue ->
+            // Nothing of it is read or carried: no CA, no certificate, no key, so nothing secret stays in the preview.
+            return ContextPreview(context.name, context.endpoints, context.nodes, null, null, listOf(issue), null)
+        }
         val issues = mutableListOf<ImportIssue>()
         if (context.endpoints.isEmpty()) issues += ImportIssue.NO_ENDPOINTS
         // A node is sent as gRPC metadata and stored in a newline-separated column: whitespace in one is never valid.
@@ -105,6 +111,17 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
             issues = issues.distinct(),
             credentials = credentials,
         )
+    }
+
+    /**
+     * Why a context that does not sign in with its client certificate alone cannot be used (P2-11, Q144), or null. A
+     * SideroV1 key or a `cluster` to route by is Omni's way; a user name and password or an unknown method is another.
+     * talos-kmp keeps only the kind of `auth`, never the identity or a password.
+     */
+    private fun signInIssue(context: TalosContext): ImportIssue? = when {
+        context.signIn == TalosSignIn.SIDERO_V1 || context.cluster != null -> ImportIssue.SIGNS_IN_THROUGH_OMNI
+        context.signIn == TalosSignIn.NONE -> null
+        else -> ImportIssue.UNSUPPORTED_SIGN_IN
     }
 
     private fun validEndpoint(text: String): Boolean = try {

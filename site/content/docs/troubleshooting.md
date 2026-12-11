@@ -40,6 +40,12 @@ With several endpoints, poctos tries the next one first; you see this failure on
 Pull down to refresh, or tap **Retry**, after you fixed the cause. **Every 30 s** stops asking only when every
 endpoint of the cluster answers this way; while another one is just out of reach, it goes on asking.
 
+## A talosconfig from Omni cannot be imported
+
+Its contexts sign in through Omni with Omni's own keys, not with a client certificate, so poctos refuses them with
+that reason. Ask the Omni admin for a talosconfig with a client certificate that reaches the machines directly, or use
+a cluster you reach directly. See [Omni](../add-cluster/#omni).
+
 ## "The node did not answer in time."
 
 The machine did not answer within 10 seconds. It may be busy, rebooting or behind a slow link. Refresh later.

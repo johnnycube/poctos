@@ -82,6 +82,21 @@ object Fixtures {
         credentials = ContextCredentials("CA PEM", "CRT PEM", SecretValue("KEY PEM")),
     )
 
+    /**
+     * A context that signs in through Omni, as the reader previews it (P2-11): Omni's URL, no CA, certificate or key, and
+     * the one reason.
+     */
+    fun omniContext(name: String = "example-omni-cluster", endpoints: List<String> = listOf("https://example.omni.invalid")): ContextPreview =
+        ContextPreview(
+            name = name,
+            endpoints = endpoints,
+            nodes = emptyList(),
+            caFingerprint = null,
+            certificate = null,
+            issues = listOf(ImportIssue.SIGNS_IN_THROUGH_OMNI),
+            credentials = null,
+        )
+
     fun member(hostname: String, address: String, type: MachineType = MachineType.WORKER, version: String = "v1.14.7"): ClusterMember =
         ClusterMember(
             id = hostname,

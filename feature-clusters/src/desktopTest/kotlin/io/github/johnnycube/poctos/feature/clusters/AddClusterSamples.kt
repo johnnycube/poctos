@@ -24,6 +24,12 @@ internal object AddClusterSamples {
         contexts = listOf(admin, homelab, broken, operator),
         selected = setOf("homelab"),
     )
+    /** P2-11: an Omni talosconfig with a context that has a client certificate beside it. */
+    val contextsOmni = AddClusterState(
+        step = AddClusterStep.CONTEXTS,
+        contexts = listOf(Fixtures.omniContext(), homelab),
+        selected = setOf("homelab"),
+    )
     val reviewReader = AddClusterState(step = AddClusterStep.REVIEW, contexts = listOf(homelab), selected = setOf("homelab"))
     val reviewMixed = AddClusterState(
         step = AddClusterStep.REVIEW,

@@ -93,6 +93,38 @@ class AddClusterViewModelTest {
         assertEquals(setOf("admin"), add.state.value.selected)
     }
 
+    /** P2-11: an Omni-only talosconfig reaches the contexts step, with its reason and nothing to choose or review. */
+    @Test
+    fun anOmniOnlyTalosconfigShowsItsReasonWithNothingToChoose() = runTest {
+        val omni = Fixtures.omniContext()
+        reader.result = Outcome.Success(TalosconfigPreview(omni.name, listOf(omni)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.Loaded(text))
+        val state = add.state.value
+        assertEquals(AddClusterStep.CONTEXTS, state.step)
+        assertEquals(listOf(ImportIssue.SIGNS_IN_THROUGH_OMNI), state.contexts.single().issues)
+        assertEquals(emptySet(), state.selected)
+        assertFalse(state.canContinue)
+        add.onIntent(AddClusterIntent.Toggle(omni.name))
+        add.onIntent(AddClusterIntent.Continue)
+        assertEquals(emptySet(), add.state.value.selected)
+        assertEquals(AddClusterStep.CONTEXTS, add.state.value.step)
+        assertEquals(null, add.state.value.failure, "a refused context is not a failure of the file")
+    }
+
+    /** The other contexts of an Omni file are chosen as usual: the current one is Omni's, so the only importable one. */
+    @Test
+    fun besideAnOmniContextTheOtherOnesAreChosenAsUsual() = runTest {
+        val omni = Fixtures.omniContext()
+        reader.result = Outcome.Success(TalosconfigPreview(omni.name, listOf(omni, lab)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.Loaded(text))
+        assertEquals(setOf("lab"), add.state.value.selected)
+        add.onIntent(AddClusterIntent.Continue)
+        assertEquals(AddClusterStep.REVIEW, add.state.value.step)
+        assertEquals(listOf("lab"), add.state.value.chosen.map { it.name })
+    }
+
     @Test
     fun anUnreadableTalosconfigSaysWhyAndStaysOnTheFirstStep() = runTest {
         reader.result = Outcome.Failure(TalosFailure.InvalidTalosconfig("not YAML"))

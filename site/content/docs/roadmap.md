@@ -38,6 +38,9 @@ These come after 1.0 or never:
 - **Bootstrap and etcd operations:** snapshot, defragmentation, removing a member.
 - **A client key held by the Android Keystore.** Today the key is sealed in the vault; see
   [Lock and vault](../app-lock/).
+- **Signing in through Omni.** A context of an Omni talosconfig signs in with keys from a browser login to Omni and
+  trusts Omni's web certificate; poctos would need both, a second way to trust a server. Such a context is refused
+  with its reason; a talosconfig with a client certificate works. See [Omni](../add-cluster/#omni).
 - **iOS and desktop apps.**
 - **Google Play.** See "Where to get it".
 

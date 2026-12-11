@@ -95,6 +95,31 @@ class AddClusterUiTest {
         assertEquals(listOf(AddClusterIntent.Toggle("edge-admin"), AddClusterIntent.Continue), intents)
     }
 
+    /**
+     * P2-11, Q144: an Omni context says why in one reason that asks for a talosconfig with a client certificate, never
+     * the parts it lacks, and cannot be chosen; at twice the font size on a 320 dp phone its name and Omni's URL are whole.
+     */
+    @Test
+    fun anOmniContextSaysWhyInOneReasonAndCannotBeChosen() {
+        val reason = "This context signs in through Omni, with Omni's own keys instead of a client certificate. poctos connects to " +
+            "the machines directly and needs a talosconfig with a client certificate. Ask the Omni admin for one, or use a " +
+            "cluster you reach directly."
+        val intents = mutableListOf<AddClusterIntent>()
+        ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.contextsOmni, intents::add, {}, {}) }) {
+            onNodeWithText(reason).assertExists()
+            onNodeWithText("The context has no CA.").assertDoesNotExist()
+            onNodeWithText("break-glass", substring = true, ignoreCase = true).assertDoesNotExist()
+            onNodeWithTag(AddClusterTags.context("example-omni-cluster")).performScrollTo().performClick()
+        }
+        assertEquals(emptyList(), intents)
+        ScreenshotMatrix.render(compact, height = 4000, width = 320, fontScale = 2f, content = {
+            AddClusterScreen(AddClusterSamples.contextsOmni, {}, {}, {})
+        }) {
+            onNodeWithText(reason).assertExists()
+            assertWhole("example-omni-cluster", "https://example.omni.invalid")
+        }
+    }
+
     @Test
     fun theAdminWarningIsVisibleAndImportStaysPossible() {
         val intents = mutableListOf<AddClusterIntent>()
