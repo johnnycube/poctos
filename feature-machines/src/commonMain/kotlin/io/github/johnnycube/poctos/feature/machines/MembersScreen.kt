@@ -166,7 +166,7 @@ fun MembersScreen(
     listState: LazyListState = rememberLazyListState(),
 ) {
     var choosingSort by rememberSaveable { mutableStateOf(false) }
-    AutoRefresh(state.polls) { onIntent(MembersIntent.Refresh) }
+    AutoRefresh(state.polls) { onIntent(MembersIntent.Poll) }
     val layout = LocalLayoutClass.current
     val fontScale = LocalDensity.current.fontScale
     BoxWithConstraints(modifier.fillMaxSize()) {

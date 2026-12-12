@@ -9,6 +9,7 @@ import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
+import io.github.johnnycube.poctos.domain.model.KubernetesApi
 import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SortedList
@@ -134,6 +135,9 @@ data class MembersState(
 sealed interface MembersIntent {
     data object Refresh : MembersIntent
 
+    /** "Every 30 s" asking again: as [Refresh], but it never asks where the Kubernetes API is. */
+    data object Poll : MembersIntent
+
     data class Open(val member: ClusterMember) : MembersIntent
 
     /** Sort by [column]; the column it is already sorted by turns around. */
@@ -163,7 +167,8 @@ sealed interface MembersIntent {
  *
  * Where the cluster's Kubernetes API is, for the link to pock8s (P2-8), is asked once a visit: the cluster's endpoint
  * hardly ever changes, and a refresh every 30 seconds need not ask for it. A visit starts with the screen, with its return
- * to the stack and after an unlock. What pock8s the device has is looked up at every load, which costs no call.
+ * to the stack and after an unlock; a manual refresh asks again only while no address was found. What pock8s the device
+ * has is looked up at every load, which costs no call, before the rows show.
  */
 class MembersViewModel(
     val cluster: ClusterId,
@@ -203,7 +208,12 @@ class MembersViewModel(
 
     fun onIntent(intent: MembersIntent) {
         when (intent) {
-            MembersIntent.Refresh -> load()
+            MembersIntent.Refresh -> {
+                // Asked again only while nothing was found: an API server that stands in is an answer.
+                if (mutableState.value.bridge?.api == KubernetesApi.Unknown) addressDue = true
+                load()
+            }
+            MembersIntent.Poll -> load()
             is MembersIntent.Open -> open(intent.member)
             is MembersIntent.SortBy -> {
                 chosen = true
@@ -232,10 +242,10 @@ class MembersViewModel(
 
     /** What the device turned out to have replaces what the row said, so a pock8s removed meanwhile is seen at the tap. */
     private fun openInPock8s() {
-        val bridge = mutableState.value.bridge ?: return
+        val api = mutableState.value.bridge?.api ?: return
         if (openJob?.isActive == true) return
         openJob = viewModelScope.launch {
-            val found = useCases.openInPock8s(bridge.api.server) ?: return@launch
+            val found = useCases.openInPock8s(api.server) ?: return@launch
             mutableState.update { it.copy(bridge = it.bridge?.copy(app = found)) }
         }
     }
@@ -279,6 +289,8 @@ class MembersViewModel(
                         val previous = mutableState.value.rows.associate { it.member.node to it.status }
                         val nodes = members.value.map { it.node }.toSet()
                         val controlPlanes = members.value.filter { it.machineType.isControlPlane }
+                        // Known before the rows show, so the block above them comes with them and pushes nothing down.
+                        val app = if (members.value.isNotEmpty()) useCases.checkPock8s() else null
                         mutableState.update { state ->
                             state.copy(
                                 loading = false,
@@ -287,13 +299,14 @@ class MembersViewModel(
                                 etcdFresh = emptySet(),
                                 etcd = state.etcd.filterKeys { it in nodes },
                                 etcdMembers = state.etcdMembers?.takeIf { (from, _) -> from.node in nodes },
+                                bridge = app?.let { Pock8sBridge(it, state.bridge?.api) } ?: state.bridge,
                             )
                         }
                         coroutineScope {
                             members.value.forEach { member -> launch { status(member) } }
                             controlPlanes.forEach { member -> launch { etcdStatus(member, controlPlanes) } }
                             if (controlPlanes.isNotEmpty()) launch { etcdMembers(controlPlanes) }
-                            if (members.value.isNotEmpty()) launch { bridge(members.value) }
+                            if (app != null && (addressDue || mutableState.value.bridge?.api == null)) launch { address(members.value) }
                         }
                         mutableState.update { it.copy(refreshing = false) }
                     }
@@ -339,13 +352,11 @@ class MembersViewModel(
         mutableState.update { it.copy(etcdMembers = answer) }
     }
 
-    /** A load that a lock or the next refresh cancelled leaves the address due. */
-    private suspend fun bridge(members: List<ClusterMember>) {
-        val app = useCases.checkPock8s()
-        val known = mutableState.value.bridge?.api
-        val api = if (addressDue || known == null) useCases.findKubernetesApi(cluster, members) else known
+    /** A load that a lock or the next refresh cancelled leaves the address due. Until it is read the last one stays. */
+    private suspend fun address(members: List<ClusterMember>) {
+        val api = useCases.findKubernetesApi(cluster, members)
         addressDue = false
-        mutableState.update { it.copy(bridge = Pock8sBridge(app, api)) }
+        mutableState.update { it.copy(bridge = it.bridge?.copy(api = api)) }
     }
 
     private suspend fun status(member: ClusterMember) {

@@ -3,14 +3,19 @@ package io.github.johnnycube.poctos.feature.machines
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -125,6 +130,29 @@ class ClusterNoticesUiTest {
         ScreenshotMatrix.render(phone, height = 2600, width = 320, fontScale = 2f, content = { MembersScreen(members, {}) }) {
             assertWhole(longest.url)
         }
+    }
+
+    /** L3: while the address is asked the block already stands, as high as it will be, and its action waits. */
+    @Test
+    fun whileTheAddressIsAskedTheBlockKeepsItsPlace() = runDesktopComposeUiTest(width = 400, height = 1600) {
+        val intents = mutableListOf<MembersIntent>()
+        var bridge by mutableStateOf(MachineSamples.bridge.copy(api = null))
+        setContent { PoctosTheme { MembersScreen(MachineSamples.membersBridge.copy(bridge = bridge), { intents += it }) } }
+        val asking = onNodeWithTag(BridgeTags.BRIDGE).getUnclippedBoundsInRoot()
+        onNodeWithTag(BridgeTags.ADDRESS).assertContentDescriptionEquals("Looking for the Kubernetes address")
+        onNodeWithTag(BridgeTags.OPEN).assertTextEquals("Open in pock8s").assertIsNotEnabled().performClick()
+        assertEquals(emptyList(), intents)
+        bridge = MachineSamples.bridge
+        assertEquals(asking, onNodeWithTag(BridgeTags.BRIDGE).getUnclippedBoundsInRoot(), "nothing moves when the address comes")
+        onNodeWithTag(BridgeTags.OPEN).assertIsEnabled()
+    }
+
+    /** N3: what the tap found is announced; the sentence is a polite live region. */
+    @Test
+    fun theStateSentenceIsAnnounced() = runDesktopComposeUiTest(width = 400, height = 1600) {
+        val members = MachineSamples.membersBridge.copy(bridge = MachineSamples.bridge.copy(app = Pock8sState.FOREIGN_SIGNER))
+        setContent { PoctosTheme { MembersScreen(members, {}) } }
+        onNodeWithTag(BridgeTags.STATE).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 
     /** A list without machines says why, and nothing about another app; until the cluster is asked there is no row either. */

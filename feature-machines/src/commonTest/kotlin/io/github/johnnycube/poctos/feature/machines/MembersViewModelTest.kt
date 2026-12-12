@@ -762,9 +762,11 @@ class MembersViewModelTest {
         val members = viewModel()
         assertEquals(Pock8sBridge(Pock8sState.READY, KubernetesApi.ClusterEndpoint(endpoint)), members.state.value.bridge)
         assertEquals(1, addressReads())
-        repeat(3) { members.onIntent(MembersIntent.Refresh) }
+        repeat(3) { members.onIntent(MembersIntent.Poll) }
         assertEquals(1, addressReads(), "a poll does not ask")
         assertEquals(4, harness.pock8s.checks, "the device is looked at again, which costs no call")
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(1, addressReads(), "nor does a refresh once an address was found")
 
         navigator.reset(Route.Home)
         navigator.drill(membersRoute)
@@ -801,12 +803,45 @@ class MembersViewModelTest {
     fun aRefreshDuringTheReadAsksAgain() = runTest {
         harness.homelab.hold(TalosCall.KUBERNETES_ENDPOINT)
         val members = viewModel()
-        assertNull(members.state.value.bridge)
+        assertNull(members.state.value.bridge?.api)
         harness.homelab.release()
         harness.homelab.hold(TalosCall.KUBERNETES_ENDPOINT)
         members.onIntent(MembersIntent.Refresh)
         harness.homelab.release()
         assertEquals(endpoint, members.state.value.bridge?.api?.server)
+    }
+
+    /** L3: what pock8s the device has comes with the rows, so the block takes its place at once; the address follows. */
+    @Test
+    fun pock8sIsKnownWithTheRowsAndTheAddressFollows() = runTest {
+        harness.homelab.hold(TalosCall.KUBERNETES_ENDPOINT)
+        val members = viewModel()
+        assertTrue(members.state.value.rows.isNotEmpty())
+        assertEquals(Pock8sBridge(Pock8sState.READY, null), members.state.value.bridge)
+        members.onIntent(MembersIntent.OpenInPock8s)
+        assertTrue(harness.pock8s.opened.isEmpty(), "no tap goes out before the address is known")
+        harness.homelab.release()
+        assertEquals(endpoint, members.state.value.bridge?.api?.server)
+    }
+
+    /** A refresh asks again while nothing was found, not while an API server stands in, and a poll never does. */
+    @Test
+    fun aRefreshAsksAgainOnlyWhileTheAddressIsUnknown() = runTest {
+        harness.homelab.failures[TalosCall.KUBERNETES_ENDPOINT] = TalosFailure.Timeout
+        val members = viewModel()
+        assertEquals(KubernetesApi.Unknown, members.state.value.bridge?.api)
+        harness.homelab.failures.clear()
+        val before = addressReads()
+        members.onIntent(MembersIntent.Poll)
+        assertEquals(KubernetesApi.Unknown, members.state.value.bridge?.api)
+        val cp1 = harness.homelab.machines.getValue("10.20.0.11")
+        harness.homelab.machines["10.20.0.11"] = cp1.copy(kubernetesEndpoint = null)
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.state.value.bridge?.api is KubernetesApi.ApiServer)
+        harness.homelab.machines["10.20.0.11"] = cp1
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.state.value.bridge?.api is KubernetesApi.ApiServer, "an API server is an answer")
+        assertEquals(before + 1, addressReads())
     }
 
     /** No row of its own and no failure of the list: the machines' rows say what is out of reach. */

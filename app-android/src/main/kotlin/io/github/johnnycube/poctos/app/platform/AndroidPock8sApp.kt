@@ -40,6 +40,9 @@ class AndroidPock8sApp(
         } catch (_: ActivityNotFoundException) {
             // Removed or switched off since the look above.
             Pock8sState.NOT_INSTALLED
+        } catch (_: SecurityException) {
+            // An entry behind a permission, or a package replaced since the look above: say what is there now, never READY.
+            if (state() == Pock8sState.FOREIGN_SIGNER) Pock8sState.FOREIGN_SIGNER else Pock8sState.NOT_INSTALLED
         }
     }
 

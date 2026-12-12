@@ -107,15 +107,16 @@ What you may see:
 - **Cluster endpoint**, with the address `talosctl kubeconfig` writes, as a control plane node names it. The
   `os:reader` role is enough.
 - **An API server of the cluster; its endpoint is not known**, when the node does not name the endpoint, or names one
-  that only works on the node itself. The address is then the first control plane node's own API server. Your pock8s may
-  know the cluster by another address, such as a load balancer's.
-- **Kubernetes address unknown**, when neither is there or no control plane node can be reached. **Open pock8s** then
-  opens pock8s without an address.
+  that only works on the node itself. The address is then the API server of the control plane node that answered.
+  Your pock8s may know the cluster by another address, such as a load balancer's.
+- **Kubernetes address unknown**, when neither is there, no control plane node can be reached, or the node answered
+  with an error. **Open pock8s** then opens pock8s without an address.
 - **pock8s, the Kubernetes app of the same developer, is not installed.**
 - **The installed pock8s is not signed by its developer.** Another app uses pock8s's name. poctos sends it nothing
   and does not open it. Remove it, and install pock8s from its own releases.
 
-poctos asks the cluster for the address when you open the list and after an unlock, not at every refresh. Which pock8s
+poctos asks the cluster for the address when you open the list and after an unlock, and on **Refresh** while the address
+is unknown; not every 30 seconds. Until it has the answer, the block shows grey lines in the address's place. Which pock8s
 is on the phone it checks at every refresh, and again when you tap. While poctos is locked, nothing is sent.
 
 {{< screenshot src="feature-machines/members-bridge/compact-dark.png" alt="The member list of a healthy cluster: below the cluster health the heading Kubernetes API, the line Cluster endpoint with https://k8s.homelab.example:6443, and the action Open in pock8s, then the machines" caption="The way to the same cluster in pock8s" >}}

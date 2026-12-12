@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.app.platform
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
@@ -120,6 +121,25 @@ class Pock8sBridgeTest {
     }
 
     private fun sent(): Intent? = shadowOf(application).nextStartedActivity
+
+    /** An Android that refuses the start: an entry behind a permission, or a package replaced between the look and the send. */
+    private fun refusing(meanwhile: () -> Unit = {}) = AndroidPock8sApp(
+        object : ContextWrapper(application) {
+            override fun startActivity(intent: Intent) {
+                meanwhile()
+                throw SecurityException("Permission Denial: starting Intent")
+            }
+        },
+        Dispatchers.Unconfined,
+        signer = MessageDigest.getInstance("SHA-256").digest(developer.toByteArray()),
+    )
+
+    @Test
+    fun `a refused start says what the device has now and crashes nothing`() = runTest {
+        install()
+        assertEquals(Pock8sState.NOT_INSTALLED, refusing().open(server))
+        assertEquals(Pock8sState.FOREIGN_SIGNER, refusing { install(stranger) }.open(server))
+    }
 
     @Test
     fun `the intent names pock8s and carries the address and nothing else`() = runTest {

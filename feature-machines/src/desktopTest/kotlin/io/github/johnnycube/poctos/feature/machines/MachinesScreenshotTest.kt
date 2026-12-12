@@ -108,10 +108,14 @@ class MachinesScreenshotTest {
             "members-bridge-missing" to MachineSamples.bridge.copy(app = Pock8sState.NOT_INSTALLED),
             "members-bridge-foreign" to MachineSamples.bridge.copy(app = Pock8sState.FOREIGN_SIGNER),
             "members-bridge-without-entry" to MachineSamples.bridge.copy(app = Pock8sState.WITHOUT_ENTRY),
+            "members-bridge-asking" to MachineSamples.bridge.copy(api = null),
         ).forEach { (name, bridge) -> ScreenshotMatrix.capture(name) { MembersScreen(members.copy(bridge = bridge), {}) } }
         val phone = listOf(ScreenshotSize.COMPACT)
         ScreenshotMatrix.capture("members-bridge-large-font", phone, height = 1100, width = 320, fontScale = 2f) {
             MembersScreen(members, {})
+        }
+        ScreenshotMatrix.capture("members-bridge-without-entry-large-font", phone, height = 1100, width = 320, fontScale = 2f) {
+            MembersScreen(members.copy(bridge = MachineSamples.bridge.copy(app = Pock8sState.WITHOUT_ENTRY)), {})
         }
         // The longest address the contract allows, whole: nothing leaves the app that was not shown.
         val label = "a".repeat(63)

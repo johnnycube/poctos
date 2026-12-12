@@ -104,6 +104,7 @@
     <string name="bridge_title">Kubernetes API</string>
     <string name="bridge_endpoint">Cluster endpoint</string>
     <string name="bridge_api_server">An API server of the cluster; its endpoint is not known</string>
+    <string name="bridge_asking">Looking for the Kubernetes address</string>
     <string name="bridge_unknown">Kubernetes address unknown</string>
     <string name="bridge_open_cluster">Open in pock8s</string>
     <string name="bridge_open_app">Open pock8s</string>

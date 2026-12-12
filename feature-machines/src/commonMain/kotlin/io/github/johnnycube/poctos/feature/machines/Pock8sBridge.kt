@@ -9,14 +9,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.KubernetesApi
 import io.github.johnnycube.poctos.domain.model.Pock8sState
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.bridge_api_server
+import io.github.johnnycube.poctos.feature.machines.resources.bridge_asking
 import io.github.johnnycube.poctos.feature.machines.resources.bridge_endpoint
 import io.github.johnnycube.poctos.feature.machines.resources.bridge_foreign
 import io.github.johnnycube.poctos.feature.machines.resources.bridge_missing
@@ -25,19 +29,26 @@ import io.github.johnnycube.poctos.feature.machines.resources.bridge_open_cluste
 import io.github.johnnycube.poctos.feature.machines.resources.bridge_title
 import io.github.johnnycube.poctos.feature.machines.resources.bridge_unknown
 import io.github.johnnycube.poctos.feature.machines.resources.bridge_without_entry
+import io.github.johnnycube.poctos.ui.activity.Skeleton
+import io.github.johnnycube.poctos.ui.activity.SkeletonLine
+import io.github.johnnycube.poctos.ui.activity.rememberActivityShown
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
-/** The way to the same cluster in pock8s (P2-8): what the device has, and where the cluster's Kubernetes API is. */
+/**
+ * The way to the same cluster in pock8s (P2-8): what the device has, and where the cluster's Kubernetes API is; [api] is
+ * null while it is asked, which can take a while when control plane nodes are out of reach.
+ */
 @Immutable
-data class Pock8sBridge(val app: Pock8sState, val api: KubernetesApi)
+data class Pock8sBridge(val app: Pock8sState, val api: KubernetesApi?)
 
 object BridgeTags {
     const val BRIDGE = "members-bridge"
     const val ADDRESS = "members-bridge-address"
     const val OPEN = "members-bridge-open"
+    const val STATE = "members-bridge-state"
 }
 
 /** The longest address is 255 characters; at twice the font size on a 320 dp phone that is a dozen lines. */
@@ -70,10 +81,15 @@ internal fun Pock8sBridgeBlock(bridge: Pock8sBridge, onOpen: () -> Unit) {
                 is KubernetesApi.ClusterEndpoint -> Res.string.bridge_endpoint
                 is KubernetesApi.ApiServer -> Res.string.bridge_api_server
                 KubernetesApi.Unknown -> Res.string.bridge_unknown
+                null -> null
             }
-            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = colors.text)
-            bridge.api.server?.let {
-                UntrustedText(it.url, style = PoctosTheme.type.monoSmall, color = colors.text, maxLines = ADDRESS_LINES)
+            if (label == null) {
+                AddressSkeleton()
+            } else {
+                Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = colors.text)
+                bridge.api?.server?.let {
+                    UntrustedText(it.url, style = PoctosTheme.type.monoSmall, color = colors.text, maxLines = ADDRESS_LINES)
+                }
             }
         }
         val reason = when (bridge.app) {
@@ -83,15 +99,40 @@ internal fun Pock8sBridgeBlock(bridge: Pock8sBridge, onOpen: () -> Unit) {
             Pock8sState.READY -> null
         }
         if (reason != null) {
-            Text(stringResource(reason), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+            // Polite: after a tap the device may turn out to have another pock8s, and a screen reader says so.
+            Text(
+                stringResource(reason),
+                Modifier.testTag(BridgeTags.STATE).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textMuted,
+            )
         }
         val action = when (bridge.app) {
-            Pock8sState.READY -> if (bridge.api.server != null) Res.string.bridge_open_cluster else Res.string.bridge_open_app
+            Pock8sState.READY -> if (bridge.api == KubernetesApi.Unknown) Res.string.bridge_open_app else Res.string.bridge_open_cluster
             Pock8sState.WITHOUT_ENTRY -> Res.string.bridge_open_app
             Pock8sState.NOT_INSTALLED, Pock8sState.FOREIGN_SIGNER -> null
         }
         if (action != null) {
-            TextAction(stringResource(action), onOpen, Modifier.offset(x = -ActionInset).testTag(BridgeTags.OPEN))
+            // Until the address is known the action waits, in its place, so nothing moves when it comes.
+            TextAction(
+                stringResource(action),
+                onOpen,
+                Modifier.offset(x = -ActionInset).testTag(BridgeTags.OPEN),
+                enabled = bridge.api != null || bridge.app != Pock8sState.READY,
+                reserve = listOf(stringResource(Res.string.bridge_open_app)),
+            )
+        }
+    }
+}
+
+/** The address's two lines while it is asked: drawn only once asking takes long enough to show, the room kept all along. */
+@Composable
+private fun AddressSkeleton() {
+    val shown = rememberActivityShown(true)
+    Skeleton(stringResource(Res.string.bridge_asking)) {
+        Column(Modifier.fillMaxWidth().alpha(if (shown) 1f else 0f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SkeletonLine(MaterialTheme.typography.bodyMedium, Modifier.fillMaxWidth(0.4f))
+            SkeletonLine(PoctosTheme.type.monoSmall, Modifier.fillMaxWidth(0.65f))
         }
     }
 }
