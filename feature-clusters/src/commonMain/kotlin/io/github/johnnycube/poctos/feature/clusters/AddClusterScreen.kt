@@ -122,6 +122,7 @@ import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.WholeUntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -450,8 +451,9 @@ private fun ReviewCard(context: ContextPreview) {
                 Text(context.roles.names.ifEmpty { listOf("–") }.joinToString(", "), style = PoctosTheme.type.mono)
             }
             Field(stringResource(Res.string.add_field_endpoints)) {
+                // Whole at every size: the endpoint is what the user compares before trusting the key.
                 context.endpoints.forEach { endpoint ->
-                    UntrustedText(endpoint, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
+                    WholeUntrustedText(endpoint, style = PoctosTheme.type.mono)
                     EndpointAddress.parse(endpoint)?.takeIf { it.writtenAsUrl }?.let { DialledAddress(it) }
                 }
             }
@@ -463,7 +465,7 @@ private fun ReviewCard(context: ContextPreview) {
                         color = colors.textMuted,
                     )
                 }
-                context.nodes.forEach { UntrustedText(it, style = PoctosTheme.type.mono, maxLines = NAME_LINES) }
+                context.nodes.forEach { WholeUntrustedText(it, style = PoctosTheme.type.mono) }
             }
             context.caFingerprint?.let { fingerprint ->
                 Field(stringResource(Res.string.add_field_ca)) { Fingerprint(fingerprint.display) }
@@ -495,13 +497,12 @@ private fun DialledAddress(address: EndpointAddress) {
     } else {
         stringResource(Res.string.add_endpoint_dialled, address.toString())
     }
-    UntrustedText(
+    // Whole: the port is the point of it.
+    WholeUntrustedText(
         text,
+        Modifier.testTag(AddClusterTags.DIALLED),
         style = MaterialTheme.typography.bodySmall,
         color = PoctosTheme.colors.textMuted,
-        // Whole: the port is the point of it.
-        maxLines = Int.MAX_VALUE,
-        modifier = Modifier.testTag(AddClusterTags.DIALLED),
     )
 }
 

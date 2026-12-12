@@ -33,6 +33,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.assertWhole
+import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.abs
@@ -222,6 +223,29 @@ class AddClusterUiTest {
                 "poctos connects to [2001:db8:20::11]:50000.",
             )
         }
+    }
+
+    /**
+     * The review shows every endpoint and node whole, the longest a talosconfig can name included (a host of 253
+     * characters, as a URL with a port), at twice the font size on a 320 dp phone and at the normal size on a tablet:
+     * no line limit, no ellipsis, no cut (pock8s's S5b UX finding, its scanned review ellipsized the server line).
+     */
+    @Test
+    fun theReviewShowsTheLongestEndpointWholeAtEverySize() {
+        val host = listOf(63, 63, 63, 61).mapIndexed { i, length -> ('a' + i).toString().repeat(length) }.joinToString(".")
+        assertEquals(253, host.length)
+        val endpoint = "https://$host:50000"
+        val longest = Fixtures.context("far", endpoints = listOf(endpoint, "192.168.10.11")).copy(nodes = listOf(host, "192.168.10.12"))
+        val state = AddClusterState(step = AddClusterStep.REVIEW, contexts = listOf(longest), selected = setOf("far"))
+        listOf(Triple(320, 2f, 8000), Triple(ScreenshotSize.COMPACT.width, 1f, 3000), Triple(ScreenshotSize.EXPANDED.width, 1f, 3000))
+            .forEach { (width, scale, height) ->
+                ScreenshotMatrix.render(compact, height = height, width = width, fontScale = scale, content = {
+                    AddClusterScreen(state, {}, {}, {})
+                }) {
+                    assertWhole(endpoint, "192.168.10.11", host, "192.168.10.12")
+                    assertWholeContaining("$host:50000.")
+                }
+            }
     }
 
     @Test

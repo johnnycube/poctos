@@ -124,8 +124,10 @@ cluster settings, so its Manage is a mode of Home with the same entry and the sa
    chosen.
 3. **Review.** Per chosen context: role advice, roles, endpoints (under one written as a URL, the address dialled),
    nodes (or "the endpoint answers"), the full SHA-256 fingerprint of the CA, certificate subject, expiry and key
-   type, and the non-blocking issues. The user compares the
-   fingerprint if they know it, then imports.
+   type, and the non-blocking issues. Endpoints, nodes and the address dialled are drawn whole at every size, through
+   `WholeUntrustedText` (no line limit, no ellipsis, up to 1,024 characters, so a host of 253 characters written as a
+   URL with a port fits): the user checks them before trusting the key. The user compares the fingerprint if they know
+   it, then imports.
 
 Issues found by the reader (`ImportIssue`):
 

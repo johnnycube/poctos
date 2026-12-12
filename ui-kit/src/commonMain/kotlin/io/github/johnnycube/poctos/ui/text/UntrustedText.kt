@@ -68,6 +68,28 @@ fun UntrustedText(
     UntrustedText(untrusted, modifier, style, color, maxLines, overflow, highlights, highlight, onTextLayout)
 }
 
+/**
+ * The whole of a text from a machine or a file, on as many lines as it takes. For what the user checks before trusting
+ * it (an endpoint in the review of a talosconfig): an ellipsis there hides the label or the port that matters.
+ *
+ * Whole within [maxLength], which by default holds the longest address a talosconfig can name, written as a URL with a
+ * port, and the sentence around it; the cap of a name ([UntrustedString.DEFAULT_MAX_LENGTH]) would cut a host of 253
+ * characters. The same as pock8s's `WholeUntrustedText`.
+ */
+@Composable
+fun WholeUntrustedText(
+    value: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    maxLength: Int = WHOLE_MAX_LENGTH,
+) {
+    UntrustedText(value, modifier, style, color, maxLength = maxLength, maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip)
+}
+
+/** A host of 253 characters as a URL with a port, a bracketed IPv6 address, and words around: pock8s's bound. */
+const val WHOLE_MAX_LENGTH: Int = 1024
+
 @Composable
 fun UntrustedText(
     value: UntrustedString,

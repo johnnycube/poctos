@@ -113,7 +113,8 @@ Before anything is stored, the review shows each chosen context:
 
 - the role advice and the roles of the certificate,
 - the endpoints, and the nodes, or "none: the endpoint answers" when the context names no node; under an endpoint
-  written as a URL, the address poctos connects to (see [Endpoints behind a proxy](#endpoints-behind-a-proxy)),
+  written as a URL, the address poctos connects to (see [Endpoints behind a proxy](#endpoints-behind-a-proxy)); each
+  whole, on as many lines as it takes, at any font size,
 - the full SHA-256 fingerprint of the cluster CA,
 - the certificate's subject, the date it is valid until, and the key type.
 

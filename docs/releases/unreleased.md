@@ -19,6 +19,9 @@
 
 ## Changed
 
+- **The import's review shows every endpoint and node whole**, at any font size, the longest address a talosconfig
+  can name included.
+
 
 - **A talosconfig from Omni says why it cannot be imported.** Its contexts sign in through Omni with Omni's own keys
   instead of a client certificate. The import used to list "no CA", "no client certificate" and "no private key";
