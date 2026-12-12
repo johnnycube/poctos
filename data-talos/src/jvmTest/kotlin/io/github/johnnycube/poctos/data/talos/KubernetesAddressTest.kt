@@ -1,5 +1,7 @@
 package io.github.johnnycube.poctos.data.talos
 
+import cosi.resource.GetRequest
+import cosi.resource.ListRequest
 import cosi.resource.Resource
 import cosi.resource.Spec
 import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
@@ -114,6 +116,26 @@ class KubernetesAddressTest {
         assertEquals(Outcome.Success(null), ask { it.apiServerPort(node, "worker-1") })
         assertEquals(Outcome.Success(null), ask { it.apiServerPort(node, "gone") })
         assertEquals(Outcome.Success(null), ask { it.apiServerPort(node, "") }, "a name discovery may send, and no crash")
+    }
+
+    /** N1: the address costs a read of these two kinds and nothing else; never the machine config, which `os:reader` may not read. */
+    @Test
+    fun onlyTheEndpointsAndDiscoveryAreAsked() = runBlocking<Unit> {
+        apid.cosi(listOf(endpoints(listed), member("cp-1", controlPlane)))
+        ask { it.kubernetesEndpoint(node) }
+        ask { it.apiServerPort(node, "cp-1") }
+        val asked = apid.requests.map { request ->
+            val body = FakeApid.grpcBody(request)
+            when (request.url.encodedPath) {
+                "/cosi.resource.State/Get" -> GetRequest.ADAPTER.decode(body).type
+                "/cosi.resource.State/List" -> ListRequest.ADAPTER.decode(body).type
+                else -> request.url.encodedPath
+            }
+        }.toSet()
+        assertEquals(
+            setOf("KubePrismEndpoints.kubernetes.talos.dev", "Members.cluster.talos.dev"),
+            asked - FakeApid.DEFINITION_TYPE,
+        )
     }
 
     @Test

@@ -6,6 +6,7 @@ import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.KubernetesApi
 import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 
@@ -15,9 +16,10 @@ import io.github.johnnycube.poctos.domain.port.ClusterSessions
  * What that node says decides:
  *
  * - it names the cluster's endpoint: that;
- * - it has no list, may not show it, or names no address another device can use: the first control plane node's own API
- *   server, which is not the endpoint and is told apart from it;
- * - neither: [KubernetesApi.Unknown], never a failure. A node out of reach already says so on its own row.
+ * - it has no list, may not show it, or names no address another device can use: its own API server, if it is a control
+ *   plane node, which is not the endpoint and is told apart from it;
+ * - any other failure is no answer, and nothing is made up from it: [KubernetesApi.Unknown], as when no node is in reach.
+ *   It is never a failure of its own; the machines' rows say what is wrong.
  */
 @Inject
 class FindKubernetesApi(private val sessions: ClusterSessions) {
@@ -33,17 +35,28 @@ class FindKubernetesApi(private val sessions: ClusterSessions) {
         val controlPlanes = members.filter { it.machineType.isControlPlane }
         // Discovery that lists no control plane still has a machine to ask; one, since workers can be many.
         for (asked in controlPlanes.ifEmpty { members.take(1) }) {
-            val answer = kubernetesEndpoint(asked.node)
-            if (answer is Outcome.Failure && answer.failure.isConnectivity) continue
-            val endpoint = answer.getOrNull()?.let { KubernetesServer.of(it.host, it.port) }
-            return endpoint?.let(KubernetesApi::ClusterEndpoint) ?: apiServer(asked.node, controlPlanes.firstOrNull())
+            val reported = when (val answer = kubernetesEndpoint(asked.node)) {
+                is Outcome.Success -> answer.value
+                is Outcome.Failure -> when {
+                    answer.failure.isConnectivity -> continue
+                    answer.failure.meansNoList -> null
+                    else -> return KubernetesApi.Unknown
+                }
+            }
+            val endpoint = reported?.let { KubernetesServer.of(it.host, it.port) }
+            return endpoint?.let(KubernetesApi::ClusterEndpoint) ?: apiServer(asked.takeIf { it.machineType.isControlPlane })
         }
         return KubernetesApi.Unknown
     }
 
-    private suspend fun ClusterSession.apiServer(node: String, controlPlane: ClusterMember?): KubernetesApi {
+    /** The node lacks the list, or its role may not read it: the same as an empty one. */
+    private val TalosFailure.meansNoList: Boolean
+        get() = this is TalosFailure.NotFound || this is TalosFailure.PermissionDenied || this is TalosFailure.UnknownResourceType
+
+    /** The node that answered, so the address shown is one that was just in reach. */
+    private suspend fun ClusterSession.apiServer(controlPlane: ClusterMember?): KubernetesApi {
         val address = controlPlane?.addresses?.firstOrNull() ?: return KubernetesApi.Unknown
-        val port = apiServerPort(node, controlPlane.id).getOrNull() ?: return KubernetesApi.Unknown
+        val port = apiServerPort(controlPlane.node, controlPlane.id).getOrNull() ?: return KubernetesApi.Unknown
         return KubernetesServer.of(address, port)?.let(KubernetesApi::ApiServer) ?: KubernetesApi.Unknown
     }
 }

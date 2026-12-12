@@ -94,8 +94,9 @@ class KubernetesServer private constructor(
                     val (a, b, c, d) = ipv4(part) ?: return null
                     listOf(a * 256 + b, c * 256 + d)
                 } else {
-                    if (part.length !in 1..4) return null
-                    listOf(part.toIntOrNull(radix = 16) ?: return null)
+                    // Hex digits only: toIntOrNull also reads a sign, and "-1" is no group.
+                    if (part.length !in 1..4 || part.any { it !in '0'..'9' && it !in 'a'..'f' }) return null
+                    listOf(part.toInt(radix = 16))
                 }
             }
         }

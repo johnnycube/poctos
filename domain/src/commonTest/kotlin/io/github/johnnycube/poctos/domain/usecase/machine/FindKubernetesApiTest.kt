@@ -57,6 +57,33 @@ class FindKubernetesApiTest {
         }
     }
 
+    /** Only a list that is missing or may not be read stands for "no endpoint"; any other failure is no answer at all. */
+    @Test
+    fun aFailureThatIsNoAnswerIsUnknownAndNoApiServer() = runTest {
+        listOf(
+            TalosFailure.Unauthenticated,
+            TalosFailure.ServerNameMismatch("10.20.0.11", listOf("talos-cp-1"), everyEndpoint = true),
+            TalosFailure.TlsVersionUnsupported(everyEndpoint = true),
+            TalosFailure.Protocol("bad frame"),
+            TalosFailure.Server("Internal", "boom"),
+            TalosFailure.Unexpected("odd"),
+            TalosFailure.VaultLocked,
+        ).forEach { failure ->
+            session.failures[TalosCall.KUBERNETES_ENDPOINT] = failure
+            assertEquals(KubernetesApi.Unknown, find(), "$failure")
+        }
+        assertEquals(emptyList(), asked(TalosCall.API_SERVER_PORT), "no API server is made up")
+    }
+
+    /** The API server shown is the node that answered, never one that was out of reach. */
+    @Test
+    fun theFallbackNamesTheControlPlaneThatAnswered() = runTest {
+        machine(cp1) { copy(failures = mapOf(TalosCall.KUBERNETES_ENDPOINT to TalosFailure.Unreachable("rebooting"))) }
+        machine(cp2) { copy(kubernetesEndpoint = null, apiServerPort = 7443) }
+        assertEquals(KubernetesApi.ApiServer(KubernetesServer.of(cp2, 7443)!!), find())
+        assertEquals(listOf<String?>(cp2), asked(TalosCall.API_SERVER_PORT))
+    }
+
     /** Entry 0 that no other device can use is not skipped for entry 1: the node's word on the endpoint is gone. */
     @Test
     fun aLoopbackEmptyOrHostileEndpointFallsBack() = runTest {
