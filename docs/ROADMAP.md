@@ -5,7 +5,8 @@ not dates: a version ships when its backlog rows pass their acceptance tests. `d
 and what is decided; the maintainer's task list holds the rows named here with their acceptance tests and status.
 
 Every minor version is a signed tag, release notes in `docs/releases/` and the website with the guide for that
-version. `docs/RELEASING.md` has the steps for the tag and the release.
+version, which stays there beside the guides of later ones. `docs/RELEASING.md` has the steps for the tag and the
+release.
 
 ## Versions
 

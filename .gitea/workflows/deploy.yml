@@ -1,9 +1,11 @@
 # Gitea Actions - build the website (site/) on every branch and PR, deploy it on release tags.
 # check-offline.sh is the sanity check: it builds with Hugo from the vendored theme only, fails on any warning and
-# on any page that loads something from another host. Deployment runs when a v* tag (always tagged on main) is
-# pushed, so https://poctos.johanneskueber.com documents the released app, or on a manual run of a chosen ref. The
-# deploy job is imported from johnny/build and receives the built site as an artifact - it never sees this repo's
-# source.
+# on any page that loads something from another host, and checks links and accessibility. Deployment runs when a v* tag
+# (always tagged on main) is pushed, or on a manual run of a chosen ref. https://poctos.johanneskueber.com shows released
+# versions only: site/versions/ holds the pages of every minor release, and the pages of the coming one (site/content/)
+# are not in the built site. So a manual run from main is safe at any time, for example to publish a corrected page. A
+# tag whose minor has no pages in site/versions/ stops the run: see docs/RELEASING.md, "Release steps". The
+# deploy job is imported from johnny/build and receives the built site as an artifact - it never sees this repo's source.
 #
 # Secrets: the called workflow reads real stored secrets by these exact names
 # (Gitea does not deliver values mapped in the caller's `secrets:` block):
@@ -40,6 +42,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # versions.py labels reads the release tags
           persist-credentials: false
 
       - name: Setup Hugo
@@ -47,6 +50,11 @@ jobs:
         with:
           hugo-version: '0.171.2' # the version site/README.md names
           extended: true
+
+      - name: Newest patch of every version, from the tags
+        # a patch release needs no commit for the site; fails when a new minor was tagged without its pages
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        run: python3 site/shared/versions.py labels
 
       - name: Build site
         # builds site/public offline and checks it for anything loaded from another host
@@ -64,8 +72,8 @@ jobs:
 
   deploy:
     needs: build
-    # Deploy on v* release tags, and on a manual run (for example the first deploy, or a fix before the next
-    # release) - never from a branch push or a PR.
+    # Deploy on v* release tags, and on a manual run (for example to correct a page of a released version) - never
+    # from a branch push or a PR.
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     uses: johnny/build/.gitea/workflows/deploy-static-page.yaml@v11 # zizmor: ignore[unpinned-uses] own workflow on this Gitea, tag under our control
     with:
