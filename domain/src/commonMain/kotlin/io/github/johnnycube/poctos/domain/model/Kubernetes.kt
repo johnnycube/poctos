@@ -130,3 +130,17 @@ sealed interface KubernetesApi {
         override val server: KubernetesServer? = null
     }
 }
+
+/** What poctos can do with the pock8s on this device. */
+enum class Pock8sState {
+    /** Not there, or switched off in Android's settings: nothing to open. */
+    NOT_INSTALLED,
+
+    /** An app with pock8s's name that its developer did not sign. It is told nothing and not opened. */
+    FOREIGN_SIGNER,
+
+    /** pock8s, but a version without the entry that takes an address. It can be opened, not told a cluster. */
+    WITHOUT_ENTRY,
+
+    READY,
+}

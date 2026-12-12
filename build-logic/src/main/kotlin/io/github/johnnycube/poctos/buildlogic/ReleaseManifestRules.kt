@@ -29,9 +29,16 @@ object ReleaseManifestRules {
      * - the application is not debuggable;
      * - every exported component is on [allowedExported], or guarded by a permission in [allowedGuardPermissions]
      *   that only the system holds (for example `android.permission.DUMP` on the profile installer receiver);
-     * - every exported activity sets `android:taskAffinity=""`, so another app cannot place it in its task.
+     * - every exported activity sets `android:taskAffinity=""`, so another app cannot place it in its task;
+     * - the app can see no other app but the packages in [allowedQueries]: `<queries>` names nothing else, not by an
+     *   intent or a provider either, and `QUERY_ALL_PACKAGES` is not asked for.
      */
-    fun violations(manifestXml: String, allowedExported: Set<String>, allowedGuardPermissions: Set<String>): List<String> {
+    fun violations(
+        manifestXml: String,
+        allowedExported: Set<String>,
+        allowedGuardPermissions: Set<String>,
+        allowedQueries: Set<String>,
+    ): List<String> {
         val document = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
@@ -61,8 +68,21 @@ object ReleaseManifestRules {
                 }
             }
         }
-        return result
+        return result + visibilityViolations(manifest, allowedQueries)
     }
+
+    private fun visibilityViolations(manifest: Element, allowedQueries: Set<String>): List<String> {
+        val queries = manifest.elements("queries").flatMap { it.elements("*") }.filter { (it.parentNode as Element).tagName == "queries" }
+        val seen = queries.map { if (it.tagName == "package") it.getAttributeNS(ANDROID_NS, "name") else "<${it.tagName}>" }
+        val everything = manifest.elements("uses-permission").filter { it.getAttributeNS(ANDROID_NS, "name") == QUERY_ALL_PACKAGES }
+        return seen.filter { it !in allowedQueries }.map { "<queries> names $it, which is not on the allow-list." } +
+            everything.map { "The release manifest asks for $QUERY_ALL_PACKAGES." }
+    }
+
+    private fun Element.elements(tag: String): List<Element> =
+        getElementsByTagName(tag).let { nodes -> List(nodes.length) { nodes.item(it) as Element } }
+
+    private const val QUERY_ALL_PACKAGES = "android.permission.QUERY_ALL_PACKAGES"
 }
 
 /** Runs [ReleaseManifestRules] on the merged manifest of a release variant and fails the build on a violation. */
@@ -79,6 +99,10 @@ abstract class VerifyReleaseManifest : DefaultTask() {
     @get:Input
     abstract val allowedGuardPermissions: SetProperty<String>
 
+    /** The packages the app may see through `<queries>`. */
+    @get:Input
+    abstract val allowedQueries: SetProperty<String>
+
     @get:OutputFile
     abstract val report: RegularFileProperty
 
@@ -88,6 +112,7 @@ abstract class VerifyReleaseManifest : DefaultTask() {
             mergedManifest.get().asFile.readText(),
             allowedExported.get(),
             allowedGuardPermissions.get(),
+            allowedQueries.get(),
         )
         val reportFile: File = report.get().asFile
         reportFile.parentFile.mkdirs()

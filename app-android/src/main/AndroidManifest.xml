@@ -21,6 +21,12 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- Package visibility for pock8s alone, the Kubernetes app of the same developer (backlog P2-8): whether it is
+         installed and who signed it, before "Open in pock8s" sends it an address. No other app can be seen;
+         verifyReleaseManifest holds the release to this one entry. -->
+    <queries>
+        <package android:name="io.github.johnnycube.pock8s" />
+    </queries>
     <!-- Secure by default: nothing about a cluster leaves the device through backups, no cleartext
          traffic and no user-installed CA (docs/spec.md, "Security model"). -->
     <application

@@ -212,11 +212,13 @@ androidComponents {
         val taskName = "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest"
         val verify = tasks.register<VerifyReleaseManifest>(taskName) {
             group = "verification"
-            description = "Fails if the merged ${variant.name} manifest is debuggable or exports more than the launcher."
+            description = "Fails if the merged ${variant.name} manifest is debuggable, exports more than the launcher or sees more than pock8s."
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             allowedExported.set(setOf("io.github.johnnycube.poctos.app.MainActivity"))
             // Only the system and the shell hold DUMP; the profile installer receiver of androidx uses it.
             allowedGuardPermissions.set(setOf("android.permission.DUMP"))
+            // pock8s, for "Open in pock8s" (P2-8); no other app can be seen.
+            allowedQueries.set(setOf("io.github.johnnycube.pock8s"))
             report.set(layout.buildDirectory.file("reports/release-manifest/${variant.name}.txt"))
         }
         tasks.matching { it.name == "check" || it.name == "assemble${variant.name.replaceFirstChar { c -> c.uppercase() }}" }

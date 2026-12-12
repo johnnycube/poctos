@@ -1,0 +1,80 @@
+package io.github.johnnycube.poctos.app.platform
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import io.github.johnnycube.poctos.domain.model.KubernetesServer
+import io.github.johnnycube.poctos.domain.model.Pock8sState
+import io.github.johnnycube.poctos.domain.port.Pock8sApp
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * The sender's side of the contract with pock8s (spec, "Open in pock8s"). The manifest's `<queries>` lets poctos see this one
+ * package. An app can take the name `io.github.johnnycube.pock8s` where pock8s is not installed, so the signer is checked
+ * before every send; the intent names the package and carries the address and nothing else, and no result is asked for.
+ */
+class AndroidPock8sApp(
+    private val context: Context,
+    private val ioContext: CoroutineContext,
+    /** SHA-256 of the certificate pock8s's releases are signed with. */
+    private val signer: ByteArray = RELEASE_SIGNER.hexToByteArray(),
+) : Pock8sApp {
+    private val packages: PackageManager get() = context.packageManager
+
+    override suspend fun state(): Pock8sState = withContext(ioContext) { look() }
+
+    override suspend fun open(server: KubernetesServer?): Pock8sState {
+        // Back on the caller's thread, the main one, before the send: a lock in between has cancelled the caller by then.
+        val state = state()
+        val intent = when (state) {
+            Pock8sState.READY -> entry().apply { if (server != null) putExtra(EXTRA_SERVERS, arrayOf(server.url)) }
+            Pock8sState.WITHOUT_ENTRY -> packages.getLaunchIntentForPackage(PACKAGE) ?: return Pock8sState.NOT_INSTALLED
+            Pock8sState.NOT_INSTALLED, Pock8sState.FOREIGN_SIGNER -> return state
+        }
+        return try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            state
+        } catch (_: ActivityNotFoundException) {
+            // Removed or switched off since the look above.
+            Pock8sState.NOT_INSTALLED
+        }
+    }
+
+    private fun look(): Pock8sState {
+        val installed = try {
+            packages.getApplicationInfo(PACKAGE, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            return Pock8sState.NOT_INSTALLED
+        }
+        return when {
+            !isPock8s(installed) -> Pock8sState.FOREIGN_SIGNER
+            packages.resolveActivity(entry(), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.exported == true -> Pock8sState.READY
+            // Switched off in Android's settings: nothing in it can be started.
+            packages.getLaunchIntentForPackage(PACKAGE) == null -> Pock8sState.NOT_INSTALLED
+            else -> Pock8sState.WITHOUT_ENTRY
+        }
+    }
+
+    /** Signed by its developer; on a development device, where both apps are debuggable, the debug key does. */
+    private fun isPock8s(installed: ApplicationInfo): Boolean =
+        packages.hasSigningCertificate(PACKAGE, signer, PackageManager.CERT_INPUT_SHA256) ||
+            (context.applicationInfo.isDebuggable && installed.isDebuggable)
+
+    private val ApplicationInfo.isDebuggable: Boolean get() = flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    private fun entry(): Intent = Intent(ACTION_OPEN_CLUSTER).setPackage(PACKAGE)
+
+    companion object {
+        const val PACKAGE = "io.github.johnnycube.pock8s"
+        const val ACTION_OPEN_CLUSTER = "io.github.johnnycube.pock8s.action.OPEN_CLUSTER"
+
+        /** A string array of `https://host[:port]`; poctos sends one. */
+        const val EXTRA_SERVERS = "io.github.johnnycube.pock8s.extra.SERVERS"
+
+        /** From pock8s's docs/RELEASING.md, also on its install page. */
+        const val RELEASE_SIGNER = "eaca207a7af7b71d027974807c2c44ac3463b66c8b4d6f983b1b14d5336005e7"
+    }
+}
