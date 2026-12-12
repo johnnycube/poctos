@@ -98,9 +98,16 @@ Above the rows the list says what it found about the cluster as a whole. It scro
 cluster's health the list shows the address of the cluster's Kubernetes API. With pock8s on the phone, **Open in
 pock8s** hands it that address and nothing else: no name, no credential, nothing about Talos. pock8s answers nothing.
 
-No released pock8s takes an address from another app yet. Until you have one that does, the list says that this
-version of pock8s cannot be told which cluster to open, and **Open pock8s** starts it as its icon does; choose the
-cluster there.
+No released pock8s takes an address from another app yet; pock8s 0.4 will. Until you have one that does, the list
+says that this version of pock8s cannot be told which cluster to open, and **Open pock8s** starts it as its icon does;
+choose the cluster there.
+
+In a pock8s that takes it, the address waits for pock8s's own unlock and for at most a minute. pock8s compares it with
+the server of each of its clusters: one match opens; several give a choice; none shows a notice that names the address,
+and nothing is opened or added. pock8s asks first, naming the cluster, unless the tap brought a locked pock8s to the
+front and you unlocked it for this; it asks too while it shows an edit, a shell or a sign-in. It reads only an
+`https://` address of a host name or IP address, with or without a port, and none on the phone itself. pock8s's guide,
+"Open from another app", has the details.
 
 What you may see:
 

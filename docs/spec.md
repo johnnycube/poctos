@@ -364,9 +364,9 @@ scroll position, so a resize that switches between them keeps the place.
 ### Open in pock8s
 
 Backlog P2-8, owner decisions Q142 and Q143 (11 December 2026). poctos hands pock8s the address of the cluster's
-Kubernetes API, and nothing else; pock8s finds its own cluster by it, after its own unlock. **The sender is built; pock8s's
-side is not** (step S5 of 0.5), so no released pock8s can be told a cluster, and the two have not been tried together
-(S7). poctos does not fetch a kubeconfig for pock8s: Talos gives one only to `os:admin`, each one is a new cluster-admin
+Kubernetes API, and nothing else; pock8s finds its own cluster by it, after its own unlock. **Both sides are built**:
+poctos's sender, and pock8s's receiver in pock8s's main for its 0.4 (its M7-6, step S5 of 0.5). No released pock8s can
+be told a cluster yet, and the two have not been tried together (S7). poctos does not fetch a kubeconfig for pock8s: Talos gives one only to `os:admin`, each one is a new cluster-admin
 certificate, and a credential would cross between two apps.
 
 **The address.** `talosctl kubeconfig` writes the cluster endpoint of the machine config, so that is the address pock8s
@@ -427,15 +427,18 @@ replaced since the look), the row says what a fresh look finds: signed by someon
 | Activity | `io.github.johnnycube.pock8s.app.clusters.OpenClusterActivity`: exported, empty task affinity, `noHistory`, `excludeFromRecents`, translucent, and no `android:permission`: the entry can do no more than the launcher. poctos names the package and the action, not the class, and looks for an exported activity that answers them |
 | Action and category | `io.github.johnnycube.pock8s.action.OPEN_CLUSTER`, `DEFAULT`. No data and no `BROWSABLE`, so no web page can send it |
 | Extra | `io.github.johnnycube.pock8s.extra.SERVERS`, a string array of origins `https://host[:port]`: at most 8, each at most 255 characters. poctos sends one |
-| What the receiver reads | As kubectl reads a `server`: a missing port is 443, a bare trailing slash (`https://host:6443/`) is the same origin, and any other path is cut off to the origin for matching. It drops every entry that is not https, that has a query, a fragment or user info, that is longer than 255 characters, and the entries past the eighth. The sender can be any app, so the receiver checks everything again |
+| What the receiver reads | As kubectl reads a `server`: a missing port is 443 and a bare trailing slash (`https://host:6443/`) is the same origin; an entry with any other path is dropped, not cut to its origin. It drops every entry that is not https (the scheme in any case), that is longer than 255 characters, or that has user info, a path, a query or a fragment; a zone id, a `%`, spaces, controls, direction marks or any character outside ASCII; an IPv6 address without brackets; a port that is not 1 to 65535 in plain digits (no sign, no leading zero); an IPv4 address written other than as four decimal numbers; a name whose last label is a number; and the phone itself (a `localhost` name, 127/8, 0.0.0.0, `::`, `::1`, and those within an IPv6 address). The first eight entries are read, the rest dropped unread; with no valid entry pock8s only opens. pock8s's `RequestedServer.parse` is as strict as poctos's `KubernetesServer.of`. The sender can be any app, so the receiver checks everything again |
 | No extra, or no valid entry | pock8s only opens |
 | Result | None is ever set, on any path, and poctos asks for none: the sender never learns whether a cluster matched |
 | Flags | `FLAG_ACTIVITY_NEW_TASK` |
-| In pock8s | One pending request in memory, replaced by a newer one and dropped after 60 seconds or on a lock. It is matched only after the unlock: one match opens as a tap on Home does, several give a chooser, none gives Home with a notice that names the address |
-| Comparing | Origins only, both sides normalised: scheme, host in lower case without a trailing dot, port with 443 as the default (so `https://host` and `https://host:443` are one), IPv6 by its value and not its spelling. pock8s's `ServerOrigin` does the first and the port today, not the dot and not IPv6 |
+| In pock8s | One pending request in memory, never in saved state or a log, replaced by a newer one. It is handed out only while pock8s is unlocked and within 60 seconds of its arrival (elapsed realtime), and only while pock8s's shell is on the screen. A lock that begins after it arrived drops it; a lock its own return finds overdue (the background timeout fell due, or the device slept, while pock8s was away), or one that already held, keeps it, and the request waits for the unlock. One match opens without a question only when the request brought a locked pock8s to the front and the user unlocked for it; then a bar says that another app asked. Every other request asks first, naming the cluster, its environment and server: one that came while pock8s was unlocked, in front or in the background, or locked with pock8s on the screen, and every request while a screen that holds input is open (an edit, a manifest, a shell, a port-forward, a cluster's settings, a sign-in, the add flow). Several matches give a chooser; none gives a notice over the current screen that names the address. Nothing is opened or added then: no import starts from a request |
+| Comparing | Origins only, both sides by the same host rules: https, the host lowered without a trailing dot, a missing port 443 (so `https://host` and `https://host:443` are one, never 6443), IPv6 by its canonical form. A registered `http://` cluster, or one whose host the rules refuse (a zone id), never matches; a registered cluster with a base path matches by its origin but opens only through the chooser; the phone itself is refused on both sides |
 
-The pending request and a lock: the request arrives while pock8s may be locked, and waits for that unlock. "Dropped on a
-lock" means a lock that begins after it arrived.
+The pending request and a lock: the request arrives while pock8s may be locked, and waits for that unlock. Only a lock
+that begins after it arrived drops it. pock8s's spec ("Open from another app") has the residues of its timing: a
+device that slept after the request arrived while pock8s was away keeps it, and on Android 14 and newer a frozen app
+whose held screen-off arrives on its return drops it, so the user sends it again. The receiver itself needs no
+permission of the sender, and poctos holds none for it.
 
 **Who gets it.** The manifest's `<queries>` names pock8s's package alone; without it Android 11 and newer hide whether
 pock8s is installed. Any app can take pock8s's package name where pock8s is not installed, so before every send

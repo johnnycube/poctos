@@ -108,7 +108,7 @@ you import. Release builds strip the app's log calls. See [Privacy](/privacy/).
 - poctos talks to one other app, pock8s, and only when you tap **Open in pock8s**. It first checks that the installed
   pock8s carries its developer's signature; an app that only uses the name gets nothing. What it sends is the address
   of the cluster's Kubernetes API, which the screen shows in full: no credential and no name. It asks for no answer and
-  gets none. The address comes from a machine, so poctos accepts only a plain host name or IP address with a port, and
+  gets none. pock8s needs no permission to receive it, and checks the address again by its own rules. The address comes from a machine, so poctos accepts only a plain host name or IP address with a port, and
   none that points back at the phone.
 
 ## Report a vulnerability

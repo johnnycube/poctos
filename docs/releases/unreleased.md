@@ -14,8 +14,8 @@
 
 - **Open the same cluster in pock8s.** The member list shows the address of the cluster's Kubernetes API, and **Open in
   pock8s** hands it to pock8s: the address and nothing else, only when you tap, and only to a pock8s that its developer
-  signed. It needs a pock8s that can take an address from another app, which no released version does yet; an older
-  one is opened and you choose the cluster there.
+  signed. It needs a pock8s that can take an address from another app, which no released version does yet (pock8s 0.4
+  will); an older one is opened and you choose the cluster there.
 
 ## Changed
 
