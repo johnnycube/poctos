@@ -307,6 +307,9 @@ have a leader among themselves, and the phone may be the one cut off. Tested in
 outage of two of three once no leader lasts, a brief no-leader under 10 s, only a learner reachable, nothing
 reachable.
 
+Below the health the list says where the cluster's Kubernetes API is and offers the same cluster in pock8s, see "Open
+in pock8s".
+
 Each notice has its glyph and its sentence as one stop with the state as its state description. The table's header
 sticks to the top while the rows scroll.
 
@@ -315,6 +318,91 @@ sorted"). A table row is one stop, read as one sentence, name and status first: 
 kubelet is not healthy, worker, 10.20.0.22, Talos (v1.14.7)". Tab goes from the title's actions through the header
 into the rows; the arrow keys move between the rows and stop at the first and the last. Rows and table share one
 scroll position, so a resize that switches between them keeps the place.
+
+### Open in pock8s
+
+Backlog P2-8, owner decisions Q142 and Q143 (11 December 2026). poctos hands pock8s the address of the cluster's
+Kubernetes API, and nothing else; pock8s finds its own cluster by it, after its own unlock. **The sender is built; pock8s's
+side is not** (step S5 of 0.5), so no released pock8s can be told a cluster, and the two have not been tried together
+(S7). poctos does not fetch a kubeconfig for pock8s: Talos gives one only to `os:admin`, each one is a new cluster-admin
+certificate, and a credential would cross between two apps.
+
+**The address.** `talosctl kubeconfig` writes the cluster endpoint of the machine config, so that is the address pock8s
+most likely holds. `os:reader` may not read the machine config, but Talos names the endpoint first in the list of its
+resource `KubePrismEndpoints.kubernetes.talos.dev` (namespace `k8s`, id `k8s-cluster`, `spec.endpoints`, each a host
+and a port). `FindKubernetesApi` asks for it once a visit of the member list: when the list opens, opens again, or loads
+again after an unlock or a granted permission. Neither the 30-second refresh nor **Refresh** asks again, and nothing is kept
+by the resource's version. The order decides:
+
+1. The control plane nodes are asked in discovery's order; one that is out of reach is passed over for the next. A
+   cluster whose members name no control plane has its first member asked.
+2. The first entry of the list is the cluster endpoint, exactly as the node orders it: never sorted, never made unique.
+   Sorting would pick an API server, or KubePrism's own `localhost`.
+3. No such resource, an empty list, a refused or failed read, or a first entry that is no address of the cluster
+   (below): the first control plane member's first address with the port discovery reports for its API server
+   (`spec.controlPlane.port`). It is labelled as an API server, not as the endpoint: pock8s may hold another address.
+   `KubePrismConfig` is no fallback, since it lists the same endpoints.
+4. Neither, or no node in reach: "Kubernetes address unknown". The address has no failure of its own; the machines'
+   rows say what is out of reach.
+
+**What counts as an address.** The values come from a machine, so `KubernetesServer.of` is the one way from a reported
+host and port to an address that is shown or sent. It takes a DNS name (labels of letters, digits and inner hyphens, 63
+characters each, 253 in all) or an IP literal, and a port from 1 to 65535. Upper case is lowered and one trailing dot
+removed. It refuses a scheme, a path, user info, brackets, a zone id, an underscore, spaces, controls and every
+character outside ASCII, a name whose last label is a number, and what would point back at the phone: `localhost` and
+names below it, 127.0.0.0/8, `::1`, its IPv4-mapped forms and the unspecified addresses. A host that is too long is
+refused before it is parsed. The result is `https://host[:port]` with IPv6 in brackets, port 443 left out, and at most
+255 characters, so a name of more than about 240 characters is refused too. It is drawn whole, through `UntrustedText`:
+nothing leaves the app that the screen did not show.
+
+**On the screen.** A heading "Kubernetes API", what the address is with the address under it (one stop for a screen
+reader), then a sentence, the action, or both:
+
+| pock8s on the device | Address known | Address unknown |
+| --- | --- | --- |
+| Takes an address | **Open in pock8s** | **Open pock8s**, which carries nothing |
+| Too old to take one (every release so far) | "This version of pock8s cannot be told which cluster to open. Choose the cluster there." and **Open pock8s**, which starts it as its icon does | the same |
+| Signed by someone else | "The installed pock8s is not signed by its developer.", no action, nothing sent | the same |
+| Not installed, or switched off | "pock8s, the Kubernetes app of the same developer, is not installed.", no action and no link, since the repositories are private (Q143) | the same |
+
+The block stands above machines only: a list that failed or is empty says why instead. What pock8s the device has is
+looked up at every load, which calls no machine, and again at the tap; the row then says what the tap found.
+
+**The contract.** pock8s's side has to implement exactly this. The names are constants of `AndroidPock8sApp`, and
+`Pock8sBridgeTest` pins what is sent.
+
+| Part | Value |
+| --- | --- |
+| Package | `io.github.johnnycube.pock8s` |
+| Activity | `io.github.johnnycube.pock8s.app.clusters.OpenClusterActivity`: exported, empty task affinity, `noHistory`, `excludeFromRecents`, translucent. poctos names the package and the action, not the class, and looks for an exported activity that answers them |
+| Action and category | `io.github.johnnycube.pock8s.action.OPEN_CLUSTER`, `DEFAULT`. No data and no `BROWSABLE`, so no web page can send it |
+| Extra | `io.github.johnnycube.pock8s.extra.SERVERS`, a string array of origins `https://host[:port]`: at most 8, each at most 255 characters. poctos sends one |
+| What the receiver drops | Every entry that is not such an origin: http, a path, a query, a fragment, user info, too long, and entries past the eighth. The sender can be any app, so the receiver checks everything again |
+| No extra, or no valid entry | pock8s only opens |
+| Result | None is set, and poctos asks for none: the sender never learns whether a cluster matched |
+| Flags | `FLAG_ACTIVITY_NEW_TASK` |
+| In pock8s | One pending request in memory, replaced by a newer one and dropped after 60 seconds or on a lock. It is matched only after the unlock: one match opens as a tap on Home does, several give a chooser, none gives Home with a notice that names the address |
+| Comparing | Both sides normalised: scheme, host in lower case without a trailing dot, port with 443 as the default, IPv6 by its value and not its spelling. pock8s's `ServerOrigin` does the first and the port today, not the dot and not IPv6 |
+
+The pending request and a lock: the request arrives while pock8s may be locked, and waits for that unlock. "Dropped on a
+lock" means a lock that begins after it arrived.
+
+**Who gets it.** The manifest's `<queries>` names pock8s's package alone; without it Android 11 and newer hide whether
+pock8s is installed. Any app can take pock8s's package name where pock8s is not installed, so before every send
+`AndroidPock8sApp` asks Android whether the package carries pock8s's release certificate (SHA-256
+`eaca207a7af7b71d027974807c2c44ac3463b66c8b4d6f983b1b14d5336005e7`). A debuggable poctos also accepts a debuggable
+pock8s, for the emulator; a release never does. A pock8s from Google Play would carry another certificate and needs it
+added here first. The tap runs in `ClusterSessions.whileUnlocked`: while poctos is locked nothing is sent, a lock
+between the tap and the send stops it, and an unlock does not send it late.
+
+`verifyReleaseManifest` fails on any other `<queries>` entry and on `QUERY_ALL_PACKAGES`. The bridge adds no permission
+and no exported component to poctos.
+
+Tests: `KubernetesServerTest` (hostile hosts and ports), `FindKubernetesApiTest` (the order and every fallback),
+`KubernetesAddressTest` (the two resources against `FakeApid`), `Pock8sUseCasesTest` (the lock), `Pock8sBridgeTest`
+(Robolectric: the intent, the signer, every state), `ReleaseManifestRulesTest`, `MembersViewModelTest` (once a visit),
+`ClusterNoticesUiTest` (headings, stops and the button) and the goldens `members-bridge*`. Robolectric has no
+`hasSigningCertificate`; its test brings a stand-in, so Android's own answer is first seen on the walk of S7.
 
 ### Machine screen
 
@@ -619,6 +707,7 @@ never on each other; only `data-talos` knows `talos-kmp`; `domain-testing` reach
 | `TalosconfigReader` | `TalosconfigImport` (`data-talos`) |
 | `ClusterSessionFactory` | `TalosSessionFactory` (`data-talos`); in debug behind `DemoClusterSessionFactory` |
 | `LocalNetworkAccess` | `AndroidLocalNetworkAccess` (`app-android`) |
+| `Pock8sApp` | `AndroidPock8sApp` (`app-android`): which pock8s the device has, and the one intent to it |
 | `CertificateDates` | `TalosCertificateDates` (`data-talos`): the end date of a PEM certificate, for the CA's warning |
 | `MachineWrites` (on `ClusterSession`) | `TalosMachineWrites` (`data-talos-writes`, the write channel, which `data-talos` wires into each session): reboot and shutdown, each for a `WriteTicket` |
 | `ActionLog` | `SqlActionLog` (`data-db`) |
@@ -725,8 +814,8 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip ("Clipboard") |
 | The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock. A scanned QR code is decoded on the device, no frame is stored and each frame's copy is zeroed; the scan reaches the import only while unlocked ("QR import"). The code on the other screen is the key: the guide says to put only a read-only key in one, never to show it where others or a camera can see it, and to close it at once |
 | Cloud and device backups | Android backup and device transfer excluded for all app data |
-| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. CameraX adds a service, `androidx.camera.core.impl.MetadataHolderService`, disabled and not exported: it only carries CameraX's default configuration as metadata. Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
-| Hostile content from a machine | Hostnames, messages and alarms drawn as text through `UntrustedText`, never as markup, with a length cap |
+| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. CameraX adds a service, `androidx.camera.core.impl.MetadataHolderService`, disabled and not exported: it only carries CameraX's default configuration as metadata. One intent leaves for another app, on a tap: to pock8s, whose signer is checked before every send, with the address of the cluster's Kubernetes API and nothing else ("Open in pock8s"). Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
+| Hostile content from a machine | Hostnames, messages and alarms drawn as text through `UntrustedText`, never as markup, with a length cap. The Kubernetes address a machine names is read as a host and a port against an allow-list of characters before it is shown or handed to pock8s |
 | Data at rest | The database holds cluster metadata (name, endpoints, nodes, CA, roles, certificate expiry, key type) and the action log of writes. No key, no machine data |
 | Privacy | No analytics, no crash upload, no account; release builds strip `android.util.Log` |
 | Supply chain | Gradle dependency verification with SHA-256 for every artifact, talos-kmp included; actions pinned by SHA |
@@ -1431,8 +1520,9 @@ OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.gith
 Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the distribution plan and the gate for
 1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
 
-- **The link to pock8s** comes in 0.5 (P2-8); QR import (P2-4) and Omni and proxy endpoints (P2-11) are built, see
-  "QR import" and "Omni and proxy endpoints".
+- **The bridges of 0.5** are built on poctos's side: the link to pock8s (P2-8), QR import (P2-4) and Omni and proxy
+  endpoints (P2-11), see "Open in pock8s", "QR import" and "Omni and proxy endpoints". pock8s's side of the link is
+  still to come.
 - **Writes** come in 0.6 (P2-3): reboot and shutdown, and nothing else. Built; see "Writes".
 - **After 1.0:** the upgrade (Q66, P2-26); force, the staged upgrade and the power cycle (Q68, P2-27); a write that
   etcd's quorum or the only control plane node would not survive, allowed after a warning (Q67, P2-28).
@@ -1451,7 +1541,6 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
 
 - Logs: whether to offer the other logs a machine lists (`logIds`) that are not services.
 - Writes: an export of the action log.
-- How the link to pock8s names the same cluster there.
 - A CA bundle's date is its latest certificate's end. If the nodes still serve only the old CA's chain, its end
   matters too; poctos cannot tell from the talosconfig alone.
 - Version skew: whether a skew between Talos and Kubernetes should count; today it does not, and every Talos

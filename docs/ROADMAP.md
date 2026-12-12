@@ -120,7 +120,9 @@ What follows once there is a Play listing:
 - Switching the channel means uninstalling the app, and that deletes the vault and every imported cluster. pock8s
   has an export for this (its M8-4). poctos has none: P2-13 is the row for it, it is open and not placed in a
   version. Without it, switching means importing the talosconfigs again.
-- poctos has no app links today. If it gets one, for example for the link to pock8s (P2-8), its `assetlinks.json`
+- The link to pock8s (P2-8) checks pock8s's release certificate before it sends. A pock8s on Google Play carries
+  another one, so poctos needs that certificate added before the listing, or it calls that pock8s signed by someone else.
+- poctos has no app links today, and the link to pock8s needs none. If it gets one, its `assetlinks.json`
   lists every certificate: the release certificate and the Play app signing certificate. The upload key's
   certificate does not belong there; no installed app carries it.
 - `SECURITY.md` and the Security and install pages of the website say today that every release is signed with the
