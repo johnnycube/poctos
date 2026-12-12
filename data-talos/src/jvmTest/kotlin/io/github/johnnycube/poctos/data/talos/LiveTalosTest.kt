@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.data.talos
 
+import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.LogEvent
 import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Outcome
@@ -53,6 +54,15 @@ class LiveTalosTest {
                 println("  mounts ${(mounts as? Outcome.Success)?.value?.map { "${it.target}<-${it.source} ${it.filesystem}" } ?: mounts}")
                 for (answer in listOf(disks, links, addresses, mounts)) assertTrue(answer is Outcome.Success, "$answer")
                 assertTrue((links as Outcome.Success).value.isNotEmpty() && (addresses as Outcome.Success).value.isNotEmpty())
+                // P2-8: every control plane node names the cluster's Kubernetes endpoint; whether a worker does is printed only.
+                val kubernetes = session.kubernetesEndpoint(member.node)
+                val apiServerPort = session.apiServerPort(member.node, member.id)
+                println("  kubernetes $kubernetes, API server port $apiServerPort")
+                if (member.machineType.isControlPlane) {
+                    val named = (kubernetes as Outcome.Success).value
+                    assertTrue(named != null && KubernetesServer.of(named.host, named.port) != null, "$kubernetes")
+                    assertTrue((apiServerPort as Outcome.Success).value != null, "$apiServerPort")
+                }
                 val ids = (services as? Outcome.Success)?.value?.map { it.id }.orEmpty()
                 for (source in ids.map(LogSource::Service) + LogSource.Kernel) {
                     val first = firstLines(session.log(member.node, source, tailLines = 3))

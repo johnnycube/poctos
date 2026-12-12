@@ -23,6 +23,7 @@ import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.ReportedServer
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosCluster
@@ -256,6 +257,17 @@ internal class TalosClusterSession(
         mounts(node).map { Mount(it.id, it.source, it.target, it.filesystem, it.volumeId, it.readOnly, it.encrypted) }
     }
 
+    override suspend fun kubernetesEndpoint(node: String?): Outcome<ReportedServer?> = call {
+        resources(KUBERNETES_NAMESPACE, KUBERNETES_ENDPOINTS_TYPE, node)
+            .firstOrNull { it.metadata.id == KUBERNETES_ENDPOINTS_ID }
+            ?.let { firstEndpointOf(it.yamlSpec) }
+    }
+
+    // talos-kmp's typed member has no port. The list, not one resource by its id: the id is a node's text, and may be blank.
+    override suspend fun apiServerPort(node: String?, member: String): Outcome<Long?> = call {
+        resources(MEMBERS_NAMESPACE, MEMBERS_TYPE, node).firstOrNull { it.metadata.id == member }?.let { apiServerPortOf(it.yamlSpec) }
+    }
+
     /**
      * Always followed. The lines are read on [ioContext] at the node's pace; talos-kmp keeps at most
      * [TalosLogLimits.DEFAULT_MAX_BUFFERED_BYTES] for a reader that is slower, drops the oldest beyond that and says how
@@ -330,12 +342,18 @@ internal fun nameOf(spec: String): String? {
     val fields = mutableMapOf<String, String>()
     for (line in spec.lines()) {
         if (line.isBlank()) continue
-        val field = YAML_FIELD.matchEntire(line) ?: return null
-        fields[field.groupValues[1]] = yamlScalar(field.groupValues[2]) ?: return null
+        val (name, value) = yamlField(line) ?: return null
+        fields[name] = value
     }
     val hostname = fields["hostname"] ?: return null
     val domain = fields["domainname"].orEmpty()
     return if (domain.isEmpty() || hostname.isEmpty()) hostname else "$hostname.$domain"
+}
+
+/** A line `name: value` of a flat YAML mapping; null for any other line and for a value [yamlScalar] does not read. */
+internal fun yamlField(line: String): Pair<String, String>? {
+    val field = YAML_FIELD.matchEntire(line) ?: return null
+    return field.groupValues[1] to (yamlScalar(field.groupValues[2]) ?: return null)
 }
 
 private val YAML_FIELD = Regex("""^([A-Za-z]+):[ \t]*(.*?)[ \t]*$""")

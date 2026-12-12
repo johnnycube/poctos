@@ -7,6 +7,7 @@ import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.MachineWrite
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.ReportedServer
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -17,6 +18,7 @@ import io.github.johnnycube.poctos.domain.model.UnmetCondition
  * The demo clusters of debug builds and the content of screenshot tests: a healthy-looking homelab with three control
  * plane nodes and two workers, one of them in trouble; an edge cluster with an admin certificate whose second node is
  * upgrading, already on the new release, so the two run different versions; and a cluster that never answers.
+ * The homelab names its Kubernetes endpoint; the edge cluster does not, so its API server stands for it.
  * Endpoints are under `.invalid`, which never resolves (RFC 6761), so nothing can reach a real machine by accident.
  */
 object DemoTalos {
@@ -92,6 +94,7 @@ object DemoTalos {
                 load = Fixtures.load(0.61 - index * 0.1, 0.55, 0.48),
                 etcdMembers = etcdMembers,
                 etcdStatus = Fixtures.etcdStatus(etcdMembers[index].id, etcdMembers[0].id),
+                kubernetesEndpoint = ReportedServer("k8s.homelab.invalid", 6443),
             )
         }
         val workers = listOf(

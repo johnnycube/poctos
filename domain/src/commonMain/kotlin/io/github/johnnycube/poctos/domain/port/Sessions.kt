@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.domain.model.NetworkAddress
 import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.ReportedServer
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosVersion
@@ -71,6 +72,19 @@ interface MachineApi {
 
     /** The mounts of the volumes (`talosctl get mountstatus`). */
     suspend fun mounts(node: String?): Outcome<List<Mount>>
+
+    /**
+     * The cluster's Kubernetes endpoint as [node] names it: the first entry, as sent, of what KubePrism balances over
+     * (`talosctl get kubeprismendpoints`), which Talos writes first and keeps with KubePrism off. Null when the node has no
+     * such list, an empty one, or one that cannot be read.
+     */
+    suspend fun kubernetesEndpoint(node: String?): Outcome<ReportedServer?>
+
+    /**
+     * The port of the API server on the machine with the [ClusterMember.id] [member], as discovery on [node] knows it; null
+     * when discovery names none, as for a worker.
+     */
+    suspend fun apiServerPort(node: String?, member: String): Outcome<Long?>
 
     /**
      * The log [source] of [node], followed (`talosctl logs -f`, `talosctl dmesg -f`): a cold flow that asks when it is

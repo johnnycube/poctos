@@ -303,6 +303,7 @@ class LiveWriteGuardTest {
 
         /** The gateway's tests against `FakeApid` and the test PKI, and the probe of the shrunk gateway. */
         val CONNECTING_TESTS = setOf(
+            "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/KubernetesAddressTest.kt",
             "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosIdentityTest.kt",
             "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosLogTest.kt",
             "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosResourcesTest.kt",

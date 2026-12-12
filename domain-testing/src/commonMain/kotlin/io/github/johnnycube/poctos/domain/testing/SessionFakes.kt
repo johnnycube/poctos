@@ -16,6 +16,7 @@ import io.github.johnnycube.poctos.domain.model.NetworkAddress
 import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.ReportedServer
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -44,6 +45,7 @@ import kotlin.time.Duration
 /** The read calls of the Talos API, as names, so a test can make one call of one node fail. */
 enum class TalosCall {
     MEMBERS, VERSION, IDENTITY, MACHINE_STATUS, SERVICES, MEMORY, LOAD, ETCD_MEMBERS, ETCD_STATUS, DISKS, LINKS, ADDRESSES, MOUNTS, LOG,
+    KUBERNETES_ENDPOINT, API_SERVER_PORT,
 }
 
 /** What one machine answers. Every part may be replaced; [failures] overrides single calls. */
@@ -65,6 +67,10 @@ data class FakeMachine(
     val failures: Map<TalosCall, TalosFailure> = emptyMap(),
     /** What the node itself says it is; discovery's record ([member]) by default. */
     val identity: NodeIdentity = NodeIdentity(member.hostname, member.machineType),
+    /** The cluster's Kubernetes endpoint as this machine names it; null when it has no list of them. */
+    val kubernetesEndpoint: ReportedServer? = null,
+    /** The port discovery publishes for this machine's API server. */
+    val apiServerPort: Long? = 6443L.takeIf { member.machineType.isControlPlane },
 )
 
 /**
@@ -222,6 +228,20 @@ class FakeClusterSession(
     override suspend fun networkAddresses(node: String?): Outcome<List<NetworkAddress>> = answer(TalosCall.ADDRESSES, node) { it.addresses }
 
     override suspend fun mounts(node: String?): Outcome<List<Mount>> = answer(TalosCall.MOUNTS, node) { it.mounts }
+
+    override suspend fun kubernetesEndpoint(node: String?): Outcome<ReportedServer?> =
+        answer(TalosCall.KUBERNETES_ENDPOINT, node) { Answer(it.kubernetesEndpoint) }.unwrap()
+
+    override suspend fun apiServerPort(node: String?, member: String): Outcome<Long?> =
+        answer(TalosCall.API_SERVER_PORT, node) { Answer(machines.values.firstOrNull { it.member.id == member }?.apiServerPort) }.unwrap()
+
+    /** An answer that may be "none", which [answer] would take for a machine without one. */
+    private class Answer<T>(val value: T)
+
+    private fun <T> Outcome<Answer<T>>.unwrap(): Outcome<T> = when (this) {
+        is Outcome.Failure -> this
+        is Outcome.Success -> Outcome.Success(value.value)
+    }
 
     /**
      * The scripted lines of the log (the last [tailLines] of a service log, the whole kernel log, none for 0), then
