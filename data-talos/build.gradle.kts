@@ -70,6 +70,9 @@ val minifyGateway = tasks.register<JavaExec>("minifyGateway") {
     outputs.file(jar).withPropertyName("jar")
     classpath = r8
     mainClass = "com.android.tools.r8.R8"
+    // Without a limit the JVM may take a quarter of the machine's memory, and R8 does: 5.9 GB beside Gradle's own heap
+    // stalled a whole build that was capped at 10 GB.
+    maxHeapSize = "2g"
     // R8 notes every rule that matches nothing here (android.util.Log) and every resource two jars share: its output is
     // shown only when it fails.
     val output = ByteArrayOutputStream()
