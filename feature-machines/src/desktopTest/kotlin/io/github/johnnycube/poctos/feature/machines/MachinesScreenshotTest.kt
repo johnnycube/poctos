@@ -10,7 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import io.github.johnnycube.poctos.domain.model.KubernetesApi
+import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.LogSource
+import io.github.johnnycube.poctos.domain.model.Pock8sState
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -89,6 +92,34 @@ class MachinesScreenshotTest {
                 .performSemanticsAction(SemanticsActions.RequestFocus)
         },
     ) { MembersScreen(MachineSamples.members.copy(autoRefresh = true), {}) }
+
+    /**
+     * The way to the same cluster in pock8s (P2-8), in every state: with the cluster's endpoint, with an API server in its
+     * place, without an address, and with each pock8s the device can have.
+     */
+    @Test
+    fun membersBridge() {
+        val members = MachineSamples.membersBridge
+        val apiServer = KubernetesApi.ApiServer(KubernetesServer.of("10.20.0.11", 6443)!!)
+        mapOf(
+            "members-bridge" to MachineSamples.bridge,
+            "members-bridge-api-server" to MachineSamples.bridge.copy(api = apiServer),
+            "members-bridge-unknown" to MachineSamples.bridge.copy(api = KubernetesApi.Unknown),
+            "members-bridge-missing" to MachineSamples.bridge.copy(app = Pock8sState.NOT_INSTALLED),
+            "members-bridge-foreign" to MachineSamples.bridge.copy(app = Pock8sState.FOREIGN_SIGNER),
+            "members-bridge-without-entry" to MachineSamples.bridge.copy(app = Pock8sState.WITHOUT_ENTRY),
+        ).forEach { (name, bridge) -> ScreenshotMatrix.capture(name) { MembersScreen(members.copy(bridge = bridge), {}) } }
+        val phone = listOf(ScreenshotSize.COMPACT)
+        ScreenshotMatrix.capture("members-bridge-large-font", phone, height = 1100, width = 320, fontScale = 2f) {
+            MembersScreen(members, {})
+        }
+        // The longest address the contract allows, whole: nothing leaves the app that was not shown.
+        val label = "a".repeat(63)
+        val longest = KubernetesServer.of("$label.$label.$label.${"a".repeat(50)}", 6443)!!
+        ScreenshotMatrix.capture("members-bridge-longest-address", phone) {
+            MembersScreen(members.copy(bridge = MachineSamples.bridge.copy(api = KubernetesApi.ClusterEndpoint(longest))), {})
+        }
+    }
 
     @Test
     fun membersLoading() = ScreenshotMatrix.capture("members-loading") { MembersScreen(MachineSamples.membersLoading, {}) }

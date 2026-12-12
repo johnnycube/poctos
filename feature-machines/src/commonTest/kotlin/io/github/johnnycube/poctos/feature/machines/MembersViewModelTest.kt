@@ -4,8 +4,11 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
+import io.github.johnnycube.poctos.domain.model.KubernetesApi
+import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
+import io.github.johnnycube.poctos.domain.model.Pock8sState
 import io.github.johnnycube.poctos.domain.model.SortedList
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.HealthFinding
@@ -746,5 +749,109 @@ class MembersViewModelTest {
             listOf("10.20.0.100", "10.20.0.11", "10.20.0.9").sortedWith(NaturalOrder),
         )
         assertEquals(listOf("node-2", "node-10"), listOf("node-10", "node-2").sortedWith(NaturalOrder))
+    }
+
+    // The way to pock8s (P2-8).
+
+    private val endpoint = KubernetesServer.of("k8s.homelab.invalid", 6443)!!
+
+    private fun addressReads() = harness.homelab.calls.count { it.first == TalosCall.KUBERNETES_ENDPOINT }
+
+    @Test
+    fun theAddressIsAskedOnceAVisitAndNotByARefresh() = runTest {
+        val members = viewModel()
+        assertEquals(Pock8sBridge(Pock8sState.READY, KubernetesApi.ClusterEndpoint(endpoint)), members.state.value.bridge)
+        assertEquals(1, addressReads())
+        repeat(3) { members.onIntent(MembersIntent.Refresh) }
+        assertEquals(1, addressReads(), "a poll does not ask")
+        assertEquals(4, harness.pock8s.checks, "the device is looked at again, which costs no call")
+
+        navigator.reset(Route.Home)
+        navigator.drill(membersRoute)
+        assertEquals(2, addressReads(), "the list opened again is a new visit")
+        harness.sessions.disposeAll()
+        harness.sessions.resume()
+        assertEquals(1, addressReads(), "an unlock too, in its new session")
+    }
+
+    /** The node's answer may name another endpoint on the next visit; nothing is kept by a version. */
+    @Test
+    fun theNextVisitShowsTheNewEndpoint() = runTest {
+        val members = viewModel()
+        val cp1 = harness.homelab.machines.getValue("10.20.0.11")
+        harness.homelab.machines["10.20.0.11"] = cp1.copy(kubernetesEndpoint = null)
+        harness.sessions.renew()
+        assertEquals(KubernetesApi.ApiServer(KubernetesServer.of("10.20.0.11", 6443)!!), members.state.value.bridge?.api)
+    }
+
+    @Test
+    fun aListThatFailedLeavesTheAddressToTheNextRefresh() = runTest {
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Timeout
+        val members = viewModel()
+        assertNull(members.state.value.bridge)
+        assertEquals(0, addressReads())
+        harness.homelab.failures.clear()
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(endpoint, members.state.value.bridge?.api?.server)
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(1, addressReads())
+    }
+
+    @Test
+    fun aRefreshDuringTheReadAsksAgain() = runTest {
+        harness.homelab.hold(TalosCall.KUBERNETES_ENDPOINT)
+        val members = viewModel()
+        assertNull(members.state.value.bridge)
+        harness.homelab.release()
+        harness.homelab.hold(TalosCall.KUBERNETES_ENDPOINT)
+        members.onIntent(MembersIntent.Refresh)
+        harness.homelab.release()
+        assertEquals(endpoint, members.state.value.bridge?.api?.server)
+    }
+
+    /** No row of its own and no failure of the list: the machines' rows say what is out of reach. */
+    @Test
+    fun anAddressOutOfReachIsUnknownAndNoFailure() = runTest {
+        harness.homelab.failures[TalosCall.KUBERNETES_ENDPOINT] = TalosFailure.Unreachable("no route to host")
+        val state = viewModel().state.value
+        assertEquals(KubernetesApi.Unknown, state.bridge?.api)
+        assertNull(state.failure)
+    }
+
+    @Test
+    fun aTapTellsPock8sTheAddressAndNothingWithoutOne() = runTest {
+        val members = viewModel()
+        assertTrue(harness.pock8s.opened.isEmpty(), "nothing is sent unasked")
+        members.onIntent(MembersIntent.OpenInPock8s)
+        assertEquals(listOf<KubernetesServer?>(endpoint), harness.pock8s.opened)
+
+        harness.homelab.failures[TalosCall.KUBERNETES_ENDPOINT] = TalosFailure.Timeout
+        harness.sessions.renew()
+        members.onIntent(MembersIntent.OpenInPock8s)
+        assertEquals(listOf(endpoint, null), harness.pock8s.opened)
+    }
+
+    @Test
+    fun theTapShowsWhatTheDeviceHasNow() = runTest {
+        val members = viewModel()
+        harness.pock8s.state = Pock8sState.FOREIGN_SIGNER
+        members.onIntent(MembersIntent.OpenInPock8s)
+        assertEquals(Pock8sState.FOREIGN_SIGNER, members.state.value.bridge?.app)
+        assertTrue(harness.pock8s.opened.isEmpty())
+        harness.pock8s.state = Pock8sState.READY
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(Pock8sState.READY, members.state.value.bridge?.app)
+    }
+
+    @Test
+    fun nothingIsSentWhileTheAppIsLocked() = runTest {
+        val members = viewModel()
+        harness.sessions.disposeAll()
+        members.onIntent(MembersIntent.OpenInPock8s)
+        assertTrue(harness.pock8s.opened.isEmpty())
+        harness.sessions.resume()
+        assertTrue(harness.pock8s.opened.isEmpty(), "the unlock does not send it late")
+        members.onIntent(MembersIntent.OpenInPock8s)
+        assertEquals(1, harness.pock8s.opened.size)
     }
 }

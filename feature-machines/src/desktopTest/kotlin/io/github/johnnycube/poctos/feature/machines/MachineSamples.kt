@@ -8,7 +8,10 @@ import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.MachineDetail
 import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkDetail
+import io.github.johnnycube.poctos.domain.model.KubernetesApi
+import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.Pock8sState
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.TalosHealth
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
@@ -62,6 +65,10 @@ internal object MachineSamples {
         rows = homelab.take(4).map { row(it) },
         etcd = homelab.take(3).associate { it.member.node to Outcome.Success(it.etcdStatus!!) },
     )
+
+    /** The way to pock8s above a healthy cluster's machines (P2-8). */
+    val bridge = Pock8sBridge(Pock8sState.READY, KubernetesApi.ClusterEndpoint(KubernetesServer.of("k8s.homelab.example", 6443)!!))
+    val membersBridge = membersHealthy.copy(bridge = bridge)
 
     /** Only the certificate notice below a list that failed, since an expired certificate is often why. */
     val membersCertificateExpired = MembersState(

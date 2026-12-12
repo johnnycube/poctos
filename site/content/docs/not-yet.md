@@ -17,7 +17,8 @@ These are not in it:
   machines at once. Reset and changes to the machine config are not planned.
 - **No export of the action log.** The machine shows its last write; the log itself stays in the app.
 - **No Kubernetes view.** That is [pock8s](https://pock8s.johanneskueber.com), poctos's sibling for the Kubernetes
-  side of the same cluster.
+  side of the same cluster. The member list can [open it there](../members/#open-in-pock8s), but no released pock8s
+  takes the cluster's address from poctos yet: until one does, poctos opens pock8s and you choose the cluster.
 - **No sign-in through Omni.** A context of an Omni talosconfig, which signs in with Omni's own keys instead of a
   client certificate, is refused with that reason (see [Omni](../add-cluster/#omni)). Use a talosconfig with a client
   certificate. Signing in through Omni comes after 1.0 or never. Endpoints behind a load balancer or port forward work when it passes TCP

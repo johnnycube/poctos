@@ -10,6 +10,8 @@ poctos collects nothing about you and sends nothing to the project.
 - There is no account, no analytics, no telemetry, no crash upload and no server of the project that the app talks
   to.
 - The app connects only to the Talos machines of the talosconfigs you import.
+- The app can see whether one other app is on your phone, pock8s, and who signed it. It can see no other app. Only
+  when you tap **Open in pock8s**, it hands pock8s the address of the cluster's Kubernetes API and nothing else.
 
 ### What stays on your phone
 

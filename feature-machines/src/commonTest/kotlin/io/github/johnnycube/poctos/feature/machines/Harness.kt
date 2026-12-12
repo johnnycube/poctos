@@ -6,13 +6,17 @@ import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeListSortStore
 import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
+import io.github.johnnycube.poctos.domain.testing.FakePock8sApp
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
+import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
 import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
+import io.github.johnnycube.poctos.domain.usecase.machine.FindKubernetesApi
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadDisks
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdMembers
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdStatus
@@ -37,6 +41,9 @@ class Harness {
 
     /** The sort orders kept across restarts; outlives a ViewModel as the database outlives the process. */
     val sorts = FakeListSortStore()
+
+    /** The pock8s on the device, with what it was told. */
+    val pock8s = FakePock8sApp()
     val useCases = MachineUseCases(
         LoadMembers(sessions, clusters),
         LoadMachineStatus(sessions),
@@ -52,6 +59,9 @@ class Harness {
         LoadMounts(sessions),
         LoadListSort(sorts),
         SaveListSort(sorts),
+        FindKubernetesApi(sessions),
+        CheckPock8s(pock8s),
+        OpenInPock8s(pock8s, sessions),
     )
 
     val homelab get() = sessions.session(DemoTalos.homelab.id)

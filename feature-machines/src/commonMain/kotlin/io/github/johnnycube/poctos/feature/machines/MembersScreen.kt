@@ -335,7 +335,8 @@ private fun MemberList(
 ) {
     val columns = presentation.columns
     val focus = LocalFocusManager.current
-    val notices = state.certificates.isNotEmpty() || state.versionSkew.isNotEmpty() || state.health != null
+    val notices = state.certificates.isNotEmpty() || state.versionSkew.isNotEmpty() || state.health != null ||
+        state.shownBridge != null
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The empty state stands in the middle of the list, as pock8s's does; below notices it follows them.
         val emptyHeight = if (notices) 0.dp else maxHeight - ListBottomPadding
@@ -357,7 +358,7 @@ private fun MemberList(
             // What the list says about the cluster scrolls away with it, so on a phone the machines are one swipe off.
             if (notices) {
                 item(key = "notices") {
-                    ClusterNotices(state)
+                    ClusterNotices(state, onOpenPock8s = { onIntent(MembersIntent.OpenInPock8s) })
                     HorizontalDivider(color = PoctosTheme.colors.line)
                 }
             }

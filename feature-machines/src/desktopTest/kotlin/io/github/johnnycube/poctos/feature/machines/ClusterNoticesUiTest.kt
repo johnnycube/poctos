@@ -1,22 +1,33 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.CertificateKind
+import io.github.johnnycube.poctos.domain.model.KubernetesApi
+import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.Pock8sState
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.NoLeaderWatch
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** What the member list says about the cluster as a whole, as a user and a screen reader meet it. */
 @OptIn(ExperimentalTestApi::class)
@@ -56,6 +67,59 @@ class ClusterNoticesUiTest {
         setContent { PoctosTheme { MembersScreen(MachineSamples.membersHealthy, {}) } }
         onNodeWithText("Every machine ready and etcd healthy", substring = true).assertExists()
         onNodeWithText("etcd 3 of 3 healthy", substring = true).assertExists()
+    }
+
+    /** P2-8: a heading, the address in one stop that says what it is, and a button that asks for exactly one thing. */
+    @Test
+    fun theWayToPock8sIsAHeadingAnAddressAndAButton() = runDesktopComposeUiTest(width = 400, height = 1600) {
+        val intents = mutableListOf<MembersIntent>()
+        setContent { PoctosTheme { MembersScreen(MachineSamples.membersBridge, { intents += it }) } }
+        onNodeWithText("Kubernetes API").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        onNodeWithTag(BridgeTags.ADDRESS).assertTextEquals("Cluster endpoint", "https://k8s.homelab.example:6443")
+        onNodeWithTag(BridgeTags.OPEN).assertTextEquals("Open in pock8s").assertHasClickAction()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        assertEquals(listOf<MembersIntent>(MembersIntent.OpenInPock8s), intents)
+    }
+
+    @Test
+    fun theWayToPock8sSaysWhatItCannotDo() = runDesktopComposeUiTest(width = 400, height = 1600) {
+        var bridge by mutableStateOf(MachineSamples.bridge)
+        setContent { PoctosTheme { MembersScreen(MachineSamples.membersBridge.copy(bridge = bridge), {}) } }
+        val action = onNodeWithTag(BridgeTags.OPEN)
+
+        bridge = MachineSamples.bridge.copy(api = KubernetesApi.ApiServer(KubernetesServer.of("10.20.0.11", 6443)!!))
+        onNodeWithTag(BridgeTags.ADDRESS)
+            .assertTextEquals("An API server of the cluster; its endpoint is not known", "https://10.20.0.11:6443")
+        action.assertTextEquals("Open in pock8s")
+
+        bridge = MachineSamples.bridge.copy(api = KubernetesApi.Unknown)
+        onNodeWithTag(BridgeTags.ADDRESS).assertTextEquals("Kubernetes address unknown")
+        action.assertTextEquals("Open pock8s")
+
+        bridge = MachineSamples.bridge.copy(app = Pock8sState.WITHOUT_ENTRY)
+        onNodeWithText("cannot be told which cluster to open", substring = true).assertExists()
+        action.assertTextEquals("Open pock8s")
+
+        bridge = MachineSamples.bridge.copy(app = Pock8sState.FOREIGN_SIGNER)
+        onNodeWithText("The installed pock8s is not signed by its developer.").assertExists()
+        action.assertDoesNotExist()
+
+        bridge = MachineSamples.bridge.copy(app = Pock8sState.NOT_INSTALLED)
+        onNodeWithText("pock8s, the Kubernetes app of the same developer, is not installed.").assertExists()
+        action.assertDoesNotExist()
+        onNodeWithTag(BridgeTags.ADDRESS).assertTextContains("https://k8s.homelab.example:6443")
+    }
+
+    /** A list without machines says why, and nothing about another app; until the cluster is asked there is no row either. */
+    @Test
+    fun noMachinesAndNoAnswerShowNoWayToPock8s() = runDesktopComposeUiTest(width = 400, height = 1600) {
+        var state by mutableStateOf(MachineSamples.membersEmpty.copy(bridge = MachineSamples.bridge))
+        setContent { PoctosTheme { MembersScreen(state, {}) } }
+        onNodeWithTag(BridgeTags.BRIDGE).assertDoesNotExist()
+        state = MachineSamples.membersHealthy
+        onNodeWithTag(BridgeTags.BRIDGE).assertDoesNotExist()
+        state = MachineSamples.membersBridge
+        onNodeWithTag(BridgeTags.BRIDGE).assertExists()
     }
 
     @Test

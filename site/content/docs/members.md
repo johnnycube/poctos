@@ -85,9 +85,40 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   plane node that answers it); it does not run the checks of `talosctl health`, which need more rights than
   `os:reader`.
 
+- **Kubernetes API.** Where the cluster's Kubernetes API is, and the way to it in pock8s: see
+  [Open in pock8s](#open-in-pock8s).
+
 {{< screenshot src="feature-machines/members-notices/compact-dark.png" alt="The member list of a cluster with a certificate that expires soon, two Talos versions and a health warning, above its machines" caption="What the list says about the cluster" >}}
 
 {{< screenshot src="feature-machines/members/compact-dark.png" alt="Machines of a cluster: talos-cp-1 and talos-cp-2 Ready, talos-cp-3 cannot be reached, talos-worker-1 Asking, talos-worker-2 with the warning nodeReady: kubelet is not healthy" caption="Each row has its own answer" >}}
+
+## Open in pock8s
+
+[pock8s](https://pock8s.johanneskueber.com) is the sibling app for the Kubernetes side of the same cluster. Below the
+cluster's health the list shows the address of the cluster's Kubernetes API. With pock8s on the phone, **Open in
+pock8s** hands it that address and nothing else: no name, no credential, nothing about Talos. pock8s answers nothing.
+
+No released pock8s takes an address from another app yet. Until you have one that does, the list says that this
+version of pock8s cannot be told which cluster to open, and **Open pock8s** starts it as its icon does; choose the
+cluster there.
+
+What you may see:
+
+- **Cluster endpoint**, with the address `talosctl kubeconfig` writes, as a control plane node names it. The
+  `os:reader` role is enough.
+- **An API server of the cluster; its endpoint is not known**, when the node does not name the endpoint, or names one
+  that only works on the node itself. The address is then the first control plane node's own API server. Your pock8s may
+  know the cluster by another address, such as a load balancer's.
+- **Kubernetes address unknown**, when neither is there or no control plane node can be reached. **Open pock8s** then
+  opens pock8s without an address.
+- **pock8s, the Kubernetes app of the same developer, is not installed.**
+- **The installed pock8s is not signed by its developer.** Another app uses pock8s's name. poctos sends it nothing
+  and does not open it. Remove it, and install pock8s from its own releases.
+
+poctos asks the cluster for the address when you open the list and after an unlock, not at every refresh. Which pock8s
+is on the phone it checks at every refresh, and again when you tap. While poctos is locked, nothing is sent.
+
+{{< screenshot src="feature-machines/members-bridge/compact-dark.png" alt="The member list of a healthy cluster: below the cluster health the heading Kubernetes API, the line Cluster endpoint with https://k8s.homelab.example:6443, and the action Open in pock8s, then the machines" caption="The way to the same cluster in pock8s" >}}
 
 ## On a tablet: a table
 

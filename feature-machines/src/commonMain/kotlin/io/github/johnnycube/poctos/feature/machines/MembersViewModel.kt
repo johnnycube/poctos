@@ -84,7 +84,12 @@ data class MembersState(
     val noLeader: NoLeaderWatch = NoLeaderWatch(),
     /** The client certificate or the CA of the talosconfig inside the warning period or expired (P3-5). */
     val certificates: List<CertificateNotice> = emptyList(),
+    /** The way to the same cluster in pock8s (P2-8); null until the device and the cluster have been asked. */
+    val bridge: Pock8sBridge? = null,
 ) {
+    /** [bridge] above machines only: a list without any says why it is empty, and has no cluster to open. */
+    val shownBridge: Pock8sBridge? get() = bridge?.takeIf { rows.isNotEmpty() }
+
     /**
      * The cluster's health from the answers so far (P3-4). A machine still asked counts as neither healthy nor a
      * finding, so one machine out of reach never holds back the others. Null while there are no rows, and while the
@@ -138,6 +143,9 @@ sealed interface MembersIntent {
 
     /** The failure's own action: local network access. */
     data object Resolve : MembersIntent
+
+    /** Open pock8s, at this cluster when its address is known. */
+    data object OpenInPock8s : MembersIntent
 }
 
 /**
@@ -152,6 +160,10 @@ sealed interface MembersIntent {
  * process death keep them, and a lock too: the lock removes the screen, not this ViewModel. The sort is also stored per
  * cluster (Q117), so a restart of the app opens the list in the order last chosen; the saved state, when there is one,
  * is the newer of the two. The selection is the machine on the drill stack.
+ *
+ * Where the cluster's Kubernetes API is, for the link to pock8s (P2-8), is asked once a visit: the cluster's endpoint
+ * hardly ever changes, and a refresh every 30 seconds need not ask for it. A visit starts with the screen, with its return
+ * to the stack and after an unlock. What pock8s the device has is looked up at every load, which costs no call.
  */
 class MembersViewModel(
     val cluster: ClusterId,
@@ -172,6 +184,10 @@ class MembersViewModel(
     /** The last store of the order: each waits for the one before, so quick taps reach the database in their order. */
     private var storeJob: Job? = null
 
+    /** This visit still has to ask where the Kubernetes API is: set by its start, and kept by a list that fails. */
+    private var addressDue = true
+    private var openJob: Job? = null
+
     val state: StateFlow<MembersState> = combine(mutableState, sort, navigator.stack) { state, sort, stack ->
         state.copy(
             rows = sort.sorted(state.rows),
@@ -182,7 +198,7 @@ class MembersViewModel(
 
     init {
         if (savedState.get<String>(SORT_COLUMN) == null) viewModelScope.launch { restoreStoredSort() }
-        viewModelScope.launch { loadOnReloads(useCases.observeReloads(), navigator.stack, Route.Members(cluster)) { load() } }
+        viewModelScope.launch { loadOnReloads(useCases.observeReloads(), navigator.stack, Route.Members(cluster)) { visit() } }
     }
 
     fun onIntent(intent: MembersIntent) {
@@ -205,6 +221,22 @@ class MembersViewModel(
                 mutableState.update { it.copy(autoRefresh = intent.on) }
             }
             MembersIntent.Resolve -> viewModelScope.launch { useCases.requestLocalNetworkAccess() }
+            MembersIntent.OpenInPock8s -> openInPock8s()
+        }
+    }
+
+    private fun visit() {
+        addressDue = true
+        load()
+    }
+
+    /** What the device turned out to have replaces what the row said, so a pock8s removed meanwhile is seen at the tap. */
+    private fun openInPock8s() {
+        val bridge = mutableState.value.bridge ?: return
+        if (openJob?.isActive == true) return
+        openJob = viewModelScope.launch {
+            val found = useCases.openInPock8s(bridge.api.server) ?: return@launch
+            mutableState.update { it.copy(bridge = it.bridge?.copy(app = found)) }
         }
     }
 
@@ -261,6 +293,7 @@ class MembersViewModel(
                             members.value.forEach { member -> launch { status(member) } }
                             controlPlanes.forEach { member -> launch { etcdStatus(member, controlPlanes) } }
                             if (controlPlanes.isNotEmpty()) launch { etcdMembers(controlPlanes) }
+                            if (members.value.isNotEmpty()) launch { bridge(members.value) }
                         }
                         mutableState.update { it.copy(refreshing = false) }
                     }
@@ -304,6 +337,15 @@ class MembersViewModel(
             if (answer.second is Outcome.Success) break
         }
         mutableState.update { it.copy(etcdMembers = answer) }
+    }
+
+    /** A load that a lock or the next refresh cancelled leaves the address due. */
+    private suspend fun bridge(members: List<ClusterMember>) {
+        val app = useCases.checkPock8s()
+        val known = mutableState.value.bridge?.api
+        val api = if (addressDue || known == null) useCases.findKubernetesApi(cluster, members) else known
+        addressDue = false
+        mutableState.update { it.copy(bridge = Pock8sBridge(app, api)) }
     }
 
     private suspend fun status(member: ClusterMember) {

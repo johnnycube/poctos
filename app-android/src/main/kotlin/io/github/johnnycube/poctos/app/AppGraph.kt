@@ -12,6 +12,7 @@ import io.github.johnnycube.poctos.app.clipboard.SensitiveClipboard
 import io.github.johnnycube.poctos.app.clusters.TalosconfigSources
 import io.github.johnnycube.poctos.app.lock.AppLock
 import io.github.johnnycube.poctos.app.platform.AndroidLocalNetworkAccess
+import io.github.johnnycube.poctos.app.platform.AndroidPock8sApp
 import io.github.johnnycube.poctos.app.platform.AssetLicenceTexts
 import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.Storage
@@ -42,8 +43,11 @@ import io.github.johnnycube.poctos.domain.port.LicenceTexts
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.port.LocalNetworkAccess
+import io.github.johnnycube.poctos.domain.port.Pock8sApp
 import io.github.johnnycube.poctos.domain.port.TalosconfigReader
 import io.github.johnnycube.poctos.domain.session.DefaultClusterSessions
+import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
+import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
@@ -59,6 +63,7 @@ import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.logs.FollowLog
+import io.github.johnnycube.poctos.domain.usecase.machine.FindKubernetesApi
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadDisks
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdMembers
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdStatus
@@ -150,6 +155,9 @@ interface AppGraph {
         loadMounts: LoadMounts,
         loadListSort: LoadListSort,
         saveListSort: SaveListSort,
+        findKubernetesApi: FindKubernetesApi,
+        checkPock8s: CheckPock8s,
+        openInPock8s: OpenInPock8s,
     ): MachineUseCases = MachineUseCases(
         loadMembers,
         loadMachineStatus,
@@ -165,6 +173,9 @@ interface AppGraph {
         loadMounts,
         loadListSort,
         saveListSort,
+        findKubernetesApi,
+        checkPock8s,
+        openInPock8s,
     )
 
     @Provides
@@ -205,6 +216,11 @@ interface AppGraph {
 
     @Binds
     val AndroidLocalNetworkAccess.bindLocalNetworkAccess: LocalNetworkAccess
+
+    /** pock8s on this device, for "Open in pock8s". */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun providePock8sApp(application: Application): Pock8sApp = AndroidPock8sApp(application, Dispatchers.IO)
 
     /** The document picker and the clipboard of the import; app-scoped so a picked file survives a rotation. */
     @Provides

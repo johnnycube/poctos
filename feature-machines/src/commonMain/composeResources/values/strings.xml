@@ -100,6 +100,17 @@
     <string name="health_show_all">Show all %1$s</string>
     <string name="health_show_fewer">Show fewer</string>
 
+    <!-- The way to the same cluster in pock8s, above the machines. The address follows its label on a line of its own. -->
+    <string name="bridge_title">Kubernetes API</string>
+    <string name="bridge_endpoint">Cluster endpoint</string>
+    <string name="bridge_api_server">An API server of the cluster; its endpoint is not known</string>
+    <string name="bridge_unknown">Kubernetes address unknown</string>
+    <string name="bridge_open_cluster">Open in pock8s</string>
+    <string name="bridge_open_app">Open pock8s</string>
+    <string name="bridge_missing">pock8s, the Kubernetes app of the same developer, is not installed.</string>
+    <string name="bridge_foreign">The installed pock8s is not signed by its developer.</string>
+    <string name="bridge_without_entry">This version of pock8s cannot be told which cluster to open. Choose the cluster there.</string>
+
     <string name="machine_areas">Storage and network</string>
 
     <!-- A machine's areas, each on its own screen. The commands are what talosctl reads. -->

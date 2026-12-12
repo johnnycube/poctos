@@ -12,6 +12,11 @@
   is decoded on the phone, no picture is stored, and the scanner ends when you leave the app or the screen goes off.
   Put only a read-only key in a QR code, and close it as soon as poctos says "Scanned".
 
+- **Open the same cluster in pock8s.** The member list shows the address of the cluster's Kubernetes API, and **Open in
+  pock8s** hands it to pock8s: the address and nothing else, only when you tap, and only to a pock8s that its developer
+  signed. It needs a pock8s that can take an address from another app, which no released version does yet; an older
+  one is opened and you choose the cluster there.
+
 ## Changed
 
 
@@ -39,5 +44,7 @@
   brings two small native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the
   four ABIs, and a disabled, non-exported service, `androidx.camera.core.impl.MetadataHolderService`, that only holds
   its default configuration. The launcher stays the only exported activity.
+- poctos can now see one other app, pock8s (`<queries>` in the manifest), to check who signed it. No new permission,
+  and no other app is visible to it.
 - Built against talos-kmp v0.4.0. The guide's security page now says that poctos follows the phone's proxy, as it
   did before without saying so.

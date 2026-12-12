@@ -85,10 +85,10 @@ private const val FINDINGS_SHOWN = 3
 
 /**
  * What the member list says about the cluster above its machines: certificates that expire (P3-5), a version skew
- * (P3-6) and the cluster's health (P3-4). Each by glyph and word; every text from the cluster through `UntrustedText`.
+ * (P3-6), the cluster's health (P3-4) and the way to the same cluster in pock8s (P2-8). Each by glyph and word; every text from the cluster through `UntrustedText`.
  */
 @Composable
-internal fun ClusterNotices(state: MembersState, modifier: Modifier = Modifier) {
+internal fun ClusterNotices(state: MembersState, modifier: Modifier = Modifier, onOpenPock8s: () -> Unit = {}) {
     val health = state.health
     Column(
         modifier.fillMaxWidth().testTag(NoticeTags.NOTICES).padding(horizontal = Dimensions.ScreenInset, vertical = 12.dp),
@@ -105,6 +105,7 @@ internal fun ClusterNotices(state: MembersState, modifier: Modifier = Modifier) 
             NoticeLine(HealthState.WARNING, versionSkewText(state.versionSkew), Modifier.testTag(NoticeTags.SKEW))
         }
         if (health != null) HealthBlock(health)
+        state.shownBridge?.let { Pock8sBridgeBlock(it, onOpenPock8s) }
     }
 }
 
