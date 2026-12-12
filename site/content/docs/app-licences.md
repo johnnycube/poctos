@@ -1,5 +1,6 @@
 ---
 title: Licences in the app
+description: The fonts, glyph sets and libraries inside the poctos app, where to open their licences in the app, and where the texts come from.
 weight: 11
 ---
 

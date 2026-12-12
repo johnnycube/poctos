@@ -1,5 +1,6 @@
 ---
 title: A machine
+description: "What poctos shows of one Talos machine: stage, version, memory and load, services, disks, mounts, network and etcd, each with its own answer."
 weight: 4
 ---
 

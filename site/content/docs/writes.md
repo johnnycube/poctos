@@ -1,5 +1,6 @@
 ---
 title: Reboot, shut down
+description: "Reboot or shut down one Talos machine from Android with poctos: the role it needs, the 10 minute write window, and the confirmation by name."
 linkTitle: Writes
 weight: 6
 ---

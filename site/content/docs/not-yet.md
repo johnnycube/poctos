@@ -1,5 +1,6 @@
 ---
 title: What poctos does not do yet
+description: "What poctos cannot do yet: no upgrade, reset or config change of a Talos machine, no sign-in through Omni, no Kubernetes view, Android only."
 linkTitle: Not yet
 weight: 13
 ---

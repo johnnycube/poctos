@@ -1,5 +1,6 @@
 ---
 title: Roadmap
+description: What comes next in poctos up to 1.0, version by version, what is not planned, and which Talos Linux versions its client library covers.
 weight: 14
 ---
 

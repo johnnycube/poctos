@@ -1,5 +1,6 @@
 ---
 title: Logs
+description: Follow the log of a Talos service or the kernel log of a machine in poctos, as talosctl logs and talosctl dmesg do, and filter or copy lines.
 weight: 5
 ---
 

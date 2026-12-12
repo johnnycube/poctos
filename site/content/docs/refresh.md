@@ -1,5 +1,6 @@
 ---
 title: Refresh
+description: "When poctos asks the Talos API again: pull down, the refresh button, every 30 seconds, and after an unlock. What pauses the automatic refresh."
 weight: 7
 ---
 

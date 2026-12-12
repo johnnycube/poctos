@@ -1,5 +1,6 @@
 ---
 title: Add a cluster
+description: Create a read-only talosconfig with talosctl and import it into poctos from a file, the clipboard or a QR code. Omni and endpoints behind a proxy.
 weight: 2
 ---
 

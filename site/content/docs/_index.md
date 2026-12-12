@@ -1,5 +1,6 @@
 ---
 title: Guide
+description: "The guide to poctos, the Talos Linux app for Android: install it, create a read-only talosconfig, add a cluster, read its machines and logs."
 weight: 1
 sidebar:
   open: true

@@ -1,5 +1,6 @@
 ---
 title: Install and verify
+description: Install poctos on Android 11 or newer from GitHub Releases, check the APK's SHA-256 signing fingerprint, and what the phone needs to run it.
 weight: 1
 ---
 

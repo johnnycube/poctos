@@ -2,6 +2,9 @@
   Release notes from docs/releases/v<version>.md, the same files the release workflow publishes on GitHub.
   hugo.yaml mounts ../docs/releases to assets/releases; this adapter makes one page per file, so the notes have a
   single source. Newer versions get lower weights and come first.
+
+  The description of a page, for search results, is the start of its notes, 160 characters at most:
+  "poctos 0.2.0 release notes: it is the first release that changes a cluster. …"
 */ -}}
 {{- range resources.Match "releases/v*.md" -}}
   {{- $file := path.Base .Name -}}
@@ -12,9 +15,16 @@
     {{- errorf "release notes %q: expected v<major>.<minor>.<patch>.md" .Name -}}
   {{- end -}}
   {{- $rank := add (mul (int (index $parts 0)) 1000000) (mul (int (index $parts 1)) 1000) (int (index $parts 2)) -}}
+  {{- $name := printf "poctos %s" $version -}}
+  {{- $start := index (split (strings.TrimSpace .Content) "\n\n") 0 -}}
+  {{- $start = replaceRE `\[([^\]]+)\]\([^)]*\)` "$1" $start -}}
+  {{- $start = replaceRE `\s+` " " (replaceRE "[*`]" "" $start) -}}
+  {{- $start = replaceRE (printf "^%s " $name) "it " $start -}}
+  {{- $prefix := printf "%s release notes: " $name -}}
   {{- $.AddPage (dict
       "path" $tag
-      "title" (printf "poctos %s" $version)
+      "title" $name
+      "description" (printf "%s%s" $prefix (truncate (sub 158 (len $prefix)) $start))
       "weight" (sub 1000000000 $rank)
       "params" (dict "version" $version)
       "content" (dict "mediaType" "text/markdown" "value" .Content)

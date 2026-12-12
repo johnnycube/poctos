@@ -1,5 +1,6 @@
 ---
 title: Read-only and admin registrations
+description: Add the same Talos cluster to poctos twice, with an os:reader certificate for browsing and an operator or admin one for reboots and shutdowns.
 linkTitle: Read-only and admin
 weight: 7
 ---

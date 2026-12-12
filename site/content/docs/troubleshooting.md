@@ -1,5 +1,6 @@
 ---
 title: Troubleshooting and FAQ
+description: "What the messages of poctos mean and what to do: a node that cannot be reached, a missing TLS 1.3, a refused certificate, no machines found."
 linkTitle: Troubleshooting
 weight: 12
 ---

@@ -1,5 +1,6 @@
 ---
 title: Release notes
+description: "The release notes of every poctos version, newest first: what is new, what changed and what was fixed in the Talos Linux app for Android."
 type: docs
 weight: 1
 cascade:
