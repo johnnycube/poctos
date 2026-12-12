@@ -25,6 +25,11 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.NoLeaderWatch
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
+import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
+import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.testing.assertWhole
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -108,6 +113,18 @@ class ClusterNoticesUiTest {
         onNodeWithText("pock8s, the Kubernetes app of the same developer, is not installed.").assertExists()
         action.assertDoesNotExist()
         onNodeWithTag(BridgeTags.ADDRESS).assertTextContains("https://k8s.homelab.example:6443")
+    }
+
+    /** Nothing leaves the app that the screen did not show: the longest address is whole on a small phone at twice the font size. */
+    @Test
+    fun theLongestAddressIsWholeAtTwiceTheFontSize() {
+        val label = "a".repeat(63)
+        val longest = KubernetesServer.of("$label.$label.$label.${"a".repeat(50)}", 6443)!!
+        val members = MachineSamples.membersBridge.copy(bridge = MachineSamples.bridge.copy(api = KubernetesApi.ClusterEndpoint(longest)))
+        val phone = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
+        ScreenshotMatrix.render(phone, height = 2600, width = 320, fontScale = 2f, content = { MembersScreen(members, {}) }) {
+            assertWhole(longest.url)
+        }
     }
 
     /** A list without machines says why, and nothing about another app; until the cluster is asked there is no row either. */
