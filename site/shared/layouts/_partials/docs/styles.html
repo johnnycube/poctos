@@ -1,18 +1,13 @@
 {{- /*
-  The site's identity: assets/css/tokens.css, the one stylesheet that differs between the pock8s and the poctos
-  site. It comes after the theme's bundle (which ends with assets/css/custom.css), so its values win.
+  Stylesheets after the theme's bundle (which ends with assets/css/custom.css): shared.css, the parts every site has;
+  tokens.css, the site's colours and corners; site.css, where a site has it, its fonts and everything of its own.
 */ -}}
-{{- with resources.Get "css/tokens.css" -}}
-  {{- $tokens := . | minify | fingerprint }}
-  <link href="{{ $tokens.RelPermalink }}" rel="stylesheet" integrity="{{ $tokens.Data.Integrity }}" />
-{{- else -}}
-  {{- errorf "assets/css/tokens.css is missing" -}}
-{{- end -}}
-{{- /*
-  The web app manifest, at the /site.webmanifest that the theme links. Its colours are read from tokens.css, so that
-  the palette stands in that one file: theme_color and background_color are the dark --poc-page, the app's dark
-  canvas. Every page asks for it; Hugo builds it once.
-*/ -}}
+{{- range $name := slice "css/shared.css" "css/tokens.css" "css/site.css" -}}
+  {{- with resources.Get $name }}{{ with . | minify | fingerprint }}
+<link href="{{ .RelPermalink }}" rel="stylesheet" integrity="{{ .Data.Integrity }}" />
+  {{- end }}{{ else }}{{ if ne $name "css/site.css" }}{{ errorf "assets/%s is missing" $name }}{{ end }}{{ end -}}
+{{- end }}
+{{- /* The web app manifest. Its colours are the dark --poc-page of tokens.css, so the palette stands in that one file. */ -}}
 {{- $canvas := "" -}}
 {{- with resources.Get "css/tokens.css" -}}
   {{- with findRESubmatch `\.dark\s*\{[^}]*--poc-page:\s*(#[0-9a-fA-F]{6})` .Content 1 -}}
@@ -28,3 +23,4 @@
 -}}
 {{- $manifest := dict "name" site.Title "short_name" site.Title "icons" $icons "theme_color" $canvas "background_color" $canvas "display" "standalone" -}}
 {{- $_ := (resources.FromString "site.webmanifest" (jsonify (dict "indent" "  ") $manifest)).Publish -}}
+<link rel="manifest" href="{{ "site.webmanifest" | relURL }}" />

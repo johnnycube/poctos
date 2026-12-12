@@ -6,7 +6,8 @@
   what it looks like is assets/css/custom.css (shared) and assets/css/tokens.css (the site's own colours).
   The signing fingerprint is read from content/docs/install.md, so it is written down in one place only.
 
-  Front matter of content/_index.md (strings are inline Markdown, {version} becomes params.version):
+  Front matter of content/_index.md (strings are inline Markdown, {version} becomes the release
+  the version of the docs describes):
     statement   the app in one sentence, plain text: the page's heading
     lead        the status of this version
     hero        shot, alt, caption, ratio: the screenshot beside the heading (see _partials/poc/shot.html)
@@ -20,7 +21,7 @@
 */ -}}
 {{ define "main" }}
   {{- $p := .Params -}}
-  {{- $version := site.Params.version -}}
+  {{- $version := (partial "docs/release.html" .) -}}
   {{- $works := where $p.rows "state" "works" -}}
   {{- $notyet := where $p.rows "state" "notyet" -}}
   {{- if ne (add (len $works) (len $notyet)) (len $p.rows) -}}
@@ -44,8 +45,8 @@
           <h1>{{ replaceRE `([^\s-]+(?:-[^\s-]+)+)` `<span class="poc-nobreak">$1</span>` (htmlEscape $p.statement) | safeHTML }}</h1>
           <p class="poc-lead">{{ partial "poc/md.html" $p.lead }}</p>
           <p class="poc-actions">
-            <a class="poc-button" href="{{ "docs/install/" | relURL }}">Install and verify</a>
-            <a href="{{ "docs/" | relURL }}">Read the guide</a>
+            <a class="poc-button" href="{{ partial "docs/link.html" "/docs/install" }}">Install and verify</a>
+            <a href="{{ partial "docs/link.html" "/docs" }}">Read the guide</a>
           </p>
           <dl class="poc-facts">
             <div>
@@ -81,7 +82,7 @@
               <p class="poc-state">{{ partial "poc/glyph.html" .state }}{{ cond (eq .state "works") "Works" "Not yet" }}</p>
               <p class="poc-row-text">{{ partial "poc/md.html" .text }}</p>
               {{- if .link }}
-              <p class="poc-row-more"><a href="{{ .link | relURL }}">{{ .linkText }}</a></p>
+              <p class="poc-row-more"><a href="{{ partial "docs/link.html" (printf "/%s" .link) }}">{{ .linkText }}</a></p>
               {{- end }}
             </li>
             {{- end }}
@@ -113,7 +114,7 @@
             </div>
             {{- end }}
           </dl>
-          <p class="poc-after"><a href="{{ "security/" | relURL }}">The whole security model</a> <a href="{{ "security/#report-a-vulnerability" | relURL }}">Report a vulnerability</a></p>
+          <p class="poc-after"><a href="{{ partial "docs/link.html" "/security" }}">The whole security model</a> <a href="{{ partial "docs/link.html" "/security#report-a-vulnerability" }}">Report a vulnerability</a></p>
         </div>
       </section>
 
@@ -148,7 +149,7 @@
           {{- with $p.install.note }}
           <p class="poc-note">{{ partial "poc/md.html" . }}</p>
           {{- end }}
-          <p class="poc-after"><a href="{{ "docs/install/" | relURL }}">Install and verify, step by step</a></p>
+          <p class="poc-after"><a href="{{ partial "docs/link.html" "/docs/install" }}">Install and verify, step by step</a></p>
         </div>
       </section>
     </main>

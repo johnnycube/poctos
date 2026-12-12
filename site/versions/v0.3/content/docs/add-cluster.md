@@ -1,0 +1,119 @@
+---
+title: Add a cluster
+description: Create a read-only talosconfig with talosctl, import it into poctos from a file or the clipboard, and review each context before it is saved.
+weight: 2
+---
+
+poctos reads a talosconfig, the file `talosctl` uses. Each context you choose becomes one cluster in the app. Its
+client certificate and key go into the [vault](../app-lock/); the talosconfig itself is not kept or sent anywhere.
+
+Open **Add a cluster** from Home, from **Import a talosconfig** on an empty Home, or from the **+** in the rail on a
+tablet.
+
+## Create a read-only talosconfig
+
+For everything but its two writes poctos only reads, so a certificate with the `os:reader` role is all it needs,
+and the safest one to keep on a phone; with it, poctos offers no writes at all. A lost phone with an `os:reader` key can read machine state, but cannot reboot, reset or reconfigure
+anything, and cannot read secrets.
+
+With your admin talosconfig on your computer, let the cluster issue a reader certificate into a new file:
+
+```
+talosctl config new poctos-talosconfig --roles os:reader
+```
+
+`talosctl` asks a control plane node to sign the new certificate, so the command needs an admin talosconfig and a
+control plane node as its target: add `-n <address>` if your context names none. The new certificate is valid for one
+year by default; `--crt-ttl` sets another lifetime. When it expires, create and import a new one.
+
+Copy `poctos-talosconfig` to the phone, import it as below, and then delete the file from the phone again. poctos does
+not need it after the import.
+
+An `os:operator` or `os:admin` talosconfig can be imported too, after a visible warning. With it poctos can
+reboot or shut down a machine, each only inside a write window and after a confirmation (see
+[Reboot, shut down](../writes/)), and the key on the phone could do more. To keep both, add the cluster twice, once
+with each key: see [Read-only and admin registrations](../registrations/).
+
+## Two sources
+
+| Source | What happens |
+| --- | --- |
+| **Open file** | You choose the file in the system picker. poctos reads it once, read-only, and keeps no copy. Files larger than 256 KiB, and files that are not UTF-8 text, are refused. |
+| **Paste from clipboard** | poctos reads the talosconfig from the clipboard and clears the clipboard right away, because the talosconfig holds a private key. |
+
+If the text is not a talosconfig, the screen says so and names the line where reading stopped.
+
+{{< screenshot src="feature-clusters/add-source/compact-dark.png" alt="Add a Talos cluster: the advice to use a read-only certificate with the talosctl config new command, the Open file button and the Paste from clipboard button" caption="The first step: the source" >}}
+
+## Choose contexts
+
+Next, poctos lists every context of the talosconfig with its role advice and endpoints. The current context is
+chosen already when it can be imported; otherwise the only one that can. Choose the contexts you want, then tap
+**Review**. **Start over** goes back to the source.
+
+A context that cannot work says why and cannot be chosen:
+
+- it has no endpoints, or an endpoint or node that is not a valid address,
+- it has no CA, or a CA that cannot be read,
+- it has no client certificate, or one that cannot be read,
+- it has no private key, or one that is not an unencrypted Ed25519, ECDSA or RSA key,
+- the private key does not belong to the certificate,
+- the certificate was not issued by the context's CA, so Talos would refuse it.
+
+{{< screenshot src="feature-clusters/add-contexts/compact-dark.png" alt="Choose contexts: four contexts, homelab chosen as read-only, edge-admin can reset the cluster, old-laptop blocked because its private key does not belong to the certificate, basement can change machines with an expired certificate" caption="Choose contexts" >}}
+
+## Review before import
+
+Before anything is stored, the review shows each chosen context:
+
+- the role advice and the roles of the certificate,
+- the endpoints, and the nodes, or "none: the endpoint answers" when the context names no node,
+- the full SHA-256 fingerprint of the cluster CA,
+- the certificate's subject, the date it is valid until, and the key type.
+
+poctos trusts only this CA for the cluster's connections. If you know its fingerprint, compare it now. Then tap
+the import button, for example **Import 1 cluster**.
+
+The review also shows what does not block the import: a certificate that has expired or is not valid yet (check the
+phone's clock), and a cluster with the same name and CA that is already in the app. Importing it again adds a second
+one.
+
+### Role advice
+
+poctos reads the Talos roles from the certificate and says what the key could do:
+
+| Roles | Shown |
+| --- | --- |
+| only `os:reader` | **read-only (os:reader)**, with a lock: recommended |
+| `os:operator` or `os:etcd:backup` | **can change machines**, with a warning |
+| `os:admin` or `os:impersonator` | **admin: can reset the cluster**, with a warning; still importable |
+| none of these | **no Talos role**: every call will be refused |
+
+The same words appear on Home and on the cluster chip, so you always see what the key on the phone could do.
+
+{{< screenshot src="feature-clusters/add-review-mixed/compact-dark.png" alt="Review of three contexts: an admin certificate with a warning, an operator certificate that has expired and duplicates a cluster already in the app, and a certificate without a Talos role" caption="The review warns before an admin or operator key is stored" >}}
+
+## After the import
+
+When you import one context, poctos opens that cluster's [members](../members/) right away; several go to Home.
+Home lists every cluster with its role advice, its endpoints and the date its certificate expires. From 30 days
+before the client certificate of the talosconfig ends, and from 90 days before its CA ends, the row warns with the
+date; once it has ended, it shows a failure with the date. Right after the app starts, the certificate line can take a
+moment to appear: poctos says nothing about the certificate until it has checked both.
+
+To remove a cluster, tap **Manage** on Home: every cluster then shows **Remove**. Tap it and confirm. poctos deletes
+the cluster and its client certificate and key from the phone. The cluster itself is not touched. **Done**, or Back,
+returns Home to its normal list, where a tap opens a cluster.
+
+{{< screenshot src="feature-shell/home-managing/compact-dark.png" alt="Home while managing: the title with Done and Add cluster, and the clusters basement, edge-admin and homelab, each with a Remove button" caption="Manage shows Remove on every cluster" >}}
+
+## What is stored
+
+| Where | What |
+| --- | --- |
+| The vault | The client certificate and its private key |
+| The encrypted database | Name, endpoints, nodes, the CA and its fingerprint, the roles, the certificate's expiry and the key type |
+| Nowhere | The talosconfig as a whole, and every context you did not choose |
+
+The talosconfig is held in memory during the import only. poctos forgets it when the app locks or when you leave the
+import. A file you pick while the app locks behind the file picker is not opened: unlock, then pick it again.

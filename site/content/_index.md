@@ -1,9 +1,9 @@
 ---
 title: poctos
-description: A browser for Talos Linux clusters on Android. Members, machine status, services, etcd, logs, disks and network, with a read-only certificate, reboot and shutdown behind a write window, and a strict security model.
+description: "A browser for Talos Linux clusters on Android: members, machine status, services, etcd, logs, disks and network. Reboot and shutdown behind a write window."
 
 # The home page is laid out by layouts/home.html from these values. Strings are inline Markdown; {version} becomes
-# params.version of hugo.yaml. Describe only what is built.
+# the release these docs describe (versions/versions.json). Describe only what is built.
 
 statement: poctos is a browser for Talos Linux clusters on Android.
 lead: >-

@@ -2,7 +2,7 @@
  * The identity of the poctos site: every colour and corner that is this app's own. This is the one stylesheet that
  * differs between the pock8s and the poctos site; assets/css/custom.css is the same file in both and only uses the
  * names below. To give a site another look, change the values here and nowhere else: the web app manifest takes
- * its theme_color and background_color from the dark --poc-page (layouts/_partials/custom/head-end.html).
+ * its theme_color and background_color from the dark --poc-page (shared/layouts/_partials/docs/styles.html).
  *
  * The values come from PoctosColors in ui-kit: warm graphite, and no hue of its own. The accent is the ink, as in the
  * app, so a link differs from the text around it by its underline, not by its colour, and the main button is a slab

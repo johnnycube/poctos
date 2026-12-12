@@ -8,10 +8,17 @@ enableRobotsTXT: true
 enableGitInfo: false
 disableKinds: [taxonomy, term, rss]
 
+# versions:begin (written by shared/versions.py, do not edit)
+defaultContentVersion: v0.3 # the latest release, at the root of the site
+versions:
+  v0.3: { weight: 1 }
+  next: { weight: 1000 }
+# versions:end
+
 outputs:
-  home: [html]
-  section: [html]
-  page: [html]
+  home: [html, llms]
+  section: [html, markdown]
+  page: [html, markdown]
 
 module:
   # Hextra v0.13.0, commit adf732f8d97cb8e149d4aba232a449d41cd9e38c
@@ -21,17 +28,29 @@ module:
     - path: github.com/imfing/hextra
   mounts:
     # Adding any mount replaces Hugo's default mounts, so the project's own folders are listed too.
-    - { source: content, target: content }
+    # version-mounts:begin (written by shared/versions.py, do not edit)
+    - { source: content, target: content, files: ["! releases/**", "! versions.md"], sites: { matrix: { versions: [next] } } }
+    - { source: versions/v0.3/content, target: content, sites: { matrix: { versions: [v0.3] } } }
+    - { source: content/releases, target: content/releases, sites: { matrix: { versions: [v0.3] } } }
+    - { source: content/versions.md, target: content/versions.md, sites: { matrix: { versions: [v0.3] } } }
+    # version-mounts:end
+    # shared/ is what every docs site has (shared/README.md). Where both have a file, the site's own one must win: of two
+    # mounts Hugo takes the first for layouts and the last for assets.
     - { source: layouts, target: layouts }
+    - { source: shared/layouts, target: layouts }
+    - { source: shared/assets, target: assets }
     - { source: assets, target: assets }
     - { source: static, target: static }
+    - { source: versions/versions.json, target: data/versions.json }
+    # The goldens the docs of the released versions show, copied by shared/versions.py.
+    - { source: versions, target: assets/versions, files: ["**/screenshots/**"] }
     # Licence texts of what the site ships (THIRD-PARTY.md), served under /licenses/.
-    - { source: licenses, target: static/licenses }
+    - { source: shared/licenses, target: static/licenses }
     # The licence of the app itself, one copy: the LICENSE of the repository.
     - { source: ../LICENSE, target: static/licenses/Apache-2.0.txt }
     # The licence texts of the app's fonts and icon sets, the folder the app ships.
     - { source: ../ui-kit/licenses, target: static/licenses/app }
-    - { source: assets/vendor/flexsearch/LICENSE, target: static/licenses/flexsearch-Apache-2.0.txt }
+    - { source: shared/assets/vendor/flexsearch/LICENSE, target: static/licenses/flexsearch-Apache-2.0.txt }
     - { source: data, target: data }
     - { source: i18n, target: i18n }
     # Release notes: one source, docs/releases/*.md, turned into pages by content/releases/_content.gotmpl.
@@ -81,7 +100,31 @@ params:
   # The imprint page, one for the websites of pock8s and poctos. The footer links to it.
   imprintURL: "https://johanneskueber.com/imprint/"
 
-  version: "0.5.1"
+  # The notes of a release, with {version} for 1.2.3: the site's own page, linked from /versions/.
+  releaseURL: /releases/v{version}/
+
+  # What search engines and answer engines read (shared/layouts/_partials/docs/seo.html, shared/layouts/llms.txt).
+  # Facts only. While the source is private (sourcePublic below), nothing here may link to the repository; when it goes
+  # public, add codeRepository with the URL in repoURL to software.
+  author: { name: Johannes Küber, url: "https://johanneskueber.com/" }
+  seo:
+    homeTitle: poctos – Talos Linux app for Android
+    type: SoftwareApplication
+    software:
+      applicationCategory: DeveloperApplication
+      operatingSystem: Android 11 or newer
+      license: https://www.apache.org/licenses/LICENSE-2.0
+    summary: |
+      poctos is an Android app for phones and tablets, Android 11 or newer, for people who run Talos Linux clusters and
+      know talosctl. It imports a talosconfig and reads the machines through the Talos API (apid, mutual TLS 1.3): members
+      and their health, services, logs, the kernel log, disks, mounts, network and etcd. A certificate with the os:reader
+      role is enough. It writes two things only, the reboot and the shutdown of one machine, each inside a write window of
+      10 minutes and after a confirmation that names the machine.
+
+      It talks only to the machines of the clusters the user imports. Each release is a signed APK on GitHub Releases; the
+      app is not in the Play Store or on F-Droid. It is licensed under the Apache License 2.0. Its sibling for the
+      Kubernetes side of the same cluster is pock8s, https://pock8s.johanneskueber.com/.
+
   repoURL: https://github.com/johnnycube/poctos
   # The source is private until the owner publishes it (decision Q90). true shows the footer link "Source on GitHub".
   sourcePublic: false

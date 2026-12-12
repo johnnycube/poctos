@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Accessibility checks of the built site in public/, run by check-offline.sh. The same file in the pock8s and the
-// poctos repository.
+// Accessibility checks of the built site in public/, run by check.sh (check-offline.sh in pock8s and poctos). The same
+// file in every repository that has such a site.
 //
 // 1. Pages: every page loads, has text, and asks for nothing that the site does not have.
 // 2. Contrast: every visible text of every page, in light and dark, at 1280 and at 360 px, against its composited
@@ -14,7 +14,8 @@
 // 4. Drawer: at phone width with the navigation drawer open, no stop lies in the page behind it, and Escape brings
 //    the page back.
 // 5. Without JavaScript, at phone width, the same walk: the closed drawer adds no stop.
-// 6. Reflow: no page scrolls sideways at 320 px, and scrolling regions with a tab stop have a name.
+// 6. Reflow: no page scrolls sideways at 320 px, also with the version picker open, and scrolling regions with a tab
+//    stop have a name.
 //
 // It serves public/ on 127.0.0.1 and drives a headless Chromium over the DevTools protocol. The browser gets a fresh
 // profile in a temporary directory of this script, which is removed after the browser has exited, no background
@@ -23,6 +24,7 @@
 // Usage: node a11y-check.mjs [--walk] [directory]
 //        Needs Node 22 or newer and Chromium (CHROME=/path/to/chromium overrides).
 //        --walk prints every tab stop of the home page; directory is the built site, public/ beside this file if left out
+//        BASE_PATH=/kasapi/ in the environment for a site that is not at the root of its host.
 //        A11Y=require in the environment makes a missing Node feature or Chromium a failure instead of a skip.
 // Exit:  0 passed, 1 a check failed, 77 skipped because Chromium or a new enough Node is missing
 
@@ -36,7 +38,9 @@ import { fileURLToPath } from "node:url";
 const SKIP = 77;
 const required = process.env.A11Y === "require";
 const walk = process.argv.includes("--walk");
-const root = process.argv.slice(2).find((argument) => !argument.startsWith("--")) ?? join(dirname(fileURLToPath(import.meta.url)), "public");
+// The path the site is published under, "/" or for example "/kasapi/". Links in the pages start with it.
+const base = process.env.BASE_PATH ?? "/";
+const root = process.argv.slice(2).find((argument) => !argument.startsWith("--")) ?? join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Without a browser there is nothing to check: a skip, or a failure where the caller asked for the checks.
@@ -70,7 +74,8 @@ const types = {
 const notFound = new Set();
 const server = createServer((request, response) => {
   const path = decodeURIComponent(new URL(request.url, "http://x").pathname);
-  let file = normalize(join(root, path));
+  if (!path.startsWith(base)) { response.writeHead(204).end(); return; } // another part of the host
+  let file = normalize(join(root, path.slice(base.length - 1)));
   if (file !== root && !file.startsWith(root + sep)) file = root;
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   if (!existsSync(file)) { notFound.add(path); response.writeHead(404).end(); return; }
@@ -306,12 +311,17 @@ const pages = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const file = join(directory, entry.name);
     if (entry.isDirectory()) collect(file);
-    else if (entry.name === "index.html") pages.push(("/" + relative(root, directory).split(sep).join("/") + "/").replace("//", "/"));
-    else if (entry.name === "404.html") pages.push("/404.html");
+    else if (entry.name === "index.html") {
+      if (/http-equiv=["']?refresh/i.test(readFileSync(file, "utf8"))) continue; // a redirect, such as /vX.Y/
+      const path = relative(root, directory).split(sep).join("/");
+      // Of the older versions, the first page of the docs: the layout is the same, the notice and the picker differ.
+      if (/^v\d+\.\d+\//.test(path) && !/^v\d+\.\d+\/docs$/.test(path)) continue;
+      pages.push(base + (path ? `${path}/` : ""));
+    } else if (entry.name === "404.html" && directory === root) pages.push(`${base}404.html`);
   }
 })(root);
 pages.sort();
-const guide = pages.includes("/docs/install/") ? "/docs/install/" : pages.find((p) => p.startsWith("/docs/")) ?? "/";
+const guide = pages.includes(`${base}docs/install/`) ? `${base}docs/install/` : pages.find((p) => p.startsWith(`${base}docs/`)) ?? base;
 
 let walks = 0, stops = 0;
 // One walk from where the focus is: Tab or Shift+Tab until it is back at a stop it has seen.
@@ -334,7 +344,10 @@ async function tabWalk(view, { back = false, print = false, forced = false, draw
     else if (stop.contrast < 3) failures.push(`${where}: outline ${stop.colour} has ${stop.contrast}:1 against ${stop.around}, needs 3${forced ? " (forced colours)" : ""}`);
     if (stop.region && !stop.named) failures.push(`${where}: scrolling region has no name`);
   }
-  if (count < 5) failures.push(`focus${back ? ", backwards" : ""}, ${view}: only ${count} tab stops, the walk did not work`);
+  // A theme page has at least 5 stops (navigation, search, theme switch). A standalone page, such as the app link's
+  // fallback at /oidc/callback/, may have fewer: then the walk must reach every link and control it has.
+  const focusable = await page.run(`document.querySelectorAll("a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])").length`);
+  if (count < Math.min(5, focusable)) failures.push(`focus${back ? ", backwards" : ""}, ${view}: only ${count} tab stops, the walk did not work`);
 }
 
 // A page that does not load fails its view and the checks go on with the next one.
@@ -363,13 +376,24 @@ try {
     for (const path of pages) await view(label, path, contrast(label, path));
     if (width === 1280) {
       const open = `contrast, ${scheme} at ${width} px, search open`;
-      await view(open, "/", async () => {
+      await view(open, base, async () => {
         const opened = await page.run(`(() => { const trigger = document.querySelector(".hextra-search-trigger"); if (!trigger) return "none"; trigger.click();
           const dialog = document.getElementById("hextra-search-dialog"); return dialog && dialog.open ? "open" : "closed"; })()`);
         if (opened === "closed") { failures.push(`${open}: the search did not open`); return; }
         if (opened === "none") return; // a site without search
         await sleep(400);
-        await contrast(open, "/")();
+        await contrast(open, base)();
+      });
+    }
+    // The version picker, open: on the screen at both widths, and readable.
+    const picker = `version picker open, ${scheme} at ${width} px`;
+    for (const path of [base, guide]) {
+      await view(picker, path, async () => {
+        const list = await page.run(`(() => { const picker = document.querySelector(".docs-version"); if (!picker) return null; picker.open = true;
+          const r = picker.querySelector("ul").getBoundingClientRect(); return { left: r.left, right: r.right, width: document.documentElement.clientWidth }; })()`);
+        if (!list) { failures.push(`${picker}, ${path}: the page has no version picker`); return; }
+        if (list.left < 0 || list.right > list.width) failures.push(`${picker}, ${path}: the list reaches from ${list.left} to ${list.right} px, the window is ${list.width} px wide`);
+        await contrast(picker, path)();
       });
     }
   }
@@ -379,11 +403,11 @@ try {
   for (const [scheme, forced, width] of [["light", false, 1280], ["dark", false, 1280], ["light", true, 1280], ["dark", true, 1280], ["light", false, 768], ["light", false, 360], ["dark", false, 360]]) {
     await page.size(width, width === 360 ? 740 : 900);
     await page.media(scheme, forced);
-    for (const path of ["/", guide]) {
+    for (const path of [base, guide]) {
       const label = `${scheme}${forced ? ", forced colours" : ""} at ${width} px`;
       await view(`focus, ${label}`, path, async () => {
         if (forced && !(await page.run(FORCED))) { failures.push(`focus, ${label}, ${path}: this browser does not force colours, so the view was not checked`); return; }
-        await tabWalk(`${label}, ${path}`, { forced, print: walk && path === "/" });
+        await tabWalk(`${label}, ${path}`, { forced, print: walk && path === base });
         if (!forced) await tabWalk(`${label}, ${path}`, { back: true });
       });
     }
@@ -392,14 +416,14 @@ try {
   // Every other page once, light at 360 px, forwards.
   await page.size(360, 740);
   await page.media("light");
-  for (const path of pages.filter((path) => path !== "/" && path !== guide)) {
+  for (const path of pages.filter((path) => path !== base && path !== guide)) {
     await view("focus, light at 360 px", path, () => tabWalk(`light at 360 px, ${path}`));
   }
 
   // 4. The open drawer
   await page.size(360, 740);
   await page.media("light");
-  for (const path of ["/", guide]) {
+  for (const path of [base, guide]) {
     await view("drawer at 360 px", path, async () => {
       const label = `drawer open at 360 px, ${path}`;
       const state = `(() => { const drawer = document.querySelector(".hextra-sidebar-container"), main = document.querySelector("main");
@@ -420,7 +444,7 @@ try {
 
   // 5. Without JavaScript
   await page.scripts(false);
-  for (const path of ["/", guide]) {
+  for (const path of [base, guide]) {
     await view("focus without JavaScript at 360 px", path, () => tabWalk(`without JavaScript at 360 px, ${path}`));
   }
   await page.scripts(true);
@@ -430,11 +454,16 @@ try {
   await page.size(320, 740);
   for (const path of pages) {
     await view("reflow", path, async () => {
-      const wide = await page.run(`Math.max(document.documentElement.scrollWidth, document.documentElement.clientWidth)`);
+      const width = () => page.run(`Math.max(document.documentElement.scrollWidth, document.documentElement.clientWidth)`);
+      const wide = await width();
       if (wide > 320) failures.push(`reflow: ${path} is ${wide} px wide in a 320 px window`);
+      if (path !== base && path !== guide) return;
+      await page.run(`{ const picker = document.querySelector(".docs-version"); if (picker) picker.open = true; }`);
+      const open = await width();
+      if (open > 320) failures.push(`reflow: ${path} with the version picker open is ${open} px wide in a 320 px window`);
     });
   }
-  console.log(`   reflow: ${pages.length} pages at 320 px`);
+  console.log(`   reflow: ${pages.length} pages at 320 px, version picker open on two of them`);
 
   for (const path of [...notFound].sort()) failures.push(`pages: something asks for ${path}, which the site does not have`);
 } catch (error) {

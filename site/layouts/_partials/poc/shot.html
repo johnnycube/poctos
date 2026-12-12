@@ -14,6 +14,8 @@
   class    optional extra class of the figure
 */ -}}
 {{- $shot := .shot -}}
+{{- /* A released version shows the app as it was then: shared/versions.py copied its goldens to versions/vX.Y/screenshots. */ -}}
+{{- $folder := cond (eq site.Version.Name "next") "screenshots" (printf "versions/%s/screenshots" site.Version.Name) -}}
 {{- $size := cond (strings.Contains (path.Base $shot) "compact") "phone" "tablet" -}}
 {{- $themes := slice "light" "dark" -}}
 {{- with site.Params.screenshotTheme -}}
@@ -25,9 +27,9 @@
 {{- $follows := eq (len $themes) 2 -}}
 <figure class="poc-shot {{ $size }}{{ with .class }} {{ . }}{{ end }}{{ with .ratio }} poc-crop{{ if eq $.crop "bottom" }} poc-crop-bottom{{ end }}{{ end }}">
   {{- range $theme := $themes -}}
-    {{- $img := resources.Get (printf "screenshots/%s-%s.png" $shot $theme) -}}
+    {{- $img := resources.Get (printf "%s/%s-%s.png" $folder $shot $theme) -}}
     {{- if not $img -}}
-      {{- errorf "screenshot %q has no %s golden under assets/screenshots" $shot $theme -}}
+      {{- errorf "screenshot %q has no %s golden under assets/%s" $shot $theme $folder -}}
     {{- end }}
   <img{{ if $follows }} class="poc-{{ $theme }}"{{ end }} src="{{ $img.RelPermalink }}" width="{{ $img.Width }}" height="{{ $img.Height }}" alt="{{ $.alt }}" loading="lazy" decoding="async"{{ with $.ratio }} style="aspect-ratio: {{ . | safeCSS }}"{{ end }} />
   {{- end }}
@@ -36,7 +38,7 @@
     {{- with .caption }}{{ partial "poc/md.html" . }}{{ end -}}
     {{- if .full -}}
       {{- range $theme := $themes -}}
-        {{- with resources.Get (printf "screenshots/%s-%s.png" $shot $theme) }}
+        {{- with resources.Get (printf "%s/%s-%s.png" $folder $shot $theme) }}
     <a class="poc-full{{ if $follows }} poc-{{ $theme }}{{ end }}" href="{{ .RelPermalink }}">Open the picture in full size</a>
         {{- end -}}
       {{- end -}}

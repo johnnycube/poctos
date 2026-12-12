@@ -8,9 +8,11 @@
   Compact goldens are shown at phone width, medium and expanded ones at tablet width.
 */ -}}
 {{- $src := .Get "src" -}}
-{{- $img := resources.Get (printf "screenshots/%s" $src) -}}
+{{- /* A released version shows the app as it was then: shared/versions.py copied its goldens to versions/vX.Y/screenshots. */ -}}
+{{- $folder := cond (eq site.Version.Name "next") "screenshots" (printf "versions/%s/screenshots" site.Version.Name) -}}
+{{- $img := resources.Get (printf "%s/%s" $folder $src) -}}
 {{- if not $img -}}
-  {{- errorf "screenshot %q not found under assets/screenshots (%s)" $src .Position -}}
+  {{- errorf "screenshot %q not found under assets/%s (%s)" $src $folder .Position -}}
 {{- end -}}
 {{- $class := cond (strings.Contains (path.Base $src) "compact") "phone" "tablet" -}}
 <figure class="poc-shot {{ $class }}">
