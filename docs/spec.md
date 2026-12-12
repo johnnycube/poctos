@@ -567,6 +567,10 @@ action is its own stop. The muted sentence has a contrast of 5.7:1 in the light 
 - **Nothing open**: the pane beside the member list until a machine is open says what opens there.
 - **An error** keeps its failure block, and a refused list its own block (see "Member list"), never an empty state.
 
+`EmptyState` and `EmptyPane` take `announced`, as pock8s's do: the stop becomes a polite live region, for an empty state
+that comes as the answer to what the user did (pock8s: an apply's unknown outcome); only for the app's own words. No
+empty state of poctos is such an answer today, so none sets it.
+
 ### Look: the sibling contract
 
 poctos and pock8s come from the same developer and must read so. pock8s keeps its look; poctos differs where the

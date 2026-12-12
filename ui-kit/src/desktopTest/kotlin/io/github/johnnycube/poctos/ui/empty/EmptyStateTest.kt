@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.ui.empty
 
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -24,6 +25,29 @@ import kotlin.test.assertTrue
 
 class EmptyStateTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
+
+    /**
+     * An empty state that answers what the user did is announced once it shows, politely, as one live region with its
+     * heading; any other is not, so a list that empties by itself does not interrupt. The pane passes it through.
+     */
+    @Test
+    fun onlyAnAnnouncedEmptyStateIsALiveRegion() {
+        listOf(true, false).forEach { announced ->
+            ScreenshotMatrix.render(compact, content = { _ ->
+                EmptyPane(PoctosIcons.Node, "Outcome unknown", "Look at the machine before you try again.", announced = announced)
+            }) {
+                val text = onNodeWithTag(EmptyStateTags.TEXT).fetchSemanticsNode().config
+                assertEquals(if (announced) LiveRegionMode.Polite else null, text.getOrNull(SemanticsProperties.LiveRegion))
+                assertTrue(text.contains(SemanticsProperties.Heading))
+            }
+            ScreenshotMatrix.render(compact, content = { _ ->
+                EmptyState(PoctosIcons.Node, "Outcome unknown", "Look at the machine before you try again.", announced = announced)
+            }) {
+                val text = onNodeWithTag(EmptyStateTags.TEXT).fetchSemanticsNode().config
+                assertEquals(if (announced) LiveRegionMode.Polite else null, text.getOrNull(SemanticsProperties.LiveRegion))
+            }
+        }
+    }
 
     /** TalkBack reads the title and the sentence as one heading; the icon says nothing, the action is a stop of its own. */
     @Test

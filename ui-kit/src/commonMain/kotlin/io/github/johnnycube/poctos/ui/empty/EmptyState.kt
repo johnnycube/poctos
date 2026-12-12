@@ -19,7 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,7 +42,8 @@ object EmptyStateTags {
  * the muted ink, the title in `titleMedium`, the sentence in `bodyMedium` and the muted ink (5.7:1 on the light canvas,
  * 6.9:1 on the dark one, 8.3:1 on true black). The icon says nothing a screen reader needs; the title and the sentence
  * are one stop and a heading, so TalkBack reads both together and a heading swipe finds the empty state. The action is
- * a stop of its own.
+ * a stop of its own. [announced] makes that stop a polite live region, for a state that comes as the answer to what the
+ * user did (pock8s: an apply's unknown outcome); only for the app's own words, never a machine's. As in pock8s.
  */
 @Composable
 fun EmptyState(
@@ -48,6 +51,7 @@ fun EmptyState(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    announced: Boolean = false,
     action: (@Composable () -> Unit)? = null,
 ) {
     val colors = PoctosTheme.colors
@@ -57,7 +61,10 @@ fun EmptyState(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(
-            Modifier.semantics(mergeDescendants = true) { heading() }.testTag(EmptyStateTags.TEXT),
+            Modifier.semantics(mergeDescendants = true) {
+                heading()
+                if (announced) liveRegion = LiveRegionMode.Polite
+            }.testTag(EmptyStateTags.TEXT),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -71,7 +78,7 @@ fun EmptyState(
 
 /**
  * An [EmptyState] that takes a whole pane: centred in it while it fits, scrolled when it does not (twice the font size
- * on a phone in landscape). The scrolling also lets a pull to refresh around it start.
+ * on a phone in landscape). The scrolling also lets a pull to refresh around it start. [announced] as for [EmptyState].
  */
 @Composable
 fun EmptyPane(
@@ -79,6 +86,7 @@ fun EmptyPane(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    announced: Boolean = false,
     action: (@Composable () -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -87,7 +95,7 @@ fun EmptyPane(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            EmptyState(icon, title, body, action = action)
+            EmptyState(icon, title, body, announced = announced, action = action)
         }
     }
 }
