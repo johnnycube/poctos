@@ -24,6 +24,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.navigation.Route
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -49,13 +50,16 @@ class AddClusterViewModelTest {
     private val admin = Fixtures.context("admin", roles = Fixtures.roles(TalosRole.ADMIN))
     private val broken = Fixtures.context("broken", issues = listOf(ImportIssue.KEY_MISMATCH))
 
+    private val pickers = FakePickers()
+
     private fun TestScope.viewModel() = AddClusterViewModel(
         PreviewTalosconfig(reader, clusters),
         ImportClusters(clusters, vault, SequentialIds("id-"), TestTime()),
         ObserveVaultState(vault),
         WhileUnlocked(sessions),
         navigator,
-        CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        pickers,
+        scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     )
 
     private suspend fun lock() = LockApp(sessions, vault, TestWriteAuthority().window)()
@@ -380,5 +384,141 @@ class AddClusterViewModelTest {
         assertTrue(add.state.value.scanned)
         add.onIntent(AddClusterIntent.StartOver)
         assertEquals(AddClusterState(), add.state.value)
+    }
+
+    /** A double tap on "Open file", or "Open file" and "Scan a QR code" at once, opens one picker (pock8s S5b review). */
+    @Test
+    fun aDoubleTapOpensOnePicker() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.OpenFile)
+        add.onIntent(AddClusterIntent.OpenFile)
+        add.onIntent(AddClusterIntent.ScanQr)
+        assertEquals(1, pickers.picks)
+        assertEquals(0, pickers.scans)
+        pickers.answer(SourceResult.Nothing)
+        add.onIntent(AddClusterIntent.ScanQr)
+        assertEquals(1, pickers.scans)
+    }
+
+    /** The provider delivers after the unlock: "Reading" shows and the sources wait, then the contexts follow. */
+    @Test
+    fun aPickedFileShowsReadingAndThenItsContexts() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.OpenFile)
+        pickers.announce()
+        assertTrue(add.state.value.reading)
+        assertTrue(add.state.value.readingFile)
+        pickers.answer(SourceResult.Text(text))
+        assertEquals(AddClusterStep.CONTEXTS, add.state.value.step)
+        assertFalse(add.state.value.readingFile)
+        assertEquals(text, reader.reads.single().text)
+    }
+
+    /**
+     * The pickers' own gate let a text through to a locked app (the breach the review planted): the second gate, this
+     * ViewModel's [WhileUnlocked], still reads nothing and shows nothing.
+     */
+    @Test
+    fun aPickThatAnswersWhileLockedReachesNothing() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.OpenFile)
+        lock()
+        pickers.answer(SourceResult.Text(text))
+        assertTrue(reader.reads.isEmpty(), "the talosconfig was read behind the lock")
+        assertEquals(AddClusterState(), add.state.value)
+    }
+
+    /** A lock while the provider delivers: the pickers drop the read, and after the unlock the import says so. */
+    @Test
+    fun aReadTheLockCutOffIsSaidAfterTheUnlock() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.OpenFile)
+        pickers.announce()
+        lock()
+        pickers.answer(SourceResult.Dropped)
+        assertEquals(AddClusterState(fileNotice = FileNotice.INTERRUPTED), add.state.value)
+        assertTrue(reader.reads.isEmpty())
+    }
+
+    /** A lock while the picker shows cuts no read off: the file is read after the unlock, so nothing is said. */
+    @Test
+    fun aLockWhileThePickerShowsSaysNothing() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.OpenFile)
+        vault.lock()
+        assertEquals(AddClusterState(), add.state.value)
+    }
+
+    @Test
+    fun aProviderThatDoesNotDeliverInTimeIsSaid() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.OpenFile)
+        pickers.announce()
+        pickers.answer(SourceResult.TimedOut)
+        assertEquals(FileNotice.TIMED_OUT, add.state.value.fileNotice)
+        assertFalse(add.state.value.reading)
+        add.onIntent(AddClusterIntent.OpenFile)
+        assertNull(add.state.value.fileNotice, "the next pick starts clean")
+    }
+
+    /** The import left while the picker or the scanner was open: the pick ends, and its answer reads nothing. */
+    @Test
+    fun leavingTheImportEndsAPickThatWaits() = runTest {
+        reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab)))
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.OpenFile)
+        navigator.back()
+        assertTrue(pickers.ended, "the pick still waits for a screen that is gone")
+        pickers.answer(SourceResult.Text(text))
+        assertTrue(reader.reads.isEmpty())
+    }
+
+    @Test
+    fun aScanAnswersThroughTheScanNotice() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.ScanQr)
+        pickers.answer(SourceResult.Refused(ScanNotice.CAMERA_SETTINGS))
+        assertEquals(ScanNotice.CAMERA_SETTINGS, add.state.value.scanNotice)
+        pickers.cameraAllowed = true
+        add.onIntent(AddClusterIntent.OpenCameraSettings)
+        assertNull(add.state.value.scanNotice)
+    }
+
+    /** The platform's sources, answered by the test. */
+    private class FakePickers : TalosconfigPickers {
+        var picks = 0
+        var scans = 0
+        var ended = false
+        var cameraAllowed = false
+        private var reading: () -> Unit = {}
+        private var pending = CompletableDeferred<SourceResult>()
+
+        fun announce() = reading()
+
+        fun answer(result: SourceResult) {
+            pending.complete(result)
+            pending = CompletableDeferred()
+        }
+
+        override suspend fun pickFile(reading: () -> Unit): SourceResult {
+            picks++
+            this.reading = reading
+            return awaitAnswer()
+        }
+
+        override suspend fun scanQr(): SourceResult {
+            scans++
+            return awaitAnswer()
+        }
+
+        override suspend fun openCameraSettings(): Boolean = cameraAllowed
+
+        private suspend fun awaitAnswer(): SourceResult = try {
+            pending.await()
+        } finally {
+            ended = true
+        }
     }
 }

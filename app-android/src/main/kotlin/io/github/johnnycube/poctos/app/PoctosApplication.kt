@@ -3,10 +3,15 @@ package io.github.johnnycube.poctos.app
 import android.app.Application
 import dev.zacsweers.metro.createGraphFactory
 import io.github.johnnycube.poctos.app.clipboard.keepSelectionsInTheApp
+import io.github.johnnycube.poctos.app.clusters.QrDecoded
+import io.github.johnnycube.poctos.app.clusters.QrScanHost
 import io.github.johnnycube.poctos.app.lock.LockTriggers
 import io.github.johnnycube.poctos.app.security.SecureWindowPolicy
+import kotlinx.coroutines.flow.StateFlow
 
-class PoctosApplication : Application() {
+class PoctosApplication :
+    Application(),
+    QrScanHost {
     /** The compile-time checked dependency graph of the app. */
     val graph: AppGraph by lazy { createGraphFactory<AppGraph.Factory>().create(this) }
 
@@ -21,4 +26,9 @@ class PoctosApplication : Application() {
         LockTriggers(this, graph.appLock).register()
         BuildVariant.onCreate(this)
     }
+
+    // The scanner's way to the import, in memory: the sources keep a code only while a scan waits and the app is unlocked.
+    override val scanWanted: StateFlow<Boolean> get() = graph.talosconfigSources.scanWanted
+
+    override fun deliverScan(decoded: QrDecoded) = graph.talosconfigSources.deliverScan(decoded)
 }

@@ -10,6 +10,8 @@
     <string name="add_paste">Paste from clipboard</string>
     <string name="add_paste_hint">The clipboard is cleared after a paste, because the talosconfig holds a private key.</string>
     <string name="add_reading">Reading the talosconfig</string>
+    <string name="file_timed_out">The file did not arrive within 30 seconds. The app that holds it may be offline. Try again, or save the file on the phone first.</string>
+    <string name="file_interrupted">poctos locked while the file was read and dropped what it had read. Open the file again.</string>
     <string name="add_clipboard_empty">The clipboard holds no text. Copy the talosconfig first.</string>
     <string name="add_scan">Scan a QR code</string>
     <string name="add_scan_body">The camera is used only for this scan.</string>

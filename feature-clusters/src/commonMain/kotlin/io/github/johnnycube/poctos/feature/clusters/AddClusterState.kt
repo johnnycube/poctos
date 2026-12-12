@@ -35,6 +35,15 @@ enum class ScanNotice {
     NOT_A_TALOSCONFIG,
 }
 
+/** Why a picked file gave nothing, said beside "Open file". Neither names the file or quotes what was read. */
+enum class FileNotice {
+    /** The app that holds the file did not deliver it within 30 seconds (a cloud file offline, a provider that hangs). */
+    TIMED_OUT,
+
+    /** poctos locked while the file was read; what was read is dropped, and the user opens it again. */
+    INTERRUPTED,
+}
+
 /**
  * Everything the import screen draws. The preview holds the private keys of the talosconfig, so this state lives only
  * in the ViewModel's memory: nothing of it goes to saved state, and leaving the screen drops it. After process death the
@@ -45,6 +54,8 @@ data class AddClusterState(
     val step: AddClusterStep = AddClusterStep.SOURCE,
     /** Reading the file or parsing the talosconfig. */
     val reading: Boolean = false,
+    /** The picked file's provider delivers it: a lock now cuts the read off, which [FileNotice.INTERRUPTED] says. */
+    val readingFile: Boolean = false,
     val importing: Boolean = false,
     /** Why the last talosconfig could not be read or imported. */
     val failure: TalosFailure? = null,
@@ -52,6 +63,8 @@ data class AddClusterState(
     val clipboardEmpty: Boolean = false,
     /** Why the last scan gave no talosconfig. */
     val scanNotice: ScanNotice? = null,
+    /** Why the last picked file gave nothing. */
+    val fileNotice: FileNotice? = null,
     /** The contexts came from a QR code, which the user should close now. */
     val scanned: Boolean = false,
     val contexts: List<ContextPreview> = emptyList(),
@@ -65,6 +78,15 @@ data class AddClusterState(
 }
 
 sealed interface AddClusterIntent {
+    /** "Open file": the system picker, then the file read after the unlock, one pick or scan at a time. */
+    data object OpenFile : AddClusterIntent
+
+    /** "Scan a QR code": the camera asked for now, then the scanner, one pick or scan at a time. */
+    data object ScanQr : AddClusterIntent
+
+    /** "Open settings" under the notice that Android no longer asks for the camera. */
+    data object OpenCameraSettings : AddClusterIntent
+
     /**
      * The file picker, the clipboard or the scanner produced text. Null: the user cancelled, the clipboard was empty, or
      * the scanner was closed without a code.
@@ -73,6 +95,9 @@ sealed interface AddClusterIntent {
 
     /** The file could not be read (too large, gone, no permission). */
     data object LoadFailed : AddClusterIntent
+
+    /** The file's provider did not deliver it in time. */
+    data object LoadTimedOut : AddClusterIntent
 
     /** The scan gave no talosconfig, for [notice]'s reason. */
     data class ScanRefused(val notice: ScanNotice) : AddClusterIntent

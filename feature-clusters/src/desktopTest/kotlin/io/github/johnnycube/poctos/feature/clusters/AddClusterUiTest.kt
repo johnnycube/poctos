@@ -248,6 +248,24 @@ class AddClusterUiTest {
             }
     }
 
+    /** "Reading" while the provider delivers; a read that did not arrive or that a lock cut off is said, not quoted. */
+    @Test
+    fun aFileThatDidNotArriveIsSaidBesideOpenFile() {
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterState(fileNotice = FileNotice.TIMED_OUT), {}, {}, {}) }) {
+            onNodeWithTag(AddClusterTags.FILE_NOTICE).assertExists()
+            onNodeWithText("The file did not arrive within 30 seconds", substring = true).assertExists()
+        }
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterState(fileNotice = FileNotice.INTERRUPTED), {}, {}, {}) }) {
+            onNodeWithText("poctos locked while the file was read", substring = true).assertExists()
+        }
+        ScreenshotMatrix.render(compact, content = {
+            AddClusterScreen(AddClusterState(reading = true, readingFile = true), {}, {}, {})
+        }) {
+            onNodeWithTag(AddClusterTags.OPEN_FILE).assertIsNotEnabled()
+            onNodeWithTag(AddClusterTags.SCAN).assertIsNotEnabled()
+        }
+    }
+
     @Test
     fun theAdminWarningIsVisibleAndImportStaysPossible() {
         val intents = mutableListOf<AddClusterIntent>()
@@ -288,7 +306,7 @@ class AddClusterUiTest {
             ObserveVaultState(vault),
             WhileUnlocked(FakeClusterSessions()),
             RecordingNavigator(),
-            kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined),
+            scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined),
         )
         val recreation = RecreationTester(this)
         recreation.setContent {
@@ -318,7 +336,7 @@ class AddClusterUiTest {
             ObserveVaultState(vault),
             WhileUnlocked(FakeClusterSessions()),
             RecordingNavigator(),
-            kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined),
+            scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Unconfined),
         )
         val recreation = RecreationTester(this)
         recreation.setContent {

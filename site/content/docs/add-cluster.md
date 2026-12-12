@@ -38,14 +38,23 @@ with each key: see [Read-only and admin registrations](../registrations/).
 
 | Source | What happens |
 | --- | --- |
-| **Open file** | You choose the file in the system picker. poctos reads it once, read-only, and keeps no copy. Files larger than 256 KiB, and files that are not UTF-8 text, are refused. |
+| **Open file** | You choose the file in the system picker. poctos reads it once, read-only, and keeps no copy. Files larger than 256 KiB, and files that are not UTF-8 text, are refused. See [Open a file](#open-a-file). |
 | **Paste from clipboard** | poctos reads the talosconfig from the clipboard and clears the clipboard right away, because the talosconfig holds a private key. |
 | **Scan a QR code** | poctos asks for the camera when you choose this source, and uses it only for this scan. See [Scan a QR code](#scan-a-qr-code). |
 
-Whichever source you use, the same talosconfig gives the same contexts, the same role advice and the same review.
+Only one picker or scanner opens at a time: a second tap while one is open does nothing. Whichever source you use, the
+same talosconfig gives the same contexts, the same role advice and the same review.
 If the text is not a talosconfig, the screen says so and names the line where reading stopped.
 
 {{< screenshot src="feature-clusters/add-source/compact-dark.png" alt="Add a Talos cluster: the advice to use a read-only certificate with the talosctl config new command, and the buttons Open file, Paste from clipboard and Scan a QR code" caption="The first step: the source" >}}
+
+## Open a file
+
+While the file picker is open, poctos is in the background and locks as usual, after a minute or at once when the
+screen goes off. A file you pick then waits for your unlock; poctos reads it after the unlock, once, and shows
+**Reading the talosconfig** until it has it. If poctos locks while it reads, it stops, drops what it had read and says
+so after the next unlock: open the file again. A file that has not arrived after 30 seconds, from an app that fetches
+it over the network for example, is given up with its own sentence: try again, or save the file on the phone first.
 
 ## Scan a QR code
 
@@ -71,15 +80,17 @@ does not; import that one as a file. poctos reads one QR code with the talosconf
 over several codes, or compressed first, is refused with that reason. If a large code does not scan, bring the phone
 closer, so that the code fills most of the picture.
 
-Tap **Scan a QR code**. The first time, Android asks whether poctos may use the camera. Point the camera at the code;
+Tap **Scan a QR code**. On a phone without a camera the screen says so and asks nothing. The first time, Android asks
+whether poctos may use the camera. Point the camera at the code;
 poctos reads it on the phone, without a network, and closes the camera at once. No picture is saved, and the
 scanner window is hidden from screenshots like every poctos window. The contexts step then begins with
 **Scanned. Close the QR code now.** From there the import is the same as for a file.
 
 If you refuse the camera once, the screen says so; choose **Scan a QR code** again to be asked once more. After the
-second refusal Android no longer asks: the screen then offers **Open settings**, where you can allow the camera for
-poctos under its permissions. The other sources work without the camera. Leaving poctos or turning the screen off
-closes the scanner; a code read in the moment poctos locks is dropped, so scan it again after the unlock.
+second refusal Android no longer asks: the screen then offers **Open settings**, which opens poctos's own page in the
+phone's settings, where you can allow the camera under its permissions. Once you allow it, the refusals are forgotten.
+The other sources work without the camera. Leaving poctos, turning the screen off or a lock closes the scanner; a code
+read in the moment poctos locks is dropped, so scan it again after the unlock.
 
 A QR code that holds no talosconfig, such as a link or a Wi-Fi code, is refused without showing what it holds.
 
@@ -214,5 +225,5 @@ returns Home to its normal list, where a tap opens a cluster.
 | Nowhere | The talosconfig as a whole, and every context you did not choose |
 
 The talosconfig is held in memory during the import only. poctos forgets it when the app locks or when you leave the
-import. A file you pick while the app locks behind the file picker is not opened: unlock, then pick it again. A
-scanned code is read the same way, only while the app is unlocked; the camera picture is never stored.
+import. A file you pick while the app locks behind the file picker is read only after the unlock, and its bytes are
+overwritten once read. A scanned code is kept only while the app is unlocked; the camera picture is never stored.

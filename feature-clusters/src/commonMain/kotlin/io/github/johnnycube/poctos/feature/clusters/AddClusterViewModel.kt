@@ -29,14 +29,17 @@ import kotlinx.coroutines.launch
  * The import of a talosconfig. The text is read once and dropped; the preview with the keys stays in memory until the
  * import, never in a SavedStateHandle. The ViewModel outlives its screen (it belongs to the activity, so a rotation or
  * a trip to the file picker keeps the flow), so it forgets the preview by itself when the app locks or the import
- * leaves the navigation stack: no private key waits in memory for a screen that is gone. A talosconfig that arrives
- * while the app is locked (the file picker can answer behind the lock) is read only through [WhileUnlocked], so it is
- * dropped; a lock also cancels a read that is still running.
+ * leaves the navigation stack: no private key waits in memory for a screen that is gone.
  *
- * A scanned talosconfig takes exactly the path of a file: the same reader, contexts, role advice and review. The scanner
- * hands its text over only while the app is unlocked, as the file picker does, and this read runs in [WhileUnlocked]
- * too. What differs is said, never quoted: a scan that gives no talosconfig sets a [ScanNotice], and a scan that does
- * reminds the user to close the QR code.
+ * The file picker and the scanner are the platform's ([TalosconfigPickers]), one at a time ([SingleFlight]): a double
+ * tap opens one picker. A pick waits across a lock, since the picker is another app behind which poctos may lock: the
+ * pickers read the file only after the unlock and drop it when the app locks before the read ends, and what they hand
+ * back reaches this state only through [WhileUnlocked], a second gate. A lock while the file is read says so after the
+ * unlock ([FileNotice.INTERRUPTED]); leaving the import ends a pick or scan that still runs.
+ *
+ * A scanned talosconfig takes exactly the path of a file: the same reader, contexts, role advice and review. What
+ * differs is said, never quoted: a scan that gives no talosconfig sets a [ScanNotice], and a scan that does reminds the
+ * user to close the QR code.
  *
  * One context is preselected: the talosconfig's current context when it can be imported, else the only importable
  * one. A single imported cluster opens straight to its machines; several go to Home.
@@ -47,30 +50,59 @@ class AddClusterViewModel(
     observeVaultState: ObserveVaultState,
     private val whileUnlocked: WhileUnlocked,
     private val navigator: Navigator,
+    private val pickers: TalosconfigPickers = TalosconfigPickers.Unavailable,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(AddClusterState())
     val state: StateFlow<AddClusterState> = mutableState.asStateFlow()
     private var work: Job? = null
+    private val sources = SingleFlight()
 
     init {
         val locked = observeVaultState().map { it == VaultState.Locked }
         val onStack = navigator.stack.map { Route.AddCluster in it.routes }
         viewModelScope.launch {
-            combine(locked, onStack) { isLocked, isOnStack -> isLocked || !isOnStack }
+            combine(locked, onStack) { isLocked, isOnStack ->
+                when {
+                    !isOnStack -> Gone.LEFT
+                    isLocked -> Gone.LOCKED
+                    else -> null
+                }
+            }
                 .distinctUntilChanged()
-                .collect { gone -> if (gone) forget() }
+                .collect { gone ->
+                    when (gone) {
+                        // A pick still waiting has no screen any more: end it, and the read it would start.
+                        Gone.LEFT -> {
+                            sources.cancel()
+                            forget()
+                        }
+                        // A pick waits across a lock: the picker's answer is read after the unlock.
+                        Gone.LOCKED -> forget(interruptedRead = mutableState.value.readingFile)
+                        null -> Unit
+                    }
+                }
         }
     }
 
+    private enum class Gone { LOCKED, LEFT }
+
     fun onIntent(intent: AddClusterIntent) {
         when (intent) {
+            AddClusterIntent.OpenFile -> open(ImportSource.FILE)
+            AddClusterIntent.ScanQr -> open(ImportSource.QR)
+            AddClusterIntent.OpenCameraSettings -> viewModelScope.launch {
+                if (pickers.openCameraSettings()) onIntent(AddClusterIntent.CameraAllowed)
+            }
             is AddClusterIntent.Loaded -> load(intent)
             AddClusterIntent.LoadFailed -> mutableState.update {
-                it.copy(reading = false, scanNotice = null, failure = TalosFailure.InvalidTalosconfig(UNREADABLE))
+                it.copy(reading = false, readingFile = false, scanNotice = null, failure = TalosFailure.InvalidTalosconfig(UNREADABLE))
+            }
+            AddClusterIntent.LoadTimedOut -> mutableState.update {
+                it.copy(reading = false, readingFile = false, failure = null, scanNotice = null, fileNotice = FileNotice.TIMED_OUT)
             }
             is AddClusterIntent.ScanRefused -> mutableState.update {
-                it.copy(reading = false, failure = null, clipboardEmpty = false, scanNotice = intent.notice)
+                it.copy(reading = false, readingFile = false, failure = null, clipboardEmpty = false, scanNotice = intent.notice)
             }
             AddClusterIntent.CameraAllowed -> mutableState.update {
                 if (it.scanNotice == ScanNotice.CAMERA_DENIED || it.scanNotice == ScanNotice.CAMERA_SETTINGS) it.copy(scanNotice = null) else it
@@ -104,15 +136,55 @@ class AddClusterViewModel(
     /** What the shell's Back does here: one step back while the flow has one. */
     val consumesBack: Boolean get() = mutableState.value.step != AddClusterStep.SOURCE
 
+    /**
+     * Opens the picker or the scanner, unless one is open already. What it hands back reaches the state only while the
+     * app is unlocked; a pick the lock cut off says nothing here, and the lock's [forget] says it after the unlock.
+     */
+    private fun open(source: ImportSource) {
+        if (mutableState.value.reading) return
+        sources.start(viewModelScope) {
+            mutableState.update { it.copy(fileNotice = null) }
+            val result = when (source) {
+                ImportSource.FILE -> pickers.pickFile(reading = ::readingFile)
+                else -> pickers.scanQr()
+            }
+            if (result != SourceResult.Dropped) whileUnlocked { received(result, source) }
+        }
+    }
+
+    /** The provider delivers the picked file, after the unlock: "Reading", and the buttons wait. */
+    private fun readingFile() = mutableState.update {
+        it.copy(reading = true, readingFile = true, failure = null, clipboardEmpty = false, scanNotice = null, fileNotice = null)
+    }
+
+    private fun received(result: SourceResult, source: ImportSource) {
+        when (result) {
+            is SourceResult.Text -> load(AddClusterIntent.Loaded(result.text, source))
+            SourceResult.Nothing -> load(AddClusterIntent.Loaded(null, source))
+            SourceResult.Unreadable -> onIntent(AddClusterIntent.LoadFailed)
+            SourceResult.TimedOut -> onIntent(AddClusterIntent.LoadTimedOut)
+            is SourceResult.Refused -> onIntent(AddClusterIntent.ScanRefused(result.notice))
+            SourceResult.Dropped -> Unit
+        }
+    }
+
     private fun load(intent: AddClusterIntent.Loaded) {
         val text = intent.text
         val scan = intent.source == ImportSource.QR
         if (text == null || text.isEmpty) {
             mutableState.update {
-                it.copy(reading = false, clipboardEmpty = intent.source == ImportSource.CLIPBOARD, failure = null, scanNotice = null)
+                it.copy(
+                    reading = false,
+                    readingFile = false,
+                    clipboardEmpty = intent.source == ImportSource.CLIPBOARD,
+                    failure = null,
+                    scanNotice = null,
+                )
             }
             return
         }
+        // The file is in: a lock from now on drops the preview, not a read.
+        mutableState.update { it.copy(readingFile = false) }
         work = viewModelScope.launch {
             whileUnlocked {
                 mutableState.update { it.copy(reading = true, failure = null, clipboardEmpty = false, scanNotice = null) }
@@ -141,11 +213,14 @@ class AddClusterViewModel(
         }
     }
 
-    /** Drops the contexts with their keys, and a read still running, so its result cannot bring them back. */
-    private fun forget() {
+    /**
+     * Drops the contexts with their keys, and a read still running, so its result cannot bring them back. After a lock
+     * that cut a file's read off, [interruptedRead] leaves the notice that says so.
+     */
+    private fun forget(interruptedRead: Boolean = false) {
         work?.cancel()
         work = null
-        mutableState.value = AddClusterState()
+        mutableState.value = AddClusterState(fileNotice = if (interruptedRead) FileNotice.INTERRUPTED else null)
     }
 
     private fun import() {

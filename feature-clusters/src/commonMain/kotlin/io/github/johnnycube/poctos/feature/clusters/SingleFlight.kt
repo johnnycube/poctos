@@ -1,12 +1,13 @@
-package io.github.johnnycube.poctos.app.clusters
+package io.github.johnnycube.poctos.feature.clusters
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Runs one block at a time. A double tap on "Scan a QR code" would otherwise ask for the camera twice or open two
- * scanners, the second cancelling the first one's wait. Main thread only, as the taps that call it.
+ * Runs one block at a time. A double tap on "Open file" or "Scan a QR code" would otherwise open two pickers, ask for
+ * the camera twice or open two scanners, the second cancelling the first one's wait. Main thread only, as the taps that
+ * call it. The same class as pock8s's.
  */
 class SingleFlight {
     private var running: Job? = null
@@ -16,5 +17,11 @@ class SingleFlight {
         if (running?.isActive == true) return false
         running = scope.launch(block = block)
         return true
+    }
+
+    /** Ends the block that runs, if one does: its screen is gone. */
+    fun cancel() {
+        running?.cancel()
+        running = null
     }
 }

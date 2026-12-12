@@ -9,17 +9,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.johnnycube.poctos.app.clipboard.ProvideClipboard
-import io.github.johnnycube.poctos.app.clusters.SourceResult
-import io.github.johnnycube.poctos.app.clusters.readPickedFile
-import io.github.johnnycube.poctos.app.clusters.readScan
+import io.github.johnnycube.poctos.app.clipboard.pasteTalosconfig
 import io.github.johnnycube.poctos.app.lock.LockGate
 import io.github.johnnycube.poctos.data.vault.KeySecurityLevel
 import io.github.johnnycube.poctos.feature.clusters.AddClusterIntent
@@ -27,6 +25,7 @@ import io.github.johnnycube.poctos.feature.clusters.AddClusterScreen
 import io.github.johnnycube.poctos.feature.clusters.AddClusterStep
 import io.github.johnnycube.poctos.feature.clusters.AddClusterViewModel
 import io.github.johnnycube.poctos.feature.clusters.ImportSource
+import io.github.johnnycube.poctos.feature.clusters.SourceResult
 import io.github.johnnycube.poctos.feature.logs.LogsScreen
 import io.github.johnnycube.poctos.feature.logs.LogsViewModel
 import io.github.johnnycube.poctos.feature.machines.AreaScreen
@@ -137,7 +136,8 @@ private fun membersViewModel(route: Route.Members, graph: AppGraph, shell: Shell
  * A log's ViewModel lets go of its lines once its route left the stack.
  *
  * The import's ViewModel is not keyed, so a picked file survives a rotation; it forgets the talosconfig by itself when
- * the app locks or the import leaves the stack.
+ * the app locks or the import leaves the stack. It opens the file picker and the scanner itself, one at a time, through
+ * the app-scoped `TalosconfigSources`.
  */
 @Composable
 private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
@@ -150,35 +150,23 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
                     graph.observeVaultState,
                     graph.whileUnlocked,
                     shell.navigator,
+                    graph.talosconfigSources,
                 )
             }
             val addState by add.state.collectAsStateWithLifecycle()
             // Composed after the shell's handler, so it wins while enabled: Back steps back through the flow, and on the
             // first step the shell's handler leaves it.
             BackHandler(enabled = addState.step != AddClusterStep.SOURCE) { add.onIntent(AddClusterIntent.StepBack) }
-            val sources = graph.talosconfigSources
+            val context = LocalContext.current
             AddClusterScreen(
                 state = addState,
                 onIntent = add::onIntent,
-                // In the ViewModel's scope, so the picker's answer still arrives after a rotation; read only while unlocked.
-                onOpenFile = {
-                    add.viewModelScope.launch {
-                        readPickedFile(sources::pickFile, sources::read, graph.whileUnlocked) {
-                            add.onIntent(it.toIntent(ImportSource.FILE))
-                        }
-                    }
-                },
-                onPaste = { add.onIntent(sources.pasteClipboard().toIntent(ImportSource.CLIPBOARD)) },
-                // The camera is asked for now and only now; the scanner opens, and its text arrives, only while unlocked.
-                // A second tap while one runs starts nothing.
-                onScanQr = {
-                    sources.scans.start(add.viewModelScope) {
-                        readScan(sources::askCamera, sources::scan, graph.whileUnlocked) { add.onIntent(it.toIntent(ImportSource.QR)) }
-                    }
-                },
-                onOpenCameraSettings = {
-                    add.viewModelScope.launch { if (sources.openCameraSettings()) add.onIntent(AddClusterIntent.CameraAllowed) }
-                },
+                // The picker and the scanner run in the ViewModel's scope, one at a time, so their answer still arrives
+                // after a rotation; the file is read, and a scan handed over, only while unlocked.
+                onOpenFile = { add.onIntent(AddClusterIntent.OpenFile) },
+                onPaste = { add.onIntent(pasteTalosconfig(context).toIntent()) },
+                onScanQr = { add.onIntent(AddClusterIntent.ScanQr) },
+                onOpenCameraSettings = { add.onIntent(AddClusterIntent.OpenCameraSettings) },
             )
         }
         is Route.Members -> {
@@ -222,11 +210,11 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
     }
 }
 
-private fun SourceResult.toIntent(source: ImportSource): AddClusterIntent = when (this) {
-    is SourceResult.Text -> AddClusterIntent.Loaded(text, source)
-    SourceResult.Nothing -> AddClusterIntent.Loaded(null, source)
+/** A paste gives text, nothing, or text that breaks the rules of a talosconfig. */
+private fun SourceResult.toIntent(): AddClusterIntent = when (this) {
+    is SourceResult.Text -> AddClusterIntent.Loaded(text, ImportSource.CLIPBOARD)
     SourceResult.Unreadable -> AddClusterIntent.LoadFailed
-    is SourceResult.Refused -> AddClusterIntent.ScanRefused(notice)
+    else -> AddClusterIntent.Loaded(null, ImportSource.CLIPBOARD)
 }
 
 /** The root of everything the lock hides. */

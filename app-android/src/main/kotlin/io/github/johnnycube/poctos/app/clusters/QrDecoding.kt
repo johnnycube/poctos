@@ -31,23 +31,30 @@ const val QR_MAX_BYTES: Int = 2953
  * Decodes the luminance plane of camera frames with ZXing, on the device, without a network.
  *
  * Each frame is copied once into [luminance], row by row without the row padding, so ZXing reads that array itself
- * and makes no copy of its own. Whatever the outcome, the copy and ZXing's binarised picture of it are zeroed before
- * [decode] returns: no picture of a code, which is a private key, waits in the heap for the next frame or for the
- * garbage collector. Nothing is stored, logged or written. Not thread-safe: one analysis thread uses one decoder.
+ * and makes no copy of the frame. Whatever the outcome, this decoder zeroes, before [decode] returns: the frame's copy,
+ * ZXing's binarised picture of it (the bitmap's black matrix), and the byte arrays ZXing hands back with a result (the
+ * code's raw codewords and its byte segments, each a copy of the talosconfig with its key).
+ *
+ * ZXing keeps other copies that this decoder cannot reach, until the garbage collector takes them: the sampled grid of
+ * the code's modules (a `BitMatrix` of the detector), the array of all codewords the parser reads from it, each data
+ * block's codewords, and the `StringBuilder` the text is assembled in. The decoded text is a String, which cannot be
+ * overwritten; it is handed on once or dropped. Nothing is stored, logged or written. Not thread-safe: one analysis
+ * thread uses one decoder. The same decoder as pock8s's.
  */
-class QrFrameDecoder {
+class QrFrameDecoder internal constructor(private val read: (BinaryBitmap) -> Result) {
+    constructor() : this(zxing())
+
     /** The reused copy of a frame; internal for the test that proves it is zeroed. */
     internal var luminance: ByteArray = ByteArray(0)
         private set
-
-    private val reader = QRCodeReader()
 
     /**
      * [plane] is the frame's Y plane, [rowStride] bytes a row and one byte a pixel (CameraX's YUV_420_888). Null when
      * the frame shows no readable QR code.
      */
     fun decode(plane: ByteBuffer, rowStride: Int, width: Int, height: Int): QrDecoded? {
-        require(width > 0 && height > 0 && rowStride >= width) { "bad frame geometry" }
+        // No frame CameraX hands over has this shape; no message, which the scanner's sources never build.
+        if (width <= 0 || height <= 0 || rowStride < width) throw IllegalArgumentException()
         // A plane shorter than its rows say is no frame to read.
         if (plane.remaining().toLong() < rowStride.toLong() * (height - 1) + width) return null
         val size = width * height
@@ -62,7 +69,12 @@ class QrFrameDecoder {
             }
             val source = PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false)
             bitmap = BinaryBitmap(HybridBinarizer(source))
-            return classify(reader.decode(bitmap, HINTS))
+            val result = read(bitmap)
+            return try {
+                classify(result)
+            } finally {
+                wipe(result)
+            }
         } catch (_: ReaderException) {
             return null
         } finally {
@@ -73,11 +85,22 @@ class QrFrameDecoder {
             } catch (_: ReaderException) {
                 // No picture was made.
             }
-            reader.reset()
         }
     }
 
     internal companion object {
+        /** ZXing's QR reader, reset after every frame. A parameter of the decoder so a test sees what ZXing was given. */
+        fun zxing(): (BinaryBitmap) -> Result {
+            val reader = QRCodeReader()
+            return { bitmap ->
+                try {
+                    reader.decode(bitmap, HINTS)
+                } finally {
+                    reader.reset()
+                }
+            }
+        }
+
         val HINTS: Map<DecodeHintType, Any> = mapOf(
             DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
             DecodeHintType.TRY_HARDER to true,
@@ -87,8 +110,31 @@ class QrFrameDecoder {
         /** A code of a series is refused whatever it holds; a text no single code of a talosconfig could be, too. */
         fun classify(result: Result): QrDecoded = when {
             result.resultMetadata?.containsKey(ResultMetadataType.STRUCTURED_APPEND_SEQUENCE) == true -> QrDecoded.PartOfSeries
-            result.text.length > QR_MAX_BYTES || result.text.encodeToByteArray().size > QR_MAX_BYTES -> QrDecoded.Oversized
+            result.text.length > QR_MAX_BYTES || utf8Size(result.text) > QR_MAX_BYTES -> QrDecoded.Oversized
             else -> QrDecoded.Text(result.text)
+        }
+
+        /** The text's size in UTF-8, counted without encoding it: an encoded copy would be one more copy of the key. */
+        fun utf8Size(text: String): Int {
+            var size = 0
+            var i = 0
+            while (i < text.length) {
+                val c = text[i]
+                size += when {
+                    c.code < 0x80 -> 1
+                    c.code < 0x800 -> 2
+                    c.isHighSurrogate() && i + 1 < text.length && text[i + 1].isLowSurrogate() -> 4.also { i++ }
+                    else -> 3
+                }
+                i++
+            }
+            return size
+        }
+
+        /** Zeroes the byte copies of the code that a ZXing result carries: its raw codewords and its byte segments. */
+        fun wipe(result: Result) {
+            result.rawBytes?.fill(0)
+            (result.resultMetadata?.get(ResultMetadataType.BYTE_SEGMENTS) as? List<*>)?.forEach { (it as? ByteArray)?.fill(0) }
         }
     }
 }

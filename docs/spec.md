@@ -116,8 +116,9 @@ cluster settings, so its Manage is a mode of Home with the same entry and the sa
 
 ### Import
 
-1. **Source.** "Open file" (the system document picker, read-only, at most 256 KiB, strict UTF-8), "Paste from
-   clipboard" (the clipboard is cleared right after reading it) or "Scan a QR code" ("QR import"). The screen
+1. **Source.** "Open file" (the system document picker, read-only, at most 256 KiB, strict UTF-8; "Picked files"
+   below), "Paste from clipboard" (the clipboard is cleared right after reading it) or "Scan a QR code" ("QR import").
+   One picker or scanner at a time: a second tap while one is open starts nothing (`SingleFlight`). The screen
    recommends a read-only certificate and shows `talosctl config new poctos-talosconfig --roles os:reader`.
 2. **Contexts.** One row per context with its role advice, endpoints and issues. The current context is preselected
    when it can be imported, else the only importable one. A context with a blocking issue says why and cannot be
@@ -147,6 +148,30 @@ Role advice (`RoleAdvice`), from the certificate's subject organizations:
 The talosconfig text and the preview with its keys live only in the import ViewModel's memory, never in a
 `SavedStateHandle`. The ViewModel forgets them when the app locks or the import leaves the stack.
 
+**Picked files.** The same rules as pock8s's add flow and its `DocumentReader` (pock8s S5b and its re-review), so both
+apps read a picked credential one way. The picker is another app; while it is in front poctos is in the background and
+locks after 60 s, or at once when the screen goes off. Only the picked document's address waits across a lock
+(`TalosconfigSources`, app-scoped, so a rotation keeps the wait):
+
+- The document is opened only once the app is unlocked (`AppLock`'s state, so the prompt is no unlock), once, through
+  the content resolver, read-only, into memory: no persisted URI permission, no copy, no cache file, no log line. A
+  file picked behind the lock is read after the unlock; until 0.5 it was dropped and picked again.
+- A lock while the provider delivers ends the read at once, and so does the import leaving the stack (its pick is
+  cancelled, `SingleFlight.cancel`) and a provider that has not delivered within 30 s; the stream is closed, which ends
+  a read blocked on it. The bytes are handed over only if the app is still unlocked when the read ended; otherwise they
+  are zeroed and the pick gives `Dropped`, which says nothing to the locked app.
+- Every way out but the handover zeroes what was read, the buffers the read grew out of are zeroed as it goes, the
+  returned array is zeroed once decoded, and so are the decoder's characters. The decoded String cannot be zeroed.
+- The read runs on `Dispatchers.IO`, as pock8s's does, in a scope the caller does not wait for. A provider that hangs
+  in opening holds its IO thread until it answers; at most two reads run at once, and a read beyond them is unreadable
+  at once, so hanging providers cannot pin more of the threads the app shares. No thread or executor of its own: the
+  domain's `WriteGateArchitectureTest` allows neither in main code. A provider that throws (a `RuntimeException` across
+  Binder) gives an unreadable file, not a crash.
+- What the sources hand back reaches the import's state only inside `WhileUnlocked`, a second gate.
+- From the unlock to the end of the read the screen shows "Reading the talosconfig" and the sources wait. A read that
+  did not arrive in 30 s says so beside **Open file** ("The file did not arrive within 30 seconds…"), and so does one a
+  lock cut off, after the unlock ("poctos locked while the file was read…"); neither names the file.
+
 ### QR import
 
 Backlog P2-4, owner decisions Q140 and Q141 (11 December 2026). A port of pock8s's scanner with the fixes of the 0.5
@@ -168,18 +193,33 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   required. A first refusal says so and the source asks again next time; after the second, when Android no longer
   asks, the notice offers "Open settings" (the app's page in the system settings), as the local network access does.
   "Refused before" is a flag in private, non-backed-up preferences. A device without a camera gets its own notice.
-- **The scanner.** `QrScanActivity`, not exported, out of the recents, with an empty task affinity, `FLAG_SECURE`
-  like every window. CameraX `Preview` and `ImageAnalysis` (keep only the latest frame) at 1920x1080 in 16:9, else the
+- **The scanner.** `QrScanActivity`, not exported, with `FLAG_SECURE` set by the scanner itself before anything is
+  drawn, besides `SecureWindowPolicy`; the flag also blanks its preview in the recents. Its manifest's
+  `excludeFromRecents` and empty task affinity change nothing in the main activity's task, where it runs (they act only
+  on a task's root); they stay as pock8s has them. It opens only while the import waits for it and the app is unlocked
+  (`QrScanHost.scanWanted`, which the application hands it), and ends when that turns false: a scanner over a lock, or
+  one Android restores after process death, ends before the camera starts. CameraX `Preview` and `ImageAnalysis` (keep only the latest frame) at 1920x1080 in 16:9, else the
   closest larger, else the closest smaller size: CameraX's default 640x480 leaves about 2.3 pixels a module for a
   version 32 code at 70 % of the short side, too few (`QrDecodeTest`). ZXing decodes the Y plane on the device, QR
   only, `TRY_HARDER`, UTF-8. Each frame is copied once without its row padding, and that copy and ZXing's binarised
-  picture are zeroed after every decode. No `ImageCapture`, `VideoCapture`, media store, file, bitmap or log
-  (`ScannerArchitectureTest`). The scanner ends in `onStop` unless the configuration changes: leaving the app or
+  picture are zeroed after every decode, and so are the byte copies ZXing hands back with a result (its raw codewords
+  and byte segments); the size check counts the text's UTF-8 bytes without encoding it. ZXing keeps copies this cannot
+  reach until the garbage collector takes them: the sampled grid of the code's modules, the codeword arrays and the
+  `StringBuilder` of the text; the decoded String cannot be overwritten. No `ImageCapture`, `VideoCapture`, media
+  store, file, bitmap or log (`ScannerArchitectureTest`, as strict as pock8s's: also no clip data, clipboard,
+  network, toast, notification, and no exception, `check`, `require`, `error` or `TODO` that carries a value, in calls
+  over several lines too; the paste lives in `app/clipboard` for that). The scanner ends in `onStop` unless the configuration changes: leaving the app or
   turning the screen off ends the scan, so it never stays over an app that locks.
 - **Behind the lock.** The first decoded result goes to the app-scoped `TalosconfigSources` in memory, never into the
-  result intent, and is handed on once. The scanner opens, and its result reaches the import, only inside
-  `WhileUnlocked` (`readScan`, as `readPickedFile` for a file); the import's read runs there too. A permission answer
-  after a lock opens no camera, and a code decoded in the instant of a lock is dropped.
+  result intent, and is handed on once. It is kept only when it arrives while a scan waits and the app is unlocked
+  (`deliverScan`, on the main thread, where the lock flips), and handed on only if the app is still unlocked when the
+  scanner's result comes back; a lock ends the wait at once and forgets the scan. What comes back reaches the import
+  only inside `WhileUnlocked`, and the import's read runs there too. A permission answer after a lock opens no camera,
+  and a code decoded in the instant of a lock is dropped. The same design as pock8s's `AndroidKubeconfigPickers`.
+- **The camera's question.** A device without a camera is told so before anything is asked. A question whose caller
+  is gone leaves no wait behind. The flag "refused before" is forgotten once the camera is allowed, so after a revoke
+  or an expired one-time grant a closed dialog is not read as "Android no longer asks". "Open settings" opens the app's
+  own details page and nothing else (`AppSettingsPageTest`).
 - **Known limit.** In the JVM test ZXing reads a version 40 code (2,953 bytes) at 1920x1080 only when it fills about
   90 % of the short side; at 70 % it does not. The guide says to bring the phone closer. Whether a phone reads a
   version 30 to 32 code within a few seconds is the phone check of 0.5 (S7); if it does not, Q140's option B (gzip)
@@ -744,8 +784,8 @@ connections and lets go of the decrypted key, and new ones are refused until the
 process before the first unlock, no work starts. An unlock that a lock overtook during the prompt leaves the sessions
 closed. `revision` moves on unlock and on a granted permission, and every screen loads again by itself.
 
-The import's work is of the unlocked period too. A file from the picker is opened only inside `WhileUnlocked`, so a
-file picked while the app locked behind the picker is never read. A lock that cancels the import stores each context
+The import's work is of the unlocked period too. A file from the picker is opened only once the app is unlocked, and
+what it gave reaches the import only inside `WhileUnlocked` ("Picked files"). A lock that cancels the import stores each context
 whole or not at all: its key goes into the vault and its row into the database without a cancellation between them,
 and the contexts after it are not started (P2-24).
 
@@ -826,7 +866,7 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway". The server certificate must name the address dialled. The system proxy is followed and sees only a CONNECT for the endpoint's host and port. An Omni context, which would need the web PKI, is refused at the import |
 | Shoulder surfing and screenshots | `FLAG_SECURE` on every window; the recents preview is blank |
 | Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip ("Clipboard") |
-| The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock. A scanned QR code is decoded on the device, no frame is stored and each frame's copy is zeroed; the scan reaches the import only while unlocked ("QR import"). The code on the other screen is the key: the guide says to put only a read-only key in one, never to show it where others or a camera can see it, and to close it at once |
+| The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock. A picked file is read after the unlock, bounded, and its bytes zeroed ("Picked files"). A scanned QR code is decoded on the device, no frame is stored and each frame's copy and ZXing's byte copies are zeroed; the scan reaches the import only while unlocked ("QR import"). The code on the other screen is the key: the guide says to put only a read-only key in one, never to show it where others or a camera can see it, and to close it at once |
 | Cloud and device backups | Android backup and device transfer excluded for all app data |
 | Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. CameraX adds a service, `androidx.camera.core.impl.MetadataHolderService`, disabled and not exported: it only carries CameraX's default configuration as metadata. One intent leaves for another app, on a tap: to pock8s, whose signer is checked before every send, with the address of the cluster's Kubernetes API and nothing else ("Open in pock8s"). Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
 | Hostile content from a machine | Hostnames, messages and alarms drawn as text through `UntrustedText`, never as markup, with a length cap. The Kubernetes address a machine names is read as a host and a port against an allow-list of characters before it is shown or handed to pock8s |

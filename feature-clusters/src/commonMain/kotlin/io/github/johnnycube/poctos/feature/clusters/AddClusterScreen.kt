@@ -85,6 +85,8 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_scan_body
 import io.github.johnnycube.poctos.feature.clusters.resources.add_scanned
 import io.github.johnnycube.poctos.feature.clusters.resources.add_start_over
 import io.github.johnnycube.poctos.feature.clusters.resources.add_title
+import io.github.johnnycube.poctos.feature.clusters.resources.file_interrupted
+import io.github.johnnycube.poctos.feature.clusters.resources.file_timed_out
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_already_imported
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_ca
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_certificate
@@ -142,6 +144,7 @@ object AddClusterTags {
     const val IMPORT = "add-import"
     const val BACK = "add-back"
     const val DIALLED = "add-dialled"
+    const val FILE_NOTICE = "add-file-notice"
 
     fun context(name: String): String = "add-context-$name"
 }
@@ -249,6 +252,7 @@ private fun ColumnScope.SourceStep(
         Icon(PoctosIcons.File, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
         Text(stringResource(Res.string.add_open_file), modifier = Modifier.padding(start = 8.dp))
     }
+    state.fileNotice?.let { FileNoticeLine(it) }
     SecondaryButton(
         onClick = onPaste,
         enabled = !state.reading,
@@ -309,6 +313,23 @@ private fun ScanNoticeLine(notice: ScanNotice, onOpenCameraSettings: () -> Unit)
                 )
             }
         }
+    }
+}
+
+/** Why a picked file gave nothing, with a glyph so the state is not told by colour alone; announced once it shows. */
+@Composable
+private fun FileNoticeLine(notice: FileNotice) {
+    val text = when (notice) {
+        FileNotice.TIMED_OUT -> Res.string.file_timed_out
+        FileNotice.INTERRUPTED -> Res.string.file_interrupted
+    }
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp), size = 16.dp.scaledLikeText())
+        Text(
+            stringResource(text),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.testTag(AddClusterTags.FILE_NOTICE).semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 

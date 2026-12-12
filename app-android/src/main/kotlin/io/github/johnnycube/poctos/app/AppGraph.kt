@@ -225,7 +225,8 @@ interface AppGraph {
     /** The document picker and the clipboard of the import; app-scoped so a picked file survives a rotation. */
     @Provides
     @SingleIn(AppScope::class)
-    fun provideTalosconfigSources(application: Application): TalosconfigSources = TalosconfigSources(application)
+    fun provideTalosconfigSources(application: Application, appLock: AppLock): TalosconfigSources =
+        TalosconfigSources(application, appLock.state)
 
     /** The licence texts of the licence screen: the APK's own assets, no network. */
     @Provides

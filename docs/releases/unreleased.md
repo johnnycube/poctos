@@ -19,8 +19,15 @@
 
 ## Changed
 
+- **A file you pick while poctos locks behind the picker is read after the unlock**, once, instead of being dropped.
+  While it is read the import shows "Reading the talosconfig". A lock during the read stops it and drops what it had
+  read, and the screen says so after the unlock; a file that has not arrived after 30 seconds (an app that fetches it
+  from the network, say) is given up with its own sentence. A second tap on **Open file** or **Scan a QR code** while
+  one is open does nothing.
 - **The import's review shows every endpoint and node whole**, at any font size, the longest address a talosconfig
   can name included.
+- **The QR scanner** says that the phone has no camera before asking for one, opens only while the import waits for
+  it and poctos is unlocked, and ends at once when poctos locks.
 
 
 - **A talosconfig from Omni says why it cannot be imported.** Its contexts sign in through Omni with Omni's own keys
@@ -49,5 +56,10 @@
   its default configuration. The launcher stays the only exported activity.
 - poctos can now see one other app, pock8s (`<queries>` in the manifest), to check who signed it. No new permission,
   and no other app is visible to it.
+- The QR scanner and the file picker follow pock8s's rules for both (its step S5b): ZXing's own byte copies of a code
+  are zeroed after decoding, as the frame already was; a picked file's bytes are zeroed as soon as they are decoded,
+  and a provider that hangs or throws can neither block nor crash poctos. Tested with Robolectric and recording
+  streams only: no camera and no real document provider (cloud storage, a slow or hanging one) has been tried yet;
+  that is part of the phone check before the release.
 - Built against talos-kmp v0.4.0. The guide's security page now says that poctos follows the phone's proxy, as it
   did before without saying so.

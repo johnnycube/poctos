@@ -1,18 +1,24 @@
 package io.github.johnnycube.poctos.app.clusters
 
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
 import com.google.zxing.EncodeHintType
 import com.google.zxing.Result
 import com.google.zxing.ResultMetadataType
+import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
+import io.github.johnnycube.poctos.feature.clusters.ScanNotice
+import io.github.johnnycube.poctos.feature.clusters.SourceResult
 import org.junit.Test
 import java.nio.ByteBuffer
 import kotlin.io.encoding.Base64
 import kotlin.random.Random
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -89,6 +95,64 @@ class QrDecodeTest {
         assertTrue(decoder.luminance.all { it == 0.toByte() })
     }
 
+    /** ZXing hands back the code's raw codewords and its byte segments: each a copy of the talosconfig, zeroed. */
+    @Test
+    fun `the byte copies a result carries are zeroed`() {
+        val raw = "context: poctos".encodeToByteArray()
+        val segment = "context: poctos".encodeToByteArray()
+        val result = Result("context: poctos", raw, null, BarcodeFormat.QR_CODE).apply {
+            putMetadata(ResultMetadataType.BYTE_SEGMENTS, listOf(segment))
+        }
+        QrFrameDecoder.wipe(result)
+        assertTrue(raw.all { it == 0.toByte() })
+        assertTrue(segment.all { it == 0.toByte() })
+    }
+
+    /**
+     * The decoder calls the wipe (the breach the review planted removed it): what ZXing handed back, and its picture of
+     * the frame, are zero when decode returns. ZXing's reader is wrapped to keep what it was given and returned.
+     */
+    @Test
+    fun `the result's byte copies and the binarised frame are zeroed by the decoder`() {
+        val reader = CapturingReader()
+        val decoded = QrFrameDecoder(reader).decode(frame(talosconfigOf(ED25519), 1920, 1080), 1920, 1920, 1080)
+        assertIs<QrDecoded.Text>(decoded)
+        val result = assertNotNull(reader.result)
+        assertTrue(assertNotNull(result.rawBytes).all { it == 0.toByte() }, "the raw codewords stayed")
+        val segments = result.resultMetadata[ResultMetadataType.BYTE_SEGMENTS] as List<*>
+        assertTrue(segments.isNotEmpty())
+        segments.forEach { segment -> assertTrue((segment as ByteArray).all { it == 0.toByte() }, "a byte segment stayed") }
+        assertBlank(assertNotNull(reader.bitmap).blackMatrix)
+    }
+
+    @Test
+    fun `the binarised frame is cleared after a frame without a code too`() {
+        val reader = CapturingReader()
+        val noise = ByteBuffer.wrap(ByteArray(1280 * 720) { (it * 31 % 256).toByte() })
+        assertNull(QrFrameDecoder(reader).decode(noise, 1280, 1280, 720))
+        assertBlank(assertNotNull(reader.bitmap).blackMatrix)
+    }
+
+    /** The zeroing must not break the next frames: one decoder, different and equal codes. */
+    @Test
+    fun `one decoder reads a series of frames`() {
+        val decoder = QrFrameDecoder()
+        val texts = listOf("context: a\ncontexts: {}", "context: b\ncontexts: {}", "context: b\ncontexts: {}")
+        for (text in texts) {
+            assertEquals(text, assertIs<QrDecoded.Text>(decoder.decode(frame(text, 1920, 1080), 1920, 1920, 1080), text).text)
+        }
+        assertNull(decoder.decode(ByteBuffer.wrap(ByteArray(1920 * 1080) { 0x7f }), 1920, 1920, 1080))
+        assertIs<QrDecoded.Text>(decoder.decode(frame(texts[0], 1920, 1080), 1920, 1920, 1080))
+    }
+
+    /** The size check counts UTF-8 bytes without encoding the text, which would leave one more copy of the key. */
+    @Test
+    fun `the size in UTF-8 is counted as an encoder counts it`() {
+        listOf("", "context: poctos", "ä", "€", "😀", "aä€😀z".repeat(50)).forEach { text ->
+            assertEquals(text.encodeToByteArray().size, QrFrameDecoder.utf8Size(text), text)
+        }
+    }
+
     @Test
     fun `a plane shorter than its rows is no frame`() {
         assertNull(QrFrameDecoder().decode(ByteBuffer.wrap(ByteArray(100)), 1280, 1280, 720))
@@ -102,7 +166,7 @@ class QrDecodeTest {
             putMetadata(ResultMetadataType.STRUCTURED_APPEND_PARITY, 0x2a)
         }
         assertEquals(QrDecoded.PartOfSeries, QrFrameDecoder.classify(part))
-        assertEquals(SourceResult.Refused(io.github.johnnycube.poctos.feature.clusters.ScanNotice.TOO_LARGE), talosconfigFromScan(QrDecoded.PartOfSeries))
+        assertEquals(SourceResult.Refused(ScanNotice.TOO_LARGE), talosconfigFromScan(QrDecoded.PartOfSeries))
     }
 
     /** Digits fit 7,089 to a code; a talosconfig in one code is at most 2,953 bytes, so more is refused unread. */
@@ -197,6 +261,24 @@ class QrDecodeTest {
             val tail = "\n        crt: $crt\n        key: $key\n"
             val ca = blob(bytes - head.length - tail.length)
             return (head + ca + tail).also { check(it.encodeToByteArray().size == bytes) }
+        }
+    }
+
+    /** ZXing's own reader, keeping what it was given and what it returned, for the tests of the zeroing. */
+    private class CapturingReader : (BinaryBitmap) -> Result {
+        private val zxing = QrFrameDecoder.zxing()
+        var bitmap: BinaryBitmap? = null
+        var result: Result? = null
+
+        override fun invoke(image: BinaryBitmap): Result {
+            bitmap = image
+            return zxing(image).also { result = it }
+        }
+    }
+
+    private fun assertBlank(matrix: BitMatrix) {
+        for (y in 0 until matrix.height) {
+            for (x in 0 until matrix.width) assertFalse(matrix[x, y], "the binarised frame stayed at $x,$y")
         }
     }
 }

@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Size
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -21,28 +22,46 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import io.github.johnnycube.poctos.R
-import io.github.johnnycube.poctos.app.PoctosApplication
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
+ * The import's side of the scanner, which the application hands it ([io.github.johnnycube.poctos.app.PoctosApplication]
+ * passes it on to [TalosconfigSources]). The same interface as pock8s's.
+ */
+interface QrScanHost {
+    /** True while the import waits for a scan and the app is unlocked: the scanner runs only then, and ends when it turns false. */
+    val scanWanted: StateFlow<Boolean>
+
+    /** The first code the scanner decoded, on the main thread. Kept only while a scan waits and the app is unlocked. */
+    fun deliverScan(decoded: QrDecoded)
+}
+
+/**
  * Scans one QR code that holds a talosconfig (backlog P2-4). Not exported; only the import starts it, after the camera
- * was allowed ([TalosconfigSources.scan] asks, over the import screen, so the dialog stands beside the sentence that
+ * was allowed ([TalosconfigSources.scanQr] asks, over the import screen, so the dialog stands beside the sentence that
  * the camera is used only for this scan).
  *
- * A port of pock8s's scanner with three changes the design asks of both apps (poctos-0.5 design, 1.5):
+ * The same design as pock8s's scanner, with what both apps took from the poctos 0.5 design (1.5) and pock8s's S5b:
  * - Analysis at 1920x1080 ([analysisResolution]). CameraX's default of 640x480 leaves about 2.5 pixels per module for
  *   the version 30 to 32 code of one read-only context, too few to read reliably.
  * - It ends in [onStop]. Leaving the app or turning the screen off closes the camera and the scan, so the scanner
  *   never stays on top of an app that locks; only a configuration change keeps it.
- * - The frame's copy is zeroed after each decode ([QrFrameDecoder]).
+ * - It opens only while the import waits for it and the app is unlocked ([QrScanHost.scanWanted]), and ends when that
+ *   turns false, so it never shows a camera over a locked app or after process death, when no import waits.
+ * - Each frame's copy, and the byte copies ZXing hands back, are zeroed after its decode ([QrFrameDecoder]).
  *
  * Frames are decoded on the device with ZXing: no `ImageCapture`, no `VideoCapture`, no file, no bitmap, no log. The
  * first decoded result goes to the app-scoped [TalosconfigSources] in memory, never into the result intent, so it
- * cannot reach another app or the saved instance state; the import reads it only while the app is unlocked. The window
- * is `FLAG_SECURE` like every window of the app (`SecureWindowPolicy`).
+ * cannot reach another app or the saved instance state; it is kept only while the app is unlocked. The window is
+ * `FLAG_SECURE`, set here before anything is drawn as well as by `SecureWindowPolicy` for every window of the app: it
+ * shows a credential, and the flag also blanks its preview in the recents.
  */
 class QrScanActivity : ComponentActivity() {
     private val done = AtomicBoolean(false)
@@ -50,21 +69,32 @@ class QrScanActivity : ComponentActivity() {
     private val decoder = QrFrameDecoder()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(savedInstanceState)
         analysis = Executors.newSingleThreadExecutor()
+        val host = application as? QrScanHost
         when {
+            // No import waits: the app locked, or Android restored the scanner after the process died.
+            host == null || !host.scanWanted.value -> finishWith(RESULT_CANCELED)
             !packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) -> finishWith(RESULT_NO_CAMERA)
             // The import asks before it starts the scanner; the permission can still be revoked in between.
             ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ->
                 finishWith(RESULT_CAMERA_DENIED)
-            else -> startCamera()
+            else -> {
+                startCamera()
+                // The app locked or the import stopped waiting: no camera over the lock screen.
+                lifecycleScope.launch {
+                    host.scanWanted.first { !it }
+                    if (done.compareAndSet(false, true)) finishWith(RESULT_CANCELED)
+                }
+            }
         }
     }
 
     override fun onStop() {
         super.onStop()
         // The app went away or the screen went off: no camera and no scan behind it. A decode that won the race has
-        // already delivered; the import reads it only while unlocked.
+        // already been posted; the import keeps it only while unlocked.
         if (!isChangingConfigurations && done.compareAndSet(false, true)) finishWith(RESULT_CANCELED)
     }
 
@@ -126,7 +156,8 @@ class QrScanActivity : ComponentActivity() {
             val decoded = decoder.decode(plane.buffer, plane.rowStride, it.width, it.height) ?: return
             if (done.compareAndSet(false, true)) {
                 runOnUiThread {
-                    (application as PoctosApplication).graph.talosconfigSources.deliverScan(decoded)
+                    // The host keeps it only if the app is still unlocked now, on the main thread where the lock flips.
+                    (application as? QrScanHost)?.deliverScan(decoded)
                     finishWith(RESULT_OK)
                 }
             }
