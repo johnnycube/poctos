@@ -14,7 +14,7 @@ import io.github.johnnycube.poctos.domain.model.SecretValue
  *   the document is opened after the unlock. If the caller is gone by then (its coroutine cancelled), nothing is read;
  *   if the app locks before the read ends, what was read is zeroed and the pick gives [SourceResult.Dropped]. It calls
  *   `reading` when it opens the document, so the screen can show that a read runs; a provider that does not deliver
- *   within its bound gives [SourceResult.TimedOut].
+ *   within its bound gives [SourceResult.TimedOut], and a pick while earlier reads still hang gives [SourceResult.Busy].
  * - [scanQr] asks for the camera permission only now, when the user chose the QR code, over the import screen; opens
  *   the scanner only while the app is unlocked; scans on the device without any network; and returns the first code's
  *   text only while the app is unlocked. A code decoded at or after a lock is dropped.
@@ -51,6 +51,12 @@ sealed interface SourceResult {
 
     /** The provider of a picked file did not deliver it within the bound: what it delivered so far was zeroed. */
     data object TimedOut : SourceResult
+
+    /**
+     * The file was not opened: earlier picks whose providers never answered still hold every read the app allows, until
+     * those providers answer or the app's process ends. Not "unreadable": nothing is wrong with this file.
+     */
+    data object Busy : SourceResult
 
     data class Refused(val notice: ScanNotice) : SourceResult
 

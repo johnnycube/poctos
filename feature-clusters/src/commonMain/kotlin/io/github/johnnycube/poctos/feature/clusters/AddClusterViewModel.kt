@@ -101,6 +101,9 @@ class AddClusterViewModel(
             AddClusterIntent.LoadTimedOut -> mutableState.update {
                 it.copy(reading = false, readingFile = false, failure = null, scanNotice = null, fileNotice = FileNotice.TIMED_OUT)
             }
+            AddClusterIntent.LoadBusy -> mutableState.update {
+                it.copy(reading = false, readingFile = false, failure = null, scanNotice = null, fileNotice = FileNotice.BUSY)
+            }
             is AddClusterIntent.ScanRefused -> mutableState.update {
                 it.copy(reading = false, readingFile = false, failure = null, clipboardEmpty = false, scanNotice = intent.notice)
             }
@@ -163,6 +166,7 @@ class AddClusterViewModel(
             SourceResult.Nothing -> load(AddClusterIntent.Loaded(null, source))
             SourceResult.Unreadable -> onIntent(AddClusterIntent.LoadFailed)
             SourceResult.TimedOut -> onIntent(AddClusterIntent.LoadTimedOut)
+            SourceResult.Busy -> onIntent(AddClusterIntent.LoadBusy)
             is SourceResult.Refused -> onIntent(AddClusterIntent.ScanRefused(result.notice))
             SourceResult.Dropped -> Unit
         }

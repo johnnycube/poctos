@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.app.clusters
 
 import android.net.Uri
 import android.os.Build
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -37,6 +38,15 @@ import kotlin.time.Duration.Companion.minutes
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class DocumentReaderTest {
     private val uri: Uri = Uri.parse("content://documents/talosconfig")
+
+    /**
+     * What escaped a read into the reader's scope. On a phone that scope has no handler and such an exception ends the
+     * app; the tests watch it here, and every test that reads through [watched] says it stayed empty.
+     */
+    private val uncaught = mutableListOf<Throwable>()
+    private val watched = Dispatchers.IO + CoroutineExceptionHandler { _, failure -> synchronized(uncaught) { uncaught += failure } }
+
+    private fun assertNothingEscaped() = assertEquals(emptyList(), synchronized(uncaught) { uncaught.toList() }, "escaped a read")
 
     /** A stream whose read blocks until it is closed, as a pipe from a provider that hangs; it hands out [given] first. */
     private class Hanging(private val given: ByteArray = ByteArray(0)) : InputStream() {
@@ -140,13 +150,54 @@ class DocumentReaderTest {
             emit(current.get())
             awaitCancellation()
         }
-        val stream = RecordingStream("context: lab\n".encodeToByteArray())
-        val reader = DocumentReader { _ ->
+        // Longer than the limit: the array the read hands back is the last one it filled, so the stream holds it too.
+        val stream = RecordingStream(ByteArray(LIMIT + 10) { (it % 251 + 1).toByte() })
+        val reader = DocumentReader(context = watched) { _ ->
             current.set(false)
             stream
         }
         assertEquals(DocumentReader.Read.Locked, withTimeout(10_000) { reader.read(uri, LIMIT, unlocked) })
-        eventuallyZero(stream.given)
+        withTimeout(10_000) { reader.settle() }
+        assertTrue(stream.given.any { it.size == LIMIT + 1 }, "the stream does not hold the array that was read")
+        stream.given.forEach { array -> assertTrue(array.all { it == 0.toByte() }, "the array the read gave back kept the text") }
+        assertNothingEscaped()
+    }
+
+    /**
+     * A provider that ignores the close and delivers after the caller gave up (the timeout here): the read finishes on its
+     * own, after it was abandoned, and zeroes what it finished with. The stream holds the very array.
+     */
+    @Test
+    fun `a read that arrives after the caller gave up is zeroed`() = runBlocking {
+        val content = ByteArray(LIMIT + 10) { (it % 251 + 1).toByte() }
+        val release = CountDownLatch(1)
+        val given = mutableListOf<ByteArray>()
+        val stubborn = object : InputStream() {
+            private var position = 0
+
+            override fun read(): Int = throw IOException()
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                synchronized(given) { if (given.none { it === b }) given += b }
+                if (position == 0) release.await()
+                if (position >= content.size) return -1
+                val count = minOf(len, content.size - position)
+                content.copyInto(b, off, position, position + count)
+                position += count
+                return count
+            }
+
+            // As a provider may: the close does not end the read.
+            override fun close() = Unit
+        }
+        val reader = DocumentReader(200.milliseconds, watched) { _ -> stubborn }
+        assertEquals(DocumentReader.Read.TimedOut, withTimeout(10_000) { reader.read(uri, LIMIT, flowOf(true)) })
+        release.countDown()
+        withTimeout(10_000) { reader.settle() }
+        val arrays = synchronized(given) { given.toList() }
+        assertTrue(arrays.any { it.size == LIMIT + 1 }, "the read did not finish late")
+        arrays.forEach { array -> assertTrue(array.all { it == 0.toByte() }, "an array of ${array.size} bytes kept the text") }
+        assertNothingEscaped()
     }
 
     /**
@@ -164,7 +215,11 @@ class DocumentReaderTest {
         left.forEach { array -> assertTrue(array.all { it == 0.toByte() }, "a buffer of ${array.size} bytes kept the text") }
     }
 
-    /** A provider's RuntimeException across Binder is an unreadable file, not a crash; in opening and in reading. */
+    /**
+     * A provider's RuntimeException across Binder is an unreadable file, not a crash; in opening and in reading. Caught in
+     * the read, not only answered: an exception that escaped into the reader's scope would end the app (the breach the
+     * review planted removed the catch, and the answer stayed the same).
+     */
     @Test
     fun `a provider that throws is unreadable`() = runBlocking {
         listOf<() -> RuntimeException>(
@@ -174,18 +229,25 @@ class DocumentReaderTest {
             { UnsupportedOperationException() },
             { SecurityException() },
         ).forEach { failure ->
-            assertEquals(DocumentReader.Read.Unreadable, DocumentReader { _ -> throw failure() }.read(uri, LIMIT, flowOf(true)))
+            val opening = DocumentReader(context = watched) { _ -> throw failure() }
+            assertEquals(DocumentReader.Read.Unreadable, opening.read(uri, LIMIT, flowOf(true)))
             val throwing = object : InputStream() {
                 override fun read(): Int = throw failure()
             }
-            assertEquals(DocumentReader.Read.Unreadable, DocumentReader { _ -> throwing }.read(uri, LIMIT, flowOf(true)))
+            val reading = DocumentReader(context = watched) { _ -> throwing }
+            assertEquals(DocumentReader.Read.Unreadable, reading.read(uri, LIMIT, flowOf(true)))
+            withTimeout(10_000) {
+                opening.settle()
+                reading.settle()
+            }
         }
         assertEquals(DocumentReader.Read.Unreadable, DocumentReader { _ -> null }.read(uri, LIMIT, flowOf(true)))
+        assertNothingEscaped()
     }
 
     /**
      * A provider that hangs in opening holds its IO thread until it answers; no more than [DocumentReader.READS_AT_ONCE]
-     * reads can, so a read beyond them is unreadable at once, and the caller never waits.
+     * reads can, so a read beyond them is busy at once (its own answer, not "unreadable"), and the caller never waits.
      */
     @Test
     fun `providers that hang hold no more than the reads allowed at once`() = runBlocking {
@@ -201,7 +263,7 @@ class DocumentReaderTest {
                 assertEquals(DocumentReader.Read.TimedOut, withTimeout(10_000) { reader.read(uri, LIMIT, flowOf(true)) })
             }
             assertTrue(opened.await(5, TimeUnit.SECONDS))
-            assertEquals(DocumentReader.Read.Unreadable, withTimeout(10_000) { reader.read(uri, LIMIT, flowOf(true)) })
+            assertEquals(DocumentReader.Read.Busy, withTimeout(10_000) { reader.read(uri, LIMIT, flowOf(true)) })
         } finally {
             release.countDown()
         }

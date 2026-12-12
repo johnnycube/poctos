@@ -36,7 +36,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * passes it on to [TalosconfigSources]). The same interface as pock8s's.
  */
 interface QrScanHost {
-    /** True while the import waits for a scan and the app is unlocked: the scanner runs only then, and ends when it turns false. */
+    /**
+     * The scan's lifetime: true from the moment the import starts the scanner until its result came back, the scan was
+     * cancelled or the app locked. The scanner runs only while it holds and ends when it falls. A lock makes it fall one
+     * or two main-thread messages later, not in the same instant; [deliverScan]'s own check of the lock and the scanner's
+     * end in `onStop` (the screen off, Home) cover that window.
+     */
     val scanWanted: StateFlow<Boolean>
 
     /** The first code the scanner decoded, on the main thread. Kept only while a scan waits and the app is unlocked. */

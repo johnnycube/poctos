@@ -163,14 +163,21 @@ locks after 60 s, or at once when the screen goes off. Only the picked document'
 - Every way out but the handover zeroes what was read, the buffers the read grew out of are zeroed as it goes, the
   returned array is zeroed once decoded, and so are the decoder's characters. The decoded String cannot be zeroed.
 - The read runs on `Dispatchers.IO`, as pock8s's does, in a scope the caller does not wait for. A provider that hangs
-  in opening holds its IO thread until it answers; at most two reads run at once, and a read beyond them is unreadable
-  at once, so hanging providers cannot pin more of the threads the app shares. No thread or executor of its own: the
-  domain's `WriteGateArchitectureTest` allows neither in main code. A provider that throws (a `RuntimeException` across
-  Binder) gives an unreadable file, not a crash.
+  in opening holds its IO thread until it answers, and the read's slot with it: the timeout frees the import, not the
+  slot. At most two reads run at once, so hanging providers cannot pin more of the threads the app shares; a pick beyond
+  them is not opened and says so ("Two files opened earlier have not arrived yet…", without a name), and the slots stay
+  held until those providers answer or the process ends, which closing poctos does. No thread pool of its own: the
+  domain's `WriteGateArchitectureTest` refuses a `Thread` in main code and allows of `java.util.concurrent` only the
+  scanner's `Executors` and `ExecutorService`, not the `ThreadPoolExecutor` a refusing cap would need. A provider that
+  throws (a `RuntimeException` across Binder) gives an unreadable file: it is caught in the read, where it would
+  otherwise escape into the reader's scope and end the app.
+- The decoding takes the bytes over and zeroes them whatever it gives, and decodes into a character buffer of its own
+  that it zeroes too, also when a malformed byte stops it after the key.
 - What the sources hand back reaches the import's state only inside `WhileUnlocked`, a second gate.
 - From the unlock to the end of the read the screen shows "Reading the talosconfig" and the sources wait. A read that
   did not arrive in 30 s says so beside **Open file** ("The file did not arrive within 30 seconds…"), and so does one a
-  lock cut off, after the unlock ("poctos locked while the file was read…"); neither names the file.
+  lock cut off, after the unlock ("poctos locked while the file was read…"), and one behind two hanging reads; none
+  names the file.
 
 ### QR import
 

@@ -55,7 +55,9 @@
         </activity>
 
         <!-- Started only by the import; not exported, so no other app can start it or receive what it scans. It ends
-             when it stops, and an empty task affinity keeps it out of other apps' tasks. -->
+             when it stops. It runs in the main activity's task: excludeFromRecents and the empty task affinity act only
+             on a task's root and change nothing here; they stay as pock8s has them, and FLAG_SECURE, which the scanner
+             sets itself, blanks its preview in the recents (spec, "QR import"). -->
         <activity
             android:name=".app.clusters.QrScanActivity"
             android:exported="false"

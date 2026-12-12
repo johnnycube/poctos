@@ -55,6 +55,9 @@ screen goes off. A file you pick then waits for your unlock; poctos reads it aft
 **Reading the talosconfig** until it has it. If poctos locks while it reads, it stops, drops what it had read and says
 so after the next unlock: open the file again. A file that has not arrived after 30 seconds, from an app that fetches
 it over the network for example, is given up with its own sentence: try again, or save the file on the phone first.
+An app that never answers at all still keeps one of poctos's two reads after that, until it answers or poctos is
+closed. With two such files, **Open file** says that two files opened earlier have not arrived yet: close poctos and
+open it again, or paste the talosconfig.
 
 ## Scan a QR code
 

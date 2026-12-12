@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.nio.CharBuffer
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -46,6 +47,27 @@ class TalosconfigSourcesTest {
         listOf(text, binary, malformed, oversized).forEach { bytes ->
             talosconfigFromBytes(bytes)
             assertTrue(bytes.all { it == 0.toByte() }, "bytes of ${bytes.size} left after decoding")
+        }
+    }
+
+    /**
+     * The characters decoded are zeroed whatever the decoding gave, held here as the very buffer. A malformed byte after
+     * the key leaves the key in the characters decoded so far (the review's L3: `CharsetDecoder.decode` threw and its
+     * buffer was never zeroed).
+     */
+    @Test
+    fun `the characters decoded from a file are zeroed`() {
+        val key = "key: LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0t\n"
+        val cases = listOf(
+            key.toByteArray() to true,
+            key.toByteArray() + byteArrayOf(0xc3.toByte(), 0x28) to false,
+            key.toByteArray() + byteArrayOf(0x00) to false,
+        )
+        cases.forEach { (bytes, text) ->
+            val chars = CharBuffer.allocate(bytes.size)
+            val result = talosconfigFromBytes(bytes, chars)
+            assertEquals(text, result is SourceResult.Text, "result of ${bytes.size} bytes")
+            assertTrue(chars.array().all { it == Char(0) }, "the characters of ${bytes.size} bytes kept the key")
         }
     }
 

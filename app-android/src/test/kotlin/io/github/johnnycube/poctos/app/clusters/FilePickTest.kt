@@ -11,12 +11,15 @@ import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import io.github.johnnycube.poctos.app.lock.LockState
 import io.github.johnnycube.poctos.feature.clusters.SourceResult
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,10 +54,18 @@ class FilePickTest {
 
     /** What the provider does while it opens the document: the test can lock the app there. */
     private var whileOpening: () -> Unit = {}
-    private val reader = DocumentReader { _: Uri ->
+
+    /** What the provider delivers. */
+    private var content = text.encodeToByteArray()
+
+    /** What escaped a read into the reader's scope; on a phone that ends the app. */
+    private val uncaught = mutableListOf<Throwable>()
+    private val reader = DocumentReader(
+        context = Dispatchers.IO + CoroutineExceptionHandler { _, failure -> synchronized(uncaught) { uncaught += failure } },
+    ) { _: Uri ->
         opens++
         whileOpening()
-        RecordingStream(text.encodeToByteArray()).also { streams += it } as InputStream
+        RecordingStream(content).also { streams += it } as InputStream
     }
     private val sources = TalosconfigSources(application, lock, reader).also { it.attach(controller.get()) }
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -94,9 +105,9 @@ class FilePickTest {
         assertEquals(1, opens)
     }
 
-    /** The talosconfig was decoded; every array the provider filled, the one handed back included, is zero now. */
+    /** The talosconfig was decoded; every array the provider filled is zero now. */
     @Test
-    fun `the bytes of the file are zeroed once decoded`() {
+    fun `the buffers the provider filled are zero once the file is decoded`() {
         val result = pick()
         answer(file)
         idleUntil { result.isCompleted }
@@ -104,6 +115,23 @@ class FilePickTest {
         val given = streams.single().given
         assertTrue(given.isNotEmpty())
         given.forEach { array -> assertTrue(array.all { it == 0.toByte() }, "an array of ${array.size} bytes kept the key") }
+    }
+
+    /**
+     * The very array the read handed over is zero once the decoding is done, here a refusal. A file longer than the limit
+     * makes the handed-over array the last one the provider filled, so the stream holds it (the breach the review planted
+     * removed the decoder's zeroing, and a shorter file's copy hid it).
+     */
+    @Test
+    fun `the array handed over is zeroed once decoded`() {
+        content = ByteArray(MAX_BYTES + 10) { 'a'.code.toByte() }
+        val result = pick()
+        answer(file)
+        idleUntil { result.isCompleted }
+        assertEquals(SourceResult.Unreadable, result.getCompleted())
+        val given = streams.single().given
+        assertTrue(given.any { it.size == MAX_BYTES + 1 }, "the stream does not hold the array handed over")
+        given.forEach { array -> assertTrue(array.all { it == 0.toByte() }, "an array of ${array.size} bytes kept the text") }
     }
 
     /** The app locked behind the picker. The file waits, unread, and is read after the unlock: not dropped. */
@@ -190,7 +218,7 @@ class FilePickTest {
         assertEquals(0, opens)
     }
 
-    /** A provider that throws across Binder is a file that cannot be read, not a crash of the app. */
+    /** A provider that throws across Binder is a file that cannot be read, not a crash of the app: nothing escapes. */
     @Test
     fun `a provider that throws gives an unreadable file`() {
         whileOpening = { throw IllegalStateException() }
@@ -198,6 +226,8 @@ class FilePickTest {
         answer(file)
         idleUntil { result.isCompleted }
         assertEquals(SourceResult.Unreadable, result.getCompleted())
+        runBlocking { withTimeout(10_000) { reader.settle() } }
+        assertEquals(emptyList(), synchronized(uncaught) { uncaught.toList() }, "escaped the read")
     }
 
     /**

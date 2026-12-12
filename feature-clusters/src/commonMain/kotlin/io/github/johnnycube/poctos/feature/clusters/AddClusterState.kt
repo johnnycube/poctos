@@ -42,6 +42,9 @@ enum class FileNotice {
 
     /** poctos locked while the file was read; what was read is dropped, and the user opens it again. */
     INTERRUPTED,
+
+    /** Earlier files whose apps never answered still hold every read; closing poctos ends them, or the user pastes. */
+    BUSY,
 }
 
 /**
@@ -98,6 +101,9 @@ sealed interface AddClusterIntent {
 
     /** The file's provider did not deliver it in time. */
     data object LoadTimedOut : AddClusterIntent
+
+    /** The file was not opened: earlier reads still wait for providers that never answered. */
+    data object LoadBusy : AddClusterIntent
 
     /** The scan gave no talosconfig, for [notice]'s reason. */
     data class ScanRefused(val notice: ScanNotice) : AddClusterIntent

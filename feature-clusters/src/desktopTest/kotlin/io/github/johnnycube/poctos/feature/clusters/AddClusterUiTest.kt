@@ -248,7 +248,10 @@ class AddClusterUiTest {
             }
     }
 
-    /** "Reading" while the provider delivers; a read that did not arrive or that a lock cut off is said, not quoted. */
+    /**
+     * "Reading" while the provider delivers; a read that did not arrive, one that a lock cut off and one that could not
+     * start behind hanging reads are each said, without the file's name or content.
+     */
     @Test
     fun aFileThatDidNotArriveIsSaidBesideOpenFile() {
         ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterState(fileNotice = FileNotice.TIMED_OUT), {}, {}, {}) }) {
@@ -257,6 +260,10 @@ class AddClusterUiTest {
         }
         ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterState(fileNotice = FileNotice.INTERRUPTED), {}, {}, {}) }) {
             onNodeWithText("poctos locked while the file was read", substring = true).assertExists()
+        }
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterState(fileNotice = FileNotice.BUSY), {}, {}, {}) }) {
+            onNodeWithText("Two files opened earlier have not arrived yet", substring = true).assertExists()
+            onNodeWithText("Close poctos and open it again, or paste the talosconfig.", substring = true).assertExists()
         }
         ScreenshotMatrix.render(compact, content = {
             AddClusterScreen(AddClusterState(reading = true, readingFile = true), {}, {}, {})

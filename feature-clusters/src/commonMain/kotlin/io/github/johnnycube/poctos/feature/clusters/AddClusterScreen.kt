@@ -85,6 +85,7 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_scan_body
 import io.github.johnnycube.poctos.feature.clusters.resources.add_scanned
 import io.github.johnnycube.poctos.feature.clusters.resources.add_start_over
 import io.github.johnnycube.poctos.feature.clusters.resources.add_title
+import io.github.johnnycube.poctos.feature.clusters.resources.file_busy
 import io.github.johnnycube.poctos.feature.clusters.resources.file_interrupted
 import io.github.johnnycube.poctos.feature.clusters.resources.file_timed_out
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_already_imported
@@ -322,6 +323,7 @@ private fun FileNoticeLine(notice: FileNotice) {
     val text = when (notice) {
         FileNotice.TIMED_OUT -> Res.string.file_timed_out
         FileNotice.INTERRUPTED -> Res.string.file_interrupted
+        FileNotice.BUSY -> Res.string.file_busy
     }
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp), size = 16.dp.scaledLikeText())

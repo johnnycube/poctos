@@ -31,7 +31,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
+import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 
 /** What the camera permission request gave. The same four answers as pock8s's. */
@@ -155,6 +155,7 @@ class TalosconfigSources(
         when (val read = reader.read(uri, MAX_BYTES, lockState.map { it == LockState.Unlocked }, reading)) {
             DocumentReader.Read.Unreadable -> SourceResult.Unreadable
             DocumentReader.Read.TimedOut -> SourceResult.TimedOut
+            DocumentReader.Read.Busy -> SourceResult.Busy
             // Read across a lock: zeroed by the reader, and nothing is said to the locked app.
             DocumentReader.Read.Locked -> SourceResult.Dropped
             is DocumentReader.Read.Bytes -> talosconfigFromBytes(read.bytes)
@@ -309,29 +310,26 @@ internal const val MAX_BYTES = 256 * 1024
 
 /**
  * The bytes of a picked file: at most [MAX_BYTES], strict UTF-8, then the text rules. It takes the bytes over and zeroes
- * them whatever it gives, so no caller can forget to. The decoder's characters are zeroed once the String is made;
- * UTF-8 never needs more characters than bytes, so the decoder fills the one buffer it allocates and grows none. The
- * String itself cannot be zeroed.
+ * them whatever it gives, so no caller can forget to. It decodes into [chars], a buffer it owns and zeroes whatever the
+ * decoding gave: a malformed byte after the key leaves the key in the characters decoded so far, which a decoder of its
+ * own, with `CharsetDecoder.decode` throwing, would never hand back to zero. UTF-8 never needs more characters than
+ * bytes, so a buffer of the bytes' size always fits. The String itself cannot be zeroed. [chars] is a parameter for the
+ * tests, which hold the very buffer.
  */
-internal fun talosconfigFromBytes(bytes: ByteArray): SourceResult {
+internal fun talosconfigFromBytes(bytes: ByteArray, chars: CharBuffer = CharBuffer.allocate(bytes.size)): SourceResult {
     try {
         if (bytes.size > MAX_BYTES) return SourceResult.Unreadable
-        val chars = try {
-            Charsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(bytes))
-        } catch (_: CharacterCodingException) {
-            // Malformed UTF-8 is binary data, not a talosconfig.
-            return SourceResult.Unreadable
-        }
-        val text = try {
-            chars.toString()
-        } finally {
-            if (chars.hasArray()) chars.array().fill(Char(0))
-        }
-        return talosconfigFromText(text)
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        // Malformed UTF-8 is binary data, not a talosconfig; an overflow cannot happen, and would not be read either.
+        if (!decoder.decode(ByteBuffer.wrap(bytes), chars, true).isUnderflow) return SourceResult.Unreadable
+        if (!decoder.flush(chars).isUnderflow) return SourceResult.Unreadable
+        chars.flip()
+        return talosconfigFromText(chars.toString())
     } finally {
+        chars.clear()
+        if (chars.hasArray()) chars.array().fill(Char(0))
         bytes.fill(0)
     }
 }

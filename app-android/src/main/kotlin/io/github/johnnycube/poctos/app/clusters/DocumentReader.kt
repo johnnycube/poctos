@@ -12,11 +12,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.io.InputStream
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -37,13 +39,20 @@ import kotlin.time.Duration.Companion.seconds
  *
  * The provider is another app and may never answer, or throw anything across Binder. The read runs on
  * `Dispatchers.IO`, as pock8s's does, in a scope of its own that the caller does not wait for: when the read ends early
- * the stream is closed, which ends a read blocked on it, and whatever arrives later is zeroed. A provider that hangs in
- * opening the document holds its IO thread until it answers, never the caller; at most [READS_AT_ONCE] reads run at
- * once, so hanging providers cannot pin more of the threads the app shares, and a read beyond them is unreadable at
- * once. No thread or executor of its own: the repository's architecture scan allows neither in main code.
+ * the stream is closed, which ends a read blocked on it, and whatever arrives later is zeroed. A provider's
+ * `RuntimeException` is caught in the read: it would otherwise escape into that scope, which has no handler, and end
+ * the app. A provider that hangs in opening the document holds its IO thread until it answers, never the caller; at
+ * most [READS_AT_ONCE] reads run at once, so hanging providers cannot pin more of the threads the app shares, and a read
+ * beyond them gets [Read.Busy] at once. Those slots stay held for as long as the provider does not answer, up to the
+ * end of the process. It starts no thread of its own: the domain's `WriteGateArchitectureTest` refuses a `Thread` in
+ * main code and allows of `java.util.concurrent` only the scanner's `Executors` and `ExecutorService`, not the
+ * `ThreadPoolExecutor` a cap that refuses would need.
+ *
+ * [context] is `Dispatchers.IO`; a test adds an exception handler to it, to see that nothing escapes a read.
  */
 class DocumentReader(
     private val timeout: Duration = TIMEOUT,
+    context: CoroutineContext = Dispatchers.IO,
     private val open: (Uri) -> InputStream?,
 ) {
     constructor(resolver: ContentResolver) : this(open = { uri -> resolver.openInputStream(uri) })
@@ -54,8 +63,11 @@ class DocumentReader(
             override fun toString(): String = "Bytes(${bytes.size})"
         }
 
-        /** Not readable: no provider, no permission, a failed read, a provider that threw, or too many reads held. */
+        /** Not readable: no provider, no permission, a failed read, or a provider that threw. */
         data object Unreadable : Read
+
+        /** Not started: [READS_AT_ONCE] earlier reads are still held by providers that have not answered. */
+        data object Busy : Read
 
         /** No answer within the timeout. */
         data object TimedOut : Read
@@ -65,7 +77,7 @@ class DocumentReader(
     }
 
     /** Outlives a caller that gives up, so the caller never waits for a provider; each read ends by itself. */
-    private val reads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val reads = CoroutineScope(SupervisorJob() + context)
     private val running = Any()
     private var held = 0
 
@@ -89,6 +101,11 @@ class DocumentReader(
             // Every way out but the handover, a cancellation of the caller included: end the read, zero what it holds.
             if (!handedOver) transfer.abandon()
         }
+    }
+
+    /** Waits until every read this reader started has ended, the late ones a caller gave up on included. For tests. */
+    internal suspend fun settle() {
+        reads.coroutineContext.job.children.forEach { it.join() }
     }
 
     /** The read, or [Read.Locked] as soon as the app locks. */
@@ -117,7 +134,7 @@ class DocumentReader(
         suspend fun start(): Read {
             val claimed = synchronized(running) { (held < READS_AT_ONCE).also { if (it) held++ } }
             // Every read allowed is held by a provider that has not answered.
-            if (!claimed) return Read.Unreadable
+            if (!claimed) return Read.Busy
             val done = CompletableDeferred<Read>()
             reads.launch {
                 try {

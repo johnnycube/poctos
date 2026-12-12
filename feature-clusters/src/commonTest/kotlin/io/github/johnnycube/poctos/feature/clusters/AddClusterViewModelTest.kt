@@ -430,6 +430,42 @@ class AddClusterViewModelTest {
         assertEquals(AddClusterState(), add.state.value)
     }
 
+    /**
+     * The same second gate for every answer that is no text: one that arrives while locked writes nothing into the state,
+     * not a failure, a notice or the end of "Reading" (the breach the review planted removed this ViewModel's
+     * [WhileUnlocked] around the answer; the text kept its own gate in the load, the other answers had none).
+     */
+    @Test
+    fun anAnswerThatIsNoTextReachesNothingWhileLocked() = runTest {
+        listOf(
+            ImportSource.FILE to SourceResult.Unreadable,
+            ImportSource.FILE to SourceResult.TimedOut,
+            ImportSource.FILE to SourceResult.Busy,
+            ImportSource.FILE to SourceResult.Nothing,
+            ImportSource.QR to SourceResult.Refused(ScanNotice.CAMERA_DENIED),
+            ImportSource.QR to SourceResult.Refused(ScanNotice.TOO_LARGE),
+        ).forEach { (source, answer) ->
+            sessions.resume()
+            vault.unlock()
+            val add = viewModel()
+            add.onIntent(if (source == ImportSource.FILE) AddClusterIntent.OpenFile else AddClusterIntent.ScanQr)
+            lock()
+            pickers.answer(answer)
+            assertEquals(AddClusterState(), add.state.value, "$answer reached the locked import")
+        }
+    }
+
+    /** Earlier picks whose providers never answered hold every read: the import says so, not that the file is broken. */
+    @Test
+    fun aPickWhileEarlierReadsHangIsSaidAsSuch() = runTest {
+        val add = viewModel()
+        add.onIntent(AddClusterIntent.OpenFile)
+        pickers.answer(SourceResult.Busy)
+        assertEquals(FileNotice.BUSY, add.state.value.fileNotice)
+        assertNull(add.state.value.failure)
+        assertFalse(add.state.value.reading)
+    }
+
     /** A lock while the provider delivers: the pickers drop the read, and after the unlock the import says so. */
     @Test
     fun aReadTheLockCutOffIsSaidAfterTheUnlock() = runTest {
