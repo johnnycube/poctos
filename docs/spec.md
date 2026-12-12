@@ -331,19 +331,22 @@ certificate, and a credential would cross between two apps.
 most likely holds. `os:reader` may not read the machine config, but Talos names the endpoint first in the list of its
 resource `KubePrismEndpoints.kubernetes.talos.dev` (namespace `k8s`, id `k8s-cluster`, `spec.endpoints`, each a host
 and a port). `FindKubernetesApi` asks for it once a visit of the member list: when the list opens, opens again, or loads
-again after an unlock or a granted permission. Neither the 30-second refresh nor **Refresh** asks again, and nothing is kept
+again after an unlock or a granted permission. The 30-second refresh never asks again; **Refresh** asks again only while
+the address is unknown, not while an API server stands in (decided after the review). Nothing is kept
 by the resource's version. The order decides:
 
 1. The control plane nodes are asked in discovery's order; one that is out of reach is passed over for the next. A
    cluster whose members name no control plane has its first member asked.
 2. The first entry of the list is the cluster endpoint, exactly as the node orders it: never sorted, never made unique.
    Sorting would pick an API server, or KubePrism's own `localhost`.
-3. No such resource, an empty list, a refused or failed read, or a first entry that is no address of the cluster
-   (below): the first control plane member's first address with the port discovery reports for its API server
-   (`spec.controlPlane.port`). It is labelled as an API server, not as the endpoint: pock8s may hold another address.
+3. No such resource or type, an empty list, a read the role may not make (`NotFound`, `UnknownResourceType`,
+   `PermissionDenied`), or a first entry that is no address of the cluster (below): the API server of the control plane
+   node that answered, its first address with the port discovery reports for it (`spec.controlPlane.port`), never a
+   node that was out of reach. It is labelled as an API server, not as the endpoint: pock8s may hold another address.
    `KubePrismConfig` is no fallback, since it lists the same endpoints.
-4. Neither, or no node in reach: "Kubernetes address unknown". The address has no failure of its own; the machines'
-   rows say what is out of reach.
+4. Any other failure (no valid certificate, a name or TLS version the node does not take, a protocol or server error,
+   anything unexpected), no API server, or no node in reach: "Kubernetes address unknown". Such a failure is no answer,
+   so no API server is made up from it. The address has no failure of its own; the machines' rows say what is wrong.
 
 **What counts as an address.** The values come from a machine, so `KubernetesServer.of` is the one way from a reported
 host and port to an address that is shown or sent. It takes a DNS name (labels of letters, digits and inner hyphens, 63
@@ -366,7 +369,12 @@ reader), then a sentence, the action, or both:
 | Not installed, or switched off | "pock8s, the Kubernetes app of the same developer, is not installed.", no action and no link, since the repositories are private (Q143) | the same |
 
 The block stands above machines only: a list that failed or is empty says why instead. What pock8s the device has is
-looked up at every load, which calls no machine, and again at the tap; the row then says what the tap found.
+looked up at every load before the rows show, which calls no machine, so the block comes with the rows and pushes nothing
+down. While the address is asked, which takes up to the call's timeout per control plane node out of reach, its two lines
+are placeholders ("Looking for the Kubernetes address" for a screen reader) and **Open in pock8s** stands disabled in its
+place. pock8s is looked up again at the tap; the row then says what the tap found, and the sentence is a polite live
+region, so a screen reader announces it. If Android refuses the start (an entry behind a permission, or a package
+replaced since the look), the row says what a fresh look finds: signed by someone else or not installed.
 
 **The contract.** pock8s's side has to implement exactly this. The names are constants of `AndroidPock8sApp`, and
 `Pock8sBridgeTest` pins what is sent.
@@ -374,15 +382,15 @@ looked up at every load, which calls no machine, and again at the tap; the row t
 | Part | Value |
 | --- | --- |
 | Package | `io.github.johnnycube.pock8s` |
-| Activity | `io.github.johnnycube.pock8s.app.clusters.OpenClusterActivity`: exported, empty task affinity, `noHistory`, `excludeFromRecents`, translucent. poctos names the package and the action, not the class, and looks for an exported activity that answers them |
+| Activity | `io.github.johnnycube.pock8s.app.clusters.OpenClusterActivity`: exported, empty task affinity, `noHistory`, `excludeFromRecents`, translucent, and no `android:permission`: the entry can do no more than the launcher. poctos names the package and the action, not the class, and looks for an exported activity that answers them |
 | Action and category | `io.github.johnnycube.pock8s.action.OPEN_CLUSTER`, `DEFAULT`. No data and no `BROWSABLE`, so no web page can send it |
 | Extra | `io.github.johnnycube.pock8s.extra.SERVERS`, a string array of origins `https://host[:port]`: at most 8, each at most 255 characters. poctos sends one |
-| What the receiver drops | Every entry that is not such an origin: http, a path, a query, a fragment, user info, too long, and entries past the eighth. The sender can be any app, so the receiver checks everything again |
+| What the receiver reads | As kubectl reads a `server`: a missing port is 443, a bare trailing slash (`https://host:6443/`) is the same origin, and any other path is cut off to the origin for matching. It drops every entry that is not https, that has a query, a fragment or user info, that is longer than 255 characters, and the entries past the eighth. The sender can be any app, so the receiver checks everything again |
 | No extra, or no valid entry | pock8s only opens |
-| Result | None is set, and poctos asks for none: the sender never learns whether a cluster matched |
+| Result | None is ever set, on any path, and poctos asks for none: the sender never learns whether a cluster matched |
 | Flags | `FLAG_ACTIVITY_NEW_TASK` |
 | In pock8s | One pending request in memory, replaced by a newer one and dropped after 60 seconds or on a lock. It is matched only after the unlock: one match opens as a tap on Home does, several give a chooser, none gives Home with a notice that names the address |
-| Comparing | Both sides normalised: scheme, host in lower case without a trailing dot, port with 443 as the default, IPv6 by its value and not its spelling. pock8s's `ServerOrigin` does the first and the port today, not the dot and not IPv6 |
+| Comparing | Origins only, both sides normalised: scheme, host in lower case without a trailing dot, port with 443 as the default (so `https://host` and `https://host:443` are one), IPv6 by its value and not its spelling. pock8s's `ServerOrigin` does the first and the port today, not the dot and not IPv6 |
 
 The pending request and a lock: the request arrives while pock8s may be locked, and waits for that unlock. "Dropped on a
 lock" means a lock that begins after it arrived.
