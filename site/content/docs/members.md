@@ -105,9 +105,9 @@ choose the cluster there.
 In a pock8s that takes it, the address waits for pock8s's own unlock and for at most a minute. pock8s compares it with
 the server of each of its clusters: one match opens; several give a choice; none shows a notice that names the address,
 and nothing is opened or added. pock8s asks first, naming the cluster, unless the tap brought a locked pock8s to the
-front and you unlocked it for this; it asks too while it shows an edit, a shell or a sign-in. It reads only an
-`https://` address of a host name or IP address, with or without a port, and none on the phone itself. pock8s's guide,
-"Open from another app", has the details.
+front and you unlocked it for this without leaving pock8s in between; it asks too while it shows an edit, a shell or a
+sign-in. It reads only an `https://` address of a host name or IP address, with or without a port, and none on the
+phone itself. pock8s's guide, "Open from another app", has the details.
 
 What you may see:
 
