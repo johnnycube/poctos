@@ -33,7 +33,8 @@
 - **The import's review shows every endpoint and node whole**, also at twice the font size on a small phone with the
   longest address a talosconfig can name.
 - **Home shows every endpoint's port.** Home cut the joined endpoints in the middle, so the `:443` of an endpoint
-  that was not the last could vanish. Now each endpoint wraps as a whole and is cut only in its middle.
+  that was not the last could vanish. Now an endpoint that does not fit moves to the next line whole, and only an
+  endpoint too long for a line of its own is shortened, in its middle, so its port stays visible.
 - **A talosconfig from Omni says why it cannot be imported.** Its contexts sign in through Omni with Omni's own keys
   instead of a client certificate. The import used to list "no CA", "no client certificate" and "no private key";
   now it gives the one reason and asks for a talosconfig with a client certificate. The other contexts of the same
@@ -69,8 +70,8 @@
 - The QR scanner and the file picker keep pock8s's rules: the scanner's copy of each camera frame and the decoder's
   own copies of a code are overwritten after every decode, and a picked file's bytes and characters as soon as they
   are decoded. An app that fails while it hands over a file gives "cannot be read" instead of ending poctos, and
-  when it fails only in closing the file afterwards, what poctos read is overwritten too. An app that never answers
-  keeps one of poctos's two reads after the 30 seconds, until it answers or poctos ends; with both kept, **Open
-  file** says that two earlier files have not arrived and asks you to paste the talosconfig, or to close poctos
-  completely, by swiping it away from the recent apps, and open it again.
+  when it fails only in closing the file afterwards, what poctos read is overwritten too. poctos reads at most two
+  files at a time. An app that never answers holds one of those two places after the 30 seconds, until it answers
+  or poctos ends; when both are held, **Open file** says that two earlier files have not arrived and asks you to
+  paste the talosconfig, or to close poctos completely, by swiping it away from the recent apps, and open it again.
 - Built against talos-kmp v0.4.0.
