@@ -16,8 +16,10 @@
   poctos came back, before it could look at the clipboard, so the prompt could take the front first. Now the prompt
   comes only once poctos has looked and cleared its copy, and when the prompt closes, for any reason, poctos tries a
   clear it could not do once more. It still never clears what it has not seen to be its own copy. So in split screen
-  or a freeform window, a locked poctos shows its unlock prompt only once you tap its window. Not yet tried on an
-  emulator or a device.
+  or a freeform window, a locked poctos shows its unlock prompt only once you tap its window. As in pock8s, the lock
+  screen does not ask while the screen is off or the phone's lock screen shows, and a lock closes a prompt that is
+  still open; before, a lock as the screen went off could use up its prompt unseen, and you came back to a failure
+  and no prompt. Not yet tried on an emulator or a device.
 - The "Copied" notice above a log, after **Copy** or **Copy line**, stayed for its 10 seconds after the clipboard was
   cleared, and came back with the log after an unlock when a lock had cleared it. It now goes once the copy is off the
   clipboard, cleared or replaced, and when poctos locks. Not yet tried on an emulator or a device.

@@ -75,6 +75,10 @@ interface LockSignals {
  *   runs even when `LockApp` throws or the cleanup is cancelled. An unlock waits until that cleanup is done, so a lock never takes
  *   effect after the unlock that followed it.
  *
+ * - A lock closes a prompt that is still open, and the lock screen prompts by itself only when [canPrompt] says the
+ *   screen is on and the device unlocked, as pock8s's: a prompt asked for as the screen turned off went unseen, failed or
+ *   was cancelled at the stop, and used up the lock's one prompt, so the user came back to a failure and no prompt.
+ *
  * Call it from the main thread; [scope] runs on the main dispatcher.
  */
 class AppLock(
@@ -91,6 +95,12 @@ class AppLock(
      * focus, and a clipboard clear that was refused under it is tried again (`SensitiveClipboard.retryDueClear`).
      */
     private val onPromptClosed: () -> Unit = {},
+    /**
+     * Whether a prompt now is one the user sees: the screen on and the device's own lock screen not showing
+     * ([screenOnAndDeviceUnlocked] on Android), as pock8s's. The screen-off lock composes the lock screen while the window
+     * can still hold the focus; a prompt asked for then failed or was cancelled unseen and used up the lock's one prompt.
+     */
+    private val canPrompt: () -> Boolean = { true },
 ) : LockSignals {
     private val mutableState = MutableStateFlow<LockState>(LockState.Locked())
     val state: StateFlow<LockState> = mutableState.asStateFlow()
@@ -102,6 +112,9 @@ class AppLock(
     private var autoPromptedEpoch = -1L
     private var backgroundSince: ComparableTimeMark? = null
     private var backgroundTimer: Job? = null
+
+    /** The open prompt, if any. A lock closes it, as pock8s's: a prompt from before the lock must not hold the vault. */
+    private var unlockJob: Job? = null
 
     /** The cleanup of the last lock. An unlock waits for it: the vault's lock must never land after the unlock. */
     private var lockCleanup: Job? = null
@@ -118,7 +131,7 @@ class AppLock(
         val started = epoch
         mutableState.value = LockState.Unlocking
         val cleanup = lockCleanup
-        scope.launch {
+        unlockJob = scope.launch {
             // The vault's unlock holds its mutex through the prompt; a lock still closing sessions would wait behind it,
             // lock the vault right after the fingerprint and ask a second time.
             cleanup?.join()
@@ -141,6 +154,9 @@ class AppLock(
      */
     fun unlockOnResume() {
         val current = mutableState.value
+        // Not while the screen is off or the device's lock screen covers the app, and before the lock's one prompt is
+        // marked as used: the window's focus or the next resume asks again once the user can see it.
+        if (!canPrompt()) return
         if (current is LockState.Locked && current.failure == null && autoPromptedEpoch != epoch) {
             autoPromptedEpoch = epoch
             unlock()
@@ -171,6 +187,9 @@ class AppLock(
 
     override fun lockNow() {
         epoch++
+        // A prompt still open (asked for as the screen went off) closes; its close tries a due clear as any other.
+        unlockJob?.cancel()
+        unlockJob = null
         backgroundTimer?.cancel()
         backgroundTimer = null
         // Locked already: coming back must not lock a second time, which would bump the epoch and undo an unlock.

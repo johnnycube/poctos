@@ -70,6 +70,13 @@ class LockTriggers(
     }
 }
 
+/** The screen is on and the device's own lock screen is not showing: a prompt now is one the user sees (pock8s's). */
+fun screenOnAndDeviceUnlocked(context: Context): Boolean {
+    val power = context.getSystemService(PowerManager::class.java)
+    val keyguard = context.getSystemService(KeyguardManager::class.java)
+    return power?.isInteractive != false && keyguard?.isKeyguardLocked != true
+}
+
 /** Whether the screen is on now. A port, so a test can turn the screen on and off. */
 fun interface ScreenState {
     fun isInteractive(): Boolean

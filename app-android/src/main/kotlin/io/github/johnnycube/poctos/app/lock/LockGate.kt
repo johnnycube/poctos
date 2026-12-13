@@ -50,9 +50,10 @@ fun LockGate(
         content()
     } else {
         LaunchedEffect(focused) { if (focused) onFocused() }
-        // A lock composed while the window had the focus and no prompt could come (the screen-off lock) keeps the key
-        // above when the focus goes and comes back across the stop: no recomposition sees it. The resume asks then, but
-        // only with the focus, which the view has only after the activity's focus callback, and so its read, ran.
+        // The screen-off lock composes this while the window may still have the focus; the ask above is refused then
+        // (`AppLock`'s `canPrompt`: the screen is off) and the key stays true when the focus goes and comes back across
+        // the stop, so no recomposition asks again. The resume asks then, but only with the focus, which the view has
+        // only after the activity's focus callback, and so its read, ran.
         val view = LocalView.current
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (view.hasWindowFocus()) onFocused() }
         var obscured by remember { mutableStateOf(false) }

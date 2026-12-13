@@ -12,6 +12,7 @@ import io.github.johnnycube.poctos.app.clipboard.SensitiveClipboard
 import io.github.johnnycube.poctos.app.clusters.TalosconfigSources
 import io.github.johnnycube.poctos.app.lock.AndroidScreenState
 import io.github.johnnycube.poctos.app.lock.AppLock
+import io.github.johnnycube.poctos.app.lock.screenOnAndDeviceUnlocked
 import io.github.johnnycube.poctos.app.platform.AndroidLocalNetworkAccess
 import io.github.johnnycube.poctos.app.platform.AndroidPock8sApp
 import io.github.johnnycube.poctos.app.platform.AssetLicenceTexts
@@ -395,6 +396,7 @@ interface AppGraph {
         clipboard: SensitiveClipboard,
         writeWindow: WriteWindow,
         reauth: KeystoreReauthVerifier,
+        application: Application,
     ): AppLock = AppLock(
         unlockApp,
         lockApp,
@@ -407,5 +409,6 @@ interface AppGraph {
             reauth.revokeAll()
         },
         onPromptClosed = clipboard::retryDueClear,
+        canPrompt = { screenOnAndDeviceUnlocked(application) },
     )
 }

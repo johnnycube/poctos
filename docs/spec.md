@@ -823,7 +823,7 @@ failure that a closed client would give a call that still ran is never shown. Th
 for a caller that was cancelled, whatever the gateway does. Only then are the sessions closed, which closes their
 connections and lets go of the decrypted key, and new ones are refused until the unlock; while locked, and in a new
 process before the first unlock, no work starts. An unlock that a lock overtook during the prompt leaves the sessions
-closed. `revision` moves on unlock and on a granted permission, and every screen loads again by itself.
+closed, and a lock closes a prompt that is still open (pock8s's). `revision` moves on unlock and on a granted permission, and every screen loads again by itself.
 
 The import's work is of the unlocked period too. A file from the picker is opened only once the app is unlocked, and
 what it gave reaches the import only inside `WhileUnlocked` ("Picked files"). A lock that cancels the import stores each context
@@ -932,8 +932,10 @@ the app clears only its own copy, so a clear due while the app is in the backgro
 newer), behind the system's prompt or with the screen off, when the app cannot see whether the clip is still its own,
 is remembered and runs when the window gets focus again, first, also while the app is locked (the lock screen asks
 for its prompt only once its window has that focus, or at a resume while the view has it, since Android can hand a gain
-of the focus quickly followed by its loss to a busy main thread as the loss alone; the prompt's close, for any reason,
-tries a due clear again, with a read: `LockGate`, `SensitiveClipboard.retryDueClear`):
+of the focus quickly followed by its loss to a busy main thread as the loss alone, and never while the screen is off
+or the device's lock screen shows: `AppLock`'s `canPrompt`, `screenOnAndDeviceUnlocked`, pock8s's, so the lock's one
+prompt is kept for the return; a lock closes a prompt still open, and the prompt's close, for any reason, tries a due
+clear again, with a read: `LockGate`, `SensitiveClipboard.retryDueClear`):
 `MainActivity.onWindowFocusChanged` calls it, not a composition (which sees no focus change while the activity is
 stopped and misses one lost and regained between two frames), and the 60 seconds are compared on `elapsedRealtime` at
 that focus, since the timer of a frozen app has not run; a focus before the mark starts the timer again with the time

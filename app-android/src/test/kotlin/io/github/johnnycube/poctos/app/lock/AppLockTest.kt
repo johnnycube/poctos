@@ -20,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -112,16 +113,22 @@ class AppLockTest {
     }
 
     @Test
-    fun `a prompt the lock closes is told too, and only once it closed`() = runTest {
-        val gate = CompletableDeferred<Unit>()
-        val slowVault = object : CredentialVault by vault {
+    fun `a lock closes a prompt that is still open, and the close is told`() = runTest {
+        var promptOpen = false
+        var cancelled = false
+        val waiting = object : CredentialVault by vault {
             override suspend fun unlock(): Outcome<Unit> {
-                gate.await()
-                return vault.unlock()
+                promptOpen = true
+                try {
+                    awaitCancellation()
+                } finally {
+                    promptOpen = false
+                    cancelled = true
+                }
             }
         }
         val lock = AppLock(
-            UnlockApp(slowVault, sessions),
+            UnlockApp(waiting, sessions),
             LockApp(sessions, vault, writeWindow),
             vault.state,
             time,
@@ -132,14 +139,60 @@ class AppLockTest {
         )
         lock.unlock()
         runCurrent()
+        assertTrue(promptOpen)
         assertEquals(0, promptsClosed, "still up")
+
         lock.lockNow()
         runCurrent()
-        assertEquals(0, promptsClosed, "the lock does not close the prompt by itself here")
-        gate.complete(Unit)
-        runCurrent()
+
+        assertTrue(cancelled, "pock8s's rule: a prompt from before the lock must not stay open, holding the vault")
         assertEquals(1, promptsClosed)
         assertEquals(LockState.Locked(), lock.state.value)
+    }
+
+    /**
+     * Review of 0.5.1, M1: the screen-off lock composes the lock screen while the window may still have the focus, and
+     * the gate asks at once. A prompt then went unseen and used up the lock's one prompt; now nothing is asked and the
+     * prompt comes on the return, once.
+     */
+    @Test
+    fun `the lock screen does not prompt while the screen is off, and keeps the lock's prompt for the return`() = runTest {
+        var prompts = 0
+        val counting = object : CredentialVault by vault {
+            override suspend fun unlock(): Outcome<Unit> {
+                prompts++
+                return vault.unlock()
+            }
+        }
+        var screenOn = true
+        val lock = AppLock(
+            UnlockApp(counting, sessions),
+            LockApp(sessions, vault, writeWindow),
+            vault.state,
+            time,
+            backgroundScope,
+            writeWindow,
+            onLock = {},
+            canPrompt = { screenOn },
+        )
+        lock.unlockOnResume()
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
+
+        screenOn = false
+        lock.lockNow()
+        lock.unlockOnResume()
+        lock.unlockOnResume()
+        runCurrent()
+        assertEquals(1, prompts, "nothing asked with the screen off")
+        assertEquals(LockState.Locked(), lock.state.value, "no failure text either")
+
+        screenOn = true
+        lock.unlockOnResume()
+        lock.unlockOnResume()
+        runCurrent()
+        assertEquals(2, prompts, "exactly one prompt on the return")
+        assertEquals(LockState.Unlocked, lock.state.value)
     }
 
     /** A vault that throws out of its prompt still counts as a close: the clipboard is told before the failure goes on. */

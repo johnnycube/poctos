@@ -35,8 +35,9 @@ your clusters. The app locks again:
 - when the device locks.
 
 The lock screen asks for your fingerprint or credential by itself once per lock, as soon as poctos's window has the
-focus: on a phone when poctos is in front, in split screen or a freeform window once you tap it. If you cancel the
-prompt, tap **Unlock** to ask again.
+focus: on a phone when poctos is in front, in split screen or a freeform window once you tap it. It does not ask
+while the screen is off or the phone's own lock screen shows, and a lock closes a prompt that is still open; the
+prompt comes when you are back. If you cancel the prompt, tap **Unlock** to ask again.
 
 ## When Android pauses poctos
 
