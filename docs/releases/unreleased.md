@@ -9,8 +9,10 @@
   file and the clipboard. It reads one QR code that holds the talosconfig as plain text, up to 2,953 bytes, enough
   for one read-only context; a larger talosconfig stays a file. The scanned text goes through the same contexts, role
   warning and review as a file. The camera is asked for when you tap "Scan a QR code" and at no other time; the code
-  is decoded on the phone, no picture is stored, and the scanner ends when you leave the app or the screen goes off.
-  Put only a read-only key in a QR code, and close it as soon as poctos says "Scanned".
+  is decoded on the phone, no picture is stored, and the scanner opens only while the import waits for it and poctos
+  is unlocked; it ends when you leave the app, when the screen goes off and at once when poctos locks. A phone
+  without a camera is told so before anything is asked. Put only a read-only key in a QR code, and close it as soon
+  as poctos says "Scanned".
 
 - **Open the same cluster in pock8s.** The member list shows the address of the cluster's Kubernetes API, and **Open in
   pock8s** hands it to pock8s: the address and nothing else, only when you tap, and only to a pock8s that its developer
@@ -26,10 +28,6 @@
   one is open does nothing.
 - **The import's review shows every endpoint and node whole**, at any font size, the longest address a talosconfig
   can name included.
-- **The QR scanner** says that the phone has no camera before asking for one, opens only while the import waits for
-  it and poctos is unlocked, and ends at once when poctos locks.
-
-
 - **A talosconfig from Omni says why it cannot be imported.** Its contexts sign in through Omni with Omni's own keys
   instead of a client certificate. The import used to list "no CA", "no client certificate" and "no private key";
   now it gives the one reason and asks for a talosconfig with a client certificate. The other contexts of the same
@@ -56,14 +54,14 @@
   its default configuration. The launcher stays the only exported activity.
 - poctos can now see one other app, pock8s (`<queries>` in the manifest), to check who signed it. No new permission,
   and no other app is visible to it.
-- The QR scanner and the file picker follow pock8s's rules for both (its step S5b): ZXing's own byte copies of a code
-  are zeroed after decoding, as the frame already was; a picked file's bytes and characters are zeroed as soon as
-  they are decoded. An app that throws while it hands over a file gives "cannot be read", not a crash, and when it
-  fails only in closing the file after handing it over, what poctos read is zeroed too. One that never
-  answers is given up after 30 seconds, but keeps one of poctos's two reads until it answers or poctos ends; with
+- The QR scanner and the file picker follow pock8s's rules for both (its step S5b): the scanner's copy of each frame
+  and ZXing's own byte copies of a code are zeroed after every decode; a picked file's bytes and characters are
+  zeroed as soon as they are decoded. An app that throws while it hands over a file gives "cannot be read", not a
+  crash, and when it fails only in closing the file after handing it over, what poctos read is zeroed too. An app
+  that never answers keeps one of poctos's two reads after the 30 seconds, until it answers or poctos ends; with
   both kept, **Open file** says that two earlier files have not arrived and asks you to paste the talosconfig, or to
-  close poctos completely, by swiping it away from the recent apps, and open it again. Tested with Robolectric and recording
-  streams only: no camera and no real document provider (cloud storage, a slow or hanging one) has been tried yet;
-  that is part of the phone check before the release.
+  close poctos completely, by swiping it away from the recent apps, and open it again. Tested with Robolectric and
+  recording streams only: no camera and no real document provider (cloud storage, a slow or hanging one) has been
+  tried yet; that is part of the phone check before the release.
 - Built against talos-kmp v0.4.0. The guide's security page now says that poctos follows the phone's proxy, as it
   did before without saying so.
