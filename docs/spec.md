@@ -219,7 +219,11 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   `StringBuilder` of the text; the decoded String cannot be overwritten. No `ImageCapture`, `VideoCapture`, media
   store, file, bitmap or log (`ScannerArchitectureTest`, as strict as pock8s's: also no clip data, clipboard,
   network, toast, notification, and no exception, `check`, `require`, `error` or `TODO` that carries a value, in calls
-  over several lines too; the paste lives in `app/clipboard` for that). The scanner ends in `onStop` unless the configuration changes: leaving the app or
+  over several lines too, and a line that starts with `*` (a spread argument) is scanned as code; no intent type,
+  component, package or selector, no `ComponentName`, no `android.system.Os`, intent parsed from text, SQLite,
+  cancellation with a cause, constructor reference to an exception, or class or member found by name or through a
+  class's lists of them; and no raw string, which the scan's comment stripper cannot read, so it refuses them outright,
+  as pock8s's does; the paste lives in `app/clipboard` for that). The scanner ends in `onStop` unless the configuration changes: leaving the app or
   turning the screen off ends the scan, so it never stays over an app that locks.
 - **Behind the lock.** The first decoded result goes to the app-scoped `TalosconfigSources` in memory, never into the
   result intent, and is handed on once. It is kept only when it arrives while a scan waits and the app is unlocked

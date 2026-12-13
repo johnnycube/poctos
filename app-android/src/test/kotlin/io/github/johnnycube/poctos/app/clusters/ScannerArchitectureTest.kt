@@ -8,18 +8,32 @@ import kotlin.test.assertTrue
 /**
  * The camera frame is never stored, and nothing scanned or picked leaves memory (P2-4's acceptance). No source of the
  * scanner's package (the scanner, its decoder, the import's sources and the document reader) may name a way to keep a
- * picture or a text: no capture or video use case, no media store, no file, stream or cache, no intent data, extra or
- * clip data, no saved instance state, no bundle value, no bitmap, no clipboard (the paste lives in `app/clipboard`), no
- * network, no print or log, no toast or notification, and no exception that carries a value. A change that needs one of
- * them needs its own spec section first.
+ * picture or a text: no capture or video use case, no media store, no file, stream or cache, no intent data, type,
+ * component, extra or clip data, no saved instance state, no bundle value, no bitmap, no clipboard (the paste lives in
+ * `app/clipboard`), no network, no print or log, no toast or notification, and no exception that carries a value. A
+ * change that needs one of them needs its own spec section first.
  *
  * pock8s's word list, with the gaps its reviewer named: a lazy message of `check`, `require`, `checkNotNull`,
  * `requireNotNull` or `assert`, after the call or inside it; `TODO`; `kotlin.error(`; arguments on the next line; a
  * space before the parenthesis. And the P1 review's (L1): code after a block comment, a bare `Exception(` or `Error(`,
  * writers and print streams, every app directory, an intent with an action, a URI or another intent, `bundleOf`, a
  * provider's `call`, and the log by reflection or by `java.util.logging`. Each file is read whole, without its comments,
- * so a call split over lines is seen as one. Not caught, and left to review: an exception class of the code's own
- * (`throw Oops(text)`) and an alias of a forbidden name (`typealias L = Log`).
+ * so a call split over lines is seen as one. A line that starts with `*` is code unless a comment is open: a spread
+ * argument (`*arrayOf(Log.d(...))`) hid the rest of its line from the first copy (P1 re-review). An intent's type,
+ * component, package, selector and identifier, in the Kotlin property form and the Java setter, count as its data, and
+ * so does a `ComponentName` (P1 re-review, U1 re-review).
+ *
+ * The stripper knows no string literal. A plain string ends on its line, and a line that starts with one is no comment,
+ * but a raw string spans lines, and one of its lines that starts with a comment's opening hid the code after it (U1
+ * review). So raw strings are refused in these files outright, as pock8s refuses them: none of them needs one. The U1
+ * review also added the platform's own file calls (`android.system.Os`), an intent parsed from text (`Intent.parseUri`),
+ * a constructor reference to an exception (`::IllegalStateException`, which takes its message where it is called), a
+ * cancellation with a cause or message, loading a class or a member by name, and SQLite; its re-review reflection
+ * through the lists of a class's methods and fields.
+ *
+ * Not caught, and left to review: an exception class of the code's own (`throw Oops(text)`), an alias of a forbidden
+ * name (`typealias L = Log`), a lazy message held in a value before the check (`val m = { text }; check(ok, m)`), and
+ * Kotlin's own reflection (`::class.members`), which the app does not ship.
  */
 class ScannerArchitectureTest {
     @Test
@@ -59,8 +73,17 @@ class ScannerArchitectureTest {
             "ActionLog.record()",
             // The scanner's own intent: its component and nothing else.
             "launcher.launch(Intent(application, QrScanActivity::class.java))",
+            "intent?.takeIf { it.action == Intent.ACTION_VIEW }",
+            // The scanner's choice of an analysis size.
+            "val selector = analysisResolution()",
             "/** A KDoc line that names Log.d(text). */",
+            "/**\n * A KDoc block that names Toast.makeText(text)\n * and System.out.\n */",
             "    // A comment that names Toast and System.out.",
+            // A product of two numbers at the start of a line is code, and harmless.
+            "val size = width\n    * height",
+            // A plain cancel, and a string that holds a comment's opening.
+            "pendingScan?.cancel()",
+            "\"/* not a comment\"",
         ).forEach { allowed -> assertEquals(emptyList(), forbiddenIn(codeOf(allowed)), allowed) }
     }
 
@@ -160,13 +183,57 @@ class ScannerArchitectureTest {
             "System.out.write(bytes)",
             "java.lang.System.err.print(text)",
             "System.setProperty(\"k\", text)",
+            // The P1 re-review: a spread argument at the start of a line hid the rest of it, and an intent's type,
+            // component, package and selector carry text as its data does.
+            "listOf(\n    *arrayOf(Log.d(\"scan\", text)),\n)",
+            "  * arrayOf(android.util.Log.d(\"scan\", text))",
+            "intent.type = text",
+            "intent.setType(text)",
+            "intent.setTypeAndNormalize(text)",
+            "intent.component = name",
+            "intent.setComponent(name)",
+            "intent.setPackage(text)",
+            "intent.selector = other",
+            "intent.setSelector(other)",
+            "intent.identifier = text",
+            // The U1 review: a raw string whose line starts a comment hid the code after it, and the ways out it named.
+            "val s = \"\"\"\n/* x\n\"\"\"\nLog.d(\"scan\", text)",
+            "val s = \"\"\"\n/*\n\"\"\"\nprintln(text)",
+            "val q = \"\"\"plain\"\"\"",
+            "android.system.Os.write(fd, bytes, 0, bytes.size)",
+            "Os.open(path, OsConstants.O_WRONLY, 0)",
+            "Os . open(path, 0, 0)",
+            "Intent.parseUri(text, 0)",
+            "Intent.parseIntent(resources, parser, attrs)",
+            "text.let(::IllegalStateException)",
+            "val fail = :: IllegalArgumentException",
+            "listOf(text).map(::Throwable)",
+            "scope.cancel(text)",
+            "job.cancel(\"scan \$text\")",
+            "currentCoroutineContext().cancel (cause)",
+            "classLoader.loadClass(text)",
+            "Other::class.java.getDeclaredMethod(\"d\")",
+            "Other::class.java.getDeclaredField(\"f\")",
+            "db.execSQL(\"insert into t values ('\$text')\")",
+            "SQLiteDatabase.openOrCreateDatabase(file, null)",
+            // The U1 re-review: a component by name, and reflection through a class's lists of members.
+            "ComponentName(packageName, text)",
+            "ComponentName.unflattenFromString(text)",
+            "intent.setClassName(packageName, text)",
+            "Other::class.java.methods.first { it.name == \"d\" }",
+            "Other::class.java . declaredMethods",
+            "Other::class.java.getMethods()",
+            "Other::class.java.fields",
+            "Other::class.java.getField(\"f\")",
         ).forEach { plant -> assertTrue(forbiddenIn(codeOf(plant)).isNotEmpty(), plant) }
     }
 
     /**
      * The file without its comments, joined: a call may span lines. A line that starts a comment is dropped up to the end
      * of that comment, and what follows the comment on its last line is kept, so code after `/* x */` is scanned too. A
-     * comment at the end of a line of code stays: it can add a false hit, never hide code.
+     * comment at the end of a line of code stays: it can add a false hit, never hide code. No branch for a line that
+     * starts with `*`: outside a comment such a line is code (a spread argument), and inside one the open comment drops
+     * it anyway. pock8s's stripper is the same.
      */
     private fun codeOf(text: String): String {
         val kept = mutableListOf<String>()
@@ -180,8 +247,6 @@ class ScannerArchitectureTest {
                     inComment = end < 0
                     if (end >= 0) kept += line.substring(end + 2)
                 }
-                // A KDoc line: only what follows a comment's end on it is code.
-                trimmed.startsWith("*") -> line.indexOf("*/").takeIf { it >= 0 }?.let { kept += line.substring(it + 2) }
                 trimmed.startsWith("//") -> Unit
                 else -> kept += line
             }
@@ -204,8 +269,10 @@ class ScannerArchitectureTest {
             // Files and streams out.
             "FileOutputStream", "openFileOutput", "writeBytes", "writeText", "appendBytes", "appendText",
             "Files.", "RandomAccessFile", "FileChannel",
-            // Intents: data, extras, clip data, action and the identifier, in the Java and the Kotlin property forms.
+            // Intents: data, extras, clip data, action, type, component, package, selector and the identifier, in the
+            // Java and the Kotlin property forms, and a component by name.
             "putExtra", "replaceExtras", "setData", "clipData", "ClipData", "setAction", "setIdentifier", "setIntent",
+            "setType", "setComponent", "setPackage", "setSelector", "setClass", "ComponentName",
             // Saved state and bundles.
             "onSaveInstanceState", "putString", "putCharSequence", "putSerializable", "putParcelable", "putByteArray", "putCharArray",
             // The clipboard.
@@ -214,6 +281,11 @@ class ScannerArchitectureTest {
             "java.net", "okhttp", "Socket(", "URL(", "HttpURLConnection",
             // Print and log, also by reflection.
             "android.util.Log", "println", "::print", "printStackTrace", "java.util.logging", "Logger.", "forName(", "getMethod(",
+            "getMethods", "getDeclaredMethod", "getField(", "getFields", "getDeclaredField",
+            // The platform's own file calls, an intent parsed from text, and a database.
+            "android.system", "parseUri", "parseIntent", "execSQL", "SQLite",
+            // A raw string, which the comment stripper cannot read (see the class's KDoc).
+            "\"\"\"",
             // Shown or kept outside the app's window: toasts, notifications, the media store's and providers' writes.
             "Toast", "Notification", "openFileDescriptor", "ContentValues",
         )
@@ -253,7 +325,7 @@ class ScannerArchitectureTest {
             Regex(CHECKS + BEFORE_LAMBDA),
             // An intent that carries anything but its own component: an action, a URI, a copy of another intent.
             Regex("""\bIntent\s*\((?!\s*(?:application|this|context)\s*,\s*\w+::class\.java\s*\))\s*[^)\s]"""),
-            Regex(ASSIGNED + """(?:data|action)\s*=(?!=)"""),
+            Regex(ASSIGNED + """(?:data|action|type|component|selector|identifier)\s*=(?!=)"""),
             Regex("""\bBundle\s*\("""),
             // A provider's own method, which takes any text as its argument.
             Regex("""\.\s*call\s*\("""),
@@ -261,6 +333,16 @@ class ScannerArchitectureTest {
             Regex("""(?<!\w)print\s*\("""),
             Regex("""(?<!\w)compress\s*\("""),
             Regex("""(?<!\w)Log\s*(?:\.|::)"""),
+            // android.system.Os by its short name.
+            Regex("""(?<!\w)Os\s*\."""),
+            // A constructor reference to an exception or error: it takes its message where it is called.
+            Regex("""::\s*(?:[A-Z]\w*)?(?:Exception|Error|Throwable)\b"""),
+            // A cancellation with a cause or a message, which becomes the exception's.
+            Regex("""(?<!\w)cancel\s*\(\s*[^)\s]"""),
+            // Loading a class by name; the declaration of a class loader that loads nothing is no call.
+            Regex("""(?<!fun )(?<!\w)loadClass\s*\("""),
+            // A class's lists of methods and fields, the reflection that names no member.
+            Regex("""\.\s*(?:declared)?(?:methods|fields|Methods|Fields)\b"""),
             // System.out, System.err and the rest of System, but not its clocks.
             Regex("""\bSystem\s*\.(?!\s*(?:nanoTime|currentTimeMillis)\s*\(\s*\))"""),
         )
