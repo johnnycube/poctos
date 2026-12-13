@@ -31,6 +31,7 @@ import androidx.compose.ui.test.withKeyDown
 import io.github.johnnycube.poctos.domain.model.LogLine
 import io.github.johnnycube.poctos.ui.clipboard.LocalTextCopier
 import io.github.johnnycube.poctos.ui.clipboard.TextCopier
+import io.github.johnnycube.poctos.ui.testing.MarkingKeyboardPrivacy
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -265,5 +266,22 @@ class LogsUiTest {
         recreation.recreate()
         onNodeWithTag(LogsTags.FILTER).assertTextContains("error")
         assertTrue(onAllNodes(hasTestTag(LogsTags.FILTER)).fetchSemanticsNodes().size == 1)
+    }
+
+    /**
+     * Review of 0.5.1, L4: the filter is technical text and may name a host or a secret, so the keyboard is asked not to
+     * learn it (`PrivateKeyboard`, as the typed hostname of a write), in the narrow and the wide layout alike.
+     */
+    @Test
+    fun theFilterIsAPrivateField() {
+        listOf(compact, ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.DARK)).forEach { variant ->
+            runDesktopComposeUiTest(width = variant.size.width, height = variant.size.height) {
+                val privacy = MarkingKeyboardPrivacy()
+                setContent { Themed(variant) { privacy.Provide { LogsScreen(LogSamples.kubelet, {}, {}) } } }
+                onNode(hasTestTag(LogsTags.FILTER) and hasAnyAncestor(hasTestTag(MarkingKeyboardPrivacy.PRIVATE_KEYBOARD_TAG)))
+                    .assertExists()
+                assertTrue(privacy.wrapped >= 1)
+            }
+        }
     }
 }

@@ -6,7 +6,8 @@
 ## Changed
 
 - **Shut down: the keyboard is asked not to learn the hostname you type**, nor to suggest from it, as pock8s asks for
-  its typed confirmations. A keyboard may ignore the request. Not yet tried with a real keyboard.
+  its typed confirmations. The log's filter asks the same and turns autocorrect off: a filter can name a host or a
+  secret. A keyboard may ignore the request. Not yet tried with a real keyboard.
 
 ## Fixed
 

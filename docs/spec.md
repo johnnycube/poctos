@@ -1395,10 +1395,11 @@ an error.
 
 **Confirmations come from the confirmation sheet (backlog P2-30, pock8s M4-7).** What the user did, a held button or a
 typed hostname, is a `Confirmation`, and only `ui-kit`'s confirmation sheet (`WriteConfirmation`) makes one; the
-machines feature passes it on. The typed hostname's field asks the keyboard for no personalised learning and no
-suggestions (`IME_FLAG_NO_PERSONALIZED_LEARNING`, `TYPE_TEXT_FLAG_NO_SUGGESTIONS`) through `ui-kit`'s `KeyboardPrivacy`,
-pock8s's, which the Android app provides at its root (`ProvideKeyboardPrivacy`); no other module provides or implements
-one (`KeyboardPrivacyProvidersTest`). The compiler enforces it: `Held` and `Typed` are final classes whose constructors carry
+machines feature passes it on. The typed hostname's field, and the log's filter (technical text that may name a host
+or a secret, with autocorrect off), ask the keyboard for no personalised learning and no suggestions
+(`IME_FLAG_NO_PERSONALIZED_LEARNING`, `TYPE_TEXT_FLAG_NO_SUGGESTIONS`) through `ui-kit`'s `KeyboardPrivacy`, pock8s's,
+which the Android app provides at its root (`ProvideKeyboardPrivacy`); no other module provides or implements one
+(`KeyboardPrivacyProvidersTest`). The compiler enforces it: `Held` and `Typed` are final classes whose constructors carry
 the domain's internal opt-in marker `ConfirmationMaker` (level error), neither is a data class (a `copy` would make one
 without the constructor), and `Confirmation` is sealed. No source outside `domain` can name an internal marker, so
 `@OptIn` of it fails with an invisible reference, whose suppression the build makes an error when it is spelled in

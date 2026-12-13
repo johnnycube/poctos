@@ -14,8 +14,8 @@ import io.github.johnnycube.poctos.ui.input.LocalKeyboardPrivacy
 /**
  * Asks the keyboard not to learn from or suggest for the text fields it wraps (pock8s's, as pock8s has it): Compose's
  * `KeyboardOptions` has no switch for `IME_FLAG_NO_PERSONALIZED_LEARNING`, so each input session's request is wrapped
- * and the flags are set on its `EditorInfo` after Compose filled it in. The typed confirmation of a write uses it; a
- * keyboard that ignores the flags is outside poctos's reach, as in every app.
+ * and the flags are set on its `EditorInfo` after Compose filled it in. The typed confirmation of a write and the log's
+ * filter use it; a keyboard that ignores the flags is outside poctos's reach, as in every app.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 object AndroidKeyboardPrivacy : KeyboardPrivacy {

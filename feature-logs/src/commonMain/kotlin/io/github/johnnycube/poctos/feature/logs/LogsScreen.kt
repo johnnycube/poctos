@@ -87,6 +87,7 @@ import io.github.johnnycube.poctos.ui.empty.EmptyPane
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
@@ -360,11 +361,20 @@ private fun Toolbar(
 
 @Composable
 private fun FilterField(filter: String, setFilter: (String) -> Unit, modifier: Modifier) {
+    // A filter is technical text that may name a host or a secret: the keyboard is asked not to learn it or correct it,
+    // as the typed hostname of a write is (review of 0.5.1, L4). The box keeps the row's weight for the field.
+    Box(modifier) {
+        PrivateKeyboard { FilterTextField(filter, setFilter) }
+    }
+}
+
+@Composable
+private fun FilterTextField(filter: String, setFilter: (String) -> Unit) {
     val colors = PoctosTheme.colors
     OutlinedTextField(
         value = filter,
         onValueChange = setFilter,
-        modifier = modifier.testTag(LogsTags.FILTER),
+        modifier = Modifier.fillMaxWidth().testTag(LogsTags.FILTER),
         singleLine = true,
         textStyle = PoctosTheme.type.monoSmall,
         placeholder = { Text(stringResource(Res.string.logs_filter_placeholder)) },
@@ -374,7 +384,7 @@ private fun FilterField(filter: String, setFilter: (String) -> Unit, modifier: M
         } else {
             null
         },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = colors.accent,
             unfocusedBorderColor = colors.outline,
