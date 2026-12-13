@@ -6,11 +6,15 @@
 #    the build here. Where unprivileged user namespaces are not available, it falls back to HUGO_MODULE_PROXY=off and
 #    GOFLAGS=-mod=vendor alone and says so.
 # 2. Fails on any warning or error of the build.
-# 3. Scans public/ for http:// and https:// references. Anything that loads a resource (src=, srcset=, <link href=,
-#    @import, url(, <iframe>, <embed>, <object>) must point to this site. Every other absolute URL must be on our own
-#    host, name a host reserved for documentation (the guide's example endpoints), or match the allow-list below:
-#    plain links and identifiers that a browser never fetches by itself. Each judges a URL's whole authority (own(),
-#    reserved(), allowed()), and self_test checks them before every run.
+# 3. Scans public/. Every URL a page loads by its markup or CSS (the URL-bearing attributes, quoted or not, every
+#    srcset and imagesrcset candidate, a meta refresh, <base>, SVG href and xlink:href, ping, url(), @import,
+#    image-set) must be on this site, and no page embeds an iframe, embed or object (refs(), judge_refs()). What the
+#    scan does not read as a browser would is refused: a backslash or a character reference in a URL, http: or https:
+#    without //, another scheme but data: where a page loads, whitespace, a quote, < > or @ in an authority. Every
+#    other absolute URL in any text file, the scheme in any case, must be on our own host, name a host reserved for
+#    documentation (the guide's example endpoints), or match the allow-list below: plain links and identifiers that a
+#    browser never fetches by itself. Each judges a URL's whole authority (own(), reserved(), allowed()), and self_test
+#    checks them before every run. Not checked: an address that a script puts together while the page runs.
 #
 # 4. Runs a11y-check.mjs on public/: every page loads and has text, contrast of every text, a visible focus outline
 #    on every tab stop forwards and backwards, no tab stop in a hidden or covered part, no sideways scrolling at
@@ -18,7 +22,7 @@
 #    the step is skipped with a message and the result says so; with A11Y=require it fails instead.
 #
 # Usage: ./check-offline.sh                 (from any directory; needs hugo, grep with -P; node and chromium for step 4)
-#        ./check-offline.sh --self-test     only the check of own(), reserved(), allowed() and the scan's cut
+#        ./check-offline.sh --self-test     only the check of own(), reserved(), allowed(), the cut and the page scan
 #        A11Y=require ./check-offline.sh    before a merge: a pass then always includes the accessibility checks
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -71,31 +75,21 @@ ALLOW=(
   "unlicense.org"
 )
 
-# Whether a URL (with or without its scheme) is on our own host. The whole authority must be the host, with a port at
-# most: no "user@" in front of another host, no longer name that only starts with ours.
-own() { [[ "$1" =~ ^(https?:)?//${SITE_HOST//./\\.}(:[0-9]+)?([/?#]|$) ]]; }
+# Whether a URL (with or without its scheme, which counts in any case) is on our own host. The whole authority must be
+# the host, with a port at most: no "user@" in front of another host, no longer name that only starts with ours.
+own() { [[ "${1,,}" =~ ^(https?:)?//${SITE_HOST//./\\.}(:[0-9]+)?([/?#]|$) ]]; }
 
 # Example endpoints of the guide (`https://talos.example`): names reserved for documentation, which never resolve
 # (RFC 2606 and 6761: .example, .invalid, .test), and the IPv6 documentation prefix 2001:db8::/32 (RFC 3849). Takes a
-# URL without its scheme. The whole authority must be such a host with a port at most (empty, as RFC 3986 allows, so
-# prose such as "written as https://talos.example: the …" passes): "talos.example.com" is not one,
-# and neither is "talos.example:@evil.com/", whose host is evil.com.
+# URL without its scheme. The authority runs to the first / ? # or backslash, and must be such a host with a port at
+# most (empty, as RFC 3986 allows, so prose such as "written as https://talos.example: the …" passes):
+# "talos.example.com" is not one, and neither is "talos.example:@evil.com/", whose host is evil.com.
 reserved() {
   local authority="${1%%[/?#\\]*}"
   authority="${authority,,}"
   [[ "$authority" == *@* ]] && return 1
-  authority="$(without_prose_end "$authority")"
   [[ "$authority" =~ ^\[2001:db8:[0-9a-f:]*\](:[0-9]*)?$ ]] && return 0
   [[ "$authority" =~ ^([a-z0-9-]+\.)+(example|invalid|test)\.?(:[0-9]*)?$ ]]
-}
-
-# An authority without the punctuation that ends a sentence or a bracket after a link in prose: "fontawesome.com)",
-# "talos.example," or the "*" that closes a CSS comment. Only at its end, and only once "@" has been refused, so
-# "tailwindcss.com,@evil.com" and "www.talos.dev,evil.com" stay what they are.
-without_prose_end() {
-  local authority="$1"
-  while [[ "$authority" == *[\),.\;\*\!\(] ]]; do authority="${authority%?}"; done
-  printf '%s' "$authority"
 }
 
 # Whether a URL without its scheme is on the allow-list. The authority runs to the first / ? # or backslash (a browser
@@ -106,7 +100,7 @@ allowed() {
   local authority="${1%%[/?#\\]*}" entry host
   local path="${1:${#authority}}"
   [[ "$authority" == *@* ]] && return 1
-  authority="$(without_prose_end "${authority,,}")"
+  authority="${authority,,}"
   for entry in "${ALLOW[@]}"; do
     host="${entry%%/*}"
     [[ "$authority" == "${host,,}" ]] || continue
@@ -115,17 +109,102 @@ allowed() {
   return 1
 }
 
-# Every absolute URL in the text on stdin, as the scan below takes it: the authority, not empty, up to / ? #, a
-# backslash, whitespace, a quote, < or > (which end an attribute or start a tag, and are no part of a host), so no
-# comma, semicolon, star or parenthesis cuts it short of an "@" (S3 re-review), then the path up to the characters that
-# end a link in prose or markup.
-PLAIN_URL='https?://[^/?#\\\s"'"'"'`<>]+[^\s"'"'"'<>()\\`,;*]*'
+# Every absolute URL in the text on stdin, as the scan below takes it, the scheme in any case: the authority up to
+# / ? #, a backslash, whitespace, a quote, a closing tag's "</" or a comment's "*/", so no comma, semicolon,
+# parenthesis, lone "<" or "*" cuts it short of an "@" (S3 re-review), then the path up to the characters that end a
+# link in prose or markup. The same as pock8s's, but for the case.
+PLAIN_URL='(?i)https?://(?:[^/?#\\\s"'"'"'`<*]|<(?!/)|\*(?!/))*[^\s"'"'"'<>()\\`,;*]*'
 plain_urls() { grep -oP "$PLAIN_URL" || true; }
 
-# Checks own(), reserved(), allowed() and plain_urls() on what they must accept and refuse, before every run.
+# What reserved() and allowed() judge of a URL the scan took: without its scheme and without the punctuation that ends
+# a sentence after it (only at the very end, so an "@" behind a comma stays and is refused). Empty for a bare
+# "https://", which names no host.
+scan_rest() {
+  local rest="${1#*://}"
+  while [[ "$rest" == *[.,\;:!?\)] ]]; do rest="${rest%?}"; done
+  printf '%s' "$rest"
+}
+
+# Every URL a page loads or links to by its markup or its CSS, as a browser reads it (refs(), judged by judge_refs()):
+# the URL-bearing attributes of every tag, quoted or not, with tabs and line breaks dropped as a browser drops them;
+# every candidate of a srcset or an imagesrcset; the url= of a meta refresh; and in style sheets, style elements and style attributes
+# every url(), @import and image-set string. One line per URL that names a host: "load" (it must be our host), "link"
+# (the href of an <a> or <area>, a cite or a longdesc: our host, an example host or the allow-list), or "bad" with its reason, for what
+# the scan does not try to read the way a browser would: a backslash or a character reference (&#58;, &colon;) in a URL,
+# http: or https: without //, a scheme other than data: where a page loads, and whitespace, a quote, < > or @ in an
+# authority. Relative URLs are this site's.
+read -r -d '' REFS_PL <<'PERL' || true
+use strict; use warnings;
+my $ATTR = qr/(?:xlink:)?href|src|srcset|imagesrcset|poster|data|action|formaction|background|cite|ping|manifest|icon|longdesc|content/i;
+my %LINK_TAG = (a => 1, area => 1);
+sub emit { print join("\t", $ARGV, @_), "\n" }
+sub judge {
+  my ($kind, $v) = @_;
+  $v =~ s/[\t\n\r]//g;
+  $v =~ s/^[\x00-\x20]+//;
+  $v =~ s/[\x00-\x20]+$//;
+  return emit("bad", "a backslash in a URL", $v) if $v =~ /\\/;
+  return emit("bad", "a character reference in a URL", $v) if $v =~ /&(?!amp;)/;
+  if ($v =~ m{^//}) {
+  } elsif ($v =~ m{^https?:}i) {
+    return emit("bad", "http: or https: without //", $v) unless $v =~ m{^https?://}i;
+  } elsif ($v =~ m{^([a-z][a-z0-9+.-]*):}i) {
+    return if $kind eq "link" || lc($1) eq "data";
+    return emit("bad", "a scheme other than http, https or data where a page loads", $v);
+  } else {
+    return;
+  }
+  my ($authority) = $v =~ m{^(?:https?:)?//([^/?#]*)}i;
+  return emit("bad", "whitespace, a quote, < > or @ in the authority", $v) if $authority =~ /[\s"\x27<>@`]/;
+  emit($kind, $v);
+}
+my $text = $_;
+if ($ARGV eq "-" || $ARGV =~ /\.(?:html|xml|svg)$/) {
+  while ($text =~ /<([a-z][\w:-]*)((?:[^>"\x27]|"[^"]*"|\x27[^\x27]*\x27)*)>/gi) {
+    my ($tag, $attrs) = (lc $1, $2);
+    while ($attrs =~ /(?<![\w:-])($ATTR)\s*=\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s"\x27=<>`]+))/g) {
+      my ($name, $v) = (lc $1, $2 // $3 // $4);
+      if ($name eq "content") {
+        judge("load", $1) if $v =~ /^\s*[\d.]*\s*[;,]?\s*url\s*=\s*["\x27]?([^"\x27]*)/i;
+      } elsif ($name =~ /srcset$/) {
+        for my $candidate (split /[\s,]+/, $v) {
+          judge("load", $candidate) unless $candidate eq "" || $candidate =~ /^[\d.]+[wxh]$/i;
+        }
+      } else {
+        my $link = ($name =~ /href$/ && $LINK_TAG{$tag}) || $name eq "cite" || $name eq "longdesc";
+        judge($link ? "link" : "load", $v);
+      }
+    }
+  }
+}
+while ($text =~ /url\(\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^)]*))\)/gi) { judge("load", $1 // $2 // $3) }
+while ($text =~ /\@import\s+(?:"([^"]*)"|\x27([^\x27]*)\x27)/gi) { judge("load", $1 // $2) }
+while ($text =~ /image-set\(((?:[^()]|\([^()]*\))*)\)/gi) {
+  my $inner = $1;
+  while ($inner =~ /"([^"]*)"|\x27([^\x27]*)\x27/g) { judge("load", $1 // $2) }
+}
+PERL
+refs() { perl -0777 -ne "$REFS_PL" "$@"; }
+refs() { perl -0777 -ne "$REFS_PL" "$@"; }
+
+# Judges what refs() prints; returns 1 when anything fails.
+judge_refs() {
+  local file kind a b broken=0
+  while IFS=$'\t' read -r file kind a b; do
+    case "$kind" in
+      bad) echo "FAIL: $a: $file: $b"; broken=1 ;;
+      load) own "$a" || { echo "FAIL: loads from another host: $file: $a"; broken=1; } ;;
+      link) own "$a" || reserved "${a#*//}" || allowed "${a#*//}" ||
+        { echo "FAIL: links to a host not on the allow-list: $file: $a"; broken=1; } ;;
+    esac
+  done
+  return "$broken"
+}
+
+# Checks own(), reserved(), allowed(), plain_urls() and refs() on what they must accept and refuse, before every run.
 # `./check-offline.sh --self-test` runs this alone.
 self_test() {
-  local broken=0 url rest
+  local broken=0 url rest snippet
   for url in "talos.example" "talos.example/" "talos.example:50000" "TALOS.Example.:443/x" "example.omni.invalid" \
     "a.test/x?y#z" "[2001:db8:20::11]:50000/" "[2001:DB8::1]" "[2001:db8::1]/path" "talos.example:"; do
     reserved "$url" || { echo "FAIL: self-test: reserved refuses $url"; broken=1; }
@@ -133,11 +212,12 @@ self_test() {
   for url in "talos.example:@evil.com/" "talos.example:x@evil.com/path" "[2001:db8::1]@evil.com/" \
     "talos.example@evil.com" "talos.example.com" "evil.com" "example" "host" "[fd00::1]:50000" "[2001:db8::1]x" \
     "[2001:db8::1]:x" "talos.example:x" "talos.example::1" "[2001:db8::1]:@evil.com" "evil.com/talos.example" \
-    "evil.com?talos.example" "evil.com#talos.example" "evil.com/[2001:db8::1]"; do
+    "evil.com?talos.example" "evil.com#talos.example" "evil.com/[2001:db8::1]" "talos.example,evil.com" \
+    "talos.example),@evil.com" ")"; do
     reserved "$url" && { echo "FAIL: self-test: reserved accepts $url"; broken=1; }
   done
   for url in "https://$SITE_HOST" "https://$SITE_HOST/" "//$SITE_HOST/css/x.css" "http://$SITE_HOST:1313/" \
-    "https://$SITE_HOST?x" "https://$SITE_HOST#top"; do
+    "https://$SITE_HOST?x" "https://$SITE_HOST#top" "HTTPS://$SITE_HOST/"; do
     own "$url" || { echo "FAIL: self-test: own refuses $url"; broken=1; }
   done
   for url in "https://$SITE_HOST:@evil.com/" "https://$SITE_HOST@evil.com/" "https://$SITE_HOST.evil.com/" \
@@ -147,8 +227,7 @@ self_test() {
   done
   for rest in "github.com/johnnycube/poctos" "GitHub.com/johnnycube/" "tailwindcss.com" "tailwindcss.com/docs" \
     "www.talos.dev" "www.talos.dev/" "pock8s.johanneskueber.com/docs/" "www.w3.org/2000/svg" "openfontlicense.org?x" \
-    "opensource.org/licenses/MIT" "tailwindcss.com\\@evil.com/" "fontawesome.com)" "pictogrammers.com)," \
-    "ryanlmcintyre.com)." "tailwindcss.com*/@layer"; do
+    "opensource.org/licenses/MIT" "tailwindcss.com\\@evil.com/"; do
     allowed "$rest" || { echo "FAIL: self-test: allowed refuses $rest"; broken=1; }
   done
   for rest in "pock8s.johanneskueber.com@evil.com" "pock8s.johanneskueber.com.evil.com/" "www.talos.dev.evil.com" \
@@ -158,35 +237,68 @@ self_test() {
     "opensource.org/other" "www.talos.dev),evil.com" "www.talos.dev,evil.com" "fontawesome.com)@evil.com" ")" ","; do
     allowed "$rest" && { echo "FAIL: self-test: allowed accepts $rest"; broken=1; }
   done
-  for rest in "talos.example," "k8s.homelab.example:6443," "talos.example)."; do
-    reserved "$rest" || { echo "FAIL: self-test: reserved refuses $rest"; broken=1; }
-  done
-  for rest in "talos.example,evil.com" "talos.example),@evil.com" ")"; do
-    reserved "$rest" && { echo "FAIL: self-test: reserved accepts $rest"; broken=1; }
-  done
-  [[ -z "$(plain_urls <<<"written without https:// in front, or as \`https://\`")" ]] ||
-    { echo "FAIL: self-test: the scan takes a scheme without a host as a URL"; broken=1; }
-  # Through the scan's own cut: nothing in front of an "@" may be left as the whole authority, and a link in markup is
-  # taken up to the end of its attribute or the tag that follows it.
+  # Through the scan's own cut: nothing in front of an "@" may be left as the whole authority, the punctuation that
+  # ends a sentence after a link is not part of it, and a scheme in upper case is a scheme.
   for url in "https://talos.example,@evil.com/" "https://www.talos.dev,@evil.com/" "https://tailwindcss.com;@evil.com/" \
     "https://tailwindcss.com*@evil.com/" "https://tailwindcss.com(@evil.com/" "https://tailwindcss.com)@evil.com/" \
-    "https://talos.example)@evil.com/"; do
-    rest="$(plain_urls <<<"see $url here" | head -1)"
-    rest="${rest#*://}"
-    { reserved "$rest" || allowed "$rest"; } && { echo "FAIL: self-test: the scan takes $url as $rest, accepted"; broken=1; }
+    "https://talos.example)@evil.com/" "https://tailwindcss.com<@evil.com/" "https://tailwindcss.com.,@evil.com/" \
+    "HTTPS://evil.com/" "Https://evil.com" "hTTp://tailwindcss.com.evil.com/"; do
+    rest="$(scan_rest "$(plain_urls <<<"see $url here" | head -1)")"
+    { [[ -n "$rest" ]] && { reserved "$rest" || allowed "$rest"; }; } &&
+      { echo "FAIL: self-test: the scan takes $url as $rest, accepted"; broken=1; }
+    [[ -z "$rest" ]] && { echo "FAIL: self-test: the scan does not see $url"; broken=1; }
   done
-  for url in "<a href=https://www.talos.dev>Talos</a>" "<a href=\"https://www.talos.dev\">https://www.talos.dev</a>" \
-    "see https://www.w3.org/2000/svg, here" "(https://talos.example/x)" "<code>https://talos.example:50000</code>"; do
+  for url in "<a href=\"https://www.talos.dev\">https://www.talos.dev</a>" "see https://www.w3.org/2000/svg, here" \
+    "(https://talos.example/x)" "<code>https://talos.example:50000</code>" "(see https://fontawesome.com)." \
+    "https://pictogrammers.com), and" "https://ryanlmcintyre.com)." "/*! tailwindcss | https://tailwindcss.com*/@layer" \
+    "written as https://talos.example: the" "at https://talos.example?" "https://k8s.homelab.example:6443, then" \
+    "HTTPS://www.talos.dev/"; do
     while IFS= read -r rest; do
-      rest="${rest#*://}"
+      rest="$(scan_rest "$rest")"
       { reserved "$rest" || allowed "$rest"; } || { echo "FAIL: self-test: the scan takes $url as $rest, refused"; broken=1; }
     done < <(plain_urls <<<"$url")
+  done
+  for url in "an https:// address" "http://, then" "(https://)," "as \`https://\`"; do
+    [[ -z "$(scan_rest "$(plain_urls <<<"$url" | head -1)")" ]] || { echo "FAIL: self-test: the scan finds a host in $url"; broken=1; }
+  done
+  # The page scan, on the forms a browser reads: each accepted snippet must pass, each refused one fail. An unquoted
+  # attribute ends at a tab as at a space, so what follows the tab is no part of its URL.
+  for snippet in '<a href="https://github.com/johnnycube/poctos">' '<img src="/x.png" srcset="/a.png 1x, /b.png 2x">' \
+    "<link rel=stylesheet href=//$SITE_HOST/css/x.css>" '<a href="mailto:x@example.com">' '<img src="data:image/png;base64,AA">' \
+    '.a{background:url(/x.png)}' '@import "/x.css";' '<a href="/x?a=1&amp;b=2">' '<a href="#top">' \
+    '<meta http-equiv="refresh" content="0;url=/en/">' "<img src=\"https://$SITE_HOST/x.png\">" \
+    '.a{background-image:image-set("/x.png" 1x)}' '<svg><use href="#icon"/></svg>' '<a href="https://talos.example:50000">' \
+    "<img src=HTTPS://$SITE_HOST/x.png>" $'<script src=https://'"$SITE_HOST"$'\t.evil.com/x.js></script>' \
+    $'<img src="//'"$SITE_HOST"$'\t/x.png">' "<img src=\"//$SITE_HOST:443/x.png\">"; do
+    refs <<<"$snippet" | judge_refs >/dev/null || { echo "FAIL: self-test: the page scan refuses $snippet"; broken=1; }
+  done
+  for snippet in '<a href="//evil.com/">' '<a href="http:evil.com/">' '<img src="https:evil.com/x.png">' \
+    '<img src="https:/evil.com/x.png">' '<img src="https:\\evil.com/x.png">' '<img src="\\evil.com/x.png">' \
+    "<img src=\"https://$SITE_HOST @evil.com/x.png\">" $'<img src="https://'"$SITE_HOST"$'\n@evil.com/x.png">' \
+    "<img src=\"//$SITE_HOST'@evil.com/x.png\">" '<a href="https://tailwindcss.com @evil.com/">' \
+    $'<a href="https://tailwindcss.com\t@evil.com/">' '<img srcset="/a.png 1x, //evil.com/b.png 2x">' \
+    '<img srcset="/a.png 1x,//evil.com/b.png 2x">' '<meta http-equiv="refresh" content="0;url=//evil.com/">' \
+    "<meta http-equiv=\"refresh\" content=\"0; URL='https://evil.com/'\">" '.a{background:url(\/\/evil.com/x.png)}' \
+    '.a{background-image:image-set("//evil.com/x.png" 1x)}' '<svg><image href="//evil.com/x.png"/></svg>' \
+    '<svg><image xlink:href="//evil.com/x.png"/></svg>' '<a href=https://tailwindcss.com@evil.com/>' \
+    '<a href="https://user@github.com/johnnycube/">' '<a href="https://github.com.evil.com/johnnycube/">' \
+    '<img src="//evil.com/x.png">' '<a href="https://tailwindcss.com&#64;evil.com/">' '<a href="https&#58;//evil.com/">' \
+    '<img src="https&colon;//evil.com/x.png">' "<link href=\"//$SITE_HOST.evil.com/x.css\">" \
+    '<script src="//evil.com/x.js"></script>' '@import "//evil.com/x.css";' '<img src="ftp://evil.com/x.png">' \
+    '<form action="//evil.com/"></form>' '<video poster=//evil.com/x.png>' '<a href="https://evil.com/">' \
+    "<img src=\"https://$SITE_HOST:@evil.com/x.png\">" '<img SRC=HTTPS://evil.com/x.png>' '<base href="//evil.com/">' \
+    '<a ping=//evil.com href=/x>' '<link rel=preload as=image imagesrcset="//evil.com/x.png 1x">' \
+    "<script src=\"https://$SITE_HOST$(printf '\t').evil.com/x.js\"></script>" \
+    $'<script src="https://'"$SITE_HOST"$'\r.evil.com/x.js"></script>' "<img src=\"//$SITE_HOST\\@evil.com/x\">" \
+    "<script src=//$SITE_HOST;@evil.com/x.js></script>" "<script src=//$SITE_HOST.evil.com/x.js></script>" \
+    "<a href=\"https://talos.example\`.evil.com/\">" '<a href="//talos.example/">x</a><img src="//talos.example/x.png">'; do
+    refs <<<"$snippet" | judge_refs >/dev/null && { echo "FAIL: self-test: the page scan takes $snippet"; broken=1; }
   done
   return "$broken"
 }
 self_test || exit 1
 if [[ "${1:-}" == "--self-test" ]]; then
-  echo "PASS: self-test of own(), reserved(), allowed() and the scan's cut"
+  echo "PASS: self-test of own(), reserved(), allowed(), the scan's cut and the page scan"
   exit 0
 fi
 
@@ -272,26 +384,9 @@ echo "== Scan: ${#files[@]} text files in public/"
 
 fail=0
 
-# Everything that makes a browser load a resource. Quotes are optional, because the minifier drops them.
-q="[\"']?"
-loaders=(
-  "(?i)(?<![\\w-])(src|srcset|poster|data|action|formaction)\\s*=\\s*${q}\\s*(https?:)?//[^\"' >]+"
-  "(?i)<link\\b[^>]*?\\bhref\\s*=\\s*${q}(https?:)?//[^\"' >]+"
-  "(?i)@import\\s+(url\\(\\s*)?${q}(https?:)?//[^\"' );]+"
-  "(?i)url\\(\\s*${q}(https?:)?//[^\"' )]+"
-)
-for pattern in "${loaders[@]}"; do
-  while IFS= read -r hit; do
-    file="${hit%%:*}"
-    # The authority whole (up to / ? #, a backslash, whitespace, a quote, < or >, or the ) that ends a CSS url()), so
-    # that own() sees an "@" or anything else that follows our host.
-    url="$(grep -oP '(https?:)?//[^/?#\\\s"'"'"'<>)]*[/?#]?' <<<"${hit#*:}" | head -1)"
-    if ! own "$url"; then
-      echo "FAIL: loads from another host: $file: ${hit#*:}"
-      fail=1
-    fi
-  done < <(grep -oP "$pattern" "${files[@]}" 2>/dev/null || true)
-done
+# Everything a page loads or links to by its markup or its CSS: our host, and for links an example host or the
+# allow-list (refs()).
+refs "${files[@]}" | judge_refs || fail=1
 
 if grep -lP '(?i)<(iframe|embed|object)\b' "${files[@]}" 2>/dev/null; then
   echo "FAIL: the files above embed content (iframe, embed or object)"
@@ -304,7 +399,8 @@ while IFS= read -r hit; do
   file="${hit%%:*}"
   url="${hit#*:}"
   own "$url" && continue
-  rest="${url#*://}"
+  rest="$(scan_rest "$url")"
+  [[ -z "$rest" ]] && continue
   reserved "$rest" && continue
   if allowed "$rest"; then
     seen["$rest"]=$(( ${seen["$rest"]:-0} + 1 ))
@@ -341,4 +437,5 @@ if [[ $fail -ne 0 ]]; then
   echo "== FAIL"
   exit 1
 fi
-echo "== PASS: built offline; nothing in public/ loads from a host other than $SITE_HOST; accessibility $a11y"
+echo "== PASS: built offline; nothing in public/ loads from a host other than $SITE_HOST, and every other URL in it is"
+echo "   ours, an example host or allow-listed; accessibility $a11y; not checked: addresses a script builds while a page runs"

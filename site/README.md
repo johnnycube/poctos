@@ -20,16 +20,21 @@ A11Y=require ./check-offline.sh   # the same, and it fails where the accessibili
 
 `check-offline.sh` builds with `hugo --minify` inside `unshare -rn` (a user namespace without network), with
 `HUGO_MODULE_PROXY=off`, `GOFLAGS=-mod=vendor` and an empty Hugo cache, and fails on any build warning. Before the
-build it checks that the two forms of the accent in `assets/css/tokens.css` agree. Then it scans `public/`: anything
-that loads a resource (`src=`, `srcset=`, `<link href=`, `@import`, `url(`, iframes) must be on this site, and every
-other absolute URL must be on this site's host, name a host reserved for documentation (the guide's example
+build it checks that the two forms of the accent in `assets/css/tokens.css` agree. Then it scans `public/`. Every
+URL a page loads by its markup or its CSS must be on this site: the URL-bearing attributes of every tag, quoted or
+not, with tabs and line breaks dropped as a browser drops them, every `srcset` and `imagesrcset` candidate, a meta
+refresh, `<base>`, SVG `href` and `xlink:href`, `ping`, `url()`, `@import` and `image-set`; no page embeds an
+iframe, embed or object. What the scan does not read the way a browser would is refused: a backslash or a character
+reference (`&#64;`, `&colon;`) in a URL, `http:` or `https:` without `//`, another scheme but `data:` where a page
+loads, and whitespace, a quote, `<`, `>` or `@` in an authority. Every other absolute URL in any text file, its
+scheme in any case, must be on this site's host, name a host reserved for documentation (the guide's example
 endpoints) or be on the allow-list at the top of the script. Each judges the whole authority of a URL, up to `/`,
-`?`, `#`, a backslash, whitespace, a quote, `<` or `>` (for a resource also the `)` that ends a CSS `url()`): an
-authority with `@` is refused, the punctuation that ends a sentence or a bracket after a link (`)`, `,`, `.`) is
-then taken off its end, our host and an example host may carry a port and nothing else, and an allow-list entry's
-host must be the authority exactly, its path the start of the URL's path. `./check-offline.sh --self-test` runs only
-the check of these rules, which also runs before every build. Where unprivileged user namespaces are not available,
-it falls back to the environment variables alone and says so.
+`?`, `#`, a backslash, whitespace, a quote, a closing tag's `</` or a comment's `*/`: an authority with `@` is
+refused, the punctuation that ends a sentence after a link (`)`, `,`, `.`, `:`, `?`) is not part of it, our host and
+an example host may carry a port and nothing else, and an allow-list entry's host must be the authority exactly, its
+path the start of the URL's path. Not checked: an address that a script puts together while a page runs.
+`./check-offline.sh --self-test` runs only the check of these rules, which also runs before every build. Where
+unprivileged user namespaces are not available, it falls back to the environment variables alone and says so.
 
 Its last step runs `a11y-check.mjs` on `public/` in a headless Chromium:
 
