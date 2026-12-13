@@ -7,8 +7,9 @@
     type         SoftwareApplication (something people run) or SoftwareSourceCode (a library)
     software     map merged into the software's JSON-LD: applicationCategory, operatingSystem, programmingLanguage,
                  license (a URL) and so on, each a text or a list of texts. Only facts; nothing is added here that the
-                 project does not state. Hugo hands params over with lower-case keys, and schema.org's names are
-                 case-sensitive, so a name that is not in $names below is an error: add it there
+                 project does not state. `name` replaces the site's title as the name of the software. Hugo hands
+                 params over with lower-case keys, and schema.org's names are case-sensitive, so a name that is not in
+                 $names below is an error: add it there
   params.author  name and url
 */ -}}
 {{- $canonical := partial "docs/canonical.html" . -}}
@@ -49,8 +50,8 @@
   "url" $root
 -}}
 {{- with $author }}{{ $software = merge $software (dict "author" .) }}{{ end -}}
-{{- $names := slice "alternateName" "applicationCategory" "applicationSubCategory" "applicationSuite" "codeRepository" "downloadUrl"
-  "featureList" "installUrl" "isAccessibleForFree" "keywords" "license" "memoryRequirements" "operatingSystem" "permissions"
+{{- $names := slice "name" "alternateName" "applicationCategory" "applicationSubCategory" "applicationSuite" "codeRepository"
+  "downloadUrl" "featureList" "installUrl" "isAccessibleForFree" "keywords" "license" "memoryRequirements" "operatingSystem" "permissions"
   "processorRequirements" "programmingLanguage" "releaseNotes" "runtimePlatform" "sameAs" "screenshot" "softwareHelp"
   "softwareRequirements" "storageRequirements" -}}
 {{- range $key, $value := site.Params.seo.software -}}
