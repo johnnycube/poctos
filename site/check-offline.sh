@@ -437,6 +437,9 @@ self_test() {
   done
   page_ok '{"icons":[{"src":"//evil.com/i.png"}]}' webmanifest && { echo "FAIL: self-test: the page scan takes a manifest's foreign icon"; broken=1; }
   page_ok '{"icons":[{"src":"/i.png"}],"start_url":"/"}' webmanifest || { echo "FAIL: self-test: the page scan refuses a manifest of ours"; broken=1; }
+  # Markup in a script or a JSON string, which only the fallback pass reads (the page scan reads tags in HTML, XML and SVG).
+  page_ok "el.innerHTML='<img src=\"//evil.com/x.png\">';" js && { echo "FAIL: self-test: the fallback pass misses a script's markup"; broken=1; }
+  page_ok '{"c":"<img src=//evil.com/x.png>"}' json && { echo "FAIL: self-test: the fallback pass misses a JSON string's markup"; broken=1; }
   return "$broken"
 }
 self_test || exit 1
