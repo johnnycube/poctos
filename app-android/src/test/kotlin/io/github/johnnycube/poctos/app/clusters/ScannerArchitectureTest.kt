@@ -45,9 +45,9 @@ import kotlin.test.assertTrue
  * sockets (`javax.net`). And its probes: an anonymous subclass of an exception (`object : …Exception`, `Error`,
  * `Throwable`), an override of `toString`, with any modifiers, the system trace (`Trace.`, androidx's `trace(`,
  * `startMethodTracing`), a heap dump (`dumpHprof`), `MethodHandles`, a web view (`WebView`, `loadUrl`), the download
- * manager, a task description (the recents' label), a provider's insert, update or bulk insert and `contentValuesOf`, a
- * thread and its name (`Thread(`, `Thread.ofPlatform`, `ofVirtual`, `currentThread`, `.name =`, `setName`,
- * `thread(name=…)`), a coroutine's name (`CoroutineName(`), a message's object (`Message.obj`, `.obj =`), a shortcut
+ * manager, a task description (the recents' label), a provider's insert, update (by any receiver, as pock8s's) or bulk
+ * insert and `contentValuesOf`, a thread and its name (`Thread(`, `Thread.ofPlatform`, `ofVirtual`, `currentThread`,
+ * `.name =`, `setName`, `thread(name=…)`), a coroutine's name (`CoroutineName(`), a message's object (`Message.obj`, `.obj =`), a shortcut
  * (`ShortcutInfo`), a text spoken by the screen reader (`announceForAccessibility`) and the platform's HTTP stack
  * (`HttpEngine`). Such a word may stand only in the three exact spans of [ALLOWED_SPANS]: the picker's MIME type for
  * any type (star, slash, star, in quotes), which is the one string that holds a comment's opening, and the two
@@ -323,6 +323,9 @@ class ScannerArchitectureTest {
             "val e = object : java.lang.IllegalStateException() {}",
             "override final val message: String get() = text",
             "rows.insert(values)",
+            // pock8s's word list has any receiver's update, not only a resolver's: one held in another name.
+            "val r = contentResolver\nr.update(uri, values, null, null)",
+            "rows . update(values, null, null)",
             // The re-review's probes: toString with a modifier, a coroutine's name, androidx's trace, a shortcut, the
             // screen reader, the platform's HTTP stack, method tracing, the thread builders, a message's object.
             "override final fun toString() = text",
@@ -512,6 +515,7 @@ class ScannerArchitectureTest {
             Regex("""(?<!\w)Trace\s*\."""),
             Regex("""(?i)resolver\s*\.\s*(?:insert|update|bulkInsert)\s*\("""),
             Regex("""\.\s*insert\s*\("""),
+            Regex("""\.\s*update\s*\("""),
             Regex("""\.\s*name\s*=(?!=)"""),
             Regex("""\bThread\s*\("""),
             Regex("""(?<!\w)trace\s*\("""),
