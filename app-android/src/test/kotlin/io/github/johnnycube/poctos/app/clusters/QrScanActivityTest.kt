@@ -11,14 +11,18 @@ import android.util.Size
 import android.view.WindowManager
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import io.github.johnnycube.poctos.app.PoctosApplication
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,6 +37,30 @@ import kotlin.test.assertTrue
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA], application = ScanHostApplication::class)
 class QrScanActivityTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
+    private val camera = FakeScanCamera()
+    private val realProvider = QrScanActivity.cameraProvider
+
+    /** The camera is handed over a main-thread message later, as CameraX's future hands over its provider. */
+    @Before
+    fun fakeCamera() {
+        QrScanActivity.cameraProvider = { context, ready -> ContextCompat.getMainExecutor(context).execute { ready { camera } } }
+    }
+
+    @After
+    fun realCamera() {
+        QrScanActivity.cameraProvider = realProvider
+    }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    /** The scanner open, its camera bound to the test's provider. */
+    private fun scanning(): ActivityController<QrScanActivity> {
+        withCamera()
+        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
+        idle()
+        assertEquals(listOf("unbindAll", "bind"), camera.calls, "bound")
+        return controller
+    }
 
     private fun withCamera(granted: Boolean = true) {
         shadowOf(application.packageManager).setSystemFeature(PackageManager.FEATURE_CAMERA_ANY, true)
@@ -86,21 +114,33 @@ class QrScanActivityTest {
      * The minified check before 0.5.0 (MIN): with the scanner open, the system still listed poctos as a camera client
      * about 4 seconds after the power key. The camera went only with the activity's stop, through CameraX's lifecycle,
      * and Android may stop a finishing activity seconds after it finished, while the display sleeps. Now the camera is
-     * released the moment the scanner ends, before Android pauses or stops it, and only once.
+     * released the moment the scanner ends, before Android pauses or stops it, and only once: one unbind on the provider
+     * after the bind (review of 0.5.1, L1: the real bind hands over the release). Planted: the release not taken from
+     * the provider at the bind.
      */
     @Test
     fun `the camera is released the moment the import stops waiting, before the activity pauses`() {
-        withCamera()
-        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
-        var released = 0
-        controller.get().releaseCamera = { released++ }
+        val controller = scanning()
         (application as ScanHostApplication).scanWanted.value = false
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(1, released, "at the end of the scan")
+        idle()
+        assertEquals(1, camera.releasesAfterBind, "at the end of the scan")
         assertEquals(Lifecycle.State.RESUMED, controller.get().lifecycle.currentState, "Android has not paused it yet")
 
         controller.pause().stop().destroy()
-        assertEquals(1, released, "once")
+        assertEquals(1, camera.releasesAfterBind, "once")
+    }
+
+    /** A decoded code ends the scan and releases the camera there, on the main thread, before the result goes back. */
+    @Test
+    fun `the decode releases the camera`() {
+        val controller = scanning()
+        controller.get().analyse(qrFrame("context: poctos"))
+        idle()
+        assertEquals(1, camera.releasesAfterBind)
+        assertEquals(Activity.RESULT_OK, shadowOf(controller.get()).resultCode)
+        assertEquals(1, (application as ScanHostApplication).delivered.size)
+        controller.pause().stop()
+        assertEquals(1, camera.releasesAfterBind, "once")
     }
 
     /**
@@ -109,32 +149,26 @@ class QrScanActivityTest {
      */
     @Test
     fun `the screen going off ends the scan and releases the camera at the pause`() {
-        withCamera()
-        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
-        var released = 0
-        controller.get().releaseCamera = { released++ }
+        val controller = scanning()
         @Suppress("DEPRECATION")
         shadowOf(application.getSystemService(PowerManager::class.java)).setIsInteractive(false)
 
         controller.pause()
 
-        assertEquals(1, released)
+        assertEquals(1, camera.releasesAfterBind)
         assertTrue(controller.get().isFinishing)
         assertEquals(Activity.RESULT_CANCELED, shadowOf(controller.get()).resultCode)
         controller.stop()
-        assertEquals(1, released)
+        assertEquals(1, camera.releasesAfterBind)
     }
 
     /** A pause with the screen on (a system dialog over it) keeps the scan and the camera. */
     @Test
     fun `a pause with the screen on keeps the scan`() {
-        withCamera()
-        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
-        var released = 0
-        controller.get().releaseCamera = { released++ }
+        val controller = scanning()
         controller.pause()
         assertFalse(controller.get().isFinishing)
-        assertEquals(0, released)
+        assertEquals(0, camera.releasesAfterBind)
         controller.resume()
         assertFalse(controller.get().isFinishing)
     }
@@ -142,14 +176,46 @@ class QrScanActivityTest {
     /** Home or another app: the stop ends the scan and releases the camera there, not only at the destroy. */
     @Test
     fun `the stop releases the camera`() {
+        val controller = scanning()
+        controller.pause()
+        assertEquals(0, camera.releasesAfterBind)
+        controller.stop()
+        assertEquals(1, camera.releasesAfterBind)
+    }
+
+    /**
+     * Review of 0.5.1, L2: a provider that fails after the scan was cancelled (the import stopped waiting first) must not
+     * turn the cancel into "no camera".
+     */
+    @Test
+    fun `a provider failing after a cancel keeps the cancel`() {
+        val pending = PendingCameraProvider()
+        QrScanActivity.cameraProvider = pending.provide
         withCamera()
         val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
-        var released = 0
-        controller.get().releaseCamera = { released++ }
-        controller.pause()
-        assertEquals(0, released)
-        controller.stop()
-        assertEquals(1, released)
+        idle()
+        (application as ScanHostApplication).scanWanted.value = false
+        idle()
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(controller.get()).resultCode)
+
+        pending.fail(IllegalStateException())
+        idle()
+
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(controller.get()).resultCode)
+        assertEquals(emptyList(), camera.calls)
+    }
+
+    /** A provider that fails while the scan waits still says there is no camera. */
+    @Test
+    fun `a provider failing while the scan waits says no camera`() {
+        val pending = PendingCameraProvider()
+        QrScanActivity.cameraProvider = pending.provide
+        withCamera()
+        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
+        pending.fail(IllegalStateException())
+        idle()
+        assertTrue(controller.get().isFinishing)
+        assertEquals(QrScanActivity.RESULT_NO_CAMERA, shadowOf(controller.get()).resultCode)
     }
 
     /** A rotation keeps it. */

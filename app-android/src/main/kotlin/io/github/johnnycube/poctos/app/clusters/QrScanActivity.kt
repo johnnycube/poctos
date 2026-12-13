@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.app.clusters
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.PowerManager
@@ -16,6 +17,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -24,6 +26,7 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import io.github.johnnycube.poctos.R
 import kotlinx.coroutines.flow.StateFlow
@@ -81,10 +84,9 @@ class QrScanActivity : ComponentActivity() {
 
     /**
      * Lets go of the camera now: the provider's unbind once the use cases were handed to it, nothing before. Called on
-     * the main thread when the scanner ends, once. The tests count it here, as Robolectric has no camera to bind.
+     * the main thread when the scanner ends, once. The tests see it on their provider ([cameraProvider]).
      */
-    @VisibleForTesting
-    internal var releaseCamera: () -> Unit = {}
+    private var releaseCamera: () -> Unit = {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -147,15 +149,15 @@ class QrScanActivity : ComponentActivity() {
                 addView(hint, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             },
         )
-        val future = ProcessCameraProvider.getInstance(this)
-        future.addListener({
-            val provider = try {
-                future.get()
+        cameraProvider(this) provided@{ ready ->
+            val camera = try {
+                ready()
             } catch (_: Exception) {
-                finishWith(RESULT_NO_CAMERA)
-                return@addListener
+                // A provider that fails after the scan ended (a cancel, the lock) must not overwrite that result.
+                if (done.compareAndSet(false, true)) finishWith(RESULT_NO_CAMERA)
+                return@provided
             }
-            if (done.get() || isFinishing) return@addListener
+            if (done.get() || isFinishing) return@provided
             val selector = analysisResolution()
             val previewUse = Preview.Builder().setResolutionSelector(selector).build().also { it.surfaceProvider = preview.surfaceProvider }
             val analysisUse = ImageAnalysis.Builder()
@@ -163,19 +165,21 @@ class QrScanActivity : ComponentActivity() {
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
                 .also { it.setAnalyzer(analysis, ::analyse) }
-            releaseCamera = provider::unbindAll
+            releaseCamera = camera::unbindAll
             try {
-                provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, previewUse, analysisUse)
+                camera.unbindAll()
+                camera.bind(this, CameraSelector.DEFAULT_BACK_CAMERA, previewUse, analysisUse)
             } catch (_: IllegalArgumentException) {
                 finishWith(RESULT_NO_CAMERA)
             } catch (_: IllegalStateException) {
                 finishWith(RESULT_NO_CAMERA)
             }
-        }, ContextCompat.getMainExecutor(this))
+        }
     }
 
-    private fun analyse(image: ImageProxy) {
+    /** The analyser of each frame, on the analysis thread. The tests hand it frames, as Robolectric has no camera. */
+    @VisibleForTesting
+    internal fun analyse(image: ImageProxy) {
         image.use {
             if (done.get()) return
             val plane = it.planes.firstOrNull() ?: return
@@ -203,6 +207,18 @@ class QrScanActivity : ComponentActivity() {
         const val RESULT_CAMERA_DENIED = RESULT_FIRST_USER + 1
         const val RESULT_NO_CAMERA = RESULT_FIRST_USER + 2
 
+        /**
+         * Where the scanner gets its camera: CameraX's process provider, handed over on the main thread once it is ready
+         * (`ready` gives it, or throws the provider's failure). The tests hand it a camera of their own, to see each bind
+         * and unbind, as Robolectric has no camera. CameraX's `LifecycleCameraProvider` would be the natural seam, but
+         * `ProcessCameraProvider` 1.7.0 does not implement it.
+         */
+        @VisibleForTesting
+        internal var cameraProvider: (Context, (ready: () -> ScanCamera) -> Unit) -> Unit = { context, onReady ->
+            val future = ProcessCameraProvider.getInstance(context)
+            future.addListener({ onReady { ProcessScanCamera(future.get()) } }, ContextCompat.getMainExecutor(context))
+        }
+
         /** The analysis size asked for: about 6 pixels per module for a version 30 code that fills 80 % of the short side. */
         val ANALYSIS_SIZE = Size(1920, 1080)
 
@@ -218,4 +234,20 @@ class QrScanActivity : ComponentActivity() {
         private const val PADDING = 48
         private const val HINT_BACKGROUND = 0x99000000.toInt()
     }
+}
+
+/** What the scanner needs of CameraX's provider: bind its use cases to the scanner's lifecycle, and let go of the camera. */
+internal interface ScanCamera {
+    fun bind(owner: LifecycleOwner, selector: CameraSelector, vararg useCases: UseCase)
+
+    fun unbindAll()
+}
+
+/** CameraX's process provider, as the scanner uses it. */
+private class ProcessScanCamera(private val provider: ProcessCameraProvider) : ScanCamera {
+    override fun bind(owner: LifecycleOwner, selector: CameraSelector, vararg useCases: UseCase) {
+        provider.bindToLifecycle(owner, selector, *useCases)
+    }
+
+    override fun unbindAll() = provider.unbindAll()
 }

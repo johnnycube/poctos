@@ -25,5 +25,6 @@
   clipboard, cleared or replaced, and when poctos locks. Not yet tried on an emulator or a device.
 - **The QR scanner lets go of the camera at once** when it closes: when poctos locks, when the screen goes off and when
   you leave the app. It used to release the camera only when Android stopped the scanner, which can come seconds
-  later while the screen is off; on an emulator Android still listed poctos as using the camera about 4 seconds after
-  the power key, in one of two checks. Not yet tried on an emulator or a device.
+  later while the screen is off. In one sample on an emulator, not repeated, Android still listed poctos as using the
+  camera about 4 seconds after the power key; an earlier walk saw no camera client 5 seconds after the screen went off.
+  Not yet tried on an emulator or a device.

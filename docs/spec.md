@@ -244,7 +244,9 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   leaving the app or turning the screen off ends the scan, so it never stays over an app that locks. It releases the
   camera the moment it ends, by whichever way (`releaseCamera`, the provider's unbind), not at the stop CameraX waits
   for: Android pauses an activity at the power key at once but may stop a finishing one seconds later while the display
-  sleeps.
+  sleeps. The tests hand the scanner a camera of their own (`QrScanActivity.cameraProvider`, a `ScanCamera`, which
+  `ProcessCameraProvider` stands behind in the app) and see the one unbind after the bind; a provider that fails after
+  the scan ended keeps that end's result.
 - **Behind the lock.** The first decoded result goes to the app-scoped `TalosconfigSources` in memory, never into the
   result intent, and is handed on once. It is kept only when it arrives while a scan waits and the app is unlocked
   (`deliverScan`, on the main thread, where the lock flips), and handed on only if the app is still unlocked when the
