@@ -83,7 +83,7 @@ object SameCode {
     fun releaseSourceProblems(sources: File): List<String> =
         sources.walkTopDown().filter { it.isFile }.map { it.relativeTo(sources).invariantSeparatorsPath }
             .filterNot { it.startsWith("kotlin/") }.sorted()
-            .map { "src/release/$it is not Kotlin: the minified build compiles only src/release/kotlin, so it would not have it." }
+            .map { "src/release/$it is outside src/release/kotlin, the only part the minified build compiles, so it would not have it." }
             .toList()
 
     /** Elements, attributes and text of [xml], without comments, layout and namespace declarations; null if it is not XML. */

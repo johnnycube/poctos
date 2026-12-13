@@ -63,7 +63,9 @@ class LiveTalosTest {
                     assertTrue(named != null && KubernetesServer.of(named.host, named.port) != null, "$kubernetes")
                     assertTrue((apiServerPort as Outcome.Success).value != null, "$apiServerPort")
                 }
-                val ids = (services as? Outcome.Success)?.value?.map { it.id }.orEmpty()
+                assertTrue(services is Outcome.Success, "$services")
+                val ids = (services as Outcome.Success).value.map { it.id }
+                for (busy in BUSY.filterIsInstance<LogSource.Service>()) assertTrue(busy.id in ids, "${busy.id} not in $ids")
                 for (source in ids.map(LogSource::Service) + LogSource.Kernel) {
                     val first = firstLines(session.log(member.node, source, tailLines = 3))
                     println("  log $source: ${first.map { (it as? LogEvent.Line)?.line?.text?.take(80) ?: it }}")

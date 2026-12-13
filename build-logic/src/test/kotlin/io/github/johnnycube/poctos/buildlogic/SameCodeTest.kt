@@ -162,7 +162,7 @@ class SameCodeTest {
      * alone, into the two files the comparison leaves out, and the minified check would prove an app without it.
      */
     @Test
-    fun `the release sources may hold Kotlin only`() {
+    fun `the release sources hold nothing outside src-release-kotlin`() {
         assertEquals(emptyList(), SameCode.releaseSourceProblems(sources("kotlin/io/x/ReleaseOnly.kt" to "package io.x")))
         assertEquals(emptyList(), SameCode.releaseSourceProblems(sources()))
         val problems = SameCode.releaseSourceProblems(
