@@ -254,8 +254,8 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   own details page and nothing else (`AppSettingsPageTest`).
 - **Known limit.** In the JVM test ZXing reads a version 40 code (2,953 bytes) at 1920x1080 only when it fills about
   90 % of the short side; at 70 % it does not. The guide says to bring the phone closer. Whether a phone reads a
-  version 30 to 32 code within a few seconds is the phone check of 0.5 (S7); if it does not, Q140's option B (gzip)
-  comes back.
+  version 30 to 32 code within a few seconds is a phone check that is still open: the walk of 0.5 (S7) ran on an
+  emulator, whose camera was given a picture of a code. If a phone does not, Q140's option B (gzip) comes back.
 
 ### Member list
 
@@ -397,8 +397,9 @@ scroll position, so a resize that switches between them keeps the place.
 
 Backlog P2-8, owner decisions Q142 and Q143 (11 December 2026). poctos hands pock8s the address of the cluster's
 Kubernetes API, and nothing else; pock8s finds its own cluster by it, after its own unlock. **Both sides are built**:
-poctos's sender, and pock8s's receiver in pock8s's main for its 0.4 (its M7-6, step S5 of 0.5). No released pock8s can
-be told a cluster yet, and the two have not been tried together (S7). poctos does not fetch a kubeconfig for pock8s: Talos gives one only to `os:admin`, each one is a new cluster-admin
+poctos's sender, released in poctos 0.5.0, and pock8s's receiver (its M7-6, step S5 of 0.5), released in pock8s 0.4.0
+together with it. The two were tried together on an emulator with debug builds (S7, 13 December 2026), not yet as
+release builds on a phone. poctos does not fetch a kubeconfig for pock8s: Talos gives one only to `os:admin`, each one is a new cluster-admin
 certificate, and a credential would cross between two apps.
 
 **The address.** `talosctl kubeconfig` writes the cluster endpoint of the machine config, so that is the address pock8s
@@ -1631,8 +1632,8 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
 1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
 
 - **The bridges of 0.5** are built on poctos's side: the link to pock8s (P2-8), QR import (P2-4) and Omni and proxy
-  endpoints (P2-11), see "Open in pock8s", "QR import" and "Omni and proxy endpoints". pock8s's side of the link is
-  still to come.
+  endpoints (P2-11), see "Open in pock8s", "QR import" and "Omni and proxy endpoints", and released in 0.5.0.
+  pock8s's side of the link is released in pock8s 0.4.0.
 - **Writes** come in 0.6 (P2-3): reboot and shutdown, and nothing else. Built; see "Writes".
 - **After 1.0:** the upgrade (Q66, P2-26); force, the staged upgrade and the power cycle (Q68, P2-27); a write that
   etcd's quorum or the only control plane node would not survive, allowed after a warning (Q67, P2-28).
