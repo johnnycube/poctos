@@ -118,12 +118,28 @@ class KubernetesAddressTest {
         assertEquals(Outcome.Success(null), ask { it.apiServerPort(node, "") }, "a name discovery may send, and no crash")
     }
 
-    /** N1: the address costs a read of these two kinds and nothing else; never the machine config, which `os:reader` may not read. */
+    /**
+     * N1: the address costs a read of these two kinds and nothing else; never the machine config, which `os:reader` may
+     * not read. Also when the node has no `k8s-cluster` entry, and no member of that id, where a fallback would ask more
+     * (S6 re-review, plant 9b).
+     */
     @Test
     fun onlyTheEndpointsAndDiscoveryAreAsked() = runBlocking<Unit> {
         apid.cosi(listOf(endpoints(listed), member("cp-1", controlPlane)))
         ask { it.kubernetesEndpoint(node) }
         ask { it.apiServerPort(node, "cp-1") }
+        assertOnlyTheEndpointsAndDiscoveryAsked()
+    }
+
+    @Test
+    fun onlyTheEndpointsAndDiscoveryAreAskedWithoutTheClustersEntry() = runBlocking<Unit> {
+        apid.cosi(listOf(endpoints(listed, id = "another"), member("cp-2", controlPlane)))
+        assertEquals(Outcome.Success(null), ask { it.kubernetesEndpoint(node) })
+        assertEquals(Outcome.Success(null), ask { it.apiServerPort(node, "cp-1") })
+        assertOnlyTheEndpointsAndDiscoveryAsked()
+    }
+
+    private fun assertOnlyTheEndpointsAndDiscoveryAsked() {
         val asked = apid.requests.map { request ->
             val body = FakeApid.grpcBody(request)
             when (request.url.encodedPath) {

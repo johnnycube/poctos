@@ -132,7 +132,10 @@ class ClusterNoticesUiTest {
         }
     }
 
-    /** L3: while the address is asked the block already stands, as high as it will be, and its action waits. */
+    /**
+     * L3: while the address is asked the block already stands, as high as it will be, and its action waits. An answer
+     * without an address keeps that height too (S6 re-review): the line of the address stays, empty.
+     */
     @Test
     fun whileTheAddressIsAskedTheBlockKeepsItsPlace() = runDesktopComposeUiTest(width = 400, height = 1600) {
         val intents = mutableListOf<MembersIntent>()
@@ -145,6 +148,13 @@ class ClusterNoticesUiTest {
         bridge = MachineSamples.bridge
         assertEquals(asking, onNodeWithTag(BridgeTags.BRIDGE).getUnclippedBoundsInRoot(), "nothing moves when the address comes")
         onNodeWithTag(BridgeTags.OPEN).assertIsEnabled()
+
+        bridge = MachineSamples.bridge.copy(api = null)
+        onNodeWithTag(BridgeTags.OPEN).assertIsNotEnabled()
+        bridge = MachineSamples.bridge.copy(api = KubernetesApi.Unknown)
+        onNodeWithTag(BridgeTags.ADDRESS).assertTextEquals("Kubernetes address unknown")
+        onNodeWithTag(BridgeTags.OPEN).assertTextEquals("Open pock8s").assertIsEnabled()
+        assertEquals(asking, onNodeWithTag(BridgeTags.BRIDGE).getUnclippedBoundsInRoot(), "nothing moves when no address comes")
     }
 
     /** N3: what the tap found is announced; the sentence is a polite live region. */

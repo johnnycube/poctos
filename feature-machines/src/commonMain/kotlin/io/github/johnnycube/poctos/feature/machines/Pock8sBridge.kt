@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -87,8 +89,12 @@ internal fun Pock8sBridgeBlock(bridge: Pock8sBridge, onOpen: () -> Unit) {
                 AddressSkeleton()
             } else {
                 Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = colors.text)
-                bridge.api?.server?.let {
-                    UntrustedText(it.url, style = PoctosTheme.type.monoSmall, color = colors.text, maxLines = ADDRESS_LINES)
+                val server = bridge.api?.server
+                if (server != null) {
+                    UntrustedText(server.url, style = PoctosTheme.type.monoSmall, color = colors.text, maxLines = ADDRESS_LINES)
+                } else {
+                    // No address: its line stays, empty, so the block keeps the height it had while it asked.
+                    BasicText(" ", Modifier.clearAndSetSemantics {}, style = PoctosTheme.type.monoSmall, maxLines = 1)
                 }
             }
         }
