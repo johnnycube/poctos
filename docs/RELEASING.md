@@ -55,12 +55,12 @@ What the build does with them (`ReleaseSigning` in `build-logic`, wired in `app-
 `releaseApk` copies the signed APK to `app-android/build/outputs/release/poctos-<version>.apk` and writes
 `poctos-<version>.apk.sha256` beside it. It runs `verifyReleaseManifest` first.
 
-The password is read at configuration time of an invocation that names `releaseApk`, and handed to the Android Gradle plugin. It is never printed, never put
-into `BuildConfig` or resources, and `ReleaseSigning.Key.toString()` leaves it out. After a signed build of 0.1.0 it
-was found nowhere in `build/`, `.gradle/` or the build log. The configuration cache is off in this repository; if it
-is ever turned on, Gradle keeps the password in its encrypted cache under `.gradle/configuration-cache`. Keystores
-and password files are git-ignored (`*.jks`, `*.keystore`, `*.p12`, `*.pfx`, `*.password`) as a second line; they
-belong outside the repository anyway.
+The password is read at configuration time of an invocation that names `releaseApk`, and handed to the Android
+Gradle plugin. It is never printed, never put into `BuildConfig` or resources, and `ReleaseSigning.Key.toString()`
+leaves it out. After a signed build of 0.1.0 it was found nowhere in `build/`, `.gradle/` or the build log. The
+configuration cache is off in this repository; if it is ever turned on, Gradle keeps the password in its encrypted
+cache under `.gradle/configuration-cache`. Keystores and password files are git-ignored (`*.jks`, `*.keystore`,
+`*.p12`, `*.pfx`, `*.password`) as a second line; they belong outside the repository anyway.
 
 ### Backup
 
@@ -201,9 +201,10 @@ and says so on the lock screen. `verifyMinifiedIsRelease` builds both APKs and f
 the files of the release APK byte for byte: dex, native libraries, resource files and assets; all but the manifest,
 the resource table with the app's name, and the signature. For those two it checks their source instead:
 `app-android/src/minified` may hold its manifest with the debuggable flag and `res/values/strings.xml` with the
-app's name, and nothing else. It is part of `./gradlew build`, and no minified APK is assembled without it. It has
-no demo clusters, so it needs a throwaway cluster (`CONTRIBUTING.md`, "Commands": the docker cluster and its `os:reader`
-talosconfig).
+app's name, and nothing else; `app-android/src/release` may hold Kotlin only, the code the minified build compiles
+as well, since a manifest or a resource there would reach the release APK alone. It is part of `./gradlew build`,
+and no minified APK is assembled without it. It has no demo clusters, so it needs a throwaway cluster (`CONTRIBUTING.md`,
+"Commands": the docker cluster and its `os:reader` talosconfig).
 
 ```
 ./gradlew :app-android:verifyMinifiedIsRelease

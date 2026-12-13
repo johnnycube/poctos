@@ -16,8 +16,9 @@ import io.github.johnnycube.poctos.ui.theme.Dimensions
 
 /**
  * A screen's title with its actions. They share a line while the whole title fits beside the actions. A title that does
- * not, a long hostname on a phone or any title at a large font size, moves below them and takes the full width on as many lines as it needs: the actions
- * keep their place, and nothing of the name is cut.
+ * not, a long hostname on a phone or any title at a large font size, moves below them and takes the full width: the
+ * actions keep their place. This layout cuts nothing, but the title draws as many lines as it allows; a title that
+ * must stay whole is drawn without a line limit.
  *
  * A screen reader goes by position, and would then read the actions before the heading they belong to. So the two are
  * one traversal group, and in it the title is a group of its own with the lower index: Compose sorts only groups and

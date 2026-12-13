@@ -156,4 +156,28 @@ class SameCodeTest {
             assertTrue(problems.single().startsWith("src/minified/res/values/strings.xml "), problems.single())
         }
     }
+
+    /**
+     * The minified build compiles only `src/release/kotlin`. A manifest or a resource there would reach the release APK
+     * alone, into the two files the comparison leaves out, and the minified check would prove an app without it.
+     */
+    @Test
+    fun `the release sources may hold Kotlin only`() {
+        assertEquals(emptyList(), SameCode.releaseSourceProblems(sources("kotlin/io/x/ReleaseOnly.kt" to "package io.x")))
+        assertEquals(emptyList(), SameCode.releaseSourceProblems(sources()))
+        val problems = SameCode.releaseSourceProblems(
+            sources(
+                "kotlin/io/x/ReleaseOnly.kt" to "package io.x",
+                "AndroidManifest.xml" to manifest,
+                "res/values/bools.xml" to "<resources><bool name=\"strict\">false</bool></resources>",
+                "resources/x.properties" to "a=b",
+                "kotlinx/Y.kt" to "package y",
+            ),
+        )
+        assertEquals(4, problems.size, problems.toString())
+        assertEquals(
+            listOf("AndroidManifest.xml", "kotlinx/Y.kt", "res/values/bools.xml", "resources/x.properties"),
+            problems.map { it.removePrefix("src/release/").substringBefore(" ") },
+        )
+    }
 }

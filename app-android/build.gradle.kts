@@ -195,8 +195,10 @@ androidComponents {
     val verifyMinified = tasks.register<VerifySameCode>("verifyMinifiedIsRelease") {
         group = "verification"
         description = "Fails unless the minified APK holds the files of the release APK: dex, libraries, resources, assets."
-        // The manifest and the resource table are not compared: their only source is checked instead.
+        // The manifest and the resource table are not compared: their sources are checked instead, what src/minified
+        // adds and that src/release holds only the Kotlin the minified build compiles too.
         minifiedSources.set(layout.projectDirectory.dir("src/minified"))
+        releaseSources.set(layout.projectDirectory.dir("src/release"))
         report.set(layout.buildDirectory.file("reports/minified-is-release.txt"))
     }
     onVariants(selector().withBuildType("release")) { variant ->
@@ -230,7 +232,7 @@ androidComponents {
     val signingProblem = (releaseSigning as? ReleaseSigning.Misconfigured)?.problem
     val checkSigning = tasks.register("checkReleaseSigning") {
         group = "verification"
-        description = "Fails if release signing is configured but cannot sign (docs/RELEASING.md)."
+        description = "Fails if releaseApk was asked for and the signing settings cannot sign (docs/RELEASING.md)."
         doLast { if (signingProblem != null) throw GradleException("$signingProblem See docs/RELEASING.md.") }
     }
     tasks.matching { it.name == "packageRelease" }.configureEach { dependsOn(checkSigning) }

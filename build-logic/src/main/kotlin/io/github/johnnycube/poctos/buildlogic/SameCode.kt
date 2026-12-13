@@ -27,7 +27,8 @@ import javax.xml.parsers.DocumentBuilderFactory
  *
  * Three things differ by design and are left out: the manifest (application id, `android:debuggable`), the resource
  * table (the app's name) and `META-INF` (the signature and the build's own metadata). For the first two the check
- * looks at their source instead, [ownSourceProblems].
+ * looks at their sources instead: what `src/minified` adds, [ownSourceProblems], and what `src/release` holds, which
+ * the minified build compiles only in part, [releaseSourceProblems].
  */
 object SameCode {
     /** The SHA-256 of every compared file of [apk], by its name in the APK. */
@@ -73,6 +74,17 @@ object SameCode {
                     else -> null
                 }
             }.toList()
+
+    /**
+     * One line per file of [sources], the release build type's own source set, outside `kotlin/`. The minified build
+     * adds only `src/release/kotlin` to its sources, so a manifest or a resource there would reach the release APK
+     * alone, into the manifest and the resource table that the comparison leaves out.
+     */
+    fun releaseSourceProblems(sources: File): List<String> =
+        sources.walkTopDown().filter { it.isFile }.map { it.relativeTo(sources).invariantSeparatorsPath }
+            .filterNot { it.startsWith("kotlin/") }.sorted()
+            .map { "src/release/$it is not Kotlin: the minified build compiles only src/release/kotlin, so it would not have it." }
+            .toList()
 
     /** Elements, attributes and text of [xml], without comments, layout and namespace declarations; null if it is not XML. */
     private fun shape(xml: String): String? {
@@ -130,6 +142,11 @@ abstract class VerifySameCode : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val minifiedSources: DirectoryProperty
 
+    /** `src/release`: the release build type's own sources, of which the minified build compiles the Kotlin. */
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val releaseSources: DirectoryProperty
+
     @get:OutputFile
     abstract val report: RegularFileProperty
 
@@ -140,7 +157,8 @@ abstract class VerifySameCode : DefaultTask() {
                 .ifEmpty { throw GradleException("No APK in ${directory.get().asFile}.") }
 
         // A signed and an unsigned release APK may lie side by side, one of them from an earlier run: each is compared.
-        val problems = SameCode.ownSourceProblems(minifiedSources.get().asFile) + apks(releaseApk).flatMap { release ->
+        val problems = SameCode.ownSourceProblems(minifiedSources.get().asFile) +
+            SameCode.releaseSourceProblems(releaseSources.get().asFile) + apks(releaseApk).flatMap { release ->
             val expected = SameCode.digests(release)
             apks(minifiedApk).flatMap { minified ->
                 SameCode.differences(expected, SameCode.digests(minified)).map { "${minified.name} against ${release.name}: $it" }
