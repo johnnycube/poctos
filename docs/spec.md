@@ -51,7 +51,9 @@ the requests in flight, the narrower keep rules, the licence texts in the APK, a
 v0.2.0. 0.2.0 adds, early, the logs of 0.3, the reading of 0.4, the reboot and shutdown of 0.6 and the licence
 screen of 1.0, built against talos-kmp v0.3.1. 0.3.0 adds the empty states and the member list's sort kept across a
 restart, the lock on return after the device slept and the confirmations only the compiler lets the sheet make, on
-the same talos-kmp v0.3.1.
+the same talos-kmp v0.3.1. 0.5.0 adds the bridges of 0.5: the QR import, "Open in pock8s", and Omni and proxy
+endpoints, with the clipboard's clear on return and at screen-off, built against talos-kmp v0.4.0. There was no
+0.4.0.
 
 Not in milestone 1: logs and dmesg, any write (reboot, shutdown, reset, apply config), Kubernetes integration, QR
 import, store listings, iOS, desktop and web apps.
@@ -1621,7 +1623,7 @@ connect without their keys.
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
 SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import (CameraX's camera-core brings two native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the four ABIs, beside SQLCipher's and androidx.graphics's). talos-kmp as an included build, with Wire,
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
-0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 from 0.5 on). minSdk 30, targetSdk 37.
+0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 for 0.5.0). minSdk 30, targetSdk 37.
 
 ## Decided for later versions
 

@@ -12,7 +12,7 @@ behind a write window. The sibling of [pock8s](https://github.com/johnnycube/poc
 the same design and the same quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath.
 Android first. Kotlin Multiplatform, Compose Multiplatform.
 
-## Status: 0.3.0
+## Status: 0.5.0
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
 window. Signed APKs are attached to the [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium
@@ -21,9 +21,12 @@ can follow them. Check the signing certificate before installing, see
 
 What it does:
 
-- **Import a talosconfig** from a file or the clipboard (the clipboard is cleared after reading it). Choose its
+- **Import a talosconfig** from a file, the clipboard (cleared after reading it) or a QR code: one code with the
+  talosconfig as plain text, scanned with the camera, which is asked for only then; no picture is stored. Choose its
   contexts, then review each one before anything is stored: endpoints, nodes, the full SHA-256 fingerprint of the
-  cluster CA, the certificate's expiry and key type, and what its Talos roles allow.
+  cluster CA, the certificate's expiry and key type, and what its Talos roles allow. A context that signs in
+  through Omni is refused with that reason; an endpoint written as `https://talos.example` goes to port 443, as
+  `talosctl` sends it.
 - **Read-only certificates recommended.** For everything but reboot and shutdown a certificate with the `os:reader`
   role is all poctos needs, and the safest one to keep on a phone. An `os:admin` or `os:operator` certificate gets a
   visible warning but can still be imported; register the cluster twice to keep one of each. Create a reader
@@ -43,13 +46,19 @@ What it does:
   nothing starts again until you unlock.
 - **Machines:** a cluster's members from discovery, each with its own status. A machine shows its status and unmet
   conditions, Talos version, memory and load, its services with unhealthy ones on top, and on control plane nodes
-  the etcd member status and member list. A node or a call that fails says so in its place; nothing is hidden.
+  the etcd member status and member list. A node or a call that fails says so in its place; nothing is hidden. An
+  endpoint whose name the node's certificate lacks is named, with what to add to `machine.certSANs`.
+- **Open in pock8s:** the member list shows the address of the cluster's Kubernetes API and hands it, and nothing
+  else, to a pock8s its developer signed, when you tap. pock8s 0.4.0 and newer open the cluster with that address;
+  an older pock8s is opened without one.
 - **More to read:** disks, mounts, network links and addresses of a machine as `talosctl get` shows them; the
   cluster's health above the member list, with etcd's quorum; warnings for client certificates and CAs that run out
   and for machines on different Talos versions.
 - **Logs:** a service's log and the kernel log of a machine, followed as `talosctl logs -f` and `talosctl dmesg -f`
   do, with pause, filter and wrap. Lines stay in memory only; a copy is marked sensitive and leaves the clipboard
-  after a minute and on lock, if nothing else was copied since.
+  after a minute, on lock and as the screen goes off, if nothing else was copied since. Android lets poctos look at
+  the clipboard only while it is in front, so a clear that falls due while you are in another app happens the moment
+  you are back in poctos.
 - **Reboot and shut down** one machine at a time, with an `os:operator` or `os:admin` certificate, only inside a
   10-minute write window your fingerprint or screen lock opens. A reboot is confirmed by holding its button, a
   shutdown by typing the hostname; a write that would cost etcd its quorum is refused. Every write is checked again
@@ -68,8 +77,8 @@ What it does:
 What it does not do yet:
 
 - No upgrade, reset or apply config; upgrading waits until after 1.0.
-- No Kubernetes view; that is pock8s.
-- No QR import.
+- No Kubernetes view; that is pock8s, which the member list opens.
+- No sign-in through Omni; a talosconfig with a client certificate works.
 - No iOS, desktop or web app; the shared modules are multiplatform, the gateway is JVM only for now.
 - No store listing. The APK is attached to each GitHub Release; F-Droid follows once the repository is public.
 
