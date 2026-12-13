@@ -7,27 +7,33 @@
 
 - **Import a talosconfig from a QR code.** The import's first step has a third source, "Scan a QR code", beside the
   file and the clipboard. It reads one QR code that holds the talosconfig as plain text, up to 2,953 bytes, enough
-  for one read-only context; a larger talosconfig stays a file. The scanned text goes through the same contexts, role
-  warning and review as a file. The camera is asked for when you tap "Scan a QR code" and at no other time; the code
-  is decoded on the phone, no picture is stored, and the scanner opens only while the import waits for it and poctos
-  is unlocked; it ends when you leave the app, when the screen goes off and at once when poctos locks. A phone
-  without a camera is told so before anything is asked. Put only a read-only key in a QR code, and close it as soon
-  as poctos says "Scanned".
+  for one context with an `os:reader` key; a larger talosconfig stays a file. The scanned text goes through the same
+  contexts, role warning and review as a file. The camera is asked for when you tap "Scan a QR code" and at no other
+  time; the code is decoded on the phone, no picture is stored, and the scanner opens only while the import waits
+  for it and poctos is unlocked; it ends when you leave the app, when the screen goes off and at once when poctos
+  locks. A phone without a camera is told so before anything is asked. Put only an `os:reader` talosconfig in a QR
+  code, and close the code where it is shown, on the other screen or the printout, as soon as poctos says "Scanned".
+  Not tried yet with a real camera: the scan was tested with generated codes on a computer only.
 
-- **Open the same cluster in pock8s.** The member list shows the address of the cluster's Kubernetes API, and **Open in
-  pock8s** hands it to pock8s: the address and nothing else, only when you tap, and only to a pock8s that its developer
-  signed. It needs a pock8s that can take an address from another app, which no released version does yet (pock8s 0.4
-  will); an older one is opened and you choose the cluster there.
+- **Open the same cluster in pock8s.** The member list shows the address of the cluster's Kubernetes API and a
+  button for pock8s. pock8s 0.4, released together with this version, can take the address from another app: with it
+  the button says **Open in pock8s** and hands pock8s the address and nothing else, only when you tap, and only to a
+  pock8s that its developer signed. With an older pock8s the button says **Open pock8s**, opens it, and you choose
+  the cluster there. Not tried on a phone yet, and neither is the check of who signed pock8s, which only Android on
+  a device can make.
 
 ## Changed
 
 - **A file you pick while poctos locks behind the picker is read after the unlock**, once, instead of being dropped.
   While it is read the import shows "Reading the talosconfig". A lock during the read stops it and drops what it had
-  read, and the screen says so after the unlock; a file that has not arrived after 30 seconds (an app that fetches it
-  from the network, say) is given up with its own sentence. A second tap on **Open file** or **Scan a QR code** while
-  one is open does nothing.
-- **The import's review shows every endpoint and node whole**, at any font size, the longest address a talosconfig
-  can name included.
+  read, and the screen says so after the unlock; a file that has not arrived after 30 seconds (an app that fetches
+  it from the network, say) is given up with its own sentence. A second tap on **Open file** or **Scan a QR code**
+  while one is open does nothing. Not tried yet with a real document provider, such as a cloud storage app or a slow
+  one: tested on a computer only.
+- **The import's review shows every endpoint and node whole**, also at twice the font size on a small phone with the
+  longest address a talosconfig can name.
+- **Home shows every endpoint's port.** Home cut the joined endpoints in the middle, so the `:443` of an endpoint
+  that was not the last could vanish. Now each endpoint wraps as a whole and is cut only in its middle.
 - **A talosconfig from Omni says why it cannot be imported.** Its contexts sign in through Omni with Omni's own keys
   instead of a client certificate. The import used to list "no CA", "no client certificate" and "no private key";
   now it gives the one reason and asks for a talosconfig with a client certificate. The other contexts of the same
@@ -40,28 +46,31 @@
   connects, and Home shows that address. A cluster you imported with such an endpoint now connects to 443: if apid
   answers on 50000 there, import the talosconfig again with the endpoint written as `https://talos.example:50000` or
   `talos.example`, and remove the old cluster.
+- **Two registrations with an endpoint on the same host count as one server.** A reboot or a shutdown asks for the
+  strictest confirmation of every registration of the same server. poctos compared whole addresses, so
+  `https://host` (port 443) and `host` (port 50000) counted as two servers when their CAs differed; now it compares
+  the host alone. Today every cluster asks the same, so nothing changes for you yet.
 - **A name missing from the node's certificate is said as such.** An endpoint at a DNS name, a load balancer or a
   port forward whose name `machine.certSANs` lacks used to fail as "cannot be reached". Now poctos names the missing
-  name, says to add it to `machine.certSANs` without a reboot, and lists the names the certificate has. **Every
-  30 s** pauses when every endpoint fails that way.
+  name, says to add it to `machine.certSANs` without a reboot, and lists the names the certificate has. **Every 30
+  s** pauses when every endpoint fails that way.
+- **The guide says that poctos follows the phone's proxy**, as it did before without saying so, and what the proxy
+  learns: which endpoint you connect to and when. Not tried on Android: the proxy was tested on a computer only.
 
 ## Under the hood
 
-- The QR import adds CameraX 1.7.0 and ZXing 3.5.4, the `CAMERA` permission (asked only for a scan; the camera is not
-  required, so the app installs on a phone without one) and a scanner activity that no other app can start. CameraX
-  brings two small native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the
-  four ABIs, and a disabled, non-exported service, `androidx.camera.core.impl.MetadataHolderService`, that only holds
-  its default configuration. The launcher stays the only exported activity.
-- poctos can now see one other app, pock8s (`<queries>` in the manifest), to check who signed it. No new permission,
-  and no other app is visible to it.
-- The QR scanner and the file picker follow pock8s's rules for both (its step S5b): the scanner's copy of each frame
-  and ZXing's own byte copies of a code are zeroed after every decode; a picked file's bytes and characters are
-  zeroed as soon as they are decoded. An app that throws while it hands over a file gives "cannot be read", not a
-  crash, and when it fails only in closing the file after handing it over, what poctos read is zeroed too. An app
-  that never answers keeps one of poctos's two reads after the 30 seconds, until it answers or poctos ends; with
-  both kept, **Open file** says that two earlier files have not arrived and asks you to paste the talosconfig, or to
-  close poctos completely, by swiping it away from the recent apps, and open it again. Tested with Robolectric and
-  recording streams only: no camera and no real document provider (cloud storage, a slow or hanging one) has been
-  tried yet; that is part of the phone check before the release.
-- Built against talos-kmp v0.4.0. The guide's security page now says that poctos follows the phone's proxy, as it
-  did before without saying so.
+- The QR import adds CameraX 1.7.0 and ZXing 3.5.4, the `CAMERA` permission (asked only for a scan; the camera is
+  not required, so the app installs on a phone without one) and a scanner activity that no other app can start.
+  CameraX brings two small native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for
+  each of the four ABIs, and a disabled, non-exported service, `androidx.camera.core.impl.MetadataHolderService`,
+  that only holds its default configuration. The launcher stays the only exported activity.
+- poctos can now see one other app, pock8s (`<queries>` in the manifest), to check who signed it. This needs no
+  permission, and no other app is visible to it.
+- The QR scanner and the file picker keep pock8s's rules: the scanner's copy of each camera frame and the decoder's
+  own copies of a code are overwritten after every decode, and a picked file's bytes and characters as soon as they
+  are decoded. An app that fails while it hands over a file gives "cannot be read" instead of ending poctos, and
+  when it fails only in closing the file afterwards, what poctos read is overwritten too. An app that never answers
+  keeps one of poctos's two reads after the 30 seconds, until it answers or poctos ends; with both kept, **Open
+  file** says that two earlier files have not arrived and asks you to paste the talosconfig, or to close poctos
+  completely, by swiping it away from the recent apps, and open it again.
+- Built against talos-kmp v0.4.0.
