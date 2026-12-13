@@ -232,10 +232,11 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   by reflection; a call word counts with any whitespace before its parenthesis, a line break included; no import under
   another name, no backtick, no block comment that does not start its line, no TLS socket, no anonymous subclass of an
   exception, no override of an exception's message with any modifiers, no override of `toString` but the two that say
-  a size, no system trace, heap dump, `MethodHandles`, web view, download manager, task description, provider insert
-  or update, or thread name; and no raw string, which the scan's comment stripper cannot read, so it refuses them
-  outright, as pock8s's does; the paste lives in `app/clipboard` for that). It matches words, not meaning. Examples of
-  what it leaves to review, not a complete list: an exception class of the code's own, an alias of a forbidden name by
+  a size, no system or method trace, heap dump, `MethodHandles`, web view, download manager, task description,
+  shortcut, screen-reader announcement, platform HTTP stack, provider insert or update, message object, thread or
+  coroutine name; and no raw string, which the scan's comment stripper cannot read, so it refuses them outright, as
+  pock8s's does; the paste lives in `app/clipboard` for that). It matches words, not meaning. Examples of what it
+  leaves to review, not a complete list: an exception class of the code's own, an alias of a forbidden name by
   `typealias`, a lazy message held in a value, a member reference such as `Class::forName` and Kotlin's own
   reflection. The scanner ends in `onStop` unless the configuration changes: leaving the app or turning the screen off
   ends the scan, so it never stays over an app that locks.

@@ -43,12 +43,15 @@ import kotlin.test.assertTrue
  * does not start its line (it could stand between a word and its parenthesis), a constructor by reflection
  * (`getConstructor`, `getDeclaredConstructor`, `newInstance(`, `.constructors`, `.declaredConstructors`) and TLS
  * sockets (`javax.net`). And its probes: an anonymous subclass of an exception (`object : …Exception`, `Error`,
- * `Throwable`), an override of `toString`, the system trace (`Trace.`), a heap dump (`dumpHprof`), `MethodHandles`, a
- * web view (`WebView`, `loadUrl`), the download manager, a task description (the recents' label), a provider's insert,
- * update or bulk insert and `contentValuesOf`, a thread and its name (`Thread(`, `currentThread`, `.name =`, `setName`,
- * `thread(name = …)`). The only spans such a word may stand in are [ALLOWED_SPANS]: the picker's MIME type for any
- * type, the one string that holds a comment's opening, and the two `toString` overrides that say a size instead of the
- * text.
+ * `Throwable`), an override of `toString`, with any modifiers, the system trace (`Trace.`, androidx's `trace(`,
+ * `startMethodTracing`), a heap dump (`dumpHprof`), `MethodHandles`, a web view (`WebView`, `loadUrl`), the download
+ * manager, a task description (the recents' label), a provider's insert, update or bulk insert and `contentValuesOf`, a
+ * thread and its name (`Thread(`, `Thread.ofPlatform`, `ofVirtual`, `currentThread`, `.name =`, `setName`,
+ * `thread(name=…)`), a coroutine's name (`CoroutineName(`), a message's object (`Message.obj`, `.obj =`), a shortcut
+ * (`ShortcutInfo`), a text spoken by the screen reader (`announceForAccessibility`) and the platform's HTTP stack
+ * (`HttpEngine`). Such a word may stand only in the three exact spans of [ALLOWED_SPANS]: the picker's MIME type for
+ * any type (star, slash, star, in quotes), which is the one string that holds a comment's opening, and the two
+ * overrides of `toString` that say a size instead of the text.
  *
  * Examples of what it leaves to review, not a complete list: it matches words, not meaning. An exception class of the
  * code's own (`throw Oops(text)`), an alias of a forbidden name by `typealias` (`typealias L = Log`), a lazy message
@@ -320,6 +323,21 @@ class ScannerArchitectureTest {
             "val e = object : java.lang.IllegalStateException() {}",
             "override final val message: String get() = text",
             "rows.insert(values)",
+            // The re-review's probes: toString with a modifier, a coroutine's name, androidx's trace, a shortcut, the
+            // screen reader, the platform's HTTP stack, method tracing, the thread builders, a message's object.
+            "override final fun toString() = text",
+            "override open fun toString(): String = text",
+            "launch(CoroutineName(text)) { }",
+            "trace(text) { decode() }",
+            "androidx.tracing.trace (text) { }",
+            "ShortcutInfo.Builder(this, text)",
+            "view.announceForAccessibility(text)",
+            "HttpEngine.Builder(this).build()",
+            "android.os.Debug.startMethodTracing(text)",
+            "Thread.ofPlatform().name(text).start { }",
+            "Thread.ofVirtual().start { }",
+            "Message.obtain(handler, 1).obj = text",
+            "message . obj = text",
         ).forEach { plant -> assertTrue(forbiddenIn(codeOf(plant)).isNotEmpty(), plant) }
     }
 
@@ -361,10 +379,10 @@ class ScannerArchitectureTest {
         val SOURCE_DIR = File("src/main/kotlin/io/github/johnnycube/poctos/app/clusters")
 
         /**
-         * The only spans a forbidden word may stand in, blanked before the scan, each exactly: the picker's MIME type
-         * for any type, the one string that holds a comment's opening, and the two overrides of `toString` that say a
-         * size instead of the text they hold (`QrDecoding.kt`, `DocumentReader.kt`). Any other comment's opening after
-         * code and any other `toString` is refused.
+         * The three spans a forbidden word may stand in, each exactly, blanked before the scan: the picker's MIME type
+         * for any type (star, slash, star, in quotes), which is the one string that holds a comment's opening; and the
+         * two overrides of `toString` that say a size instead of the text they hold (`QrDecoding.kt`, `DocumentReader.kt`).
+         * Any other comment's opening after code and any other `toString` is refused.
          */
         val ALLOWED_SPANS = listOf(
             Regex(Regex.escape("\"*/*\"")),
@@ -403,7 +421,10 @@ class ScannerArchitectureTest {
             // Shown or kept outside the app's window: toasts, notifications, the media store's and providers' writes, a
             // web view, the download manager, the recents' label.
             "Toast", "Notification", "openFileDescriptor", "ContentValues", "contentValuesOf", "WebView", "loadUrl",
-            "DownloadManager", "TaskDescription", "bulkInsert",
+            "DownloadManager", "TaskDescription", "bulkInsert", "ShortcutInfo", "announceForAccessibility", "HttpEngine",
+            // A coroutine's name, method tracing and a thread built by the platform's builders, which a trace or a crash
+            // report shows (androidx's trace( and a message's object are patterns below).
+            "CoroutineName", "startMethodTracing", "ofPlatform", "ofVirtual",
             // A thread's name or the thread itself, which a crash report and the trace show (also patterns below).
             "setName", "currentThread",
         )
@@ -471,7 +492,7 @@ class ScannerArchitectureTest {
             // An anonymous subclass of an exception, which may carry a value in a member of its own; any override of
             // toString, which a log prints (the two that say a size are ALLOWED_SPANS).
             Regex("""\bobject\s*:\s*(?:[\w.]*\.)?\w*(?:Exception|Error|Throwable)\b"""),
-            Regex("""\boverride\s+fun\s+toString\b"""),
+            Regex("""\boverride\s+(?:\w+\s+)*fun\s+toString\b"""),
             // The system trace, which a trace file keeps; a provider's own writes; a thread's name, which a crash report
             // and the trace show.
             Regex("""(?<!\w)Trace\s*\."""),
@@ -479,6 +500,8 @@ class ScannerArchitectureTest {
             Regex("""\.\s*insert\s*\("""),
             Regex("""\.\s*name\s*=(?!=)"""),
             Regex("""\bThread\s*\("""),
+            Regex("""(?<!\w)trace\s*\("""),
+            Regex("""\.\s*obj\b"""),
             Regex("""\bthread\s*\((?:[^()]|\([^()]*\))*\bname\s*="""),
             // An exception's message by override, which a log or a crash report prints as a constructor's would.
             Regex("""\boverride\s+(?:\w+\s+)*(?:val|var|fun)\s+(?:message|localizedMessage|getMessage|getLocalizedMessage)\b"""),
