@@ -2,21 +2,26 @@
 # Builds the site into public/ and checks it. The same file in every repository that has such a site.
 #
 # 1. versions.py check: hugo.yaml, versions/ and versions/versions.json agree. A file in assets/ that shared/assets/ also
-#    has needs shared/assets mounted first.
+#    has needs shared/assets mounted first. check-deploy.py: a site under a path is deployed into that path, so that it
+#    does not remove the other sites of its host.
 # 2. The accent in assets/css/tokens.css and the --primary-* values the theme wants are the same colour.
 # 3. `hugo --minify` without network (unshare -rn, where the system allows it) and with --panicOnWarning: whatever the
-#    theme would download, a page without description and a missing page fail the build.
-# 4. No page loads anything from another host.
-# 5. check-links.py: every link and anchor on the site resolves, in every version; title, description, one h1, canonical.
-# 6. a11y-check.mjs: contrast, focus, the menu on a phone, no sideways scrolling. Needs Node 22 and Chromium; skipped
-#    with a message where one is missing, and a failure with A11Y=require. Use that before a merge.
+#    theme would download, a page without description and a missing page fail the build. Then once more with next, the
+#    pages of the coming release, into a temporary directory: public/ does not have them, so a mistake in content/ would
+#    only show on the day of the release.
+# 4. check-hosts.py: no page names a source on another host, in either build.
+# 5. check-links.py: every link and anchor on the site resolves, in every version, in next and in the Markdown of the
+#    pages; title, description, one h1, canonical.
+# 6. a11y-check.mjs: contrast, focus, the menu on a phone, no sideways scrolling, and no request to another host while a
+#    browser shows the pages. Needs Node 22 and Chromium; skipped with a message where one is missing, and a failure
+#    with A11Y=require. Use that before a merge.
 #
-# Usage: [A11Y=require] shared/check.sh      from site/ or anywhere
+# Usage: [A11Y=require] [NEXT_DIR=directory] shared/check.sh      from site/ or anywhere
+#        NEXT_DIR keeps the build with next there, for a caller that checks more in it. It is emptied first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 base="$(sed -n 's/^baseURL: *"\{0,1\}\([^" ]*\).*/\1/p' hugo.yaml)"
-host="$(sed -E 's#^https?://([^/]+).*#\1#' <<<"$base")"
 path="$(sed -E 's#^https?://[^/]+##' <<<"$base")"
 
 echo "== Versions"
@@ -28,6 +33,11 @@ own="$(comm -12 <(cd assets && find . -type f | sort) <(cd shared/assets && find
 if [[ -n "$own" ]] && ! awk '/source: shared\/assets,/ { s = NR } /source: assets,/ { a = NR } END { exit !(s && a > s) }' hugo.yaml; then
   echo "   FAIL: hugo.yaml must mount shared/assets before assets, or these files of the site are ignored:" $own
   exit 1
+fi
+
+if [[ "${path:-/}" != "/" ]]; then
+  echo "== Deployed into $path"
+  python3 shared/check-deploy.py "$base"
 fi
 
 echo "== Palette"
@@ -50,35 +60,32 @@ PY
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-run=(env HUGO_MODULE_PROXY=off GOFLAGS=-mod=vendor HUGO_CACHEDIR="$work/cache" HUGO_ENVIRONMENT=production)
+next="${NEXT_DIR:-$work/next}"
+run=(env HUGO_MODULE_PROXY=off GOFLAGS=-mod=vendor HUGO_CACHEDIR="$work/cache")
 network="cut"
 if unshare -rn true 2>/dev/null; then run=(unshare -rn "${run[@]}"); else network="NOT cut (unshare -rn is not available)"; fi
+build() { # environment, directory, name
+  rm -rf "$2"
+  if ! "${run[@]}" HUGO_ENVIRONMENT="$1" hugo --minify --gc --panicOnWarning --destination "$2" >"$work/log" 2>&1 ||
+    grep -Eq '^(WARN|ERROR)' "$work/log"; then
+    cat "$work/log"
+    echo "== FAIL: $3"
+    exit 1
+  fi
+}
 echo "== Build, network $network"
-rm -rf public
-if ! "${run[@]}" hugo --minify --gc --panicOnWarning >"$work/log" 2>&1 || grep -Eq '^(WARN|ERROR)' "$work/log"; then
-  cat "$work/log"
-  echo "== FAIL: the build"
-  exit 1
-fi
+build production "$PWD/public" "the build"
+echo "== Build with next, the coming release"
+build development "$next" "the build with next, from content/"
 
 fail=0
 echo "== Nothing from another host"
-mapfile -t files < <(find public -type f \( -name '*.html' -o -name '*.css' -o -name '*.svg' \) | sort)
-q="[\"']?"
-for pattern in \
-  "(?i)(?<![\\w-])(src|srcset|poster|action|formaction)\\s*=\\s*${q}\\s*(https?:)?//[^\"' >]+" \
-  "(?i)<link\\b(?![^>]*\\brel=${q}(canonical|alternate))[^>]*?\\bhref\\s*=\\s*${q}(https?:)?//[^\"' >]+" \
-  "(?i)@import\\s+(url\\(\\s*)?${q}(https?:)?//[^\"' );]+" \
-  "(?i)url\\(\\s*${q}(https?:)?//[^\"' )]+"; do
-  while IFS= read -r hit; do
-    [[ "$hit" =~ //${host//./\\.}(/|$) ]] && continue
-    echo "   FAIL: $hit"
-    fail=1
-  done < <(LC_ALL=C grep -oP "$pattern" "${files[@]}" 2>/dev/null || true)
-done
+python3 shared/check-hosts.py public "$base" || fail=1
+python3 shared/check-hosts.py "$next" "$base" || fail=1
 
 echo "== Links and what search results need"
 python3 shared/check-links.py public "$base" || fail=1
+python3 shared/check-links.py --next "$next" "$base" || fail=1
 
 if [[ -x check-extra.sh ]]; then
   echo "== check-extra.sh"
@@ -92,7 +99,7 @@ if ! node -e 0 >/dev/null 2>&1; then
   [[ "${A11Y:-}" == "require" ]] && fail=1
 else
   status=0
-  BASE_PATH="$path" node shared/a11y-check.mjs public || status=$?
+  BASE_PATH="$path" BASE_URL="$base" node shared/a11y-check.mjs public || status=$?
   case $status in 0) ;; 77) a11y="NOT checked" ;; *) fail=1 ;; esac
 fi
 

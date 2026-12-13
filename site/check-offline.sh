@@ -4,9 +4,11 @@
 # 1. Every folder and file that hugo.yaml mounts from outside site/ and from shared/ exists.
 # 2. shared/check.sh, the checks every docs site of johanneskueber.com has: the versions and the palette agree, the
 #    build without network and without a warning, nothing loaded from another host, links and anchors, titles and
-#    descriptions, and accessibility in a browser. Its head comment has the details.
-# 3. Scans the text files of public/ (HTML, CSS, JS, JSON, XML, SVG, text, Markdown, web manifest). Every URL in
-#    a URL-bearing attribute of a tag (refs(): href, src, srcset, imagesrcset, poster, data, action, formaction, background, ping,
+#    descriptions, and accessibility in a browser. It builds a second time with the coming release (content/), which
+#    public/ does not have. Its head comment has the details.
+# 3. Scans the text files of public/ and of the coming release, with its draft notes (HTML, CSS, JS, JSON, XML, SVG,
+#    text, Markdown, web manifest). Every URL in a URL-bearing attribute of a tag
+#    (refs(): href, src, srcset, imagesrcset, poster, data, action, formaction, background, ping,
 #    manifest, icon, xlink:href, attributionsrc, the target of a meta refresh with or without url=, the to, from and
 #    values of an SVG set or animate of an href; cite and longdesc), read in order from the tag's name (twice: over
 #    the text as it stands, and over it without comments, CDATA and the content of script, style, textarea, title,
@@ -453,12 +455,16 @@ while IFS= read -r source; do
   fi
 done < <(grep -oP '^\s*- \{ source: \K(\.\./|shared/|versions/)[^, ]+' hugo.yaml)
 
-shared/check.sh
+next="$(mktemp -d)"
+trap 'rm -rf "$next"' EXIT
+NEXT_DIR="$next/site" shared/check.sh
 
 export LC_ALL=C
-mapfile -t files < <(find public -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.json' \
+# Of the build with the coming release only its own pages: the rest is in public/ too.
+mapfile -t files < <(find public "$next/site/next" -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.json' \
   -o -name '*.xml' -o -name '*.txt' -o -name '*.md' -o -name '*.svg' -o -name '*.webmanifest' \) | sort)
-echo "== Scan: ${#files[@]} text files in public/"
+[[ -f ../docs/releases/unreleased.md ]] && files+=(../docs/releases/unreleased.md) # the notes of the coming release
+echo "== Scan: ${#files[@]} text files in public/ and of the coming release"
 
 fail=0
 
@@ -495,6 +501,6 @@ if [[ $fail -ne 0 ]]; then
   echo "== FAIL"
   exit 1
 fi
-echo "== PASS: no URL in the markup or the CSS of public/ loads from a host other than $SITE_HOST, and every other URL"
-echo "   found is ours, an example host or allow-listed. Not checked: URLs that scripts build, strings in .js and .json,"
-echo "   CSS escapes, markup a browser repairs (broken tags or quotes); see the header"
+echo "== PASS: no URL in the markup or the CSS of public/ or of the coming release loads from a host other than $SITE_HOST,"
+echo "   and every other URL found is ours, an example host or allow-listed. Not checked: URLs that scripts build, strings in"
+echo "   .js and .json, CSS escapes, markup a browser repairs (broken tags or quotes); see the header"

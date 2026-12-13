@@ -16,6 +16,8 @@
 // 5. Without JavaScript, at phone width, the same walk: the closed drawer adds no stop.
 // 6. Reflow: no page scrolls sideways at 320 px, also with the version picker open, and scrolling regions with a tab
 //    stop have a name.
+// 7. Requests: everything the pages ask for while the above runs, as the browser reports it over the DevTools protocol,
+//    and while every page of the older versions loads once. Nothing may go to another host.
 //
 // It serves public/ on 127.0.0.1 and drives a headless Chromium over the DevTools protocol. The browser gets a fresh
 // profile in a temporary directory of this script, which is removed after the browser has exited, no background
@@ -25,6 +27,7 @@
 //        Needs Node 22 or newer and Chromium (CHROME=/path/to/chromium overrides).
 //        --walk prints every tab stop of the home page; directory is the built site, public/ beside this file if left out
 //        BASE_PATH=/kasapi/ in the environment for a site that is not at the root of its host.
+//        BASE_URL=https://… in the environment is the site's address, so that a full address of its own counts as its own.
 //        A11Y=require in the environment makes a missing Node feature or Chromium a failure instead of a skip.
 // Exit:  0 passed, 1 a check failed, 77 skipped because Chromium or a new enough Node is missing
 
@@ -72,13 +75,20 @@ const types = {
   ".xml": "application/xml", ".webmanifest": "application/manifest+json",
 };
 const notFound = new Set();
-const server = createServer((request, response) => {
-  const path = decodeURIComponent(new URL(request.url, "http://x").pathname);
-  if (!path.startsWith(base)) { response.writeHead(204).end(); return; } // another part of the host
+const remote = new Map(); // what a page asked another host for, and the first page that did
+let asked = 0, showing = "";
+// The file behind a path of the site, or null.
+const fileOf = (path) => {
   let file = normalize(join(root, path.slice(base.length - 1)));
   if (file !== root && !file.startsWith(root + sep)) file = root;
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
-  if (!existsSync(file)) { notFound.add(path); response.writeHead(404).end(); return; }
+  return existsSync(file) ? file : null;
+};
+const server = createServer((request, response) => {
+  const path = decodeURIComponent(new URL(request.url, "http://x").pathname);
+  if (!path.startsWith(base)) { response.writeHead(204).end(); return; } // another part of the host
+  const file = fileOf(path);
+  if (!file) { notFound.add(path); response.writeHead(404).end(); return; }
   response.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -156,19 +166,38 @@ socket.onmessage = (event) => {
     pending.delete(message.id);
     message.error ? reject(new Error(JSON.stringify(message.error))) : resolve(message.result);
   } else if (message.method) {
+    if (message.method === "Network.requestWillBeSent") requested(message.params.request.url);
+    if (message.method === "Network.webSocketCreated") requested(message.params.url);
+    // A frame or a worker has a session of its own. It waits until its requests are recorded too.
+    if (message.method === "Target.attachedToTarget" && session) watch(message.params.sessionId).catch(() => {});
     for (const waiter of [...waiters]) if (waiter.method === message.method) { waiters.splice(waiters.indexOf(waiter), 1); waiter.resolve(); }
   }
 };
 let session;
-const send = (method, params = {}, toBrowser = false) => new Promise((resolve, reject) => {
+const send = (method, params = {}, toBrowser = false, sessionId = session) => new Promise((resolve, reject) => {
   const id = ++lastId;
   pending.set(id, { resolve, reject });
-  socket.send(JSON.stringify({ id, method, params, ...(toBrowser ? {} : { sessionId: session }) }));
+  socket.send(JSON.stringify({ id, method, params, ...(toBrowser ? {} : { sessionId }) }));
 });
+const requested = (address) => {
+  const url = URL.canParse(address) ? new URL(address) : null;
+  if (!url || !/^(https?|wss?|ftp):$/.test(url.protocol)) return; // data:, blob:
+  asked++;
+  if (url.origin === origin) return;
+  if (process.env.BASE_URL && address.startsWith(process.env.BASE_URL)) { // the site's own full address: is the file there?
+    if (!fileOf(url.pathname)) notFound.add(url.pathname);
+  } else if (!remote.has(address)) remote.set(address, showing);
+};
+const watch = async (sessionId) => {
+  await send("Network.enable", {}, false, sessionId).catch(() => {});
+  await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, false, sessionId).catch(() => {});
+  await send("Runtime.runIfWaitingForDebugger", {}, false, sessionId).catch(() => {});
+};
 const { targetId } = await send("Target.createTarget", { url: "about:blank" }, true);
 session = (await send("Target.attachToTarget", { targetId, flatten: true }, true)).sessionId;
 await send("Page.enable");
 await send("Runtime.enable");
+await watch(session);
 // Colours and places are read right after a key press, so nothing may be half-way through a transition or a scroll.
 // Added from here after the load, so that it is also there when the page's own scripts are off.
 const STILL = `(() => { const style = document.createElement("style");
@@ -194,6 +223,7 @@ const page = {
     });
     loaded.catch(() => {});
     notFound.delete(path);
+    showing = path;
     const navigation = await send("Page.navigate", { url: origin + path });
     if (navigation.errorText) throw new Error(`${path} did not load: ${navigation.errorText}`);
     await loaded;
@@ -307,6 +337,7 @@ const FORCED = String.raw`(() => { const probe = document.createElement("p"); pr
 // ---- the checks -----------------------------------------------------------------------------------------------------
 const failures = [];
 const pages = [];
+const older = []; // the other pages of the older versions: they only have to load
 (function collect(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const file = join(directory, entry.name);
@@ -315,7 +346,7 @@ const pages = [];
       if (/http-equiv=["']?refresh/i.test(readFileSync(file, "utf8"))) continue; // a redirect, such as /vX.Y/
       const path = relative(root, directory).split(sep).join("/");
       // Of the older versions, the first page of the docs: the layout is the same, the notice and the picker differ.
-      if (/^v\d+\.\d+\//.test(path) && !/^v\d+\.\d+\/docs$/.test(path)) continue;
+      if (/^v\d+\.\d+\//.test(path) && !/^v\d+\.\d+\/docs$/.test(path)) { older.push(`${base}${path}/`); continue; }
       pages.push(base + (path ? `${path}/` : ""));
     } else if (entry.name === "404.html" && directory === root) pages.push(`${base}404.html`);
   }
@@ -464,6 +495,12 @@ try {
     });
   }
   console.log(`   reflow: ${pages.length} pages at 320 px, version picker open on two of them`);
+
+  // 7. Requests
+  await page.size(1280, 900);
+  for (const path of older.sort()) await view("requests", path, () => {});
+  for (const [address, path] of remote) failures.push(`requests: ${path} asks another host for ${address}`);
+  console.log(`   requests: ${asked} recorded, ${remote.size} addresses on another host; ${older.length} more pages of older versions loaded`);
 
   for (const path of [...notFound].sort()) failures.push(`pages: something asks for ${path}, which the site does not have`);
 } catch (error) {

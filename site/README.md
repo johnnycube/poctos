@@ -26,17 +26,20 @@ docs site of johanneskueber.com has:
 - `hugo --minify` builds inside `unshare -rn` (a user namespace without network), with `HUGO_MODULE_PROXY=off`,
   `GOFLAGS=-mod=vendor` and an empty Hugo cache, without any warning. Where unprivileged user namespaces are not
   available, it falls back to the environment variables alone and says so;
-- nothing in `public/` loads from another host (`src=`, `srcset=`, `<link href=`, `@import`, `url(`);
-- every link and anchor resolves, in every version, and every page has a title, a description of its own, one `h1` and a
-  canonical address;
+- the same once more with the coming release, into a temporary directory: `content/` is not in `public/`, and a mistake in it
+  would only show on the day of the release;
+- nothing in either build names a source on another host, in HTML, stylesheets, SVG or scripts (`shared/check-hosts.py`);
+- every link and anchor resolves, in every version and in the coming one, also in the pages' Markdown and in `/llms.txt`,
+  and every page has a title, a description of its own, one `h1` and a canonical address;
 - the accessibility checks below.
 
 Then it checks what only this site needs:
 
 - no page embeds anything (iframes and the like);
-- every absolute URL in `public/` is on this site, names an example host or is on the allow-list at the top of the script.
+- every absolute URL in `public/`, in the coming release and in its draft notes is on this site, names an example host or
+  is on the allow-list at the top of the script.
 
-It reads `public/` as a browser does: every URL in a URL-bearing attribute of a tag (`href`, `src`, `srcset`,
+It reads them as a browser does: every URL in a URL-bearing attribute of a tag (`href`, `src`, `srcset`,
 `imagesrcset`, `poster`, `data`, `action`, `formaction`, `background`, `ping`, `manifest`, `icon`, `xlink:href`,
 `attributionsrc`, a meta refresh's target with or without `url=`, the `to`, `from` and `values` of an SVG `set` or
 `animate` of an `href`, `cite`, `longdesc`), read in order from the tag's name (twice: over the text as it stands, and
@@ -71,6 +74,7 @@ The accessibility checks are `shared/a11y-check.mjs`, which opens `public/` in a
   stop is on the screen, not inside anything hidden, not under the navbar or anything else, and shows an outline;
 - at 360 px with the drawer open, no stop in the page behind it; without JavaScript, no stop in the closed drawer;
 - no page scrolls sideways at 320 px;
+- no page asks another host for anything while all this runs, and while every page of the older versions loads once;
 - the version picker, open, is on the screen and readable.
 
 Of the versions that are not the latest, only the first page of the guide goes through these checks: the layout is the
@@ -92,7 +96,7 @@ The site keeps the guide of every minor release. The newest one is at the root o
 
 | Path | What it is |
 | --- | --- |
-| `content/` | The coming release. A user-facing change to the app updates it in the same commit. `hugo server` shows it under `/next/`; the built site does not have it, so it can be deployed from `main` at any time |
+| `content/` | The coming release. A user-facing change to the app updates it in the same commit. `hugo server` shows it under `/next/`; the built site does not have it |
 | `versions/vX.Y/content/` | What poctos X.Y says: a copy of `content/`, made when X.Y.0 was released. `versions/vX.Y/screenshots/` holds the goldens it shows, as they were then |
 | `versions/versions.json` | The versions, with the newest patch release of each and its date. `layouts/` reads the release number from here, also for the home page and for `{{< version >}}` |
 | `hugo.yaml`, between `versions:begin` and `end` and between `version-mounts:begin` and `end`; `config/production/` | Written by `shared/versions.py` from that list, never by hand |
@@ -114,10 +118,17 @@ git add site
 which is right only as long as it describes nothing that comes later.
 
 **To correct a page of a released version**, change it in `versions/vX.Y/content/`, and in `content/` where it says the
-same, push it to `main` and run the workflow `.gitea/workflows/deploy.yml` by hand.
+same, push it to `main` and run the workflow `.gitea/workflows/deploy.yml` by hand. Such a run publishes what `main` has:
+only the pages are kept per version, not `hugo.yaml`, `layouts/`, `assets/` and the release notes. Look at
+`git log v<newest release>.. -- site docs/releases` first.
 
-The workflow deploys on every `v*` tag. It stops when the tag is of a minor that has no `versions/vX.Y/`: run `cut`, push
-to `main` and start the workflow by hand; a tag is never moved.
+The workflow deploys on every `v*` tag, and stops with a message when the docs and the tags do not fit:
+
+- the tag is of a minor that has no `versions/vX.Y/`: run `cut`, push to `main` and start the workflow by hand; a tag is
+  never moved;
+- `main` has the docs of a release whose tag is not there yet: push the tag;
+- the tag is a patch of an older minor, on a checkout without the newer docs: put its notes into `docs/releases/` on
+  `main` and start the workflow there by hand ([shared/README.md](shared/README.md), "A patch of an older minor").
 
 ## Where the content comes from
 
@@ -141,6 +152,9 @@ The pages of a released version are copies of these, see above.
 Every page has a `description`, 80 to 160 characters that say what a reader finds there. Search results show it, and
 `/llms.txt` lists the pages with it. The checks fail without one.
 
+Every page is also there as Markdown, at its address with `.md`. A shortcode that writes HTML has a second file for that,
+`layouts/_shortcodes/<name>.markdown.md`; the checks fail when the theme's HTML ends up in the Markdown.
+
 ## Shared with other sites
 
 `shared/` is the same directory in every repository with a docs site of johanneskueber.com: the version picker, search per
@@ -156,6 +170,7 @@ layouts/home.html                       layouts/_partials/poc/glyph.html
 layouts/404.html                        layouts/_partials/poc/md.html
 layouts/_partials/custom/footer.html    layouts/_partials/poc/shot.html
 layouts/_shortcodes/screenshot.html     layouts/_shortcodes/screenshot-strip.html
+layouts/_shortcodes/*.markdown.md        layouts/_shortcodes/release-list.html
 assets/css/custom.css
 ```
 
