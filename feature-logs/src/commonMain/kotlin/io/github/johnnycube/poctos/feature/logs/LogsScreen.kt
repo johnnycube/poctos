@@ -82,6 +82,7 @@ import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.RowAction
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.ToggleChip
+import io.github.johnnycube.poctos.ui.clipboard.WhenSensitiveCopyGone
 import io.github.johnnycube.poctos.ui.empty.EmptyPane
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
@@ -384,7 +385,9 @@ private fun FilterField(filter: String, setFilter: (String) -> Unit, modifier: M
 
 /**
  * What the last copy took, said once in a polite live region: the count, that the oldest lines stayed behind when not
- * all fit, and that the lock takes the copy off the clipboard. Gone after [COPIED_SHOWN_MILLIS].
+ * all fit, and that the lock takes the copy off the clipboard. Gone after [COPIED_SHOWN_MILLIS], or as soon as the copy
+ * left the clipboard (cleared, replaced, or the app locked): it would no longer say what the clipboard holds (pock8s's
+ * third device walk, S9; the notice came back with the log after the unlock).
  */
 @Composable
 private fun CopiedNotice(copied: Copied?, onIntent: (LogsIntent) -> Unit) {
@@ -395,6 +398,7 @@ private fun CopiedNotice(copied: Copied?, onIntent: (LogsIntent) -> Unit) {
         said(LogsIntent.CopiedSaid)
     }
     if (copied == null) return
+    WhenSensitiveCopyGone { said(LogsIntent.CopiedSaid) }
     Text(
         if (copied.lines < copied.of) {
             stringResource(Res.string.logs_copied_newest, copied.lines, copied.of)

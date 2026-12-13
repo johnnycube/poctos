@@ -6,6 +6,9 @@ import io.github.johnnycube.poctos.ui.clipboard.pasteSafe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.time.ComparableTimeMark
@@ -128,6 +131,11 @@ class SensitiveClipboard(
     private var orphanChecked = false
     private var timer: Job? = null
 
+    /** A sensitive copy of this process is on the clipboard as far as the app knows, and no lock came since. */
+    private val held = MutableStateFlow(false)
+
+    override val sensitiveCopyHeld: StateFlow<Boolean> = held.asStateFlow()
+
     init {
         // Android tells only an app with focus, which can read the marker: another app's clip ends the app's claim.
         port.onChanged {
@@ -155,11 +163,18 @@ class SensitiveClipboard(
         if (sensitive) {
             track(marker, clearAfter)
             knownOurs = focused
+            held.value = true
         }
     }
 
-    /** The app locked: a sensitive clip goes now, or as soon as the clipboard can be read. */
-    fun onLock() = clearWhenOurs()
+    /**
+     * The app locked: a sensitive clip goes now, or as soon as the clipboard can be read. Either way the notice of the
+     * copy has said its last ([sensitiveCopyHeld] false).
+     */
+    fun onLock() {
+        clearWhenOurs()
+        held.value = false
+    }
 
     /**
      * The app's window has focus again, so the clipboard can be read and cleared: a clear that was refused, or whose time
@@ -263,6 +278,7 @@ class SensitiveClipboard(
     }
 
     private fun forget() {
+        held.value = false
         timer?.cancel()
         timer = null
         pending = null

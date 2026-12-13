@@ -954,7 +954,9 @@ copies (the `talosctl` command and the CA fingerprint of the import, the log's f
 sheet). What Compose copies by
 itself cannot be told apart, so the app root wraps `LocalClipboard` for every screen and every `Overlay`. A platform
 window (dialog, popup, menu) gets the platform clipboard back from Compose, so selectable or editable text there sits
-inside `GuardedClipboard` (`ui-kit`); poctos has no such window today.
+inside `GuardedClipboard` (`ui-kit`); poctos has no such window today. A notice that says when a copy is cleared (the
+log's) follows `TextCopier.sensitiveCopyHeld`, a state, since the lock removes the screens an event would need, and goes
+when it turns false: the copy cleared or replaced, or the app locked.
 
 Every copy, plain or sensitive, loses DEL, the C1 controls and every C0 control except tab and line feed, so an escape
 sequence or a carriage return from a log line cannot act in the terminal it is pasted into (`pasteSafe` in `ui-kit`,

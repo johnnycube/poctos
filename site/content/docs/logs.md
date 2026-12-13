@@ -48,7 +48,8 @@ poctos look at the clipboard only while poctos is in front, and poctos clears on
 due while you are away happens the moment you return to poctos; a screen turned off while poctos's window has the focus,
 with no screen saver over it, clears it at once. A keyboard's own clipboard history is out of its reach. A copy holds at
 most 200,000 characters; when the lines shown are more, poctos copies the newest lines that fit and says how many, and
-that it clears them as above. See
+that it clears them as above. That notice stays about 10 seconds, and goes earlier once the copy is off the clipboard,
+cleared or replaced, and when poctos locks. See
 [The clipboard](../app-lock/#the-clipboard).
 
 ## What poctos keeps

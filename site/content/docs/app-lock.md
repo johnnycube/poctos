@@ -88,7 +88,8 @@ stays on the clipboard; on Android 13 and newer it stays hidden from previews. p
 another window takes the front before poctos could look, for example the notification shade pulled down the moment you
 return, and you leave poctos again without coming back to it, the copy stays until you next open poctos. A keyboard that
 keeps its own clipboard history is outside its reach. If Android ends poctos in the meantime, or you swipe it away, the
-next start clears the copy, or lets the rest of its 60 seconds run out.
+next start clears the copy, or lets the rest of its 60 seconds run out. The notice a log shows after a copy goes once
+the copy is off the clipboard, cleared or replaced, and when poctos locks.
 
 A log line can carry terminal control codes, such as the escape sequences that colour or hide text. poctos leaves
 them out of every copy: tabs and line breaks stay, a Windows line end becomes a line break, and a carriage return on

@@ -29,12 +29,16 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.withKeyDown
 import io.github.johnnycube.poctos.domain.model.LogLine
+import io.github.johnnycube.poctos.ui.clipboard.LocalTextCopier
+import io.github.johnnycube.poctos.ui.clipboard.TextCopier
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.Themed
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -190,6 +194,62 @@ class LogsUiTest {
         assertTrue(LogsIntent.CopiedSaid !in intents, "still shown after 9.9 seconds")
         mainClock.advanceTimeBy(200)
         assertTrue(LogsIntent.CopiedSaid in intents, "gone after 10 seconds")
+    }
+
+    /**
+     * pock8s's third device walk, S9, the same in poctos: "Copied…" stayed on screen after the lock had cleared the
+     * clipboard, and came back with the log after the unlock. The notice goes as soon as the copier says the copy left the
+     * clipboard (cleared, replaced, or the app locked), also when that happened while the screen was not composed (the
+     * lock removes it): the copier's state, not an event, says so.
+     */
+    @Test
+    fun theCopyNoticeGoesWhenTheCopyLeavesTheClipboard() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val held = MutableStateFlow(true)
+        val copier = object : TextCopier {
+            override fun copy(text: String, sensitive: Boolean) = Unit
+
+            override val sensitiveCopyHeld: StateFlow<Boolean> = held
+        }
+        val intents = mutableListOf<LogsIntent>()
+        var shown by mutableStateOf(true)
+        mainClock.autoAdvance = false
+        setContent {
+            Themed(compact) {
+                CompositionLocalProvider(LocalTextCopier provides copier) {
+                    if (shown) LogsScreen(LogSamples.copiedNewest, { intents += it }, {})
+                }
+            }
+        }
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithTag(LogsTags.COPIED).assertExists()
+        assertTrue(LogsIntent.CopiedSaid !in intents, "still on the clipboard")
+
+        held.value = false
+        mainClock.advanceTimeBy(100)
+        assertEquals(listOf<LogsIntent>(LogsIntent.CopiedSaid), intents, "said at once, not after ten seconds")
+
+        // The lock removed the log and cleared the copy; the unlock composes it again with the notice still in its state.
+        intents.clear()
+        shown = false
+        mainClock.advanceTimeBy(100)
+        shown = true
+        mainClock.advanceTimeBy(100)
+        assertEquals(listOf<LogsIntent>(LogsIntent.CopiedSaid), intents, "an old notice goes on the first frame after the unlock")
+    }
+
+    /** A copier that cannot tell (none, as on the desktop) leaves the notice to its ten seconds. */
+    @Test
+    fun aCopierThatCannotTellLeavesTheNoticeItsTenSeconds() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val copier = TextCopier { _, _ -> }
+        val intents = mutableListOf<LogsIntent>()
+        mainClock.autoAdvance = false
+        setContent {
+            Themed(compact) { CompositionLocalProvider(LocalTextCopier provides copier) { LogsScreen(LogSamples.copiedNewest, { intents += it }, {}) } }
+        }
+        mainClock.advanceTimeBy(9_900)
+        assertTrue(LogsIntent.CopiedSaid !in intents)
+        mainClock.advanceTimeBy(200)
+        assertTrue(LogsIntent.CopiedSaid in intents)
     }
 
     /** The filter's text survives a rotation, typed or not yet answered by the ViewModel. */

@@ -6,9 +6,13 @@
 ## Fixed
 
 - **Security:** after more than 60 seconds in another app, a sensitive copy, such as a log line, could stay on the
-  clipboard under the unlock prompt and be cleared only after the unlock; leaving the prompt with Home then left it there. pock8s showed
-  this in 1 of 3 runs on an emulator, and poctos's lock asked for its prompt the same way: as poctos came back, before
-  it could look at the clipboard, so the prompt could take the front first. Now the prompt comes only once poctos has
-  looked and cleared its copy, and when the prompt closes, for any reason, poctos tries a clear it could not do once
-  more. It still never clears what it has not seen to be its own copy. So in split screen or a freeform window, a
-  locked poctos shows its unlock prompt only once you tap its window. Not yet tried on an emulator or a device.
+  clipboard under the unlock prompt and be cleared only after the unlock; leaving the prompt with Home then left it
+  there. pock8s showed this in 1 of 3 runs on an emulator, and poctos's lock asked for its prompt the same way: as
+  poctos came back, before it could look at the clipboard, so the prompt could take the front first. Now the prompt
+  comes only once poctos has looked and cleared its copy, and when the prompt closes, for any reason, poctos tries a
+  clear it could not do once more. It still never clears what it has not seen to be its own copy. So in split screen
+  or a freeform window, a locked poctos shows its unlock prompt only once you tap its window. Not yet tried on an
+  emulator or a device.
+- The "Copied" notice above a log, after **Copy** or **Copy line**, stayed for its 10 seconds after the clipboard was
+  cleared, and came back with the log after an unlock when a lock had cleared it. It now goes once the copy is off the
+  clipboard, cleared or replaced, and when poctos locks. Not yet tried on an emulator or a device.

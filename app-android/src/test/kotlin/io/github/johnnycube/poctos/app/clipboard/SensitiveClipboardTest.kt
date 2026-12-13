@@ -7,7 +7,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.AbstractLongTimeSource
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -406,6 +408,57 @@ class SensitiveClipboardTest {
         assertNull(port.clip)
         clipboard.retryDueClear()
         assertEquals(1, port.clears)
+    }
+
+    /**
+     * pock8s's S9, the same in poctos: "Copied…" stayed on screen after the lock had cleared the clipboard. The log follows
+     * [SensitiveClipboard.sensitiveCopyHeld]: true from a sensitive copy until it is cleared, replaced or the app locks.
+     */
+    @Test
+    fun aSensitiveCopyIsHeldUntilItIsClearedReplacedOrTheAppLocks() = runTest {
+        val clipboard = clipboard()
+        val held = clipboard.sensitiveCopyHeld!!
+        assertFalse(held.value)
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        assertTrue(held.value)
+        clipboard.onBackground()
+        assertTrue(held.value, "away, the copy waits on the clipboard")
+        elapse(60.seconds)
+        assertFalse(held.value, "cleared after 60 seconds")
+
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        clipboard.copy("web-7d4b9", sensitive = false)
+        assertFalse(held.value, "replaced by a plain copy")
+
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clipboard.onLock()
+        assertEquals("FAKE-test-value", port.clip?.text, "the clear waits for the focus")
+        assertFalse(held.value, "but the lock ends what the notice said")
+
+        port.readable = true
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.copiedElsewhere("shopping list")
+        assertFalse(held.value, "another app's copy replaced it")
+
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clock.frozen = 70.seconds
+        port.readable = true
+        clipboard.retryDueClear()
+        assertFalse(held.value, "cleared when the prompt closed")
+    }
+
+    /** A copy a new process adopts from an ended one was never this process's notice: nothing is said to be held. */
+    @Test
+    fun anAdoptedOrphanIsNotHeld() = runTest {
+        port.put("FAKE-test-value", sensitive = true, marker = "ended-process")
+        port.age = 10.seconds
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        assertFalse(clipboard.sensitiveCopyHeld!!.value)
+        elapse(50.seconds)
+        assertNull(port.clip, "still cleared when its time is up")
     }
 
     /** S1 (iv): what another app copied while poctos was frozen stays, at the focus and when the late timer runs. */
