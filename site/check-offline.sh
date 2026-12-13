@@ -9,9 +9,11 @@
 # 3. Scans the text files of public/ (HTML, CSS, JS, JSON, XML, SVG, text, web manifest). Every URL in a URL-bearing
 #    attribute of a tag (refs(): href, src, srcset, imagesrcset, poster, data, action, formaction, background, ping,
 #    manifest, icon, xlink:href, attributionsrc, the target of a meta refresh with or without url=, the to, from and
-#    values of an SVG set or animate of an href; cite and longdesc), read in order from the tag's name, the href of
-#    an <?xml-stylesheet?>, in CSS every url(), @import and image-set string, and every URL of a .webmanifest must
-#    be on this site; only the href of an <a> or <area>, a cite and a longdesc may also name a host reserved for
+#    values of an SVG set or animate of an href; cite and longdesc), read in order from the tag's name (twice: over
+#    the text as it stands, and over it without comments, CDATA and the content of script, style, textarea, title,
+#    xmp, noembed and noframes, where a tag the reader cannot follow to its ">" fails), the href of an
+#    <?xml-stylesheet?>, in CSS every url(), @import and image-set string, and every URL of a .webmanifest must be
+#    on this site; only the href of an <a> or <area>, a cite and a longdesc may also name a host reserved for
 #    documentation (the guide's example endpoints) or be on the allow-list below. Such a URL with a tab or line
 #    break, a backslash, a character reference, http: or https: without //, or whitespace, a quote, a backtick, < >
 #    or @ in its authority fails outright, and so do a javascript: or vbscript: URL, a scheme other than data: of an
@@ -177,19 +179,24 @@ sub judge {
   emit($kind, $v);
 }
 my $text = $_;
-if ($ARGV eq "-" || $ARGV =~ /\.(?:html|xml|svg)$/) {
-  # Each tag's attributes in order from its name, as a browser tokenizes them: a name, then maybe = and a double-quoted,
-  # single-quoted or unquoted value. A value is never searched for a name, and a tag whose quote does not close ends
-  # here (the fallback pass below still reads it).
-  while ($text =~ /<([a-z][\w:-]*)/gi) {
-    my $tag = lc $1;
+# Reads the tags of $markup (see refs() above): each tag's attributes in order from its name, as a browser tokenizes
+# them: a name, then maybe = and a double-quoted, single-quoted or unquoted value. A value is never searched for a name.
+sub tags {
+  my ($markup, $strict) = @_;
+  while ($markup =~ /<([a-z][\w:-]*)/gi) {
+    my ($tag, $start) = (lc $1, $-[0]);
     my (@pairs, %first);
-    while ($text =~ /\G[\s\/]*([^\s"\x27>\/=][^\s"\x27>\/=]*)(?:\s*=\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s>]*)))?/gc) {
+    while ($markup =~ /\G[\s\/]*([^\s"\x27>\/=][^\s"\x27>\/=]*)(?:\s*=\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s>]*)))?/gc) {
       my ($name, $v) = (lc $1, $2 // $3 // $4 // "");
       # A quote in an unquoted value: the tag is not what it seems to whoever reads it with another tokenizer.
-      emit("bad", "a quote in an unquoted attribute value", shown($v)) if defined $4 && $4 =~ /["\x27`]/;
+      emit("bad", "a quote in an unquoted attribute value", shown($v)) if $strict && defined $4 && $4 =~ /["\x27`]/;
       push @pairs, [$name, $v];
       $first{$name} //= $v;
+    }
+    # A tag the attribute reader cannot follow to its ">" (a quote in a name, a quote that never closes) is refused where
+    # the text is markup for sure; the raw pass may meet such "tags" in text a browser does not read as markup.
+    if ($strict && $markup !~ /\G[\s\/]*>/gc) {
+      emit("bad", "a tag the scan cannot read to its end", shown(substr($markup, $start, 120)));
     }
     for my $pair (@pairs) {
       my ($name, $v) = @$pair;
@@ -220,6 +227,15 @@ if ($ARGV eq "-" || $ARGV =~ /\.(?:html|xml|svg)$/) {
       }
     }
   }
+}
+if ($ARGV eq "-" || $ARGV =~ /\.(?:html|xml|svg)$/) {
+  # Twice: over the text as it stands, and strictly over the text without what a browser never reads as tags (comments,
+  # CDATA sections, the content of script, style, textarea, title, xmp, noembed and noframes), so that a quote opened in
+  # such text cannot hide the real tags after it. A comment's or a CDATA section's tags are still read by the first
+  # pass, and the content of script and style by the CSS scan and the fallback pass below.
+  tags($text, 0);
+  (my $markup = $text) =~ s{<!--.*?(?:-->|\z)|<!\[CDATA\[.*?(?:\]\]>|\z)|(<(script|style|textarea|title|xmp|noembed|noframes)\b(?:[^>"\x27]|"[^"]*"|\x27[^\x27]*\x27)*>).*?(?:(<\/\2\s*>)|\z)}{defined $1 ? $1 . ($3 // "") : " "}gesi;
+  tags($markup, 1);
   # A style sheet named by a processing instruction.
   while ($text =~ /<\?xml-stylesheet\b((?:[^?]|\?(?!>))*)\?>/gi) {
     my $pi = $1;
@@ -360,6 +376,8 @@ self_test() {
     "<img src=\"HTTPS://${SITE_HOST^^}/x.png\">" '<base href="/">' '.a{background:url("data:image/svg+xml,%3Csvg%3E")}' \
     '@font-face{src:url(data:font/woff2;base64,AA)}' "<img title='a \"b\" c' src=\"/x.png\">" '<a href="mailto:x">' \
     '<?xml-stylesheet type="text/css" href="/x.css"?>' '<svg><set attributeName="fill" to="red"/></svg>' \
+    "<script>var s=\"<b title='\";</script><img src=\"/x.png\">" "<!-- <b title=' --><img src=\"/x.png\">" \
+    "<title>it's</title><img src=\"/x.png\">" '<style>.a{}</style><p>x</p>' \
     '<a href="https://talos.example:50000">' "<img src=HTTPS://$SITE_HOST/x.png>" "<img src=\"//$SITE_HOST:443/x.png\">" \
     $'<script src=https://'"$SITE_HOST"$'\t.evil.com/x.js></script>' ; do
     page_ok "$snippet" || { echo "FAIL: self-test: the page scan refuses $snippet"; broken=1; }
@@ -401,6 +419,15 @@ self_test() {
     '<a href="/x" attributionsrc="//evil.com/r">x</a>' '<svg><a><set attributeName="href" to="//evil.com/"/></a></svg>' \
     '<svg><image><animate attributeName="xlink:href" values="/a.png;//evil.com/b.png"/></image></svg>' \
     '<a href="/x"><set attributeName=href to=https://github.com/johnnycube/></a>' '<img alt=a"b src=/x.png>' \
+    "<script>var s=\"<b title='\";</script><base href=\"//evil.com/\"><i title='x'>y</i>" \
+    "<script>var s=\"<b title='\";</script><a href=\"//evil.com/\">x</a><i title='x'>y</i>" \
+    "<script>var s=\"<b title='\";</script><svg><image href=\"//evil.com/a.png\"/></svg><i title='x'>y</i>" \
+    "<!-- <b title=' --><base href=\"//evil.com/\"><i title='x'>y</i>" \
+    "<textarea><b title='</textarea><base href=\"//evil.com/\"><i title='x'>y</i>" \
+    "<title>it's</title><base href=\"//evil.com/\"><i title='x'>y</i>" \
+    "<svg><![CDATA[<b title=']]><image href=\"//evil.com/a.png\"/><![CDATA[']]></svg>" \
+    '<base x"y href="//evil.com/">' '<svg><image x"y href="//evil.com/a.png"/></svg>' '<img src="/x.png" title="never closes>' \
+    '<p><![CDATA[ a > <base href="//evil.com/"> ]]></p>' \
     '<img SRC=HTTPS://evil.com/x.png>' '<a ping=//evil.com href=/x>' '<link rel=preload as=image imagesrcset="//evil.com/x.png 1x">' \
     $'<script src="https://'"$SITE_HOST"$'\r.evil.com/x.js"></script>' "<img src=\"//$SITE_HOST\\@evil.com/x\">" \
     "<script src=//$SITE_HOST;@evil.com/x.js></script>" "<script src=//$SITE_HOST.evil.com/x.js></script>" \

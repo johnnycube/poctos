@@ -24,26 +24,28 @@ build it checks that the two forms of the accent in `assets/css/tokens.css` agre
 URL in a URL-bearing attribute of a tag (`href`, `src`, `srcset`, `imagesrcset`, `poster`, `data`, `action`,
 `formaction`, `background`, `ping`, `manifest`, `icon`, `xlink:href`, `attributionsrc`, a meta refresh's target with
 or without `url=`, the `to`, `from` and `values` of an SVG `set` or `animate` of an `href`, `cite`, `longdesc`),
-read in order from the tag's name, the `href` of an `<?xml-stylesheet?>`, in CSS every `url()`, `@import` and
-`image-set` string, and every URL of a `.webmanifest` must be on this site; only an `<a>` or `<area>` link, a `cite`
-and a `longdesc` may also name a host reserved for documentation (the guide's example endpoints) or be on the
-allow-list at the top of the script. Such a URL with a tab or line break, a backslash, a character reference
-(`&#64;`, `&colon;`), `http:` or `https:` without `//`, or whitespace, a quote, a backtick, `<`, `>` or `@` in its
-authority fails outright, and so do a `javascript:` or `vbscript:` URL, a scheme other than `data:` of an image or a
-font where a page loads, a meta `Link` header, a quote in an unquoted attribute value and a `url()` whose quote does
-not close. A fallback pass runs the script's loader patterns from before F2 over the raw text, so nothing they
-refused passes. No page embeds an iframe, embed or object. Every `http://` and `https://` URL anywhere in the text,
-in any case, must be ours, name a host reserved for documentation or be allow-listed: the authority runs up to `/`,
-`?`, `#`, a backslash, whitespace, a quote, `</` or `*/`, an authority with `@` is refused, our host and an example
-host may carry a port and nothing else, an allow-list entry's host must be the authority exactly and its path the
-start of the URL's path; the punctuation that ends a sentence after a link (`)`, `,`, `.`, `:`, `?`) is taken off
-the end, and a bare `https://` names no host. Not checked: URLs that a script builds or fetches at run time, and
-attribute or URL strings inside `.js` and `.json` files other than a web manifest (only their `http://` and
-`https://` URLs are); what an image of `data:` holds; CSS escapes (`\75 rl(`; the site's Tailwind CSS needs
-backslashes in its selectors, so they cannot be refused) and CSS other than these forms; other attributes; and
-markup a browser repairs in ways neither pass reads (broken tags or quotes). `./check-offline.sh --self-test` runs
-only the check of these rules, which also runs before every build. Where unprivileged user namespaces are not
-available, it falls back to the environment variables alone and says so.
+read in order from the tag's name (twice: over the text as it stands, and over it without comments, CDATA and the
+content of `script`, `style`, `textarea`, `title`, `xmp`, `noembed` and `noframes`, where a tag the reader cannot
+follow to its `>` fails), the `href` of an `<?xml-stylesheet?>`, in CSS every `url()`, `@import` and `image-set`
+string, and every URL of a `.webmanifest` must be on this site; only an `<a>` or `<area>` link, a `cite` and a
+`longdesc` may also name a host reserved for documentation (the guide's example endpoints) or be on the allow-list
+at the top of the script. Such a URL with a tab or line break, a backslash, a character reference (`&#64;`,
+`&colon;`), `http:` or `https:` without `//`, or whitespace, a quote, a backtick, `<`, `>` or `@` in its authority
+fails outright, and so do a `javascript:` or `vbscript:` URL, a scheme other than `data:` of an image or a font
+where a page loads, a meta `Link` header, a quote in an unquoted attribute value and a `url()` whose quote does not
+close. A fallback pass runs the script's loader patterns from before F2 over the raw text, so nothing they refused
+passes. No page embeds an iframe, embed or object. Every `http://` and `https://` URL anywhere in the text, in any
+case, must be ours, name a host reserved for documentation or be allow-listed: the authority runs up to `/`, `?`,
+`#`, a backslash, whitespace, a quote, `</` or `*/`, an authority with `@` is refused, our host and an example host
+may carry a port and nothing else, an allow-list entry's host must be the authority exactly and its path the start
+of the URL's path; the punctuation that ends a sentence after a link (`)`, `,`, `.`, `:`, `?`) is taken off the end,
+and a bare `https://` names no host. Not checked: URLs that a script builds or fetches at run time, and attribute or
+URL strings inside `.js` and `.json` files other than a web manifest (only their `http://` and `https://` URLs are);
+what an image of `data:` holds; CSS escapes (`\75 rl(`; the site's Tailwind CSS needs backslashes in its selectors,
+so they cannot be refused) and CSS other than these forms; other attributes; and markup a browser repairs in ways
+neither pass reads (broken tags or quotes). `./check-offline.sh --self-test` runs only the check of these rules,
+which also runs before every build. Where unprivileged user namespaces are not available, it falls back to the
+environment variables alone and says so.
 
 Its last step runs `a11y-check.mjs` on `public/` in a headless Chromium:
 
