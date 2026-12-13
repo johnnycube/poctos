@@ -927,7 +927,10 @@ never by its text or a fixed label, so a later copy, in poctos or elsewhere, is 
 whose window has focus read the clipboard, the clip's description included (writing and clearing need no focus), and
 the app clears only its own copy, so a clear due while the app is in the background, frozen there (Android 14 and
 newer), behind the system's prompt or with the screen off, when the app cannot see whether the clip is still its own,
-is remembered and runs when the window gets focus again, first, also while the app is locked:
+is remembered and runs when the window gets focus again, first, also while the app is locked (the lock screen asks
+for its prompt only once its window has that focus, or at a resume while the view has it, since Android can hand a gain
+of the focus quickly followed by its loss to a busy main thread as the loss alone; the prompt's close, for any reason,
+tries a due clear again, with a read: `LockGate`, `SensitiveClipboard.retryDueClear`):
 `MainActivity.onWindowFocusChanged` calls it, not a composition (which sees no focus change while the activity is
 stopped and misses one lost and regained between two frames), and the 60 seconds are compared on `elapsedRealtime` at
 that focus, since the timer of a frozen app has not run; a focus before the mark starts the timer again with the time

@@ -395,8 +395,17 @@ interface AppGraph {
         clipboard: SensitiveClipboard,
         writeWindow: WriteWindow,
         reauth: KeystoreReauthVerifier,
-    ): AppLock = AppLock(unlockApp, lockApp, vault.state, timeSource, scope, writeWindow, onLock = {
-        clipboard.onLock()
-        reauth.revokeAll()
-    })
+    ): AppLock = AppLock(
+        unlockApp,
+        lockApp,
+        vault.state,
+        timeSource,
+        scope,
+        writeWindow,
+        onLock = {
+            clipboard.onLock()
+            reauth.revokeAll()
+        },
+        onPromptClosed = clipboard::retryDueClear,
+    )
 }

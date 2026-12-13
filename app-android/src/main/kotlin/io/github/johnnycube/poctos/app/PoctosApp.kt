@@ -80,7 +80,7 @@ fun PoctosApp(graph: AppGraph) {
                         state = state,
                         softwareKeys = keyLevel == KeySecurityLevel.SOFTWARE,
                         onUnlock = lock::unlock,
-                        onResume = lock::unlockOnResume,
+                        onFocused = lock::unlockOnResume,
                         onResetVault = {
                             scope.launch {
                                 // A cluster without its key in the vault cannot connect, so the reset removes the clusters too.

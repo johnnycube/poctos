@@ -64,7 +64,8 @@ sealed interface ClipMarker {
  * front), it cannot tell whether the clip is still its own, and clearing blindly could wipe what the user copied
  * elsewhere since. So the clear is due and waits for the window's focus ([onReadable], which the activity calls first
  * thing when its window gets focus, whether the app is locked or not), and then removes the clip if it is still the
- * app's. Until then a sensitive clip stays on the clipboard, flagged.
+ * app's; the lock screen asks for its prompt only once the window has had that focus, and the prompt's close tries a
+ * due clear again ([retryDueClear]). Until then a sensitive clip stays on the clipboard, flagged.
  *
  * One case is known without a read: the screen went off while the app's window had focus. While the window has focus,
  * Android tells the app of every change of the clipboard ([ClipboardPort.onChanged], which needs focus too), and a change
@@ -177,6 +178,27 @@ class SensitiveClipboard(
         when {
             due || deadline?.hasPassedNow() == true -> clearWhenOurs()
             deadline != null -> startTimer(-deadline.elapsedNow())
+        }
+    }
+
+    /**
+     * Another readable moment the window's focus callback may not report: the unlock prompt closed, whatever its outcome.
+     * Android hands a window's focus to the app's main thread as a message, and a gain followed quickly by a loss (the
+     * prompt taking the focus while the main thread, just unfrozen, was busy) reaches it as the loss alone, so [onReadable]
+     * never ran (pock8s's third device walk, S9). A due clear is tried here again, also one whose time ran out while the
+     * app was frozen and no timer said so: it reads first and clears only the app's own clip; a read Android still
+     * refuses (the prompt was left with Home, another app is in front) keeps it due for the next focus. Never a clear
+     * without a read.
+     */
+    fun retryDueClear() {
+        val ours = pending ?: return
+        if (!due && deadline?.hasPassedNow() != true) return
+        when (val current = port.marker()) {
+            ClipMarker.Unreadable -> due = true
+            is ClipMarker.Readable -> {
+                if (current.marker == ours) port.clear()
+                forget()
+            }
         }
     }
 

@@ -317,6 +317,97 @@ class SensitiveClipboardTest {
         assertNull(port.clip)
     }
 
+    /**
+     * pock8s's third device walk, S9, which poctos shares by the same lock and clipboard: a sensitive copy, another app
+     * for more than 60 seconds, back. Android froze the app, its timer and its lock read nothing, and on the return the
+     * unlock prompt took the focus before the activity's focus callback ran: the gain and the loss reached the main thread
+     * together, as one loss, and no read happened. Here the read at the focus is refused (the focus already moved on); the
+     * prompt's close tries again and clears.
+     */
+    private fun TestScope.copiedThenAwayPastTheMark(): SensitiveClipboard {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        clipboard.onFocusLost()
+        clipboard.onBackground()
+        port.readable = false
+        elapse(60.seconds)
+        clipboard.onLock()
+        clock.frozen = 33.seconds
+        assertEquals("FAKE-test-value", port.clip?.text, "refused at the mark and at the lock, in the background")
+        return clipboard
+    }
+
+    @Test
+    fun aFocusWhoseReadIsRefusedLeavesTheClearToThePromptsClose() = runTest {
+        val clipboard = copiedThenAwayPastTheMark()
+        clipboard.onReadable()
+        clipboard.onFocusLost()
+        assertEquals("FAKE-test-value", port.clip?.text, "the prompt had the focus before the read")
+
+        port.readable = true
+        clipboard.retryDueClear()
+        assertNull(port.clip, "cleared when the prompt closed with poctos in front")
+        assertEquals(1, port.clears)
+        assertEquals(0, port.unseenClears)
+    }
+
+    /** Home out of the prompt: the close cannot read either; the clear stays due for the next focus, never blind. */
+    @Test
+    fun aPromptLeftWithHomeKeepsTheClearDueAndNeverClearsUnseen() = runTest {
+        val clipboard = copiedThenAwayPastTheMark()
+        clipboard.onFocusLost()
+        clipboard.retryDueClear()
+        clipboard.onBackground()
+        screenOn = false
+        clipboard.onScreenOff()
+        clipboard.onLock()
+        assertEquals("FAKE-test-value", port.clip?.text, "no read, so no clear: it may be another app's copy by now")
+        assertEquals(0, port.unseenClears)
+
+        screenOn = true
+        port.readable = true
+        clipboard.onReadable()
+        assertNull(port.clip, "cleared at the next focus")
+    }
+
+    @Test
+    fun aRetryLeavesWhatAnotherAppCopiedSince() = runTest {
+        val clipboard = copiedThenAwayPastTheMark()
+        port.copiedElsewhere("shopping list")
+        port.readable = true
+        clipboard.retryDueClear()
+        clipboard.onReadable()
+        assertEquals("shopping list", port.clip?.text)
+        assertEquals(0, port.clears)
+    }
+
+    /** The mark passed while frozen, and no timer or lock said so yet: the prompt's close compares the time itself. */
+    @Test
+    fun aRetryAfterTheMarkPassedWhileFrozenClears() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        clock.frozen = 61.seconds
+        clipboard.retryDueClear()
+        assertNull(port.clip)
+        assertEquals(1, port.clears)
+    }
+
+    @Test
+    fun aRetryClearsNothingBeforeTheTimeIsUpOrAfterTheClear() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        elapse(30.seconds)
+        clipboard.retryDueClear()
+        assertEquals("FAKE-test-value", port.clip?.text, "not before the mark")
+        elapse(30.seconds)
+        assertNull(port.clip)
+        clipboard.retryDueClear()
+        assertEquals(1, port.clears)
+    }
+
     /** S1 (iv): what another app copied while poctos was frozen stays, at the focus and when the late timer runs. */
     @Test
     fun anotherAppsClipIsLeftAloneWhenTheMarkPassesWhileFrozen() = runTest {

@@ -34,6 +34,10 @@ your clusters. The app locks again:
 - when the screen turns off,
 - when the device locks.
 
+The lock screen asks for your fingerprint or credential by itself once per lock, as soon as poctos's window has the
+focus: on a phone when poctos is in front, in split screen or a freeform window once you tap it. If you cancel the
+prompt, tap **Unlock** to ask again.
+
 ## When Android pauses poctos
 
 On Android 14 and newer, Android pauses (freezes) an app a short while after you leave it. On the Android 17
@@ -78,9 +82,13 @@ own copy. If you turn the screen off while poctos's window has the focus, with n
 copy right then without looking: until that moment Android told it of every change of the clipboard. Otherwise, as
 when another app, the notification shade or the system's unlock prompt was in front, or the screen went off while you
 were elsewhere, poctos clears the copy the moment you are back in it, before anything else, also while poctos is still
-locked. Until then the copy stays on the clipboard; on Android 13 and newer it stays hidden from previews. poctos cannot
-promise more than that, and a keyboard that keeps its own clipboard history is outside its reach. If Android ends poctos
-in the meantime, or you swipe it away, the next start clears the copy, or lets the rest of its 60 seconds run out.
+locked: the unlock prompt comes only after that, and when the prompt closes, poctos tries once more. So in split
+screen or a freeform window, a locked poctos shows its unlock prompt only once you tap its window. Until then the copy
+stays on the clipboard; on Android 13 and newer it stays hidden from previews. poctos cannot promise more than that: if
+another window takes the front before poctos could look, for example the notification shade pulled down the moment you
+return, and you leave poctos again without coming back to it, the copy stays until you next open poctos. A keyboard that
+keeps its own clipboard history is outside its reach. If Android ends poctos in the meantime, or you swipe it away, the
+next start clears the copy, or lets the rest of its 60 seconds run out.
 
 A log line can carry terminal control codes, such as the escape sequences that colour or hide text. poctos leaves
 them out of every copy: tabs and line breaks stay, a Windows line end becomes a line break, and a carriage return on

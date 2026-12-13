@@ -17,7 +17,9 @@ import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -36,6 +38,7 @@ class AppLockTest {
     private val vault = FakeCredentialVault(unlocked = false)
     private val sessions = FakeClusterSessions()
     private var onLockCalls = 0
+    private var promptsClosed = 0
     private val reauth = FakeReauth()
     private val authority = TestWriteAuthority(time, verifier = reauth)
     private val writeWindow = authority.window
@@ -55,6 +58,7 @@ class AppLockTest {
         scope = backgroundScope,
         writeWindow = writeWindow,
         onLock = onLock,
+        onPromptClosed = { promptsClosed++ },
     )
 
     private fun TestScope.unlocked(): AppLock = appLock().also {
@@ -81,6 +85,85 @@ class AppLockTest {
         runCurrent()
         assertEquals(LockState.Unlocked, lock.state.value)
         assertEquals(VaultState.Unlocked, vault.state.value)
+    }
+
+    /**
+     * pock8s's S9, shared: the unlock prompt holds the window's focus, and a clipboard clear refused under it is tried
+     * again when it closes, whatever the outcome: unlocked, cancelled, failed, or closed by a lock.
+     */
+    @Test
+    fun `every close of the unlock prompt is told`() = runTest {
+        val lock = appLock()
+        vault.unlockResult = Outcome.Failure(TalosFailure.AuthenticationCancelled)
+        lock.unlock()
+        runCurrent()
+        assertEquals(1, promptsClosed, "cancelled")
+
+        vault.unlockResult = Outcome.Failure(TalosFailure.VaultKeyInvalidated)
+        lock.unlock()
+        runCurrent()
+        assertEquals(2, promptsClosed, "failed")
+
+        vault.unlockResult = Outcome.Success(Unit)
+        lock.unlock()
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
+        assertEquals(3, promptsClosed, "unlocked")
+    }
+
+    @Test
+    fun `a prompt the lock closes is told too, and only once it closed`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val slowVault = object : CredentialVault by vault {
+            override suspend fun unlock(): Outcome<Unit> {
+                gate.await()
+                return vault.unlock()
+            }
+        }
+        val lock = AppLock(
+            UnlockApp(slowVault, sessions),
+            LockApp(sessions, vault, writeWindow),
+            vault.state,
+            time,
+            backgroundScope,
+            writeWindow,
+            onLock = {},
+            onPromptClosed = { promptsClosed++ },
+        )
+        lock.unlock()
+        runCurrent()
+        assertEquals(0, promptsClosed, "still up")
+        lock.lockNow()
+        runCurrent()
+        assertEquals(0, promptsClosed, "the lock does not close the prompt by itself here")
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(1, promptsClosed)
+        assertEquals(LockState.Locked(), lock.state.value)
+    }
+
+    /** A vault that throws out of its prompt still counts as a close: the clipboard is told before the failure goes on. */
+    @Test
+    fun `a prompt that ends in an exception is told`() = runTest {
+        val throwing = object : CredentialVault by vault {
+            override suspend fun unlock(): Outcome<Unit> = throw IllegalStateException("prompt host gone")
+        }
+        val failures = mutableListOf<Throwable>()
+        val scope = CoroutineScope(backgroundScope.coroutineContext + SupervisorJob() + CoroutineExceptionHandler { _, e -> failures += e })
+        val lock = AppLock(
+            UnlockApp(throwing, sessions),
+            LockApp(sessions, vault, writeWindow),
+            vault.state,
+            time,
+            scope,
+            writeWindow,
+            onLock = {},
+            onPromptClosed = { promptsClosed++ },
+        )
+        lock.unlock()
+        runCurrent()
+        assertEquals(1, promptsClosed)
+        assertEquals(1, failures.size)
     }
 
     @Test
