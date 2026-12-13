@@ -263,7 +263,11 @@ class AddClusterUiTest {
         }
         ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterState(fileNotice = FileNotice.BUSY), {}, {}, {}) }) {
             onNodeWithText("Two files opened earlier have not arrived yet", substring = true).assertExists()
-            onNodeWithText("Close poctos and open it again, or paste the talosconfig.", substring = true).assertExists()
+            // Closing the window ends no wait: only the end of the process frees the reads (P1 re-review, U1).
+            onNodeWithText(
+                "Paste the talosconfig, or close poctos completely (swipe poctos away from the recent apps) and open it again.",
+                substring = true,
+            ).assertExists()
         }
         ScreenshotMatrix.render(compact, content = {
             AddClusterScreen(AddClusterState(reading = true, readingFile = true), {}, {}, {})

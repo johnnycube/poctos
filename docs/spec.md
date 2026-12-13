@@ -169,12 +169,16 @@ locks after 60 s, or at once when the screen goes off. Only the picked document'
   next. A provider that hangs in opening holds its IO thread until it answers, and the read's slot with it: the timeout
   frees the import, not the slot. At most two reads run at once in the whole app: the import is the reader's only caller
   (`TalosconfigSources`, app-scoped, the one `DocumentReader` of the graph), so hanging providers cannot pin more of the
-  threads the app shares; a pick beyond them is not opened and says so ("Two files opened earlier have not arrived
-  yet…", without a name), and the slots stay held until those providers answer or the process ends, which closing poctos
-  does. No thread pool of its own: the domain's `WriteGateArchitectureTest` refuses a `Thread` in main code and allows
-  of `java.util.concurrent` only the scanner's `Executors` and `ExecutorService`, not the `ThreadPoolExecutor` a
-  refusing cap would need. A provider that throws (a `RuntimeException` across Binder) gives an unreadable file: it is
-  caught in the read, where it would otherwise escape into the reader's scope and end the app.
+  threads the app shares; a pick beyond them is not opened and says so ("Two files opened earlier have not arrived yet,
+  and poctos reads no more until they do. Paste the talosconfig, or close poctos completely (swipe poctos away from the
+  recent apps) and open it again.", without a name), and the slots stay held until those providers answer or the process
+  ends. Back or Home ends no process: Android keeps it cached. poctos starts no service (the one CameraX declares is
+  disabled), so nothing holds the process in the foreground, and removing its task from the recent apps ends it on
+  Android as Google ships it (a device maker's Android may differ; to be confirmed on a phone, S7). No thread pool of
+  its own: the domain's `WriteGateArchitectureTest` refuses a `Thread` in main code and allows of `java.util.concurrent`
+  only the scanner's `Executors` and `ExecutorService`, not the `ThreadPoolExecutor` a refusing cap would need. A
+  provider that throws (a `RuntimeException` across Binder) gives an unreadable file: it is caught in the read, where it
+  would otherwise escape into the reader's scope and end the app.
 - The decoding takes the bytes over and zeroes them whatever it gives, and decodes into a character buffer of its own,
   made only after the size check, that it zeroes too, also when a malformed byte stops it after the key.
 - What the sources hand back reaches the import's state only inside `WhileUnlocked`, a second gate.
