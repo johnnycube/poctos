@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -67,6 +68,7 @@ class LiveTalosTest {
                     val first = firstLines(session.log(member.node, source, tailLines = 3))
                     println("  log $source: ${first.map { (it as? LogEvent.Line)?.line?.text?.take(80) ?: it }}")
                     assertTrue(first.isNotEmpty() && first.all { it is LogEvent.Line }, "$source: $first")
+                    if (source in BUSY) assertEquals(3, first.size, "$source has written more than three lines since its start: $first")
                 }
             }
         } finally {
@@ -77,11 +79,21 @@ class LiveTalosTest {
     /**
      * The first three events of a followed log, or what came within ten seconds. A quiet service has written fewer: trustd
      * on a control plane that no machine asked for a certificate since its start has one line (Talos 1.14.7), and a
-     * followed log then waits for the next one. The node's last lines, at least one, and no failure or end, are the answer.
+     * followed log then waits for the next one. The node's last lines, at least one, and no failure or end, are the answer;
+     * for the [BUSY] logs exactly three.
      */
     private suspend fun firstLines(log: Flow<LogEvent>): List<LogEvent> {
         val events = mutableListOf<LogEvent>()
         withTimeoutOrNull(10.seconds) { log.take(3).collect { events += it } }
         return events
+    }
+
+    private companion object {
+        /**
+         * Logs that have written more than three lines on every node by the time it answers: the kernel's from its boot,
+         * machined's and apid's from their start. For them a tail of three is three lines, so a gateway that delivers
+         * fewer fails here, which the quiet services' "at least one" would let through (P2 review).
+         */
+        val BUSY = setOf(LogSource.Kernel, LogSource.Service("machined"), LogSource.Service("apid"))
     }
 }
