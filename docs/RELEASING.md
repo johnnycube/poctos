@@ -114,18 +114,22 @@ private repositories need a paid GitHub plan).
    what the release contains, and `.github/talos-kmp-ref` names the talos-kmp tag the app was tested against. The
    workflow refuses a tag whose notes are missing or whose `versionName` differs.
 
-   A new minor or major version also needs its guide on the website, in the same commit:
+   A new minor or major version also needs its guide on the website, in the same commit. First read `site/content` for
+   what stops being true with this release, because `cut` publishes it as it is: the roadmap, "not yet", "up to 1.0",
+   "before 1.0" and what is said about tests that have been done since. Such sentences stand in
+   `docs/roadmap.md`, `docs/not-yet.md`, `accessibility.md` and the rows of `_index.md`, and elsewhere:
 
    ```
+   grep -rnE '[Nn]ot yet|1\.0|[Pp]lanned|next release' site/content
    site/shared/versions.py cut 1.0.0
    A11Y=require site/check-offline.sh
    ```
 
    That copies `site/content`, the guide of the coming release, to `site/versions/v1.0` and makes it the version at the
    root of <https://poctos.johanneskueber.com>; the guides of the older minors stay under `/vX.Y/`. A Gitea server
-   deploys the website on the tag (`.gitea/workflows/deploy.yml`) and refuses a tag whose minor has no guide there. A
-   patch release needs no such step: the website reads its number and date from the tag (`site/README.md`,
-   "Versions").
+   deploys the website on the tag (`.gitea/workflows/deploy.yml`) and refuses a tag whose minor has no guide there.
+   Between this commit and the tag it deploys nothing, also not by hand. A patch release needs no such step: the
+   website reads its number and date from the tag (`site/README.md`, "Versions").
 
 2. **talos-kmp.** If the release needs a talos-kmp change, release talos-kmp first (bump its `version` in
    `build.gradle.kts`, push a signed `v<version>` tag there), put the tag into `.github/talos-kmp-ref` and check the

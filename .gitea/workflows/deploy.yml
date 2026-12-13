@@ -3,9 +3,12 @@
 # on any page that loads something from another host, and checks links and accessibility. Deployment runs when a v* tag
 # (always tagged on main) is pushed, or on a manual run of a chosen ref. https://poctos.johanneskueber.com shows released
 # versions only: site/versions/ holds the pages of every minor release, and the pages of the coming one (site/content/)
-# are not in the built site. So a manual run from main is safe at any time, for example to publish a corrected page. A
-# tag whose minor has no pages in site/versions/ stops the run: see docs/RELEASING.md, "Release steps". The
-# deploy job is imported from johnny/build and receives the built site as an artifact - it never sees this repo's source.
+# are not in the built site. So a manual run from main can publish a corrected page between two releases. It also
+# publishes what is not kept per version, as it is on main then: hugo.yaml, layouts/, assets/ and the release notes.
+# versions.py labels stops a run that does not fit the tags: a tag whose minor has no pages in site/versions/, main
+# between a release commit and its tag, and a tag on a checkout without the newest docs (a patch of an older minor).
+# See docs/RELEASING.md, "Release steps", and site/shared/README.md. The deploy job is imported from johnny/build and
+# receives the built site as an artifact - it never sees this repo's source.
 #
 # Secrets: the called workflow reads real stored secrets by these exact names
 # (Gitea does not deliver values mapped in the caller's `secrets:` block):
@@ -22,10 +25,12 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Cancel superseded branch/PR builds; never cancel a tag deploy
+# A newer push cancels the build of an older one on the same branch or pull request. Runs that deploy (a tag, a manual
+# run) share one group of their own and are never cancelled: a push to main must not stop rsync halfway, and two
+# deploys must not write to the same directory at once.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && 'deploy' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
 
 # Principle of least privilege
 permissions:
@@ -52,7 +57,7 @@ jobs:
           extended: true
 
       - name: Newest patch of every version, from the tags
-        # a patch release needs no commit for the site; fails when a new minor was tagged without its pages
+        # a patch release needs no commit for the site; fails when the docs and the tags do not fit
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: python3 site/shared/versions.py labels
 

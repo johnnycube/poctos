@@ -4,15 +4,18 @@
   versions.py cut X.Y.Z [--date YYYY-MM-DD] [--from REF] [--docs]
                          record the release X.Y.Z. For a new minor, copy content/ (next) to versions/vX.Y/content and
                          make it the latest. For a patch of a minor that is there, change only its label and date, and
-                         copy the pages again when --docs is given. --from takes them from a git ref (a tag).
+                         copy the pages again when --docs is given. --from takes them from a git ref (a tag); pages
+                         of a version older than the newest can only come from there. Without --date it is today's,
+                         or, for a patch that is recorded already, the one recorded
   versions.py config     write the generated blocks of hugo.yaml from versions/versions.json
   versions.py check      fail when those blocks or the directories do not fit versions/versions.json
   versions.py labels     take the newest patch of every version, and its date, from the git tags vX.Y.Z. The deploy runs
-                         it, so a patch release needs no commit for the site. Fails when the newest release is of a
-                         minor that has no docs yet: run `cut` then
+                         it, so a patch release needs no commit for the site. Fails, so that nothing is deployed, when
+                         the docs and the tags do not fit: a release without docs, docs of a release that has no tag
+                         yet, or a checkout older than the newest release
 
 content/ is next, the pages of the coming release: `hugo server` shows them at /next/, the built site never has them.
-So the site always describes a released version, also when it is deployed from main between two releases. The newest
+So the docs always describe a released version, also when the site is deployed from main between two releases. The newest
 version is at the root of the site, the older ones are under /vX.Y/, without their home page. To correct a released
 page, edit it in versions/vX.Y/content, and in content/ where next says the same.
 
@@ -37,7 +40,8 @@ CONFIG = SITE / "hugo.yaml"
 PRODUCTION = SITE / "config" / "production" / "hugo.yaml"
 VERSIONS = SITE / "versions"
 DATA = VERSIONS / "versions.json"
-RELEASE = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
+NUMBER = r"(0|[1-9][0-9]*)"
+RELEASE = re.compile(rf"v?{NUMBER}\.{NUMBER}\.{NUMBER}")
 # {{< screenshot src="<module>/<rest>" >}}: goldens of an app, kept in <repository>/<module>/screenshots/<rest>.
 # Other pictures lie beside the page that shows them and are copied with it.
 SCREENSHOT = re.compile(r'\{\{<\s*screenshot\b[^>]*?\bsrc="([^"/]+)/([^"]+)"')
@@ -108,11 +112,17 @@ def write_config(versions):
     PRODUCTION.write_text(PRODUCTION_TEXT)
 
 
+def git(*arguments, **options):
+    """Standard output of a git command in this repository, or None when it fails."""
+    done = subprocess.run(["git", "-C", SITE, *arguments], capture_output=True, **options)
+    return done.stdout if done.returncode == 0 else None
+
+
 def snapshot(source, target):
     """Copy the pages and the goldens they show. source is a site/ directory, with the repository around it."""
-    if target.exists():
-        shutil.rmtree(target)
     content = source / "content"
+    if not content.is_dir():
+        fail(f"no pages to copy: {source.name}/content does not exist there")
     shutil.copytree(content, target / "content", ignore=lambda folder, names: COMMON if Path(folder) == content else [])
     for page in (target / "content").rglob("*.md"):
         text = page.read_text()
@@ -121,39 +131,67 @@ def snapshot(source, target):
         for module, rest in wanted:
             picture = source.parent / module / "screenshots" / rest
             if not picture.exists():
-                fail(f"{page.relative_to(target)}: no picture {module}/screenshots/{rest}")
+                fail(f"{page.relative_to(target)}: no picture {module}/screenshots/{rest}; nothing was changed")
             copy = target / "screenshots" / module / rest
             copy.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(picture, copy)
 
 
+def snapshot_of(ref, target):
+    """snapshot() of a git ref."""
+    if git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}") is None:
+        fail(f"--from {ref}: no such tag or commit here (a shallow clone has no tags); nothing was changed")
+    repository = Path(git("rev-parse", "--show-toplevel", text=True).strip())
+    with tempfile.TemporaryDirectory() as work:
+        with tarfile.open(fileobj=io.BytesIO(git("-C", repository, "archive", f"{ref}^{{commit}}"))) as tar:
+            tar.extractall(work, filter="data")
+        snapshot(Path(work) / SITE.relative_to(repository), target)
+
+
 def cut(args):
     match = RELEASE.fullmatch(args.release)
     if not match:
-        fail(f"{args.release!r} is not X.Y.Z")
+        fail(f"{args.release!r} is not a release X.Y.Z (numbers without leading zeros)")
+    if args.date is not None and not valid_date(args.date):
+        fail(f"--date {args.date!r} is not a date YYYY-MM-DD")
     patch = ".".join(match.groups())
     name = f"v{match[1]}.{match[2]}"
     versions = load()
     entry = next((v for v in versions if v["name"] == name), None)
     if entry and key(entry["patch"]) > key(patch):
         fail(f"{name} already documents {entry['patch']}")
-    target = VERSIONS / name
+    if entry and args.ref and not args.docs:
+        fail(f"{name} has its pages already, and --from alone does not change them: add --docs to replace them by those of {args.ref}")
     copied = entry is None or args.docs
-    if copied and args.ref:
-        repository = subprocess.run(["git", "-C", SITE, "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True).stdout.strip()
-        archive = subprocess.run(["git", "-C", repository, "archive", args.ref], check=True, capture_output=True).stdout
-        with tempfile.TemporaryDirectory() as work:
-            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-                tar.extractall(work, filter="data")
-            snapshot(Path(work) / SITE.relative_to(repository), target)
-    elif copied:
-        snapshot(SITE, target)
-    record = {"name": name, "patch": patch, "date": args.date}
-    versions = [v for v in versions if v["name"] != name] + [record]
+    if copied and not args.ref and versions and key(name) < key(versions[0]["name"]):
+        fail(f"{name} is older than {versions[0]['name']}, and content/ is the release after that: name the tag its pages come from, --from v{patch}")
+    recorded = entry["date"] if entry and entry["patch"] == patch else datetime.date.today().isoformat()
+    versions = [v for v in versions if v["name"] != name] + [{"name": name, "patch": patch, "date": args.date or recorded}]
     versions.sort(key=lambda v: key(v["name"]), reverse=True)
+    render(CONFIG.read_text(), versions)  # fails before anything is written
+    if copied:
+        # Beside the target, so that the new pages take the place of the old ones in one step, when they are complete.
+        VERSIONS.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=VERSIONS, prefix=".cut-") as work:
+            fresh, target = Path(work) / "new", VERSIONS / name
+            fresh.mkdir()
+            if args.ref:
+                snapshot_of(args.ref, fresh)
+            else:
+                snapshot(SITE, fresh)
+            if target.exists():
+                target.rename(Path(work) / "old")
+            fresh.rename(target)
     save(versions)
     write_config(versions)
     print(f"{name} documents {patch}" + (f", pages copied from {args.ref or 'content/'}" if copied else "; its pages are unchanged (--docs copies them again)"))
+
+
+def valid_date(text):
+    try:
+        return datetime.date.fromisoformat(text).isoformat() == text
+    except ValueError:
+        return False
 
 
 def check():
@@ -167,24 +205,37 @@ def check():
     for v in versions:
         if not RELEASE.fullmatch(v["patch"]) or not v["patch"].startswith(v["name"].removeprefix("v") + "."):
             fail(f"versions.json: {v['patch']} is no release of {v['name']}")
-        datetime.date.fromisoformat(v["date"])
+        if not valid_date(v["date"]):
+            fail(f"versions.json: {v['date']!r} is not a date YYYY-MM-DD")
 
 
 def labels():
     versions = load()
-    command = ["git", "-C", SITE, "for-each-ref", "--format=%(refname:strip=2) %(creatordate:short)", "refs/tags/v*"]
-    tags = [line.split() for line in subprocess.run(command, check=True, capture_output=True, text=True).stdout.splitlines()]
-    tags = sorted(((key(tag), date) for tag, date in tags if RELEASE.fullmatch(tag)), reverse=True)  # no v1.0.0-rc.1
+    if not versions:
+        fail("versions/versions.json lists no version; run `versions.py cut X.Y.Z` first")
+    listing = git("for-each-ref", "--format=%(refname:strip=2) %(creatordate:short)", "refs/tags/v*", text=True) or ""
+    tags = [line.split() for line in listing.splitlines()]
+    tags = sorted(((key(tag), tag, date) for tag, date in tags if RELEASE.fullmatch(tag)), reverse=True)  # no v1.0.0-rc.1
     if not tags:
         fail("no tag vX.Y.Z here; a shallow clone has none (checkout with fetch-depth: 0)")
-    if tags[0][0][:2] > key(versions[0]["name"]):
-        fail("the docs do not know v{}.{}.{}: run `site/shared/versions.py cut` for it and commit".format(*tags[0][0]))
+    newest, newest_tag, _ = tags[0]
+    if newest[:2] > key(versions[0]["name"]):
+        here = sorted((key(tag), tag) for tag in (git("tag", "--points-at", "HEAD", text=True) or "").split() if RELEASE.fullmatch(tag))
+        if here and here[-1][0][:2] < newest[:2]:
+            fail(f"{here[-1][1]} is a patch of an older minor, and this checkout has no docs of {newest_tag}: deploying it would take them off "
+                 "the site. Nothing is wrong with the release. Put its notes, and what it changes in versions/, on main and run the workflow "
+                 "there by hand; see \"A patch of an older minor\" in site/shared/README.md")
+        if git("merge-base", "--is-ancestor", newest_tag, "HEAD") is None:
+            fail(f"this checkout is older than {newest_tag} and has no docs of it: deploy from main, or from that tag")
+        fail(f"the docs do not know {newest_tag}: run `site/shared/versions.py cut {newest_tag[1:]}` and commit it")
     for version in versions:
-        newest = next((tag for tag in tags if tag[0][:2] == key(version["name"])), None)
-        if newest and newest[0] > key(version["patch"]):
-            version["patch"], version["date"] = ".".join(map(str, newest[0])), newest[1]
+        tagged = next((tag for tag in tags if tag[0][:2] == key(version["name"])), None)
+        if not tagged or tagged[0] < key(version["patch"]):
+            fail(f"versions/versions.json has {version['patch']}, but there is no tag v{version['patch']} yet. Between the release commit and its "
+                 "tag nothing can be deployed, or the site would describe a release that is not out. Push the tag; that deploys the site")
+        version["patch"], version["date"] = ".".join(map(str, tagged[0])), tagged[2]
     save(versions)
-    print(", ".join(f"{v['name']}: {v['patch']}" for v in versions))
+    print(", ".join(f"{v['name']}: {v['patch']} ({v['date']})" for v in versions))
 
 
 def main():
@@ -192,7 +243,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     c = commands.add_parser("cut")
     c.add_argument("release")
-    c.add_argument("--date", default=datetime.date.today().isoformat())
+    c.add_argument("--date")
     c.add_argument("--from", dest="ref")
     c.add_argument("--docs", action="store_true")
     commands.add_parser("config")
