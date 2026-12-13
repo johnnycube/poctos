@@ -6,19 +6,26 @@
 #    the build here. Where unprivileged user namespaces are not available, it falls back to HUGO_MODULE_PROXY=off and
 #    GOFLAGS=-mod=vendor alone and says so.
 # 2. Fails on any warning or error of the build.
-# 3. Scans public/. Every URL a page loads by its markup or CSS (the URL-bearing attributes, quoted or not: href,
-#    src, srcset and imagesrcset with every candidate, poster, data, action, formaction, background, ping, manifest,
-#    icon, SVG href and xlink:href, the url= of a meta refresh, <base>; in CSS every url(), @import and image-set
-#    string) must be on this site; only the href of an <a> or <area>, a cite and a longdesc may also be an example
-#    host or on the allow-list. No page embeds an iframe, embed or object (refs(), judge_refs()). What the scan does
-#    not read as a browser would is refused: a tab or line break, a backslash or a character reference in a URL,
-#    http: or https: without //, another scheme but data: where a page loads, whitespace, a quote, a backtick, < >
-#    or @ in an authority. Every other absolute URL in any text file, the scheme in any case, must be on our own
-#    host, name a host reserved for documentation (the guide's example endpoints), or match the allow-list below:
-#    plain links and identifiers that a browser never fetches by itself. Each judges a URL's whole authority (own(),
-#    reserved(), allowed()), and self_test checks them before every run. Not checked: an address that a script
-#    builds or fetches while the page runs, CSS other than url(), @import and image-set, other attributes than those
-#    named, and markup a browser repairs in ways the scan does not read (broken tags or quotes).
+# 3. Scans the text files of public/ (HTML, CSS, JS, JSON, XML, SVG, text, web manifest). Every URL in a URL-bearing
+#    attribute of a tag (refs(): href, src, srcset, imagesrcset, poster, data, action, formaction, background, ping,
+#    manifest, icon, xlink:href, attributionsrc, the target of a meta refresh with or without url=, the to, from and
+#    values of an SVG set or animate of an href; cite and longdesc), read in order from the tag's name, the href of
+#    an <?xml-stylesheet?>, in CSS every url(), @import and image-set string, and every URL of a .webmanifest must
+#    be on this site; only the href of an <a> or <area>, a cite and a longdesc may also name a host reserved for
+#    documentation (the guide's example endpoints) or be on the allow-list below. Such a URL with a tab or line
+#    break, a backslash, a character reference, http: or https: without //, or whitespace, a quote, a backtick, < >
+#    or @ in its authority fails outright, and so do a javascript: or vbscript: URL, a scheme other than data: of an
+#    image or a font where a page loads, a meta Link header, a quote in an unquoted attribute value and a url()
+#    whose quote does not close. A fallback pass runs the loader patterns of the script before F2 over the raw text
+#    (fallback_refs()), so nothing they refused passes. Every http:// and https:// URL anywhere in the text, in any
+#    case, must be on our host, name a host reserved for documentation, or be on the allow-list: plain links and
+#    identifiers that a browser never fetches by itself. Each judges a URL's whole authority (own(), reserved(),
+#    allowed()). <iframe>, <embed> and <object> fail. self_test checks these rules before every run. Not checked:
+#    URLs that a script builds or fetches at run time, and attribute or URL strings inside .js and .json files other
+#    than a web manifest (only their http:// and https:// URLs are); what an image of data: holds (an SVG shown as
+#    an image loads nothing); CSS escapes (\75 rl(, which the site's Tailwind CSS needs for its selectors, so a
+#    backslash in CSS cannot be refused) and CSS other than url(), @import and image-set; other attributes than
+#    those named; and markup a browser repairs in ways neither pass reads (broken tags or quotes).
 #
 # 4. Runs a11y-check.mjs on public/: every page loads and has text, contrast of every text, a visible focus outline
 #    on every tab stop forwards and backwards, no tab stop in a hidden or covered part, no sideways scrolling at
@@ -130,26 +137,25 @@ scan_rest() {
 }
 
 # Every URL a page loads or links to by its markup or its CSS, as a browser reads it (refs(), judged by judge_refs()):
-# the URL-bearing attributes of every tag, quoted or not, with tabs and line breaks dropped as a browser drops them;
-# every candidate of a srcset or an imagesrcset; the url= of a meta refresh; and in style sheets, style elements and style attributes
-# every url(), @import and image-set string. One line per URL that names a host: "load" (it must be our host), "link"
-# (the href of an <a> or <area>, a cite or a longdesc: our host, an example host or the allow-list), or "bad" with its reason, for what
-# the scan does not try to read the way a browser would: a backslash or a character reference (&#58;, &colon;) in a URL,
-# http: or https: without //, a scheme other than data: where a page loads, and whitespace, a quote, < > or @ in an
-# authority. Relative URLs are this site's.
+# the URL-bearing attributes of every tag, read in order from the tag's name, quoted or not; every candidate of a srcset
+# or imagesrcset; the target of a meta refresh, with or without url=; in style sheets, style elements and style
+# attributes every url(), @import and image-set string; and the URLs of a .webmanifest. One line per URL that names a
+# host: "load" (it must be our host), "link" (the href of an <a> or <area>, a cite or a longdesc: our host, an example
+# host or the allow-list), or "bad" with its reason, for what the scan does not try to read the way a browser would: a tab or line
+# break, a backslash or a character reference (&#58;, &colon;) in a URL, http: or https: without //, a javascript: or
+# vbscript: URL, a scheme other than data: of an image or a font where a page loads, a meta Link header, a url() whose
+# quote does not close, and whitespace, a quote, < > or @ in an authority. Relative URLs are this site's.
 read -r -d '' REFS_PL <<'PERL' || true
 use strict; use warnings;
-my $ATTR = qr/(?:xlink:)?href|src|srcset|imagesrcset|poster|data|action|formaction|background|cite|ping|manifest|icon|longdesc|content/i;
+my %URL_ATTR = map { $_ => 1 }
+  qw(href xlink:href src srcset imagesrcset poster data action formaction background cite ping manifest icon longdesc
+     attributionsrc);
 my %LINK_TAG = (a => 1, area => 1);
 sub emit { print join("\t", $ARGV, @_), "\n" }
+sub shown { my $v = shift; $v =~ s/\t/\\t/g; $v =~ s/\n/\\n/g; $v =~ s/\r/\\r/g; return $v }
 sub judge {
   my ($kind, $v) = @_;
-  if ($v =~ /[\t\n\r]/) {
-    (my $shown = $v) =~ s/\t/\\t/g;
-    $shown =~ s/\n/\\n/g;
-    $shown =~ s/\r/\\r/g;
-    return emit("bad", "a tab or line break in a URL, which a browser deletes", $shown);
-  }
+  return emit("bad", "a tab or line break in a URL, which a browser deletes", shown($v)) if $v =~ /[\t\n\r]/;
   $v =~ s/^[\x00-\x20]+//;
   $v =~ s/[\x00-\x20]+$//;
   return emit("bad", "a backslash in a URL", $v) if $v =~ /\\/;
@@ -158,44 +164,115 @@ sub judge {
   } elsif ($v =~ m{^https?:}i) {
     return emit("bad", "http: or https: without //", $v) unless $v =~ m{^https?://}i;
   } elsif ($v =~ m{^([a-z][a-z0-9+.-]*):}i) {
-    return if $kind eq "link" || lc($1) eq "data";
-    return emit("bad", "a scheme other than http, https or data where a page loads", $v);
+    my $scheme = lc $1;
+    return emit("bad", "a script URL", $v) if $scheme eq "javascript" || $scheme eq "vbscript";
+    return if $kind eq "link" || ($scheme eq "data" && $v =~ m{^data:(?:image|font)/}i);
+    return emit("bad", "a scheme other than http, https or data: of an image or a font where a page loads", $v);
   } else {
     return;
   }
   my ($authority) = $v =~ m{^(?:https?:)?//([^/?#]*)}i;
-  # A second line: own(), reserved() and allowed() match the authority exactly and refuse these too.
+  # A second line: own() and allowed() match the authority exactly and refuse these too.
   return emit("bad", "whitespace, a quote, < > or @ in the authority", $v) if $authority =~ /[\s"\x27<>@`]/;
   emit($kind, $v);
 }
 my $text = $_;
 if ($ARGV eq "-" || $ARGV =~ /\.(?:html|xml|svg)$/) {
-  while ($text =~ /<([a-z][\w:-]*)((?:[^>"\x27]|"[^"]*"|\x27[^\x27]*\x27)*)>/gi) {
-    my ($tag, $attrs) = (lc $1, $2);
-    while ($attrs =~ /(?<![\w:-])($ATTR)\s*=\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s"\x27=<>`]+))/g) {
-      my ($name, $v) = (lc $1, $2 // $3 // $4);
-      if ($name eq "content") {
-        judge("load", $1) if $v =~ /^\s*[\d.]*\s*[;,]?\s*url\s*=\s*["\x27]?([^"\x27]*)/i;
-      } elsif ($name =~ /srcset$/) {
+  # Each tag's attributes in order from its name, as a browser tokenizes them: a name, then maybe = and a double-quoted,
+  # single-quoted or unquoted value. A value is never searched for a name, and a tag whose quote does not close ends
+  # here (the fallback pass below still reads it).
+  while ($text =~ /<([a-z][\w:-]*)/gi) {
+    my $tag = lc $1;
+    my (@pairs, %first);
+    while ($text =~ /\G[\s\/]*([^\s"\x27>\/=][^\s"\x27>\/=]*)(?:\s*=\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^\s>]*)))?/gc) {
+      my ($name, $v) = (lc $1, $2 // $3 // $4 // "");
+      # A quote in an unquoted value: the tag is not what it seems to whoever reads it with another tokenizer.
+      emit("bad", "a quote in an unquoted attribute value", shown($v)) if defined $4 && $4 =~ /["\x27`]/;
+      push @pairs, [$name, $v];
+      $first{$name} //= $v;
+    }
+    for my $pair (@pairs) {
+      my ($name, $v) = @$pair;
+      if ($name eq "content" && $tag eq "meta") {
+        my $equiv = lc($first{"http-equiv"} // "");
+        if ($equiv eq "link") {
+          emit("bad", "a Link header in a meta element", shown($v));
+        } elsif ($equiv eq "refresh" || $v =~ /url\s*=/i) {
+          (my $target = $v) =~ s/^\s*[\d.]*\s*[;,]?\s*//;
+          $target =~ s/^url\s*=\s*//i;
+          $target =~ s/^["\x27]//;
+          $target =~ s/["\x27]\s*$//;
+          judge("load", $target) if $target =~ /\S/;
+        }
+      } elsif ($name =~ /srcset$/ && $URL_ATTR{$name}) {
         for my $candidate (split /[\s,]+/, $v) {
           judge("load", $candidate) unless $candidate eq "" || $candidate =~ /^[\d.]+[wxh]$/i;
         }
-      } else {
+      } elsif ($URL_ATTR{$name}) {
         my $link = ($name =~ /href$/ && $LINK_TAG{$tag}) || $name eq "cite" || $name eq "longdesc";
         judge($link ? "link" : "load", $v);
       }
     }
+    # An SVG animation that sets an href: its to, from and values are what the element will load.
+    if (($tag eq "set" || $tag =~ /^animate/) && lc($first{"attributename"} // "") =~ /href$/) {
+      for my $name ("to", "from", "values") {
+        judge("load", $_) for grep { /\S/ } split /;/, ($first{$name} // "");
+      }
+    }
+  }
+  # A style sheet named by a processing instruction.
+  while ($text =~ /<\?xml-stylesheet\b((?:[^?]|\?(?!>))*)\?>/gi) {
+    my $pi = $1;
+    judge("load", $1 // $2) if $pi =~ /\bhref\s*=\s*(?:"([^"]*)"|\x27([^\x27]*)\x27)/i;
   }
 }
-while ($text =~ /url\(\s*(?:"([^"]*)"|\x27([^\x27]*)\x27|([^)]*))\)/gi) { judge("load", $1 // $2 // $3) }
-while ($text =~ /\@import\s+(?:"([^"]*)"|\x27([^\x27]*)\x27)/gi) { judge("load", $1 // $2) }
+# CSS, in style sheets, style elements and attributes: a quoted url() may have whitespace before its ")", and an
+# unquoted one that starts with a quote did not close.
+while ($text =~ /url\(\s*(?:"([^"]*)"\s*|\x27([^\x27]*)\x27\s*|([^)]*))\)/gi) {
+  my ($double, $single, $bare) = ($1, $2, $3);
+  if (defined $bare && $bare =~ /^\s*["\x27]/) { emit("bad", "a quote in url() that does not close", shown($bare)); next }
+  judge("load", $double // $single // $bare);
+}
+while ($text =~ /\@import\s*(?:"([^"]*)"|\x27([^\x27]*)\x27)/gi) { judge("load", $1 // $2) }
 while ($text =~ /image-set\(((?:[^()]|\([^()]*\))*)\)/gi) {
   my $inner = $1;
   while ($inner =~ /"([^"]*)"|\x27([^\x27]*)\x27/g) { judge("load", $1 // $2) }
 }
+# A web app manifest's URLs: icons, screenshots, start_url, scope, shortcuts.
+if ($ARGV =~ /\.webmanifest$/) {
+  while ($text =~ /"(?:src|start_url|scope|url|href|action)"\s*:\s*"([^"]*)"/g) { judge("load", $1) }
+}
 PERL
 refs() { perl -0777 -ne "$REFS_PL" "$@"; }
-refs() { perl -0777 -ne "$REFS_PL" "$@"; }
+
+# The fallback pass: main's loader patterns before F2, unchanged, over the raw text, so that a tag the page scan cannot
+# tokenize (a quote that does not close) is still read, and the scan is never weaker than the one it replaced. Each URL
+# found is a "load" for judge_refs().
+q="[\"']?"
+OLD_LOADERS=(
+  "(?i)(?<![\\w-])(src|srcset|poster|data|action|formaction)\\s*=\\s*${q}\\s*(https?:)?//[^\"' >]+"
+  "(?i)<link\\b[^>]*?\\bhref\\s*=\\s*${q}(https?:)?//[^\"' >]+"
+  "(?i)@import\\s+(url\\(\\s*)?${q}(https?:)?//[^\"' );]+"
+  "(?i)url\\(\\s*${q}(https?:)?//[^\"' )]+"
+)
+fallback_refs() {
+  local pattern hit
+  for pattern in "${OLD_LOADERS[@]}"; do
+    while IFS= read -r hit; do
+      printf '%s\tload\t%s\n' "${hit%%:*}" "$(grep -oP '(https?:)?//[^"'"'"' >);]+' <<<"${hit#*:}" | head -1)"
+    done < <(grep -HoP "$pattern" "$@" 2>/dev/null || true)
+  done
+}
+
+# Whether the page scan and the fallback pass together take a snippet, saved as a file of the extension $2 (html).
+page_ok() {
+  local tmp rc=0
+  tmp="$(mktemp -d)"
+  printf '%s' "$1" >"$tmp/t.${2:-html}"
+  { refs "$tmp/t.${2:-html}"; fallback_refs "$tmp/t.${2:-html}"; } | judge_refs >/dev/null || rc=1
+  rm -rf "$tmp"
+  return "$rc"
+}
 
 # Judges what refs() prints; returns 1 when anything fails.
 judge_refs() {
@@ -273,16 +350,19 @@ self_test() {
   for url in "an https:// address" "http://, then" "(https://)," "as \`https://\`"; do
     [[ -z "$(scan_rest "$(plain_urls <<<"$url" | head -1)")" ]] || { echo "FAIL: self-test: the scan finds a host in $url"; broken=1; }
   done
-  # The page scan, on the forms a browser reads: each accepted snippet must pass, each refused one fail. An unquoted
-  # attribute ends at a tab as at a space, so what follows the tab is no part of its URL.
+  # The page scan with the fallback pass, on the forms a browser reads: each accepted snippet must pass, each refused one
+  # fail. An unquoted attribute ends at a tab as at a space, so what follows the tab is no part of its URL.
   for snippet in '<a href="https://github.com/johnnycube/poctos">' '<img src="/x.png" srcset="/a.png 1x, /b.png 2x">' \
     "<link rel=stylesheet href=//$SITE_HOST/css/x.css>" '<a href="mailto:x@example.com">' '<img src="data:image/png;base64,AA">' \
     '.a{background:url(/x.png)}' '@import "/x.css";' '<a href="/x?a=1&amp;b=2">' '<a href="#top">' \
     '<meta http-equiv="refresh" content="0;url=/en/">' "<img src=\"https://$SITE_HOST/x.png\">" \
-    '.a{background-image:image-set("/x.png" 1x)}' '<svg><use href="#icon"/></svg>' '<a href="https://talos.example:50000">' \
-    "<img src=HTTPS://$SITE_HOST/x.png>" $'<script src=https://'"$SITE_HOST"$'\t.evil.com/x.js></script>' \
-    "<img src=\"//$SITE_HOST:443/x.png\">"; do
-    refs <<<"$snippet" | judge_refs >/dev/null || { echo "FAIL: self-test: the page scan refuses $snippet"; broken=1; }
+    '.a{background-image:image-set("/x.png" 1x)}' '<svg><use href="#icon"/></svg>' '<svg><use xlink:href="#i"/></svg>' \
+    "<img src=\"HTTPS://${SITE_HOST^^}/x.png\">" '<base href="/">' '.a{background:url("data:image/svg+xml,%3Csvg%3E")}' \
+    '@font-face{src:url(data:font/woff2;base64,AA)}' "<img title='a \"b\" c' src=\"/x.png\">" '<a href="mailto:x">' \
+    '<?xml-stylesheet type="text/css" href="/x.css"?>' '<svg><set attributeName="fill" to="red"/></svg>' \
+    '<a href="https://talos.example:50000">' "<img src=HTTPS://$SITE_HOST/x.png>" "<img src=\"//$SITE_HOST:443/x.png\">" \
+    $'<script src=https://'"$SITE_HOST"$'\t.evil.com/x.js></script>' ; do
+    page_ok "$snippet" || { echo "FAIL: self-test: the page scan refuses $snippet"; broken=1; }
   done
   for snippet in '<a href="//evil.com/">' '<a href="http:evil.com/">' '<img src="https:evil.com/x.png">' \
     '<img src="https:/evil.com/x.png">' '<img src="https:\\evil.com/x.png">' '<img src="\\evil.com/x.png">' \
@@ -292,23 +372,44 @@ self_test() {
     '<img srcset="/a.png 1x,//evil.com/b.png 2x">' '<meta http-equiv="refresh" content="0;url=//evil.com/">' \
     "<meta http-equiv=\"refresh\" content=\"0; URL='https://evil.com/'\">" '.a{background:url(\/\/evil.com/x.png)}' \
     '.a{background-image:image-set("//evil.com/x.png" 1x)}' '<svg><image href="//evil.com/x.png"/></svg>' \
-    '<svg><image xlink:href="//evil.com/x.png"/></svg>' '<a href=https://tailwindcss.com@evil.com/>' \
-    '<a href="https://user@github.com/johnnycube/">' '<a href="https://github.com.evil.com/johnnycube/">' \
-    '<img src="//evil.com/x.png">' '<a href="https://tailwindcss.com&#64;evil.com/">' '<a href="https&#58;//evil.com/">' \
-    '<img src="https&colon;//evil.com/x.png">' "<link href=\"//$SITE_HOST.evil.com/x.css\">" \
-    '<script src="//evil.com/x.js"></script>' '@import "//evil.com/x.css";' '<img src="ftp://evil.com/x.png">' \
-    '<form action="//evil.com/"></form>' '<video poster=//evil.com/x.png>' '<a href="https://evil.com/">' \
-    "<img src=\"https://$SITE_HOST:@evil.com/x.png\">" '<img SRC=HTTPS://evil.com/x.png>' '<base href="//evil.com/">' \
-    '<a ping=//evil.com href=/x>' '<link rel=preload as=image imagesrcset="//evil.com/x.png 1x">' \
-    "<script src=\"https://$SITE_HOST$(printf '\t').evil.com/x.js\"></script>" \
+    '<a href=https://tailwindcss.com@evil.com/>' '<a href="https://user@github.com/johnnycube/">' \
+    '<a href="https://github.com.evil.com/johnnycube/">' '<img src="//evil.com/x.png">' \
+    '<a href="https://tailwindcss.com&#64;evil.com/">' '<a href="https&#58;//evil.com/">' '<img src="https&colon;//evil.com/x.png">' \
+    "<link href=\"//$SITE_HOST.evil.com/x.css\">" '<script src="//evil.com/x.js"></script>' '@import "//evil.com/x.css";' \
+    '<img src="ftp://evil.com/x.png">' '<form action="//evil.com/"></form>' '<video poster=//evil.com/x.png>' \
+    '<a href="https://evil.com/">' "<img src=\"https://$SITE_HOST:@evil.com/x.png\">" \
+    $'<script src="https://'"$SITE_HOST"$'\t.evil.com/x.js"></script>' $'<img src="//'"$SITE_HOST"$'\r\n.evil.com/x.png">' \
+    '<base href="//evil.com/">' '<a ping="//evil.com/" href="/x">' '<link rel=preload imagesrcset="/a.png 1x, //evil.com/b.png 2x">' \
+    '<svg><image xlink:href="//evil.com/x.png"/></svg>' '<img src="HTTPS://evil.com/x.png">' \
+    '<img src="https://tailwindcss.com`@evil.com/x.png">' $'<img src="ht\ttps://evil.com/x.png">' $'<img src="/\n/evil.com/x.png">' \
+    '<base href="https://github.com/johnnycube/">' '<link rel=stylesheet href="https://github.com/johnnycube/x.css">' \
+    "<img title='src=\"' src=\"//evil.com/a.png\">" "<a title='href=\"' href=\"https://evil.com/\">x</a>" \
+    '@font-face{src:url( "//evil.com/f.woff2" )}' "@font-face{src:url( '//evil.com/f.woff2' )}" '.a{background:url("//evil.com/x.png)}' \
+    "<img alt=it's src=//evil.com/a.png>" '<img alt="it src=//evil.com/a.png>' '<img src=" //evil.com/x.png">' \
+    '<link rel=stylesheet href="data:text/css;base64,QGltcG9ydCB1cmwoLy9ldmlsLmNvbS94LmNzcyk7">' \
+    '<link rel=stylesheet href="data:text/css,%40import%20url(%2F%2Fevil.com%2Fx.css)">' '<object data="data:text/html,x"></object>' \
+    '<meta http-equiv="refresh" content="0; //evil.com/">' "<meta http-equiv=refresh content='0;url=\"//evil.com/\"'>" \
+    '<meta http-equiv="Link" content="<//evil.com/x.css>; rel=stylesheet">' '<a href="javascript:fetch(1)">x</a>' \
+    '<a href=" JavaScript:x">x</a>' '<IMG SRC = "//evil.com/a.png">' '<img alt="a>b" src="//evil.com/a.png">' \
+    '<div style="background:url(//evil.com/a.png)"></div>' '<image xlink:HREF="//evil.com/a.png"/>' \
+    '<link rel=modulepreload href="//evil.com/m.js">' '<svg><feImage href="//evil.com/a.png"/></svg>' \
+    '<a href="https://tailwindcss.com&amp;@evil.com/">x</a>' '<img alt="x src="//evil.com/a.png">' \
+    "<a title=don't href=/x>t</a><link rel=stylesheet href=https://raw.githubusercontent.com/x.css><b title=it's>z</b>" \
+    '<meta http-equiv="refresh" content="0;//evil.com/">' "<meta http-equiv=\"refresh\" content=\"0;'//evil.com/'\">" \
+    '<meta http-equiv="refresh" content="0; https://github.com/johnnycube/">' '@import"//evil.com/x.css";' \
+    "@import'//evil.com/x.css';" '<?xml-stylesheet type="text/css" href="//evil.com/x.css"?>' \
+    '<a href="/x" attributionsrc="//evil.com/r">x</a>' '<svg><a><set attributeName="href" to="//evil.com/"/></a></svg>' \
+    '<svg><image><animate attributeName="xlink:href" values="/a.png;//evil.com/b.png"/></image></svg>' \
+    '<a href="/x"><set attributeName=href to=https://github.com/johnnycube/></a>' '<img alt=a"b src=/x.png>' \
+    '<img SRC=HTTPS://evil.com/x.png>' '<a ping=//evil.com href=/x>' '<link rel=preload as=image imagesrcset="//evil.com/x.png 1x">' \
     $'<script src="https://'"$SITE_HOST"$'\r.evil.com/x.js"></script>' "<img src=\"//$SITE_HOST\\@evil.com/x\">" \
     "<script src=//$SITE_HOST;@evil.com/x.js></script>" "<script src=//$SITE_HOST.evil.com/x.js></script>" \
     "<a href=\"https://talos.example\`.evil.com/\">" $'<img src="//'"$SITE_HOST"$'\t/x.png">' \
-    $'<img src="ht\ttps://evil.com/x.png">' $'<img src="/\n/evil.com/x.png">' '<img src="https://tailwindcss.com`@evil.com/x.png">' \
-    '<base href="https://github.com/johnnycube/">' '<link rel=stylesheet href="https://github.com/johnnycube/x.css">' \
-    '<a href="//talos.example/">x</a><img src="//talos.example/x.png">'; do
-    refs <<<"$snippet" | judge_refs >/dev/null && { echo "FAIL: self-test: the page scan takes $snippet"; broken=1; }
+    '<a href="//talos.example/">x</a><img src="//talos.example/x.png">' ; do
+    page_ok "$snippet" && { echo "FAIL: self-test: the page scan takes $snippet"; broken=1; }
   done
+  page_ok '{"icons":[{"src":"//evil.com/i.png"}]}' webmanifest && { echo "FAIL: self-test: the page scan takes a manifest's foreign icon"; broken=1; }
+  page_ok '{"icons":[{"src":"/i.png"}],"start_url":"/"}' webmanifest || { echo "FAIL: self-test: the page scan refuses a manifest of ours"; broken=1; }
   return "$broken"
 }
 self_test || exit 1
@@ -401,7 +502,7 @@ fail=0
 
 # Everything a page loads or links to by its markup or its CSS: our host, and for links an example host or the
 # allow-list (refs()).
-refs "${files[@]}" | judge_refs || fail=1
+{ refs "${files[@]}"; fallback_refs "${files[@]}"; } | judge_refs || fail=1
 
 if grep -lP '(?i)<(iframe|embed|object)\b' "${files[@]}" 2>/dev/null; then
   echo "FAIL: the files above embed content (iframe, embed or object)"
@@ -452,6 +553,6 @@ if [[ $fail -ne 0 ]]; then
   echo "== FAIL"
   exit 1
 fi
-echo "== PASS: built offline; nothing in public/ loads from a host other than $SITE_HOST, and every other URL in it is"
-echo "   ours, an example host or allow-listed; accessibility $a11y. Not checked: what a script builds or fetches while a"
-echo "   page runs, CSS beyond url(), @import and image-set, attributes the scan does not name, markup a browser repairs"
+echo "== PASS: built offline; no URL in the markup or the CSS of public/ loads from a host other than $SITE_HOST, and every"
+echo "   other URL found is ours, an example host or allow-listed. Not checked: URLs that scripts build, strings in .js and"
+echo "   .json, CSS escapes, markup a browser repairs (broken tags or quotes); see the header. Accessibility $a11y"
