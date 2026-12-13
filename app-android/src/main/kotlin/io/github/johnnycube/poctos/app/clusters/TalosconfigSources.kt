@@ -310,15 +310,24 @@ internal const val MAX_BYTES = 256 * 1024
 
 /**
  * The bytes of a picked file: at most [MAX_BYTES], strict UTF-8, then the text rules. It takes the bytes over and zeroes
- * them whatever it gives, so no caller can forget to. It decodes into [chars], a buffer it owns and zeroes whatever the
- * decoding gave: a malformed byte after the key leaves the key in the characters decoded so far, which a decoder of its
- * own, with `CharsetDecoder.decode` throwing, would never hand back to zero. UTF-8 never needs more characters than
- * bytes, so a buffer of the bytes' size always fits. The String itself cannot be zeroed. [chars] is a parameter for the
- * tests, which hold the very buffer.
+ * them whatever it gives, so no caller can forget to. It decodes into a character buffer it owns, made only after the
+ * size check, and zeroes it whatever the decoding gave: a malformed byte after the key leaves the key in the characters
+ * decoded so far, which a decoder of its own, with `CharsetDecoder.decode` throwing, would never hand back to zero.
+ * UTF-8 never needs more characters than bytes, so a buffer of the bytes' size always fits. The String itself cannot be
+ * zeroed. [chars] is a parameter for the tests, which hold the very buffer.
  */
-internal fun talosconfigFromBytes(bytes: ByteArray, chars: CharBuffer = CharBuffer.allocate(bytes.size)): SourceResult {
+internal fun talosconfigFromBytes(bytes: ByteArray, chars: CharBuffer? = null): SourceResult {
     try {
         if (bytes.size > MAX_BYTES) return SourceResult.Unreadable
+        return talosconfigFromUtf8(bytes, chars ?: CharBuffer.allocate(bytes.size))
+    } finally {
+        bytes.fill(0)
+    }
+}
+
+/** [bytes] as strict UTF-8 in [chars], which it zeroes whatever it gives, then the text rules. */
+private fun talosconfigFromUtf8(bytes: ByteArray, chars: CharBuffer): SourceResult {
+    try {
         val decoder = Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT)
@@ -330,7 +339,6 @@ internal fun talosconfigFromBytes(bytes: ByteArray, chars: CharBuffer = CharBuff
     } finally {
         chars.clear()
         if (chars.hasArray()) chars.array().fill(Char(0))
-        bytes.fill(0)
     }
 }
 

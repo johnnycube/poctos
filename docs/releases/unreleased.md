@@ -58,7 +58,8 @@
   and no other app is visible to it.
 - The QR scanner and the file picker follow pock8s's rules for both (its step S5b): ZXing's own byte copies of a code
   are zeroed after decoding, as the frame already was; a picked file's bytes and characters are zeroed as soon as
-  they are decoded. An app that throws while it hands over a file gives "cannot be read", not a crash. One that never
+  they are decoded. An app that throws while it hands over a file gives "cannot be read", not a crash, and when it
+  fails only in closing the file after handing it over, what poctos read is zeroed too. One that never
   answers is given up after 30 seconds, but keeps one of poctos's two reads until it answers or poctos is closed; with
   both kept, **Open file** says that two earlier files have not arrived and asks you to close poctos and open it
   again, or to paste the talosconfig. Tested with Robolectric and recording

@@ -5,6 +5,7 @@ import android.net.Uri
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -34,7 +35,7 @@ import kotlin.time.Duration.Companion.seconds
  * if the app is still unlocked when the read ended.
  *
  * Every way out but the handover zeroes what was read: a lock, the timeout, a caller that is gone, a failed read, a
- * provider that throws. The arrays the read grows out of are zeroed as it goes, so the returned array is the only one
+ * close that fails after the read, a provider that throws. The arrays the read grows out of are zeroed as it goes, so the returned array is the only one
  * that holds the text; the caller zeroes it once decoded. The decoded String cannot be zeroed.
  *
  * The provider is another app and may never answer, or throw anything across Binder. The read runs on
@@ -48,7 +49,12 @@ import kotlin.time.Duration.Companion.seconds
  * main code and allows of `java.util.concurrent` only the scanner's `Executors` and `ExecutorService`, not the
  * `ThreadPoolExecutor` a cap that refuses would need.
  *
- * [context] is `Dispatchers.IO`; a test adds an exception handler to it, to see that nothing escapes a read.
+ * [context] is `Dispatchers.IO`; a test adds an exception handler to it, to see that nothing escapes a read. A job in it
+ * is dropped: the reads outlive every caller and belong to no other scope, and a job that replaced the supervisor
+ * would be cancelled by one failed read and start no read after it.
+ *
+ * The app has one reader: the import's `TalosconfigSources`, app-scoped in the graph, is its only caller, so the cap of
+ * [READS_AT_ONCE] holds for the app (pock8s built one per picker until its U1 review).
  */
 class DocumentReader(
     private val timeout: Duration = TIMEOUT,
@@ -77,7 +83,7 @@ class DocumentReader(
     }
 
     /** Outlives a caller that gives up, so the caller never waits for a provider; each read ends by itself. */
-    private val reads = CoroutineScope(SupervisorJob() + context)
+    private val reads = CoroutineScope(context.minusKey(Job) + SupervisorJob())
     private val running = Any()
     private var held = 0
 
@@ -157,7 +163,7 @@ class DocumentReader(
             when {
                 opened == null -> Read.Unreadable
                 !keep -> Read.Unreadable.also { opened.close() }
-                else -> opened.use { it.readAtMost(limit + 1) }.let { read ->
+                else -> readAndClose(opened).let { read ->
                     synchronized(this) {
                         if (abandoned) {
                             read.fill(0)
@@ -177,6 +183,26 @@ class DocumentReader(
             Read.Unreadable
         }
 
+        /**
+         * Reads [opened] and closes it, without `use`: a close that throws after a full read would lose the array it read,
+         * unzeroed, so it is zeroed here before the failure goes on (U1 review). A read that fails zeroes its own.
+         */
+        private fun readAndClose(opened: InputStream): ByteArray {
+            val read = try {
+                opened.readAtMost(limit + 1)
+            } catch (failure: Throwable) {
+                closeQuietly(opened)
+                throw failure
+            }
+            try {
+                opened.close()
+            } catch (failure: Throwable) {
+                read.fill(0)
+                throw failure
+            }
+            return read
+        }
+
         fun abandon() {
             val current = synchronized(this) {
                 abandoned = true
@@ -184,13 +210,18 @@ class DocumentReader(
                 bytes = null
                 stream
             }
-            try {
-                current?.close()
-            } catch (_: IOException) {
-                // Closing is only to end a blocked read.
-            } catch (_: RuntimeException) {
-                // As above, from a provider's stream.
-            }
+            // Closing is only to end a blocked read.
+            current?.let(::closeQuietly)
+        }
+    }
+
+    private fun closeQuietly(stream: InputStream) {
+        try {
+            stream.close()
+        } catch (_: IOException) {
+            // Nothing to do: the read has ended or failed already.
+        } catch (_: RuntimeException) {
+            // As above, from a provider's stream.
         }
     }
 

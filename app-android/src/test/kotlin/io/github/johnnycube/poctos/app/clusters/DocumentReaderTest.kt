@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Build
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -28,6 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The read of a picked document against a provider that never delivers, one that throws, a lock that comes while it
@@ -198,6 +200,53 @@ class DocumentReaderTest {
         assertTrue(arrays.any { it.size == LIMIT + 1 }, "the read did not finish late")
         arrays.forEach { array -> assertTrue(array.all { it == 0.toByte() }, "an array of ${array.size} bytes kept the text") }
         assertNothingEscaped()
+    }
+
+    /**
+     * A stream whose close throws after a full read: the read is unreadable, and the array it read, the one it would have
+     * handed over, is zeroed, not carried away unzeroed with the close's failure (U1 review: `use` did that). The stream
+     * holds the very array.
+     */
+    @Test
+    fun `a close that fails after the read zeroes what was read`() = runBlocking {
+        val inner = RecordingStream(ByteArray(LIMIT + 10) { (it % 251 + 1).toByte() })
+        val stream = object : InputStream() {
+            override fun read(): Int = inner.read()
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int = inner.read(b, off, len)
+
+            override fun close() = throw IOException()
+        }
+        val reader = DocumentReader(context = watched) { _ -> stream }
+        assertEquals(DocumentReader.Read.Unreadable, withTimeout(10_000) { reader.read(uri, LIMIT, flowOf(true)) })
+        withTimeout(10_000) { reader.settle() }
+        val given = synchronized(inner.given) { inner.given.toList() }
+        assertTrue(given.any { it.size == LIMIT + 1 }, "the read did not fill the array it hands over")
+        given.forEach { array -> assertTrue(array.all { it == 0.toByte() }, "an array of ${array.size} bytes kept the text") }
+        assertNothingEscaped()
+    }
+
+    /**
+     * The reads belong to the reader's own supervisor, whatever job the context it was given holds (U1 review: a job in
+     * it replaced the supervisor, so one read that failed with an `Error` cancelled that job, and every later read was
+     * never started and timed out).
+     */
+    @Test
+    fun `a job in the given context does not take over the reads`() = runBlocking<Unit> {
+        val failures = mutableListOf<Throwable>()
+        val context = Dispatchers.IO + Job() + CoroutineExceptionHandler { _, failure -> synchronized(failures) { failures += failure } }
+        var first = true
+        val reader = DocumentReader(2.seconds, context) { _ ->
+            if (first) {
+                first = false
+                throw OutOfMemoryError()
+            }
+            ByteArrayInputStream("context: lab\n".encodeToByteArray())
+        }
+        assertEquals(DocumentReader.Read.Unreadable, withTimeout(10_000) { reader.read(uri, LIMIT, flowOf(true)) })
+        withTimeout(10_000) { reader.settle() }
+        assertIs<DocumentReader.Read.Bytes>(withTimeout(10_000) { reader.read(uri, LIMIT, flowOf(true)) })
+        assertIs<OutOfMemoryError>(synchronized(failures) { failures.single() })
     }
 
     /**

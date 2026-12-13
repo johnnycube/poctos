@@ -160,19 +160,23 @@ locks after 60 s, or at once when the screen goes off. Only the picked document'
   cancelled, `SingleFlight.cancel`) and a provider that has not delivered within 30 s; the stream is closed, which ends
   a read blocked on it. The bytes are handed over only if the app is still unlocked when the read ended; otherwise they
   are zeroed and the pick gives `Dropped`, which says nothing to the locked app.
-- Every way out but the handover zeroes what was read, the buffers the read grew out of are zeroed as it goes, the
-  returned array is zeroed once decoded, and so are the decoder's characters. The decoded String cannot be zeroed.
-- The read runs on `Dispatchers.IO`, as pock8s's does, in a scope the caller does not wait for. A provider that hangs
-  in opening holds its IO thread until it answers, and the read's slot with it: the timeout frees the import, not the
-  slot. At most two reads run at once, so hanging providers cannot pin more of the threads the app shares; a pick beyond
-  them is not opened and says so ("Two files opened earlier have not arrived yet…", without a name), and the slots stay
-  held until those providers answer or the process ends, which closing poctos does. No thread pool of its own: the
-  domain's `WriteGateArchitectureTest` refuses a `Thread` in main code and allows of `java.util.concurrent` only the
-  scanner's `Executors` and `ExecutorService`, not the `ThreadPoolExecutor` a refusing cap would need. A provider that
-  throws (a `RuntimeException` across Binder) gives an unreadable file: it is caught in the read, where it would
-  otherwise escape into the reader's scope and end the app.
-- The decoding takes the bytes over and zeroes them whatever it gives, and decodes into a character buffer of its own
-  that it zeroes too, also when a malformed byte stops it after the key.
+- Every way out but the handover zeroes what was read, a close of the stream that fails after the read included (the
+  read closes the stream itself, without `use`, which would carry the array away unzeroed with the close's failure); the
+  buffers the read grew out of are zeroed as it goes, the returned array is zeroed once decoded, and so are the
+  decoder's characters. The decoded String cannot be zeroed.
+- The read runs on `Dispatchers.IO`, as pock8s's does, in a scope the caller does not wait for, under a supervisor of
+  its own: a job in the context it is given is dropped (`context.minusKey(Job)`), so one failed read never stops the
+  next. A provider that hangs in opening holds its IO thread until it answers, and the read's slot with it: the timeout
+  frees the import, not the slot. At most two reads run at once in the whole app: the import is the reader's only caller
+  (`TalosconfigSources`, app-scoped, the one `DocumentReader` of the graph), so hanging providers cannot pin more of the
+  threads the app shares; a pick beyond them is not opened and says so ("Two files opened earlier have not arrived
+  yet…", without a name), and the slots stay held until those providers answer or the process ends, which closing poctos
+  does. No thread pool of its own: the domain's `WriteGateArchitectureTest` refuses a `Thread` in main code and allows
+  of `java.util.concurrent` only the scanner's `Executors` and `ExecutorService`, not the `ThreadPoolExecutor` a
+  refusing cap would need. A provider that throws (a `RuntimeException` across Binder) gives an unreadable file: it is
+  caught in the read, where it would otherwise escape into the reader's scope and end the app.
+- The decoding takes the bytes over and zeroes them whatever it gives, and decodes into a character buffer of its own,
+  made only after the size check, that it zeroes too, also when a malformed byte stops it after the key.
 - What the sources hand back reaches the import's state only inside `WhileUnlocked`, a second gate.
 - From the unlock to the end of the read the screen shows "Reading the talosconfig" and the sources wait. A read that
   did not arrive in 30 s says so beside **Open file** ("The file did not arrive within 30 seconds…"), and so does one a
