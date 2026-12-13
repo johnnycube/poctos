@@ -5,10 +5,15 @@ weight: 13
 ---
 
 poctos {{< version >}} is a read-only browser but for two writes behind a write window. The step-by-step check of
-a release build on a real phone is still open. The release code of 0.1.1 and of 0.2.0 was checked on the Android
+a release build on a real phone is still open. The release code of 0.1.1, 0.2.0 and 0.3.0 was checked on the Android
 emulator; 0.1.0 has run on a real phone against a real Talos cluster. So that the vault key sits in secure
 hardware on a phone is known only indirectly: a release build refuses a key in software. That check is still to
 come.
+
+What 0.5.0 adds was checked on a computer and on an Android emulator with a debug build, not on a phone. Still to
+be tried there: the QR import with a real camera, **Open in pock8s** between two release builds, a keyboard that
+keeps its own clipboard history, and TalkBack. The [release notes](/releases/v0.5.0/) say for each part what the
+emulator showed.
 
 These are not in it:
 
@@ -17,8 +22,8 @@ These are not in it:
   machines at once. Reset and changes to the machine config are not planned.
 - **No export of the action log.** The machine shows its last write; the log itself stays in the app.
 - **No Kubernetes view.** That is [pock8s](https://pock8s.johanneskueber.com), poctos's sibling for the Kubernetes
-  side of the same cluster. The member list can [open it there](../members/#open-in-pock8s), but no released pock8s
-  takes the cluster's address from poctos yet: until one does, poctos opens pock8s and you choose the cluster.
+  side of the same cluster. The member list can [open it there](../members/#open-in-pock8s): pock8s 0.4.0 and newer
+  take the cluster's address from poctos; with an older pock8s, poctos opens pock8s and you choose the cluster.
 - **No sign-in through Omni.** A context of an Omni talosconfig, which signs in with Omni's own keys instead of a
   client certificate, is refused with that reason (see [Omni](../add-cluster/#omni)). Use a talosconfig with a client
   certificate. Signing in through Omni comes after 1.0 or never. Endpoints behind a load balancer or port forward work when it passes TCP

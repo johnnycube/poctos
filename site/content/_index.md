@@ -107,7 +107,7 @@ rows:
     linkText: Writes
   - state: notyet
     name: Kubernetes view
-    text: None. That is what [pock8s](https://pock8s.johanneskueber.com) is for.
+    text: None. That is what [pock8s](https://pock8s.johanneskueber.com) is for; the member list opens it there.
     link: docs/not-yet/
     linkText: Not yet, in full
   - state: notyet
