@@ -3,12 +3,14 @@ package io.github.johnnycube.poctos.app.clusters
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Size
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.annotation.VisibleForTesting
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -56,8 +58,12 @@ interface QrScanHost {
  * The same design as pock8s's scanner, with what both apps took from the poctos 0.5 design (1.5) and pock8s's S5b:
  * - Analysis at 1920x1080 ([analysisResolution]). CameraX's default of 640x480 leaves about 2.5 pixels per module for
  *   the version 30 to 32 code of one read-only context, too few to read reliably.
- * - It ends in [onStop]. Leaving the app or turning the screen off closes the camera and the scan, so the scanner
- *   never stays on top of an app that locks; only a configuration change keeps it.
+ * - It ends in [onStop], and in [onPause] while the screen is off. Leaving the app or turning the screen off closes the
+ *   camera and the scan, so the scanner never stays on top of an app that locks; only a configuration change keeps it.
+ * - It releases the camera the moment it ends ([releaseCamera]), not when Android stops or destroys the activity:
+ *   Android pauses an activity at the power key at once but may stop a finishing one seconds later while the display
+ *   sleeps, and CameraX by itself lets go of the camera only at the stop (the minified check before 0.5.0 saw poctos
+ *   still listed as a camera client about 4 seconds after the power key, in one sample).
  * - It opens only while the import waits for it and the app is unlocked ([QrScanHost.scanWanted]), and ends when that
  *   turns false, so it never shows a camera over a locked app or after process death, when no import waits.
  * - Each frame's copy, and the byte copies ZXing hands back, are zeroed after its decode ([QrFrameDecoder]).
@@ -72,6 +78,13 @@ class QrScanActivity : ComponentActivity() {
     private val done = AtomicBoolean(false)
     private lateinit var analysis: ExecutorService
     private val decoder = QrFrameDecoder()
+
+    /**
+     * Lets go of the camera now: the provider's unbind once the use cases were handed to it, nothing before. Called on
+     * the main thread when the scanner ends, once. The tests count it here, as Robolectric has no camera to bind.
+     */
+    @VisibleForTesting
+    internal var releaseCamera: () -> Unit = {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -94,6 +107,13 @@ class QrScanActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // The screen went off: Android pauses at once and may stop only later. A rotation pauses too, with the screen on.
+        val screenOff = getSystemService(PowerManager::class.java)?.isInteractive == false
+        if (screenOff && !isChangingConfigurations && done.compareAndSet(false, true)) finishWith(RESULT_CANCELED)
     }
 
     override fun onStop() {
@@ -143,6 +163,7 @@ class QrScanActivity : ComponentActivity() {
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
                 .also { it.setAnalyzer(analysis, ::analyse) }
+            releaseCamera = provider::unbindAll
             try {
                 provider.unbindAll()
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, previewUse, analysisUse)
@@ -172,6 +193,8 @@ class QrScanActivity : ComponentActivity() {
     private fun finishWith(code: Int) {
         // Ends analysis, and keeps onStop from overwriting the result.
         done.set(true)
+        releaseCamera()
+        releaseCamera = {}
         setResult(code)
         finish()
     }

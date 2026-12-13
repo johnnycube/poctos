@@ -93,8 +93,8 @@ scanner window is hidden from screenshots like every poctos window. The contexts
 If you refuse the camera once, the screen says so; choose **Scan a QR code** again to be asked once more. After the
 second refusal Android no longer asks: the screen then offers **Open settings**, which opens poctos's own page in the
 phone's settings, where you can allow the camera under its permissions. Once you allow it, the refusals are forgotten.
-The other sources work without the camera. Leaving poctos, turning the screen off or a lock closes the scanner; a code
-read in the moment poctos locks is dropped, so scan it again after the unlock.
+The other sources work without the camera. Leaving poctos, turning the screen off or a lock closes the scanner and lets
+go of the camera at once; a code read in the moment poctos locks is dropped, so scan it again after the unlock.
 
 A QR code that holds no talosconfig, such as a link or a Wi-Fi code, is refused without showing what it holds.
 

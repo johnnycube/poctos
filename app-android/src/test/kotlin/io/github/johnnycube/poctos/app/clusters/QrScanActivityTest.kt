@@ -6,10 +6,12 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Size
 import android.view.WindowManager
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import io.github.johnnycube.poctos.app.PoctosApplication
 import org.junit.Test
@@ -78,6 +80,76 @@ class QrScanActivityTest {
         controller.pause().stop()
         assertTrue(controller.get().isFinishing)
         assertEquals(Activity.RESULT_CANCELED, shadowOf(controller.get()).resultCode)
+    }
+
+    /**
+     * The minified check before 0.5.0 (MIN): with the scanner open, the system still listed poctos as a camera client
+     * about 4 seconds after the power key. The camera went only with the activity's stop, through CameraX's lifecycle,
+     * and Android may stop a finishing activity seconds after it finished, while the display sleeps. Now the camera is
+     * released the moment the scanner ends, before Android pauses or stops it, and only once.
+     */
+    @Test
+    fun `the camera is released the moment the import stops waiting, before the activity pauses`() {
+        withCamera()
+        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
+        var released = 0
+        controller.get().releaseCamera = { released++ }
+        (application as ScanHostApplication).scanWanted.value = false
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, released, "at the end of the scan")
+        assertEquals(Lifecycle.State.RESUMED, controller.get().lifecycle.currentState, "Android has not paused it yet")
+
+        controller.pause().stop().destroy()
+        assertEquals(1, released, "once")
+    }
+
+    /**
+     * The power key: Android pauses the scanner at once and may stop it later. The pause with the screen off ends the scan
+     * and releases the camera; the stop that follows has nothing left to do.
+     */
+    @Test
+    fun `the screen going off ends the scan and releases the camera at the pause`() {
+        withCamera()
+        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
+        var released = 0
+        controller.get().releaseCamera = { released++ }
+        @Suppress("DEPRECATION")
+        shadowOf(application.getSystemService(PowerManager::class.java)).setIsInteractive(false)
+
+        controller.pause()
+
+        assertEquals(1, released)
+        assertTrue(controller.get().isFinishing)
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(controller.get()).resultCode)
+        controller.stop()
+        assertEquals(1, released)
+    }
+
+    /** A pause with the screen on (a system dialog over it) keeps the scan and the camera. */
+    @Test
+    fun `a pause with the screen on keeps the scan`() {
+        withCamera()
+        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
+        var released = 0
+        controller.get().releaseCamera = { released++ }
+        controller.pause()
+        assertFalse(controller.get().isFinishing)
+        assertEquals(0, released)
+        controller.resume()
+        assertFalse(controller.get().isFinishing)
+    }
+
+    /** Home or another app: the stop ends the scan and releases the camera there, not only at the destroy. */
+    @Test
+    fun `the stop releases the camera`() {
+        withCamera()
+        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
+        var released = 0
+        controller.get().releaseCamera = { released++ }
+        controller.pause()
+        assertEquals(0, released)
+        controller.stop()
+        assertEquals(1, released)
     }
 
     /** A rotation keeps it. */

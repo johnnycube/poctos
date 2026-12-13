@@ -16,3 +16,7 @@
 - The "Copied" notice above a log, after **Copy** or **Copy line**, stayed for its 10 seconds after the clipboard was
   cleared, and came back with the log after an unlock when a lock had cleared it. It now goes once the copy is off the
   clipboard, cleared or replaced, and when poctos locks. Not yet tried on an emulator or a device.
+- **The QR scanner lets go of the camera at once** when it closes: when poctos locks, when the screen goes off and when
+  you leave the app. It used to release the camera only when Android stopped the scanner, which can come seconds
+  later while the screen is off; on an emulator Android still listed poctos as using the camera about 4 seconds after
+  the power key, in one of two checks. Not yet tried on an emulator or a device.

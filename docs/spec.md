@@ -240,8 +240,11 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   pock8s's does; the paste lives in `app/clipboard` for that). It matches words, not meaning. Examples of what it
   leaves to review, not a complete list: an exception class of the code's own, an alias of a forbidden name by
   `typealias`, a lazy message held in a value, a member reference such as `Class::forName` and Kotlin's own
-  reflection. The scanner ends in `onStop` unless the configuration changes: leaving the app or turning the screen off
-  ends the scan, so it never stays over an app that locks.
+  reflection. The scanner ends in `onStop` unless the configuration changes, and in `onPause` while the screen is off:
+  leaving the app or turning the screen off ends the scan, so it never stays over an app that locks. It releases the
+  camera the moment it ends, by whichever way (`releaseCamera`, the provider's unbind), not at the stop CameraX waits
+  for: Android pauses an activity at the power key at once but may stop a finishing one seconds later while the display
+  sleeps.
 - **Behind the lock.** The first decoded result goes to the app-scoped `TalosconfigSources` in memory, never into the
   result intent, and is handed on once. It is kept only when it arrives while a scan waits and the app is unlocked
   (`deliverScan`, on the main thread, where the lock flips), and handed on only if the app is still unlocked when the
