@@ -31,9 +31,18 @@ import kotlin.test.assertTrue
  * cancellation with a cause or message, loading a class or a member by name, and SQLite; its re-review reflection
  * through the lists of a class's methods and fields.
  *
+ * The gaps the P2 review named: the event log (`EventLog`), a process (`exec(`, `ProcessBuilder`), lines written to a
+ * path (`writeLines`, `appendLines`), an intent's category or chooser (`addCategory`, `createChooser`), an exception's
+ * message by override (`override val message`, `localizedMessage`, `getMessage`, `getLocalizedMessage`, with `override`
+ * right before `val`, `var` or `fun`), a stack trace built by hand (`StackTraceElement`), and every call word
+ * (`forName`, `getMethod`, `getField`, `Socket`, `URL`, `exec`, `getDir` in any case) with any whitespace before its
+ * parenthesis, a line break included.
+ *
  * Not caught, and left to review: an exception class of the code's own (`throw Oops(text)`), an alias of a forbidden
- * name (`typealias L = Log`), a lazy message held in a value before the check (`val m = { text }; check(ok, m)`), and
- * Kotlin's own reflection (`::class.members`), which the app does not ship.
+ * name (`typealias L = Log`), a lazy message held in a value before the check (`val m = { text }; check(ok, m)`), a
+ * member reference to a call word (`Class::forName`, `Runtime::exec`), a modifier between `override` and the
+ * declaration (`override final val message`), and Kotlin's own reflection (`::class.members`), which the app does not
+ * ship.
  */
 class ScannerArchitectureTest {
     @Test
@@ -84,6 +93,10 @@ class ScannerArchitectureTest {
             // A plain cancel, and a string that holds a comment's opening.
             "pendingScan?.cancel()",
             "\"/* not a comment\"",
+            // The scanner's camera provider and its analysis thread: no process and no exec.
+            "val future = ProcessCameraProvider.getInstance(this)",
+            "analysis = Executors.newSingleThreadExecutor()",
+            "executor.execute(task)",
         ).forEach { allowed -> assertEquals(emptyList(), forbiddenIn(codeOf(allowed)), allowed) }
     }
 
@@ -225,6 +238,30 @@ class ScannerArchitectureTest {
             "Other::class.java.getMethods()",
             "Other::class.java.fields",
             "Other::class.java.getField(\"f\")",
+            // The P2 review: the event log, a process, lines written to a path, an intent's category or chooser, an
+            // exception's message by override, a stack trace built by hand, and the call words with a space before `(`.
+            "android.util.EventLog.writeEvent(0, text)",
+            "EventLog.writeEvent(1, text)",
+            "Runtime.getRuntime().exec(text)",
+            "Runtime.getRuntime().exec (arrayOf(text))",
+            "ProcessBuilder(text).start()",
+            "kotlin.io.path.Path(p).writeLines(listOf(text))",
+            "path.appendLines(listOf(text))",
+            "Intent().apply { addCategory(text) }",
+            "Intent.createChooser(intent, text)",
+            "throw object : IllegalStateException() { override val message: String = text }",
+            "object : Throwable() {\n    override val message get() = text\n}",
+            "class Oops : Exception() { override fun getLocalizedMessage() = text }",
+            "StackTraceElement(text, \"m\", null, 1)",
+            "Class.forName (\"android.util.\" + \"Lo\" + \"g\").getMethod (\"d\", String::class.java, String::class.java)",
+            "Class.forName\n    (\"android.util.\" + \"Log\")",
+            "Other::class.java.getMethod (\"d\")",
+            "Other::class.java.getField (\"f\")",
+            "Socket (host, 443)",
+            "ServerSocket (0)",
+            "URL (text).openStream()",
+            "getDir (\"scan\", 0)",
+            "GETDIR (\"scan\", 0)",
         ).forEach { plant -> assertTrue(forbiddenIn(codeOf(plant)).isNotEmpty(), plant) }
     }
 
@@ -267,21 +304,23 @@ class ScannerArchitectureTest {
             // Pictures and media.
             "ImageCapture", "VideoCapture", "Recorder", "MediaStore", "android.graphics", "Bitmap.", "toBitmap",
             // Files and streams out.
-            "FileOutputStream", "openFileOutput", "writeBytes", "writeText", "appendBytes", "appendText",
+            "FileOutputStream", "openFileOutput", "writeBytes", "writeText", "appendBytes", "appendText", "writeLines", "appendLines",
             "Files.", "RandomAccessFile", "FileChannel",
             // Intents: data, extras, clip data, action, type, component, package, selector and the identifier, in the
             // Java and the Kotlin property forms, and a component by name.
             "putExtra", "replaceExtras", "setData", "clipData", "ClipData", "setAction", "setIdentifier", "setIntent",
-            "setType", "setComponent", "setPackage", "setSelector", "setClass", "ComponentName",
+            "setType", "setComponent", "setPackage", "setSelector", "setClass", "ComponentName", "addCategory", "createChooser",
             // Saved state and bundles.
             "onSaveInstanceState", "putString", "putCharSequence", "putSerializable", "putParcelable", "putByteArray", "putCharArray",
             // The clipboard.
             "ClipboardManager", "setPrimaryClip",
-            // The network.
-            "java.net", "okhttp", "Socket(", "URL(", "HttpURLConnection",
-            // Print and log, also by reflection.
-            "android.util.Log", "println", "::print", "printStackTrace", "java.util.logging", "Logger.", "forName(", "getMethod(",
-            "getMethods", "getDeclaredMethod", "getField(", "getFields", "getDeclaredField",
+            // The network (its constructors are patterns below).
+            "java.net", "okhttp", "HttpURLConnection",
+            // Print and log, also by reflection (the calls by name are patterns below), the event log and a stack trace.
+            "android.util.Log", "println", "::print", "printStackTrace", "java.util.logging", "Logger.", "EventLog",
+            "StackTraceElement", "getMethods", "getDeclaredMethod", "getFields", "getDeclaredField",
+            // A process of its own.
+            "ProcessBuilder",
             // The platform's own file calls, an intent parsed from text, and a database.
             "android.system", "parseUri", "parseIntent", "execSQL", "SQLite",
             // A raw string, which the comment stripper cannot read (see the class's KDoc).
@@ -293,11 +332,11 @@ class ScannerArchitectureTest {
         /**
          * Any spelling: `OutputStream`, `openOutputStream`, `outputStream`; every writer and print stream (`FileWriter`,
          * `bufferedWriter`, `printWriter`, `PrintStream`); every app directory (`filesDir`, `getExternalFilesDir`,
-         * `noBackupFilesDir`, `cacheDir`, `externalCacheDir`, `codeCacheDir`, `dataDir`, `getDir(`); `bundleOf` and its
-         * kin.
+         * `noBackupFilesDir`, `cacheDir`, `externalCacheDir`, `codeCacheDir`, `dataDir`, and `getDir` among the patterns);
+         * `bundleOf` and its kin.
          */
         val FORBIDDEN_ANY_CASE = listOf(
-            "outputstream", "writer", "printstream", "filesdir", "cachedir", "datadir", "getdir(", "bundleof",
+            "outputstream", "writer", "printstream", "filesdir", "cachedir", "datadir", "bundleof",
         )
 
         /** Calls with at most two levels of parentheses inside, the forms a condition takes. */
@@ -341,8 +380,15 @@ class ScannerArchitectureTest {
             Regex("""(?<!\w)cancel\s*\(\s*[^)\s]"""),
             // Loading a class by name; the declaration of a class loader that loads nothing is no call.
             Regex("""(?<!fun )(?<!\w)loadClass\s*\("""),
+            // The call words, with any whitespace before the parenthesis, a line break included: a class or a member by
+            // name, a socket, a URL, a process, an app directory in any case.
+            Regex("""(?:forName|getMethod|getField|Socket|URL)\s*\("""),
+            Regex("""(?<!\w)exec\s*\("""),
+            Regex("""(?i)getdir\s*\("""),
             // A class's lists of methods and fields, the reflection that names no member.
             Regex("""\.\s*(?:declared)?(?:methods|fields|Methods|Fields)\b"""),
+            // An exception's message by override, which a log or a crash report prints as a constructor's would.
+            Regex("""\boverride\s+(?:val|var|fun)\s+(?:message|localizedMessage|getMessage|getLocalizedMessage)\b"""),
             // System.out, System.err and the rest of System, but not its clocks.
             Regex("""\bSystem\s*\.(?!\s*(?:nanoTime|currentTimeMillis)\s*\(\s*\))"""),
         )
