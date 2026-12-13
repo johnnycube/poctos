@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.app.clipboard
 
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -7,8 +8,10 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.AbstractLongTimeSource
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.DurationUnit
 
 /** The clipboard rules on a fake clipboard and the test's clock. The Android side: `AndroidClipboardTest`. */
 class SensitiveClipboardTest {
@@ -43,10 +46,29 @@ class SensitiveClipboardTest {
         }
     }
 
+    /**
+     * The device's elapsed realtime: it moves with the test's scheduler, which runs the timer, and on by [frozen] alone, as
+     * while Android froze the app in the background or the device slept, when the timer's uptime stands still.
+     */
+    private class DeviceClock(private val scheduler: TestCoroutineScheduler) : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
+        var frozen = Duration.ZERO
+
+        override fun read(): Long = scheduler.currentTime + frozen.inWholeMilliseconds
+    }
+
     private val port = FakeClipboard()
     private var markers = 0
+    private lateinit var clock: DeviceClock
 
-    private fun TestScope.clipboard() = SensitiveClipboard(port, backgroundScope, newMarker = { "marker-${++markers}" })
+    private fun TestScope.clipboard(): SensitiveClipboard {
+        clock = DeviceClock(testScheduler)
+        return SensitiveClipboard(port, backgroundScope, clock, newMarker = { "marker-${++markers}" })
+    }
+
+    private fun TestScope.elapse(time: Duration) {
+        advanceTimeBy(time)
+        runCurrent()
+    }
 
     @Test
     fun aSensitiveCopyIsFlaggedAndAPlainOneIsNot() = runTest {
@@ -210,5 +232,124 @@ class SensitiveClipboardTest {
         clipboard.onReadable()
         assertNull(port.clip)
     }
-}
 
+    /** S1 (iii): a lock while another window has focus is remembered, and the next focus clears, before the 60 seconds. */
+    @Test
+    fun aClearRefusedAtTheLockRunsAtTheNextFocus() = runTest {
+        val clipboard = clipboard()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clipboard.onLock()
+        elapse(10.seconds)
+        assertEquals("FAKE-test-value", port.clip?.text)
+
+        port.readable = true
+        clipboard.onReadable()
+        assertNull(port.clip)
+        assertEquals(1, port.clears)
+    }
+
+    /** S1 (ii): the mark passes while the app cannot read, and focus comes back while it is locked: cleared at that focus. */
+    @Test
+    fun theMarkPassesWhileUnreadableAndFocusReturnsWhileLocked() = runTest {
+        val clipboard = clipboard()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        elapse(30.seconds)
+        clipboard.onLock()
+        elapse(40.seconds)
+        assertEquals("FAKE-test-value", port.clip?.text, "Android refused the clear at the lock and at the mark")
+
+        port.readable = true
+        clipboard.onReadable()
+        assertNull(port.clip)
+        assertEquals(1, port.clears)
+    }
+
+    /**
+     * S1 (ii), pock8s's device walk: Android froze the app in the background, so its timer did not run at the mark. The
+     * first focus after it clears at once, and the late timer clears nothing more.
+     */
+    @Test
+    fun theMarkPassesWhileFrozenAndTheFirstFocusClearsBeforeTheLateTimer() = runTest {
+        val clipboard = clipboard()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clock.frozen = 102.seconds
+
+        port.readable = true
+        clipboard.onReadable()
+        assertNull(port.clip, "cleared at the focus, not when the late timer runs")
+        elapse(60.seconds)
+        assertEquals(1, port.clears)
+    }
+
+    /** A focus at which the clipboard still cannot be read keeps the clear due, for the next one. */
+    @Test
+    fun aFocusThatStillCannotReadKeepsTheClearDue() = runTest {
+        val clipboard = clipboard()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clock.frozen = 70.seconds
+        clipboard.onReadable()
+        assertEquals("FAKE-test-value", port.clip?.text)
+
+        port.readable = true
+        clipboard.onReadable()
+        assertNull(port.clip)
+    }
+
+    /** S1 (iv): what another app copied while poctos was frozen stays, at the focus and when the late timer runs. */
+    @Test
+    fun anotherAppsClipIsLeftAloneWhenTheMarkPassesWhileFrozen() = runTest {
+        val clipboard = clipboard()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clock.frozen = 70.seconds
+        port.copiedElsewhere("shopping list")
+
+        port.readable = true
+        clipboard.onReadable()
+        elapse(60.seconds)
+        clipboard.onLock()
+        assertEquals("shopping list", port.clip?.text)
+        assertEquals(0, port.clears)
+    }
+
+    /** S1 (i): focus back before the mark clears nothing early; the mark clears in focus. */
+    @Test
+    fun focusReturnsBeforeTheMarkThenTheMarkClears() = runTest {
+        val clipboard = clipboard()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        elapse(30.seconds)
+        port.readable = true
+        clipboard.onReadable()
+        assertEquals("FAKE-test-value", port.clip?.text, "not before the mark")
+        elapse(29.seconds)
+        clipboard.onReadable()
+        assertEquals("FAKE-test-value", port.clip?.text)
+        elapse(1.seconds)
+        assertNull(port.clip)
+        assertEquals(1, port.clears)
+    }
+
+    /**
+     * The timer's delay counts uptime, which stops while the device sleeps. Focus back before the mark starts it again
+     * with the time left on elapsed realtime: cleared at 60 seconds after the copy, not 50 seconds later.
+     */
+    @Test
+    fun aSleepBeforeTheMarkDoesNotPutTheClearOff() = runTest {
+        val clipboard = clipboard()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        clock.frozen = 50.seconds
+        clipboard.onReadable()
+        assertEquals("FAKE-test-value", port.clip?.text, "not before the mark")
+        elapse(9.seconds)
+        assertEquals("FAKE-test-value", port.clip?.text)
+        elapse(1.seconds)
+        assertNull(port.clip, "cleared at 60 seconds elapsed")
+        elapse(60.seconds)
+        assertEquals(1, port.clears)
+    }
+}

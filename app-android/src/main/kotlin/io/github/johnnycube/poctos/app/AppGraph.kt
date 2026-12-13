@@ -372,8 +372,11 @@ interface AppGraph {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideSensitiveClipboard(application: Application, scope: CoroutineScope): SensitiveClipboard =
-        SensitiveClipboard(AndroidClipboardPort(application), scope)
+    fun provideSensitiveClipboard(
+        application: Application,
+        scope: CoroutineScope,
+        timeSource: TimeSource.WithComparableMarks,
+    ): SensitiveClipboard = SensitiveClipboard(AndroidClipboardPort(application), scope, timeSource)
 
     @Provides
     @SingleIn(AppScope::class)

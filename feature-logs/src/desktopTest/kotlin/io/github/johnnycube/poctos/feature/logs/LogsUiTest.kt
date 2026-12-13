@@ -179,6 +179,19 @@ class LogsUiTest {
         onNodeWithText("No lines yet", substring = true).assertExists()
     }
 
+    /** The copy notice says when the copy is cleared, in up to 40 words: it stays ten seconds, then goes. */
+    @Test
+    fun theCopyNoticeStaysTenSeconds() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val intents = mutableListOf<LogsIntent>()
+        mainClock.autoAdvance = false
+        setContent { Themed(compact) { LogsScreen(LogSamples.copiedNewest, { intents += it }, {}) } }
+        mainClock.advanceTimeBy(9_900)
+        onNodeWithTag(LogsTags.COPIED).assertExists()
+        assertTrue(LogsIntent.CopiedSaid !in intents, "still shown after 9.9 seconds")
+        mainClock.advanceTimeBy(200)
+        assertTrue(LogsIntent.CopiedSaid in intents, "gone after 10 seconds")
+    }
+
     /** The filter's text survives a rotation, typed or not yet answered by the ViewModel. */
     @Test
     fun theFilterSurvivesARecreation() = runDesktopComposeUiTest(width = 400, height = 860) {

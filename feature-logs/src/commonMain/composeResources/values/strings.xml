@@ -22,10 +22,10 @@
     <string name="logs_copy">Copy</string>
     <string name="logs_copy_description">Copy the lines shown</string>
     <plurals name="logs_copied">
-        <item quantity="one">Copied %1$d line. poctos takes it off the clipboard after a minute or when it locks.</item>
-        <item quantity="other">Copied %1$d lines. poctos takes them off the clipboard after a minute or when it locks.</item>
+        <item quantity="one">Copied %1$d line. poctos clears it from the clipboard after 60 seconds or at the lock; if you are in another app then, when you come back.</item>
+        <item quantity="other">Copied %1$d lines. poctos clears them from the clipboard after 60 seconds or at the lock; if you are in another app then, when you come back.</item>
     </plurals>
-    <string name="logs_copied_newest">Copied the newest %1$d of %2$d lines, as much as the clipboard holds. poctos takes them off the clipboard after a minute or when it locks.</string>
+    <string name="logs_copied_newest">Copied the newest %1$d of %2$d lines, as much as the clipboard holds. poctos clears them from the clipboard after 60 seconds or at the lock; if you are in another app then, when you come back.</string>
 
     <!-- States of the log. -->
     <string name="logs_opening">Opening the log of %1$s on %2$s</string>

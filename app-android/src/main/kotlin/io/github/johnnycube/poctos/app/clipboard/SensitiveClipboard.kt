@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.app.clipboard
 
+import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.ui.clipboard.TextCopier
 import io.github.johnnycube.poctos.ui.clipboard.pasteSafe
 import kotlinx.coroutines.CoroutineScope
@@ -7,8 +8,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** The platform clipboard as [SensitiveClipboard] needs it. Android: [AndroidClipboardPort]. */
 interface ClipboardPort {
@@ -45,11 +48,18 @@ sealed interface ClipMarker {
  * that very clip: a later copy, in this app or in another, is never cleared.
  *
  * The app knows its clip by a random marker in the clip's description, kept in memory only; reading the description
- * does not count as reading the clipboard, so Android shows no "pasted" notice for it. Android lets only the focused
- * app read even that. When the time is up or the lock comes while the app cannot read ([ClipMarker.Unreadable]: the
- * user is in another app, the screen is off), clearing blindly could wipe what the user copied elsewhere since. So the
- * clear waits until the app can read again ([onReadable], when its window gets focus back), and then removes the clip
- * if it is still the app's. Until then a sensitive clip stays on the clipboard, flagged.
+ * does not count as reading the clipboard, so Android shows no "pasted" notice for it. Android lets only the app whose
+ * window has focus read even that; writing and clearing need no focus. When the time is up or the lock comes while the
+ * app cannot read ([ClipMarker.Unreadable]: the user is in another app, the screen is off, the system's prompt is in
+ * front), it cannot tell whether the clip is still its own, and clearing blindly could wipe what the user copied
+ * elsewhere since. So the clear is due and waits for the window's focus ([onReadable], which the activity calls first
+ * thing when its window gets focus, whether the app is locked or not), and then removes the clip if it is still the
+ * app's. Until then a sensitive clip stays on the clipboard, flagged.
+ *
+ * The time is up by [timeSource] (elapsed realtime on Android, which counts deep sleep), not only when the timer fires:
+ * Android 14 and newer freeze an app in the background, so its timer may not have run when the window gets focus again,
+ * and the timer's delay counts uptime, which stops while the device sleeps. [onReadable] compares the time itself, so
+ * the clear runs at that focus, before the late timer, and otherwise starts the timer again with the time left.
  *
  * The marker lives in memory, so a clip outlives a process that is killed or swiped away. The first time a new process
  * can read the clipboard, it adopts a clip that carries the app's marker key and the sensitive flag (only this app writes
@@ -66,6 +76,8 @@ sealed interface ClipMarker {
 class SensitiveClipboard(
     private val port: ClipboardPort,
     private val scope: CoroutineScope,
+    /** Elapsed realtime on Android: the 60 seconds count while the app is frozen and while the device sleeps. */
+    private val timeSource: TimeSource.WithComparableMarks = ElapsedRealtimeTimeSource,
     private val clearAfter: Duration = CLEAR_AFTER,
     private val newMarker: () -> String = { UUID.randomUUID().toString() },
 ) : TextCopier {
@@ -74,6 +86,9 @@ class SensitiveClipboard(
 
     /** The time ran out or a lock came while the clipboard could not be read: clear as soon as it can. */
     private var due = false
+
+    /** When the time of [pending] is up, on [timeSource]. */
+    private var deadline: ComparableTimeMark? = null
 
     /** This process has looked for a sensitive clip of an ended one, or has copied, which replaced it anyway. */
     private var orphanChecked = false
@@ -90,10 +105,17 @@ class SensitiveClipboard(
     /** The app locked: a sensitive clip goes now, or as soon as the clipboard can be read. */
     fun onLock() = clearWhenOurs()
 
-    /** The app's window has focus again, so the clipboard can be read. */
+    /**
+     * The app's window has focus again, so the clipboard can be read and cleared: a clear that was refused, or whose time
+     * ran out while the timer could not run, happens now.
+     */
     fun onReadable() {
         if (!orphanChecked) adoptOrphan()
-        if (due) clearWhenOurs()
+        val deadline = deadline
+        when {
+            due || deadline?.hasPassedNow() == true -> clearWhenOurs()
+            deadline != null -> startTimer(-deadline.elapsedNow())
+        }
     }
 
     private fun adoptOrphan() {
@@ -113,6 +135,12 @@ class SensitiveClipboard(
 
     private fun track(marker: String, clearIn: Duration) {
         pending = marker
+        deadline = timeSource.markNow() + clearIn
+        startTimer(clearIn)
+    }
+
+    private fun startTimer(clearIn: Duration) {
+        timer?.cancel()
         timer = scope.launch {
             delay(clearIn)
             timer = null
@@ -135,6 +163,7 @@ class SensitiveClipboard(
         timer?.cancel()
         timer = null
         pending = null
+        deadline = null
         due = false
     }
 

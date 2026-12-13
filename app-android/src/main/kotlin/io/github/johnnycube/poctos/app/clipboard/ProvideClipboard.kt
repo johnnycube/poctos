@@ -4,13 +4,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.AndroidClipboard
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalWindowInfo
 import io.github.johnnycube.poctos.ui.clipboard.ClipboardGuard
 import io.github.johnnycube.poctos.ui.clipboard.GuardedClipboard
 import io.github.johnnycube.poctos.ui.clipboard.LocalClipboardGuard
@@ -22,8 +20,9 @@ import io.github.johnnycube.poctos.ui.clipboard.withoutRenderMarks
  * whether the text may hold a secret, and what Compose copies by itself (selected text, copy and cut in a text field)
  * through `LocalClipboard`. The app cannot tell what the user selected (a log line, a pasted talosconfig), so those
  * copies count as sensitive. A platform window gets the platform clipboard back from Compose; `GuardedClipboard` in it
- * applies the same [ClipboardGuard] again. Window focus is when the clipboard can be read again, so a clear that had to
- * wait runs then.
+ * applies the same [ClipboardGuard] again. The window's focus, when a clear that had to wait runs, is not followed here
+ * but in `MainActivity.onWindowFocusChanged`: a composition sees the focus only on its next frame, sees nothing while the
+ * activity is stopped, and misses a focus lost and regained between two frames.
  */
 @Composable
 fun ProvideClipboard(clipboard: SensitiveClipboard, content: @Composable () -> Unit) {
@@ -33,8 +32,6 @@ fun ProvideClipboard(clipboard: SensitiveClipboard, content: @Composable () -> U
             platform as? SensitiveComposeClipboard ?: SensitiveComposeClipboard(platform, clipboard, context)
         }
     }
-    val focused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(focused) { if (focused) clipboard.onReadable() }
     CompositionLocalProvider(LocalClipboardGuard provides guard, LocalTextCopier provides clipboard) {
         GuardedClipboard(content)
     }

@@ -58,6 +58,22 @@
 - **The guide says that poctos follows the phone's proxy**, as it did before without saying so, and what the proxy
   learns: which endpoint you connect to and when. Not tried on Android: the proxy was tested on a computer only.
 
+## Fixed
+
+- **Security: a copied log line could stay on the clipboard after you came back to poctos.** If its 60 seconds ran
+  out, or poctos locked, while you were in another app, poctos was to clear it when you came back; that clear did not
+  always run. pock8s, which shares this code, showed it on an emulator: a copied value was still there 102 seconds
+  after the copy, and after a lock and an unlock. poctos 0.2.0 and 0.3.0 have this for copied log lines and for text
+  you select and copy yourself.
+- Now poctos clears such a copy the moment its window is in front again, before anything else, also while poctos is
+  still locked. The 60 seconds count while Android holds poctos frozen in the background and while the phone sleeps.
+- What cannot be promised: Android lets poctos look at the clipboard only while poctos is in front, and poctos clears
+  only its own copy, so a clear that falls due while you are away happens when you come back. Until then the copy
+  stays. A keyboard that keeps its own clipboard history is outside poctos's reach. The note after a copy in a log now
+  says when the copy is cleared, and the guide and the security page say what cannot be promised.
+- Only poctos's own copy is cleared: what you copied since, in poctos or in another app, stays.
+- Not yet tried on a device: the fix.
+
 ## Under the hood
 
 - The QR import adds CameraX 1.7.0 and ZXing 3.5.4, the `CAMERA` permission (asked only for a scan; the camera is

@@ -113,8 +113,11 @@ object LogsTags {
     const val EMPTY = "logs-empty"
 }
 
-/** How long the copy notice stays. Long enough to read twice; the polite live region says it once. */
-private const val COPIED_SHOWN_MILLIS = 6_000L
+/**
+ * How long the copy notice stays: its 28 to 40 words say when the copy is cleared, which takes longer to read than a
+ * count. The polite live region says it once.
+ */
+private const val COPIED_SHOWN_MILLIS = 10_000L
 
 /** How long the activity runs for a log without a line. */
 internal const val QUIET_AFTER_MILLIS = 5_000L

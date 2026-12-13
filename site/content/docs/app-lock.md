@@ -73,9 +73,12 @@ yourself, such as the `talosctl` command and the CA fingerprint when you [add a 
 log line in its sheet, or the text in a log's filter field. All of it is copied as sensitive: on Android 13 and newer the clipboard preview hides it, and
 keyboards that honour the flag keep it out of their clipboard history. poctos takes the copy off the clipboard after
 60 seconds and when it locks, but only while the clipboard still holds it: what you copied since, in poctos or in
-another app, stays. If poctos is in the background or the screen is off at that moment, Android does not let it look,
-so it clears the copy when you come back to it. If Android ends poctos in the meantime, or you swipe it away, the next
-start clears the copy, or lets the rest of its 60 seconds run out.
+another app, stays. Android lets poctos look at the clipboard only while poctos is in front, and poctos clears only its
+own copy. So if you are in another app, the screen is off or the system's unlock prompt is open at that moment, poctos
+clears the copy the moment you are back in it, before anything else, also while poctos is still locked. Until then the copy stays on the
+clipboard; on Android 13 and newer it stays hidden from previews. poctos cannot promise more than that, and a keyboard
+that keeps its own clipboard history is outside its reach. If Android ends poctos in the meantime, or you swipe it
+away, the next start clears the copy, or lets the rest of its 60 seconds run out.
 
 A log line can carry terminal control codes, such as the escape sequences that colour or hide text. poctos leaves
 them out of every copy: tabs and line breaks stay, a Windows line end becomes a line break, and a carriage return on

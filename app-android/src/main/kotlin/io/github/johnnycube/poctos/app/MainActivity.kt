@@ -21,4 +21,15 @@ class MainActivity : FragmentActivity() {
         graph.localNetworkAccess.attach(this)
         setContent { PoctosApp(graph) }
     }
+
+    /**
+     * The window has focus: only now does Android let the app read the clipboard and see whether a sensitive copy is still
+     * its own, so a clear that had to wait (its 60 seconds ran out or the app locked while another window had focus, or
+     * while Android froze the app in the background) runs here, first, locked or not. Not `onResume` or `onStart`: the
+     * app may be resumed behind the system's prompt or another window that holds the focus.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (hasFocus) (application as PoctosApplication).graph.sensitiveClipboard.onReadable()
+        super.onWindowFocusChanged(hasFocus)
+    }
 }
