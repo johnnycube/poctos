@@ -210,30 +210,35 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   "Refused before" is a flag in private, non-backed-up preferences. A device without a camera gets its own notice.
 - **The scanner.** `QrScanActivity`, not exported, with `FLAG_SECURE` set by the scanner itself before anything is
   drawn, besides `SecureWindowPolicy`; the flag also blanks its preview in the recents. Its manifest's
-  `excludeFromRecents` and empty task affinity change nothing in the main activity's task, where it runs (they act only
-  on a task's root); they stay as pock8s has them. It opens only while the import waits for it and the app is unlocked
-  (`QrScanHost.scanWanted`, which the application hands it), and ends when that turns false: a scanner over a lock, or
-  one Android restores after process death, ends before the camera starts. CameraX `Preview` and `ImageAnalysis` (keep only the latest frame) at 1920x1080 in 16:9, else the
-  closest larger, else the closest smaller size: CameraX's default 640x480 leaves about 2.3 pixels a module for a
-  version 32 code at 70 % of the short side, too few (`QrDecodeTest`). ZXing decodes the Y plane on the device, QR
-  only, `TRY_HARDER`, UTF-8. Each frame is copied once without its row padding, and that copy and ZXing's binarised
-  picture are zeroed after every decode, and so are the byte copies ZXing hands back with a result (its raw codewords
-  and byte segments); the size check counts the text's UTF-8 bytes without encoding it. ZXing keeps copies this cannot
-  reach until the garbage collector takes them: the sampled grid of the code's modules, the codeword arrays and the
-  `StringBuilder` of the text; the decoded String cannot be overwritten. No `ImageCapture`, `VideoCapture`, media
-  store, file, bitmap or log (`ScannerArchitectureTest`, as strict as pock8s's: also no clip data, clipboard,
-  network, toast, notification, and no exception, `check`, `require`, `error` or `TODO` that carries a value, in calls
-  over several lines too, and a line that starts with `*` (a spread argument) is scanned as code; no intent type,
-  component, package, selector, category or chooser, no `ComponentName`, no `android.system.Os`, intent parsed from
-  text, SQLite, process, event log, lines written to a path, cancellation with a cause, constructor reference to an
-  exception, exception message by override or stack trace built by hand; no class, method or field looked up by its
-  name (`Class.forName`, `loadClass`, `getMethod`, `getField` and their declared forms) or through a class's lists of
-  them; a call word counts with any whitespace before its parenthesis, a line break included; and no raw string, which
-  the scan's comment stripper cannot read, so it refuses them outright, as pock8s's does; the paste lives in
-  `app/clipboard` for that). It matches words, not meaning: an exception class of the code's own, an alias of a
-  forbidden name, a lazy message held in a value, a member reference such as `Class::forName` and Kotlin's own
-  reflection are left to review. The scanner ends in `onStop` unless the configuration changes: leaving the app or
-  turning the screen off ends the scan, so it never stays over an app that locks.
+  `excludeFromRecents` and empty task affinity change nothing in the main activity's task, where it runs (they act
+  only on a task's root); they stay as pock8s has them. It opens only while the import waits for it and the app is
+  unlocked (`QrScanHost.scanWanted`, which the application hands it), and ends when that turns false: a scanner over a
+  lock, or one Android restores after process death, ends before the camera starts. CameraX `Preview` and
+  `ImageAnalysis` (keep only the latest frame) at 1920x1080 in 16:9, else the closest larger, else the closest smaller
+  size: CameraX's default 640x480 leaves about 2.3 pixels a module for a version 32 code at 70 % of the short side,
+  too few (`QrDecodeTest`). ZXing decodes the Y plane on the device, QR only, `TRY_HARDER`, UTF-8. Each frame is
+  copied once without its row padding, and that copy and ZXing's binarised picture are zeroed after every decode, and
+  so are the byte copies ZXing hands back with a result (its raw codewords and byte segments); the size check counts
+  the text's UTF-8 bytes without encoding it. ZXing keeps copies this cannot reach until the garbage collector takes
+  them: the sampled grid of the code's modules, the codeword arrays and the `StringBuilder` of the text; the decoded
+  String cannot be overwritten. No `ImageCapture`, `VideoCapture`, media store, file, bitmap or log
+  (`ScannerArchitectureTest`, as strict as pock8s's: also no clip data, clipboard, network, toast, notification, and
+  no exception, `check`, `require`, `error` or `TODO` that carries a value, in calls over several lines too, and a
+  line that starts with `*` (a spread argument) is scanned as code; no intent type, component, package, selector,
+  category or chooser, no `ComponentName`, no `android.system.Os`, intent parsed from text, SQLite, process, event
+  log, lines written to a path, cancellation with a cause, constructor reference to an exception, exception message by
+  override or stack trace built by hand; no class, method or field looked up by its name (`Class.forName`,
+  `loadClass`, `getMethod`, `getField` and their declared forms) or through a class's lists of them, or a constructor
+  by reflection; a call word counts with any whitespace before its parenthesis, a line break included; no import under
+  another name, no backtick, no block comment that does not start its line, no TLS socket, no anonymous subclass of an
+  exception, no override of an exception's message with any modifiers, no override of `toString` but the two that say
+  a size, no system trace, heap dump, `MethodHandles`, web view, download manager, task description, provider insert
+  or update, or thread name; and no raw string, which the scan's comment stripper cannot read, so it refuses them
+  outright, as pock8s's does; the paste lives in `app/clipboard` for that). It matches words, not meaning. Examples of
+  what it leaves to review, not a complete list: an exception class of the code's own, an alias of a forbidden name by
+  `typealias`, a lazy message held in a value, a member reference such as `Class::forName` and Kotlin's own
+  reflection. The scanner ends in `onStop` unless the configuration changes: leaving the app or turning the screen off
+  ends the scan, so it never stays over an app that locks.
 - **Behind the lock.** The first decoded result goes to the app-scoped `TalosconfigSources` in memory, never into the
   result intent, and is handed on once. It is kept only when it arrives while a scan waits and the app is unlocked
   (`deliverScan`, on the main thread, where the lock flips), and handed on only if the app is still unlocked when the

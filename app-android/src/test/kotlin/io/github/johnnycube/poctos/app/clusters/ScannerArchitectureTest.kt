@@ -33,16 +33,27 @@ import kotlin.test.assertTrue
  *
  * The gaps the P2 review named: the event log (`EventLog`), a process (`exec(`, `ProcessBuilder`), lines written to a
  * path (`writeLines`, `appendLines`), an intent's category or chooser (`addCategory`, `createChooser`), an exception's
- * message by override (`override val message`, `localizedMessage`, `getMessage`, `getLocalizedMessage`, with `override`
- * right before `val`, `var` or `fun`), a stack trace built by hand (`StackTraceElement`), and every call word
- * (`forName`, `getMethod`, `getField`, `Socket`, `URL`, `exec`, `getDir` in any case) with any whitespace before its
- * parenthesis, a line break included.
+ * message by override (`override val message`, `localizedMessage`, `getMessage`, `getLocalizedMessage`, with any
+ * modifiers between `override` and `val`, `var` or `fun`), a stack trace built by hand (`StackTraceElement`), and every
+ * call word (`forName`, `getMethod`, `getField`, `Socket`, `URL`, `exec`, `getDir` in any case) with any whitespace
+ * before its parenthesis, a line break included.
  *
- * Not caught, and left to review: an exception class of the code's own (`throw Oops(text)`), an alias of a forbidden
- * name (`typealias L = Log`), a lazy message held in a value before the check (`val m = { text }; check(ok, m)`), a
- * member reference to a call word (`Class::forName`, `Runtime::exec`), a modifier between `override` and the
- * declaration (`override final val message`), and Kotlin's own reflection (`::class.members`), which the app does not
- * ship.
+ * The F2 review closed what still slipped through, as pock8s's F1 review did there: an import under another name
+ * (`import … as`), a backtick anywhere (a name in backticks is a word the scan does not know), a block comment that
+ * does not start its line (it could stand between a word and its parenthesis), a constructor by reflection
+ * (`getConstructor`, `getDeclaredConstructor`, `newInstance(`, `.constructors`, `.declaredConstructors`) and TLS
+ * sockets (`javax.net`). And its probes: an anonymous subclass of an exception (`object : …Exception`, `Error`,
+ * `Throwable`), an override of `toString`, the system trace (`Trace.`), a heap dump (`dumpHprof`), `MethodHandles`, a
+ * web view (`WebView`, `loadUrl`), the download manager, a task description (the recents' label), a provider's insert,
+ * update or bulk insert and `contentValuesOf`, a thread and its name (`Thread(`, `currentThread`, `.name =`, `setName`,
+ * `thread(name = …)`). The only spans such a word may stand in are [ALLOWED_SPANS]: the picker's MIME type for any
+ * type, the one string that holds a comment's opening, and the two `toString` overrides that say a size instead of the
+ * text.
+ *
+ * Examples of what it leaves to review, not a complete list: it matches words, not meaning. An exception class of the
+ * code's own (`throw Oops(text)`), an alias of a forbidden name by `typealias` (`typealias L = Log`), a lazy message
+ * held in a value before the check (`val m = { text }; check(ok, m)`), a member reference to a call word
+ * (`Class::forName`, `Runtime::exec`), and Kotlin's own reflection (`::class.members`), which the app does not ship.
  */
 class ScannerArchitectureTest {
     @Test
@@ -90,9 +101,13 @@ class ScannerArchitectureTest {
             "    // A comment that names Toast and System.out.",
             // A product of two numbers at the start of a line is code, and harmless.
             "val size = width\n    * height",
-            // A plain cancel, and a string that holds a comment's opening.
+            // A plain cancel, and the picker's MIME type, the one string with a comment's opening in it.
             "pendingScan?.cancel()",
-            "\"/* not a comment\"",
+            "launcher.launch(arrayOf(\"*/*\"))",
+            // The two overrides of toString that say a size, never the text; a comparison of a name.
+            "override fun toString(): String = \"Text(\${text.length} chars)\"",
+            "override fun toString(): String = \"Bytes(\${bytes.size})\"",
+            "val same = it.name == other",
             // The scanner's camera provider and its analysis thread: no process and no exec.
             "val future = ProcessCameraProvider.getInstance(this)",
             "analysis = Executors.newSingleThreadExecutor()",
@@ -262,6 +277,49 @@ class ScannerArchitectureTest {
             "URL (text).openStream()",
             "getDir (\"scan\", 0)",
             "GETDIR (\"scan\", 0)",
+            // The F2 review, as pock8s's F1 review: an import under another name, a backtick around a call word, a
+            // comment between a word and its parenthesis or after code, a constructor by reflection, TLS sockets.
+            "import android.content.ComponentName as CN\nCN(packageName, text)",
+            "import android.util.Log as L",
+            "Class.`forName`(\"android.util.\" + \"Log\").`getMethod`(\"d\", String::class.java).invoke(null, \"t\", text)",
+            "Runtime.getRuntime().`exec`(text)",
+            "Class.forName/* x */(\"android.util.\" + \"Log\").getMethod/**/(\"d\")",
+            "val ok = true /* a comment after code */",
+            "/* a comment */ val c = 1 /* and another */",
+            "\"/* not a comment\"",
+            "Other::class.java.getDeclaredConstructor(String::class.java).newInstance(text)",
+            "Other::class.java.getConstructor(String::class.java)",
+            "Other::class.java.newInstance ()",
+            "Other::class.java.declaredConstructors",
+            "Other::class.java.constructors",
+            "javax.net.ssl.SSLSocketFactory.getDefault()",
+            // The F2 review's probes: an anonymous exception, toString, the trace, a heap dump, method handles, a web
+            // view, the download manager, the recents' label, a provider's insert, a thread's name.
+            "val e = object : RuntimeException() {}",
+            "throw object: Error() {}",
+            "object : Throwable() { }",
+            "override fun toString() = text",
+            "override fun toString(): String = \"x \$text\"",
+            "android.os.Trace.beginSection(text)",
+            "Trace . setCounter(text, 1)",
+            "android.os.Debug.dumpHprofData(path)",
+            "java.lang.invoke.MethodHandles.lookup()",
+            "WebView(this).settings",
+            "view.loadUrl(text)",
+            "getSystemService(DownloadManager::class.java)",
+            "setTaskDescription(ActivityManager.TaskDescription(text))",
+            "contentValuesOf(\"t\" to text)",
+            "contentResolver.insert(uri, values)",
+            "resolver . update(uri, values, null, null)",
+            "contentResolver.bulkInsert(uri, rows)",
+            "Thread.currentThread().name = text",
+            "Thread.currentThread().setName(text)",
+            "thread(start = true, name = text) { }",
+            "thread.setName(text)",
+            "Thread(text).start()",
+            "val e = object : java.lang.IllegalStateException() {}",
+            "override final val message: String get() = text",
+            "rows.insert(values)",
         ).forEach { plant -> assertTrue(forbiddenIn(codeOf(plant)).isNotEmpty(), plant) }
     }
 
@@ -291,14 +349,28 @@ class ScannerArchitectureTest {
         return kept.joinToString("\n")
     }
 
-    private fun forbiddenIn(code: String): List<String> =
-        FORBIDDEN.filter { it in code } +
+    private fun forbiddenIn(text: String): List<String> {
+        val code = ALLOWED_SPANS.fold(text) { kept, span -> span.replace(kept, " ") }
+        return FORBIDDEN.filter { it in code } +
             FORBIDDEN_ANY_CASE.filter { code.contains(it, ignoreCase = true) } +
             FORBIDDEN_PATTERNS.filter { it.containsMatchIn(code) }.map { it.pattern }
+    }
 
     private companion object {
         /** The module directory is the working directory of its unit tests. */
         val SOURCE_DIR = File("src/main/kotlin/io/github/johnnycube/poctos/app/clusters")
+
+        /**
+         * The only spans a forbidden word may stand in, blanked before the scan, each exactly: the picker's MIME type
+         * for any type, the one string that holds a comment's opening, and the two overrides of `toString` that say a
+         * size instead of the text they hold (`QrDecoding.kt`, `DocumentReader.kt`). Any other comment's opening after
+         * code and any other `toString` is refused.
+         */
+        val ALLOWED_SPANS = listOf(
+            Regex(Regex.escape("\"*/*\"")),
+            Regex(Regex.escape("override fun toString(): String = \"Text(\${text.length} chars)\"")),
+            Regex(Regex.escape("override fun toString(): String = \"Bytes(\${bytes.size})\"")),
+        )
 
         val FORBIDDEN = listOf(
             // Pictures and media.
@@ -315,18 +387,25 @@ class ScannerArchitectureTest {
             // The clipboard.
             "ClipboardManager", "setPrimaryClip",
             // The network (its constructors are patterns below).
-            "java.net", "okhttp", "HttpURLConnection",
+            "java.net", "javax.net", "okhttp", "HttpURLConnection",
             // Print and log, also by reflection (the calls by name are patterns below), the event log and a stack trace.
             "android.util.Log", "println", "::print", "printStackTrace", "java.util.logging", "Logger.", "EventLog",
-            "StackTraceElement", "getMethods", "getDeclaredMethod", "getFields", "getDeclaredField",
+            "StackTraceElement", "getMethods", "getDeclaredMethod", "getFields", "getDeclaredField", "getConstructor",
+            "getDeclaredConstructor", "dumpHprof", "MethodHandles",
             // A process of its own.
             "ProcessBuilder",
             // The platform's own file calls, an intent parsed from text, and a database.
             "android.system", "parseUri", "parseIntent", "execSQL", "SQLite",
-            // A raw string, which the comment stripper cannot read (see the class's KDoc).
-            "\"\"\"",
-            // Shown or kept outside the app's window: toasts, notifications, the media store's and providers' writes.
-            "Toast", "Notification", "openFileDescriptor", "ContentValues",
+            // A raw string, which the comment stripper cannot read (see the class's KDoc); a backtick, which turns any
+            // word into a name the scan does not know (`forName`); a comment that does not start its line, which may stand
+            // between a word and its parenthesis (only a line that starts with one is stripped).
+            "\"\"\"", "`", "/*",
+            // Shown or kept outside the app's window: toasts, notifications, the media store's and providers' writes, a
+            // web view, the download manager, the recents' label.
+            "Toast", "Notification", "openFileDescriptor", "ContentValues", "contentValuesOf", "WebView", "loadUrl",
+            "DownloadManager", "TaskDescription", "bulkInsert",
+            // A thread's name or the thread itself, which a crash report and the trace show (also patterns below).
+            "setName", "currentThread",
         )
 
         /**
@@ -383,12 +462,26 @@ class ScannerArchitectureTest {
             // The call words, with any whitespace before the parenthesis, a line break included: a class or a member by
             // name, a socket, a URL, a process, an app directory in any case.
             Regex("""(?:forName|getMethod|getField|Socket|URL)\s*\("""),
-            Regex("""(?<!\w)exec\s*\("""),
+            Regex("""(?<!\w)(?:exec|newInstance)\s*\("""),
             Regex("""(?i)getdir\s*\("""),
-            // A class's lists of methods and fields, the reflection that names no member.
-            Regex("""\.\s*(?:declared)?(?:methods|fields|Methods|Fields)\b"""),
+            // A class's lists of methods, fields and constructors, the reflection that names no member.
+            Regex("""\.\s*(?:declared)?(?:methods|fields|constructors|Methods|Fields|Constructors)\b"""),
+            // An import under another name: the alias is a word the scan does not know.
+            Regex("""(?m)^\s*import\s+\S+\s+as\b"""),
+            // An anonymous subclass of an exception, which may carry a value in a member of its own; any override of
+            // toString, which a log prints (the two that say a size are ALLOWED_SPANS).
+            Regex("""\bobject\s*:\s*(?:[\w.]*\.)?\w*(?:Exception|Error|Throwable)\b"""),
+            Regex("""\boverride\s+fun\s+toString\b"""),
+            // The system trace, which a trace file keeps; a provider's own writes; a thread's name, which a crash report
+            // and the trace show.
+            Regex("""(?<!\w)Trace\s*\."""),
+            Regex("""(?i)resolver\s*\.\s*(?:insert|update|bulkInsert)\s*\("""),
+            Regex("""\.\s*insert\s*\("""),
+            Regex("""\.\s*name\s*=(?!=)"""),
+            Regex("""\bThread\s*\("""),
+            Regex("""\bthread\s*\((?:[^()]|\([^()]*\))*\bname\s*="""),
             // An exception's message by override, which a log or a crash report prints as a constructor's would.
-            Regex("""\boverride\s+(?:val|var|fun)\s+(?:message|localizedMessage|getMessage|getLocalizedMessage)\b"""),
+            Regex("""\boverride\s+(?:\w+\s+)*(?:val|var|fun)\s+(?:message|localizedMessage|getMessage|getLocalizedMessage)\b"""),
             // System.out, System.err and the rest of System, but not its clocks.
             Regex("""\bSystem\s*\.(?!\s*(?:nanoTime|currentTimeMillis)\s*\(\s*\))"""),
         )
