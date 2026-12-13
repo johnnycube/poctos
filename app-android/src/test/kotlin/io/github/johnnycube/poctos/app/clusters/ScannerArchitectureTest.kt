@@ -327,6 +327,12 @@ class ScannerArchitectureTest {
             // screen reader, the platform's HTTP stack, method tracing, the thread builders, a message's object.
             "override final fun toString() = text",
             "override open fun toString(): String = text",
+            // An allowed toString that the same or the next non-blank line continues.
+            "override fun toString(): String = \"Text(\${text.length} chars)\"\n    .plus(text)",
+            "override fun toString(): String = \"Bytes(\${bytes.size})\"\n\n    ?.plus(text)",
+            "override fun toString(): String = \"Bytes(\${bytes.size})\"\n    ?: text",
+            "override fun toString(): String = \"Text(\${text.length} chars)\" + text",
+            "override fun toString(): String = \"Bytes(\${bytes.size}) \$text\"",
             "launch(CoroutineName(text)) { }",
             "trace(text) { decode() }",
             "androidx.tracing.trace (text) { }",
@@ -379,15 +385,23 @@ class ScannerArchitectureTest {
         val SOURCE_DIR = File("src/main/kotlin/io/github/johnnycube/poctos/app/clusters")
 
         /**
+         * The end of an allowed line whose expression the next line does not continue: Kotlin carries a call on to a
+         * line that starts with `.`, `?.`, `?:`, `&&`, `||` or `as`, so the toString spans are not blanked before one.
+         * pock8s's words.
+         */
+        private const val LINE_ENDS = """$(?!\s*(?:\.|\?\.|\?:|&&|\|\||as\b))"""
+
+        /**
          * The three spans a forbidden word may stand in, each exactly, blanked before the scan: the picker's MIME type
          * for any type (star, slash, star, in quotes), which is the one string that holds a comment's opening; and the
          * two overrides of `toString` that say a size instead of the text they hold (`QrDecoding.kt`, `DocumentReader.kt`).
-         * Any other comment's opening after code and any other `toString` is refused.
+         * Any other comment's opening after code and any other `toString` is refused, and so is one of the two that the
+         * same or the next line continues.
          */
         val ALLOWED_SPANS = listOf(
             Regex(Regex.escape("\"*/*\"")),
-            Regex(Regex.escape("override fun toString(): String = \"Text(\${text.length} chars)\"")),
-            Regex(Regex.escape("override fun toString(): String = \"Bytes(\${bytes.size})\"")),
+            Regex(Regex.escape("override fun toString(): String = \"Text(\${text.length} chars)\"") + LINE_ENDS, RegexOption.MULTILINE),
+            Regex(Regex.escape("override fun toString(): String = \"Bytes(\${bytes.size})\"") + LINE_ENDS, RegexOption.MULTILINE),
         )
 
         val FORBIDDEN = listOf(
