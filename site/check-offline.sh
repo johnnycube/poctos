@@ -9,7 +9,8 @@
 # 3. Scans public/ for http:// and https:// references. Anything that loads a resource (src=, srcset=, <link href=,
 #    @import, url(, <iframe>, <embed>, <object>) must point to this site. Every other absolute URL must be on our own
 #    host, name a host reserved for documentation (the guide's example endpoints), or match the allow-list below:
-#    plain links and identifiers that a browser never fetches by itself.
+#    plain links and identifiers that a browser never fetches by itself. Each judges a URL's whole authority (own(),
+#    reserved(), allowed()), and self_test checks them before every run.
 #
 # 4. Runs a11y-check.mjs on public/: every page loads and has text, contrast of every text, a visible focus outline
 #    on every tab stop forwards and backwards, no tab stop in a hidden or covered part, no sideways scrolling at
@@ -17,14 +18,17 @@
 #    the step is skipped with a message and the result says so; with A11Y=require it fails instead.
 #
 # Usage: ./check-offline.sh                 (from any directory; needs hugo, grep with -P; node and chromium for step 4)
-#        ./check-offline.sh --self-test     only the check of what counts as our host or an example host
+#        ./check-offline.sh --self-test     only the check of own(), reserved(), allowed() and the scan's cut
 #        A11Y=require ./check-offline.sh    before a merge: a pass then always includes the accessibility checks
 set -euo pipefail
 cd "$(dirname "$0")"
 
 SITE_HOST="poctos.johanneskueber.com"
 
-# Plain <a href> links and non-fetched identifiers that may appear in the output. Prefix match on host and path.
+# Plain <a href> links and non-fetched identifiers that may appear in the output. Each entry is a host (with a port
+# where it names one) and maybe the start of a path: the URL's whole authority must be that host, and its path must
+# start with the entry's path ("github.com/johnnycube/" takes github.com/johnnycube/poctos, not github.com.evil.com/ or
+# github.com/johnnycubes/). See allowed().
 ALLOW=(
   "github.com/johnnycube/"                      # the project, its releases, licence, talos-kmp, pock8s, security advisories
   "github.com/ImranR98/Obtainium"               # install docs
@@ -77,17 +81,51 @@ own() { [[ "$1" =~ ^(https?:)?//${SITE_HOST//./\\.}(:[0-9]+)?([/?#]|$) ]]; }
 # prose such as "written as https://talos.example: the …" passes): "talos.example.com" is not one,
 # and neither is "talos.example:@evil.com/", whose host is evil.com.
 reserved() {
-  local authority="${1%%[/?#]*}"
+  local authority="${1%%[/?#\\]*}"
   authority="${authority,,}"
   [[ "$authority" == *@* ]] && return 1
+  authority="$(without_prose_end "$authority")"
   [[ "$authority" =~ ^\[2001:db8:[0-9a-f:]*\](:[0-9]*)?$ ]] && return 0
   [[ "$authority" =~ ^([a-z0-9-]+\.)+(example|invalid|test)\.?(:[0-9]*)?$ ]]
 }
 
-# Checks own() and reserved() on what they must accept and refuse, before every run. `./check-offline.sh --self-test`
-# runs this alone.
+# An authority without the punctuation that ends a sentence or a bracket after a link in prose: "fontawesome.com)",
+# "talos.example," or the "*" that closes a CSS comment. Only at its end, and only once "@" has been refused, so
+# "tailwindcss.com,@evil.com" and "www.talos.dev,evil.com" stay what they are.
+without_prose_end() {
+  local authority="$1"
+  while [[ "$authority" == *[\),.\;\*\!\(] ]]; do authority="${authority%?}"; done
+  printf '%s' "$authority"
+}
+
+# Whether a URL without its scheme is on the allow-list. The authority runs to the first / ? # or backslash (a browser
+# reads a backslash as a slash there), so "tailwindcss.com,@evil.com/" is one authority, whose host is evil.com: an
+# authority with "@" is refused, and the rest must equal an entry's host, in any case. Then the path must start with
+# the entry's path.
+allowed() {
+  local authority="${1%%[/?#\\]*}" entry host
+  local path="${1:${#authority}}"
+  [[ "$authority" == *@* ]] && return 1
+  authority="$(without_prose_end "${authority,,}")"
+  for entry in "${ALLOW[@]}"; do
+    host="${entry%%/*}"
+    [[ "$authority" == "${host,,}" ]] || continue
+    [[ "$path" == "${entry:${#host}}"* ]] && return 0
+  done
+  return 1
+}
+
+# Every absolute URL in the text on stdin, as the scan below takes it: the authority, not empty, up to / ? #, a
+# backslash, whitespace, a quote, < or > (which end an attribute or start a tag, and are no part of a host), so no
+# comma, semicolon, star or parenthesis cuts it short of an "@" (S3 re-review), then the path up to the characters that
+# end a link in prose or markup.
+PLAIN_URL='https?://[^/?#\\\s"'"'"'`<>]+[^\s"'"'"'<>()\\`,;*]*'
+plain_urls() { grep -oP "$PLAIN_URL" || true; }
+
+# Checks own(), reserved(), allowed() and plain_urls() on what they must accept and refuse, before every run.
+# `./check-offline.sh --self-test` runs this alone.
 self_test() {
-  local broken=0 url
+  local broken=0 url rest
   for url in "talos.example" "talos.example/" "talos.example:50000" "TALOS.Example.:443/x" "example.omni.invalid" \
     "a.test/x?y#z" "[2001:db8:20::11]:50000/" "[2001:DB8::1]" "[2001:db8::1]/path" "talos.example:"; do
     reserved "$url" || { echo "FAIL: self-test: reserved refuses $url"; broken=1; }
@@ -103,14 +141,52 @@ self_test() {
     own "$url" || { echo "FAIL: self-test: own refuses $url"; broken=1; }
   done
   for url in "https://$SITE_HOST:@evil.com/" "https://$SITE_HOST@evil.com/" "https://$SITE_HOST.evil.com/" \
-    "https://$SITE_HOST:x@evil.com/" "https://evil.com/$SITE_HOST" "https://x$SITE_HOST/"; do
+    "https://$SITE_HOST:x@evil.com/" "https://evil.com/$SITE_HOST" "https://x$SITE_HOST/" "https://$SITE_HOST,@evil.com/" \
+    "//$SITE_HOST;@evil.com/x.css"; do
     own "$url" && { echo "FAIL: self-test: own accepts $url"; broken=1; }
+  done
+  for rest in "github.com/johnnycube/poctos" "GitHub.com/johnnycube/" "tailwindcss.com" "tailwindcss.com/docs" \
+    "www.talos.dev" "www.talos.dev/" "pock8s.johanneskueber.com/docs/" "www.w3.org/2000/svg" "openfontlicense.org?x" \
+    "opensource.org/licenses/MIT" "tailwindcss.com\\@evil.com/" "fontawesome.com)" "pictogrammers.com)," \
+    "ryanlmcintyre.com)." "tailwindcss.com*/@layer"; do
+    allowed "$rest" || { echo "FAIL: self-test: allowed refuses $rest"; broken=1; }
+  done
+  for rest in "pock8s.johanneskueber.com@evil.com" "pock8s.johanneskueber.com.evil.com/" "www.talos.dev.evil.com" \
+    "github.com.evil.com/johnnycube/" "github.com/johnnycubes/x" "github.com@evil.com/johnnycube/" \
+    "tailwindcss.com.evil.com" "tailwindcss.com:@evil.com/" "tailwindcss.com,@evil.com/" "evil.com/tailwindcss.com" \
+    "evil.com?github.com/johnnycube/" "x.tailwindcss.com" "$SITE_HOST@evil.com/" "www.talos.dev:443" \
+    "opensource.org/other" "www.talos.dev),evil.com" "www.talos.dev,evil.com" "fontawesome.com)@evil.com" ")" ","; do
+    allowed "$rest" && { echo "FAIL: self-test: allowed accepts $rest"; broken=1; }
+  done
+  for rest in "talos.example," "k8s.homelab.example:6443," "talos.example)."; do
+    reserved "$rest" || { echo "FAIL: self-test: reserved refuses $rest"; broken=1; }
+  done
+  for rest in "talos.example,evil.com" "talos.example),@evil.com" ")"; do
+    reserved "$rest" && { echo "FAIL: self-test: reserved accepts $rest"; broken=1; }
+  done
+  [[ -z "$(plain_urls <<<"written without https:// in front, or as \`https://\`")" ]] ||
+    { echo "FAIL: self-test: the scan takes a scheme without a host as a URL"; broken=1; }
+  # Through the scan's own cut: nothing in front of an "@" may be left as the whole authority, and a link in markup is
+  # taken up to the end of its attribute or the tag that follows it.
+  for url in "https://talos.example,@evil.com/" "https://www.talos.dev,@evil.com/" "https://tailwindcss.com;@evil.com/" \
+    "https://tailwindcss.com*@evil.com/" "https://tailwindcss.com(@evil.com/" "https://tailwindcss.com)@evil.com/" \
+    "https://talos.example)@evil.com/"; do
+    rest="$(plain_urls <<<"see $url here" | head -1)"
+    rest="${rest#*://}"
+    { reserved "$rest" || allowed "$rest"; } && { echo "FAIL: self-test: the scan takes $url as $rest, accepted"; broken=1; }
+  done
+  for url in "<a href=https://www.talos.dev>Talos</a>" "<a href=\"https://www.talos.dev\">https://www.talos.dev</a>" \
+    "see https://www.w3.org/2000/svg, here" "(https://talos.example/x)" "<code>https://talos.example:50000</code>"; do
+    while IFS= read -r rest; do
+      rest="${rest#*://}"
+      { reserved "$rest" || allowed "$rest"; } || { echo "FAIL: self-test: the scan takes $url as $rest, refused"; broken=1; }
+    done < <(plain_urls <<<"$url")
   done
   return "$broken"
 }
 self_test || exit 1
 if [[ "${1:-}" == "--self-test" ]]; then
-  echo "PASS: self-test of own() and reserved()"
+  echo "PASS: self-test of own(), reserved(), allowed() and the scan's cut"
   exit 0
 fi
 
@@ -207,7 +283,9 @@ loaders=(
 for pattern in "${loaders[@]}"; do
   while IFS= read -r hit; do
     file="${hit%%:*}"
-    url="$(grep -oP '(https?:)?//[^"'"'"' >);]+' <<<"${hit#*:}" | head -1)"
+    # The authority whole (up to / ? #, a backslash, whitespace, a quote, < or >, or the ) that ends a CSS url()), so
+    # that own() sees an "@" or anything else that follows our host.
+    url="$(grep -oP '(https?:)?//[^/?#\\\s"'"'"'<>)]*[/?#]?' <<<"${hit#*:}" | head -1)"
     if ! own "$url"; then
       echo "FAIL: loads from another host: $file: ${hit#*:}"
       fail=1
@@ -228,17 +306,13 @@ while IFS= read -r hit; do
   own "$url" && continue
   rest="${url#*://}"
   reserved "$rest" && continue
-  ok=0
-  for prefix in "${ALLOW[@]}"; do
-    [[ "$rest" == "$prefix"* ]] && { ok=1; break; }
-  done
-  if [[ $ok -eq 1 ]]; then
+  if allowed "$rest"; then
     seen["$rest"]=$(( ${seen["$rest"]:-0} + 1 ))
   else
     echo "FAIL: URL not on the allow-list: $file: $url"
     fail=1
   fi
-done < <(grep -oP 'https?://[^\s"'"'"'<>()\\`,;*]+' "${files[@]}" 2>/dev/null || true)
+done < <(grep -oP "$PLAIN_URL" "${files[@]}" 2>/dev/null || true)
 
 echo "== External references (allow-listed, none of them loaded by the page):"
 for url in "${!seen[@]}"; do printf '   %4d  %s\n' "${seen[$url]}" "$url"; done | sort -k2
