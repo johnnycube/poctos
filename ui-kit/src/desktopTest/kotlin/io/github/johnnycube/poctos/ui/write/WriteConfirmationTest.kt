@@ -8,8 +8,10 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.WriteFriction
+import io.github.johnnycube.poctos.ui.testing.MarkingKeyboardPrivacy
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import kotlin.coroutines.CoroutineContext
@@ -36,6 +39,7 @@ import kotlin.time.Duration.Companion.minutes
 @OptIn(ExperimentalTestApi::class)
 class WriteConfirmationTest {
     private val confirmed = mutableListOf<Confirmation>()
+    private val privacy = MarkingKeyboardPrivacy()
 
     private fun test(
         friction: WriteFriction,
@@ -46,14 +50,16 @@ class WriteConfirmationTest {
     ) = runDesktopComposeUiTest(width = 400, height = 900, effectContext = effects, testTimeout = 5.minutes) {
         setContent {
             PoctosTheme(ThemeVariant.DARK) {
-                WriteConfirmation(
-                    friction,
-                    action,
-                    "Keep running",
-                    onConfirm = { confirmed += it },
-                    onCancel = {},
-                    acknowledgedUnknown = acknowledged,
-                )
+                privacy.Provide {
+                    WriteConfirmation(
+                        friction,
+                        action,
+                        "Keep running",
+                        onConfirm = { confirmed += it },
+                        onCancel = {},
+                        acknowledgedUnknown = acknowledged,
+                    )
+                }
             }
         }
         block()
@@ -168,6 +174,22 @@ class WriteConfirmationTest {
     fun aScreenReaderConfirmsAHoldWithItsLongPress() = test(WriteFriction.Hold) {
         onNodeWithContentDescription(ACTION).performSemanticsAction(SemanticsActions.OnLongClick)
         held()
+    }
+
+    /**
+     * The typed hostname asks the keyboard not to learn or suggest (pock8s's typed confirmations, A4 security review L1,
+     * for uniformity): a learning keyboard would offer the cluster's machine names in other apps.
+     */
+    @Test
+    fun theTypedHostnameIsAPrivateField() = test(WriteFriction.TypedHostname("talos-worker-2")) {
+        onNode(hasTestTag(TYPED_FIELD_TAG) and hasAnyAncestor(hasTestTag(MarkingKeyboardPrivacy.PRIVATE_KEYBOARD_TAG))).assertExists()
+        assertEquals(1, privacy.wrapped)
+    }
+
+    /** A hold has no field, and nothing asks the keyboard for anything. */
+    @Test
+    fun aHoldWrapsNothing() = test(WriteFriction.Hold) {
+        assertEquals(0, privacy.wrapped)
     }
 
     @Test

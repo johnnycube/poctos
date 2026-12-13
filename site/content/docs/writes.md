@@ -67,7 +67,8 @@ one is **Keep running**.
   centre; a screen reader confirms with its long press. Moving the focus away ends the hold.
 - **Shut down**: type the hostname exactly as the sheet and the machine list show it, with its domain if it has one
   (`talos-worker-2.lan`). The sheet says that the machine stays off until someone powers it on, at
-  the machine, its BMC or its hypervisor.
+  the machine, its BMC or its hypervisor. poctos asks the keyboard not to learn the name or suggest from it, as pock8s
+  does for its typed confirmations; a keyboard may ignore that request.
 
 On a control plane node poctos first counts what etcd keeps while this node is away. It asks every control plane
 node for its etcd status and its machine status, and reads etcd's member list. A member counts only when it answers

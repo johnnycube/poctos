@@ -23,6 +23,7 @@ import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.ui.chips.DestructiveButton
 import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.write_type_hostname
 import io.github.johnnycube.poctos.ui.resources.write_type_label
@@ -60,19 +61,22 @@ fun WriteConfirmation(
                 var typed by rememberSaveable(friction.hostname) { mutableStateOf("") }
                 Text(stringResource(Res.string.write_type_hostname), style = MaterialTheme.typography.bodyMedium)
                 UntrustedText(friction.hostname, style = PoctosTheme.type.code, maxLength = 253, maxLines = 2, allowLineBreaks = false)
-                OutlinedTextField(
-                    value = typed,
-                    onValueChange = { typed = it },
-                    label = { Text(stringResource(Res.string.write_type_label)) },
-                    singleLine = true,
-                    textStyle = PoctosTheme.type.code,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                        keyboardType = KeyboardType.Ascii,
-                    ),
-                    modifier = Modifier.fillMaxWidth().testTag(TYPED_FIELD_TAG),
-                )
+                // The keyboard is asked not to learn or suggest the machine's name (as pock8s's typed confirmations).
+                PrivateKeyboard {
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it },
+                        label = { Text(stringResource(Res.string.write_type_label)) },
+                        singleLine = true,
+                        textStyle = PoctosTheme.type.code,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            keyboardType = KeyboardType.Ascii,
+                        ),
+                        modifier = Modifier.fillMaxWidth().testTag(TYPED_FIELD_TAG),
+                    )
+                }
                 Buttons(cancel, onCancel) {
                     DestructiveButton(
                         onClick = { onConfirm(Confirmation.Typed(typed, acknowledgedUnknown)) },

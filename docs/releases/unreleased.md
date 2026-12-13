@@ -3,6 +3,11 @@
   only v*.md.
 -->
 
+## Changed
+
+- **Shut down: the keyboard is asked not to learn the hostname you type**, nor to suggest from it, as pock8s asks for
+  its typed confirmations. A keyboard may ignore the request. Not yet tried with a real keyboard.
+
 ## Fixed
 
 - **Security:** after more than 60 seconds in another app, a sensitive copy, such as a log line, could stay on the
