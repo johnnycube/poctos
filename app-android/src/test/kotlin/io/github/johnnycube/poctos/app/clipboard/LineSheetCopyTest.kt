@@ -83,6 +83,8 @@ class LineSheetCopyTest {
         override fun clear() {
             clip = null
         }
+
+        override fun clearUnseen() = clear()
     }
 
     @Composable

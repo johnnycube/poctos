@@ -45,9 +45,10 @@ often than it should, so poctos copies log lines as sensitive: Android does not 
 and keyboards do not suggest them. poctos takes the copy off the clipboard after 60 seconds and when it locks, but only
 while the clipboard still holds that copy: what you copied since, in poctos or in another app, stays. Android lets
 poctos look at the clipboard only while poctos is in front, and poctos clears only its own copy, so a clear that falls
-due while you are away happens the moment you return to poctos. A keyboard's own clipboard history is out of its
-reach. A copy holds at most 200,000 characters; when the lines shown are more, poctos copies the newest lines that fit
-and says how many, and that it clears them as above. See
+due while you are away happens the moment you return to poctos; a screen turned off while poctos's window has the focus,
+with no screen saver over it, clears it at once. A keyboard's own clipboard history is out of its reach. A copy holds at
+most 200,000 characters; when the lines shown are more, poctos copies the newest lines that fit and says how many, and
+that it clears them as above. See
 [The clipboard](../app-lock/#the-clipboard).
 
 ## What poctos keeps

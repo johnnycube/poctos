@@ -126,6 +126,16 @@ class LockPlatformTest {
         assertEquals(listOf("lock"), signals.events, "the screen is off: lock, even when locked already")
     }
 
+    /** The clipboard hears every screen-off first, inside the broadcast, before the lock begins (second device walk, S1). */
+    @Test
+    fun `a screen-off reaches the clipboard before the lock`() {
+        val signals = RecordingSignals()
+        LockTriggers(application, signals, FakeDeviceClocks(), FakeScreen(on = false), onScreenOff = { signals.events += "clipboard" })
+            .register(Owner())
+        screenOff()
+        assertEquals(listOf("clipboard", "lock"), signals.events)
+    }
+
     @Test
     fun `an unlocked app locks on every screen-off, whatever the screen says by then`() {
         val signals = RecordingSignals()

@@ -33,6 +33,13 @@ class SensitiveClipboardTest {
         /** Another app copies: no marker of ours. */
         fun copiedElsewhere(text: String) {
             clip = Clip(text, sensitive = false, marker = null)
+            listeners.forEach { it() }
+        }
+
+        private val listeners = mutableListOf<() -> Unit>()
+
+        override fun onChanged(listener: () -> Unit) {
+            listeners += listener
         }
 
         override fun marker(): ClipMarker = when {
@@ -42,6 +49,14 @@ class SensitiveClipboardTest {
 
         override fun clear() {
             clears++
+            clip = null
+        }
+
+        /** A clear without a read, which Android allows without focus. */
+        var unseenClears = 0
+
+        override fun clearUnseen() {
+            unseenClears++
             clip = null
         }
     }
@@ -58,11 +73,14 @@ class SensitiveClipboardTest {
 
     private val port = FakeClipboard()
     private var markers = 0
+
+    /** `PowerManager.isInteractive`: false once the screen went off. */
+    private var screenOn = true
     private lateinit var clock: DeviceClock
 
     private fun TestScope.clipboard(): SensitiveClipboard {
         clock = DeviceClock(testScheduler)
-        return SensitiveClipboard(port, backgroundScope, clock, newMarker = { "marker-${++markers}" })
+        return SensitiveClipboard(port, backgroundScope, clock, interactive = { screenOn }, newMarker = { "marker-${++markers}" })
     }
 
     private fun TestScope.elapse(time: Duration) {
@@ -351,5 +369,255 @@ class SensitiveClipboardTest {
         assertNull(port.clip, "cleared at 60 seconds elapsed")
         elapse(60.seconds)
         assertEquals(1, port.clears)
+    }
+
+    /** The screen goes off while the app is in front. Android refuses the read once the keyguard has the focus. */
+    private fun screenOff() {
+        screenOn = false
+        port.readable = false
+    }
+
+    /**
+     * Second device walk, S1: copy, power key. The app's window had focus until the device stopped being interactive,
+     * so the clip is still the app's: it is cleared at that focus loss without a read, not left until the next focus.
+     */
+    @Test
+    fun theScreenGoingOffWhileTheAppIsInFrontClearsWithoutARead() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        screenOff()
+        clipboard.onFocusLost()
+        assertNull(port.clip)
+        assertEquals(1, port.unseenClears)
+        clipboard.onScreenOff()
+        clipboard.onLock()
+        elapse(60.seconds)
+        assertEquals(1, port.unseenClears, "once")
+        assertEquals(0, port.clears)
+    }
+
+    /** The broadcast or the lock may come before the focus callback: they clear without a read the same way. */
+    @Test
+    fun theScreenOffBroadcastAndTheLockClearWithoutAReadWhileTheAppHadFocus() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        screenOff()
+        clipboard.onScreenOff()
+        assertNull(port.clip, "at the broadcast")
+
+        screenOn = true
+        port.readable = true
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        screenOff()
+        clipboard.onLock()
+        assertNull(port.clip, "at the lock")
+        assertEquals(2, port.unseenClears)
+        assertEquals(0, port.clears)
+    }
+
+    /** poctos was in the background when the screen went off: nothing is known, so the clear waits for the next focus. */
+    @Test
+    fun theScreenGoingOffWhileTheAppIsInTheBackgroundLeavesTheClipUntilTheNextFocus() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clipboard.onFocusLost()
+        screenOff()
+        clipboard.onScreenOff()
+        clipboard.onLock()
+        elapse(60.seconds)
+        assertEquals("FAKE-test-value", port.clip?.text)
+        assertEquals(0, port.unseenClears)
+
+        screenOn = true
+        port.readable = true
+        clipboard.onReadable()
+        assertNull(port.clip)
+        assertEquals(1, port.clears)
+    }
+
+    /**
+     * Split screen: the app beside poctos may copy only with the focus, and poctos hears of every change while it holds
+     * it. So the screen going off with poctos focused clears without a read; with the app beside focused, it waits.
+     */
+    @Test
+    fun inSplitScreenOnlyTheFocusDecides() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clipboard.onFocusLost()
+        screenOff()
+        clipboard.onScreenOff()
+        assertEquals("FAKE-test-value", port.clip?.text, "the app beside had the focus")
+
+        screenOn = true
+        port.readable = true
+        clipboard.onReadable()
+        assertNull(port.clip)
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        screenOff()
+        clipboard.onFocusLost()
+        assertNull(port.clip, "poctos had the focus")
+        assertEquals(1, port.unseenClears)
+    }
+
+    /** What another app copied while poctos was in the background stays when the screen goes off, and at the next focus. */
+    @Test
+    fun anotherAppsClipIsLeftAloneWhenTheScreenGoesOffWhileTheAppIsInTheBackground() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clipboard.onFocusLost()
+        port.copiedElsewhere("shopping list")
+        screenOff()
+        clipboard.onScreenOff()
+        clipboard.onLock()
+        elapse(60.seconds)
+        screenOn = true
+        port.readable = true
+        clipboard.onReadable()
+        assertEquals("shopping list", port.clip?.text)
+        assertEquals(0, port.unseenClears)
+        assertEquals(0, port.clears)
+    }
+
+    /** A change by another app seen while poctos has the focus ends its claim: the screen going off clears nothing. */
+    @Test
+    fun anotherAppsCopySeenWithFocusIsNeverClearedUnseen() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.copiedElsewhere("shopping list")
+        screenOff()
+        clipboard.onFocusLost()
+        clipboard.onLock()
+        assertEquals("shopping list", port.clip?.text)
+        assertEquals(0, port.unseenClears)
+    }
+
+    /** A screen-off held while the app was frozen arrives with the screen on again: it clears nothing, a new copy stays. */
+    @Test
+    fun aHeldScreenOffThatArrivesWithTheScreenOnClearsNothing() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        clipboard.onScreenOff()
+        assertEquals("FAKE-test-value", port.clip?.text)
+        assertEquals(0, port.unseenClears + port.clears)
+    }
+
+    /**
+     * pock8s's review: the lock or the timer runs while the screen is still on and before the focus callback, as when
+     * the system's prompt or another window took the focus a moment ago. The clip may not be the app's any more: no
+     * clear without a read; the clear is due and runs at the next focus.
+     */
+    @Test
+    fun aLockOrTheTimeUpWithTheScreenOnBeforeTheFocusCallbackNeverClearsUnseen() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clipboard.onLock()
+        elapse(60.seconds)
+        assertEquals("FAKE-test-value", port.clip?.text)
+        assertEquals(0, port.unseenClears)
+
+        port.readable = true
+        clipboard.onReadable()
+        assertNull(port.clip)
+        assertEquals(1, port.clears)
+        assertEquals(0, port.unseenClears)
+    }
+
+    /** A copy made while the app's window had no focus (before the first focus) is not known to be the app's. */
+    @Test
+    fun aCopyMadeWithoutFocusIsNotKnownToBeTheAppsAndIsNeverClearedUnseen() = runTest {
+        val clipboard = clipboard()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        screenOff()
+        clipboard.onScreenOff()
+        clipboard.onLock()
+        elapse(60.seconds)
+        assertEquals("FAKE-test-value", port.clip?.text)
+        assertEquals(0, port.unseenClears)
+
+        screenOn = true
+        port.readable = true
+        clipboard.onReadable()
+        assertNull(port.clip)
+        assertEquals(1, port.clears)
+    }
+
+    /**
+     * The notification shade or a system dialog took the focus with the screen on and gave it back: the read at that
+     * focus sees the app's marker, so the clip is known to be the app's again and the screen going off clears it.
+     */
+    @Test
+    fun theFocusBackAfterAMenuOrTheShadeKnowsTheClipAgain() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clipboard.onFocusLost()
+        port.readable = true
+        clipboard.onReadable()
+        assertEquals("FAKE-test-value", port.clip?.text)
+
+        screenOff()
+        clipboard.onFocusLost()
+        assertNull(port.clip)
+        assertEquals(1, port.unseenClears)
+    }
+
+    /**
+     * pock8s's review: the focus loss never came (the window went away, the main thread was busy), only the stop.
+     * Another app's copy after that, which the app is not told of, stays when the screen goes off.
+     */
+    @Test
+    fun theBackgroundEndsTheClaimWhenTheFocusLossNeverCame() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        port.readable = false
+        clipboard.onBackground()
+        port.copiedElsewhere("shopping list")
+        screenOff()
+        clipboard.onScreenOff()
+        clipboard.onLock()
+        elapse(60.seconds)
+        assertEquals("shopping list", port.clip?.text)
+        assertEquals(0, port.unseenClears)
+        assertEquals(0, port.clears)
+    }
+
+    /** The other order: the screen goes off with the app in front, it clears, and the stop that follows changes nothing. */
+    @Test
+    fun theStopAfterTheScreenWentOffComesAfterTheClear() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        screenOff()
+        clipboard.onScreenOff()
+        assertNull(port.clip, "at the broadcast, before the stop")
+        clipboard.onBackground()
+
+        screenOn = true
+        port.readable = true
+        clipboard.onReadable()
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        screenOff()
+        clipboard.onFocusLost()
+        assertNull(port.clip, "at the focus loss, before the stop")
+        clipboard.onBackground()
+        clipboard.onLock()
+        elapse(60.seconds)
+        assertEquals(2, port.unseenClears)
+        assertEquals(0, port.clears)
     }
 }

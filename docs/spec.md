@@ -900,7 +900,7 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | A write by mistake, twice, or in other hands | Every cluster counts as production: 10-minute window per cluster, closed on background and lock; a confirmation that names cluster, machine and consequence, held or typed; a single-use ticket checked when the gateway sends; never a retry; an unknown outcome said as such; every write logged before and after the call |
 | Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway". The server certificate must name the address dialled. The system proxy is followed and sees only a CONNECT for the endpoint's host and port. An Omni context, which would need the web PKI, is refused at the import |
 | Shoulder surfing and screenshots | `FLAG_SECURE` on every window; the recents preview is blank |
-| Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip; a clear that falls due while poctos cannot look at the clipboard runs at the window's next focus ("Clipboard") |
+| Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip; a clear that falls due while poctos cannot look at the clipboard runs at the window's next focus, or as the screen goes off while poctos is in front ("Clipboard") |
 | The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock. A picked file is read after the unlock, bounded, and its bytes zeroed ("Picked files"). A scanned QR code is decoded on the device, no frame is stored and each frame's copy and ZXing's byte copies are zeroed; the scan reaches the import only while unlocked ("QR import"). The code on the other screen is the key: the guide says to put only a read-only key in one, never to show it where others or a camera can see it, and to close it at once |
 | Cloud and device backups | Android backup and device transfer excluded for all app data |
 | Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. CameraX adds a service, `androidx.camera.core.impl.MetadataHolderService`, disabled and not exported: it only carries CameraX's default configuration as metadata. One intent leaves for another app, on a tap: to pock8s, whose signer is checked before every send, with the address of the cluster's Kubernetes API and nothing else ("Open in pock8s"). Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
@@ -929,8 +929,19 @@ is remembered and runs when the window gets focus again, first, also while the a
 stopped and misses one lost and regained between two frames), and the 60 seconds are compared on `elapsedRealtime` at
 that focus, since the timer of a frozen app has not run; a focus before the mark starts the timer again with the time
 left, since its delay counts uptime, which stops while the device sleeps. A clear at the lock that Android refuses is
-due the same way. Until then the copy stays on the
-clipboard; the app cannot promise more, and a keyboard's own clipboard history is outside its reach. A new process
+due the same way, with one exception: the screen going off while the app's window had focus. While it has focus the
+app hears of every change of the clipboard (`ClipboardPort.onChanged`) and forgets its clip at another app's, so its
+clip is known to be its own from a copy or a read with focus until the window loses focus with the device interactive
+(another window, a screen saver, the notification shade or the system's prompt, beside the app in split screen too;
+poctos has no menus or dialogs in windows of their own) or the app goes to the background (`ProcessLifecycleOwner`'s
+stop, `SensitiveClipboard.onBackground`, for a focus loss that never comes; registered by the application, since a
+finished activity's composition is gone before the stop arrives; a screen-off with the app in front clears before it). A
+focus lost with the device not interactive is the screen going off (Android stops being interactive before the keyguard
+takes the focus); then, at the screen-off broadcast (`LockTriggers`, inside the broadcast, before the lock), at the lock
+and when the time is up, a clip known to be the app's is cleared without a read (`clearPrimaryClip` needs no focus)
+while the device is still not interactive. A screen-off held while the app was frozen arrives with the screen on and
+clears nothing. If the app was not in front when the screen went off, its clear waits for the focus as before. Until then the
+copy stays on the clipboard; the app cannot promise more, and a keyboard's own clipboard history is outside its reach. A new process
 adopts a flagged clip of an ended one by the marker key and the copy time on the monotonic clock, and clears it when
 its 60 seconds are up. A plain copy is never cleared. Today every copy is sensitive: the log viewer's buttons, and what the user selects and
 copies (the `talosctl` command and the CA fingerprint of the import, the log's filter field, the text of the log line

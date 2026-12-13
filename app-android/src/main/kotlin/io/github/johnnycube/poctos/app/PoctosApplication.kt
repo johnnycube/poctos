@@ -1,6 +1,9 @@
 package io.github.johnnycube.poctos.app
 
 import android.app.Application
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import dev.zacsweers.metro.createGraphFactory
 import io.github.johnnycube.poctos.app.clipboard.keepSelectionsInTheApp
 import io.github.johnnycube.poctos.app.clusters.QrDecoded
@@ -23,7 +26,13 @@ class PoctosApplication :
         keepSelectionsInTheApp()
         // The vault's prompt needs the resumed activity; the lock needs to hear about background, screen off and keyguard.
         registerActivityLifecycleCallbacks(graph.foregroundActivities)
-        LockTriggers(this, graph.appLock).register()
+        // The clipboard hears the screen-off first: a copy of the app it knows to be its own goes before the lock begins.
+        LockTriggers(this, graph.appLock, onScreenOff = graph.sensitiveClipboard::onScreenOff).register()
+        // The clipboard's backstop for a focus loss that never came. Here, not in a composition: a finished activity's
+        // composition is gone before the process's stop arrives, 700 ms after its last activity stopped.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) graph.sensitiveClipboard.onBackground() },
+        )
         BuildVariant.onCreate(this)
     }
 

@@ -5,7 +5,12 @@ import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
+import android.os.Looper
+import android.os.PowerManager
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import io.github.johnnycube.poctos.app.MainActivity
 import io.github.johnnycube.poctos.app.PoctosApplication
@@ -22,6 +27,7 @@ import org.robolectric.shadows.ShadowSystemClock
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
@@ -69,6 +75,68 @@ class ClipboardFocusWiringTest {
         system.setPrimaryClip(ClipData.newPlainText("notes", "shopping list"))
         ShadowSystemClock.advanceBy(102.seconds.toJavaDuration())
         compose.activity.onWindowFocusChanged(true)
+        assertEquals("shopping list", text())
+    }
+
+    /**
+     * Second device walk, S1: copy, power key. The activity hands the focus it loses to the clipboard, and with the device
+     * no longer interactive the copy goes at once, not at the next focus.
+     */
+    @Test
+    // Not `turnScreenOn`, which also sends the screen-off broadcast: its lock clears too and would hide a missing hook.
+    @Suppress("DEPRECATION")
+    fun theFocusLostAsTheScreenGoesOffClearsTheCopy() {
+        compose.activity.onWindowFocusChanged(true)
+        graph.sensitiveClipboard.copy("FAKE-test-value", sensitive = true)
+        shadowOf(compose.activity.getSystemService(PowerManager::class.java)).setIsInteractive(false)
+
+        compose.activity.onWindowFocusChanged(false)
+
+        assertFalse(system.hasPrimaryClip() && text() == "FAKE-test-value", "cleared as the screen went off")
+    }
+
+    /**
+     * pock8s's review: the activity ends (the user backs out of it) and no focus loss reaches the clipboard. The
+     * process's stop, which androidx reports 700 ms after the last activity stopped, still ends the claim: the
+     * application registers it, since a composition's observer is disposed with the activity, before then.
+     *
+     * Robolectric does not drive `ProcessLifecycleOwner` (it stays INITIALIZED), so the test moves its registry itself.
+     */
+    @Test
+    fun theProcessStopAfterTheActivityEndedEndsTheClaim() {
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        process.currentState = Lifecycle.State.RESUMED
+        val clipboard = graph.sensitiveClipboard
+        compose.activity.onWindowFocusChanged(true)
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        assertTrue(clipboard.claimed, "copied with focus")
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.DESTROYED)
+        assertTrue(clipboard.claimed, "no focus loss came")
+        process.currentState = Lifecycle.State.CREATED
+
+        assertFalse(clipboard.claimed, "ended at the process's stop")
+    }
+
+    /**
+     * The real port's change listener: another app's copy while poctos has the focus ends the claim, so the screen
+     * going off afterwards clears nothing without a read and the other app's clip stays.
+     */
+    @Test
+    @Suppress("DEPRECATION")
+    fun anotherAppsCopySeenWithFocusEndsTheClaimThroughThePlatformsListener() {
+        val clipboard = graph.sensitiveClipboard
+        compose.activity.onWindowFocusChanged(true)
+        clipboard.copy("FAKE-test-value", sensitive = true)
+        assertTrue(clipboard.claimed, "copied with focus")
+
+        system.setPrimaryClip(ClipData.newPlainText("notes", "shopping list"))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(clipboard.claimed, "the listener saw another app's clip")
+
+        shadowOf(compose.activity.getSystemService(PowerManager::class.java)).setIsInteractive(false)
+        compose.activity.onWindowFocusChanged(false)
+
         assertEquals("shopping list", text())
     }
 }

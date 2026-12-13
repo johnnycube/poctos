@@ -24,7 +24,17 @@ interface ClipboardPort {
     /** The marker of the current clip, as far as the platform lets the app see it. */
     fun marker(): ClipMarker
 
+    /** Clears the clipboard after the app read its marker, or while it can see the clip is its own. */
     fun clear()
+
+    /**
+     * Clears the clipboard without reading it first, as Android allows without focus. Only [SensitiveClipboard]'s
+     * screen-off rule calls it: when the app knows the clip is still its own although it cannot read it now.
+     */
+    fun clearUnseen()
+
+    /** Calls [listener] on the main thread each time the clip changes, here or in another app. */
+    fun onChanged(listener: () -> Unit) = Unit
 }
 
 sealed interface ClipMarker {
@@ -56,6 +66,18 @@ sealed interface ClipMarker {
  * thing when its window gets focus, whether the app is locked or not), and then removes the clip if it is still the
  * app's. Until then a sensitive clip stays on the clipboard, flagged.
  *
+ * One case is known without a read: the screen went off while the app's window had focus. While the window has focus,
+ * Android tells the app of every change of the clipboard ([ClipboardPort.onChanged], which needs focus too), and a change
+ * by another app makes the app forget its clip. So the clip is known to be the app's ([knownOurs]) from a copy or a
+ * read that saw the marker with focus, until the window loses focus while the device is interactive (another window,
+ * the notification shade or the system's prompt came in front, beside the app in split screen too, and could have
+ * copied unseen), or the app goes to the background ([onBackground]), whichever is first. A focus lost while the device
+ * is not interactive is the screen going off: Android stops being interactive before the keyguard takes the focus.
+ * Then, and at the screen-off broadcast ([onScreenOff]), at the lock and when the time is up, the clip is cleared
+ * without a read ([ClipboardPort.clearUnseen]) if it is known to be the app's and the device is still not interactive
+ * ([interactive]); once the screen is on again, another app may be in front, so the clear waits for the focus as
+ * before. If poctos was not in front when the screen went off, nothing is known and the clear waits too.
+ *
  * The time is up by [timeSource] (elapsed realtime on Android, which counts deep sleep), not only when the timer fires:
  * Android 14 and newer freeze an app in the background, so its timer may not have run when the window gets focus again,
  * and the timer's delay counts uptime, which stops while the device sleeps. [onReadable] compares the time itself, so
@@ -78,6 +100,8 @@ class SensitiveClipboard(
     private val scope: CoroutineScope,
     /** Elapsed realtime on Android: the 60 seconds count while the app is frozen and while the device sleeps. */
     private val timeSource: TimeSource.WithComparableMarks = ElapsedRealtimeTimeSource,
+    /** Whether the device is interactive (the screen is on); `PowerManager.isInteractive` on Android. */
+    private val interactive: () -> Boolean = { true },
     private val clearAfter: Duration = CLEAR_AFTER,
     private val newMarker: () -> String = { UUID.randomUUID().toString() },
 ) : TextCopier {
@@ -90,16 +114,47 @@ class SensitiveClipboard(
     /** When the time of [pending] is up, on [timeSource]. */
     private var deadline: ComparableTimeMark? = null
 
+    /** The app's window has focus, as the activity last said. */
+    private var focused = false
+
+    /** [pending] is still the clip: no window but the app's had focus with the device interactive since it was seen. */
+    private var knownOurs = false
+
+    /** Whether the clip is known to be the app's: for the wiring test of [onBackground], which has no other trace. */
+    internal val claimed: Boolean get() = knownOurs
+
     /** This process has looked for a sensitive clip of an ended one, or has copied, which replaced it anyway. */
     private var orphanChecked = false
     private var timer: Job? = null
+
+    init {
+        // Android tells only an app with focus, which can read the marker: another app's clip ends the app's claim.
+        port.onChanged {
+            val current = port.marker()
+            if (pending != null && current is ClipMarker.Readable && current.marker != pending) forget()
+        }
+    }
+
+    /**
+     * The app went to the background (`ProcessLifecycleOwner`'s stop, registered by the application). The window has no
+     * focus now, whether or not [onFocusLost] came (a window that went away, a main thread that was busy), so the clip
+     * is no longer known to be the app's. A screen going off with the app in front cleared it already: the focus loss
+     * and the broadcast come before the stop, which Android reports 700 ms after the last activity stopped.
+     */
+    fun onBackground() {
+        focused = false
+        knownOurs = false
+    }
 
     override fun copy(text: String, sensitive: Boolean) {
         val marker = newMarker()
         port.put(pasteSafe(text), sensitive, marker)
         forget()
         orphanChecked = true
-        if (sensitive) track(marker, clearAfter)
+        if (sensitive) {
+            track(marker, clearAfter)
+            knownOurs = focused
+        }
     }
 
     /** The app locked: a sensitive clip goes now, or as soon as the clipboard can be read. */
@@ -110,12 +165,33 @@ class SensitiveClipboard(
      * ran out while the timer could not run, happens now.
      */
     fun onReadable() {
+        focused = true
         if (!orphanChecked) adoptOrphan()
+        when (val current = port.marker()) {
+            is ClipMarker.Readable -> {
+                if (pending != null && current.marker != pending) forget() else knownOurs = pending != null
+            }
+            ClipMarker.Unreadable -> knownOurs = false
+        }
         val deadline = deadline
         when {
             due || deadline?.hasPassedNow() == true -> clearWhenOurs()
             deadline != null -> startTimer(-deadline.elapsedNow())
         }
+    }
+
+    /**
+     * The app's window lost focus. With the device interactive another window is in front and may copy unseen; with
+     * the device not interactive the screen is going off, and the clip goes now.
+     */
+    fun onFocusLost() {
+        focused = false
+        if (interactive()) knownOurs = false else clearWhenOurs()
+    }
+
+    /** The screen went off (the broadcast). A broadcast held while the app was frozen arrives with the screen on: ignored. */
+    fun onScreenOff() {
+        if (!interactive()) clearWhenOurs()
     }
 
     private fun adoptOrphan() {
@@ -151,7 +227,12 @@ class SensitiveClipboard(
     private fun clearWhenOurs() {
         val ours = pending ?: return
         when (val current = port.marker()) {
-            ClipMarker.Unreadable -> due = true
+            ClipMarker.Unreadable -> if (knownOurs && !interactive()) {
+                port.clearUnseen()
+                forget()
+            } else {
+                due = true
+            }
             is ClipMarker.Readable -> {
                 if (current.marker == ours) port.clear()
                 forget()
@@ -165,6 +246,7 @@ class SensitiveClipboard(
         pending = null
         deadline = null
         due = false
+        knownOurs = false
     }
 
     companion object {

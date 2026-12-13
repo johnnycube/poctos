@@ -72,7 +72,13 @@
   stays. A keyboard that keeps its own clipboard history is outside poctos's reach. The note after a copy in a log now
   says when the copy is cleared, and the guide and the security page say what cannot be promised.
 - Only poctos's own copy is cleared: what you copied since, in poctos or in another app, stays.
-- Not yet tried on a device: the fix.
+- **Screen off.** A copy, then the power key while poctos is in front: the copy stayed until poctos was in front again,
+  past the lock and the 60 seconds, since Android does not let poctos look at the clipboard once the screen is off; a
+  test on an emulator showed it. Now poctos clears it as the screen goes off, without looking: until that moment
+  Android told it of every change of the clipboard. If poctos was not in front when the screen went off, or a screen
+  saver was over it, the copy still waits for your return.
+- Checked on an emulator: a copy left for another app is cleared within 2 seconds of the return, another app's copy
+  stays. Not yet tried on an emulator or a device: the clear at screen-off.
 
 ## Under the hood
 

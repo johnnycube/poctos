@@ -77,6 +77,8 @@ class SelectionCopyTest {
         override fun clear() {
             clip = null
         }
+
+        override fun clearUnseen() = clear()
     }
 
     @Composable

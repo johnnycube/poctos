@@ -88,9 +88,11 @@ Details: [Lock and vault](/docs/app-lock/).
   preview hides them, and keyboards that honour the flag keep them out of their history. poctos clears them from the
   clipboard after 60 seconds and on lock if they are still there. Android lets poctos look at the clipboard only while
   poctos is in front, and poctos clears only its own copy, so a clear that falls due while you are away happens when
-  you come back to poctos, also after poctos was ended. A keyboard's own clipboard history is outside poctos's reach. Every copy leaves out terminal control codes, so
-  pasting a log line into a terminal cannot run an escape sequence. The menu of selected text offers no other app
-  (Translate and the like) and no smart selection, so selected text stays in poctos unless you copy it. See
+  you come back to poctos, also after poctos was ended. A screen turned off while poctos's own window has the focus,
+  with no screen saver over it, clears the copy at once. A keyboard's own clipboard history is outside poctos's reach.
+  Every copy leaves out terminal control codes, so pasting a log line into a terminal cannot run an escape sequence.
+  The menu of selected text offers no other app (Translate and the like) and no smart selection, so selected text stays
+  in poctos unless you copy it. See
   [The clipboard](/docs/app-lock/#the-clipboard).
 
 ## No backend

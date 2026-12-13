@@ -10,6 +10,7 @@ import io.github.johnnycube.poctos.R
 import io.github.johnnycube.poctos.app.clipboard.AndroidClipboardPort
 import io.github.johnnycube.poctos.app.clipboard.SensitiveClipboard
 import io.github.johnnycube.poctos.app.clusters.TalosconfigSources
+import io.github.johnnycube.poctos.app.lock.AndroidScreenState
 import io.github.johnnycube.poctos.app.lock.AppLock
 import io.github.johnnycube.poctos.app.platform.AndroidLocalNetworkAccess
 import io.github.johnnycube.poctos.app.platform.AndroidPock8sApp
@@ -376,7 +377,12 @@ interface AppGraph {
         application: Application,
         scope: CoroutineScope,
         timeSource: TimeSource.WithComparableMarks,
-    ): SensitiveClipboard = SensitiveClipboard(AndroidClipboardPort(application), scope, timeSource)
+    ): SensitiveClipboard = SensitiveClipboard(
+        AndroidClipboardPort(application),
+        scope,
+        timeSource,
+        interactive = AndroidScreenState(application)::isInteractive,
+    )
 
     @Provides
     @SingleIn(AppScope::class)
