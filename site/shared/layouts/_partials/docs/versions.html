@@ -5,7 +5,9 @@
   short     1.0
   patch     the newest release of that minor, 1.0.2 (versions/versions.json)
   date      its release date
-  url       this page in that version, or the version's docs where it has no such page
+  url       this page in that version, or the version's docs where it has no such page. An address that does not exist has
+            a 404 page in every version, so from there it is the docs
+  docs      the first page of that version's docs
   same      whether url is this page
   latest    the version at the root of the site
   current   the version this page belongs to
@@ -14,7 +16,9 @@
 {{- $released := dict -}}
 {{- range hugo.Data.versions }}{{ $released = merge $released (dict .name .) }}{{ end -}}
 {{- $same := dict -}}
-{{- range $page.Rotate "version" }}{{ $same = merge $same (dict .Site.Version.Name .RelPermalink) }}{{ end -}}
+{{- if ne $page.Kind "404" -}}
+  {{- range $page.Rotate "version" }}{{ $same = merge $same (dict .Site.Version.Name .RelPermalink) }}{{ end -}}
+{{- end -}}
 {{- $versions := slice -}}
 {{- range hugo.Sites -}}
   {{- $name := .Version.Name -}}

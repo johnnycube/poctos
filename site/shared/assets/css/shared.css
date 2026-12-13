@@ -95,6 +95,15 @@
   padding-top: 0.25rem;
 }
 
+/* A code block. custom.css keeps room for the copy button with a padding on the code. As an inline element around lines
+   that are blocks, the code would put that padding on a line of its own: an empty last line. As a block as wide as its
+   longest line it does not, and the room is there when the block is scrolled to its end. */
+.hextra-code-block pre > code {
+  display: block;
+  min-width: 100%;
+  width: max-content;
+}
+
 /* The table of /versions/: on a phone its short words stay whole. */
 .content .docs-versions :is(th, td) {
   overflow-wrap: normal;

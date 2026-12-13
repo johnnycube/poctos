@@ -1,4 +1,11 @@
-{{- /* Hextra v0.13.0, _partials/head.html. Changed: canonical link to the latest version, structured data and social cards (docs/seo.html), the shared stylesheet. Compare again when the theme is updated. */ -}}
+{{- /*
+  Hextra v0.13.0, _partials/head.html. Changed:
+  - robots: the 404 page is not indexed, and search engines may show long snippets and large pictures;
+  - <title>: params.seo.homeTitle for the home page, seoTitle in front matter for any other;
+  - docs/seo.html replaces the theme's canonical link, opengraph.html, schema.html and twitter_cards.html;
+  - docs/styles.html adds the shared and the site's stylesheets and the web app manifest.
+  Compare again when the theme is updated.
+*/ -}}
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />

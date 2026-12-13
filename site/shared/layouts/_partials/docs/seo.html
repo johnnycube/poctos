@@ -13,8 +13,10 @@
 */ -}}
 {{- $canonical := partial "docs/canonical.html" . -}}
 {{- $description := partial "utils/page-description.html" . | plainify | strings.TrimSpace -}}
-{{- if and site.Version.IsDefault (not .Description) (not .IsHome) (in (slice "page" "section") .Kind) (not (strings.HasPrefix .Path "/releases/")) -}}
-  {{- warnf "%s has no description" .Path -}}
+{{- /* A page that search engines list by its own address, also one that only an older version has, and every page of next,
+     which is the latest version soon. */ -}}
+{{- if and (or (eq $canonical .Permalink) (eq site.Version.Name "next")) (not .Description) (not .IsHome) (in (slice "page" "section") .Kind) (not (strings.HasPrefix .Path "/releases/")) -}}
+  {{- warnf "%s has no description (%s)" .Path site.Version.Name -}}
 {{- end -}}
 {{- $title := cond .IsHome (site.Params.seo.homeTitle | default site.Title) (.Params.seoTitle | default .Title) -}}
 <link rel="canonical" href="{{ $canonical }}" />

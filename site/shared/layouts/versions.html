@@ -16,7 +16,7 @@
                 <td>{{ .patch }}</td>
                 <td>{{ with .date }}<time datetime="{{ . }}">{{ time.Format "2 January 2006" . }}</time>{{ end }}</td>
                 <td><a href="{{ .docs }}">Docs<span class="docs-sr"> of {{ .short }}</span></a>
-                  {{- with site.Params.releaseURL }}, <a href="{{ replace . "{version}" $v.patch | strings.TrimSpace }}">release notes</a>{{ end }}</td>
+                  {{- with site.Params.releaseURL }}, <a href="{{ partial "docs/link.html" (replace . "{version}" $v.patch | strings.TrimSpace) }}">release notes</a>{{ end }}</td>
               </tr>
               {{- end }}{{ end }}
             </tbody>
