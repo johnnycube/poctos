@@ -52,7 +52,7 @@ COMMON = ("releases", "versions.md")
 PRODUCTION_TEXT = """\
 # The built site: next (content/, the pages of the coming release) is not part of it. Written by shared/versions.py.
 cascade:
-  - build: { render: never, list: never }
+  - build: { render: never, list: never, publishResources: false }
     target: { sites: { matrix: { versions: [next] } } }
 """
 

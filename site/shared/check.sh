@@ -31,7 +31,7 @@ python3 shared/versions.py check
 # would build with the shared file instead of its own.
 own="$(comm -12 <(cd assets && find . -type f | sort) <(cd shared/assets && find . -type f | sort))"
 if [[ -n "$own" ]] && ! awk '/source: shared\/assets,/ { s = NR } /source: assets,/ { a = NR } END { exit !(s && a > s) }' hugo.yaml; then
-  echo "   FAIL: hugo.yaml must mount shared/assets before assets, or these files of the site are ignored:" $own
+  echo "   FAIL: hugo.yaml must mount shared/assets before assets, or these files of the site are ignored: ${own//$'\n'/ }"
   exit 1
 fi
 
@@ -75,6 +75,11 @@ build() { # environment, directory, name
 }
 echo "== Build, network $network"
 build production "$PWD/public" "the build"
+# Files beside a page (pictures, data) are published on their own, also for a page that is not rendered.
+if [[ -e public/next ]]; then
+  echo "   FAIL: files of the coming release are in the built site, in public/next/"
+  exit 1
+fi
 echo "== Build with next, the coming release"
 build development "$next" "the build with next, from content/"
 
