@@ -6,9 +6,8 @@ import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Outcome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -75,6 +74,14 @@ class LiveTalosTest {
         }
     }
 
-    /** The first three events of a followed log: a running service has written at least that much since its start. */
-    private suspend fun firstLines(log: Flow<LogEvent>): List<LogEvent> = withTimeout(10.seconds) { log.take(3).toList() }
+    /**
+     * The first three events of a followed log, or what came within ten seconds. A quiet service has written fewer: trustd
+     * on a control plane that no machine asked for a certificate since its start has one line (Talos 1.14.7), and a
+     * followed log then waits for the next one. The node's last lines, at least one, and no failure or end, are the answer.
+     */
+    private suspend fun firstLines(log: Flow<LogEvent>): List<LogEvent> {
+        val events = mutableListOf<LogEvent>()
+        withTimeoutOrNull(10.seconds) { log.take(3).collect { events += it } }
+        return events
+    }
 }
