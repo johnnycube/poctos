@@ -40,7 +40,7 @@ data class FenceDiagnostic(val file: String, val line: Int, val id: String) : Co
 object FenceDiagnostics {
     private val EXPECT = Regex("""//\s*expect:\s*([A-Z_,\s]+)$""")
 
-    private val ERROR = Regex("""^(?:e:\s*)?(?:file://)?(\S+?\.kt):(\d+):\d+:?\s+(?:error:\s+)?\[([A-Z_]+)]""", RegexOption.MULTILINE)
+    private val ERROR = Regex("""^(?:e:\s*)?(?:file://)?(\S+?\.kt):(\d+):\d+:?\s+(?:error:\s+)?\[([A-Z_]+)\]""", RegexOption.MULTILINE)
 
     private val VERSION = Regex("""kotlinc-jvm\s+(\S+)""")
 

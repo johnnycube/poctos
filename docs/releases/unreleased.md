@@ -90,4 +90,9 @@
   files at a time. An app that never answers holds one of those two places after the 30 seconds, until it answers
   or poctos ends; when both are held, **Open file** says that two earlier files have not arrived and asks you to
   paste the talosconfig, or to close poctos completely, by swiping it away from the recent apps, and open it again.
+- Android's regex engine refuses some patterns the computer's accepts, such as a bare `}`; pock8s crashed on an
+  emulator because of one. A new test now reads every regex in poctos's code and refuses those shapes. It found none in
+  the app; the test also refuses a bare `]` to be safe, and the one it found, in a build check that runs only on the
+  computer, is escaped. A second test compiles the same patterns on a device and loads the parts of poctos that hold
+  them. Not yet tried on a device: that second test.
 - Built against talos-kmp v0.4.0.

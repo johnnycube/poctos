@@ -564,6 +564,19 @@ repositoryReaders.forEach { (path, names) ->
 project(":$fenceWritesModule") {
     tasks.matching { it.name == "checkKotlinAbi" }.configureEach { mustRunAfter("updateKotlinAbi") }
 }
+// The app's unit tests read the Kotlin files of every module (AndroidRegexArchitectureTest: every regex of the main code
+// reads the same on Android's engine); only those, so a change in docs or the site leaves their results in the cache.
+val kotlinFiles = repositoryFiles.matching { include("**/*.kt") }
+val kotlinReaders = mapOf<String, String?>(
+    ":app-android" to null,
+)
+kotlinReaders.forEach { (path, name) ->
+    project(path) {
+        tasks.withType<Test>().matching { name == null || it.name == name }.configureEach {
+            inputs.files(kotlinFiles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("kotlinFiles")
+        }
+    }
+}
 licenceReaders.forEach { (path, name) ->
     project(path) {
         tasks.withType<Test>().matching { name == null || it.name == name }.configureEach {
