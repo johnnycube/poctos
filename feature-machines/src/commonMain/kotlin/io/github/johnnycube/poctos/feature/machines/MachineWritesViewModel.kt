@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -127,7 +128,9 @@ sealed interface WriteIntent {
  * The Actions of one machine (spec, "Writes"): the write window, the two writes, their confirmation sheets and the
  * progress after one. Every step is a use case; this only keeps what the screen shows.
  *
- * The request for a window runs in `WhileUnlocked`, so a lock closes its prompt. The send runs in the ViewModel's scope
+ * The request for a window runs in `WhileUnlocked`, so a lock closes its prompt. So does the sheet, from its plan to its
+ * end: the lock closed the window it was opened in, and a question from before it must not wait with its button behind the
+ * unlock. A window that ends by its time leaves the sheet to the user who is reading it. The send runs in the ViewModel's scope
  * and not in `WhileUnlocked`: `SendMachineWrite` finishes what it started however it is cancelled, and a lock voids a
  * ticket that was not sent yet. The progress polls inside `WhileUnlocked`,
  * since it reads, and starts again from where it was after an unlock. Nothing here repeats a write.
@@ -211,7 +214,10 @@ class MachineWritesViewModel(
             useCases.whileUnlocked {
                 val plan = useCases.planMachineWrite(route.cluster, shown, action)
                 mutableState.update { state -> state.copy(sheet = state.sheet?.takeIf { it.action == action }?.copy(plan = plan)) }
+                awaitCancellation()
             }
+            // Only a lock comes here: a sheet closed, confirmed or followed by another one cancels this job.
+            mutableState.update { it.copy(sheet = null) }
         }
     }
 

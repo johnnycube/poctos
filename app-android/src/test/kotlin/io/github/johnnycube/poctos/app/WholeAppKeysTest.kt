@@ -494,6 +494,23 @@ class WholeAppKeysTest {
         assertEquals(1, sent(), "held here for its second")
     }
 
+    /** H4 of the walk: the sheet stood there after the unlock, its window long closed. */
+    @Test
+    fun `a lock closes the sheet of a write and forgets the typed name`() {
+        openShutdownSheet()
+        compose.onNodeWithTag(TYPED_FIELD_TAG).performTextInput(WORKER)
+        compose.runOnUiThread { lock.lockNow() }
+        settle()
+        assertTrue(shown(LockTags.SCREEN))
+        unlock()
+        assertFalse(shown(WriteTags.SHEET))
+        tap(WriteTags.OPEN_WINDOW)
+        tap(WriteTags.action(MachineActionKind.SHUTDOWN))
+        val typed = compose.onNodeWithTag(TYPED_FIELD_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+        assertEquals("", typed)
+        assertEquals(0, sent())
+    }
+
     private companion object {
         /** The keys that press a button. */
         val PRESSING = listOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_DPAD_CENTER)

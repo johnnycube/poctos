@@ -1385,6 +1385,11 @@ the user sees, and never sending a write twice.
    since the request may have left before it threw (`EXCEPTION`), and a cancellation from inside the library
    (`SENDER_CANCELLED`): the "started" row always gets its outcome, and nothing escapes to the screen.
 
+A lock closes the confirmation sheet, or the sheet still being prepared, and what was typed in it: it closed the window the
+sheet was opened in, and behind the unlock nothing from before it may wait with a button to confirm. The progress view stays.
+A window that ends by its time or at the app's background closes no sheet: the user may be reading it or typing in it, and the
+send says that the window closed and sends nothing.
+
 One tap sends one write: the sheet closes into the progress view before the call starts. While a write to a node is
 under way or followed, that node's actions are disabled, however its progress view was closed (Esc, Back, the gesture,
 a tap beside it, its buttons): the rule is `MachineWritesViewModel`'s, not the view's (`WriteProgress.holds`). Behind a

@@ -22,6 +22,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
+import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
@@ -377,6 +378,65 @@ class MachineWritesViewModelTest {
         assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step)
         assertEquals(true, vm.state.value.progress?.hidden)
         assertFalse(vm.state.value.busy)
+    }
+
+    /** The walk of 0.6.0, H4: the lock closed the window, and after the unlock the old sheet still offered its button. */
+    @Test
+    fun aLockClosesTheSheetAlsoWhileItIsPrepared() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        val lock = LockApp(kit.sessions, FakeCredentialVault(), kit.window)
+        for (action in MachineActionKind.entries) {
+            vm.onIntent(WriteIntent.OpenWindow)
+            vm.onIntent(WriteIntent.Start(action))
+            assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
+            lock()
+            assertNull(vm.state.value.sheet, "$action")
+            kit.sessions.resume()
+            assertNull(vm.state.value.sheet, "$action, after the unlock")
+            vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+            assertNull(vm.state.value.progress, "nothing is left to confirm")
+        }
+
+        kit.session.hold(TalosCall.IDENTITY)
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        assertNull(assertNotNull(vm.state.value.sheet).plan)
+        lock()
+        assertNull(vm.state.value.sheet)
+        assertTrue(kit.session.writes.sent.isEmpty())
+    }
+
+    /** The end of a sheet that was closed or confirmed is not the end of what came after it. */
+    @Test
+    fun aLockLeavesTheProgressOfAWriteAndAClosedSheetTakesNothingWithIt() = runWrites {
+        val kit = Kit(this)
+        kit.session.writes.answer = { WriteResult.Refused(TalosFailure.Timeout) }
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.SHUTDOWN))
+        vm.onIntent(WriteIntent.DismissSheet)
+        vm.reboot()
+        val progress = assertNotNull(vm.state.value.progress)
+        LockApp(kit.sessions, FakeCredentialVault(), kit.window)()
+        kit.sessions.resume()
+        assertEquals(progress, vm.state.value.progress)
+    }
+
+    /** The user is there and reading: a window that ends by its time leaves the sheet, and the send says why it sends nothing. */
+    @Test
+    fun aWindowThatEndsByItsTimeLeavesTheSheetAndSendsNothing() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        advanceTimeBy(10.minutes)
+        runCurrent()
+        assertNull(vm.state.value.access?.windowLeft)
+        assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held()))
+        assertEquals(WriteResult.NotSent(NotSentReason.NO_WINDOW), vm.state.value.progress?.result)
+        assertTrue(kit.session.writes.sent.isEmpty())
     }
 
     /** A cancellation that is not this screen's own gives no answer: without one the actions would be off for good. */

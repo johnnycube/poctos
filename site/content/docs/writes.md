@@ -45,6 +45,9 @@ marker, with a power symbol, and the machine's Actions say it in words with **Cl
 
 There is one window per cluster: a window open for one cluster does not let you write to another.
 
+A lock also closes an open sheet, with the hostname you typed in it. When the 10 minutes run out or poctos goes to the
+background, an open sheet stays, but it sends nothing: confirming it says **Not sent**.
+
 Closing stops new writes. A write already sent goes on; poctos never takes one back. A new start of the app has no
 window open.
 
