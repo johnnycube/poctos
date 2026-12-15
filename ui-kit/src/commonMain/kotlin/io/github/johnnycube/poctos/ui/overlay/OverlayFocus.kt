@@ -36,7 +36,7 @@ internal class OverlayFocus(private val manager: FocusManager, private val scope
     val start = QuietFocus()
     val end = QuietFocus()
     var inside by mutableStateOf(false)
-    private val heldFromBefore = held.toMutableSet()
+    val heldFromBefore = held.toMutableSet()
 
     /** Takes a key that was pressed for what was there before, until it is let go. */
     fun takesOldKey(event: KeyEvent): Boolean {
@@ -73,7 +73,7 @@ internal fun rememberOverlayFocus(onDismiss: () -> Unit): OverlayFocus {
     val scope = rememberCoroutineScope()
     val focus = remember { OverlayFocus(manager, scope, keys?.heldNow().orEmpty()) }
     if (keys != null) {
-        val entry = remember { ScreenKeys.OpenOverlay(onDismiss) }
+        val entry = remember { ScreenKeys.OpenOverlay(focus.heldFromBefore, onDismiss) }
         SideEffect { entry.close = onDismiss }
         DisposableEffect(keys) {
             keys.overlays += entry

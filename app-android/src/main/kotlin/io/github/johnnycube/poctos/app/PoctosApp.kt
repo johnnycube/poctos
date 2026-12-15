@@ -105,7 +105,7 @@ fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { Shortcut
 
 @Composable
 private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview) {
-    val keys = remember { ScreenKeys() }
+    val keys = remember { ScreenKeys(unlocked = { graph.appLock.unlocked }, canceled = { it.nativeKeyEvent.isCanceled }) }
     val shell = viewModel { ShellViewModel(createSavedStateHandle(), graph.shellUseCases) }
     val state by shell.state.collectAsStateWithLifecycle()
     BackHandler(enabled = state.consumesBack) { shell.back() }

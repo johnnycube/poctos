@@ -26,9 +26,16 @@ import androidx.compose.ui.input.key.type
  *
  * Keys arrive only after the control with the focus refused them, so a character typed into a text field is the
  * field's. A key acts once however long it is held.
+ *
+ * [unlocked] is asked for every key and for the overview, live: the lock takes effect at once, but the screens it
+ * covers are gone only with the next frame, and a key between the two must do nothing. [canceled] is the platform's word
+ * that a key let go was taken away instead, as Android says when the window lost the focus under a held key.
  */
 @Stable
-class ScreenKeys {
+class ScreenKeys(
+    private val unlocked: () -> Boolean = { true },
+    private val canceled: (KeyEvent) -> Boolean = { false },
+) {
     internal class Offer(val rank: Int) {
         /** State, for [available]; the actions are not, as they are only called. */
         var keys by mutableStateOf<Set<AppKey>>(emptySet())
@@ -36,7 +43,8 @@ class ScreenKeys {
         var focused by mutableStateOf(false)
     }
 
-    internal class OpenOverlay(var close: () -> Unit)
+    /** [oldKeys]: held since before it opened, and not its own until they were let go. */
+    internal class OpenOverlay(val oldKeys: MutableSet<Key>, var close: () -> Unit)
 
     internal val offers = mutableStateListOf<Offer>()
     internal val overlays = mutableStateListOf<OpenOverlay>()
@@ -51,6 +59,9 @@ class ScreenKeys {
     internal val start = QuietFocus()
 
     private val held = mutableSetOf<Key>()
+
+    /** The held keys that already did what they do: their repeats are nobody's, also after the focus moved. */
+    private val acted = mutableSetOf<Key>()
     private var repeated = false
 
     /** A sheet or a question is open: it is answered or closed first, so no key but Esc does anything. */
@@ -58,11 +69,15 @@ class ScreenKeys {
 
     /** The keys that do something now, in the order of the list. */
     val available: List<AppKey>
-        get() = if (covered) listOf(AppKey.BACK) else AppKey.entries.filter { offerOf(it) != null }
+        get() = when {
+            !unlocked() -> emptyList()
+            covered -> listOf(AppKey.BACK)
+            else -> AppKey.entries.filter { offerOf(it) != null }
+        }
 
     /** Closes the topmost sheet or question, as its own close button does. */
     fun closeOverlay() {
-        overlays.lastOrNull()?.close?.invoke()
+        if (unlocked()) overlays.lastOrNull()?.close?.invoke()
     }
 
     /** With two panes the one that has the focus answers, else the one opened last. */
@@ -73,12 +88,29 @@ class ScreenKeys {
         return if (key == AppKey.PREVIOUS_MACHINE || key == AppKey.NEXT_MACHINE) focused else focused ?: able.maxByOrNull { it.rank }
     }
 
-    /** Sees every key first and takes none: it only knows which are held. */
-    internal fun watch(event: KeyEvent) {
+    /**
+     * Sees every key first, to know which are held. It takes only the repeats of a key that already acted: `/` moves the
+     * focus into the filter, and held a moment longer it would type there.
+     */
+    internal fun watch(event: KeyEvent): Boolean {
         when (event.type) {
-            KeyEventType.KeyDown -> repeated = !held.add(event.key)
-            KeyEventType.KeyUp -> held -= event.key
+            KeyEventType.KeyDown -> {
+                repeated = !held.add(event.key)
+                return repeated && event.key in acted
+            }
+            KeyEventType.KeyUp -> {
+                held -= event.key
+                acted -= event.key
+            }
         }
+        return false
+    }
+
+    /** The window lost the focus: whatever is let go now is let go elsewhere, and the next press is a new one. */
+    internal fun forgetHeld() {
+        held.clear()
+        acted.clear()
+        overlays.forEach { it.oldKeys.clear() }
     }
 
     /** The keys held at this moment, for an overlay that opens under them. */
@@ -87,13 +119,18 @@ class ScreenKeys {
     /** True when the key was one of the app's, done or not; a list moves its own focus, so its arrows stay with it. */
     internal fun onKey(event: KeyEvent): Boolean {
         val key = AppKey.of(event) ?: return false
+        // Taken, not passed on: Android would make a Back of an Esc that nobody took.
+        if (!unlocked()) return true
         if (key == AppKey.BACK) {
             // Esc acts when it is let go and is always taken, or Android would turn it into a Back of its own.
-            if (event.type == KeyEventType.KeyUp) if (covered) closeOverlay() else run(key)
+            if (event.type == KeyEventType.KeyUp && !canceled(event)) if (covered) closeOverlay() else run(key)
             return true
         }
         if (covered || event.type != KeyEventType.KeyDown || offerOf(key)?.actions?.get(key) == null) return false
-        if (!repeated) run(key)
+        if (!repeated) {
+            acted += event.key
+            run(key)
+        }
         return true
     }
 

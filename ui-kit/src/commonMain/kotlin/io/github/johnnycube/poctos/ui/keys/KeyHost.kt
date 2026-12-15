@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalWindowInfo
 import io.github.johnnycube.poctos.ui.tooltip.TooltipHost
 
 /**
@@ -25,15 +26,14 @@ fun KeyHost(keys: ScreenKeys, modifier: Modifier = Modifier, content: @Composabl
     Box(
         modifier
             .onFocusChanged { keys.hasFocus = it.hasFocus }
-            .onPreviewKeyEvent {
-                keys.watch(it)
-                false
-            }
+            .onPreviewKeyEvent(keys::watch)
             .onKeyEvent(keys::onKey)
             .quietFocus(keys.start),
     ) {
         CompositionLocalProvider(LocalScreenKeys provides keys) { TooltipHost { content() } }
     }
+    val inFront = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(inFront) { if (!inFront) keys.forgetHeld() }
     LaunchedEffect(keys.hasFocus) {
         if (keys.hasFocus) return@LaunchedEffect
         // Whoever knows better where the focus belongs asks first.

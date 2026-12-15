@@ -4,11 +4,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.DesktopComposeUiTest
@@ -18,16 +24,19 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
+import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** The app's keys: which exist, which work at a moment, and where the focus is while screens and sheets come and go. */
+@OptIn(InternalComposeUiApi::class)
 class KeysTest {
     private val keys = ScreenKeys()
     private val done = mutableListOf<String>()
@@ -213,5 +222,168 @@ class KeysTest {
             press(Key.Enter)
             assertEquals(listOf("pressed"), done)
         }
+    }
+
+    /** As [aKeyHeldWhenASheetOpensDoesNothingInIt], with the repeats a held key sends while it is down. */
+    @Test
+    fun theRepeatsOfAKeyHeldWhenASheetOpensDoNothingInIt() {
+        var open by mutableStateOf(false)
+        host({
+            Control("a")
+            if (open) {
+                Overlay("Progress", OverlayPlacement.DIALOG, onDismiss = { done += "closed" }) { Control("close") { done += "pressed" } }
+            }
+        }) {
+            press(Key.Tab)
+            down(Key.Enter)
+            runOnIdle { open = true }
+            waitForIdle()
+            repeat(2) { press(Key.Tab) }
+            onNodeWithTag("close").assertIsFocused()
+            repeat(3) { down(Key.Enter) }
+            up(Key.Enter)
+            waitForIdle()
+            assertEquals(emptyList(), done)
+            down(Key.Enter)
+            up(Key.Enter)
+            waitForIdle()
+            assertEquals(listOf("pressed"), done)
+        }
+    }
+
+    /** Review M2: the screens are still there for a frame after the lock, and their keys are not. */
+    @Test
+    fun theLockCountsBeforeTheScreensAreGone() {
+        var unlocked = true
+        var open by mutableStateOf(false)
+        val locking = ScreenKeys(unlocked = { unlocked })
+        runDesktopComposeUiTest(width = 800, height = 600) {
+            setContent {
+                PoctosTheme {
+                    KeyHost(locking) {
+                        val offered = mapOf(AppKey.REFRESH to { done += "refresh" }, AppKey.BACK to { done += "back" })
+                        Column(Modifier.offersKeys(offered)) { Control("a") }
+                        if (open) Overlay("Question", OverlayPlacement.DIALOG, onDismiss = { done += "closed" }) { Control("yes") }
+                    }
+                }
+            }
+            waitForIdle()
+            assertEquals(listOf(AppKey.REFRESH, AppKey.BACK), locking.available)
+            for (sheet in listOf(false, true)) {
+                unlocked = true
+                runOnIdle { open = sheet }
+                waitForIdle()
+                unlocked = false
+                assertEquals(emptyList(), locking.available)
+                ctrl(Key.R)
+                press(Key.Escape)
+                locking.closeOverlay()
+                assertEquals(emptyList(), done)
+            }
+            unlocked = true
+            press(Key.Escape)
+            assertEquals(listOf("closed"), done)
+        }
+    }
+
+    private fun ComposeUiTest.down(key: Key, ctrl: Boolean = false) {
+        onRoot().performKeyPress(KeyEvent(key, KeyEventType.KeyDown, isCtrlPressed = ctrl))
+    }
+
+    private fun ComposeUiTest.up(key: Key, ctrl: Boolean = false) {
+        onRoot().performKeyPress(KeyEvent(key, KeyEventType.KeyUp, isCtrlPressed = ctrl))
+    }
+
+    private class Window(focused: Boolean) : WindowInfo {
+        override var isWindowFocused by mutableStateOf(focused)
+    }
+
+    /** Review L2: a key let go while another window had the focus never says so here. The next press is a new one. */
+    @Test
+    fun aKeyLetGoInAnotherWindowWorksAgain() {
+        val window = Window(focused = true)
+        var open by mutableStateOf(false)
+        runDesktopComposeUiTest(width = 800, height = 600) {
+            setContent {
+                CompositionLocalProvider(LocalWindowInfo provides window) {
+                    PoctosTheme {
+                        KeyHost(keys) {
+                            Column(Modifier.offersKeys(mapOf(AppKey.REFRESH to { done += "refresh" }))) { Control("a") }
+                            if (open) Overlay("Question", OverlayPlacement.DIALOG, onDismiss = {}) { Control("yes") { done += "yes" } }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+            fun away() = listOf(false, true).forEach {
+                runOnIdle { window.isWindowFocused = it }
+                waitForIdle()
+            }
+            down(Key.R, ctrl = true)
+            away()
+            down(Key.R, ctrl = true)
+            assertEquals(listOf("refresh", "refresh"), done)
+            up(Key.R, ctrl = true)
+
+            // The same for a key that was down when a sheet opened.
+            done.clear()
+            down(Key.Enter)
+            runOnIdle { open = true }
+            waitForIdle()
+            repeat(2) { press(Key.Tab) }
+            onNodeWithTag("yes").assertIsFocused()
+            away()
+            onNodeWithTag("yes").assertIsFocused()
+            down(Key.Enter)
+            up(Key.Enter)
+            waitForIdle()
+            assertEquals(listOf("yes"), done)
+        }
+    }
+
+    /**
+     * Review L3: after a rotation with two panes the list and the pane its row opened are composed again together. The
+     * focus belongs to the pane opened last; the row gets it when the list comes back alone.
+     */
+    @Test
+    fun theRowALeftPaneRemembersWaitsForThePaneBeside() = runDesktopComposeUiTest(width = 800, height = 600) {
+        var beside by mutableStateOf(false)
+        val tester = RecreationTester(this)
+        tester.setContent {
+            PoctosTheme {
+                KeyHost(keys) {
+                    Column {
+                        KeyPane(0) {
+                            val back = rememberReturnFocus()
+                            Column {
+                                listOf("first", "row").forEach { row ->
+                                    TextButton(
+                                        {
+                                            back.leavingBy(row)
+                                            beside = true
+                                        },
+                                        Modifier.returnsFocus(back, row).testTag(row),
+                                    ) { Text(row) }
+                                }
+                            }
+                        }
+                        if (beside) KeyPane(1) { Control("machine") }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        repeat(2) { press(Key.Tab) }
+        press(Key.Enter)
+        waitForIdle()
+        repeat(2) {
+            tester.recreate()
+            onNodeWithTag("row").assertIsNotFocused()
+            press(Key.Tab)
+            onNodeWithTag("machine").assertIsFocused()
+        }
+        runOnIdle { beside = false }
+        tester.recreate()
+        onNodeWithTag("row").assertIsFocused()
     }
 }

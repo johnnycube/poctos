@@ -24,7 +24,8 @@ type in a field, the characters are the field's. While a sheet or a question is 
 
 **Tab** goes to the next control and **Shift** with Tab back, in the order you read the screen. The control with the
 focus has a ring. **Enter** or the space bar presses it. When a sheet closes or you come back from a screen, the focus
-is on the control you left it by.
+is on the control you left it by. Only after the sheet of a reboot or a shutdown it is not on **Reboot** or **Shut
+down**, but on the button of the write window or on **Show progress**, so one more Enter starts nothing.
 
 - **In a log** Tab stops once. From there Up and Down go from line to line, and Enter opens the line. A line with the
   focus pauses **Follow**, so it stays in view; see [Logs](../logs/).

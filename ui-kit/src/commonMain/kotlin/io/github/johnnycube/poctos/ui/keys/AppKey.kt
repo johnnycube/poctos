@@ -59,8 +59,9 @@ enum class AppKey(
     fun matches(event: KeyEvent): Boolean {
         if (event.isAltPressed || event.isMetaPressed || event.isCtrlPressed != ctrl) return false
         val typed = event.utf16CodePoint
-        // The key itself is the fallback for a keyboard that reports no character.
-        return if (character != null && typed > 0) typed == character.code else event.key == key
+        // The key itself is the fallback for a keyboard that reports no character (0). A dead key reports its accent as
+        // a negative number: it is a character to come, and not the one the key has on another layout.
+        return if (character != null && typed != 0) typed == character.code else event.key == key
     }
 
     companion object {

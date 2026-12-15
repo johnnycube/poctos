@@ -109,7 +109,9 @@ private class KeptFocus {
 
 /**
  * The row a screen was left by, saved with the screen: coming back, the keyboard focus is on that row again instead of
- * at the start of the list. Nothing is taken from a control that has the focus, such as a tile of the rail.
+ * at the start of the list. Nothing is taken from a control that has the focus, such as a tile of the rail, and nothing
+ * from the pane that the row opened beside its list: after a rotation both are there again, and the row is kept for when
+ * the list comes back alone.
  */
 @Stable
 class ReturnFocus internal constructor(private val left: MutableState<String?>) {
@@ -143,10 +145,15 @@ fun Modifier.returnsFocus(focus: ReturnFocus, key: String): Modifier {
     val requester = remember { FocusRequester() }
     val modes = LocalInputModeManager.current
     val keys = LocalScreenKeys.current
+    val rank = LocalPaneRank.current
     val due = focus.due == key
     LaunchedEffect(due) {
         if (!due) return@LaunchedEffect
         focus.due = null
+        if (keys != null && keys.panes.any { it.rank > rank }) {
+            focus.leavingBy(key)
+            return@LaunchedEffect
+        }
         if (modes.inputMode == InputMode.Keyboard && keys?.holdsFocus != true) requester.requestFocusIfThere()
     }
     return focusRequester(requester)

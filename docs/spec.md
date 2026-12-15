@@ -721,16 +721,23 @@ the guide (`KeyboardGuideTest`).
 - **No key starts, confirms or shortens a write or a removal, opens the write window or passes the lock.** The keys exist only
   inside the unlocked app; the lock screen has none. A new key is a decision: `KeysTest` holds the list, and
   `MachineKeysUiTest` presses every key on every control of the machine screen and of its sheets.
+- The lock counts at once: `ScreenKeys` asks it for every key and for the overview, so nothing happens between the lock and
+  the frame that takes the screens away.
 - While a sheet or a question is open only Esc acts. A key held from before it opened, such as the Enter of a hold to confirm,
   does nothing in it until it was let go.
-- A key acts on its first press, not on its repeats; Esc acts when it is let go and is always taken, or Android turns it into
-  a second Back. The character decides for `/`, which is on another key on many layouts. With Alt or Meta no key is the app's.
+- A key acts on its first press, not on its repeats, and those go to nobody, so a `/` held a moment longer types nothing into
+  the filter. When the window loses the focus the held keys are forgotten, as their key up goes elsewhere. Esc acts when it
+  is let go, unless Android took it away (`FLAG_CANCELED`), and is always taken, or Android turns it into
+  a second Back. The character decides for `/`, which is on another key on many layouts; a dead key in its place is none.
+  With Alt or Meta no key is the app's.
 - With two panes the one with the focus answers, or else the one opened last.
 - The overview is a window of the system without poctos's `FLAG_SECURE`, so it says "Open cluster 2" and never a name.
 
 The focus. Tab follows the reading order and reaches every control. A sheet takes the focus without giving it to a
 button, keeps Tab inside, and gives the focus back to what opened it (`focusAfter`); a screen that comes back gives it
-to the row it was left by (`ReturnFocus`). When the focused control goes away, the focus waits at the start of its
+to the row it was left by (`ReturnFocus`), but with a pane open beside it, as after a rotation, the focus is that pane's.
+A closed sheet or progress view of a write never gives it back to the write's button: it goes to **Show progress** while
+the write goes on, else to the button of the write window. When the focused control goes away, the focus waits at the start of its
 pane, without a ring (`QuietFocus`): without a focus no key would arrive. When the write window opens, the focus goes
 to **Close window**, never to a write, and back to **Open write window** when it closes. A log is one stop of Tab,
 with the arrow keys inside, and so is a list with nothing to press (`Modifier.readByKeys`). Only a keyboard moves the
