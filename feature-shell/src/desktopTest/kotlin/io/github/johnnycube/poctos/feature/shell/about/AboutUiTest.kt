@@ -112,11 +112,11 @@ class AboutUiTest {
     }
 
     @Test
-    fun withoutABrowserTheTappedLinkSaysSoPolitely() {
+    fun aLinkThatDidNotOpenSaysSoPolitely() {
         ScreenshotMatrix.render(compact, content = { AboutScreen(state.copy(notOpened = WebLink.LIBRARY), {}) }) {
             val notice = onNodeWithTag(AboutTags.NOT_OPENED).performScrollTo().assertIsDisplayed().fetchSemanticsNode()
             assertEquals(LiveRegionMode.Polite, notice.config[SemanticsProperties.LiveRegion])
-            assertEquals(listOf("No browser was found on this device, so the address was not opened."), notice.texts())
+            assertEquals(listOf("The address could not be opened."), notice.texts())
             val texts = textsInOrder()
             assertEquals(texts.indexOfFirst { it.startsWith("The library: ") } + 1, texts.indexOf(notice.texts().single()))
         }

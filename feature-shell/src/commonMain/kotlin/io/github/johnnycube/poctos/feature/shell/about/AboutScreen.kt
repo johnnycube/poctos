@@ -54,7 +54,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.about_link_source
 import io.github.johnnycube.poctos.feature.shell.resources.about_link_website
 import io.github.johnnycube.poctos.feature.shell.resources.about_links_title
 import io.github.johnnycube.poctos.feature.shell.resources.about_name
-import io.github.johnnycube.poctos.feature.shell.resources.about_no_browser
+import io.github.johnnycube.poctos.feature.shell.resources.about_not_opened
 import io.github.johnnycube.poctos.feature.shell.resources.about_tagline
 import io.github.johnnycube.poctos.feature.shell.resources.about_title
 import io.github.johnnycube.poctos.feature.shell.resources.about_why_body
@@ -203,7 +203,7 @@ private fun linked(sentence: String, link: WebLink, styles: TextLinkStyles, onOp
 @Composable
 private fun NotOpened() {
     Text(
-        stringResource(Res.string.about_no_browser),
+        stringResource(Res.string.about_not_opened),
         style = MaterialTheme.typography.bodySmall,
         color = PoctosTheme.colors.textMuted,
         modifier = Modifier

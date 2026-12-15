@@ -3,8 +3,8 @@ package io.github.johnnycube.poctos.feature.shell.about
 import io.github.johnnycube.poctos.domain.model.WebLink
 
 /**
- * The About screen. [version] is the one of the installed build. [notOpened] is the link whose last tap found no browser:
- * the screen says so under it.
+ * The About screen. [version] is the one of the installed build. [notOpened] is the link whose last tap opened nothing,
+ * for want of a browser or because Android refused the start: the screen says so under it.
  */
 data class AboutState(val version: String, val notOpened: WebLink? = null)
 

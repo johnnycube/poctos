@@ -41,7 +41,7 @@
     <string name="about_link_source">Source code: %1$s</string>
     <string name="about_link_library">The library: %1$s</string>
     <string name="about_link_author">About the author: %1$s</string>
-    <string name="about_no_browser">No browser was found on this device, so the address was not opened.</string>
+    <string name="about_not_opened">The address could not be opened.</string>
 
     <!-- Licences. -->
     <string name="licences_title">Licences</string>

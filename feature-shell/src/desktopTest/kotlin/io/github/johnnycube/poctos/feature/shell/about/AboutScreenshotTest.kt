@@ -27,7 +27,7 @@ class AboutScreenshotTest {
     }
 
     @Test
-    fun withoutABrowser() = ScreenshotMatrix.capture("about-no-browser", listOf(ScreenshotSize.COMPACT), height = 1100) {
+    fun notOpened() = ScreenshotMatrix.capture("about-not-opened", listOf(ScreenshotSize.COMPACT), height = 1100) {
         AboutScreen(state.copy(notOpened = WebLink.SOURCE), onIntent = {})
     }
 
