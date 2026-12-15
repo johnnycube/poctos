@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.ui.chips.focusRing
+import io.github.johnnycube.poctos.ui.input.hoverTint
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.write_hold_hint
 import io.github.johnnycube.poctos.ui.resources.write_hold_running
@@ -53,12 +54,12 @@ import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Hold to confirm, as in pock8s: the button fills while it is held and confirms after [holdFor]; letting go earlier
@@ -127,6 +128,7 @@ fun HoldToConfirmButton(
             .focusRing(colors.accent, shape)
             .clip(shape)
             .border(BorderStroke(1.dp, fill), shape)
+            .hoverTint()
             .semantics {
                 role = Role.Button
                 contentDescription = spoken

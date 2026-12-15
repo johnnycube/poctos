@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.quietFocus
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.overlay_close
@@ -79,6 +81,11 @@ enum class OverlayPlacement {
  * every state screenshot-testable. The scrim closes it on tap; it is invisible to screen readers, which use the close
  * button.
  *
+ * With a keyboard: it takes the focus when it opens, without a ring on any of its buttons, so the first Tab goes to its
+ * close button; Tab goes round inside it, as what it covers is out of reach; Esc closes it; and a key that was already
+ * held when it opened, such as the Enter of a hold to confirm, does nothing in it until it was let go. The control that
+ * opened it takes the focus back with `focusAfter`.
+ *
  * [bottomInset] keeps an anchored sheet above the dock; [popoverOffset] places a popover under the breadcrumb.
  *
  * Below the title, [content] scrolls when it is taller than the panel, as at a large font size on a phone, so a
@@ -97,11 +104,14 @@ fun Overlay(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = PoctosTheme.colors
+    val focus = rememberOverlayFocus(onDismiss)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Box(
             Modifier
                 .fillMaxSize()
                 .background(colors.scrim)
+                // For a touch or a pointer; with a keyboard Esc does the same.
+                .focusProperties { canFocus = false }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
                 .clearAndSetSemantics {},
         )
@@ -132,6 +142,7 @@ fun Overlay(
             shadowElevation = 12.dp,
             modifier = modifier
                 .then(panel)
+                .overlayFocus(focus)
                 .heightIn(max = maxPanelHeight)
                 .semantics {
                     paneTitle = title
@@ -140,6 +151,7 @@ fun Overlay(
                 },
         ) {
             Column {
+                Box(Modifier.quietFocus(focus.start))
                 if (showTitle) {
                     Row(
                         Modifier.fillMaxWidth().padding(start = Dimensions.ScreenInset, end = 4.dp, top = 4.dp),
@@ -150,6 +162,7 @@ fun Overlay(
                     }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState())) { content() }
+                Box(Modifier.quietFocus(focus.end))
             }
         }
     }

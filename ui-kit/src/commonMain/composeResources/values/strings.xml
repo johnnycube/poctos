@@ -72,6 +72,14 @@
     <string name="text_show_all">Show all</string>
     <string name="text_show_less">Show less</string>
 
+    <!-- The keys of the app (ui/keys/AppKey.kt), as Android's overview of the shortcuts and the guide name them. -->
+    <string name="key_filter">Go to the filter</string>
+    <string name="key_refresh">Refresh</string>
+    <string name="key_previous_machine">Previous machine in the list</string>
+    <string name="key_next_machine">Next machine in the list</string>
+    <string name="key_cluster">Open cluster %1$d</string>
+    <string name="key_back">Close or go back</string>
+
     <!-- The confirmation of a write (spec, "Writes"). -->
     <string name="write_hold_hint">Press and hold</string>
     <string name="write_hold_running">Keep holding, %1$d second</string>

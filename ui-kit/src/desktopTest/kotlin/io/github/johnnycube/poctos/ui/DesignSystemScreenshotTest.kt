@@ -28,9 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -219,14 +221,22 @@ class DesignSystemScreenshotTest {
      */
     @Test
     fun focusRing() {
+        eachKind("focus") { onNodeWithTag(FOCUSED).performSemanticsAction(SemanticsActions.RequestFocus) }
+    }
+
+    /** The pointer on each of them: the theme's faint tint of the content colour, beside every form the control has anyway. */
+    @Test
+    fun hover() = eachKind("hover") { onNodeWithTag(FOCUSED).performMouseInput { moveTo(center) } }
+
+    private fun eachKind(name: String, interact: DesktopComposeUiTest.() -> Unit) {
         val kinds = listOf("primary", "secondary", "text-action", "row-action", "row", "chip", "icon", "destructive")
         kinds.forEach { kind ->
             ScreenshotMatrix.capture(
-                "focus-$kind",
+                "$name-$kind",
                 height = 120,
                 sizes = listOf(ScreenshotSize.COMPACT),
                 themes = ScreenshotTheme.entries,
-                interact = { onNodeWithTag(FOCUSED).performSemanticsAction(SemanticsActions.RequestFocus) },
+                interact = { interact() },
             ) {
                 val colors = PoctosTheme.colors
                 val focused = Modifier.testTag(FOCUSED)

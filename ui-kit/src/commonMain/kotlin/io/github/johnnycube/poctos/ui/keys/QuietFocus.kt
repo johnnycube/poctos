@@ -1,0 +1,129 @@
+package io.github.johnnycube.poctos.ui.keys
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+
+/**
+ * A place that can hold the focus without being a stop: the start of a pane or a sheet, so that keys still arrive and
+ * the next Tab goes to the first control after it. Tab never stops here, and a screen reader knows nothing of it.
+ */
+@Stable
+class QuietFocus {
+    internal val requester = FocusRequester()
+    internal var asked = false
+
+    /** The focus is here itself, not on a control inside. */
+    internal var active = false
+
+    fun request() {
+        asked = true
+        try {
+            requester.requestFocusIfThere()
+        } finally {
+            asked = false
+        }
+    }
+
+    /**
+     * One modifier for good, and allowed as long as it holds the focus: Compose asks `canFocus` again whenever the
+     * modifier is renewed and takes the focus away on a no, which `KeyHost` would give back for ever.
+     */
+    internal val modifier: Modifier = Modifier
+        .focusRequester(requester)
+        .onFocusChanged { active = it.isFocused }
+        .focusProperties { canFocus = asked || active }
+        .focusTarget()
+}
+
+fun Modifier.quietFocus(focus: QuietFocus): Modifier = then(focus.modifier)
+
+/**
+ * Asks for the focus only of a control that is there after the frame: it may be gone or disabled meanwhile, and a
+ * request without a control throws on some Compose versions. Then the focus stays put.
+ */
+fun FocusRequester.requestFocusIfThere() {
+    try {
+        requestFocus()
+    } catch (_: IllegalStateException) {
+        // No control took the request: nothing to move the focus to.
+    }
+}
+
+/**
+ * On the control that opens a sheet: when [open] ends, the keyboard focus is back on it. Only in keyboard mode, so a
+ * touch gives no focus ring out of nowhere.
+ */
+@Composable
+fun Modifier.focusAfter(open: Boolean): Modifier {
+    val modes = LocalInputModeManager.current
+    val requester = remember { FocusRequester() }
+    var opened by remember { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        if (opened && !open && modes.inputMode == InputMode.Keyboard) requester.requestFocusIfThere()
+        opened = open
+    }
+    return focusRequester(requester)
+}
+
+/**
+ * The row a screen was left by, saved with the screen: coming back, the keyboard focus is on that row again instead of
+ * at the start of the list. Nothing is taken from a control that has the focus, such as a tile of the rail.
+ */
+@Stable
+class ReturnFocus internal constructor(private val left: MutableState<String?>) {
+    internal var due by mutableStateOf(left.value)
+
+    init {
+        left.value = null
+    }
+
+    /** The user leaves this screen, or opens a pane beside it, through the row [key]. */
+    fun leavingBy(key: String) {
+        left.value = key
+    }
+}
+
+@Composable
+fun rememberReturnFocus(): ReturnFocus {
+    val left = rememberSaveable { mutableStateOf<String?>(null) }
+    val focus = remember(left) { ReturnFocus(left) }
+    // Only the first frames count: a row that is scrolled into view later must not pull the focus.
+    LaunchedEffect(focus) {
+        repeat(RETURN_FRAMES) { withFrameNanos {} }
+        focus.due = null
+    }
+    return focus
+}
+
+/** On the row [key] of a screen that remembers [focus]. */
+@Composable
+fun Modifier.returnsFocus(focus: ReturnFocus, key: String): Modifier {
+    val requester = remember { FocusRequester() }
+    val modes = LocalInputModeManager.current
+    val keys = LocalScreenKeys.current
+    val due = focus.due == key
+    LaunchedEffect(due) {
+        if (!due) return@LaunchedEffect
+        focus.due = null
+        if (modes.inputMode == InputMode.Keyboard && keys?.holdsFocus != true) requester.requestFocusIfThere()
+    }
+    return focusRequester(requester)
+}
+
+private const val RETURN_FRAMES = 3

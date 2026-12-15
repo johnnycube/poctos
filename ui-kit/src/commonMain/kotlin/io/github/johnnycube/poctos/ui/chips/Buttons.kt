@@ -54,7 +54,8 @@ fun PrimaryButton(
     val colors = PoctosTheme.colors
     val live = enabled || busy
     OutlinedButton(
-        onClick = onClick,
+        // As every busy button: it keeps the focus while its request runs, and takes no second press.
+        onClick = { if (!busy) onClick() },
         modifier = modifier.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
         enabled = enabled,
         shape = PoctosShapes.control,

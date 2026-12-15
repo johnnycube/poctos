@@ -1,0 +1,131 @@
+package io.github.johnnycube.poctos.ui.keys
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+
+/**
+ * Which of the [AppKey]s work now, and what they do: a screen offers its keys while it is composed ([offersKeys]), an
+ * `Overlay` takes them away while it is open, and [KeyHost] hands the key events here. [available] is what works at
+ * this moment, and Android's overview shows exactly that. While the app is locked no screen is composed, so nothing is
+ * offered.
+ *
+ * Keys arrive only after the control with the focus refused them, so a character typed into a text field is the
+ * field's. A key acts once however long it is held.
+ */
+@Stable
+class ScreenKeys {
+    internal class Offer(val rank: Int) {
+        /** State, for [available]; the actions are not, as they are only called. */
+        var keys by mutableStateOf<Set<AppKey>>(emptySet())
+        var actions: Map<AppKey, () -> Unit> = emptyMap()
+        var focused by mutableStateOf(false)
+    }
+
+    internal class OpenOverlay(var close: () -> Unit)
+
+    internal val offers = mutableStateListOf<Offer>()
+    internal val overlays = mutableStateListOf<OpenOverlay>()
+
+    /** Whether something inside the [KeyHost] has the keyboard focus. */
+    internal var hasFocus by mutableStateOf(false)
+
+    /** A control has the focus, not only the quiet start of a pane. */
+    internal val holdsFocus: Boolean get() = hasFocus && panes.none { it.start.active } && !start.active
+
+    internal val panes = mutableListOf<Pane>()
+    internal val start = QuietFocus()
+
+    private val held = mutableSetOf<Key>()
+    private var repeated = false
+
+    /** A sheet or a question is open: it is answered or closed first, so no key but Esc does anything. */
+    val covered: Boolean get() = overlays.isNotEmpty()
+
+    /** The keys that do something now, in the order of the list. */
+    val available: List<AppKey>
+        get() = if (covered) listOf(AppKey.BACK) else AppKey.entries.filter { offerOf(it) != null }
+
+    /** Closes the topmost sheet or question, as its own close button does. */
+    fun closeOverlay() {
+        overlays.lastOrNull()?.close?.invoke()
+    }
+
+    /** With two panes the one that has the focus answers, else the one opened last. */
+    private fun offerOf(key: AppKey): Offer? {
+        val able = offers.filter { key in it.keys }
+        val focused = able.filter { it.focused }.maxByOrNull { it.rank }
+        // The arrow keys are the list's only while the focus is in it.
+        return if (key == AppKey.PREVIOUS_MACHINE || key == AppKey.NEXT_MACHINE) focused else focused ?: able.maxByOrNull { it.rank }
+    }
+
+    /** Sees every key first and takes none: it only knows which are held. */
+    internal fun watch(event: KeyEvent) {
+        when (event.type) {
+            KeyEventType.KeyDown -> repeated = !held.add(event.key)
+            KeyEventType.KeyUp -> held -= event.key
+        }
+    }
+
+    /** The keys held at this moment, for an overlay that opens under them. */
+    internal fun heldNow(): Set<Key> = held.toSet()
+
+    /** True when the key was one of the app's, done or not; a list moves its own focus, so its arrows stay with it. */
+    internal fun onKey(event: KeyEvent): Boolean {
+        val key = AppKey.of(event) ?: return false
+        if (key == AppKey.BACK) {
+            // Esc acts when it is let go and is always taken, or Android would turn it into a Back of its own.
+            if (event.type == KeyEventType.KeyUp) if (covered) closeOverlay() else run(key)
+            return true
+        }
+        if (covered || event.type != KeyEventType.KeyDown || offerOf(key)?.actions?.get(key) == null) return false
+        if (!repeated) run(key)
+        return true
+    }
+
+    private fun run(key: AppKey) {
+        offerOf(key)?.actions?.get(key)?.invoke()
+    }
+}
+
+/** The keys of the app around; null in a preview or a test of one component, where no key is offered. */
+val LocalScreenKeys = staticCompositionLocalOf<ScreenKeys?> { null }
+
+/** Which pane a screen stands in: the one opened later has the higher rank. */
+internal val LocalPaneRank = staticCompositionLocalOf { 0 }
+
+/** The shell's own keys stand behind those of every screen. */
+const val SHELL_RANK: Int = -1
+
+/**
+ * Offers [actions] while this is composed, on the root of a screen. An empty action says that the key is answered
+ * further in, as a list's arrow keys are: it is listed and left to the list.
+ */
+@Composable
+fun Modifier.offersKeys(actions: Map<AppKey, (() -> Unit)?>, rank: Int = LocalPaneRank.current): Modifier {
+    val keys = LocalScreenKeys.current ?: return this
+    val offer = remember(keys, rank) { ScreenKeys.Offer(rank) }
+    SideEffect {
+        offer.keys = actions.keys.toSet()
+        offer.actions = actions.mapNotNull { (key, action) -> action?.let { key to it } }.toMap()
+    }
+    DisposableEffect(keys, offer) {
+        keys.offers += offer
+        onDispose { keys.offers -= offer }
+    }
+    return onFocusChanged { offer.focused = it.hasFocus }
+}
