@@ -186,13 +186,14 @@ class QrDecodeTest {
         assertEquals(1440 * 1440, decoder.enlarged.size)
         assertClean(decoder)
 
-        var pass = 0
+        val seen = mutableListOf<BitMatrix>()
         val broken = QrFrameDecoder {
-            it.blackMatrix
-            if (++pass == 1) throw NotFoundException.getNotFoundInstance() else throw IllegalStateException()
+            seen += it.blackMatrix
+            if (seen.size == 1) throw NotFoundException.getNotFoundInstance() else throw IllegalStateException()
         }
         assertFailsWith<IllegalStateException> { broken.decode(frame(text, 1920, 1080), 1920, 1920, 1080) }
-        assertEquals(2, pass)
+        assertEquals(2, seen.size)
+        seen.forEach { assertBlank(it) }
         assertClean(broken)
     }
 
