@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.domain.usecase.cluster
 
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -72,15 +73,42 @@ class ClusterStoreTest {
         }
     }
 
-    /** The database that cannot write may fail the row's removal as well: the key goes all the same. */
+    /**
+     * The row was written, the save failed all the same, and the row cannot be removed, by an exception or an error: it
+     * keeps its key. A row without one would be a cluster that answers nothing until it is imported again.
+     */
     @Test
-    fun theKeyIsTakenBackAlsoWhenTheRowCannotBeRemoved() = runTest {
+    fun aRowThatCannotBeRemovedKeepsItsKey() = runTest {
+        for (failure in listOf(IllegalStateException("disk full"), NotImplementedError("out of memory, say"))) {
+            val broken = object : ClusterRepository by clusters {
+                override suspend fun save(cluster: TalosCluster) {
+                    clusters.save(cluster)
+                    error("after the write")
+                }
+
+                override suspend fun remove(id: ClusterId) = throw failure
+            }
+            val store = ClusterStore(broken, vault)
+            assertIs<Outcome.Failure>(store.store(lab, Fixtures.identity()))
+            assertEquals(listOf(lab), clusters.all)
+            assertEquals(setOf(lab.vaultRef), vault.entries.keys)
+            store.removeLeftBehind()
+            assertEquals(setOf(lab.vaultRef), vault.entries.keys, "a whole cluster to the sweep")
+        }
+    }
+
+    /** Neither half can be taken back and no row was written: the key waits for the sweep. */
+    @Test
+    fun aKeyWhoseRowCouldNotBeRemovedGoesWithTheSweep() = runTest {
         val broken = object : ClusterRepository by clusters {
             override suspend fun save(cluster: TalosCluster) = error("disk full")
 
-            override suspend fun remove(id: io.github.johnnycube.poctos.domain.model.ClusterId) = error("disk full")
+            override suspend fun remove(id: ClusterId) = error("disk full")
         }
-        assertIs<Outcome.Failure>(ClusterStore(broken, vault).store(lab, Fixtures.identity()))
+        val store = ClusterStore(broken, vault)
+        assertIs<Outcome.Failure>(store.store(lab, Fixtures.identity()))
+        assertEquals(setOf(lab.vaultRef), vault.entries.keys)
+        store.removeLeftBehind()
         assertTrue(vault.entries.isEmpty())
     }
 

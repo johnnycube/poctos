@@ -22,14 +22,18 @@ import kotlinx.coroutines.withContext
  * A new cluster's two halves, its key in the vault and its row in the database, kept together (P2-32). The two stores
  * share no transaction, so a private key could stay in the vault with no cluster to name or remove it:
  * [store] takes back what it put when the rest fails, and [removeLeftBehind] removes what a process that ended in between,
- * or a vault file that could not be written a second time, left there.
+ * or a store that could not be written a second time, left there.
  *
- * One for the app: both hold its lock, so the sweep never sees an import between its two halves.
+ * One for the app, which `@SingleIn` makes it: the import and the sweep must hold the same lock, or a sweep between an
+ * import's two halves deletes the key of a cluster whose row comes a moment later (`ClusterStoreWiringTest`).
  */
 @Inject
 @SingleIn(AppScope::class)
 class ClusterStore(private val clusters: ClusterRepository, private val vault: CredentialVault) {
     private val mutex = Mutex()
+
+    /** Whether both halves go to [clusters] and [vault]; for the app's graph test. */
+    fun keeps(clusters: ClusterRepository, vault: CredentialVault): Boolean = this.clusters === clusters && this.vault === vault
 
     /**
      * Stores [cluster] whole or not at all, also for a caller that is cancelled meanwhile: first its identity, then its
@@ -54,9 +58,17 @@ class ClusterStore(private val clusters: ClusterRepository, private val vault: C
         }
     }
 
-    /** The row first: should the save have failed after it wrote, no row may stay without its key. Each on its own. */
+    /**
+     * The row first, and the key only once the row is gone: the save may have failed after it wrote, and a row keeps its
+     * key. If the row cannot be removed, by an exception or an error, both are left to the next [removeLeftBehind], which
+     * knows by then whether there is a row. What ended the save goes on as it was.
+     */
     private suspend fun takeBack(cluster: TalosCluster) {
-        quietly { clusters.remove(cluster.id) }
+        try {
+            clusters.remove(cluster.id)
+        } catch (_: Throwable) {
+            return
+        }
         quietly { vault.delete(cluster.vaultRef) }
     }
 

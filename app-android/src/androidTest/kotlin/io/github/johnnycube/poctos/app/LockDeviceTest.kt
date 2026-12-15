@@ -17,7 +17,6 @@ import io.github.johnnycube.poctos.data.vault.KeystoreCredentialVault
 import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
 import io.github.johnnycube.poctos.data.vault.UserAuthenticator
-import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
@@ -50,7 +49,9 @@ class LockDeviceTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val graph get() = (context.applicationContext as PoctosApplication).graph
-    private val token = VaultRef.forCluster(ClusterId("device-test"))
+
+    /** Not a cluster's: the sweep after each unlock takes a cluster's key that has no row (`ClusterStore`). */
+    private val token = VaultRef("device-test/talos-identity")
 
     @Before
     fun start() {

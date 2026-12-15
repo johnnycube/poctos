@@ -122,6 +122,7 @@ interface AppGraph {
     val sensitiveClipboard: SensitiveClipboard
     val previewTalosconfig: PreviewTalosconfig
     val importClusters: ImportClusters
+    val clusterStore: ClusterStore
     val observeVaultState: ObserveVaultState
     val whileUnlocked: WhileUnlocked
     val talosconfigSources: TalosconfigSources

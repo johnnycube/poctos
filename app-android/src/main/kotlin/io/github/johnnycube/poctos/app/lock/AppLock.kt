@@ -110,6 +110,9 @@ class AppLock(
     private val mutableState = MutableStateFlow<LockState>(LockState.Locked())
     val state: StateFlow<LockState> = mutableState.asStateFlow()
 
+    /** Whether [action], a function of one certain object, is what follows an unlock; for the app's graph test. */
+    internal fun runsAfterUnlock(action: suspend () -> Unit): Boolean = onUnlocked == action
+
     override val unlocked: Boolean get() = mutableState.value == LockState.Unlocked
 
     /** Bumped by every lock, so an unlock that finishes after a lock does not undo it. */

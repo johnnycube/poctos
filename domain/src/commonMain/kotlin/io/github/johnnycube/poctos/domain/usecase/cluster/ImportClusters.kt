@@ -33,6 +33,9 @@ class ImportClusters(
     private val ids: IdGenerator,
     private val clock: Clock,
 ) {
+    /** Whether the clusters are stored through [store], whose lock the sweep after an unlock takes; for the app's graph test. */
+    fun storesThrough(store: ClusterStore): Boolean = this.store === store
+
     /**
      * [onStored] hears the name of each context as soon as it is stored, on the caller's dispatcher and also when the
      * caller was cancelled meanwhile: after a lock it is the only answer there is (P2-24).

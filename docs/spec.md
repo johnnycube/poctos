@@ -888,11 +888,12 @@ whole or not at all: its key goes into the vault and its row into the database w
 and the contexts after it are not started (P2-24).
 
 **No key without its cluster** (P2-32). The vault and the database share no transaction. `ClusterStore`, the only code
-that puts a key into the vault, takes the row and the key back when anything fails after the put, exceptions and errors
-included. What it cannot take back (the process ended between the two, or the vault file could not be written again)
-goes after the next unlock: `AppLock.onUnlocked` runs `ClusterStore.removeLeftBehind`, which deletes every cluster
+that puts a key into the vault, takes the row and then the key back when anything fails after the put, exceptions and
+errors included. The key goes only once the row is gone: if the row cannot be removed, both stay, since a row keeps its
+key. What it did not take back (that, the process ended between the two, or the vault file could not be written again)
+is looked at after the next unlock: `AppLock.onUnlocked` runs `ClusterStore.removeLeftBehind`, which deletes every cluster
 identity in the vault that no stored cluster names. A database that cannot be read deletes nothing. Both hold one lock,
-so the sweep never meets an import between its halves.
+so the sweep never meets an import between its halves; that needs one store for the app (`ClusterStoreWiringTest`).
 
 ### Transport
 
