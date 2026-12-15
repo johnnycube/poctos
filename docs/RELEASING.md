@@ -368,15 +368,20 @@ because the command names `releaseApk`; `./gradlew build` alone would not.
 **A 0.x release changes nothing on the website.** The workflow runs on its tag and checks `site/content` as 1.0.0 would
 publish it, so a mistake there shows now, but it deploys nothing, and the host keeps what was deployed last. Started by
 hand before 1.0.0 is cut, the workflow stops with "versions/versions.json lists no version": there is no released guide
-to deploy. `docs/releases/v<version>.md` is needed as for every release, for the GitHub release.
+to deploy. Never start it by hand from the tag v0.5.1 or an older one: their workflow has no such check and would
+deploy the old website, also over the one of 1.0.0. `docs/releases/v<version>.md` is needed as for every release, for the GitHub release.
 
 **1.0.0 starts it.** In the release commit, before the tag, first read `site/content` for what stops being true with the
 release, because `cut` publishes it as it is: the roadmap, "not yet", "up to 1.0", "before 1.0", what is said of 0.x
 versions, and what is said about tests that have been done since. Such sentences stand in `docs/roadmap.md`,
-`docs/not-yet.md`, `docs/install.md`, `accessibility.md` and the rows of `_index.md`, and elsewhere:
+`docs/not-yet.md`, `docs/install.md`, `accessibility.md` and the rows of `_index.md`, and elsewhere. The same goes for
+what is said of a private repository (backlog P9-11): the security and install pages, the sentence about the source in
+the footer (`site/layouts/_partials/custom/footer.html`), and `sourcePublic` with the GitHub menu entry in
+`site/hugo.yaml`. After the cut a correction must be made twice, in `site/content` and in `site/versions/v1.0/content`:
 
 ```
 grep -rnE '[Nn]ot yet|\b0\.[0-9]|\b1\.0|[Pp]lanned|next release' site/content
+grep -rnEi 'private|sourcePublic|source will be|once the (source|repository)' site/content site/layouts site/hugo.yaml
 site/shared/versions.py cut 1.0.0
 git rm -r site/unreleased                # the preview's layouts of the time before 1.0.0; nothing uses them any more
 A11Y=require site/check-offline.sh       # needs docs/releases/v1.0.0.md, which the home page links to
