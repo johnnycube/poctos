@@ -108,9 +108,9 @@ class ShellViewModel(
                 setManaging(false)
                 if (navigatorImpl.stack.value.top != Route.AddCluster) navigatorImpl.drill(Route.AddCluster)
             }
-            ShellIntent.OpenLicences -> {
+            ShellIntent.OpenAbout -> {
                 setManaging(false)
-                if (navigatorImpl.stack.value.top != Route.Licences) navigatorImpl.drill(Route.Licences)
+                if (navigatorImpl.stack.value.top != Route.About) navigatorImpl.drill(Route.About)
             }
             is ShellIntent.OpenCluster -> {
                 setManaging(false)

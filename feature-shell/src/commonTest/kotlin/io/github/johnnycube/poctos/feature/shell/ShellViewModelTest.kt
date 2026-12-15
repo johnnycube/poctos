@@ -301,19 +301,21 @@ class ShellViewModelTest {
     }
 
     @Test
-    fun theLicencesOpenOnTopOfHomeEndManageAndSurviveProcessDeath() = runTest {
+    fun aboutOpensOnTopOfHomeEndsManageAndSurvivesProcessDeath() = runTest {
         val saved = SavedStateHandle()
         val shell = viewModel(saved)
         shell.onIntent(ShellIntent.StartManaging)
-        shell.onIntent(ShellIntent.OpenLicences)
-        shell.onIntent(ShellIntent.OpenLicences)
-        assertEquals(DrillStack(Route.Home, listOf(Route.Licences)), shell.state.value.stack)
+        shell.onIntent(ShellIntent.OpenAbout)
+        shell.onIntent(ShellIntent.OpenAbout)
+        assertEquals(DrillStack(Route.Home, listOf(Route.About)), shell.state.value.stack)
         assertFalse(shell.state.value.managing)
         assertTrue(shell.state.value.consumesBack)
+        shell.navigator.drill(Route.Licences)
         shell.navigator.drill(Route.LicenceText("wire"))
 
         val restored = viewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
-        assertEquals(DrillStack(Route.Home, listOf(Route.Licences, Route.LicenceText("wire"))), restored.state.value.stack)
+        assertEquals(DrillStack(Route.Home, listOf(Route.About, Route.Licences, Route.LicenceText("wire"))), restored.state.value.stack)
+        assertTrue(restored.back())
         assertTrue(restored.back())
         assertTrue(restored.back())
         assertEquals(Route.Home, restored.state.value.stack.top)

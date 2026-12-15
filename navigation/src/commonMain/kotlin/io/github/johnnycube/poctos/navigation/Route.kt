@@ -28,7 +28,12 @@ sealed interface Route {
     @SerialName("add")
     data object AddCluster : Route
 
-    /** The licences of what is in the app: fonts, glyph sets, libraries. Reached from Home. */
+    /** What poctos is, who makes it and where to find it, with the way to [Licences]. Reached from Home. */
+    @Serializable
+    @SerialName("about")
+    data object About : Route
+
+    /** The licences of what is in the app: fonts, glyph sets, libraries. Reached from [About]. */
     @Serializable
     @SerialName("licences")
     data object Licences : Route

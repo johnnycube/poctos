@@ -20,7 +20,7 @@ machine, each only inside a write window you open and after a confirmation that 
 8. [Lock and vault](app-lock/): when the app locks and what that does.
 9. [Android 17 local network access](local-network/): clusters on your LAN.
 10. [Phones and tablets](layouts/): the dock, the rail and two panes.
-11. [Licences in the app](app-licences/): the fonts, glyph sets and libraries, with their texts.
+11. [About and licences](app-licences/): the version, the links, and the licences of the fonts and libraries.
 12. [Troubleshooting and FAQ](troubleshooting/).
 13. [What poctos does not do yet](not-yet/).
 14. [Roadmap](roadmap/): what comes next and what is not planned.

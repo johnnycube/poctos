@@ -540,6 +540,8 @@ val repositoryFiles = fileTree(rootDir) {
     exclude("**/.gradle/**", "**/.git/**", "**/.kotlin/**", "**/.idea/**", "**/node_modules/**", ".notes/**")
 }
 val licenceFiles = files("NOTICE", "LICENSE", "../talos-kmp/NOTICE", "ui-kit/licenses", "app-android/licenses")
+// The About text stands in the app, on the website and in the README; AboutTextTest of feature-shell compares them.
+val aboutTextFiles = files("README.md", "site/content/about.md", "site/layouts/_partials/custom/footer.html")
 val repositoryReaders = mapOf(
     ":domain" to setOf("jvmTest", "checkWriteFenceReports"),
     ":data-talos" to setOf("jvmTest"),
@@ -583,5 +585,10 @@ licenceReaders.forEach { (path, name) ->
         tasks.withType<Test>().matching { name == null || it.name == name }.configureEach {
             inputs.files(licenceFiles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("licenceFiles")
         }
+    }
+}
+project(":feature-shell") {
+    tasks.withType<Test>().matching { it.name == "desktopTest" }.configureEach {
+        inputs.files(aboutTextFiles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("aboutTextFiles")
     }
 }

@@ -12,6 +12,8 @@ behind a write window. The sibling of [pock8s](https://github.com/johnnycube/poc
 the same design and the same quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath.
 Android first. Kotlin Multiplatform, Compose Multiplatform.
 
+poctos is an independent project and is not affiliated with Sidero Labs.
+
 ## Status: 0.5.1
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
@@ -69,8 +71,9 @@ What it does:
   room the member list is a table you sort by its columns, and the machine opens beside it, in two columns where it
   has the room. Each cluster keeps its sort when poctos starts again. An empty list or pane says why it is empty and
   offers what helps. Light and dark follow the system.
-- **Manage on Home:** removing a cluster is behind **Manage**, and asks first. **Licences** at the foot of Home
-  shows the licence of everything inside the app.
+- **Manage on Home:** removing a cluster is behind **Manage**, and asks first. **About** at the foot of Home says
+  what poctos is and who makes it, links its website and source in the browser, and opens **Licences**, the licence of
+  everything inside the app.
 - **Secure by default:** no account, no analytics, no crash upload, screenshots and screen recording blocked, taps
   through overlays refused on the lock screen.
 

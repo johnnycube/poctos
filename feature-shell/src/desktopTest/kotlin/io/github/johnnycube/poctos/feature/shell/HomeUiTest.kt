@@ -88,12 +88,12 @@ class HomeUiTest {
     }
 
     @Test
-    fun licencesAreAtTheFootOfHomeWithClustersAndWithout() {
+    fun aboutIsAtTheFootOfHomeWithClustersAndWithout() {
         for (state in listOf(ShellSamples.home, ShellSamples.empty)) {
             val intents = mutableListOf<ShellIntent>()
             ScreenshotMatrix.render(compact, content = { ShellScreen(state, intents::add) }) {
-                onNodeWithTag(HomeTags.LICENCES).performScrollTo().performClick()
-                assertEquals(listOf<ShellIntent>(ShellIntent.OpenLicences), intents)
+                onNodeWithTag(HomeTags.ABOUT).performScrollTo().performClick()
+                assertEquals(listOf<ShellIntent>(ShellIntent.OpenAbout), intents)
             }
         }
     }

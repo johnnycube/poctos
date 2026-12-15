@@ -58,6 +58,7 @@ import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.shell.ClusterRow
 import io.github.johnnycube.poctos.feature.shell.ShellIntent
 import io.github.johnnycube.poctos.feature.shell.resources.Res
+import io.github.johnnycube.poctos.feature.shell.resources.home_about
 import io.github.johnnycube.poctos.feature.shell.resources.home_add_cluster
 import io.github.johnnycube.poctos.feature.shell.resources.home_ca_expired
 import io.github.johnnycube.poctos.feature.shell.resources.home_ca_expires
@@ -67,7 +68,6 @@ import io.github.johnnycube.poctos.feature.shell.resources.home_certificate_vali
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_body
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_title
 import io.github.johnnycube.poctos.feature.shell.resources.home_import
-import io.github.johnnycube.poctos.feature.shell.resources.home_licences
 import io.github.johnnycube.poctos.feature.shell.resources.home_manage
 import io.github.johnnycube.poctos.feature.shell.resources.home_manage_done
 import io.github.johnnycube.poctos.feature.shell.resources.home_managing
@@ -110,7 +110,7 @@ object HomeTags {
     const val MANAGE = "home-manage"
     const val ANNOUNCEMENT = "home-announcement"
     const val CONFIRM_REMOVAL = "home-confirm-removal"
-    const val LICENCES = "home-licences"
+    const val ABOUT = "home-about"
 
     fun cluster(name: String): String = "home-cluster-$name"
 
@@ -312,17 +312,17 @@ private fun ClusterList(
             ClusterLine(row, wide, managing, onIntent, removeFocus)
             HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
         }
-        item(key = LICENCES_KEY) { LicencesAction(onIntent, Modifier.padding(start = 8.dp, top = 8.dp)) }
+        item(key = ABOUT_KEY) { AboutAction(onIntent, Modifier.padding(start = 8.dp, top = 8.dp)) }
     }
 }
 
-/** The way to the licences, at the foot of Home: out of the way of the clusters, always there, also with none imported. */
+/** The way to About, at the foot of Home: out of the way of the clusters, always there, also with none imported. */
 @Composable
-private fun LicencesAction(onIntent: (ShellIntent) -> Unit, modifier: Modifier = Modifier) {
+private fun AboutAction(onIntent: (ShellIntent) -> Unit, modifier: Modifier = Modifier) {
     TextAction(
-        stringResource(Res.string.home_licences),
-        onClick = { onIntent(ShellIntent.OpenLicences) },
-        modifier = modifier.testTag(HomeTags.LICENCES),
+        stringResource(Res.string.home_about),
+        onClick = { onIntent(ShellIntent.OpenAbout) },
+        modifier = modifier.testTag(HomeTags.ABOUT),
     )
 }
 
@@ -558,7 +558,7 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
                     Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
                     Text(stringResource(Res.string.home_import), modifier = Modifier.padding(start = 8.dp))
                 }
-                LicencesAction(onIntent, Modifier.align(Alignment.CenterHorizontally))
+                AboutAction(onIntent, Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
@@ -566,7 +566,7 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
 
 private const val DATE_LENGTH = 10
 private const val TITLE_KEY = "title"
-private const val LICENCES_KEY = "licences"
+private const val ABOUT_KEY = "about"
 
 /** How long the announcement of a switch holds its text: long enough to be said, short enough to leave no stop. */
 private const val ANNOUNCED_FOR_MILLIS = 1_000L

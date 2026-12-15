@@ -1,23 +1,53 @@
 ---
-title: Licences in the app
-description: The fonts, glyph sets and libraries inside the poctos app, where to open their licences in the app, and where the texts come from.
+title: About and licences in the app
+description: "The About screen of the poctos app: its version, its links and what a tap on one sends, and the licences of the fonts, glyph sets and libraries inside."
+linkTitle: About and licences
 weight: 11
 ---
+
+## The About screen
+
+Open **About** at the foot of Home. It is there with clusters and without. Back, the arrow or Esc leaves it.
+
+It shows the version of poctos you have installed, says why poctos exists, what its library talos-kmp is and who makes
+it, and ends with four links and **Licences**. The text is the same as on [About](/about/) on this website.
+
+{{< screenshot src="feature-shell/about-page/compact-light.png" alt="The About screen on a phone: poctos with its version, why it exists, the library, who makes it, four links with their addresses, and Licences" caption="About, scrolled out to its full length" >}}
+
+### The links
+
+A link opens in your browser, or in the app you let open such addresses. There are four, they are fixed in the app, and
+each shows its whole address:
+
+| Link | Address |
+| --- | --- |
+| Guide and website | `poctos.johanneskueber.com` |
+| Source code | `github.com/johnnycube/poctos` |
+| The library | `github.com/johnnycube/talos-kmp` |
+| About the author | `johanneskueber.com` |
+
+poctos hands over the address and nothing else, and loads nothing itself. Without a browser on the phone, the screen
+says under the link that the address was not opened.
+
+To poctos the browser is like any other app in front of it: an open write window closes at once, poctos locks after 60
+seconds, and a copied value is cleared as described in [Lock and vault](../app-lock/).
+
+## The licences
 
 poctos is licensed under the Apache License 2.0, and its source will be published with poctos 1.0. It carries fonts,
 glyph sets and libraries of other authors. The app lists them all with their licences and shows each full text, without
 a network.
 
-## How to open it
+### How to open them
 
-Open **Licences** at the foot of Home. It is there with clusters and without. Back, the arrow or Esc leaves it. On a
+Open **About** at the foot of Home, then **Licences** at its end. Back, the arrow or Esc leaves it. On a
 phone and on a medium window the list and a text are shown one at a time. On a wide window, a tablet in landscape for
 one, the list stays on the left and the text opens beside it; the row of the open text is marked. Tap another row and its
 text replaces the first. The list keeps its place when a text closes, and a text opens at its top.
 
 {{< screenshot src="feature-shell/licences-pane/expanded-dark.png" alt="The licence list on the left with Bouncy Castle marked, and the text of its MIT License on the right" caption="The list beside a text on a tablet" >}}
 
-## What the list holds
+### What the list holds
 
 - **This app**: poctos itself, with its notice.
 - **Fonts**: Atkinson Hyperlegible Next for text, and JetBrains Mono Nerd Font Mono for code and values.
@@ -32,7 +62,7 @@ text replaces the first. The list keeps its place when a text closes, and a text
 Each row says the name, what the part is for, and its licence. A tap opens the full text. An entry with several texts,
 such as the monospace font, shows them one after the other, each under its file name.
 
-## Where the texts come from
+### Where the texts come from
 
 Every text is a file inside the app. Nothing is loaded when you open one, and the app does not use the network for it.
 The files are the ones the projects publish, unchanged. The list is checked at every build against the libraries the
@@ -44,7 +74,8 @@ file.
 
 ## Large font and screen reader
 
-At the largest font size the rows and the texts wrap and scroll; nothing is cut off. A screen reader reads each group
-and each file name as a heading, and a row as its name, what it is and its licence.
+At the largest font size About, the list and the texts wrap and scroll; nothing is cut off. On About a screen reader
+reads the title of each part as a heading and each address as a link. In the licences it reads each group and each
+file name as a heading, and a row as its name, what it is and its licence.
 
 {{< screenshot src="feature-shell/licences-text/large-font-light.png" alt="The licence texts of the monospace font at twice the font size on a narrow phone: every line wraps between words" caption="Twice the font size on a 320 dp wide phone" >}}

@@ -40,6 +40,7 @@ import io.github.johnnycube.poctos.feature.machines.MembersViewModel
 import io.github.johnnycube.poctos.feature.machines.WriteIntent
 import io.github.johnnycube.poctos.feature.shell.ShellScreen
 import io.github.johnnycube.poctos.feature.shell.ShellViewModel
+import io.github.johnnycube.poctos.feature.shell.about.AboutRoute
 import io.github.johnnycube.poctos.feature.shell.licences.LicenceTextRoute
 import io.github.johnnycube.poctos.feature.shell.licences.LicencesRoute
 import io.github.johnnycube.poctos.navigation.Route
@@ -205,6 +206,7 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
             // Lines of a node may hold a token: copied as sensitive (`ProvideClipboard`).
             LogsScreen(logsState, logs::onIntent, onCopy = rememberCopySensitiveText())
         }
+        Route.About -> AboutRoute(viewModel { graph.aboutUseCases.viewModel(shell.navigator) })
         Route.Licences -> LicencesRoute(viewModel { graph.licencesUseCases.viewModel(shell.navigator) })
         is Route.LicenceText -> LicenceTextRoute(
             viewModel(key = "licence:${route.entry}") { graph.licencesUseCases.textViewModel(route.entry, shell.navigator) },

@@ -55,8 +55,8 @@ sealed interface ShellIntent {
 
     data object AddCluster : ShellIntent
 
-    /** Home's Licences: the fonts, glyph sets and libraries in the app, with their texts. */
-    data object OpenLicences : ShellIntent
+    /** Home's About: what poctos is and who makes it, its links, and the licences of what is in the app. */
+    data object OpenAbout : ShellIntent
 
     data class OpenCluster(val id: ClusterId) : ShellIntent
 

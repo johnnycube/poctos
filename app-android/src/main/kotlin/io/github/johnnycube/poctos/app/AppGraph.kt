@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.app.lock.AppLock
 import io.github.johnnycube.poctos.app.lock.screenOnAndDeviceUnlocked
 import io.github.johnnycube.poctos.app.platform.AndroidLocalNetworkAccess
 import io.github.johnnycube.poctos.app.platform.AndroidPock8sApp
+import io.github.johnnycube.poctos.app.platform.AndroidWebBrowser
 import io.github.johnnycube.poctos.app.platform.AssetLicenceTexts
 import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.Storage
@@ -47,7 +48,9 @@ import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.port.LocalNetworkAccess
 import io.github.johnnycube.poctos.domain.port.Pock8sApp
 import io.github.johnnycube.poctos.domain.port.TalosconfigReader
+import io.github.johnnycube.poctos.domain.port.WebBrowser
 import io.github.johnnycube.poctos.domain.session.DefaultClusterSessions
+import io.github.johnnycube.poctos.domain.usecase.about.OpenWebLink
 import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
 import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
@@ -92,6 +95,7 @@ import io.github.johnnycube.poctos.feature.logs.LogsUseCases
 import io.github.johnnycube.poctos.feature.machines.MachineUseCases
 import io.github.johnnycube.poctos.feature.machines.MachineWritesUseCases
 import io.github.johnnycube.poctos.feature.shell.ShellUseCases
+import io.github.johnnycube.poctos.feature.shell.about.AboutUseCases
 import io.github.johnnycube.poctos.feature.shell.licences.LicencesUseCases
 import java.util.UUID
 import kotlin.time.Clock
@@ -127,6 +131,7 @@ interface AppGraph {
     val talosWriteChannels: TalosWriteChannels
     val sendMachineWrite: SendMachineWrite
     val licencesUseCases: LicencesUseCases
+    val aboutUseCases: AboutUseCases
 
     @DependencyGraph.Factory
     fun interface Factory {
@@ -238,6 +243,19 @@ interface AppGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideLicencesUseCases(readLicenceFile: ReadLicenceFile): LicencesUseCases = LicencesUseCases(readLicenceFile)
+
+    /** The browser, for the four fixed addresses of the About screen. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideWebBrowser(application: Application): WebBrowser = AndroidWebBrowser(application)
+
+    /** The version is the installed package's, so the screen shows what Android shows. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideAboutUseCases(application: Application, openWebLink: OpenWebLink): AboutUseCases = AboutUseCases(
+        version = application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty(),
+        openWebLink = openWebLink,
+    )
 
     @Provides
     @SingleIn(AppScope::class)
