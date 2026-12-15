@@ -57,7 +57,6 @@ import io.github.johnnycube.poctos.domain.model.ServiceStatus
 import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.status.TalosHealth
-import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.machine_actions
 import io.github.johnnycube.poctos.feature.machines.resources.machine_areas
@@ -91,6 +90,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.machine_version
 import io.github.johnnycube.poctos.feature.machines.resources.machine_version_line
 import io.github.johnnycube.poctos.feature.machines.resources.machine_worker
 import io.github.johnnycube.poctos.feature.machines.resources.refresh
+import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
@@ -98,6 +98,11 @@ import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.ReturnFocus
+import io.github.johnnycube.poctos.ui.keys.offersKeys
+import io.github.johnnycube.poctos.ui.keys.rememberReturnFocus
+import io.github.johnnycube.poctos.ui.keys.returnsFocus
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
@@ -165,7 +170,8 @@ fun MachineScreen(
     val firstScroll = rememberScrollState()
     val secondScroll = rememberScrollState()
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    val returnFocus = rememberReturnFocus()
+    BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.REFRESH to { onIntent(MachineIntent.Refresh) }))) {
         // The room grows with the font size, as the member table's: twice the size keeps one column on a medium window.
         val twoColumns = machineHasTwoColumns(maxWidth, fontScale)
         val contentWidth = if (twoColumns) TwoColumnsMaxWidth else ContentMaxWidth
@@ -246,16 +252,18 @@ fun MachineScreen(
                             Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
                                 PartsColumn(firstScroll, Modifier.weight(1f)) {
                                     refreshFailure()
-                                    WhatItIs(detail, state, onIntent, actions)
+                                    WhatItIs(detail, state, onIntent, returnFocus, actions)
                                 }
                                 VerticalDivider(color = PoctosTheme.colors.line)
-                                PartsColumn(secondScroll, Modifier.weight(1f)) { WhatRunsOnIt(detail, state.openLog, onIntent) }
+                                PartsColumn(secondScroll, Modifier.weight(1f)) {
+                                    WhatRunsOnIt(detail, state.openLog, onIntent, returnFocus)
+                                }
                             }
                         } else {
                             PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
                                 refreshFailure()
-                                WhatItIs(detail, state, onIntent, actions)
-                                WhatRunsOnIt(detail, state.openLog, onIntent)
+                                WhatItIs(detail, state, onIntent, returnFocus, actions)
+                                WhatRunsOnIt(detail, state.openLog, onIntent, returnFocus)
                             }
                         }
                     }
@@ -282,6 +290,7 @@ private fun WhatItIs(
     detail: MachineDetail,
     state: MachineState,
     onIntent: (MachineIntent) -> Unit,
+    returnFocus: ReturnFocus,
     actions: (@Composable ColumnScope.() -> Unit)?,
 ) {
     Section(stringResource(Res.string.machine_status), Modifier.testTag(MachineTags.STATUS)) { StatusPart(detail.status) }
@@ -296,8 +305,11 @@ private fun WhatItIs(
         MachineArea.entries.forEach { area ->
             LogTarget(
                 selected = state.openArea == area,
-                onClick = { onIntent(MachineIntent.OpenArea(area)) },
-                modifier = Modifier.testTag(MachineTags.area(area)),
+                onClick = {
+                    returnFocus.leavingBy(MachineTags.area(area))
+                    onIntent(MachineIntent.OpenArea(area))
+                },
+                modifier = Modifier.testTag(MachineTags.area(area)).returnsFocus(returnFocus, MachineTags.area(area)),
             ) {
                 Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(areaTitle(area), style = MaterialTheme.typography.bodyLarge)
@@ -309,8 +321,11 @@ private fun WhatItIs(
     Section(stringResource(Res.string.machine_logs)) {
         LogTarget(
             selected = state.openLog == LogSource.Kernel,
-            onClick = { onIntent(MachineIntent.OpenLog(LogSource.Kernel)) },
-            modifier = Modifier.testTag(MachineTags.KERNEL_LOG),
+            onClick = {
+                returnFocus.leavingBy(MachineTags.KERNEL_LOG)
+                onIntent(MachineIntent.OpenLog(LogSource.Kernel))
+            },
+            modifier = Modifier.testTag(MachineTags.KERNEL_LOG).returnsFocus(returnFocus, MachineTags.KERNEL_LOG),
         ) {
             Text(stringResource(Res.string.machine_kernel_log), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         }
@@ -325,9 +340,9 @@ private fun WhatItIs(
 
 /** What runs on the machine: its services and, on a control plane node, etcd. The second column on a wide window. */
 @Composable
-private fun WhatRunsOnIt(detail: MachineDetail, openLog: LogSource?, onIntent: (MachineIntent) -> Unit) {
+private fun WhatRunsOnIt(detail: MachineDetail, openLog: LogSource?, onIntent: (MachineIntent) -> Unit, returnFocus: ReturnFocus) {
     Section(stringResource(Res.string.machine_services), Modifier.testTag(MachineTags.SERVICES)) {
-        ServicesPart(detail.services, openLog) { onIntent(MachineIntent.OpenLog(LogSource.Service(it))) }
+        ServicesPart(detail.services, openLog, returnFocus) { onIntent(MachineIntent.OpenLog(LogSource.Service(it))) }
     }
     detail.etcd?.let { etcd ->
         Section(stringResource(Res.string.machine_etcd), Modifier.testTag(MachineTags.ETCD)) { EtcdPart(etcd) }
@@ -432,6 +447,7 @@ private fun LoadPart(load: Outcome<LoadAverage>) = Part(load) { value ->
 private fun ServicesPart(
     services: Outcome<List<ServiceStatus>>,
     openLog: LogSource?,
+    returnFocus: ReturnFocus,
     onOpenLog: (String) -> Unit,
 ) = Part(services) { value ->
     if (value.isEmpty()) {
@@ -442,16 +458,21 @@ private fun ServicesPart(
         )
     }
     TalosHealth.sorted(value).forEach { service ->
-        ServiceLine(service, selected = openLog == LogSource.Service(service.id)) { onOpenLog(service.id) }
+        val tag = MachineTags.service(service.id)
+        ServiceLine(service, selected = openLog == LogSource.Service(service.id), Modifier.returnsFocus(returnFocus, tag)) {
+            returnFocus.leavingBy(tag)
+            onOpenLog(service.id)
+        }
     }
 }
 
 /** A service and its state; a tap follows its log. The health message stays outside the target, with its own Show all. */
 @Composable
-private fun ServiceLine(service: ServiceStatus, selected: Boolean, onOpenLog: () -> Unit) {
+private fun ServiceLine(service: ServiceStatus, selected: Boolean, target: Modifier, onOpenLog: () -> Unit) {
     val verdict = TalosHealth.of(service)
     Column(Modifier.fillMaxWidth().testTag(MachineTags.service(service.id)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        LogTarget(selected, onOpenLog, label = stringResource(Res.string.machine_service_open_log, UntrustedString.of(service.id).visibleText)) {
+        val label = stringResource(Res.string.machine_service_open_log, UntrustedString.of(service.id).visibleText)
+        LogTarget(selected, onOpenLog, target, label = label) {
             StatusGlyph(verdict.state)
             // The state goes below a name that leaves it no room, rather than cut the name.
             FlowRow(

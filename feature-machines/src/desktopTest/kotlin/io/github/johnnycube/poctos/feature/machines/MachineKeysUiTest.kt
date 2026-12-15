@@ -1,0 +1,321 @@
+package io.github.johnnycube.poctos.feature.machines
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.DesktopComposeUiTest
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.navigation.MachineArea
+import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.KeyHost
+import io.github.johnnycube.poctos.ui.keys.KeyPane
+import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
+import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.testing.focusedControl
+import io.github.johnnycube.poctos.ui.testing.press
+import io.github.johnnycube.poctos.ui.testing.walkByTab
+import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * The member list, a machine, its areas and its writes by keyboard alone, inside the shell's [KeyHost]: what Tab reaches
+ * and in which order, where the focus is after a reload and a closed sheet, and what no key may do.
+ */
+class MachineKeysUiTest {
+    private val keys = ScreenKeys()
+    private val asked = mutableListOf<MembersIntent>()
+    private val writes = mutableListOf<WriteIntent>()
+
+    private fun host(
+        size: ScreenshotSize = ScreenshotSize.COMPACT,
+        content: @Composable () -> Unit,
+        block: DesktopComposeUiTest.() -> Unit,
+    ) = ScreenshotMatrix.render(
+        ScreenshotVariant(size, ScreenshotTheme.DARK),
+        content = { KeyHost(keys) { KeyPane(0) { content() } } },
+        block = block,
+    )
+
+    private val hosts = MachineSamples.members.rows.map { MembersTags.member(it.member.hostname) }
+
+    private fun DesktopComposeUiTest.tabTo(tag: String) {
+        repeat(80) {
+            if (focusedControl() == tag) return
+            press(Key.Tab)
+        }
+        assertEquals(tag, focusedControl())
+    }
+
+    @Test
+    fun theMemberListIsWalkedInReadingOrderAtEveryWidth() {
+        val title = listOf(AUTO_REFRESH, MembersTags.REFRESH)
+        val header = { columns: List<MemberColumn> -> columns.map(MembersTags::header) }
+        for (size in ScreenshotSize.entries) {
+            val order = title + when (size) {
+                ScreenshotSize.COMPACT -> listOf(MembersTags.SORT)
+                ScreenshotSize.MEDIUM -> header(MembersPresentation.TABLE.columns)
+                ScreenshotSize.EXPANDED -> header(MembersPresentation.WIDE_TABLE.columns)
+            } + hosts
+            host(size, { MembersScreen(MachineSamples.members, asked::add) }) { assertEquals(order, walkByTab(), "$size") }
+        }
+    }
+
+    /** With the focus nowhere in the list its arrows are not offered; Ctrl+R asks again from anywhere on the screen. */
+    @Test
+    fun theMemberListsKeys() = host(content = { MembersScreen(MachineSamples.members, asked::add) }) {
+        assertEquals(listOf(AppKey.REFRESH), keys.available)
+        press(Key.R, ctrl = true)
+        assertEquals(listOf<MembersIntent>(MembersIntent.Refresh), asked)
+        press(Key.Tab)
+        assertEquals(listOf(AppKey.REFRESH, AppKey.PREVIOUS_MACHINE, AppKey.NEXT_MACHINE), keys.available)
+    }
+
+    /** The arrow keys go from row to row past a failure's "Show all", where only Tab stops. */
+    @Test
+    fun theArrowKeysPassShowAll() = host(content = { MembersScreen(MachineSamples.membersLongFailure, asked::add) }) {
+        val rows = MachineSamples.membersLongFailure.rows.map { MembersTags.member(it.member.hostname) }
+        tabTo(rows.first())
+        val down = rows.drop(1).map {
+            press(Key.DirectionDown)
+            focusedControl()
+        }
+        assertEquals<List<String?>>(rows.drop(1), down)
+        val up = rows.dropLast(1).reversed().map {
+            press(Key.DirectionUp)
+            focusedControl()
+        }
+        assertEquals<List<String?>>(rows.dropLast(1).reversed(), up)
+        assertTrue("Show all" in walkByTab())
+    }
+
+    /** A refresh dims the rows and brings new ones; the row with the focus keeps it, and the arrows go on from it. */
+    @Test
+    fun aReloadKeepsTheFocusOnItsRow() {
+        var state by mutableStateOf(MachineSamples.members)
+        host(content = { MembersScreen(state, asked::add) }) {
+            tabTo(hosts[1])
+            runOnIdle { state = state.copy(refreshing = true) }
+            waitForIdle()
+            runOnIdle { state = state.copy(refreshing = false, rows = state.rows.reversed()) }
+            waitForIdle()
+            assertEquals(hosts[1], focusedControl())
+            press(Key.DirectionDown)
+            assertEquals(hosts[0], focusedControl())
+        }
+    }
+
+    /** A list that fails takes its rows away: the keys still work, and Tab starts again at the top. */
+    @Test
+    fun aListThatFailsLeavesTheFocusOnTheScreen() {
+        var state by mutableStateOf(MachineSamples.members)
+        host(content = { MembersScreen(state, asked::add) }) {
+            tabTo(hosts[1])
+            runOnIdle { state = MembersState(loading = false, failure = TalosFailure.Timeout) }
+            waitForIdle()
+            press(Key.R, ctrl = true)
+            assertEquals(listOf<MembersIntent>(MembersIntent.Refresh), asked)
+            assertEquals(listOf(AUTO_REFRESH, MembersTags.REFRESH, "Retry"), walkByTab())
+        }
+    }
+
+    @Test
+    fun theSortSheetGivesTheFocusBack() = host(content = { MembersScreen(MachineSamples.members, asked::add) }) {
+        tabTo(MembersTags.SORT)
+        press(Key.Enter)
+        assertEquals(listOf("Close") + MemberColumn.entries.map(MembersTags::sortChoice), walkByTab())
+        press(Key.Escape)
+        onNodeWithTag(MembersTags.sortChoice(MemberColumn.ROLE)).assertDoesNotExist()
+        assertEquals(MembersTags.SORT, focusedControl())
+        press(Key.Enter)
+        tabTo(MembersTags.sortChoice(MemberColumn.ROLE))
+        press(Key.Enter)
+        assertEquals(listOf<MembersIntent>(MembersIntent.SortBy(MemberColumn.ROLE)), asked)
+        assertEquals(MembersTags.SORT, focusedControl())
+    }
+
+    private val worker = WriteSamples.workerState
+
+    @Composable
+    private fun Machine(state: MachineWritesState) = MachineScreenWithWrites(worker, {}, state, writes::add)
+
+    @Test
+    fun aMachineIsWalkedInReadingOrderAtEveryWidth() {
+        val services = (worker.detail!!.services as Outcome.Success).value.size
+        for (size in ScreenshotSize.entries) {
+            host(size, { Machine(WriteSamples.open) }) {
+                val order = walkByTab()
+                val expected = listOf(AUTO_REFRESH, MachineTags.REFRESH) +
+                    MachineArea.entries.map(MachineTags::area) +
+                    MachineTags.KERNEL_LOG + WriteTags.CLOSE_WINDOW + MachineActionKind.entries.map(WriteTags::action)
+                assertEquals(expected, order.take(expected.size), "$size")
+                assertEquals(services, order.drop(expected.size).count { it != "Show all" }, "$size: $order")
+            }
+        }
+    }
+
+    /** The areas hold nothing to press: the list itself is a stop, and the arrow keys and Page down scroll it. */
+    @Test
+    fun anAreaIsReadByTheArrowKeys() {
+        host(content = { AreaScreen(MachineSamples.mounts, {}) }) {
+            assertEquals(listOf(AppKey.REFRESH), keys.available)
+            press(Key.Tab)
+            press(Key.Tab)
+            assertEquals(AreaTags.REFRESH, focusedControl())
+            press(Key.Tab)
+            assertEquals(null, focusedControl())
+            press(Key.Tab)
+            assertEquals(AUTO_REFRESH, focusedControl())
+        }
+    }
+
+    /** No key of the app starts a write, opens the window or answers the sheet, wherever the focus is. */
+    @Test
+    fun noKeyOfTheAppTouchesAWrite() {
+        for (state in listOf(WriteSamples.closed, WriteSamples.open, WriteSamples.reboot, WriteSamples.shutdown, WriteSamples.sending)) {
+            host(content = { Machine(state) }) {
+                var stops = 0
+                do {
+                    AppKey.entries.filter { it != AppKey.BACK }.forEach { press(it.key, ctrl = it.ctrl) }
+                    press(Key.Tab)
+                } while (stops++ < 20)
+            }
+            assertEquals(emptyList(), writes.toList())
+        }
+    }
+
+    /** The sheet opens with the focus on none of its buttons, so an Enter pressed once more confirms nothing. */
+    @Test
+    fun theRebootSheetNeedsItsHoldAlsoByKeyboard() {
+        var state by mutableStateOf(WriteSamples.open)
+        val reboot = WriteTags.action(MachineActionKind.REBOOT)
+        host(content = { Machine(state) }) {
+            tabTo(reboot)
+            press(Key.Enter)
+            assertEquals(listOf<WriteIntent>(WriteIntent.Start(MachineActionKind.REBOOT)), writes)
+            writes.clear()
+            runOnIdle { state = WriteSamples.reboot }
+            waitForIdle()
+            assertEquals(listOf(AppKey.BACK), keys.available)
+            press(Key.Enter)
+            press(Key.Spacebar)
+            assertEquals(emptyList(), writes.toList())
+            val order = walkByTab()
+            assertEquals(listOf("Close", "Keep running"), order.take(2))
+            assertEquals(3, order.size, "$order")
+            tabTo(order.last())
+            press(Key.Enter)
+            assertEquals(emptyList(), writes.toList(), "a press is no hold")
+            press(Key.Escape)
+            assertEquals(listOf<WriteIntent>(WriteIntent.DismissSheet), writes)
+            runOnIdle { state = WriteSamples.open }
+            waitForIdle()
+            assertEquals(reboot, focusedControl())
+        }
+    }
+
+    /** The second's hold turns the sheet into the progress; the Enter that is let go there closes nothing. */
+    @Test
+    fun theEnterOfAHoldDoesNotCloseTheProgress() {
+        var state by mutableStateOf(WriteSamples.reboot)
+        host(content = {
+            MachineScreenWithWrites(worker, {}, state, {
+                writes += it
+                if (it is WriteIntent.Confirm) state = WriteSamples.back
+            })
+        }) {
+            repeat(3) { press(Key.Tab) }
+            onRoot().performKeyInput {
+                keyDown(Key.Enter)
+                advanceEventTime(1_500)
+            }
+            waitForIdle()
+            assertTrue(writes.single() is WriteIntent.Confirm)
+            press(Key.Tab)
+            assertEquals("Close", focusedControl())
+            onRoot().performKeyInput { keyUp(Key.Enter) }
+            waitForIdle()
+            assertEquals(1, writes.size, "$writes")
+        }
+    }
+
+    /** Typing is the field's, the characters of the app's keys too; Enter in the field confirms nothing. */
+    @Test
+    fun theShutdownSheetTakesTypingOnly() = host(content = { Machine(WriteSamples.shutdown) }) {
+        press(Key.Tab)
+        press(Key.Tab)
+        assertEquals(TYPED_FIELD_TAG, focusedControl())
+        onNodeWithTag(TYPED_FIELD_TAG).performTextInput(worker.route.hostname)
+        press(Key.Enter)
+        assertEquals(emptyList(), writes.toList())
+val order = walkByTab()
+        assertTrue(order.containsAll(listOf("Close", TYPED_FIELD_TAG, "Keep running")), "$order")
+        press(Key.Escape)
+        assertEquals(listOf<WriteIntent>(WriteIntent.DismissSheet), writes)
+    }
+
+    /** The button of the write window goes when the window opens, and the writes are disabled when it closes by itself. */
+    @Test
+    fun theWindowsButtonsHandTheFocusToEachOther() {
+        var state by mutableStateOf(WriteSamples.closed)
+        host(content = { Machine(state) }) {
+            tabTo(WriteTags.OPEN_WINDOW)
+            runOnIdle { state = WriteSamples.closed.copy(requestingWindow = true) }
+            waitForIdle()
+            press(Key.Enter)
+            assertEquals(emptyList(), writes.toList())
+            assertEquals(WriteTags.OPEN_WINDOW, focusedControl())
+            runOnIdle { state = WriteSamples.open }
+            waitForIdle()
+            assertEquals(WriteTags.CLOSE_WINDOW, focusedControl())
+            press(Key.Tab)
+            assertEquals(WriteTags.action(MachineActionKind.REBOOT), focusedControl())
+            runOnIdle { state = WriteSamples.closed }
+            waitForIdle()
+            assertEquals(WriteTags.OPEN_WINDOW, focusedControl())
+        }
+    }
+
+    /** The two panes of a tablet: the focused one refreshes. */
+    @Test
+    fun ctrlRRefreshesThePaneWithTheFocus() {
+        val machine = mutableListOf<MachineIntent>()
+        ScreenshotMatrix.render(ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.DARK), content = {
+            KeyHost(keys) {
+                Row {
+                    KeyPane(0, Modifier.weight(0.4f)) { MembersScreen(MachineSamples.membersSelected, asked::add) }
+                    KeyPane(1, Modifier.weight(0.6f)) { MachineScreen(worker, machine::add) }
+                }
+            }
+        }) {
+            tabTo(MachineTags.REFRESH)
+            press(Key.R, ctrl = true)
+            assertEquals(listOf<MachineIntent>(MachineIntent.Refresh), machine)
+            assertTrue(asked.isEmpty())
+            tabTo(MembersTags.REFRESH)
+            press(Key.R, ctrl = true)
+            assertEquals(listOf<MembersIntent>(MembersIntent.Refresh), asked)
+            assertEquals(1, machine.size)
+        }
+        assertFalse(keys.covered)
+    }
+
+    private companion object {
+        const val AUTO_REFRESH = "Refresh every 30 seconds while this screen is open"
+    }
+}

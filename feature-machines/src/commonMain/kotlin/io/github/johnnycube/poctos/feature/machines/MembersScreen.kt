@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,13 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
@@ -110,6 +110,12 @@ import io.github.johnnycube.poctos.ui.empty.EmptyState
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.ReturnFocus
+import io.github.johnnycube.poctos.ui.keys.focusAfter
+import io.github.johnnycube.poctos.ui.keys.offersKeys
+import io.github.johnnycube.poctos.ui.keys.rememberReturnFocus
+import io.github.johnnycube.poctos.ui.keys.returnsFocus
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
@@ -169,7 +175,16 @@ fun MembersScreen(
     AutoRefresh(state.polls) { onIntent(MembersIntent.Poll) }
     val layout = LocalLayoutClass.current
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    val returnFocus = rememberReturnFocus()
+    // The arrow keys move between the rows, which answer them themselves.
+    val keys = buildMap<AppKey, (() -> Unit)?> {
+        put(AppKey.REFRESH) { onIntent(MembersIntent.Refresh) }
+        if (state.rows.size > 1) {
+            put(AppKey.PREVIOUS_MACHINE, null)
+            put(AppKey.NEXT_MACHINE, null)
+        }
+    }
+    BoxWithConstraints(modifier.fillMaxSize().offersKeys(keys)) {
         val presentation = MembersPresentation.of(layout, maxWidth, fontScale)
         // The sheet belongs to the rows: once a resize shows the table it is closed, and showing the rows again keeps it so.
         LaunchedEffect(presentation) { if (presentation != MembersPresentation.ROWS) choosingSort = false }
@@ -199,7 +214,10 @@ fun MembersScreen(
             // A table sorts by its header; rows have none, so a line above them offers the same choice. Not in the title,
             // whose actions do not wrap: three of them leave no room for a phone's title at a large font size.
             if (presentation == MembersPresentation.ROWS && state.rows.size > 1) {
-                SortAction(state.sort, Modifier.padding(start = Dimensions.ScreenInset - SortActionInset)) { choosingSort = true }
+                SortAction(
+                    state.sort,
+                    Modifier.padding(start = Dimensions.ScreenInset - SortActionInset).focusAfter(choosingSort),
+                ) { choosingSort = true }
             }
             ActivityBar(
                 active = state.loading || state.refreshing,
@@ -240,7 +258,7 @@ fun MembersScreen(
                     state.loading -> MembersSkeleton()
                     // An empty list stays live while it asks again: its Refresh shows the progress (review L3).
                     else -> StaleContent(state.refreshing && state.rows.isNotEmpty(), stringResource(Res.string.members_refreshing)) {
-                        MemberList(state, onIntent, listState, presentation)
+                        MemberList(state, onIntent, listState, presentation, returnFocus)
                     }
                 }
             }
@@ -332,9 +350,11 @@ private fun MemberList(
     onIntent: (MembersIntent) -> Unit,
     listState: LazyListState,
     presentation: MembersPresentation,
+    returnFocus: ReturnFocus,
 ) {
     val columns = presentation.columns
     val focus = LocalFocusManager.current
+    val rowFocus = remember { RowFocus() }
     val notices = state.certificates.isNotEmpty() || state.versionSkew.isNotEmpty() || state.health != null ||
         state.shownBridge != null
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -392,11 +412,15 @@ private fun MemberList(
             }
             itemsIndexed(state.rows, key = { _, row -> row.member.id }) { index, row ->
                 val selected = row.member.node == state.selectedNode
-                val open = { onIntent(MembersIntent.Open(row.member)) }
+                val open = {
+                    returnFocus.leavingBy(row.member.id)
+                    onIntent(MembersIntent.Open(row.member))
+                }
+                val target = Modifier.returnsFocus(returnFocus, row.member.id).onFocusChanged { rowFocus.set(row.member.id, it.isFocused) }
                 // The arrow keys move between rows, as between the lines of any list, and stop at its ends; Tab goes on.
                 val ends = RowEnds(first = index == 0, last = index == state.rows.lastIndex)
-                Column(Modifier.onPreviewKeyEvent { event -> arrowMovesFocus(event, focus, ends) }) {
-                    if (columns.isEmpty()) MemberLine(row, selected, open) else TableRow(row, columns, selected, open)
+                Column(Modifier.onPreviewKeyEvent { event -> arrowMovesFocus(event, focus, ends, rowFocus) }) {
+                    if (columns.isEmpty()) MemberLine(row, selected, target, open) else TableRow(row, columns, selected, target, open)
                     HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
                 }
             }
@@ -408,25 +432,41 @@ private data class RowEnds(val first: Boolean, val last: Boolean)
 
 private val ListBottomPadding = 16.dp
 
-/** An arrow key at an end of the list is taken and does nothing, so Up never leaves for the header nor Down for the pane. */
-private fun arrowMovesFocus(event: KeyEvent, focus: FocusManager, ends: RowEnds): Boolean {
-    val direction = when (event.key) {
-        Key.DirectionDown -> if (ends.last) return true else FocusDirection.Next
-        Key.DirectionUp -> if (ends.first) return true else FocusDirection.Previous
+/** The row that has the focus itself, not its "Show all". */
+private class RowFocus {
+    private var row: String? = null
+    val onRow: Boolean get() = row != null
+
+    fun set(id: String, focused: Boolean) {
+        if (focused) row = id else if (row == id) row = null
+    }
+}
+
+/**
+ * An arrow key at an end of the list is taken and does nothing, so Up never leaves for the header nor Down for the pane.
+ * It passes a row's "Show all", where only Tab stops.
+ */
+private fun arrowMovesFocus(event: KeyEvent, focus: FocusManager, ends: RowEnds, rows: RowFocus): Boolean {
+    val direction = when {
+        AppKey.NEXT_MACHINE.matches(event) -> if (ends.last) return true else FocusDirection.Next
+        AppKey.PREVIOUS_MACHINE.matches(event) -> if (ends.first && rows.onRow) return true else FocusDirection.Previous
         else -> return false
     }
     if (event.type != KeyEventType.KeyDown) return true
-    return focus.moveFocus(direction)
+    var moved = focus.moveFocus(direction)
+    while (moved && !rows.onRow) moved = focus.moveFocus(direction)
+    return true
 }
 
 @Composable
-private fun MemberLine(row: MemberRow, selected: Boolean, onClick: () -> Unit) {
+private fun MemberLine(row: MemberRow, selected: Boolean, target: Modifier, onClick: () -> Unit) {
     val colors = PoctosTheme.colors
     val member = row.member
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = Dimensions.ListRowMinHeight)
+            .then(target)
             .memberTarget(member, selected, onClick)
             .padding(horizontal = Dimensions.ScreenInset, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -527,7 +567,7 @@ private fun TableHeader(columns: List<MemberColumn>, sort: MemberSort, onSort: (
  * [rowSentence]); the cells below are drawn only. A failure's "Show all" stays a control of its own for the keyboard.
  */
 @Composable
-private fun TableRow(row: MemberRow, columns: List<MemberColumn>, selected: Boolean, onClick: () -> Unit) {
+private fun TableRow(row: MemberRow, columns: List<MemberColumn>, selected: Boolean, target: Modifier, onClick: () -> Unit) {
     val colors = PoctosTheme.colors
     val member = row.member
     val sentence = rowSentence(row)
@@ -535,6 +575,7 @@ private fun TableRow(row: MemberRow, columns: List<MemberColumn>, selected: Bool
         Modifier
             .fillMaxWidth()
             .heightIn(min = Dimensions.MinTouchTarget)
+            .then(target)
             .memberTarget(member, selected, onClick)
             .semantics { contentDescription = sentence }
             .padding(start = CellInset, end = Dimensions.ScreenInset, top = 8.dp, bottom = 8.dp),

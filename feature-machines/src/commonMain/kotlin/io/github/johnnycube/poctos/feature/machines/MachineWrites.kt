@@ -13,8 +13,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -39,14 +49,14 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_kind_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_last
 import io.github.johnnycube.poctos.feature.machines.resources.write_last_unknown
-import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_locked
+import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_etcd
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_lapsed
+import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_locked
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_log
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_other
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_other_machine
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_server_changed
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_session
-import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_etcd
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_unverified
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_window
 import io.github.johnnycube.poctos.feature.machines.resources.write_outcome_accepted
@@ -54,9 +64,6 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_outcome_not_
 import io.github.johnnycube.poctos.feature.machines.resources.write_outcome_refused
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_nameless
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_other_machine
-import io.github.johnnycube.poctos.feature.machines.resources.write_refused_only
-import io.github.johnnycube.poctos.feature.machines.resources.write_refused_quorum
-import io.github.johnnycube.poctos.feature.machines.resources.write_refused_unreadable
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_unverified
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_window
 import io.github.johnnycube.poctos.feature.machines.resources.write_previous_unknown
@@ -73,6 +80,9 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_progress_unk
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_unknown_title
 import io.github.johnnycube.poctos.feature.machines.resources.write_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_reboot_named
+import io.github.johnnycube.poctos.feature.machines.resources.write_refused_only
+import io.github.johnnycube.poctos.feature.machines.resources.write_refused_quorum
+import io.github.johnnycube.poctos.feature.machines.resources.write_refused_unreadable
 import io.github.johnnycube.poctos.feature.machines.resources.write_role_no_role
 import io.github.johnnycube.poctos.feature.machines.resources.write_role_none
 import io.github.johnnycube.poctos.feature.machines.resources.write_role_not_reboot
@@ -108,6 +118,8 @@ import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.context.windowClock
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.focusAfter
+import io.github.johnnycube.poctos.ui.keys.requestFocusIfThere
 import io.github.johnnycube.poctos.ui.layout.ActionBesideOrBelow
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.overlay.Overlay
@@ -140,7 +152,8 @@ object WriteTags {
 fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, modifier: Modifier = Modifier) {
     val access = state.access ?: return
     val colors = PoctosTheme.colors
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val window = rememberWindowFocus(open = access.windowLeft != null)
+    Column(modifier.fillMaxWidth().then(window.around), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!access.any) {
             Text(roleLine(access.roles, null), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
             LastWriteLine(state.lastWrite)
@@ -151,9 +164,9 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
             Text(stringResource(Res.string.write_window_closed), style = MaterialTheme.typography.bodyMedium)
             SecondaryButton(
                 onClick = { onIntent(WriteIntent.OpenWindow) },
+                // Busy, not disabled: it keeps the keyboard focus for when the prompt was cancelled, and takes no press.
                 busy = state.requestingWindow,
-                enabled = !state.requestingWindow,
-                modifier = Modifier.testTag(WriteTags.OPEN_WINDOW),
+                modifier = Modifier.testTag(WriteTags.OPEN_WINDOW).focusRequester(window.button),
             ) {
                 Icon(PoctosIcons.Power, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(Res.string.write_window_open_action), Modifier.padding(start = 8.dp))
@@ -171,7 +184,7 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
                     TextAction(
                         stringResource(Res.string.write_window_close_action),
                         onClick = { onIntent(WriteIntent.CloseWindow) },
-                        modifier = Modifier.testTag(WriteTags.CLOSE_WINDOW),
+                        modifier = Modifier.testTag(WriteTags.CLOSE_WINDOW).focusRequester(window.button),
                     )
                 },
             )
@@ -179,10 +192,11 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
         state.windowNotice?.let { WindowNotice(it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MachineActionKind.entries.filter { it in access.allowed }.forEach { kind ->
+                val open = (state.sheet?.action ?: state.progress?.action) == kind
                 RowAction(
                     onClick = { onIntent(WriteIntent.Start(kind)) },
                     enabled = left != null && !state.busy,
-                    modifier = Modifier.testTag(WriteTags.action(kind)),
+                    modifier = Modifier.testTag(WriteTags.action(kind)).focusAfter(open),
                 ) { Text(actionWord(kind)) }
             }
         }
@@ -192,6 +206,31 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
         if (state.underWay) Text(stringResource(Res.string.write_busy), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         LastWriteLine(state.lastWrite)
     }
+}
+
+/** See [rememberWindowFocus]. */
+private class WindowFocus(val button: FocusRequester) {
+    var inside = false
+    val around = Modifier.onFocusChanged { inside = it.hasFocus }
+}
+
+/**
+ * The button that opens the write window goes when the window opens, and everything the window allowed is disabled when it
+ * closes, also by itself after its time. A keyboard focus in the Actions then goes to the window's other button, which
+ * stands in the same place: never to a write.
+ */
+@Composable
+private fun rememberWindowFocus(open: Boolean): WindowFocus {
+    val modes = LocalInputModeManager.current
+    val focus = remember { WindowFocus(FocusRequester()) }
+    var before by remember { mutableStateOf(open) }
+    // Read while composing the change, before the button that leaves takes the focus with it.
+    val had = focus.inside
+    LaunchedEffect(open) {
+        if (open != before && had && modes.inputMode == InputMode.Keyboard) focus.button.requestFocusIfThere()
+        before = open
+    }
+    return focus
 }
 
 @Composable

@@ -105,6 +105,9 @@ import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.empty.EmptyState
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.offersKeys
+import io.github.johnnycube.poctos.ui.keys.readByKeys
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
@@ -160,7 +163,7 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
     val firstList = rememberLazyListState()
     val secondList = rememberLazyListState()
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.REFRESH to { onIntent(AreaIntent.Refresh) }))) {
         val twoColumns = route.area == MachineArea.NETWORK && machineHasTwoColumns(maxWidth, fontScale)
         val contentWidth = if (twoColumns) AreaTwoColumnsMaxWidth else AreaMaxWidth
         Column(Modifier.fillMaxSize()) {
@@ -281,7 +284,8 @@ private val SectionItemSpacing = 2.dp
 @Composable
 private fun AreaList(state: LazyListState, modifier: Modifier, tag: String = AreaTags.LIST, content: LazyListScope.() -> Unit) {
     LazyColumn(
-        modifier.fillMaxHeight().testTag(tag),
+        // Nothing in it to press but a Retry, so the keyboard scrolls the list itself.
+        modifier.fillMaxHeight().testTag(tag).readByKeys(state),
         state = state,
         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
         content = content,
