@@ -40,8 +40,8 @@ import kotlin.coroutines.CoroutineContext
  * ([VaultAad]). [lock] overwrites the content key; nothing decrypted is cached here, so after a lock no entry can be
  * read without a new prompt. Decrypted values handed out live in the cluster sessions, which `LockApp` closes first.
  *
- * The Talos client key is stored as PEM text inside its sealed entry, not as a Keystore key: Talos issues Ed25519 client
- * keys, which the Keystore of minSdk 30 cannot hold and talos-kmp's TLS cannot use from the Keystore anyway
+ * The Talos client key is stored as PEM text inside its sealed entry, not as a Keystore key: Talos up to 1.14 issues Ed25519
+ * client keys, which the Keystore of minSdk 30 cannot hold and talos-kmp's TLS cannot use from the Keystore anyway
  * (docs/decisions/0001-talos-client-key-storage.md). It is as safe at rest as every other entry; [get] hands it out
  * only while unlocked, to the session factory, which keeps it in the live client until the session closes.
  */

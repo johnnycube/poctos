@@ -80,7 +80,8 @@ until the certificate expires. Talos cannot revoke a single certificate.
 - If someone may have seen the code, treat the key as lost: rotate the cluster's CA, or at least never use a
   read-only key for more than reading.
 
-A QR code holds about 2.9 KB at most. One read-only context fits. A talosconfig with several contexts or an RSA key
+A QR code holds about 2.9 KB at most. One read-only context fits, also one of a cluster made with Talos 1.15, whose
+keys are larger (about 2.3 KB). A talosconfig with several contexts or an RSA key
 does not; import that one as a file. poctos reads one QR code with the talosconfig as plain text: a talosconfig split
 over several codes, or compressed first, is refused with that reason. If a large code does not scan, bring the phone
 closer, so that the code fills most of the picture.

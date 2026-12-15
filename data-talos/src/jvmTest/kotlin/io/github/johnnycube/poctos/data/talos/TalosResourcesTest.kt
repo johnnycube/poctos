@@ -175,6 +175,25 @@ class TalosResourcesTest {
         )
     }
 
+    /**
+     * The filesystem types Talos 1.15 adds, nfs (8) and tmpfs (9), by their names. The protocol files of talos-kmp do
+     * not have them, so the field (number 4, a varint) is written here as the node sends it.
+     */
+    @Test
+    fun theFilesystemsNewInTalos115HaveTheirNames() = runBlocking<Unit> {
+        fun mount(id: String, filesystem: Byte) = FakeApid.cosiResource(
+            "runtime",
+            "MountStatuses.block.talos.dev",
+            id,
+            BlockMountStatusSpec(target = "/var/mnt/$id").encode() + byteArrayOf((4 shl 3).toByte(), filesystem),
+        )
+        apid.cosi(listOf(mount("cache", 9), mount("share", 8)))
+        assertEquals(
+            listOf("/var/mnt/cache" to "tmpfs", "/var/mnt/share" to "nfs"),
+            session().use { it.mounts(null) }.getOrNull()?.map { it.target to it.filesystem },
+        )
+    }
+
     /** A Talos without the type: a calm failure of its own, told apart from a refusal by the node's definitions. */
     @Test
     fun aTypeTheNodeDoesNotHaveIsUnknownNotRefused() = runBlocking<Unit> {

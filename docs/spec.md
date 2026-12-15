@@ -12,7 +12,7 @@ The maintainer's task list tracks the tasks, and `docs/ROADMAP.md` says what com
 | Read-only by default, two writes behind a window | A phone is easy to lose. Until 0.6 poctos had no write call of the Talos API at all; since 0.6 it has reboot and shutdown of one machine, each only inside a write window that a fresh authentication opens, with a confirmation and a log. See "Writes" |
 | Recommend `os:reader`, warn for more, never block | Reading needs nothing more. Blocking an admin talosconfig would only push users to copy the key elsewhere; a visible warning and the `talosctl config new --roles os:reader` command lead them to the safer key |
 | The CA comes from the talosconfig and is the only trust anchor | Talos clusters have their own CA. Trust-on-first-use or system CAs would add a weaker path for no gain |
-| The private key stays PEM, sealed in the vault | Talos issues Ed25519 client keys; the Keystore cannot hold them before API 33 and talos-kmp cannot sign with a Keystore Ed25519 key. See `decisions/0001-talos-client-key-storage.md` |
+| The private key stays PEM, sealed in the vault | Talos up to 1.14 issues Ed25519 client keys; the Keystore cannot hold them before API 33 and talos-kmp cannot sign with a Keystore Ed25519 key. Clusters made with Talos 1.15 get ECDSA P-384 keys, stored the same way. See `decisions/0001-talos-client-key-storage.md` |
 | Pull, not watch | apid answers single requests. Screens ask when they open, on refresh, every 30 s if the user wants, and after an unlock or a granted permission |
 | One call per part of a screen | With `os:reader` some calls may be refused while others work; a refused etcd call must not blank the services |
 | Gateway on the JVM target | talos-kmp's TLS uses Bouncy Castle JSSE on the JVM; Android consumes the JVM target, like pock8s's `data-kube` |
@@ -198,7 +198,8 @@ design, which pock8s takes over in its own step so the two scanners stay one des
 
 - **What a code holds.** One QR code with the talosconfig as plain text, as `qrencode -t ansiutf8 -r
   poctos-talosconfig` shows it (Q140). A code holds at most 2,953 bytes; one Ed25519 context with an `os:reader`
-  certificate is 1.6 to 1.9 KB, version 29 to 32 at level L. Several contexts or an RSA key do not fit and stay
+  certificate is 1.6 to 1.9 KB, version 29 to 32 at level L; one of a cluster made with Talos 1.15, ECDSA on P-384, is
+  2.3 KB, version 36. Several contexts or an RSA key do not fit and stay
   file-only. No gzip, no series of codes: a code of a series (QR structured append) is refused as too large, text
   that no single code of a talosconfig could be (more than 2,953 bytes, only digits or capitals fit that) and text
   that breaks the rules of a paste (`talosconfigFromText`: control characters but tab, CR and LF) as no talosconfig,
@@ -260,7 +261,8 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   or an expired one-time grant a closed dialog is not read as "Android no longer asks". "Open settings" opens the app's
   own details page and nothing else (`AppSettingsPageTest`).
 - **Known limit.** In the JVM test ZXing reads a version 40 code (2,953 bytes) at 1920x1080 only when it fills about 90
-  % of the short side; at 70 % it does not. The guide says to bring the phone closer. A phone's camera read the code of
+  % of the short side; at 70 % it does not. The guide says to bring the phone closer. The version 36 code of a Talos
+  1.15 context (2,341 bytes) is read at 74, 78 and 82 %, not at exactly 70 %; no phone has tried one. A phone's camera read the code of
   an `os:reader` talosconfig on 15 December 2026 (the owner's check); the code's version and the seconds it took were
   not noted. Should a phone fail on a version 30 to 32 code, Q140's option B (gzip) comes back.
 
@@ -1043,8 +1045,8 @@ relies on them and does not build them again. The library also has `upgrade`, wh
   other `TalosException` but `UnknownOutcome`: the node refused or could not be reached, and nothing happened.
   `TalosException.UnknownOutcome`: the write may or may not have happened (a timeout, a call that broke after the
   request left, any status Talos does not give before it acts).
-- **Roles,** as Talos 1.12 to 1.14 check them: reboot and shutdown need `os:operator` or `os:admin`. Another role is
-  `PermissionDenied` before the node does anything.
+- **Roles,** as Talos 1.12 to 1.14 and v1.15.0-rc.0 check them: reboot and shutdown need `os:operator` or `os:admin`.
+  Another role is `PermissionDenied` before the node does anything.
 - **What Talos does.** Reboot stops pods and services and restarts, with no drain and no etcd check. Shutdown cordons
   and drains the Kubernetes node and powers off; only the power button, a BMC or the hypervisor brings it back.
 - **No progress stream.** Progress is followed by polling `machineStatus`.

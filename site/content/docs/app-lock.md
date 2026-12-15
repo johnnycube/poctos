@@ -14,8 +14,9 @@ lock and the vault are the same as pock8s's.
 - The vault is encrypted with AES-256-GCM. Its key sits in the Android Keystore, in StrongBox when the phone has it,
   and can only be used after you authenticate with strong biometrics or the device credential (PIN, pattern or
   password), for every unlock.
-- Talos issues Ed25519 client keys, and the Android Keystore cannot hold or use them for this connection on the
-  Android versions poctos supports. So the private key is stored as text inside its vault entry, sealed with the
+- Talos up to 1.14 issues Ed25519 client keys, and the Android Keystore cannot hold or use them for this connection on
+  the Android versions poctos supports. Clusters made with Talos 1.15 get ECDSA keys; poctos stores every key the same
+  way. So the private key is stored as text inside its vault entry, sealed with the
   vault's key, and decrypted only when a connection is built. The reason: the Keystore offers Ed25519 only from
   Android 13 and where the phone supports it, and the Talos client library cannot sign the connection with a
   Keystore-held Ed25519 key. This is revisited when poctos needs Android 13 and the library can. A read-only key on the

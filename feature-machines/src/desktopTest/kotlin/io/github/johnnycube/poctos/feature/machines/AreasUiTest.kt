@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import io.github.johnnycube.poctos.domain.model.Mount
+import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -86,6 +88,19 @@ class AreasUiTest {
         setContent { PoctosTheme { AreaScreen(MachineSamples.networkAddressesRefused, {}) } }
         onNodeWithTag(AreaTags.link("eth0")).assertExists()
         onNodeWithText("roles do not allow", substring = true).performScrollTo().assertExists()
+    }
+
+    /** The filesystem stands in the mount's line as the gateway names it, the two new in Talos 1.15 included. */
+    @Test
+    fun aMountSaysItsFilesystemByName() = runDesktopComposeUiTest(width = 400, height = 900) {
+        val mounts = listOf(
+            Mount("share", "nas.home:/share", "/var/mnt/share", "nfs", "u-share", readOnly = false, encrypted = false),
+            Mount("cache", "tmpfs", "/var/mnt/cache", "tmpfs", "u-cache", readOnly = false, encrypted = false),
+        )
+        val state = MachineSamples.mounts.copy(content = AreaContent.Mounts(Outcome.Success(Shown.of(mounts, Mount::id))))
+        setContent { PoctosTheme { AreaScreen(state, {}) } }
+        onNodeWithText("nas.home:/share · nfs · ", substring = true).assertExists()
+        onNodeWithText("tmpfs · tmpfs · ", substring = true).assertExists()
     }
 
     @Test

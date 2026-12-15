@@ -29,6 +29,11 @@ talosconfig while doubling the code that handles identities.
 No device probe was run for this decision: the client side (talos-kmp) rules the path out independently of what a given
 device's KeyMint accepts.
 
+Added on 15 December 2026, from the sources of v1.15.0-rc.0: `talosctl` of Talos 1.15 makes new CAs with **ECDSA on
+P-384**, and the client key in a talosconfig follows the CA. A cluster made for 1.14 or older keeps its Ed25519 CA after
+an upgrade. So the sentences above that only Ed25519 keys are met in practice hold for the clusters of today, not for
+those made with 1.15 and later. The decision below covers every key algorithm and stands until it is revisited.
+
 ## Decision
 
 The private key is stored as PEM text inside its vault entry, for every key algorithm:
@@ -57,6 +62,8 @@ The private key is stored as PEM text inside its vault entry, for every key algo
 
 ## Revisit when
 
+- clusters made with Talos 1.15 or later are common: their client keys are ECDSA P-384, for which talos-kmp can already
+  sign with a key of another provider. Whether the Keystore of the supported devices does it was not tried; or
 - poctos raises minSdk to 33 **and** talos-kmp can sign Ed25519 handshakes with a Keystore key; or
 - poctos generates its own key in the Keystore and has the cluster sign a certificate for it (a CSR flow needs the
   Talos CA key or an admin call, so it belongs with the write features, not milestone 1).

@@ -33,10 +33,11 @@ import kotlin.test.assertTrue
  */
 class QrDecodeTest {
     @Test
-    fun `one read-only context fits one code of version 29 to 32, and the largest code is version 40`() {
+    fun `one read-only context fits one code of version 29 to 36, and the largest code is version 40`() {
         assertEquals(29, version(talosconfigOf(ED25519)))
         assertEquals(32, version(talosconfigOf(P256)))
         assertTrue(version(talosconfigOf(REAL_ED25519_HIGH)) in 30..32)
+        assertEquals(36, version(talosconfigOf(P384)))
         assertEquals(40, version(talosconfigOf(QR_MAX_BYTES)))
     }
 
@@ -51,9 +52,23 @@ class QrDecodeTest {
     }
 
     /**
+     * A cluster made with Talos 1.15 has the larger keys: version 36, about 4.5 pixels a module at 70 %. These frames read
+     * at some distances and not at others, for every size of code (this one not at 70 %, at 74 % and 78 % it does); a hand
+     * that moves passes through them.
+     */
+    @Test
+    fun `the analysis size reads the code of a context of Talos 1_15`() {
+        val text = talosconfigOf(P384)
+        for (fill in listOf(0.74, 0.78, 0.82)) {
+            val decoded = QrFrameDecoder().decode(frame(text, 1920, 1080, fill = fill), 1920, 1920, 1080)
+            assertEquals(text, assertIs<QrDecoded.Text>(decoded, "at $fill of the short side").text)
+        }
+    }
+
+    /**
      * The largest code, version 40, has 185 modules with its quiet zone. At 70 % of 1080 pixels that is about 4 pixels a
      * module, and ZXing does not read it from these frames; filling 90 % (about 5.3) it does. One read-only context
-     * is version 29 to 32, so this matters only for a talosconfig near the limit (the guide says to move closer).
+     * is version 29 to 36, so this matters only for a talosconfig near the limit (the guide says to move closer).
      */
     @Test
     fun `the largest code needs to fill most of the frame`() {
@@ -243,6 +258,12 @@ class QrDecodeTest {
 
         /** Real Talos certificates carry a few more extensions: the upper end expected for one Ed25519 context. */
         const val REAL_ED25519_HIGH = 1900
+
+        /**
+         * The same context as `talosctl` v1.15.0-rc.0 writes it: since Talos 1.15 the CA, the certificate and the key are
+         * ECDSA on P-384 (measured on a throwaway `talosctl gen config`, 15 December 2026).
+         */
+        const val P384 = 2341
 
         const val FILL = 0.7
         const val SUB = 3

@@ -22,8 +22,9 @@ planned. The versions are an order, not dates, and nothing on this page is in th
 1.0 is released only after independent security, usability and architecture reviews.
 
 Which Talos versions poctos can talk to follows its client library, talos-kmp. The library aims at the three newest
-Talos minors, 1.12, 1.13 and 1.14 as of 9 December 2026, and counts a minor as tested only where a live run against
-a cluster of that minor is recorded. Older minors may work; nothing is promised for them.
+Talos minors, 1.12, 1.13 and 1.14 as of 15 December 2026, and counts a minor as tested only where a live run against
+a cluster of that minor is recorded. Older minors may work; nothing is promised for them. Talos 1.15 has prereleases
+only and is not supported yet; the library and poctos were tried early against one of them, v1.15.0-rc.0.
 
 ## Not planned
 

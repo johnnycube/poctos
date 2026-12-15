@@ -122,6 +122,31 @@ class TalosconfigImportTest {
         assertEquals(KeyAlgorithm.ECDSA, preview.certificate?.keyAlgorithm)
     }
 
+    /** The talosconfig `talosctl` writes since Talos 1.15: CA, certificate and key are ECDSA on P-384, the key in SEC1 form. */
+    @Test
+    fun theEcdsaP384TalosconfigOfTalos115Works() = runTest {
+        val newer = TestPki(caKeys = TestPki.ec("secp384r1"))
+        val keys = TestPki.ec("secp384r1")
+        val (_, certificate) = newer.client("os:reader", keys = keys)
+        val context = newer.context("new", "10.0.0.1").copy(crt = TestPki.pem(certificate), key = TestPki.pem(keys))
+        val preview = read(newer.talosconfig(null, context)).contexts.single()
+        assertEquals(emptyList(), preview.issues)
+        assertEquals(KeyAlgorithm.ECDSA, preview.certificate?.keyAlgorithm)
+    }
+
+    /** `talosctl gen config --with-pqc` of Talos 1.15: no key poctos can use, said at the import and not at the first call. */
+    @Test
+    fun aPostQuantumTalosconfigIsRefusedForItsKey() = runTest {
+        val provider = org.bouncycastle.jce.provider.BouncyCastleProvider()
+        val keys = java.security.KeyPairGenerator.getInstance("ML-DSA-65", provider).generateKeyPair()
+        val newer = TestPki(caKeys = keys, caSignature = "ML-DSA-65")
+        val (_, certificate) = newer.client("os:reader", keys = keys)
+        val context = newer.context("pqc", "10.0.0.1").copy(crt = TestPki.pem(certificate), key = TestPki.pem(keys.private))
+        val preview = read(newer.talosconfig(null, context)).contexts.single()
+        assertEquals(listOf(ImportIssue.UNSUPPORTED_KEY), preview.issues)
+        assertFalse(preview.importable)
+    }
+
     @Test
     fun garbageIsNotATalosconfigAndTheMessageQuotesNothing() = runTest {
         val secret = "-----BEGIN PRIVATE KEY----- not yaml: [ {"

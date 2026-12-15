@@ -61,7 +61,8 @@ class MinifiedGatewayTest {
     fun anRsaIdentityConnects() = assertConnects("RSA", TestPki.rsa()) { TestPki.pem(it) }
 
     /**
-     * Talos makes Ed25519 CAs, but siderolabs/crypto, which issues its certificates, makes ECDSA and RSA ones too: the
+     * Talos makes Ed25519 CAs up to 1.14 and ECDSA P-384 ones since 1.15; siderolabs/crypto, which issues its
+     * certificates, makes other ECDSA and RSA ones too: the
      * server's and the client's keys are then of the CA's type, and the CA signs ECDSA with the hash of its curve and RSA
      * with SHA-512. The server then signs the handshake with ECDSA or RSA-PSS too.
      */
