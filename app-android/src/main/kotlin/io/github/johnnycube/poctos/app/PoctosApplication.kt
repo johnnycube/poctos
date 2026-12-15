@@ -12,11 +12,12 @@ import io.github.johnnycube.poctos.app.lock.LockTriggers
 import io.github.johnnycube.poctos.app.security.SecureWindowPolicy
 import kotlinx.coroutines.flow.StateFlow
 
-class PoctosApplication :
+/** Open, with its [graph], only for the tests that run the whole app on fakes. */
+open class PoctosApplication :
     Application(),
     QrScanHost {
     /** The compile-time checked dependency graph of the app. */
-    val graph: AppGraph by lazy { createGraphFactory<AppGraph.Factory>().create(this) }
+    open val graph: AppGraph by lazy { createGraphFactory<AppGraph.Factory>().create(this) }
 
     override fun onCreate() {
         super.onCreate()

@@ -1,0 +1,454 @@
+package io.github.johnnycube.poctos.app
+
+import android.Manifest
+import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.Looper
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
+import dev.zacsweers.metro.createGraphFactory
+import io.github.johnnycube.poctos.app.lock.AppLock
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
+import io.github.johnnycube.poctos.domain.port.ClusterRepository
+import io.github.johnnycube.poctos.domain.testing.DemoTalos
+import io.github.johnnycube.poctos.domain.testing.FakeActionLog
+import io.github.johnnycube.poctos.domain.testing.FakeCertificateDates
+import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSession
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
+import io.github.johnnycube.poctos.domain.testing.FakeListSortStore
+import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
+import io.github.johnnycube.poctos.domain.testing.FakePock8sApp
+import io.github.johnnycube.poctos.domain.testing.FakeReauth
+import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
+import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.poctos.domain.testing.SequentialIds
+import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
+import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
+import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
+import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
+import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
+import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
+import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
+import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
+import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
+import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
+import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
+import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
+import io.github.johnnycube.poctos.domain.usecase.logs.FollowLog
+import io.github.johnnycube.poctos.domain.usecase.machine.FindKubernetesApi
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadDisks
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdMembers
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadEtcdStatus
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachine
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadMachineStatus
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadMounts
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadNetwork
+import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
+import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
+import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteWindows
+import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
+import io.github.johnnycube.poctos.domain.usecase.write.RequestWriteWindow
+import io.github.johnnycube.poctos.domain.write.SeenLeaving
+import io.github.johnnycube.poctos.feature.clusters.AddClusterTags
+import io.github.johnnycube.poctos.feature.logs.LINE_SHEET_TAG
+import io.github.johnnycube.poctos.feature.logs.LogsTags
+import io.github.johnnycube.poctos.feature.logs.LogsUseCases
+import io.github.johnnycube.poctos.feature.machines.MachineTags
+import io.github.johnnycube.poctos.feature.machines.MachineUseCases
+import io.github.johnnycube.poctos.feature.machines.MachineWritesUseCases
+import io.github.johnnycube.poctos.feature.machines.MemberColumn
+import io.github.johnnycube.poctos.feature.machines.MembersTags
+import io.github.johnnycube.poctos.feature.machines.WriteTags
+import io.github.johnnycube.poctos.feature.shell.ShellUseCases
+import io.github.johnnycube.poctos.feature.shell.home.HomeTags
+import io.github.johnnycube.poctos.feature.shell.lock.LockTags
+import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlin.time.TestTimeSource
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * The whole app behind its lock, on demo machines: what Esc and Back do to everything that opens over a screen, how the
+ * view of a write can be closed, and what is left of the keys once the app locked. The pieces have tests of their own;
+ * here it is the app's wiring of them.
+ */
+@RunWith(RobolectricTestRunner::class)
+// Tall, so that every row of a lazy list is there.
+@Config(sdk = [Build.VERSION_CODES.BAKLAVA], application = DemoApplication::class, qualifiers = "w411dp-h2600dp")
+class WholeAppKeysTest {
+    private val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+    private val demo = app.graph
+    private val lock = demo.appLock
+
+    init {
+        shadowOf(app as Application).grantPermissions(Manifest.permission.HIDE_OVERLAY_WINDOWS)
+    }
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun unlock() {
+        compose.waitForIdle()
+        compose.runOnUiThread { lock.unlock() }
+        settle()
+        assertTrue(lock.unlocked)
+    }
+
+    private fun settle() {
+        compose.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.waitForIdle()
+    }
+
+    private fun send(code: Int, action: Int, meta: Int = 0, flags: Int = 0) =
+        compose.activity.dispatchKeyEvent(KeyEvent(0, 0, action, code, 0, meta, 0, 0, flags))
+
+    private fun press(code: Int, meta: Int = 0) {
+        compose.runOnUiThread {
+            send(code, KeyEvent.ACTION_DOWN, meta)
+            send(code, KeyEvent.ACTION_UP, meta)
+        }
+        settle()
+    }
+
+    private fun esc() = press(KeyEvent.KEYCODE_ESCAPE)
+
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        settle()
+    }
+
+    private fun tap(tag: String) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+    }
+
+    private fun shown(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    private fun openMembers() {
+        unlock()
+        tap(HomeTags.cluster(DemoTalos.homelab.name))
+        assertTrue(shown(MembersTags.member(WORKER)))
+    }
+
+    private fun openMachine() {
+        openMembers()
+        tap(MembersTags.member(WORKER))
+        assertTrue(shown(WriteTags.OPEN_WINDOW))
+    }
+
+    private fun openShutdownSheet() {
+        openMachine()
+        tap(WriteTags.OPEN_WINDOW)
+        tap(WriteTags.action(MachineActionKind.SHUTDOWN))
+        assertTrue(shown(TYPED_FIELD_TAG))
+    }
+
+    private fun sendShutdown() {
+        openShutdownSheet()
+        compose.onNodeWithTag(TYPED_FIELD_TAG).performTextInput(WORKER)
+        settle()
+        compose.onNodeWithText("Shut down $WORKER").performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        assertEquals(1, sent())
+    }
+
+    private fun sent() = demo.homelab.writes.sent.size
+
+    private fun overview(): List<String> {
+        val groups = mutableListOf<KeyboardShortcutGroup>()
+        compose.activity.onProvideKeyboardShortcuts(groups, null, 0)
+        return groups.flatMap { it.items }.map { it.label.toString() }
+    }
+
+    /** Back, as Esc, closes what is open over the screen, and the screen stays. */
+    @Test
+    fun `back and Esc close the sort sheet and not the list`() {
+        openMembers()
+        for (close in listOf(::back, ::esc)) {
+            tap(MembersTags.SORT)
+            assertTrue(shown(MembersTags.sortChoice(MemberColumn.ROLE)))
+            close()
+            assertFalse(shown(MembersTags.sortChoice(MemberColumn.ROLE)))
+            assertTrue(shown(MembersTags.SORT))
+        }
+        back()
+        assertTrue(shown(HomeTags.cluster(DemoTalos.homelab.name)))
+    }
+
+    @Test
+    fun `back and Esc close a log line and not the log`() {
+        openMachine()
+        tap(MachineTags.KERNEL_LOG)
+        // The log shows its lines in batches.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        settle()
+        for (close in listOf(::back, ::esc)) {
+            compose.onAllNodes(LOG_LINE).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+            settle()
+            assertTrue(shown(LINE_SHEET_TAG))
+            close()
+            assertFalse(shown(LINE_SHEET_TAG))
+            assertTrue(shown(LogsTags.FILTER))
+        }
+    }
+
+    @Test
+    fun `back and Esc close the sheet of a write and send nothing`() {
+        openShutdownSheet()
+        for (close in listOf(::back, ::esc)) {
+            if (!shown(WriteTags.SHEET)) tap(WriteTags.action(MachineActionKind.SHUTDOWN))
+            assertTrue(shown(WriteTags.SHEET))
+            close()
+            assertFalse(shown(WriteTags.SHEET))
+            assertTrue(shown(WriteTags.CLOSE_WINDOW))
+        }
+        assertEquals(0, sent())
+    }
+
+    /** In the import Back goes back one step, as before there were keys. */
+    @Test
+    fun `back and Esc go back one step in the import`() {
+        unlock()
+        tap(HomeTags.ADD)
+        for (close in listOf(::back, ::esc)) {
+            app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "context: lab"))
+            tap(AddClusterTags.PASTE)
+            assertTrue(shown(AddClusterTags.REVIEW))
+            close()
+            assertFalse(shown(AddClusterTags.REVIEW))
+            assertTrue(shown(AddClusterTags.PASTE))
+        }
+        back()
+        assertFalse(shown(AddClusterTags.PASTE))
+    }
+
+    /**
+     * Review M1: however the view of a write is closed while it has no answer, the machine's actions stay off, its
+     * Actions say why, and the view opens again. Then the same while the machine is followed.
+     */
+    @Test
+    fun `no way of closing the view of a write frees the actions`() {
+        demo.homelab.writes.hold = CompletableDeferred()
+        sendShutdown()
+        val ways = mapOf<String, () -> Unit>(
+            "Esc" to ::esc,
+            "Back" to ::back,
+            "the close button" to { compose.onNodeWithContentDescription("Close").performClick().also { settle() } },
+            "the scrim" to { compose.onRoot().performTouchInput { click(Offset(width / 2f, 4f)) }.also { settle() } },
+        )
+        fun closeEveryWay(when_: String, more: Map<String, () -> Unit> = emptyMap()) = (ways + more).forEach { (way, close) ->
+            assertTrue(shown(WriteTags.PROGRESS), "$when_, $way")
+            close()
+            assertFalse(shown(WriteTags.PROGRESS), "$when_, $way")
+            MachineActionKind.entries.forEach { kind -> compose.onNodeWithTag(WriteTags.action(kind)).assertIsNotEnabled() }
+            compose.onNodeWithText("No other write until", substring = true).assertExists()
+            tap(WriteTags.SHOW_PROGRESS)
+        }
+        closeEveryWay("no answer")
+        demo.homelab.writes.release()
+        settle()
+        val button = { compose.onNodeWithText("Close").performSemanticsAction(SemanticsActions.OnClick).also { settle() } }
+        closeEveryWay("followed", mapOf("the button" to { button() }))
+        assertEquals(1, sent())
+    }
+
+    /** Review M2: the lock counts at once, not with the frame that takes the screens away. */
+    @Test
+    fun `between the lock and the next frame no key does anything and the overview is empty`() {
+        openMembers()
+        assertTrue("Refresh" in overview(), "unlocked, the overview has its keys")
+        compose.runOnUiThread {
+            lock.lockNow()
+            assertEquals(emptyList(), overview())
+            send(KeyEvent.KEYCODE_R, KeyEvent.ACTION_DOWN, KeyEvent.META_CTRL_ON)
+            send(KeyEvent.KEYCODE_R, KeyEvent.ACTION_UP, KeyEvent.META_CTRL_ON)
+            send(KeyEvent.KEYCODE_ESCAPE, KeyEvent.ACTION_DOWN)
+            send(KeyEvent.KEYCODE_ESCAPE, KeyEvent.ACTION_UP)
+        }
+        settle()
+        assertTrue(shown(LockTags.SCREEN))
+        assertEquals(emptyList(), overview())
+        unlock()
+        assertTrue(shown(MembersTags.member(WORKER)), "Esc did not leave the list")
+        val calls = demo.homelab.calls.size
+        press(KeyEvent.KEYCODE_R, KeyEvent.META_CTRL_ON)
+        assertTrue(demo.homelab.calls.size > calls, "unlocked, Ctrl+R refreshes")
+    }
+
+    /** Review L1: the first press moves the focus into the filter, which must not get the repeats of a key held a moment longer. */
+    @Test
+    fun `a slash held in a log types nothing into its filter`() {
+        openMachine()
+        tap(MachineTags.KERNEL_LOG)
+        fun filter() = compose.onNodeWithTag(LogsTags.FILTER).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+        fun slash(action: Int, repeat: Int = 0) {
+            compose.runOnUiThread { compose.activity.dispatchKeyEvent(KeyEvent(0, 0, action, KeyEvent.KEYCODE_SLASH, repeat)) }
+            settle()
+        }
+        repeat(4) { slash(KeyEvent.ACTION_DOWN, repeat = it) }
+        slash(KeyEvent.ACTION_UP)
+        compose.onNodeWithTag(LogsTags.FILTER).assertIsFocused()
+        assertEquals("", filter())
+        slash(KeyEvent.ACTION_DOWN)
+        slash(KeyEvent.ACTION_UP)
+        assertEquals("/", filter(), "pressed again it is a character")
+    }
+
+    /** Review L4: Android takes a held key away with a key up of its own when the window loses the focus. */
+    @Test
+    fun `an Esc that Android took away does nothing`() {
+        openMembers()
+        compose.runOnUiThread {
+            send(KeyEvent.KEYCODE_ESCAPE, KeyEvent.ACTION_DOWN)
+            send(KeyEvent.KEYCODE_ESCAPE, KeyEvent.ACTION_UP, flags = KeyEvent.FLAG_CANCELED)
+        }
+        settle()
+        assertTrue(shown(MembersTags.member(WORKER)))
+        esc()
+        assertFalse(shown(MembersTags.member(WORKER)))
+    }
+
+    private companion object {
+        const val WORKER = "talos-worker-1"
+        val LOG_LINE = hasClickAction() and
+            SemanticsMatcher("a line of the log") { "log:" in it.config.getOrNull(SemanticsProperties.TestTag).orEmpty() }
+    }
+}
+
+/** The app on [DemoGraph]: the real graph needs the AndroidKeyStore and SQLCipher, which Robolectric has not. */
+class DemoApplication : PoctosApplication() {
+    override val graph: DemoGraph by lazy { DemoGraph(createGraphFactory<AppGraph.Factory>().create(this)) }
+}
+
+/** The app's graph with fakes behind the lock and the screens, and everything else the app's own. */
+class DemoGraph(app: AppGraph) : AppGraph by app {
+    private val clusters = FakeClusterRepository(
+        // The demo's own certificate may only read.
+        DemoTalos.clusters.map { it.copy(identity = it.identity.copy(roles = Fixtures.roles(TalosRole.ADMIN))) },
+    )
+    private val sessions = FakeClusterSessions(script = DemoTalos::script)
+    private val vault = FakeCredentialVault(unlocked = true)
+    private val time = TestTime(Instant.parse("2026-12-05T10:00:00Z"))
+    private val network = FakeLocalNetworkAccess()
+    private val sorts = FakeListSortStore()
+    private val pock8s = FakePock8sApp()
+    private val log = FakeActionLog()
+    private val seen = SeenLeaving()
+    private val reauth = FakeReauth()
+    private val marks = TestTimeSource()
+    private val authority = TestWriteAuthority(marks, reauth, clusters)
+    private val certificates = CheckCertificates(FakeCertificateDates(), time)
+    private val store = ClusterStore(clusters, vault)
+    val homelab: FakeClusterSession get() = sessions.session(DemoTalos.homelab.id)
+
+    override val appLock = AppLock(
+        UnlockApp(vault, sessions),
+        LockApp(sessions, vault, authority.window),
+        vault.state,
+        marks,
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        authority.window,
+        onLock = {},
+        canPrompt = { false },
+    )
+    override val clusterRepository: ClusterRepository = clusters
+    override val whileUnlocked = WhileUnlocked(sessions)
+    override val observeVaultState = ObserveVaultState(vault)
+    override val importClusters = ImportClusters(store, SequentialIds("id-"), time)
+    override val previewTalosconfig =
+        PreviewTalosconfig(FakeTalosconfigReader(Outcome.Success(TalosconfigPreview("lab", listOf(Fixtures.context("lab"))))), clusters)
+    override val shellUseCases = ShellUseCases(
+        ObserveClusters(clusters),
+        RemoveCluster(clusters, vault, sessions),
+        certificates,
+        ObserveWriteWindows(authority.window),
+    )
+    override val machineUseCases = MachineUseCases(
+        LoadMembers(sessions, clusters),
+        LoadMachineStatus(sessions),
+        LoadMachine(sessions),
+        ObserveReloads(sessions),
+        RequestLocalNetworkAccess(network, sessions),
+        whileUnlocked,
+        LoadEtcdStatus(sessions),
+        LoadEtcdMembers(sessions),
+        LoadCertificateNotices(clusters, certificates),
+        LoadDisks(sessions),
+        LoadNetwork(sessions),
+        LoadMounts(sessions),
+        LoadListSort(sorts),
+        SaveListSort(sorts),
+        FindKubernetesApi(sessions),
+        CheckPock8s(pock8s),
+        OpenInPock8s(pock8s, sessions),
+    )
+    override val machineWritesUseCases = MachineWritesUseCases(
+        ObserveWriteAccess(clusters, authority.window),
+        RequestWriteWindow(clusters, authority.window, reauth, authority.openWriteWindow),
+        CloseWriteWindow(authority.window),
+        ObserveLastWrite(log),
+        PlanMachineWrite(clusters, sessions, authority.window, log, seen, time),
+        authority.sendMachineWrite(clusters, sessions, log, seen, time, SequentialIds("attempt-")),
+        FollowMachineWrite(sessions, marks, seen, time),
+        ObserveReloads(sessions),
+        whileUnlocked,
+    )
+    override val logsUseCases = LogsUseCases(
+        FollowLog(sessions),
+        ObserveReloads(sessions),
+        RequestLocalNetworkAccess(network, sessions),
+        whileUnlocked,
+    )
+}
