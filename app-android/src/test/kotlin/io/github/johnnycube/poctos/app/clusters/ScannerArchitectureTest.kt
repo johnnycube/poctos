@@ -350,40 +350,41 @@ class ScannerArchitectureTest {
         ).forEach { plant -> assertTrue(forbiddenIn(codeOf(plant)).isNotEmpty(), plant) }
     }
 
-    /**
-     * The file without its comments, joined: a call may span lines. A line that starts a comment is dropped up to the end
-     * of that comment, and what follows the comment on its last line is kept, so code after `/* x */` is scanned too. A
-     * comment at the end of a line of code stays: it can add a false hit, never hide code. No branch for a line that
-     * starts with `*`: outside a comment such a line is code (a spread argument), and inside one the open comment drops
-     * it anyway. pock8s's stripper is the same.
-     */
-    private fun codeOf(text: String): String {
-        val kept = mutableListOf<String>()
-        var inComment = false
-        for (line in text.lines()) {
-            val trimmed = line.trimStart()
-            when {
-                inComment || trimmed.startsWith("/*") -> {
-                    val from = if (inComment) 0 else line.indexOf("/*") + 2
-                    val end = line.indexOf("*/", from)
-                    inComment = end < 0
-                    if (end >= 0) kept += line.substring(end + 2)
+    /** [codeOf] and [forbiddenIn] read `app/clipboard` too (`ClipboardArchitectureTest`). */
+    internal companion object {
+        /**
+         * The file without its comments, joined: a call may span lines. A line that starts a comment is dropped up to the end
+         * of that comment, and what follows the comment on its last line is kept, so code after `/* x */` is scanned too. A
+         * comment at the end of a line of code stays: it can add a false hit, never hide code. No branch for a line that
+         * starts with `*`: outside a comment such a line is code (a spread argument), and inside one the open comment drops
+         * it anyway. pock8s's stripper is the same.
+         */
+        internal fun codeOf(text: String): String {
+            val kept = mutableListOf<String>()
+            var inComment = false
+            for (line in text.lines()) {
+                val trimmed = line.trimStart()
+                when {
+                    inComment || trimmed.startsWith("/*") -> {
+                        val from = if (inComment) 0 else line.indexOf("/*") + 2
+                        val end = line.indexOf("*/", from)
+                        inComment = end < 0
+                        if (end >= 0) kept += line.substring(end + 2)
+                    }
+                    trimmed.startsWith("//") -> Unit
+                    else -> kept += line
                 }
-                trimmed.startsWith("//") -> Unit
-                else -> kept += line
             }
+            return kept.joinToString("\n")
         }
-        return kept.joinToString("\n")
-    }
 
-    private fun forbiddenIn(text: String): List<String> {
-        val code = ALLOWED_SPANS.fold(text) { kept, span -> span.replace(kept, " ") }
-        return FORBIDDEN.filter { it in code } +
-            FORBIDDEN_ANY_CASE.filter { code.contains(it, ignoreCase = true) } +
-            FORBIDDEN_PATTERNS.filter { it.containsMatchIn(code) }.map { it.pattern }
-    }
+        internal fun forbiddenIn(text: String): List<String> {
+            val code = ALLOWED_SPANS.fold(text) { kept, span -> span.replace(kept, " ") }
+            return FORBIDDEN.filter { it in code } +
+                FORBIDDEN_ANY_CASE.filter { code.contains(it, ignoreCase = true) } +
+                FORBIDDEN_PATTERNS.filter { it.containsMatchIn(code) }.map { it.pattern }
+        }
 
-    private companion object {
         /** The module directory is the working directory of its unit tests. */
         val SOURCE_DIR = File("src/main/kotlin/io/github/johnnycube/poctos/app/clusters")
 

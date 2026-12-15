@@ -250,6 +250,29 @@ class QrScanActivityTest {
         assertEquals(emptyList(), camera.calls)
     }
 
+    /**
+     * Review of 0.5.1 (B1p), L4: a bind that throws ends the scan with "no camera", and lets go of the camera, since some of
+     * the use cases may be bound already. Planted: the release handed over only after the bind; a failure not caught.
+     */
+    @Test
+    fun `a bind that fails says no camera and releases it`() {
+        listOf(IllegalArgumentException("no camera can do this"), IllegalStateException("bound elsewhere")).forEach { failure ->
+            camera.calls.clear()
+            camera.bindFailure = failure
+            withCamera()
+            val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
+            idle()
+
+            assertTrue(controller.get().isFinishing, "$failure")
+            assertEquals(QrScanActivity.RESULT_NO_CAMERA, shadowOf(controller.get()).resultCode, "$failure")
+            assertEquals(1, camera.releasesAfterBind, "$failure")
+
+            controller.pause().stop()
+            assertEquals(QrScanActivity.RESULT_NO_CAMERA, shadowOf(controller.get()).resultCode, "the stop keeps the result")
+            assertEquals(1, camera.releasesAfterBind, "released once")
+        }
+    }
+
     /** A provider that fails while the scan waits still says there is no camera. */
     @Test
     fun `a provider failing while the scan waits says no camera`() {

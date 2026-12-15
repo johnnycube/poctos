@@ -18,6 +18,9 @@ import java.util.concurrent.ExecutionException
 internal class FakeScanCamera : ScanCamera {
     val calls = mutableListOf<String>()
 
+    /** What the next binds throw, as CameraX does for a camera it cannot open with these use cases. */
+    var bindFailure: RuntimeException? = null
+
     /** The unbinds after the last bind: the camera let go of once the use cases were handed over. */
     val releasesAfterBind: Int
         get() {
@@ -27,6 +30,7 @@ internal class FakeScanCamera : ScanCamera {
 
     override fun bind(owner: LifecycleOwner, selector: CameraSelector, vararg useCases: UseCase) {
         calls += "bind"
+        bindFailure?.let { throw it }
     }
 
     override fun unbindAll() {

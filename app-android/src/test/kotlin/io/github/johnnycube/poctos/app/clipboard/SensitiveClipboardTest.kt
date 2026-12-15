@@ -132,6 +132,42 @@ class SensitiveClipboardTest {
         assertFalse(clipboard.sensitiveCopyHeld!!.value)
     }
 
+    /**
+     * Review of 0.5.1 (B1p), L2: the earlier copy is still known to be the app's after a refused one, so the screen going
+     * off still clears it, without the read Android refuses then. Planted: `knownOurs = false` on a refusal.
+     */
+    @Test
+    fun aRefusedCopyLeavesTheEarlierOneKnownSoTheScreenGoingOffClearsIt() = runTest {
+        val clipboard = clipboard()
+        clipboard.onReadable()
+        assertTrue(clipboard.copy("FAKE-test-earlier", sensitive = true))
+        port.refuses = true
+        assertFalse(clipboard.copy("FAKE-test-refused", sensitive = true))
+
+        screenOn = false
+        port.readable = false
+        clipboard.onScreenOff()
+        assertNull(port.clip, "cleared as the screen went off")
+        assertEquals(1, port.unseenClears)
+    }
+
+    /**
+     * The same review: a refused copy replaced nothing, so a sensitive clip of an ended process is still looked for at the
+     * next focus. Planted: `orphanChecked = true` before the refused put.
+     */
+    @Test
+    fun aRefusedCopyStillLetsTheNextFocusAdoptAClipOfAnEndedProcess() = runTest {
+        port.clip = FakeClipboard.Clip("FAKE-test-orphan", sensitive = true, marker = "old-process")
+        port.age = 90.seconds
+        port.refuses = true
+        val clipboard = clipboard()
+        assertFalse(clipboard.copy("FAKE-test-refused", sensitive = true))
+        assertEquals("FAKE-test-orphan", port.clip?.text)
+
+        clipboard.onReadable()
+        assertNull(port.clip, "the clip of the ended process is past its 60 seconds")
+    }
+
     /** Nothing was copied, so nothing is held and no timer runs. */
     @Test
     fun aRefusedCopyIsNotHeld() = runTest {
