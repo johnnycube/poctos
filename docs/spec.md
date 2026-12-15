@@ -1384,7 +1384,9 @@ progress**. It has an end, so nobody is locked out: the write's answer, which co
 machine back or off, or 10 minutes after the answer (`LATE_AFTER`), when the following behind a closed view stops. While
 the app is locked nothing is followed, and the 10 minutes go on. A refusal, a write not sent and an unknown outcome hold
 nothing once their view is closed: to send again after an unknown outcome is the user's decision, with a confirmation
-that names it.
+that names it. The hold has limits: it is that of one registration of the cluster and one run of the screen. The same
+cluster imported twice, a restarted app and a machine that discovery reports under another name start without it; a second
+write then still needs a window and its own whole confirmation (backlog P2-34).
 
 **One write authority.** The app has one write authority, built by its graph: one `WriteWindow`, whose
 re-authentication verifier is fixed when it is built, on the graph's `ClusterRepository`. The guarantee is identity,

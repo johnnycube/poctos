@@ -101,7 +101,7 @@ class MachineWritesUiTest {
             state = ended
             waitForIdle()
             MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsEnabled() }
-            onNodeWithText("poctos has news of the last reboot.").assertExists()
+            onNodeWithText("Show progress says what poctos saw of the last reboot.").assertExists()
             onNodeWithTag(WriteTags.SHOW_PROGRESS).assertExists()
         }
     }

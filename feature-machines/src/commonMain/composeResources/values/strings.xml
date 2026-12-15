@@ -188,7 +188,7 @@
     <string name="write_role_not_shutdown">This certificate's role, %1$s, may not shut down.</string>
     <string name="write_busy">A write to this machine is under way.</string>
     <string name="write_busy_hidden">A %1$s of this machine is under way. No other write until poctos has seen how it ended, or for about 10 minutes.</string>
-    <string name="write_ended_hidden">poctos has news of the last %1$s.</string>
+    <string name="write_ended_hidden">Show progress says what poctos saw of the last %1$s.</string>
     <string name="write_show_progress">Show progress</string>
     <string name="write_last">Last write to this machine: %1$s, %2$s.</string>
     <string name="write_last_unknown">Last write to this machine: %1$s, outcome unknown. Check the machine before you send another.</string>

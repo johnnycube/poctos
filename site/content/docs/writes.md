@@ -111,8 +111,10 @@ and sends nothing if a member went down, or was sent a write, in the meantime.
 The sheet closes into a progress view before the call starts, so one confirmation sends one write. While it is on its
 way and while poctos follows it, the machine's actions are disabled, also after you closed the progress view: the write
 goes on, the Actions say so, and **Show progress** opens the view again. They are free once the machine is back or off,
-and at the latest 10 minutes after the machine took the write. A write ends in one of these ways, each shown as
-such:
+and at the latest 10 minutes after the machine took the write. poctos does not know this for the same machine in a cluster
+you imported a second time, or after poctos was closed: look at the machine before you send another write there.
+
+A write ends in one of these ways, each shown as such:
 
 - **Started.** The machine accepted it. poctos then looks at the machine's status every 3 seconds and shows each step
   it saw: leaving, out of reach, booting, and running and ready again. A machine that was shut down is off once it has
