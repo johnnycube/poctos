@@ -9,7 +9,7 @@ class LicenceIndexTest {
     private val json = """
         {"version": 1, "entries": [
           {"id": "poctos", "group": "app", "name": "poctos", "texts": ["Apache-2.0.txt", "poctos-NOTICE.txt"]},
-          {"id": "talos-kmp", "group": "libraries", "name": "talos-kmp", "texts": ["Apache-2.0.txt", "talos-kmp-NOTICE.txt"], "modules": ["io.github.johnnycube:talos-kmp-api", "io.github.johnnycube:talos-kmp-client"]},
+          {"id": "talos-kmp", "group": "libraries", "name": "talos-kmp", "texts": ["Apache-2.0.txt", "talos-kmp-NOTICE.txt"], "modules": ["io.github.johnnycube:talos-kmp-protocol", "io.github.johnnycube:talos-kmp-client"]},
           {"id": "bouncycastle", "group": "libraries", "name": "Bouncy Castle", "texts": ["BC.txt"], "modules": ["org.bouncycastle:*"]},
           {"id": "wire", "group": "libraries", "name": "Wire", "texts": ["Apache-2.0.txt"], "modules": ["com.squareup.wire:*"]},
           {"id": "talos-protos", "group": "protocol", "name": "Talos protocol definitions", "texts": ["MPL-2.0.txt"]},
@@ -18,7 +18,7 @@ class LicenceIndexTest {
     """.trimIndent()
     private val entries = LicenceIndex.parse(json)
     private val modules = setOf(
-        "io.github.johnnycube:talos-kmp-api", "io.github.johnnycube:talos-kmp-client", "org.bouncycastle:bcprov-jdk18on",
+        "io.github.johnnycube:talos-kmp-protocol", "io.github.johnnycube:talos-kmp-client", "org.bouncycastle:bcprov-jdk18on",
         "com.squareup.wire:wire-runtime", "androidx.core:core",
     )
     private val app = "poctos\nCopyright\n".toByteArray()
@@ -55,9 +55,9 @@ class LicenceIndexTest {
 
     @Test
     fun `a module of a library of this project is listed by its exact name`() {
-        assertTrue(LicenceIndex.matches("io.github.johnnycube:talos-kmp-api", "io.github.johnnycube:talos-kmp-api"))
-        assertFalse(LicenceIndex.matches("io.github.johnnycube:talos-kmp-api", "io.github.johnnycube:talos-kmp-client"))
-        assertFalse(LicenceIndex.matches("io.github.johnnycube:talos-kmp-*", "io.github.johnnycube:talos-kmp-api"))
+        assertTrue(LicenceIndex.matches("io.github.johnnycube:talos-kmp-protocol", "io.github.johnnycube:talos-kmp-protocol"))
+        assertFalse(LicenceIndex.matches("io.github.johnnycube:talos-kmp-protocol", "io.github.johnnycube:talos-kmp-client"))
+        assertFalse(LicenceIndex.matches("io.github.johnnycube:talos-kmp-*", "io.github.johnnycube:talos-kmp-protocol"))
     }
 
     @Test
