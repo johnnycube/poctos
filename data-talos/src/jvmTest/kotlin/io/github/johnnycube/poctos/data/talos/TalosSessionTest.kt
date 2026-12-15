@@ -6,6 +6,9 @@ import cosi.resource.Resource
 import cosi.resource.Spec
 import dev.talos.api.common.Metadata
 import dev.talos.api.common.NetIP
+import dev.talos.api.machine.ServiceInfo
+import dev.talos.api.machine.ServiceList
+import dev.talos.api.machine.ServiceListResponse
 import dev.talos.api.machine.Version
 import dev.talos.api.machine.VersionInfo
 import dev.talos.api.machine.VersionResponse
@@ -18,6 +21,7 @@ import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
+import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
@@ -46,6 +50,7 @@ import kotlin.test.assertTrue
 import kotlin.time.TimeSource
 import kotlin.time.Duration.Companion.seconds
 import cosi.resource.Metadata as CosiMetadata
+import dev.talos.api.machine.ServiceHealth as ProtoServiceHealth
 import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
 
 /** The gateway against a fake apid with an Ed25519 CA and required client certificates. */
@@ -155,6 +160,37 @@ class TalosSessionTest {
                 val status = (session.machineStatus("10.20.0.11") as Outcome.Success).value
                 assertEquals(stage.name, "MACHINE_STAGE_${status.stage}")
             }
+        }
+    }
+
+    /** Each health is shown as what it is: an unhealthy service read as unknown would look like no finding at all. */
+    @Test
+    fun theHealthOfAServiceMapsIntoTheDomain() = runBlocking<Unit> {
+        val services = listOf(
+            ServiceInfo(id = "etcd", state = "Running", health = ProtoServiceHealth(healthy = true)),
+            ServiceInfo(id = "kubelet", state = "Running", health = ProtoServiceHealth(healthy = false, last_message = "probe failed")),
+            ServiceInfo(id = "machined", state = "Running", health = ProtoServiceHealth(unknown = true)),
+        )
+        apid.answer("/machine.MachineService/ServiceList", ServiceListResponse(listOf(ServiceList(services = services))))
+        val shown = session().use { it.services("10.20.0.11") }.let { (it as Outcome.Success).value }
+        assertEquals(
+            mapOf("etcd" to ServiceHealth.HEALTHY, "kubelet" to ServiceHealth.UNHEALTHY, "machined" to ServiceHealth.UNKNOWN),
+            shown.associate { it.id to it.health },
+        )
+        assertEquals("probe failed", shown.single { it.id == "kubelet" }.healthMessage)
+    }
+
+    /** The factory's call timeout is the client's: the library's own default is 15 seconds. */
+    @Test
+    fun theCallTimeoutReachesTheLibrary() = runBlocking<Unit> {
+        holdVersion()
+        val short = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window), callTimeout = 1.seconds)
+        val cluster = Fixtures.cluster(endpoints = listOf(apid.endpoint)).copy(caPem = TestPki.pem(pki.ca))
+        val session = (short.create(cluster) { Outcome.Success(identity()) } as Outcome.Success).value
+        session.use {
+            val start = TimeSource.Monotonic.markNow()
+            assertEquals(Outcome.Failure(TalosFailure.Timeout), it.version(null))
+            assertTrue(start.elapsedNow() < 6.seconds, "ended after ${start.elapsedNow()}")
         }
     }
 
