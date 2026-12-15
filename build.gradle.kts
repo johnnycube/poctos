@@ -567,9 +567,10 @@ project(":$fenceWritesModule") {
     tasks.matching { it.name == "checkKotlinAbi" }.configureEach { mustRunAfter("updateKotlinAbi") }
 }
 // The app's unit tests read the Kotlin files of every module (AndroidRegexArchitectureTest: every regex of the main code
-// reads the same on Android's engine; KeyboardPrivacyProvidersTest: no module but the app provides the keyboard privacy);
+// reads the same on Android's engine; KeyboardPrivacyProvidersTest: no module but the app provides the keyboard privacy;
+// WebLinkArchitectureTest: no other way to the web, Java files too);
 // only those, so a change in docs or the site leaves their results in the cache.
-val kotlinFiles = repositoryFiles.matching { include("**/*.kt") }
+val kotlinFiles = repositoryFiles.matching { include("**/*.kt", "**/*.java") }
 val kotlinReaders = mapOf<String, String?>(
     ":app-android" to null,
 )
