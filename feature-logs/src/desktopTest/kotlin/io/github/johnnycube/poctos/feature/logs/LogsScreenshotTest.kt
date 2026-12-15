@@ -9,53 +9,57 @@ class LogsScreenshotTest {
 
     /** Following a service's log: wrapped on a phone, a line to a row with the toolbar in one row on wider windows. */
     @Test
-    fun serviceLog() = ScreenshotMatrix.capture("logs") { LogsScreen(LogSamples.kubelet, {}, {}) }
+    fun serviceLog() = ScreenshotMatrix.capture("logs") { LogsScreen(LogSamples.kubelet, {}, { true }) }
 
     @Test
-    fun kernelLog() = ScreenshotMatrix.capture("logs-kernel") { LogsScreen(LogSamples.kernel, {}, {}) }
+    fun kernelLog() = ScreenshotMatrix.capture("logs-kernel") { LogsScreen(LogSamples.kernel, {}, { true }) }
 
     /** Paused: Follow off, the pill with the count, the note for what the buffer let go and the marker of a skip. */
     @Test
-    fun paused() = ScreenshotMatrix.capture("logs-paused") { LogsScreen(LogSamples.paused, {}, {}) }
+    fun paused() = ScreenshotMatrix.capture("logs-paused") { LogsScreen(LogSamples.paused, {}, { true }) }
 
     @Test
-    fun filtered() = ScreenshotMatrix.capture("logs-filtered") { LogsScreen(LogSamples.filtered, {}, {}) }
+    fun filtered() = ScreenshotMatrix.capture("logs-filtered") { LogsScreen(LogSamples.filtered, {}, { true }) }
 
     @Test
-    fun filteredEmpty() = ScreenshotMatrix.capture("logs-filtered-empty", phone) { LogsScreen(LogSamples.filteredEmpty, {}, {}) }
+    fun filteredEmpty() = ScreenshotMatrix.capture("logs-filtered-empty", phone) { LogsScreen(LogSamples.filteredEmpty, {}, { true }) }
 
     @Test
-    fun waiting() = ScreenshotMatrix.capture("logs-quiet", phone) { LogsScreen(LogSamples.quiet, {}, {}) }
+    fun waiting() = ScreenshotMatrix.capture("logs-quiet", phone) { LogsScreen(LogSamples.quiet, {}, { true }) }
 
     /** The stream ended: the lines stay under the banner with Follow again. */
     @Test
-    fun ended() = ScreenshotMatrix.capture("logs-ended") { LogsScreen(LogSamples.ended, {}, {}) }
+    fun ended() = ScreenshotMatrix.capture("logs-ended") { LogsScreen(LogSamples.ended, {}, { true }) }
 
     @Test
-    fun endedEmpty() = ScreenshotMatrix.capture("logs-ended-empty", phone) { LogsScreen(LogSamples.endedEmpty, {}, {}) }
+    fun endedEmpty() = ScreenshotMatrix.capture("logs-ended-empty", phone) { LogsScreen(LogSamples.endedEmpty, {}, { true }) }
 
     @Test
-    fun followedAgain() = ScreenshotMatrix.capture("logs-followed-again", phone) { LogsScreen(LogSamples.followedAgain, {}, {}) }
+    fun followedAgain() = ScreenshotMatrix.capture("logs-followed-again", phone) { LogsScreen(LogSamples.followedAgain, {}, { true }) }
 
     /** The stream broke while lines were shown: the failure over them, calm, and Follow again. */
     @Test
-    fun broke() = ScreenshotMatrix.capture("logs-broke") { LogsScreen(LogSamples.broke, {}, {}) }
+    fun broke() = ScreenshotMatrix.capture("logs-broke") { LogsScreen(LogSamples.broke, {}, { true }) }
 
     @Test
-    fun refused() = ScreenshotMatrix.capture("logs-refused", phone) { LogsScreen(LogSamples.refused, {}, {}) }
+    fun refused() = ScreenshotMatrix.capture("logs-refused", phone) { LogsScreen(LogSamples.refused, {}, { true }) }
 
     @Test
-    fun localNetwork() = ScreenshotMatrix.capture("logs-local-network", phone) { LogsScreen(LogSamples.localNetwork, {}, {}) }
+    fun localNetwork() = ScreenshotMatrix.capture("logs-local-network", phone) { LogsScreen(LogSamples.localNetwork, {}, { true }) }
 
     @Test
-    fun tlsVersion() = ScreenshotMatrix.capture("logs-tls-version", phone) { LogsScreen(LogSamples.tlsVersion, {}, {}) }
+    fun tlsVersion() = ScreenshotMatrix.capture("logs-tls-version", phone) { LogsScreen(LogSamples.tlsVersion, {}, { true }) }
 
     /** One line in full: a sheet on a phone, a popover on wider windows. */
     @Test
-    fun lineOpen() = ScreenshotMatrix.capture("logs-line") { LogsScreen(LogSamples.lineOpen, {}, {}) }
+    fun lineOpen() = ScreenshotMatrix.capture("logs-line") { LogsScreen(LogSamples.lineOpen, {}, { true }) }
 
     @Test
-    fun copied() = ScreenshotMatrix.capture("logs-copied", phone) { LogsScreen(LogSamples.copiedNewest, {}, {}) }
+    fun copied() = ScreenshotMatrix.capture("logs-copied", phone) { LogsScreen(LogSamples.copiedNewest, {}, { true }) }
+
+    /** Android refused the copy: said in the notice's place, in words of its own. */
+    @Test
+    fun copyRefused() = ScreenshotMatrix.capture("logs-copy-refused", phone) { LogsScreen(LogSamples.copyRefused, {}, { true }) }
 
     /**
      * The log in the pane beside its machine, at the width the shell gives it (the shell cannot show feature screens in
@@ -63,25 +67,25 @@ class LogsScreenshotTest {
      */
     @Test
     fun besideItsMachine() {
-        ScreenshotMatrix.capture("logs-pane", listOf(ScreenshotSize.MEDIUM), width = 396) { LogsScreen(LogSamples.kubelet, {}, {}) }
+        ScreenshotMatrix.capture("logs-pane", listOf(ScreenshotSize.MEDIUM), width = 396) { LogsScreen(LogSamples.kubelet, {}, { true }) }
         ScreenshotMatrix.capture("logs-pane-expanded", listOf(ScreenshotSize.EXPANDED), width = 794) {
-            LogsScreen(LogSamples.paused, {}, {})
+            LogsScreen(LogSamples.paused, {}, { true })
         }
     }
 
     /** The largest font on a narrow phone: the toolbar wraps, nothing is cut, the failure is shown whole. */
     @Test
     fun largeFontOnANarrowPhone() {
-        ScreenshotMatrix.capture("logs-large-font", phone, width = 320, fontScale = 2f) { LogsScreen(LogSamples.paused, {}, {}) }
-        ScreenshotMatrix.capture("logs-broke-large-font", phone, width = 320, fontScale = 2f) { LogsScreen(LogSamples.broke, {}, {}) }
+        ScreenshotMatrix.capture("logs-large-font", phone, width = 320, fontScale = 2f) { LogsScreen(LogSamples.paused, {}, { true }) }
+        ScreenshotMatrix.capture("logs-broke-large-font", phone, width = 320, fontScale = 2f) { LogsScreen(LogSamples.broke, {}, { true }) }
         ScreenshotMatrix.capture("logs-failed-large-font", phone, width = 320, height = 1100, fontScale = 2f) {
-            LogsScreen(LogSamples.localNetwork, {}, {})
+            LogsScreen(LogSamples.localNetwork, {}, { true })
         }
     }
 
     /** A large font on a wider window stacks the filter over the toggles too, as a phone does. */
     @Test
     fun largeFontOnAWiderWindow() = ScreenshotMatrix.capture("logs-wide-large-font", listOf(ScreenshotSize.MEDIUM), fontScale = 2f) {
-        LogsScreen(LogSamples.kubelet, {}, {})
+        LogsScreen(LogSamples.kubelet, {}, { true })
     }
 }

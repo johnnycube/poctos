@@ -37,7 +37,7 @@ private const val LINE_LENGTH = 16 * 1024
  * characters; its menu offers Copy and Select all only (Q59). `LineSheetCopyTest` in app-android holds it to that.
  */
 @Composable
-internal fun LineSheet(row: LogRow.Line, onIntent: (LogsIntent) -> Unit, onCopy: (String) -> Unit) {
+internal fun LineSheet(row: LogRow.Line, onIntent: (LogsIntent) -> Unit, onCopy: (String) -> Boolean) {
     val line = row.line
     Overlay(
         title = stringResource(Res.string.logs_line_title),
@@ -68,8 +68,8 @@ internal fun LineSheet(row: LogRow.Line, onIntent: (LogsIntent) -> Unit, onCopy:
                 )
             }
             SecondaryButton(onClick = {
-                onCopy(LogCopy.clean(line.text))
-                onIntent(LogsIntent.Copied(1, 1))
+                val copied = onCopy(LogCopy.clean(line.text))
+                onIntent(LogsIntent.Copied(1, 1, refused = !copied))
             }) { Text(stringResource(Res.string.logs_copy_line)) }
         }
     }

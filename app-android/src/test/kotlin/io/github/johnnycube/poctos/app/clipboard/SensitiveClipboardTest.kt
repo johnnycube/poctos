@@ -28,8 +28,13 @@ class SensitiveClipboardTest {
         var age: Duration? = null
         var clears = 0
 
-        override fun put(text: CharSequence, sensitive: Boolean, marker: String) {
+        /** The platform refuses the next clips, as Android does for one too large for its transaction. */
+        var refuses = false
+
+        override fun put(text: CharSequence, sensitive: Boolean, marker: String): Boolean {
+            if (refuses) return false
             clip = Clip(text.toString(), sensitive, marker)
+            return true
         }
 
         /** Another app copies: no marker of ours. */
@@ -106,6 +111,36 @@ class SensitiveClipboardTest {
         assertEquals("[31mERROR[0m token=abc\n", port.clip?.text)
         clipboard.copy("talosctl dmesg\u001B]0;x\u0007", sensitive = false)
         assertEquals("talosctl dmesg]0;x", port.clip?.text)
+    }
+
+    /**
+     * A refused copy says so and changes nothing: the earlier sensitive copy is still on the clipboard, so it is still
+     * held, and still cleared when its own 60 seconds are up. Planted: the refused copy forgets the earlier one.
+     */
+    @Test
+    fun aRefusedCopyLeavesTheEarlierOneAndItsClear() = runTest {
+        val clipboard = clipboard()
+        assertTrue(clipboard.copy("FAKE-test-earlier", sensitive = true))
+        elapse(30.seconds)
+        port.refuses = true
+        assertFalse(clipboard.copy("FAKE-test-refused", sensitive = true))
+        assertFalse(clipboard.copy("FAKE-test-refused", sensitive = false))
+        assertEquals("FAKE-test-earlier", port.clip?.text)
+        assertTrue(clipboard.sensitiveCopyHeld!!.value)
+        elapse(30.seconds)
+        assertNull(port.clip, "the earlier copy goes when its own time is up")
+        assertFalse(clipboard.sensitiveCopyHeld!!.value)
+    }
+
+    /** Nothing was copied, so nothing is held and no timer runs. */
+    @Test
+    fun aRefusedCopyIsNotHeld() = runTest {
+        val clipboard = clipboard()
+        port.refuses = true
+        assertFalse(clipboard.copy("FAKE-test-refused", sensitive = true))
+        assertFalse(clipboard.sensitiveCopyHeld!!.value)
+        elapse(60.seconds)
+        assertEquals(0, port.clears)
     }
 
     @Test

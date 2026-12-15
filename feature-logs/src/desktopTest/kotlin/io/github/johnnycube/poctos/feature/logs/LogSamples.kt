@@ -95,4 +95,6 @@ object LogSamples {
     )
 
     val copiedNewest = kubelet.copy(copied = Copied(3_000, 5_000))
+
+    val copyRefused = kubelet.copy(copied = Copied(3_000, 5_000, refused = true))
 }

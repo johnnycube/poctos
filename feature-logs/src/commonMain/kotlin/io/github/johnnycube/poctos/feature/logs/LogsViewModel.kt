@@ -127,7 +127,7 @@ class LogsViewModel(
                 updateView { it.copy(selected = row) }
             }
             LogsIntent.CloseLine -> updateView { it.copy(selected = null) }
-            is LogsIntent.Copied -> updateView { it.copy(copied = Copied(intent.lines, intent.of)) }
+            is LogsIntent.Copied -> updateView { it.copy(copied = Copied(intent.lines, intent.of, intent.refused)) }
             LogsIntent.CopiedSaid -> updateView { it.copy(copied = null) }
             LogsIntent.Retry -> attempts.update { it + 1 }
             LogsIntent.Resolve -> viewModelScope.launch { useCases.requestLocalNetworkAccess() }

@@ -64,8 +64,11 @@ sealed interface LogRow {
     data class Marker(override val key: Long, val marker: LogMarker) : LogRow
 }
 
-/** [lines] of the [of] lines shown went to the clipboard: the newest, when not all fit. */
-data class Copied(val lines: Int, val of: Int)
+/**
+ * [lines] of the [of] lines shown went to the clipboard: the newest, when not all fit. [refused]: the platform did not
+ * take them, and the clipboard is as it was.
+ */
+data class Copied(val lines: Int, val of: Int, val refused: Boolean = false)
 
 sealed interface LogsIntent {
     data class FilterChanged(val text: String) : LogsIntent
@@ -83,8 +86,8 @@ sealed interface LogsIntent {
 
     data object CloseLine : LogsIntent
 
-    /** The screen put lines on the clipboard. */
-    data class Copied(val lines: Int, val of: Int) : LogsIntent
+    /** The screen put lines on the clipboard, or tried to ([refused]). */
+    data class Copied(val lines: Int, val of: Int, val refused: Boolean = false) : LogsIntent
 
     data object CopiedSaid : LogsIntent
 

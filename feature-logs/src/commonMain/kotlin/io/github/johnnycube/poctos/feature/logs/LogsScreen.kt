@@ -54,6 +54,7 @@ import io.github.johnnycube.poctos.feature.logs.resources.logs_copied
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copied_newest
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copy
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copy_description
+import io.github.johnnycube.poctos.feature.logs.resources.logs_copy_refused
 import io.github.johnnycube.poctos.feature.logs.resources.logs_broke
 import io.github.johnnycube.poctos.feature.logs.resources.logs_ended
 import io.github.johnnycube.poctos.feature.logs.resources.logs_ended_empty
@@ -139,7 +140,7 @@ internal val WideLogMinWidth = 600.dp
 /**
  * The log of a service or the kernel log of one machine (backlog P2-2; spec, "Logs"). Stateless: [state] in, [onIntent]
  * out. [onCopy] takes lines of the node: a line holds a token more often than it should, so the app copies them as
- * sensitive, flagged for the keyboard and cleared on lock.
+ * sensitive, flagged for the keyboard and cleared on lock. It answers false when the platform refused the text.
  *
  * Laid out as pock8s's log viewer, so the two read alike: a title over the target, the filter with the toggles, the
  * activity on the hairline, then the log, oldest line first, in the terminal face. Narrower than [WideLogMinWidth]
@@ -151,7 +152,7 @@ internal val WideLogMinWidth = 600.dp
 fun LogsScreen(
     state: LogsState,
     onIntent: (LogsIntent) -> Unit,
-    onCopy: (String) -> Unit,
+    onCopy: (String) -> Boolean,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -164,8 +165,8 @@ fun LogsScreen(
     val copy: () -> Unit = {
         val taken = LogCopy.of(state.rows)
         if (taken.lines > 0) {
-            onCopy(taken.text)
-            onIntent(LogsIntent.Copied(taken.lines, taken.of))
+            val copied = onCopy(taken.text)
+            onIntent(LogsIntent.Copied(taken.lines, taken.of, refused = !copied))
         }
     }
     val fontScale = LocalDensity.current.fontScale
@@ -397,7 +398,8 @@ private fun FilterTextField(filter: String, setFilter: (String) -> Unit) {
  * What the last copy took, said once in a polite live region: the count, that the oldest lines stayed behind when not
  * all fit, and that the lock takes the copy off the clipboard. Gone after [COPIED_SHOWN_MILLIS], or as soon as the copy
  * left the clipboard (cleared, replaced, or the app locked): it would no longer say what the clipboard holds (pock8s's
- * third device walk, S9; the notice came back with the log after the unlock).
+ * third device walk, S9; the notice came back with the log after the unlock). A copy the platform refused says so in the
+ * same place and for the same time, whatever the clipboard holds.
  */
 @Composable
 private fun CopiedNotice(copied: Copied?, onIntent: (LogsIntent) -> Unit) {
@@ -408,12 +410,12 @@ private fun CopiedNotice(copied: Copied?, onIntent: (LogsIntent) -> Unit) {
         said(LogsIntent.CopiedSaid)
     }
     if (copied == null) return
-    WhenSensitiveCopyGone { said(LogsIntent.CopiedSaid) }
+    if (!copied.refused) WhenSensitiveCopyGone { said(LogsIntent.CopiedSaid) }
     Text(
-        if (copied.lines < copied.of) {
-            stringResource(Res.string.logs_copied_newest, copied.lines, copied.of)
-        } else {
-            pluralStringResource(Res.plurals.logs_copied, copied.lines, copied.lines)
+        when {
+            copied.refused -> pluralStringResource(Res.plurals.logs_copy_refused, copied.lines, copied.lines)
+            copied.lines < copied.of -> stringResource(Res.string.logs_copied_newest, copied.lines, copied.of)
+            else -> pluralStringResource(Res.plurals.logs_copied, copied.lines, copied.lines)
         },
         style = MaterialTheme.typography.bodySmall,
         color = PoctosTheme.colors.textMuted,

@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.os.Build
+import android.os.TransactionTooLargeException
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.test.core.app.ApplicationProvider
@@ -36,6 +37,11 @@ class AndroidClipboardTest {
     private val system = application.getSystemService(ClipboardManager::class.java)
     private val port = AndroidClipboardPort(application)
 
+    /** Throws what Android throws for a clip larger than the Binder buffer (Robolectric enforces no buffer). */
+    private val refusing = AndroidClipboardPort(application) { _, _ ->
+        throw RuntimeException(TransactionTooLargeException("data parcel size"))
+    }
+
     private fun text(): CharSequence? = system.primaryClip?.getItemAt(0)?.text
 
     @Test
@@ -48,6 +54,32 @@ class AndroidClipboardTest {
         assertEquals("m-1", read.marker)
         assertTrue(read.sensitive)
         assertEquals(Duration.ZERO, read.age)
+    }
+
+    /** A copy too large for the platform's transaction is refused, not a crash (pock8s's); the clip the user had stays. */
+    @Test
+    fun aClipThePlatformRefusesIsAnAnswerNotACrash() {
+        system.setPrimaryClip(ClipData.newPlainText("notes", "shopping list"))
+        assertFalse(refusing.put("FAKE-test-too-large", sensitive = true, marker = "m-9"))
+        assertEquals("shopping list", text())
+    }
+
+    /** The app's port sets the clip and says so: the seam of the test above is the system's call in the app. */
+    @Test
+    fun aClipThePlatformTakesIsAnsweredWithTrue() {
+        assertTrue(port.put("web-7d4b9", sensitive = false, marker = "m-8"))
+        assertEquals("web-7d4b9", text())
+    }
+
+    /** A selection's copy goes the same way: refused, it ends without a crash and leaves the clipboard alone. */
+    @Test
+    fun composesOwnCopyThatThePlatformRefusesIsNoCrash() = runTest {
+        system.setPrimaryClip(ClipData.newPlainText("notes", "shopping list"))
+        val platform = RecordingClipboard()
+        SensitiveComposeClipboard(platform, SensitiveClipboard(refusing, backgroundScope), application)
+            .setClipEntry(ClipEntry(ClipData.newPlainText("", "FAKE-test-too-large")))
+        assertEquals("shopping list", text())
+        assertNull(platform.written, "nothing bypasses the sensitive path")
     }
 
     @Test

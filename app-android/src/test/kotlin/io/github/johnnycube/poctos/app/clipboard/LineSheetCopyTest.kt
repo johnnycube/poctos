@@ -74,8 +74,9 @@ class LineSheetCopyTest {
 
         var clip: Clip? = null
 
-        override fun put(text: CharSequence, sensitive: Boolean, marker: String) {
+        override fun put(text: CharSequence, sensitive: Boolean, marker: String): Boolean {
             clip = Clip(text.toString(), sensitive, marker)
+            return true
         }
 
         override fun marker(): ClipMarker = ClipMarker.Readable(clip?.marker, sensitive = clip?.sensitive == true)
@@ -90,7 +91,7 @@ class LineSheetCopyTest {
     @Composable
     private fun Sheet() {
         CompositionLocalProvider(LocalTextContextMenuToolbarProvider provides toolbar) {
-            PoctosTheme { LogsScreen(state, onIntent = {}, onCopy = {}) }
+            PoctosTheme { LogsScreen(state, onIntent = {}, onCopy = { true }) }
         }
     }
 

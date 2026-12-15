@@ -24,7 +24,7 @@ class LogsEmptyUiTest {
     @Test
     fun aFilterThatMatchesNothingOffersToClearIt() {
         val intents = mutableListOf<LogsIntent>()
-        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.filteredEmpty, intents::add, {}) }) {
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.filteredEmpty, intents::add, { true }) }) {
             assertReads("No line matches", "Clear it to see every line.")
             onNode(hasText("Clear the filter") and hasClickAction()).performClick()
             assertEquals(LogsIntent.FilterChanged(""), intents.last())
@@ -34,7 +34,7 @@ class LogsEmptyUiTest {
     /** Not loaded yet: the node has written nothing since the log opened. Nothing to press; lines come by themselves. */
     @Test
     fun aLogWithoutLinesYetSaysTheyComeByThemselves() {
-        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.quiet, {}, {}) }) {
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.quiet, {}, { true }) }) {
             assertReads("No lines yet", "as the node writes them")
             onNode(hasText("Follow again") and hasClickAction()).assertDoesNotExist()
         }
@@ -44,7 +44,7 @@ class LogsEmptyUiTest {
     @Test
     fun aLogThatEndedEmptyOffersToFollowAgain() {
         val intents = mutableListOf<LogsIntent>()
-        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.endedEmpty, intents::add, {}) }) {
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.endedEmpty, intents::add, { true }) }) {
             assertReads("The log ended without lines", "without a line")
             onNode(hasText("Follow again") and hasClickAction()).performClick()
             assertEquals(LogsIntent.Retry, intents.last())
@@ -54,7 +54,7 @@ class LogsEmptyUiTest {
     /** An error keeps its own block: the failure's sentence, never an empty state. */
     @Test
     fun aFailureIsNoEmptyLog() {
-        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.refused, {}, {}) }) {
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.refused, {}, { true }) }) {
             onNodeWithTag(EmptyStateTags.TEXT).assertDoesNotExist()
             onNodeWithTag(LogsTags.FAILURE).assertExists()
         }

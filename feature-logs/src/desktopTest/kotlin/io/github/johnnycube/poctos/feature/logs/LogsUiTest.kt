@@ -53,7 +53,7 @@ class LogsUiTest {
     @Test
     fun scrollingBackPausesAndThePillFollowsAgain() {
         val intents = mutableListOf<LogsIntent>()
-        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.kubelet, intents::add, {}) }) {
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.kubelet, intents::add, { true }) }) {
             onNodeWithTag(FOLLOW_PILL_TAG).assertDoesNotExist()
             onNodeWithTag(LOG_LIST_TAG).performTouchInput { swipeDown() }
             waitForIdle()
@@ -67,13 +67,13 @@ class LogsUiTest {
     @Test
     fun theChipsPauseFollowAndWrap() {
         val intents = mutableListOf<LogsIntent>()
-        ScreenshotMatrix.render(medium, content = { LogsScreen(LogSamples.kubelet, intents::add, {}) }) {
+        ScreenshotMatrix.render(medium, content = { LogsScreen(LogSamples.kubelet, intents::add, { true }) }) {
             onNodeWithTag(LogsTags.FOLLOW).assertIsSelected().performClick()
             // A line to a row on a medium window until the user chooses.
             onNodeWithTag(LogsTags.WRAP).assertIsNotSelected().performClick()
         }
         assertEquals(listOf(LogsIntent.Pause, LogsIntent.ToggleWrap(wrapping = false)), intents)
-        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.paused, intents::add, {}) }) {
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.paused, intents::add, { true }) }) {
             onNodeWithTag(LogsTags.FOLLOW).assertIsNotSelected().performClick()
             onNodeWithTag(LogsTags.WRAP).assertIsSelected()
         }
@@ -97,7 +97,7 @@ class LogsUiTest {
     fun aTapOpensALineAndItsCopyIsSensitiveToo() {
         val intents = mutableListOf<LogsIntent>()
         val copied = mutableListOf<String>()
-        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.kernel, intents::add, {}) }) {
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.kernel, intents::add, { true }) }) {
             onNodeWithTag(logRowTag(0)).performClick()
         }
         assertEquals(LogsIntent.OpenLine(0), intents.single())
@@ -107,6 +107,52 @@ class LogsUiTest {
             onNodeWithText("Copy line").performClick()
         }
         assertEquals(listOf("kern: info: a line"), copied)
+        assertEquals(LogsIntent.Copied(1, 1), intents.last())
+    }
+
+    /** A copy the platform refuses is not called copied: from the toolbar and from a line's sheet. */
+    @Test
+    fun aRefusedCopyIsReportedAsRefused() {
+        val intents = mutableListOf<LogsIntent>()
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.filtered, intents::add, { false }) }) {
+            onNodeWithTag(LogsTags.COPY).performClick()
+        }
+        val lines = LogSamples.filtered.rows.size
+        assertEquals(LogsIntent.Copied(lines, lines, refused = true), intents.single())
+
+        val line = LogRow.Line(0, LogLine("kern: info: a line"))
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.kernel.copy(selected = line), intents::add, { false }) }) {
+            onNodeWithText("Copy line").performClick()
+        }
+        assertEquals(LogsIntent.Copied(1, 1, refused = true), intents.last())
+    }
+
+    /**
+     * The notice of a refused copy says that nothing was copied, and stays its ten seconds although no copy of the app is
+     * on the clipboard: it speaks of none. Planted: the refused notice follows [WhenSensitiveCopyGone] as the other does.
+     */
+    @Test
+    fun theNoticeOfARefusedCopyStaysItsTenSeconds() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val copier = object : TextCopier {
+            override fun copy(text: String, sensitive: Boolean): Boolean = false
+
+            override val sensitiveCopyHeld: StateFlow<Boolean> = MutableStateFlow(false)
+        }
+        val intents = mutableListOf<LogsIntent>()
+        mainClock.autoAdvance = false
+        setContent {
+            Themed(compact) {
+                CompositionLocalProvider(LocalTextCopier provides copier) {
+                    LogsScreen(LogSamples.copyRefused, { intents += it }, { false })
+                }
+            }
+        }
+        mainClock.advanceTimeBy(9_900)
+        onNodeWithTag(LogsTags.COPIED).assertTextContains("could not be copied", substring = true)
+        onNodeWithTag(LogsTags.COPIED).assertTextContains("3000", substring = true)
+        assertTrue(LogsIntent.CopiedSaid !in intents, "still shown after 9.9 seconds")
+        mainClock.advanceTimeBy(200)
+        assertTrue(LogsIntent.CopiedSaid in intents, "gone after 10 seconds")
     }
 
     /**
@@ -120,7 +166,7 @@ class LogsUiTest {
         val platform = RecordingClipboard()
         setContent {
             CompositionLocalProvider(LocalClipboard provides platform) {
-                Themed(compact) { LogsScreen(LogSamples.kernel.copy(selected = line), {}, {}) }
+                Themed(compact) { LogsScreen(LogSamples.kernel.copy(selected = line), {}, { true }) }
             }
         }
         val text = onNode(hasAnyAncestor(hasTestTag(LINE_SHEET_TAG)) and hasText("token=abc", substring = true))
@@ -150,7 +196,7 @@ class LogsUiTest {
     @Test
     fun aStoppedStreamOffersToFollowAgain() {
         val intents = mutableListOf<LogsIntent>()
-        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.broke, intents::add, {}) }) {
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.broke, intents::add, { true }) }) {
             onNodeWithText("connection to the node broke", substring = true).assertExists()
             onNodeWithTag(logRowTag(39)).assertExists()
             onNodeWithText("Follow again").performClick()
@@ -161,7 +207,7 @@ class LogsUiTest {
     @Test
     fun aLocalNetworkRefusalOffersToGrantAccess() {
         val intents = mutableListOf<LogsIntent>()
-        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.localNetwork, intents::add, {}) }) {
+        ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.localNetwork, intents::add, { true }) }) {
             onNodeWithText("Grant access").performClick()
         }
         assertEquals(LogsIntent.Resolve, intents.single())
@@ -174,7 +220,7 @@ class LogsUiTest {
     @Test
     fun aQuietLogStopsItsActivity() = runDesktopComposeUiTest(width = 400, height = 860) {
         mainClock.autoAdvance = false
-        setContent { Themed(compact) { LogsScreen(LogSamples.waiting, {}, {}) } }
+        setContent { Themed(compact) { LogsScreen(LogSamples.waiting, {}, { true }) } }
         mainClock.advanceTimeBy(1_000)
         onNodeWithContentDescription("Opening the log of kubelet", substring = true).assertExists()
         onNodeWithText("No lines yet", substring = true).assertDoesNotExist()
@@ -189,7 +235,7 @@ class LogsUiTest {
     fun theCopyNoticeStaysTenSeconds() = runDesktopComposeUiTest(width = 400, height = 860) {
         val intents = mutableListOf<LogsIntent>()
         mainClock.autoAdvance = false
-        setContent { Themed(compact) { LogsScreen(LogSamples.copiedNewest, { intents += it }, {}) } }
+        setContent { Themed(compact) { LogsScreen(LogSamples.copiedNewest, { intents += it }, { true }) } }
         mainClock.advanceTimeBy(9_900)
         onNodeWithTag(LogsTags.COPIED).assertExists()
         assertTrue(LogsIntent.CopiedSaid !in intents, "still shown after 9.9 seconds")
@@ -207,7 +253,7 @@ class LogsUiTest {
     fun theCopyNoticeGoesWhenTheCopyLeavesTheClipboard() = runDesktopComposeUiTest(width = 400, height = 860) {
         val held = MutableStateFlow(true)
         val copier = object : TextCopier {
-            override fun copy(text: String, sensitive: Boolean) = Unit
+            override fun copy(text: String, sensitive: Boolean): Boolean = true
 
             override val sensitiveCopyHeld: StateFlow<Boolean> = held
         }
@@ -217,7 +263,7 @@ class LogsUiTest {
         setContent {
             Themed(compact) {
                 CompositionLocalProvider(LocalTextCopier provides copier) {
-                    if (shown) LogsScreen(LogSamples.copiedNewest, { intents += it }, {})
+                    if (shown) LogsScreen(LogSamples.copiedNewest, { intents += it }, { true })
                 }
             }
         }
@@ -241,11 +287,11 @@ class LogsUiTest {
     /** A copier that cannot tell (none, as on the desktop) leaves the notice to its ten seconds. */
     @Test
     fun aCopierThatCannotTellLeavesTheNoticeItsTenSeconds() = runDesktopComposeUiTest(width = 400, height = 860) {
-        val copier = TextCopier { _, _ -> }
+        val copier = TextCopier { _, _ -> true }
         val intents = mutableListOf<LogsIntent>()
         mainClock.autoAdvance = false
         setContent {
-            Themed(compact) { CompositionLocalProvider(LocalTextCopier provides copier) { LogsScreen(LogSamples.copiedNewest, { intents += it }, {}) } }
+            Themed(compact) { CompositionLocalProvider(LocalTextCopier provides copier) { LogsScreen(LogSamples.copiedNewest, { intents += it }, { true }) } }
         }
         mainClock.advanceTimeBy(9_900)
         assertTrue(LogsIntent.CopiedSaid !in intents)
@@ -259,7 +305,7 @@ class LogsUiTest {
         var state by mutableStateOf(LogSamples.kubelet)
         val intents = mutableListOf<LogsIntent>()
         val recreation = RecreationTester(this)
-        recreation.setContent { Themed(compact) { LogsScreen(state, { intents += it }, {}) } }
+        recreation.setContent { Themed(compact) { LogsScreen(state, { intents += it }, { true }) } }
         onNodeWithTag(LogsTags.FILTER).performTextInput("error")
         assertEquals(LogsIntent.FilterChanged("error"), intents.last())
         state = state.copy(filter = "error")
@@ -277,7 +323,7 @@ class LogsUiTest {
         listOf(compact, ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.DARK)).forEach { variant ->
             runDesktopComposeUiTest(width = variant.size.width, height = variant.size.height) {
                 val privacy = MarkingKeyboardPrivacy()
-                setContent { Themed(variant) { privacy.Provide { LogsScreen(LogSamples.kubelet, {}, {}) } } }
+                setContent { Themed(variant) { privacy.Provide { LogsScreen(LogSamples.kubelet, {}, { true }) } } }
                 onNode(hasTestTag(LogsTags.FILTER) and hasAnyAncestor(hasTestTag(MarkingKeyboardPrivacy.PRIVATE_KEYBOARD_TAG)))
                     .assertExists()
                 assertTrue(privacy.wrapped >= 1)

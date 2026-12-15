@@ -328,6 +328,9 @@ class LogsViewModelTest {
         assertEquals(Copied(3000, 5000), logs.state.copied)
         logs.viewModel.onIntent(LogsIntent.CopiedSaid)
         assertNull(logs.state.copied)
+
+        logs.viewModel.onIntent(LogsIntent.Copied(lines = 3000, of = 5000, refused = true))
+        assertEquals(Copied(3000, 5000, refused = true), logs.state.copied)
     }
 
     /** Granted in place, every screen loads again by itself, and so does the log: from its start, as none was read. */

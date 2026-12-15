@@ -15,17 +15,30 @@ import kotlin.time.Duration.Companion.milliseconds
  * The label says nothing about the content: every app that may read the clip can read the label too. The copy time is
  * `elapsedRealtime`, which runs on across the app's processes (the clipboard does not survive a reboot).
  */
-class AndroidClipboardPort(context: Context) : ClipboardPort {
+class AndroidClipboardPort internal constructor(
+    context: Context,
+    /** How the clip is set: the system's call, or a test's that throws as the system does for a clip too large. */
+    private val setClip: (ClipboardManager, ClipData) -> Unit,
+) : ClipboardPort {
+    constructor(context: Context) : this(context, { manager, clip -> manager.setPrimaryClip(clip) })
+
     private val clipboard = context.getSystemService(ClipboardManager::class.java)
 
-    override fun put(text: CharSequence, sensitive: Boolean, marker: String) {
+    override fun put(text: CharSequence, sensitive: Boolean, marker: String): Boolean {
         val clip = ClipData.newPlainText(LABEL, text)
         clip.description.extras = PersistableBundle().apply {
             putString(EXTRA_MARKER, marker)
             putLong(EXTRA_COPIED_AT, SystemClock.elapsedRealtime())
             if (sensitive) putBoolean(extraIsSensitive(), true)
         }
-        clipboard.setPrimaryClip(clip)
+        // For a clip larger than the Binder transaction's buffer the system throws (a TransactionTooLargeException wrapped
+        // in a RuntimeException). It is caught here so the app does not crash; nothing of the text goes into a log.
+        return try {
+            setClip(clipboard, clip)
+            true
+        } catch (_: RuntimeException) {
+            false
+        }
     }
 
     override fun marker(): ClipMarker {

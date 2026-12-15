@@ -24,6 +24,9 @@
 - The "Copied" notice above a log, after **Copy** or **Copy line**, stayed for its 10 seconds after the clipboard was
   cleared, and came back with the log after an unlock when a lock had cleared it. It now goes once the copy is off the
   clipboard, cleared or replaced, and when poctos locks. Not yet tried on an emulator or a device.
+- A copy that Android refuses as too large for its clipboard no longer ends poctos: the log says that the lines could not
+  be copied, and the clipboard is as it was. No such crash is known: the log copies at most 200,000 characters, well
+  below the limit. pock8s has the same guard.
 - **The QR scanner lets go of the camera at once** when it closes: when poctos locks, when the screen goes off and when
   you leave the app. It used to release the camera only when Android stopped the scanner, which can come seconds
   later while the screen is off. In one sample on an emulator, not repeated, Android still listed poctos as using the

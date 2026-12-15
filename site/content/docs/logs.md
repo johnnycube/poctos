@@ -51,7 +51,8 @@ due while you are away happens the moment you return to poctos; a screen turned 
 with no screen saver over it, clears it at once. A keyboard's own clipboard history is out of its reach. A copy holds at
 most 200,000 characters; when the lines shown are more, poctos copies the newest lines that fit and says how many, and
 that it clears them as above. That notice stays about 10 seconds, and goes earlier once the copy is off the clipboard,
-cleared or replaced, and when poctos locks. See
+cleared or replaced, and when poctos locks. Should Android refuse the lines as too large for its clipboard, poctos says
+that they could not be copied, and the clipboard is as it was. See
 [The clipboard](../app-lock/#the-clipboard).
 
 ## What poctos keeps

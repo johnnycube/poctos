@@ -965,6 +965,13 @@ inside `GuardedClipboard` (`ui-kit`); poctos has no such window today. A notice 
 log's) follows `TextCopier.sensitiveCopyHeld`, a state, since the lock removes the screens an event would need, and goes
 when it turns false: the copy cleared or replaced, or the app locked.
 
+A clip Android refuses, in practice only one too large for its Binder transaction, is an answer and not a crash
+(`ClipboardPort.put` and `TextCopier.copy` give false, as pock8s's port does; `AndroidClipboardTest`). The clipboard is
+as it was then, so an earlier sensitive copy on it stays held and keeps its clear (`SensitiveClipboardTest`), and the log
+says in the notice's place that nothing was copied. The log's 200,000 characters stay well below the limit, so this is a
+guard. A refused copy that Compose makes by itself (a selection) ends without a crash and without a word: nothing on
+screen answers for it.
+
 Every copy, plain or sensitive, loses DEL, the C1 controls and every C0 control except tab and line feed, so an escape
 sequence or a carriage return from a log line cannot act in the terminal it is pasted into (`pasteSafe` in `ui-kit`,
 ported from pock8s); a CR LF becomes a line feed and a lone CR a space, so the words around it stay apart.

@@ -20,9 +20,10 @@ import kotlin.time.TimeSource
 interface ClipboardPort {
     /**
      * Replaces the clip with [text]. [marker] goes into the clip's description, so the app can tell its own clip later
-     * without reading the content; [sensitive] hides the clip from the clipboard preview and from keyboards.
+     * without reading the content; [sensitive] hides the clip from the clipboard preview and from keyboards. False when
+     * the platform refused the clip (too large for its transaction): the clipboard is as it was. The same as pock8s's.
      */
-    fun put(text: CharSequence, sensitive: Boolean, marker: String)
+    fun put(text: CharSequence, sensitive: Boolean, marker: String): Boolean
 
     /** The marker of the current clip, as far as the platform lets the app see it. */
     fun marker(): ClipMarker
@@ -155,9 +156,13 @@ class SensitiveClipboard(
         knownOurs = false
     }
 
-    override fun copy(text: String, sensitive: Boolean) {
+    /**
+     * False when the platform refused the clip. The clipboard is as it was then, so an earlier sensitive copy is still on
+     * it and keeps its clear.
+     */
+    override fun copy(text: String, sensitive: Boolean): Boolean {
         val marker = newMarker()
-        port.put(pasteSafe(text), sensitive, marker)
+        if (!port.put(pasteSafe(text), sensitive, marker)) return false
         forget()
         orphanChecked = true
         if (sensitive) {
@@ -165,6 +170,7 @@ class SensitiveClipboard(
             knownOurs = focused
             held.value = true
         }
+        return true
     }
 
     /**
