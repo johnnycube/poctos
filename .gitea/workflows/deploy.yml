@@ -7,7 +7,9 @@
 # publishes what is not kept per version, as it is on main then: hugo.yaml, layouts/, assets/ and the release notes.
 # versions.py labels stops a run that does not fit the tags: a tag whose minor has no pages in site/versions/, main
 # between a release commit and its tag, and a tag on a checkout without the newest docs (a patch of an older minor).
-# See docs/RELEASING.md, "Release steps", and site/shared/README.md. The deploy job is imported from johnny/build and
+# The website starts with 1.0.0: a v0.* tag is checked and never deployed, and until 1.0.0 is cut a manual run stops in
+# versions.py labels, because no version is released. So the host keeps what it has until the tag v1.0.0.
+# See docs/RELEASING.md, "The website", and site/shared/README.md. The deploy job is imported from johnny/build and
 # receives the built site as an artifact - it never sees this repo's source.
 #
 # Secrets: the called workflow reads real stored secrets by these exact names
@@ -58,14 +60,18 @@ jobs:
 
       - name: Newest patch of every version, from the tags
         # a patch release needs no commit for the site; fails when the docs and the tags do not fit
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        # (the same condition as the upload and the deploy job below)
+        if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/v0.'))
         run: python3 site/shared/versions.py labels
 
       - name: Build site
-        # builds site/public offline and checks it for anything loaded from another host
+        # builds site/public offline and checks it for anything loaded from another host; before 1.0.0 is cut it checks a
+        # copy with 1.0.0 cut and leaves no site/public
         run: site/check-offline.sh
 
       - name: Upload built site
+        # only for the deploy job
+        if: github.event_name == 'workflow_dispatch' || (startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/v0.'))
         # NOT actions/upload-artifact: the official v4 action detects Gitea
         # as GHES and aborts. This fork is the same action with that check removed.
         uses: https://github.com/christopherhx/gitea-upload-artifact@81f940d004763f986ba3582c007fd842dd5cb0d7 # v4
@@ -77,9 +83,9 @@ jobs:
 
   deploy:
     needs: build
-    # Deploy on v* release tags, and on a manual run (for example to correct a page of a released version) - never
-    # from a branch push or a PR.
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    # Deploy on v* release tags from 1.0.0 on, and on a manual run (for example to correct a page of a released version) -
+    # never on a v0.* tag, from a branch push or a PR.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/v0.'))
     uses: johnny/build/.gitea/workflows/deploy-static-page.yaml@v11 # zizmor: ignore[unpinned-uses] own workflow on this Gitea, tag under our control
     with:
       artifact-name: site
