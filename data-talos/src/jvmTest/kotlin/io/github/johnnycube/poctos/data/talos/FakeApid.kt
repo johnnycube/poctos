@@ -351,9 +351,9 @@ internal class FakeStream : SocketHandler {
 }
 
 /**
- * The writes a [FakeApid] answers, as a Talos node of 1.12 to 1.15 does. A copy of talos-kmp's own test fake (its
- * `FakeApid.kt`, internal to its tests), so the gateway is tested against the same behaviour, without the upgrade,
- * which poctos never sends (Q66):
+ * The writes a [FakeApid] answers, as a Talos node of 1.12 to 1.14 and v1.15.0-rc.0 does. A copy of talos-kmp's own
+ * test fake (its `FakeApid.kt`, internal to its tests), so the gateway is tested against the same behaviour, without
+ * the upgrade, which poctos never sends (Q66):
  *
  * - by the roles in the organizations of the client certificate: Reboot and Shutdown for `os:admin` and `os:operator`;
  *   any other role is `PERMISSION_DENIED` "not authorized", before anything happens;

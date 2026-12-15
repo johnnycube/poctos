@@ -46,7 +46,7 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         ip: String = "127.0.0.1",
         notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
         notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
-        keys: KeyPair = KeyPairGenerator.getInstance("Ed25519", BouncyCastleProvider()).generateKeyPair(),
+        keys: KeyPair = serverEd25519(),
     ): Pair<KeyPair, X509Certificate> {
         return keys to issue(X500Name("CN=talos-cp-1"), keys, caKeys, serverIp = ip, notBefore = notBefore, notAfter = notAfter)
     }
@@ -132,6 +132,9 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         private val serial = AtomicLong(1)
 
         fun ed25519(): KeyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+
+        /** For [server], which needs Bouncy Castle's. */
+        fun serverEd25519(): KeyPair = KeyPairGenerator.getInstance("Ed25519", BouncyCastleProvider()).generateKeyPair()
 
         fun p256(): KeyPair = ec("secp256r1")
 

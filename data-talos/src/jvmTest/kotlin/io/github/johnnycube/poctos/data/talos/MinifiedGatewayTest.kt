@@ -62,9 +62,9 @@ class MinifiedGatewayTest {
 
     /**
      * Talos makes Ed25519 CAs up to 1.14 and ECDSA P-384 ones since 1.15; siderolabs/crypto, which issues its
-     * certificates, makes other ECDSA and RSA ones too: the
-     * server's and the client's keys are then of the CA's type, and the CA signs ECDSA with the hash of its curve and RSA
-     * with SHA-512. The server then signs the handshake with ECDSA or RSA-PSS too.
+     * certificates, makes other ECDSA and RSA ones too: the server's and the client's keys are then of the CA's type, and
+     * the CA signs ECDSA with the hash of its curve and RSA with SHA-512. The server then signs the handshake with ECDSA
+     * or RSA-PSS too.
      */
     @Test
     fun aTalosClusterWithAnEcdsaP256CaConnects() = assertTalosShapedClusterConnects("ECDSA") { TestPki.p256() }
@@ -112,14 +112,16 @@ class MinifiedGatewayTest {
      * reason as the plain one: a refusal for a class R8 removed would read differently.
      */
     @Test
-    fun aServerOfAnotherCaIsRefused() = assertRefusedAlike("Unable to find certificate chain") { pki ->
-        FakeApid(TestPki(), clientCa = pki)
+    fun aServerOfAnotherCaIsRefused() = assertRefusedAlike("Unable to find certificate chain") { pki, keys ->
+        val other = TestPki(caKeys = keys())
+        FakeApid(other, clientCa = pki, presented = other.server(keys = keys()))
     }
 
     @Test
-    fun anExpiredServerCertificateIsRefused() = assertRefusedAlike("certificate expired on") { pki ->
+    fun anExpiredServerCertificateIsRefused() = assertRefusedAlike("certificate expired on") { pki, keys ->
         val now = Instant.now()
-        FakeApid(pki, presented = pki.server(notBefore = now.minus(2, ChronoUnit.DAYS), notAfter = now.minus(1, ChronoUnit.DAYS)))
+        val expired = pki.server(keys = keys(), notBefore = now.minus(2, ChronoUnit.DAYS), notAfter = now.minus(1, ChronoUnit.DAYS))
+        FakeApid(pki, presented = expired)
     }
 
     /**
@@ -130,8 +132,8 @@ class MinifiedGatewayTest {
     fun aServerCertificateForAnotherAddressIsRefused() = assertRefusedAlike(
         "does not name 127.0.0.1; it names 192.0.2.1",
         failure = "ServerNameMismatch",
-    ) { pki ->
-        FakeApid(pki, presented = pki.server(ip = "192.0.2.1"))
+    ) { pki, keys ->
+        FakeApid(pki, presented = pki.server(keys = keys(), ip = "192.0.2.1"))
     }
 
     /**
@@ -139,8 +141,8 @@ class MinifiedGatewayTest {
      * TLS version, not for a class R8 removed from the handshake or from the check of the alert.
      */
     @Test
-    fun aServerThatSpeaksOnlyTls12IsRefused() = assertRefusedAlike("protocol_version", failure = "TlsVersionUnsupported") { pki ->
-        FakeApid(pki, protocols = listOf("TLSv1.2"))
+    fun aServerThatSpeaksOnlyTls12IsRefused() = assertRefusedAlike("protocol_version", failure = "TlsVersionUnsupported") { pki, keys ->
+        FakeApid(pki, presented = pki.server(keys = keys()), protocols = listOf("TLSv1.2"))
     }
 
     /**
@@ -411,15 +413,40 @@ class MinifiedGatewayTest {
      * Connects with a valid identity of a fresh cluster to the server [apid] makes for it, once with the shrunk gateway
      * and once with the plain one: both must fail before any request, with the same [failure] and causes, and the causes
      * must name [reason]. A class that R8 removed from the check would fail the handshake too, but for another reason.
+     * For a cluster with the Ed25519 keys of Talos up to 1.14, and for one with the P-384 keys of 1.15: [apid] gets the
+     * maker of the server's keys with the cluster's PKI.
      */
-    private fun assertRefusedAlike(reason: String, failure: String = "Unreachable", apid: (TestPki) -> FakeApid) {
-        val pki = TestPki()
-        apid(pki).use { server ->
+    private fun assertRefusedAlike(reason: String, failure: String = "Unreachable", apid: (TestPki, () -> KeyPair) -> FakeApid) {
+        assertRefusedAlike(reason, failure, TestPki::ed25519, TestPki::serverEd25519, TestPki::goEd25519KeyPem, apid)
+        val p384 = { TestPki.ec("secp384r1") }
+        assertRefusedAlike(reason, failure, p384, p384, { TestPki.pem(it) }, apid)
+    }
+
+    private fun assertRefusedAlike(
+        reason: String,
+        failure: String,
+        keys: () -> KeyPair,
+        serverKeys: () -> KeyPair,
+        keyPem: (KeyPair) -> String,
+        apid: (TestPki, () -> KeyPair) -> FakeApid,
+    ) {
+        val pki = TestPki(caKeys = keys())
+        apid(pki, serverKeys).use { server ->
             server.answer(
                 "/machine.MachineService/Version",
                 VersionResponse(listOf(Version(metadata = Metadata(hostname = "cp-1"), version = VersionInfo(tag = "v1.14.7")))),
             )
-            val talosconfig = pki.talosconfig("probe", pki.context("probe", server.endpoint))
+            val clientKeys = keys()
+            val (_, certificate) = pki.client("os:reader", keys = clientKeys)
+            val context = TestPki.Context(
+                "probe",
+                listOf(server.endpoint),
+                emptyList(),
+                TestPki.pem(pki.ca),
+                TestPki.pem(certificate),
+                keyPem(clientKeys),
+            )
+            val talosconfig = pki.talosconfig("probe", context)
             val (plainExit, plainOutput) = probe(talosconfig, shrunk = false)
             val (exit, output) = probe(talosconfig)
             val plain = verdict(plainOutput)

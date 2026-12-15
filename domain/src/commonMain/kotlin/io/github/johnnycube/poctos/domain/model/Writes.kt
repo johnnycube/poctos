@@ -6,7 +6,10 @@ import kotlin.time.Instant
 // upgrade was taken out again by the owner (Q66, 8 December 2026) and waits in the backlog for after 1.0. Force, the
 // staged upgrade and the power-cycle mode are not offered either (Q68): the gateway sends the library's defaults.
 
-/** What a write does, and the Talos roles that may do it, as Talos 1.12 to 1.15 check them (`machined.go`). */
+/**
+ * What a write does, and the Talos roles that may do it, as Talos 1.12 to 1.14 and v1.15.0-rc.0 check them
+ * (`machined.go`).
+ */
 enum class MachineActionKind(val requiredRoles: Set<TalosRole>) {
     REBOOT(setOf(TalosRole.OPERATOR, TalosRole.ADMIN)),
     SHUTDOWN(setOf(TalosRole.OPERATOR, TalosRole.ADMIN)),
