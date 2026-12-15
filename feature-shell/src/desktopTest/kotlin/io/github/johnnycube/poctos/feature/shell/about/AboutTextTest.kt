@@ -19,7 +19,9 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class AboutTextTest {
     private val independent = "poctos is an independent project and is not affiliated with Sidero Labs."
-    private val page = File("../site/content/about.md").readText().substringAfter("\n---\n")
+    private val source = File("../site/content/about.md").readText()
+    private val title = Regex("(?m)^title: (.+)$").find(source.substringBefore("\n---\n"))?.groupValues?.get(1)
+    private val page = source.substringAfter("\n---\n")
 
     /** Headings, paragraphs, the quote and list items, each as one line of plain text. */
     private fun plain(markdown: String): List<String> = markdown.replace("\n- ", "\n\n- ").split(Regex("\n\\s*\n"))
@@ -35,9 +37,9 @@ class AboutTextTest {
     fun theWebsitesPageHasTheWordsOfTheScreenInItsOrder() {
         val version = "version-of-the-build"
         ScreenshotMatrix.render(ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK), content = { AboutScreen(AboutState(version), {}) }) {
-            // The title stands in the page's front matter; the version and the way to the licences are the app's alone.
+            // The page's title is in its front matter; the version and the way to the licences are the app's alone.
             val screen = textsInOrder()
-            assertEquals("About", screen.first())
+            assertEquals(screen.first(), title)
             assertEquals("Licences", screen.last())
             assertEquals(screen.drop(1).dropLast(1) - version, plain(page))
         }
