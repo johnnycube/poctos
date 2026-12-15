@@ -16,11 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.ui.activity.keptWhileBusy
+import io.github.johnnycube.poctos.ui.keys.LocalScreenKeys
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -155,7 +157,12 @@ fun TextAction(
     }
 }
 
-/** Confirms an act that cannot be undone, inside the question that asks for it. */
+/**
+ * Confirms an act that cannot be undone, inside the question that asks for it.
+ *
+ * A key press that Android took away (the window lost the focus under it) confirms nothing. Its canceled release is taken
+ * here, before the button, as Compose clicks on it like on any other; the next whole press confirms.
+ */
 @Composable
 fun DestructiveButton(
     onClick: () -> Unit,
@@ -164,9 +171,10 @@ fun DestructiveButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = PoctosTheme.colors
+    val keys = LocalScreenKeys.current
     Button(
         onClick = onClick,
-        modifier = modifier.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
+        modifier = modifier.onPreviewKeyEvent { keys?.takenAway(it) == true }.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
         enabled = enabled,
         shape = PoctosShapes.control,
         colors = ButtonDefaults.buttonColors(

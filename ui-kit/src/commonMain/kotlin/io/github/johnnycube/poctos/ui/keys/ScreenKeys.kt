@@ -106,6 +106,9 @@ class ScreenKeys(
         return false
     }
 
+    /** A release that is none: the platform took the press away. */
+    internal fun takenAway(event: KeyEvent): Boolean = event.type == KeyEventType.KeyUp && canceled(event)
+
     /** The window lost the focus: whatever is let go now is let go elsewhere, and the next press is a new one. */
     internal fun forgetHeld() {
         held.clear()

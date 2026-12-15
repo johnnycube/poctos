@@ -742,6 +742,10 @@ the guide (`KeyboardGuideTest`).
   TalkBack and Switch Access press by actions and not by keys, so the rule does not meet them. The scanner's own
   window has nothing that a key presses and needs no such rule; a key held since the scanner is one of another window
   in `MainActivity`.
+- A press that loses the window's focus on its way is over. Its canceled release still arrives, as it must end a hold, and
+  Compose clicks on it as on any other. So a `DestructiveButton` (the typed shutdown, the removal of a cluster) takes it before
+  its click, and the hold reads it as let go too early. Every other button may still click then; none of them sends a write or
+  removes anything.
 - With two panes the one with the focus answers, or else the one opened last.
 - The overview is a window of the system without poctos's `FLAG_SECURE`, so it says "Open cluster 2" and never a name.
 

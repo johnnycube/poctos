@@ -512,6 +512,54 @@ class WholeAppKeysTest {
         assertEquals(0, sent())
     }
 
+    private fun typedShutdown() {
+        openShutdownSheet()
+        compose.onNodeWithTag(TYPED_FIELD_TAG).performTextInput(WORKER)
+        settle()
+        compose.onNodeWithText("Shut down $WORKER").requestFocus()
+        settle()
+        compose.onNodeWithText("Shut down $WORKER").assertIsFocused()
+    }
+
+    /** [code] pressed and taken away by a loss of the focus; its canceled release comes [before] the loss or after it. */
+    private fun pressTakenAway(code: Int, before: Boolean) {
+        val at = SystemClock.uptimeMillis()
+        sendAt(at, KeyEvent.ACTION_DOWN, code)
+        if (!before) focusWindow(false)
+        sendAt(at, KeyEvent.ACTION_UP, code, flags = KeyEvent.FLAG_CANCELED)
+        if (before) focusWindow(false)
+        focusWindow(true)
+    }
+
+    /** Review M1: Compose clicks on a canceled release as on any other, and the typed shutdown went out. */
+    @Test
+    fun `a press that Android took away does not confirm a typed shutdown`() {
+        typedShutdown()
+        for (code in PRESSING) {
+            pressTakenAway(code, before = true)
+            assertEquals(0, sent(), "key $code, before the loss")
+            pressTakenAway(code, before = false)
+            assertEquals(0, sent(), "key $code, after the loss")
+        }
+        press(KeyEvent.KEYCODE_ENTER)
+        assertEquals(1, sent(), "the next whole press confirms, once")
+    }
+
+    @Test
+    fun `a press that Android took away does not remove a cluster`() {
+        unlock()
+        val name = DemoTalos.homelab.name
+        tap(HomeTags.MANAGE)
+        tap(HomeTags.remove(name))
+        focusOn(HomeTags.CONFIRM_REMOVAL)
+        pressTakenAway(KeyEvent.KEYCODE_ENTER, before = true)
+        pressTakenAway(KeyEvent.KEYCODE_SPACE, before = false)
+        assertTrue(shown(HomeTags.CONFIRM_REMOVAL))
+        press(KeyEvent.KEYCODE_SPACE)
+        assertFalse(shown(HomeTags.CONFIRM_REMOVAL))
+        assertFalse(shown(HomeTags.cluster(name)))
+    }
+
     /** The lock closes sheets, not the view of a write on its way: what was sent is not undone and not called unsent. */
     @Test
     fun `a lock while a write is on its way keeps its progress and the actions off`() {
