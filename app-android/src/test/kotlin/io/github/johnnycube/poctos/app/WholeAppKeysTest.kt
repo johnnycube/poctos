@@ -30,6 +30,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.test.core.app.ApplicationProvider
 import dev.zacsweers.metro.createGraphFactory
 import io.github.johnnycube.poctos.app.lock.AppLock
@@ -560,6 +562,48 @@ class WholeAppKeysTest {
         assertFalse(shown(HomeTags.cluster(name)))
     }
 
+    private fun typed() = compose.onNodeWithTag(TYPED_FIELD_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+
+    private fun recreate() {
+        compose.activityRule.scenario.recreate()
+        settle()
+    }
+
+    @Test
+    fun `a rotation keeps the typed name and a closed sheet loses it`() {
+        typedShutdown()
+        recreate()
+        assertEquals(WORKER, typed())
+        esc()
+        assertFalse(shown(WriteTags.SHEET))
+        tap(WriteTags.action(MachineActionKind.SHUTDOWN))
+        assertEquals("", typed())
+    }
+
+    /** Review M2: the process dies in the background, so the saved state is there and the ViewModels are not. */
+    @Test
+    fun `a typed name does not come back after the process died`() {
+        typedShutdown()
+        val old = compose.activity
+        compose.runOnUiThread {
+            old.lifecycle.addObserver(
+                LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_DESTROY) {
+                        old.viewModelStore.clear()
+                        lock.lockNow()
+                    }
+                },
+            )
+        }
+        recreate()
+        assertTrue(shown(LockTags.SCREEN))
+        unlock()
+        assertFalse(shown(WriteTags.SHEET))
+        tap(WriteTags.OPEN_WINDOW)
+        tap(WriteTags.action(MachineActionKind.SHUTDOWN))
+        assertEquals("", typed())
+    }
+
     /** The lock closes sheets, not the view of a write on its way: what was sent is not undone and not called unsent. */
     @Test
     fun `a lock while a write is on its way keeps its progress and the actions off`() {
@@ -592,8 +636,7 @@ class WholeAppKeysTest {
         assertFalse(shown(WriteTags.SHEET))
         tap(WriteTags.OPEN_WINDOW)
         tap(WriteTags.action(MachineActionKind.SHUTDOWN))
-        val typed = compose.onNodeWithTag(TYPED_FIELD_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
-        assertEquals("", typed)
+        assertEquals("", typed())
         assertEquals(0, sent())
     }
 

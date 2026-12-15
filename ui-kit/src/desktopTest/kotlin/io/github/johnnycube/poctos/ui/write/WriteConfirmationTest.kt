@@ -26,6 +26,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.ui.testing.MarkingKeyboardPrivacy
+import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import kotlin.coroutines.CoroutineContext
@@ -202,6 +203,25 @@ class WriteConfirmationTest {
         field.performTextReplacement("talos-worker-2")
         actionButton().assertIsEnabled().performClick()
         assertEquals("talos-worker-2", assertIs<Confirmation.Typed>(confirmed.single()).text)
+    }
+
+    /** The caller keeps the text: a field made again has what the caller gives it, and nothing from a saved state (review M2). */
+    @Test
+    fun theTypedTextIsTheCallersToKeep() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var kept = ""
+        val tester = RecreationTester(this)
+        tester.setContent {
+            PoctosTheme(ThemeVariant.DARK) {
+                WriteConfirmation(WriteFriction.TypedHostname("talos-worker-2"), ACTION, "Keep running", {}, {}, typed = kept, onTyped = { kept = it })
+            }
+        }
+        onNode(hasSetTextAction()).performTextInput("talos-worker-2")
+        assertEquals("talos-worker-2", kept)
+        tester.recreate()
+        actionButton().assertIsEnabled()
+        kept = ""
+        tester.recreate()
+        actionButton().assertIsNotEnabled()
     }
 
     /** Review L1: a machine without a name is confirmed by nothing, not by typing nothing. */

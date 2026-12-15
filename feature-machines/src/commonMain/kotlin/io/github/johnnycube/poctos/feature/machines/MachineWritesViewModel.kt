@@ -53,9 +53,12 @@ class MachineWritesUseCases(
     val whileUnlocked: WhileUnlocked,
 )
 
-/** The confirmation sheet of one write. [plan] is null while it is prepared. */
+/**
+ * The confirmation sheet of one write. [plan] is null while it is prepared. [typed] is the hostname as far as the user
+ * typed it: here and in no saved state, so a rotation keeps it and a closed sheet, a lock and the end of the process lose it.
+ */
 @Immutable
-data class WriteSheet(val action: MachineActionKind, val plan: WritePlan? = null)
+data class WriteSheet(val action: MachineActionKind, val plan: WritePlan? = null, val typed: String = "")
 
 /**
  * A write on its way and after: [result] is null while it is sent, [follow] runs once the node accepted it. [hidden]:
@@ -111,6 +114,9 @@ sealed interface WriteIntent {
     data object DismissNotice : WriteIntent
 
     data class Start(val action: MachineActionKind) : WriteIntent
+
+    /** What the field of the sheet holds now. */
+    data class Type(val text: String) : WriteIntent
 
     /** Made only by ui-kit's `WriteConfirmation`. */
     data class Confirm(val confirmation: Confirmation) : WriteIntent
@@ -168,6 +174,7 @@ class MachineWritesViewModel(
             WriteIntent.CloseWindow -> useCases.closeWriteWindow(route.cluster)
             WriteIntent.DismissNotice -> mutableState.update { it.copy(windowNotice = null) }
             is WriteIntent.Start -> start(intent.action)
+            is WriteIntent.Type -> mutableState.update { it.copy(sheet = it.sheet?.copy(typed = intent.text)) }
             is WriteIntent.Confirm -> confirm(intent.confirmation)
             WriteIntent.DismissSheet -> {
                 planJob?.cancel()

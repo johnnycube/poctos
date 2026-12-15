@@ -439,6 +439,8 @@ private fun ReadySheet(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (Writ
         onConfirm = { onIntent(WriteIntent.Confirm(it)) },
         onCancel = { onIntent(WriteIntent.DismissSheet) },
         acknowledgedUnknown = plan.previousUnknown?.attempt,
+        typed = sheet.typed,
+        onTyped = { onIntent(WriteIntent.Type(it)) },
     )
 }
 

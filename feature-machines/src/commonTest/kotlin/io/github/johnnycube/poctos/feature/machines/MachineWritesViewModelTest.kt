@@ -407,6 +407,29 @@ class MachineWritesViewModelTest {
         assertTrue(kit.session.writes.sent.isEmpty())
     }
 
+    /** Review M2: the typed name lives with its sheet and in no saved state, so the next sheet starts empty. */
+    @Test
+    fun theTypedNameLivesAndEndsWithItsSheet() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        fun open() {
+            vm.onIntent(WriteIntent.OpenWindow)
+            vm.onIntent(WriteIntent.Start(MachineActionKind.SHUTDOWN))
+            assertEquals("", vm.state.value.sheet?.typed)
+            vm.onIntent(WriteIntent.Type("talos-work"))
+            assertEquals("talos-work", vm.state.value.sheet?.typed)
+        }
+        open()
+        vm.onIntent(WriteIntent.DismissSheet)
+        open()
+        LockApp(kit.sessions, FakeCredentialVault(), kit.window)()
+        kit.sessions.resume()
+        open()
+        vm.onIntent(WriteIntent.DismissSheet)
+        vm.onIntent(WriteIntent.Type("late"))
+        assertNull(vm.state.value.sheet, "typing opens no sheet")
+    }
+
     /** The end of a sheet that was closed or confirmed is not the end of what came after it. */
     @Test
     fun aLockLeavesTheProgressOfAWriteAndAClosedSheetTakesNothingWithIt() = runWrites {

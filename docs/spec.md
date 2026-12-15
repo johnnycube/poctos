@@ -1397,6 +1397,9 @@ sheet was opened in, and behind the unlock nothing from before it may wait with 
 A window that ends by its time or at the app's background closes no sheet: the user may be reading it or typing in it, and the
 send says that the window closed and sends nothing.
 
+The typed hostname is in no saved state. It lives with its sheet, in `MachineWritesViewModel`: a rotation keeps it, and a
+closed sheet, a lock and the end of the process lose it, so the next sheet always asks for the whole name.
+
 One tap sends one write: the sheet closes into the progress view before the call starts. While a write to a node is
 under way or followed, that node's actions are disabled, however its progress view was closed (Esc, Back, the gesture,
 a tap beside it, its buttons): the rule is `MachineWritesViewModel`'s, not the view's (`WriteProgress.holds`). Behind a

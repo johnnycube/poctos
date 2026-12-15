@@ -74,6 +74,9 @@ one is **Keep running**.
   (`talos-worker-2.lan`). The sheet says that the machine stays off until someone powers it on, at
   the machine, its BMC or its hypervisor. poctos asks the keyboard not to learn the name, as pock8s does for its typed
   confirmations. That is a request: what a keyboard does with it is its own choice, and it may still show suggestions.
+  Every sheet starts with an empty field: the name stays while you turn the phone, and is gone once the sheet closes,
+  poctos locks or Android ends it. If another window comes up while you hold Enter or Space on **Shut down**, nothing is
+  sent; press again.
 
 On a control plane node poctos first counts what etcd keeps while this node is away. It asks every control plane
 node for its etcd status and its machine status, and reads etcd's member list. A member counts only when it answers

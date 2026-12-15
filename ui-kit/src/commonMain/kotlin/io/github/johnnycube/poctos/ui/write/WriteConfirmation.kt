@@ -11,7 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +41,9 @@ import org.jetbrains.compose.resources.stringResource
  * The typed field takes the exact text only, so a hostname that differs by case or a trailing space does not confirm,
  * and nothing is filled in for the user. [acknowledgedUnknown] is the attempt of a previous write whose outcome is unknown, which the sheet named above: the
  * confirmation carries it, and a write after an unknown one is sent only with it.
+ *
+ * [typed] is what the field starts with, and [onTyped] hears every change: the caller keeps the text with its sheet, so a
+ * rotation does not lose it and the end of the sheet or of the process does.
  */
 @Composable
 fun WriteConfirmation(
@@ -51,6 +54,8 @@ fun WriteConfirmation(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     acknowledgedUnknown: String? = null,
+    typed: String = "",
+    onTyped: (String) -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (friction) {
@@ -58,14 +63,18 @@ fun WriteConfirmation(
                 HoldToConfirmButton(action, onConfirmed = { onConfirm(Confirmation.Held(acknowledgedUnknown)) })
             }
             is WriteFriction.TypedHostname -> {
-                var typed by rememberSaveable(friction.hostname) { mutableStateOf("") }
+                // Never in saved state: after the process died the name would stand there again, and the button be ready.
+                var text by remember(friction.hostname) { mutableStateOf(typed) }
                 Text(stringResource(Res.string.write_type_hostname), style = MaterialTheme.typography.bodyMedium)
                 UntrustedText(friction.hostname, style = PoctosTheme.type.code, maxLength = 253, maxLines = 2, allowLineBreaks = false)
                 // The keyboard is asked not to learn the machine's name (as pock8s's typed confirmations).
                 PrivateKeyboard {
                     OutlinedTextField(
-                        value = typed,
-                        onValueChange = { typed = it },
+                        value = text,
+                        onValueChange = {
+                            text = it
+                            onTyped(it)
+                        },
                         label = { Text(stringResource(Res.string.write_type_label)) },
                         singleLine = true,
                         textStyle = PoctosTheme.type.code,
@@ -79,9 +88,9 @@ fun WriteConfirmation(
                 }
                 Buttons(cancel, onCancel) {
                     DestructiveButton(
-                        onClick = { onConfirm(Confirmation.Typed(typed, acknowledgedUnknown)) },
+                        onClick = { onConfirm(Confirmation.Typed(text, acknowledgedUnknown)) },
                         // A machine without a name is confirmed by nothing, not by typing nothing.
-                        enabled = friction.hostname.isNotBlank() && typed == friction.hostname,
+                        enabled = friction.hostname.isNotBlank() && text == friction.hostname,
                     ) { ActionLabel(action) }
                 }
             }
