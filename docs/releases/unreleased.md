@@ -3,7 +3,18 @@
   only v*.md.
 -->
 
+## New
+
+- **About.** **About** at the foot of Home takes the place of **Licences**, which is now its last row. It shows the
+  version, why poctos exists, the library talos-kmp, who makes poctos, and four links: the website, the source code of
+  poctos and of the library, and the author's website.
+- **Links to the web, poctos's first.** They are four fixed https addresses, shown on the screen, and open in your
+  browser when you tap them. poctos hands over the address and nothing else, makes no request itself and asks for no new
+  permission.
+
 ## Changed
+
+- The licence screen says that the source is published with poctos 1.0.
 
 - **Mounts of the types `nfs` and `tmpfs`, new in Talos 1.15, show their name** in a machine's mounts; before, they
   showed as "8" and "9".
@@ -31,3 +42,7 @@ neither on an emulator nor on a phone.
 A cluster made with Talos 1.15 has larger keys of another kind (ECDSA instead of Ed25519). poctos imports such a
 talosconfig as before. A cluster that is upgraded keeps its keys until its CA is rotated with `talosctl rotate-ca` of
 1.15. A talosconfig made with the new option `--with-pqc` is refused at the import: poctos cannot use its key.
+
+## Known problems
+
+- **The two links to GitHub in About lead to a page that says 404** until the repositories become public with 1.0.

@@ -74,11 +74,15 @@ The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStat
 | `Machine(cluster, node, hostname, controlPlane)` | One machine |
 | `Logs(cluster, node, hostname, controlPlane, service)` | A service's log of one machine, or its kernel log when `service` is absent (since 0.3) |
 | `Area(cluster, node, hostname, controlPlane, area)` | The disks, mounts or network of one machine (since 0.4) |
+| `About` | What poctos is, its version, the library, who makes it, the links and the way to `Licences` (P9-9, Q150) |
 | `Licences` | The licences of everything in the app (P2-20, Q49): fonts, glyph sets, libraries, the Talos protocol definitions |
 | `LicenceText(entry)` | The full texts of one entry, by its id in the index |
 
-**Licences** is a text action at the foot of Home, with clusters and without (poctos has no settings screen; pock8s puts
-its entry in Settings > About). It drills to `Licences`, a list by group (This app, Fonts, Glyph sets in the monospace
+**About** is a text action at the foot of Home, with clusters and without (poctos has no settings screen; pock8s's About
+is in its Settings). It drills to `About`; the screen and its links are under "About and its links". Back, Esc and the
+arrow leave it.
+
+**Licences** is the last row of About. It drills to `Licences`, a list by group (This app, Fonts, Glyph sets in the monospace
 font, Libraries, Protocol definitions; an empty group is not drawn), each row with the name, what it is and its licence
 in that order, so a screen reader names the part before its licence. A row drills to `LicenceText`, which shows the
 licence and the note, then the texts of the entry whole, one under the other, each under its file name as a heading. On
@@ -939,14 +943,43 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip; a clear that falls due while poctos cannot look at the clipboard runs at the window's next focus, or as the screen goes off while poctos is in front ("Clipboard") |
 | The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock. A picked file is read after the unlock, bounded, and its bytes zeroed ("Picked files"). A scanned QR code is decoded on the device, no frame is stored and each frame's copy and ZXing's byte copies are zeroed; the scan reaches the import only while unlocked ("QR import"). The code on the other screen is the key: the guide says to put only a read-only key in one, never to show it where others or a camera can see it, and to close it at once |
 | Cloud and device backups | Android backup and device transfer excluded for all app data |
-| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. CameraX adds a service, `androidx.camera.core.impl.MetadataHolderService`, disabled and not exported: it only carries CameraX's default configuration as metadata. One intent leaves for another app, on a tap: to pock8s, whose signer is checked before every send, with the address of the cluster's Kubernetes API and nothing else ("Open in pock8s"). Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
+| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. CameraX adds a service, `androidx.camera.core.impl.MetadataHolderService`, disabled and not exported: it only carries CameraX's default configuration as metadata. One intent carries something of a cluster to another app, on a tap: to pock8s, whose signer is checked before every send, with the address of the cluster's Kubernetes API and nothing else ("Open in pock8s"). The four links of About hand a fixed https address to the browser, on a tap, and nothing else ("About and its links"). Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
 | Hostile content from a machine | Hostnames, messages and alarms drawn as text through `UntrustedText`, never as markup, with a length cap. The Kubernetes address a machine names is read as a host and a port against an allow-list of characters before it is shown or handed to pock8s |
 | Data at rest | The database holds cluster metadata (name, endpoints, nodes, CA, roles, certificate expiry, key type) and the action log of writes. No key, no machine data |
-| Privacy | No analytics, no crash upload, no account; release builds strip `android.util.Log` |
+| Privacy | No analytics, no crash upload, no account; the app itself makes no request to a website, its links open in the browser with nothing sent along; release builds strip `android.util.Log` |
 | Supply chain | Gradle dependency verification with SHA-256 for every artifact, talos-kmp included; actions pinned by SHA |
 
 Android 17's local network permission is asked, with an explanation, before the first connection to a host on the
 LAN; a refusal shows "Grant access" or "Open settings" in place of the content.
+
+### About and its links
+
+`About` shows, in this order: the name with the version of the installed package (`PackageInfo.versionName`, never typed),
+what poctos is, why it exists with the thanks to the makers of Talos Linux and the line that poctos is an independent
+project, the library talos-kmp, who makes poctos, four links, and **Licences**. The owner approved the text on
+15 December 2026. It is the same on the website (`site/content/about.md`, without the version and the row of the
+licences); the line on Sidero Labs also stands in the footer of every page of the website and in the README.
+`AboutTextTest` compares what the screen draws with these files, word for word, so none can change alone.
+
+The links are poctos's first way out to the web. What they may do:
+
+- **Fixed addresses.** `WebLink` is an enum of four: `https://poctos.johanneskueber.com`,
+  `https://github.com/johnnycube/poctos`, `https://github.com/johnnycube/talos-kmp` and `https://johanneskueber.com`. The
+  port `WebBrowser` takes a `WebLink` and no string, so nothing from a machine, a talosconfig or a saved state can be
+  opened. `OpenWebLinkTest` pins the list; a fifth address is a decision. `WebLinkArchitectureTest` finds any other main code
+  that names a way to open an address.
+- **Shown first.** Each row shows the whole address but for `https://`. The address is a link in the text, which a screen
+  reader calls one; a touch counts on the whole row, and the keyboard reaches each link.
+- **Nothing sent along.** `AndroidWebBrowser` starts `ACTION_VIEW` with `BROWSABLE`, the address and
+  `FLAG_ACTIVITY_NEW_TASK`: no extra, no referrer, no query, no result asked for. Android itself can tell the app it
+  starts which app asked (`Activity.getReferrer`); poctos cannot prevent that and adds nothing to it. The app that opens is the user's
+  browser, or the app the user lets open such addresses. poctos requests nothing from these sites, and needs no
+  permission and no `<queries>` entry, since it does not look for a browser first.
+- **No browser** (or one that may not be started): the screen says so under the link, in a polite live region, until a
+  link opens or the screen is left.
+- **Leaving the app is leaving the app.** A link opens only while poctos is unlocked (`OpenWebLink`). Nothing holds the
+  lock off for it: the stop that follows closes every write window, the 60 seconds count, and a sensitive copy keeps its
+  clear (`AndroidWebBrowserTest`). About sits behind the lock like every other route; the lock screen shows nothing of it.
 
 ### Clipboard
 
