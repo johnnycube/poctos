@@ -40,6 +40,9 @@ they ask for the same: your fingerprint or screen lock for the window, the typed
 second's hold. With a keyboard you hold Enter or the space bar; letting go early sends nothing. See [Reboot, shut
 down](../writes/).
 
+A key that you still hold from somewhere else, such as the Enter that confirmed your PIN in the system's prompt, does
+nothing in poctos until you let it go and press it again.
+
 ## Mouse and trackpad
 
 A row or a button under the pointer gets a light tint, and a link shows the hand. Keep the pointer on a button that is

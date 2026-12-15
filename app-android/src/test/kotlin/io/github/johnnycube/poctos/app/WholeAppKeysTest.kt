@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import android.os.Looper
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import androidx.compose.ui.geometry.Offset
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.test.core.app.ApplicationProvider
 import dev.zacsweers.metro.createGraphFactory
 import io.github.johnnycube.poctos.app.lock.AppLock
@@ -117,6 +119,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowViewRootImpl
 
 /**
  * The whole app behind its lock, on demo machines: what Esc and Back do to everything that opens over a screen, how the
@@ -360,7 +364,139 @@ class WholeAppKeysTest {
         assertFalse(shown(MembersTags.member(WORKER)))
     }
 
+    /**
+     * A key of [code] pressed in another window and held while that window closes, as Android hands it on (the walk of
+     * 0.6.0, H3: Enter held in the system's PIN prompt): its repeats, with the time of the press, then its release. [there]
+     * happens while the other window has the focus, [back] once poctos has it again and before the first repeat.
+     */
+    private fun heldFromElsewhere(code: Int, meta: Int = 0, there: () -> Unit = {}, back: () -> Unit = {}) {
+        focusWindow(false)
+        val down = SystemClock.uptimeMillis()
+        there()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        focusWindow(true)
+        back()
+        for (repeat in 20..23) {
+            sendAt(down, KeyEvent.ACTION_DOWN, code, repeat, meta)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        }
+        sendAt(down, KeyEvent.ACTION_UP, code, meta = meta)
+        settle()
+    }
+
+    private fun sendAt(down: Long, action: Int, code: Int, repeat: Int = 0, meta: Int = 0, flags: Int = 0) {
+        compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(KeyEvent(down, SystemClock.uptimeMillis(), action, code, repeat, meta, 0, 0, flags))
+        }
+        settle()
+    }
+
+    /** Through the view root, as Android does it, see `LockPromptWiringTest`. */
+    private fun focusWindow(has: Boolean) {
+        compose.runOnUiThread { Shadow.extract<ShadowViewRootImpl>(compose.activity.window.decorView.parent).callWindowFocusChanged(has) }
+        settle()
+    }
+
+    private fun focusOn(tag: String) {
+        compose.onNodeWithTag(tag).requestFocus()
+        settle()
+        compose.onNodeWithTag(tag).assertIsFocused()
+    }
+
+    /** H3 of the walk: the prompt's Enter, held on, closed the window that it had just opened. */
+    @Test
+    fun `an Enter held in the prompt for the window presses nothing in poctos`() {
+        openMachine()
+        for (code in PRESSING) {
+            heldFromElsewhere(code, there = { tap(WriteTags.OPEN_WINDOW) }, back = { focusOn(WriteTags.CLOSE_WINDOW) })
+            assertTrue(shown(WriteTags.CLOSE_WINDOW), "key $code")
+            press(code)
+            assertTrue(shown(WriteTags.OPEN_WINDOW), "pressed anew, key $code closes the window")
+        }
+    }
+
+    /** Android or a keyboard app may keep the first key down of a press to itself: what follows is poctos's all the same. */
+    @Test
+    fun `a press that began in this window acts without its first key down`() {
+        openMachine()
+        tap(WriteTags.OPEN_WINDOW)
+        focusWindow(false)
+        focusWindow(true)
+        focusOn(WriteTags.CLOSE_WINDOW)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        val down = SystemClock.uptimeMillis()
+        sendAt(down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, repeat = 1)
+        sendAt(down, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
+        assertTrue(shown(WriteTags.OPEN_WINDOW))
+    }
+
+    /** As in the prompt for the window, over the unlock prompt, and for the keys of the app. */
+    @Test
+    fun `a key held over the unlock does nothing in the app`() {
+        openMembers()
+        for ((code, meta) in listOf(KeyEvent.KEYCODE_ENTER to 0, KeyEvent.KEYCODE_R to KeyEvent.META_CTRL_ON, KeyEvent.KEYCODE_ESCAPE to 0)) {
+            compose.runOnUiThread { lock.lockNow() }
+            settle()
+            var calls = 0
+            heldFromElsewhere(code, meta, there = ::unlock, back = {
+                focusOn(MembersTags.member(WORKER))
+                calls = demo.homelab.calls.size
+            })
+            assertTrue(shown(MembersTags.member(WORKER)), "key $code")
+            assertFalse(shown(WriteTags.OPEN_WINDOW), "key $code")
+            assertEquals(calls, demo.homelab.calls.size, "key $code")
+        }
+    }
+
+    /** A hold needs its whole second on the button: neither a press from elsewhere nor one cut by a lost focus confirms. */
+    @Test
+    fun `a hold to reboot begins and ends in this window`() {
+        openMachine()
+        tap(WriteTags.OPEN_WINDOW)
+        tap(WriteTags.action(MachineActionKind.REBOOT))
+        val button = compose.onNodeWithContentDescription("Reboot $WORKER")
+        fun wait(millis: Long) {
+            compose.mainClock.advanceTimeBy(millis)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+        }
+        button.requestFocus()
+        settle()
+        button.assertIsFocused()
+        // By hand from here: a clock that runs until nothing moves would end every hold at once.
+        compose.mainClock.autoAdvance = false
+
+        focusWindow(false)
+        val elsewhere = SystemClock.uptimeMillis()
+        focusWindow(true)
+        wait(1)
+        sendAt(elsewhere, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, repeat = 9)
+        wait(1_500)
+        assertEquals(0, sent(), "held since another window")
+        sendAt(elsewhere, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
+
+        val here = SystemClock.uptimeMillis()
+        sendAt(here, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
+        wait(500)
+        focusWindow(false)
+        // Android ends the press with a release of its own; it can come after the focus went.
+        sendAt(here, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, flags = KeyEvent.FLAG_CANCELED)
+        wait(1_500)
+        focusWindow(true)
+        sendAt(here, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, repeat = 60)
+        wait(1_500)
+        sendAt(here, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
+        assertEquals(0, sent(), "cut by a lost focus")
+
+        val whole = SystemClock.uptimeMillis()
+        sendAt(whole, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
+        wait(1_100)
+        sendAt(whole, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
+        assertEquals(1, sent(), "held here for its second")
+    }
+
     private companion object {
+        /** The keys that press a button. */
+        val PRESSING = listOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_DPAD_CENTER)
         const val WORKER = "talos-worker-1"
         val LOG_LINE = hasClickAction() and
             SemanticsMatcher("a line of the log") { "log:" in it.config.getOrNull(SemanticsProperties.TestTag).orEmpty() }

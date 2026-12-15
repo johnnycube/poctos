@@ -732,6 +732,13 @@ the guide (`KeyboardGuideTest`).
   is let go, unless Android took it away (`FLAG_CANCELED`), and is always taken, or Android turns it into
   a second Back. The character decides for `/`, which is on another key on many layouts; a dead key in its place is none.
   With Alt or Meta no key is the app's.
+- A press that did not begin in poctos's window does nothing in it, from its first repeat to its release, whatever the key.
+  Android hands a held key to the window that gets the focus next, so the Enter that confirmed the system's prompt would
+  go on to press what has the focus in poctos, a hold to confirm included. `OwnPresses` is the rule, and `MainActivity`
+  asks it before anything else in the window gets the key. A press that loses the focus on its way is over: only its
+  canceled release still arrives, which ends a hold. TalkBack and Switch Access press by actions and not by keys, so the
+  rule does not meet them. The scanner's own window has nothing that a key presses and needs no such rule; a key held since
+  the scanner is one of another window in `MainActivity`.
 - With two panes the one with the focus answers, or else the one opened last.
 - The overview is a window of the system without poctos's `FLAG_SECURE`, so it says "Open cluster 2" and never a name.
 
