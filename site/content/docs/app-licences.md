@@ -3,8 +3,9 @@ title: Licences in the app
 weight: 11
 ---
 
-poctos is licensed under the Apache License 2.0, and its source will be published once the main features are stable. It carries fonts, glyph sets and libraries of other authors.
-The app lists them all with their licences and shows each full text, without a network.
+poctos is licensed under the Apache License 2.0, and its source will be published with poctos 1.0. It carries fonts,
+glyph sets and libraries of other authors. The app lists them all with their licences and shows each full text, without
+a network.
 
 ## How to open it
 

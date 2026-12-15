@@ -36,6 +36,7 @@ These come after 1.0 or never:
 - **Reset of a machine.** If it ever comes, only with the typed hostname and a second confirmation, never one tap.
 - **Applying or patching a machine config.**
 - **Bootstrap and etcd operations:** snapshot, defragmentation, removing a member.
+- **An encrypted export and import of your clusters.** It comes after 1.0.
 - **A client key held by the Android Keystore.** Today the key is sealed in the vault; see
   [Lock and vault](../app-lock/).
 - **Signing in through Omni.** A context of an Omni talosconfig signs in with keys from a browser login to Omni and
@@ -47,11 +48,11 @@ These come after 1.0 or never:
 ## Where to get it
 
 Today each release is one signed APK on GitHub Releases, which [Obtainium](../install/#obtainium) can follow.
-F-Droid follows once the repository is public, which the owner decides when the main features are stable. Both carry the same signature, the project's own.
+The repository becomes public with 1.0, and F-Droid follows after that. Both carry the same signature, the project's own.
 
 Google Play is not part of 1.0; it can follow later. A Google Play version would be signed with a different key: the
 project's release key is not handed to Google. Android does not let an app signed with one key update an app signed
 with another, so an install from Play and an install from GitHub or F-Droid could not update each other. Moving from
 one to the other would mean uninstalling poctos, which deletes its vault and your clusters; you would then import
-your talosconfigs again. An export and import is on the list, but not yet planned for a version.
+your talosconfigs again. An encrypted export and import of the clusters comes after 1.0.
 

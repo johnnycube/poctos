@@ -96,8 +96,9 @@ three demo clusters until you import your own.
 
 ## Build
 
-For people with access to the repositories, which stay private until the source is published: check out this repository and [talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library,
-side by side; the app builds the library from `../talos-kmp`. With JDK 27 and the Android SDK:
+For people with access to the repositories, which stay private until 1.0: check out this repository and
+[talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library, side by side; the app builds the
+library from `../talos-kmp`. With JDK 27 and the Android SDK:
 
 ```
 ./gradlew build                          tests, screenshot comparison, lint, debug and release APKs
@@ -115,4 +116,4 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 ## License
 
 Copyright 2026 Johannes Küber. Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
-The source will be published once the main features are stable.
+The source will be published with poctos 1.0.

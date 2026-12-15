@@ -259,10 +259,10 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   is gone leaves no wait behind. The flag "refused before" is forgotten once the camera is allowed, so after a revoke
   or an expired one-time grant a closed dialog is not read as "Android no longer asks". "Open settings" opens the app's
   own details page and nothing else (`AppSettingsPageTest`).
-- **Known limit.** In the JVM test ZXing reads a version 40 code (2,953 bytes) at 1920x1080 only when it fills about
-  90 % of the short side; at 70 % it does not. The guide says to bring the phone closer. Whether a phone reads a
-  version 30 to 32 code within a few seconds is a phone check that is still open: the walk of 0.5 (S7) ran on an
-  emulator, whose camera was given a picture of a code. If a phone does not, Q140's option B (gzip) comes back.
+- **Known limit.** In the JVM test ZXing reads a version 40 code (2,953 bytes) at 1920x1080 only when it fills about 90
+  % of the short side; at 70 % it does not. The guide says to bring the phone closer. A phone's camera read the code of
+  an `os:reader` talosconfig on 15 December 2026 (the owner's check); the code's version and the seconds it took were
+  not noted. Should a phone fail on a version 30 to 32 code, Q140's option B (gzip) comes back.
 
 ### Member list
 
@@ -970,8 +970,9 @@ when it turns false: the copy cleared or replaced, or the app locked.
 A clip Android refuses, in practice only one too large for its Binder transaction, is an answer and not a crash
 (`ClipboardPort.put` and `TextCopier.copy` give false, as pock8s's port does; `AndroidClipboardTest`). The clipboard is
 as it was then, so an earlier sensitive copy on it stays held and keeps its clear (`SensitiveClipboardTest`), and the log
-says in the notice's place that nothing was copied. The log's 200,000 characters stay well below the limit, so this is a
-guard. A refused copy that Compose makes by itself (a selection) ends without a crash and without a word: nothing on
+says in the notice's place that nothing was copied, for the same ten seconds at most and not past a lock. The log's
+200,000 characters stay well below the limit, so this is a guard. No source of `app/clipboard` may name a way to log or
+send a text (`ClipboardArchitectureTest`, with the scanner's rules). A refused copy that Compose makes by itself (a selection) ends without a crash and without a word: nothing on
 screen answers for it.
 
 Every copy, plain or sensitive, loses DEL, the C1 controls and every C0 control except tab and line feed, so an escape
@@ -1664,17 +1665,19 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
   pock8s's side of the link is released in pock8s 0.4.0.
 - **Writes** come in 0.6 (P2-3): reboot and shutdown, and nothing else. Built; see "Writes".
 - **After 1.0:** the upgrade (Q66, P2-26); force, the staged upgrade and the power cycle (Q68, P2-27); a write that
-  etcd's quorum or the only control plane node would not survive, allowed after a warning (Q67, P2-28).
+  etcd's quorum or the only control plane node would not survive, allowed after a warning (Q67, P2-28); the encrypted
+  export and import of the clusters (Q149, 15 December 2026, P2-13), which would move a setup between an install from
+  Google Play and one from GitHub or F-Droid. It is not specified yet.
 - **After 1.0 or never:** reset of a machine, and if it ever comes only with the typed hostname and a second
   confirmation; applying or patching a machine config; bootstrap; etcd operations (snapshot, defragmentation,
   removing a member); a Keystore-held Ed25519 key (P2-6, decision 0001); iOS and desktop apps (P2-12); signing in
   through Omni (Q144).
-- **Distribution:** GitHub Releases with Obtainium is the first-class channel, and F-Droid follows once the repositories are
+- **Distribution:** GitHub Releases with Obtainium is the first-class channel, and F-Droid follows once the repository is
   public (not with 1.0; Q90, 9 December 2026), through reproducible builds; both carry the owner's signature. Google Play is not part of 1.0. It can follow
   later with its own signing key and the same package name; the release key is never handed to Google, so there
   are no updates across Play and the other channels.
-- **The repositories stay private** (Q84, 8 December 2026: "nothing goes public. Stay private"), poctos and talos-kmp
-  alike. The decision of 7 December 2026 to make them public with 0.2.0 is superseded.
+- **The repository stays private until v1.0.0**, when the owner makes it public (Q151, 15 December 2026; backlog P9-11).
+  This supersedes Q84 of 8 December 2026 ("nothing goes public") and the earlier plan for 0.2.0.
 
 ## Open questions
 
@@ -1692,5 +1695,3 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
   findings name are a lock about 8 seconds after leaving, or a content key wrapped when the app leaves with a Keystore
   key that needs an unlocked device, with the sessions closed. Until then, the app locks the screen on return
   and the docs say so.
-- Export and import of the clusters (P2-13): not specified and not placed in a version. It is what would move a
-  setup between an install from Google Play and one from GitHub or F-Droid.

@@ -10,10 +10,11 @@ Android emulator; 0.1.0 has run on a real phone against a real Talos cluster. So
 hardware on a phone is known only indirectly: a release build refuses a key in software. That check is still to
 come.
 
-What 0.5.0 adds and 0.5.1 fixes was checked on a computer and, in part, on an Android emulator, not on a phone. Still to
-be tried there: the QR import with a real camera, **Open in pock8s** between two release builds, a keyboard that
-keeps its own clipboard history, and TalkBack. The release notes of [0.5.0](/releases/v0.5.0/) and
-[0.5.1](/releases/v0.5.1/) say for each part what the emulator showed.
+What 0.5.0 adds and 0.5.1 fixes was checked on a computer and, in part, on an Android emulator. On a phone, the QR
+import read a talosconfig with the real camera and showed a real cluster's machines (15 December 2026). Still to be
+tried there: **Open in pock8s** between two release builds, a keyboard that keeps its own clipboard history, and
+TalkBack. The release notes of [0.5.0](/releases/v0.5.0/) and [0.5.1](/releases/v0.5.1/) say for each part what the
+emulator showed.
 
 These are not in it:
 

@@ -17,32 +17,27 @@ version. `docs/RELEASING.md` has the steps for the tag and the release.
 | 0.4 | More to read | P3-1 to P3-6 | Released early in 0.2.0: disks, mounts and network of a machine as `talosctl get` shows them, each on its own screen. Cluster health, certificate warnings and the version skew on the member list. "Every 30 s" keeps asking through connection failures (Q56) | talos-kmp: resource get and list, merged |
 | 0.5 | Bridges | P2-8, P2-4, P2-11 | Released as 0.5.0: open the same cluster in pock8s. QR import of a talosconfig. Omni and proxy endpoints: an Omni context is refused with its reason (Q144), endpoints behind a proxy that passes TCP through work, and a name missing from the node's certificate is said as such | talos-kmp v0.4.0: how a context signs in, `ServerNameMismatch`, URL endpoints dialled at 443 (Q145), the system proxy documented |
 | 0.6 | Writes behind a window | P2-3 | Released early in 0.2.0: reboot and shutdown of a machine, and nothing else. Only inside a time-limited write window that a fresh authentication opens. Only with a certificate whose Talos role allows that call | Its own spec section. talos-kmp: the write calls reboot and shutdown |
-| 1.0 | Release | P9-1 to P9-4, P9-3 without its Play listing, P9-6, P9-8 | The accessibility, large font and tablet pass, with a hardware keyboard and a trackpad. The performance budget. The reproducible build. The complete guide | talos-kmp 1.0 (proposed). The gate below |
+| 1.0 | Release | P9-1 to P9-4, P9-3 without its Play listing, P9-6, P9-8 to P9-11, P2-24, P2-31 | The accessibility, large font and tablet pass, with a hardware keyboard and a trackpad. The performance budget. The reproducible build. An import that a lock cut short says what it stored, and a lock closes the write window's prompt. The About page. The complete guide, on a website that starts at 1.0. The repository ready to be public | talos-kmp 1.0 (proposed). The gate below |
 
 Releases are numbered for what they add, not by these rows (the owner's decision Q85 of 9 December 2026; for 0.3.0
 the owner asked for new minor releases): poctos 0.3.0 is not the 0.3 row, whose logs 0.2.0 already has; what it adds
 is in the 0.1 row. There was no poctos 0.4.0: the owner decided the number 0.5.0 for the release that ships the 0.5
-row, the bridges, so there the number and the row agree. 0.5.1 is a patch release
-with fixes and no row of its own. Still open after it: the check on a real phone and Obtainium of 0.2 (P2-1, P2-10),
-what 0.5.0 and 0.5.1 were not tried with on a phone (`docs/releases/v0.5.0.md`, `docs/releases/v0.5.1.md`) and the
-release rows of 1.0.
+row, the bridges, so there the number and the row agree. 0.5.1 is a patch release with fixes and no row of its own.
+Still open after it: the step-by-step check on a real phone and Obtainium of 0.2 (P2-1, P2-10), what else was not tried
+on a phone (`docs/releases/v0.5.1.md`; the QR import was, on 15 December 2026) and the release rows of 1.0.
 
 Which Talos versions the app can talk to follows the library: see `../talos-kmp/docs/COMPATIBILITY.md`.
 
 Not placed in a version yet:
 
 - P2-9, the vault device test: its wrong assertion is gone, and one run with a fingerprint enrolled is left.
-- P2-13, encrypted export and import of the clusters.
 - P2-17, a signal when a fingerprint was enrolled, to be judged in the security review before 1.0.
-- P2-24, an import that a lock cut short says what it stored.
-- P2-25, etcd's `NOSPACE` and `CORRUPT` alarms as a failure.
-- P2-31, a lock closes the write window's re-authentication prompt.
+- P2-25, etcd's `NOSPACE` and `CORRUPT` alarms as a failure, once their text was seen on a throwaway cluster.
 
 ### 0.2
 
-The repositories stay private (Q84, decided by the owner on 8 December 2026: "nothing goes public. Stay private").
-This supersedes the decision of 7 December 2026 that they would become public with 0.2.0. The notes "while the
-repository is private" on the website stay.
+The repository stays private (Q84, decided by the owner on 8 December 2026) until the owner makes it public at v1.0.0
+(Q151, 15 December 2026). Until then the notes "while the repository is private" on the website stay.
 
 ### Writes
 
@@ -91,18 +86,19 @@ Decided by the owner. None of these is part of 1.0, and some may never come:
 | etcd operations: snapshot, defragmentation, removing a member | |
 | P2-6, Keystore-held Ed25519 keys | Waits for talos-kmp, where the signing comes after the library's 1.0, and for minSdk 33 (`docs/decisions/0001-talos-client-key-storage.md`) |
 | P2-12, iOS and desktop apps | |
+| P2-13, encrypted export and import of the clusters | After 1.0. Decided by the owner on 15 December 2026 (Q149) |
 | P9-3, its Play listing only | Google Play. Not part of 1.0 by the owner's decision of 7 December 2026; it can follow later, see "Distribution and signing" |
 
 ## After the repositories go public
 
-Decided by the owner on 9 December 2026 (Q90). The repositories stay private for now. They go public once the major
-functionality is stable; that change needs the owner's explicit approval at the time. Until then the apps say that
-they are licensed under the Apache License 2.0 and that the source will be published once the main features are stable,
-and never that they are open source.
+Decided by the owner on 15 December 2026 (Q151): the owner makes the repository public at v1.0.0, and nobody else does;
+until then it stays private. Texts, links and documents are written for a public repository from now on (P9-11). A
+release before 1.0 says that poctos is licensed under the Apache License 2.0 and that the source is still to be
+published; the About page of 1.0 (P9-9) may call it open source.
 
 | Backlog row | What |
 | --- | --- |
-| P9-5 | F-Droid metadata and onboarding. Not part of 1.0; it waits for the repositories to go public |
+| P9-5 | F-Droid metadata and onboarding. Not part of 1.0 (Q90, 9 December 2026); it waits for the repository to go public |
 
 ## Distribution and signing
 
@@ -114,7 +110,8 @@ Decided by the owner on 7 December 2026.
 | F-Droid | After the repositories go public (P9-5). Not part of 1.0 | The same release key. With a reproducible build (P9-3, not checked yet) F-Droid can build the app from source and ship the APK that carries the owner's signature |
 | Google Play | Not part of 1.0. It can follow later | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
 
-GitHub Releases with Obtainium are the first-class channel today, and F-Droid joins it once the repositories are public. Both carry the owner's signature.
+GitHub Releases with Obtainium are the first-class channel today, and F-Droid joins it once the repository is public.
+Both carry the owner's signature.
 
 Google Play is not part of 1.0. If it follows, it gets its own signing key; the release key is never handed to
 Google, and the upload key is used for uploads to Play and for nothing else. The package name is the same as on the
@@ -125,8 +122,8 @@ What follows once there is a Play listing:
 - An install from Play and an install from GitHub, Obtainium or F-Droid (once it exists) cannot update each other. Android refuses an
   update that is signed with another certificate.
 - Switching the channel means uninstalling the app, and that deletes the vault and every imported cluster. pock8s
-  has an export for this (its M8-4). poctos has none: P2-13 is the row for it, it is open and not placed in a
-  version. Without it, switching means importing the talosconfigs again.
+  has an export for this (its M8-4). poctos has none: P2-13 is the row for it, and it comes after 1.0
+  (Q149, 15 December 2026). Without it, switching means importing the talosconfigs again.
 - The link to pock8s (P2-8) checks pock8s's release certificate before it sends. A pock8s on Google Play carries
   another one, so poctos needs that certificate added before the listing, or it calls that pock8s signed by someone else.
 - poctos has no app links today, and the link to pock8s needs none. If it gets one, its `assetlinks.json`

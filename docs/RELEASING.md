@@ -4,10 +4,10 @@ A release is a signed `v<version>` tag in this repository. Pushing it starts `.g
 tests, builds, signs and verifies the APK and publishes it as a GitHub Release. Obtainium can follow those releases.
 Nothing is published to a store.
 
-F-Droid is not part of 1.0: it follows once the repositories are public (owner's decision Q90, 9 December 2026), and then carries the same signature as the GitHub releases, through reproducible builds
-(`docs/ROADMAP.md`, "Distribution and signing"). Google Play is not part of 1.0. If it follows later, it gets its own
-key, Play App Signing with a key that Google generates plus a separate upload key; the release key below is never
-uploaded to Google.
+F-Droid is not part of 1.0: it follows once the repository is public (owner's decision Q90, 9 December 2026), and then
+carries the same signature as the GitHub releases, through reproducible builds (`docs/ROADMAP.md`, "Distribution and
+signing"). Google Play is not part of 1.0. If it follows later, it gets its own key, Play App Signing with a key that
+Google generates plus a separate upload key; the release key below is never uploaded to Google.
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
 (for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`;
@@ -360,11 +360,11 @@ side by side, because the app includes the library from `../talos-kmp`. The libr
 run's `talos-kmp-ref` input names a branch, tag or commit; the job summary records the library commit. The release
 workflow ignores that input and builds against `.github/talos-kmp-ref` only.
 
-talos-kmp is private, and a workflow's own token cannot read another private repository, so both workflows check it
-out with the read-only deploy key `TALOS_KMP_DEPLOY_KEY`. Without the secret their first step fails and says so.
-Pull requests from forks and Dependabot do not receive Actions secrets; if Dependabot is enabled, add the deploy key
-as a Dependabot secret of the same name. The repositories stay private (Q84, 8 December 2026), so the deploy key
-stays; should talos-kmp ever become public, delete the secret, the deploy key and the `ssh-key` lines.
+talos-kmp is private, and a workflow's own token cannot read another private repository, so both workflows check it out
+with the read-only deploy key `TALOS_KMP_DEPLOY_KEY`. Without the secret their first step fails and says so. Pull
+requests from forks and Dependabot do not receive Actions secrets; if Dependabot is enabled, add the deploy key as a
+Dependabot secret of the same name. The owner makes poctos public at v1.0.0 (Q151, 15 December 2026); until then the
+deploy key stays. Once talos-kmp is public too, delete the secret, the deploy key and the `ssh-key` lines.
 
 Both workflows run on Linux only. Their permissions are `contents: read` (the release's publish job alone gets
 `contents: write`), every action is pinned to a commit with its release in a comment, the same pins as pock8s,
