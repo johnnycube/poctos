@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.ui.text
 
+import io.github.johnnycube.poctos.domain.model.TalosRole
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -34,8 +35,37 @@ class RoleNamesTest {
     @Test
     fun blanksAreMarked() {
         assertEquals(listOf("‹U+0020›os:admin", "os:admin‹U+0020›", "‹U+2800›"), shown(" os:admin", "os:admin ", "\u2800"))
-        assertEquals(listOf("“my team”", "“my ‹U+0020›team”"), shown("my team", "my  team"))
+        assertEquals(listOf("“my team”", "my‹U+0020 ×2›team"), shown("my team", "my  team"))
         assertEquals(listOf("a‹U+00A0›b", "a‹U+2800›b", "a‹U+FE0F›b", "a‹U+3000›b"), shown("a\u00A0b", "a\u2800b", "a\uFE0Fb", "a\u3000b"))
+    }
+
+    /** Review L3: the role stands there however many blanks come before it; their number is said, not drawn. */
+    @Test
+    fun blanksNeverPushARoleOutOfItsName() {
+        assertEquals(listOf("‹U+0020 ×70›os:admin"), shown(" ".repeat(70) + "os:admin"))
+        val mixed = " \t".repeat(5000)
+        assertEquals(listOf("‹U+0020… ×10000›os:admin‹U+0020… ×10000›"), shown(mixed + "os:admin" + mixed))
+        assertEquals(listOf("a‹U+2800… ×3›b"), shown("a\u2800 \u2800b"))
+    }
+
+    @Test
+    fun signsThatAreNotSeenAreMarkedOutsideTheFirstPlaneToo() {
+        assertEquals(
+            listOf("a‹U+1D173›b", "a‹U+1BCA0›b", "a‹U+E0041›b", "a‹U+E0FFF›b", "a\uD83D\uDE00b"),
+            shown("a\uD834\uDD73b", "a\uD82F\uDCA0b", "a\uDB40\uDC41b", "a\uDB43\uDFFFb", "a\uD83D\uDE00b"),
+        )
+    }
+
+    /** Review L3: eight names of marks alone gave 4,090 characters. No certificate gets more than this. */
+    @Test
+    fun theWholeTextHasACap() {
+        val marks = List(8) { "\u2800".repeat(it + 1) + "a\u2800".repeat(1000) }
+        val padded = TalosRole.entries.map { " \t".repeat(100_000) + it.wire + " \t".repeat(100_000) }
+        val (shown, more) = roleNames(marks + padded)
+        assertEquals(0, more)
+        TalosRole.entries.forEachIndexed { at, role -> assertTrue(role.wire in shown[at], role.wire) }
+        val length = shown.joinToString(", ").length
+        assertTrue(length <= 1300, "$length characters")
     }
 
     @Test

@@ -7,7 +7,7 @@ import io.github.johnnycube.poctos.ui.resources.role_names_more
 import io.github.johnnycube.poctos.ui.text.UntrustedString.Segment
 import org.jetbrains.compose.resources.pluralStringResource
 
-/** Longer than any role Talos has; what is cut shows as "…". */
+/** Characters of a name as it is shown, its marks included. Longer than any role of Talos; what is cut shows as "…". */
 private const val ROLE_NAME_MAX = 64
 
 /** How many names that are no role of Talos are shown: a certificate may hold thousands. */
@@ -35,6 +35,7 @@ internal data class RoleNames(val shown: List<String>, val more: Int)
  *   then the rest, of which only [OTHER_NAMES_MAX] are shown;
  * - a name that could pass for something else in a list, with a comma, a blank or a bracket, stands in “quotes”;
  * - a blank that does not show as one blank is marked by its code point, as is a quote or bracket of this function's own;
+ * - a run of such signs is one mark with their number, so that no run pushes the rest of the name, a role, out of sight;
  * - two names that look the same once cut are numbered.
  */
 internal fun roleNames(names: List<String>): RoleNames {
@@ -51,32 +52,68 @@ internal fun roleNames(names: List<String>): RoleNames {
 }
 
 private fun roleName(name: String): String {
-    val prepared = UntrustedString.of(name, ROLE_NAME_MAX)
+    val signs = codePoints(name)
+    // Nothing but blanks beside the role, which are two marks at most.
+    val whole = TalosRole.asTalosReads(name) != null
     var quoted = false
-    val text = buildString {
-        for ((index, segment) in prepared.segments.withIndex()) {
-            when (segment) {
-                is Segment.Escaped -> append("‹${segment.label}›")
-                is Segment.Plain -> segment.text.forEachIndexed { at, char ->
-                    // A single blank between two characters shows; one at an end of the name, or beside another, does not.
-                    val edge = at == 0 && index == 0 || at == segment.text.lastIndex && index == prepared.segments.lastIndex
-                    val hidden = if (char == ' ') edge || segment.text.getOrNull(at - 1) == ' ' else char.isBlank() || char in MARKED
-                    if (hidden) append("‹${Segment.Escaped(char.code).label}›") else append(char)
-                    if (!hidden && !char.isLetterOrDigit() && !char.isSurrogate() && char !in PLAIN_SIGNS) quoted = true
-                }
+    var index = 0
+    val text = StringBuilder()
+    while (index < signs.size && (whole || text.length < ROLE_NAME_MAX)) {
+        var end = index
+        while (end < signs.size && signs.isHidden(end)) end++
+        if (end > index) {
+            text.append(mark(signs.subList(index, end)))
+            index = end
+        } else {
+            val sign = signs[index++]
+            if (sign > Char.MAX_VALUE.code) {
+                text.append((((sign - 0x10000) shr 10) + 0xD800).toChar()).append((((sign - 0x10000) and 0x3FF) + 0xDC00).toChar())
+            } else {
+                text.append(sign.toChar())
+                if (!sign.toChar().isLetterOrDigit() && sign.toChar() !in PLAIN_SIGNS) quoted = true
             }
         }
     }
-    val closed = if (quoted) "“$text”" else text
-    return if (prepared.omitted > 0) "$closed…" else closed
+    val closed = if (quoted) "“$text”" else text.toString()
+    return if (index < signs.size) "$closed…" else closed
 }
 
+private fun codePoints(text: String): List<Int> = buildList {
+    var index = 0
+    while (index < text.length) {
+        val (codePoint, width) = UntrustedString.codePointAt(text, index)
+        add(codePoint)
+        index += width
+    }
+}
+
+/** "‹U+0020›" for one sign, "‹U+0020 ×70›" for the same again and again, "‹U+0020… ×70›" for one and others after it. */
+private fun mark(signs: List<Int>): String {
+    val first = Segment.Escaped(signs.first()).label
+    if (signs.size == 1) return "‹$first›"
+    return if (signs.all { it == signs.first() }) "‹$first ×${signs.size}›" else "‹$first… ×${signs.size}›"
+}
+
+/** Whether the sign at [index] is marked. A single blank between two signs that show is seen; any other blank is not. */
+private fun List<Int>.isHidden(index: Int): Boolean {
+    val sign = this[index]
+    if (sign != SPACE) return isUnseen(sign) || sign <= Char.MAX_VALUE.code && sign.toChar() in MARKED
+    fun shows(at: Int) = getOrNull(at).let { it != null && it != SPACE && !isUnseen(it) }
+    return !shows(index - 1) || !shows(index + 1)
+}
+
+private const val SPACE = 0x20
+
 /**
- * Drawn as nothing or as a blank. Beyond Unicode's white space, by code point since no bundled font has them: braille's
- * empty cell and the variation selectors.
+ * Drawn as nothing or as a blank, or a control. Beyond [UntrustedString]'s and Unicode's white space: braille's empty cell,
+ * the variation selectors, and outside the first plane the controls of shorthand and music and the plane of tags. By code
+ * point, since no bundled font has them.
  */
 @Suppress("MagicNumber")
-private fun Char.isBlank(): Boolean = isWhitespace() || code == 0x2800 || code in 0xFE00..0xFE0F || code in 0x180B..0x180F
+private fun isUnseen(codePoint: Int): Boolean = UntrustedString.mustEscape(codePoint, allowLineBreaks = false) ||
+    codePoint <= Char.MAX_VALUE.code && codePoint.toChar().isWhitespace() ||
+    codePoint == 0x2800 || codePoint in 0xFE00..0xFE0F || codePoint in 0x180B..0x180F ||
+    codePoint in 0x1BCA0..0x1BCA3 || codePoint in 0x1D173..0x1D17A || codePoint in 0xE0000..0xE0FFF
 
 /** What this function writes itself: a name cannot forge a mark or the end of its quotes. */
 private val MARKED = setOf('‹', '›', '“', '”')

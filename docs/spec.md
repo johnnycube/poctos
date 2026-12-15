@@ -175,8 +175,10 @@ inside the sentences that warn about it (`roleNamesText`, P2-32):
 - Talos's roles come first and are never left out; then names that start with `os:`, then the rest, at most eight of these
   two kinds, and "and N more".
 - A name with a comma, a blank inside or another sign of the sentence stands in quotes, so it never reads as two.
-- A blank that cannot be seen (at an end, doubled, U+00A0, U+2800, a variation selector) shows as its code point.
-- A name is cut at 64 characters; names that look alike after that are numbered, "(2)".
+- A blank that cannot be seen (at an end, doubled, U+00A0, U+2800, a variation selector, a control outside the first
+  plane) shows as its code point, and a run of them as one mark with their number, "‹U+0020 ×70›".
+- A name is cut at 64 characters as shown, its marks included; a role of Talos with blanks around it never is. Names that
+  look alike after that are numbered, "(2)". So the whole text stays under 1,300 characters.
 
 A name with a line break or a null character is refused at the import: the database keeps one name per line.
 

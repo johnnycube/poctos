@@ -76,7 +76,7 @@ class UntrustedString private constructor(
         }
 
         /** Code point and its width in chars. A lone surrogate is returned as itself, so it is escaped, not dropped. */
-        private fun codePointAt(text: String, index: Int): Pair<Int, Int> {
+        internal fun codePointAt(text: String, index: Int): Pair<Int, Int> {
             val high = text[index]
             if (high.isHighSurrogate() && index + 1 < text.length && text[index + 1].isLowSurrogate()) {
                 val low = text[index + 1]
