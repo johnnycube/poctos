@@ -525,12 +525,21 @@ class WholeAppKeysTest {
     /** A touch of the time [at] at the middle of the button of a reboot, or [aside] of it. */
     private fun touch(down: Long, at: Long, action: Int, aside: Offset = Offset.Zero) {
         val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center + aside
-        compose.runOnUiThread {
-            val event = MotionEvent.obtain(down, at, action, place.x, place.y, 0)
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
-            compose.activity.dispatchTouchEvent(event)
-            event.recycle()
-        }
+        compose.runOnUiThread { dispatch(fingers(down, at, action, listOf(place))) }
+    }
+
+    /** Always the same device and tool: Compose ends a touch whose next event names another one. */
+    private fun fingers(down: Long, at: Long, action: Int, places: List<Offset>): MotionEvent {
+        val ids = places.indices.map { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val coords = places.map { MotionEvent.PointerCoords().apply { x = it.x; y = it.y } }
+        return MotionEvent.obtain(
+            down, at, action, places.size, ids.toTypedArray(), coords.toTypedArray(), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+        )
+    }
+
+    private fun dispatch(event: MotionEvent) {
+        compose.activity.dispatchTouchEvent(event)
+        event.recycle()
     }
 
     /**
@@ -633,11 +642,9 @@ class WholeAppKeysTest {
             val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
             compose.runOnUiThread {
                 val now = SystemClock.uptimeMillis()
-                val move = MotionEvent.obtain(down, now - 20, MotionEvent.ACTION_MOVE, place.x, place.y - 400, 0)
+                val move = fingers(down, now - 20, MotionEvent.ACTION_MOVE, listOf(place - Offset(0f, 400f)))
                 move.addBatch(now, place.x, place.y, 1f, 1f, 0)
-                move.source = InputDevice.SOURCE_TOUCHSCREEN
-                compose.activity.dispatchTouchEvent(move)
-                move.recycle()
+                dispatch(move)
             }
         }
         finger("a second finger elsewhere") { down -> twoFingers(down) }
@@ -649,17 +656,9 @@ class WholeAppKeysTest {
     /** A second finger comes down on the text above the button, and goes. */
     private fun twoFingers(down: Long) {
         val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
-        val both = arrayOf(0, 1).map { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }.toTypedArray()
-        val places = arrayOf(place.y, place.y - 120).map { MotionEvent.PointerCoords().apply { x = place.x; y = it } }.toTypedArray()
         for (action in listOf(MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP)) {
             val second = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            compose.runOnUiThread {
-                val event = MotionEvent.obtain(
-                    down, SystemClock.uptimeMillis(), second, 2, both, places, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
-                )
-                compose.activity.dispatchTouchEvent(event)
-                event.recycle()
-            }
+            compose.runOnUiThread { dispatch(fingers(down, SystemClock.uptimeMillis(), second, listOf(place, place - Offset(0f, 120f)))) }
         }
     }
 
@@ -718,9 +717,7 @@ class WholeAppKeysTest {
         compose.onNodeWithContentDescription("Reboot $WORKER").performSemanticsAction(SemanticsActions.OnLongClick)
         assertEquals(1, sent())
         compose.runOnUiThread {
-            val up = MotionEvent.obtain(down, down + 1_300, MotionEvent.ACTION_UP, 10f, 10f, 0)
-            compose.activity.dispatchTouchEvent(up)
-            up.recycle()
+            dispatch(fingers(down, down + 1_300, MotionEvent.ACTION_UP, listOf(Offset(10f, 10f))))
         }
         wait(1_500)
         assertEquals(1, sent())

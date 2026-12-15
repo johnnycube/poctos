@@ -271,14 +271,13 @@ private suspend fun PointerInputScope.holdByTouch(hold: Hold) = awaitEachGesture
     }
 }
 
-/** The finger lifted from the button it never left, or null when anything else ended the touch. */
+/** The finger lifted from the button it never left, or null when anything else ended the touch. `KeyHost` sees a second finger. */
 private suspend fun AwaitPointerEventScope.awaitPlainUp(finger: PointerId): PointerInputChange? {
     while (true) {
-        val event = awaitPointerEvent()
-        val change = event.changes.firstOrNull { it.id == finger }
-        // Consumed: a scroll took it, or the platform canceled it, which Compose reports as a consumed release.
-        if (change == null || change.isConsumed || leftTheButton(change) || event.changes.any { it.id != finger && it.pressed }) return null
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == finger }
+        if (change == null || leftTheButton(change)) return null
         if (change.changedToUp()) return change
+        // Consumed: a scroll took it, or the platform canceled it, which Compose reports as a consumed release.
         if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) return null
     }
 }

@@ -1,8 +1,12 @@
 package io.github.johnnycube.poctos.ui.write
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -30,6 +34,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.ui.keys.KeyHost
@@ -53,6 +58,7 @@ class WriteConfirmationTest {
 
     /** When the next key event happened, if not just now; the platform's time of it, which a desktop test has not. */
     private var stamp: (now: Long) -> Long? = { it }
+    private var unlocked = true
 
     private fun test(
         friction: WriteFriction,
@@ -61,17 +67,18 @@ class WriteConfirmationTest {
         action: String = ACTION,
         block: DesktopComposeUiTest.() -> Unit,
     ) = runDesktopComposeUiTest(width = 400, height = 900, effectContext = effects, testTimeout = 5.minutes) {
-        val keys = ScreenKeys(eventTime = { stamp(mainClock.currentTime) })
+        val keys = ScreenKeys(unlocked = { unlocked }, eventTime = { stamp(mainClock.currentTime) })
         setContent {
             PoctosTheme(ThemeVariant.DARK) {
                 privacy.Provide {
-                    KeyHost(keys) {
+                    KeyHost(keys, Modifier.verticalScroll(rememberScrollState())) {
                         WriteConfirmation(
                             friction,
                             shownAction ?: action,
                             "Keep running",
                             onConfirm = { confirmed += it },
                             onCancel = {},
+                            modifier = Modifier.padding(bottom = 3_000.dp),
                             acknowledgedUnknown = shownAttempt ?: acknowledged,
                         )
                     }
@@ -212,6 +219,76 @@ class WriteConfirmationTest {
             mainClock.advanceTimeBy(500)
             assertEquals(emptyList(), confirmed, "case $number")
         }
+    }
+
+    /** The finger stays on the button all the while, and its move belongs to the scroll. */
+    @Test
+    fun aFingerThatScrollsDoesNotConfirm() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        val button = onNodeWithContentDescription(ACTION)
+        button.performTouchInput { down(bottomCenter - Offset(0f, 2f)) }
+        mainClock.advanceTimeBy(1_500)
+        button.performTouchInput { repeat(4) { moveBy(Offset(0f, -10f)) } }
+        mainClock.advanceTimeBy(100)
+        button.performTouchInput { up() }
+        mainClock.advanceTimeBy(500)
+        assertEquals(emptyList(), confirmed)
+    }
+
+    @Test
+    fun aFocusThatLeftAndCameBackDoesNotConfirm() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        val button = onNodeWithContentDescription(ACTION)
+        button.requestFocus()
+        button.performKeyInput { keyDown(Key.Enter) }
+        mainClock.advanceTimeBy(1_500)
+        onNodeWithText("Keep running").requestFocus()
+        button.requestFocus()
+        button.performKeyInput { keyUp(Key.Enter) }
+        mainClock.advanceTimeBy(500)
+        assertEquals(emptyList(), confirmed)
+    }
+
+    /** The lock counts at once, the screen goes with the next frame. */
+    @Test
+    fun aReleaseAfterTheLockDoesNotConfirm() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        val button = onNodeWithContentDescription(ACTION)
+        button.performTouchInput { down(center) }
+        mainClock.advanceTimeBy(1_500)
+        unlocked = false
+        button.performTouchInput { up() }
+        assertEquals(emptyList(), confirmed)
+    }
+
+    /** A button held by a key and by a finger is held by neither, however long each of them stays. */
+    @Test
+    fun aKeyAndAFingerAtOnceDoNotConfirm() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        val button = onNodeWithContentDescription(ACTION)
+        button.requestFocus()
+        button.performKeyInput { keyDown(Key.Enter) }
+        mainClock.advanceTimeBy(1_500)
+        button.performTouchInput { down(center) }
+        mainClock.advanceTimeBy(1_500)
+        button.performTouchInput { up() }
+        button.performKeyInput { keyUp(Key.Enter) }
+        mainClock.advanceTimeBy(500)
+        assertEquals(emptyList(), confirmed)
+    }
+
+    /** TalkBack's double tap and hold may come as its action and as a touch: one gesture, one confirmation. */
+    @Test
+    fun theLongPressOfAScreenReaderEndsTheTouchThatCameWithIt() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        val button = onNodeWithContentDescription(ACTION)
+        button.performTouchInput { down(center) }
+        mainClock.advanceTimeBy(1_500)
+        button.performSemanticsAction(SemanticsActions.OnLongClick)
+        mainClock.advanceTimeBy(100)
+        button.performTouchInput { up() }
+        mainClock.advanceTimeBy(500)
+        held()
     }
 
     @Test
