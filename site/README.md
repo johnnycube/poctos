@@ -101,6 +101,25 @@ The site keeps the guide of every minor release. The newest one is at the root o
 | `versions/versions.json` | The versions, with the newest patch release of each and its date. `layouts/` reads the release number from here, also for the home page and for `{{< version >}}` |
 | `hugo.yaml`, between `versions:begin` and `end` and between `version-mounts:begin` and `end`; `config/production/` | Written by `shared/versions.py` from that list, never by hand |
 
+### Before 1.0.0
+
+The website starts with 1.0.0: there is no guide of a 0.x version. Until `cut 1.0.0`, `versions/versions.json` is an empty
+list, `hugo.yaml` has only `next` between its markers, and the built site has no page. Only in this state are those two
+blocks written by hand; `shared/versions.py` stops on an empty list.
+
+- `hugo server` works as ever, with the guide under `/next/`. The files in `unreleased/layouts/` replace four shared ones
+  for it: no version picker, a notice that nothing is published yet, and no release called the latest.
+- `check-offline.sh` builds that state, makes sure that the built site has no page, then copies the site with what it mounts
+  into a temporary directory, cuts 1.0.0 there and runs all the checks on that copy. So `content/` is checked as 1.0.0
+  would publish it. `public/` is not built.
+- The workflow checks a `v0.*` tag and deploys nothing. Started by hand it stops in `versions.py labels`. The host keeps what
+  was deployed last.
+
+`cut 1.0.0` writes the blocks anew, without `unreleased/layouts`; remove `unreleased/` in the same commit. From then on the
+rest of this page holds.
+
+### From 1.0.0 on
+
 `content/releases/` and `content/versions.md` are about all versions and are not copied. The home page, the security and
 the privacy page at the root are those of the newest release, from `versions/vX.Y/content/`.
 
@@ -122,7 +141,7 @@ same, push it to `main` and run the workflow `.gitea/workflows/deploy.yml` by ha
 only the pages are kept per version, not `hugo.yaml`, `layouts/`, `assets/` and the release notes. Look at
 `git log v<newest release>.. -- site docs/releases` first.
 
-The workflow deploys on every `v*` tag, and stops with a message when the docs and the tags do not fit:
+The workflow deploys on every `v*` tag but `v0.*`, and stops with a message when the docs and the tags do not fit:
 
 - the tag is of a minor that has no `versions/vX.Y/`: run `cut`, push to `main` and start the workflow by hand; a tag is
   never moved;

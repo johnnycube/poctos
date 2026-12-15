@@ -30,6 +30,9 @@
 #    backslash in CSS cannot be refused) and CSS other than url(), @import and image-set; other attributes than
 #    those named; and markup a browser repairs in ways neither pass reads (broken tags or quotes).
 #
+# Before the first release (versions/versions.json lists no version) it does this in a temporary copy in which content/ is
+# cut as 1.0.0, and leaves no public/: the built site has no page until then. README.md, "Before 1.0.0".
+#
 # Usage: ./check-offline.sh                 (from any directory; needs hugo, python3, perl and grep with -P; node and
 #                                           chromium for the accessibility checks, which are skipped without them)
 #        ./check-offline.sh --self-test     only the check of own(), reserved(), allowed(), the cut and the page scan
@@ -453,7 +456,54 @@ while IFS= read -r source; do
     echo "FAIL: mount source $source is missing (see module.mounts in hugo.yaml)"
     exit 1
   fi
-done < <(grep -oP '^\s*- \{ source: \K(\.\./|shared/|versions/)[^, ]+' hugo.yaml)
+done < <(grep -oP '^\s*- \{ source: \K(\.\./|shared/|versions/|unreleased/)[^, ]+' hugo.yaml)
+
+# Before the first release (versions.json lists no version) there is no released guide to build: the built site has no page,
+# and shared/versions.py, shared/check.sh and the page checks need one. So check what the first release will publish: a copy
+# with content/ cut as that release, in a temporary directory. Nothing is left in public/, as nothing is to be deployed.
+FIRST_RELEASE="1.0.0"
+if [[ "$(tr -d '[:space:]' <versions/versions.json)" == "[]" ]]; then
+  stray="$(find versions -mindepth 1 -maxdepth 1 -type d)"
+  if [[ -n "$stray" ]]; then
+    echo "FAIL: versions/versions.json lists no version, but there is ${stray//$'\n'/ }"
+    exit 1
+  fi
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' EXIT
+  rm -rf public
+  echo "== No released version yet: hugo.yaml as it stands"
+  for environment in development production; do
+    if ! HUGO_MODULE_PROXY=off GOFLAGS=-mod=vendor HUGO_CACHEDIR="$work/cache" HUGO_ENVIRONMENT="$environment" \
+      hugo --minify --panicOnWarning --destination "$work/$environment" >"$work/log" 2>&1; then
+      cat "$work/log"
+      echo "FAIL: the $environment build without a released version"
+      exit 1
+    fi
+  done
+  pages="$(find "$work/production" \( -name '*.html' -o -name '*.md' -o -name llms.txt \))"
+  if [[ -n "$pages" ]]; then
+    echo "FAIL: the built site has pages, but no version is released: ${pages//"$work/production"/public}"
+    exit 1
+  fi
+  if [[ ! -f "$work/development/next/docs/index.html" ]]; then
+    echo "FAIL: the preview has no guide under /next/"
+    exit 1
+  fi
+  echo "   the preview builds, and the built site has no page"
+  echo "== A copy with version $FIRST_RELEASE cut from content/"
+  mkdir "$work/copy"
+  # site/ and what hugo.yaml mounts from outside it, each at its place
+  while IFS= read -r source; do
+    mkdir -p "$work/copy/$(dirname "$source")"
+    cp -R "../$source" "$work/copy/$source"
+  done < <({ echo site; grep -oP '^\s*- \{ source: \.\./\K[^, ]+' hugo.yaml; } | sort -u)
+  notes="$work/copy/docs/releases/v$FIRST_RELEASE.md"
+  [[ -f "$notes" ]] || echo "Stand-in for the notes of poctos $FIRST_RELEASE, for this check only." >"$notes"
+  python3 "$work/copy/site/shared/versions.py" cut "$FIRST_RELEASE"
+  "$work/copy/site/check-offline.sh" || exit 1
+  echo "== No version is released yet: checked as $FIRST_RELEASE would be; public/ is not built and there is nothing to deploy"
+  exit 0
+fi
 
 next="$(mktemp -d)"
 trap 'rm -rf "$next"' EXIT
