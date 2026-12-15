@@ -162,10 +162,12 @@ the two of the content library with 1.15. Until 0.5.1 poctos knew only the five 
 
 Talos trims each organization (Go's `strings.TrimSpace`) and then compares it exactly, so `" os:admin"` is admin to it.
 The advice reads a name the same way (`TalosRole.asTalosReads`; P2-32). The write check does not: a role with blanks
-around it warns and never opens poctos's own writes, and the review says so. poctos reads the organizations as they stand
-in the certificate, without the escaping of a printed name and one attribute at a time, as Go does: a common name in the
-same part of the subject is no role. It keeps the blanks in the database, so the difference
-survives a restart.
+around it warns and never opens poctos's own writes, and the review says so. poctos reads the organizations as they
+stand in the certificate, without the escaping of a printed name and one attribute at a time, as Go does: a common
+name in the same part of the subject is no role. A text is read by the rules of Go's `crypto/x509` (`SubjectNames`):
+an organization of a string type Go does not keep is not there, and a text its type does not allow, invalid UTF-8
+above all, makes the certificate unreadable. poctos keeps the blanks in the database, so the difference survives a
+restart.
 
 Reading needs `os:reader`, `os:operator` or `os:admin` (`machined.go`). A certificate that only writes, or only
 impersonates, gets a second sentence in its warning: Talos will refuse what poctos reads, too.
@@ -180,6 +182,12 @@ inside the sentences that warn about it (`roleNamesText`, P2-32):
   plane) shows as its code point, and a run of them as one mark with their number, "‹U+0020 ×70›".
 - A name is cut at 64 characters as shown, its marks included; a role of Talos with blanks around it never is. Names that
   look alike after that are numbered, "(2)". So the whole text stays under 1,300 characters.
+
+**What cannot be read never ends the app.** Bouncy Castle parses much of a certificate only when asked for it, and
+throws then. So the import asks a certificate or a CA everything at once, at one guarded place
+(`Certificates.certificate`), and works on the answers (`ReadCertificate`); the key and the signature checks go
+through the same guard. What throws there is a certificate, a CA or a key that cannot be read, with that reason.
+`BrokenCertificatesTest` changes every byte of each.
 
 A name with a line break or a null character is refused at the import: the database keeps one name per line.
 

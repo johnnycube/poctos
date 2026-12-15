@@ -12,8 +12,10 @@ import org.bouncycastle.asn1.x509.Extension
 import org.bouncycastle.asn1.x509.GeneralName
 import org.bouncycastle.asn1.x509.GeneralNames
 import org.bouncycastle.asn1.x509.KeyPurposeId
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
+import org.bouncycastle.cert.X509CertificateHolder
+import org.bouncycastle.cert.X509v3CertificateBuilder
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
@@ -73,6 +75,12 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         return keys to issue(subject, keys, caKeys, client = true, notBefore = notBefore, notAfter = notAfter)
     }
 
+    /** A client certificate for [name] as it is, which no parser has looked at: it may be one that a parser refuses. */
+    fun clientCertificate(name: X500Name, keys: KeyPair): X509CertificateHolder =
+        clientCertificate(name, SubjectPublicKeyInfo.getInstance(keys.public.encoded))
+
+    fun clientCertificate(name: X500Name, key: SubjectPublicKeyInfo): X509CertificateHolder = build(name, key, caKeys, client = true)
+
     /** A talosconfig YAML as talosctl writes it, one entry per context. */
     fun talosconfig(current: String?, vararg contexts: Context): String = buildString {
         if (current != null) appendLine("context: $current")
@@ -121,14 +129,26 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         client: Boolean = false,
         notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
         notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
-    ): X509Certificate {
-        val builder = JcaX509v3CertificateBuilder(
+    ): X509Certificate = JcaX509CertificateConverter().setProvider(BouncyCastleProvider())
+        .getCertificate(build(subject, SubjectPublicKeyInfo.getInstance(subjectKeys.public.encoded), issuerKeys, ca, serverIp, client, notBefore, notAfter))
+
+    private fun build(
+        subject: X500Name,
+        subjectKey: SubjectPublicKeyInfo,
+        issuerKeys: KeyPair,
+        ca: Boolean = false,
+        serverIp: String? = null,
+        client: Boolean = false,
+        notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
+        notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+    ): X509CertificateHolder {
+        val builder = X509v3CertificateBuilder(
             X500Name("O=talos"),
             BigInteger.valueOf(serial.incrementAndGet()),
             Date.from(notBefore),
             Date.from(notAfter),
             subject,
-            subjectKeys.public,
+            subjectKey,
         )
         builder.addExtension(Extension.basicConstraints, true, BasicConstraints(ca))
         if (serverIp != null) {
@@ -137,7 +157,7 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         }
         if (client) builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_clientAuth))
         val signer = JcaContentSignerBuilder(caSignature).build(issuerKeys.private)
-        return JcaX509CertificateConverter().setProvider(BouncyCastleProvider()).getCertificate(builder.build(signer))
+        return builder.build(signer)
     }
 
     companion object {

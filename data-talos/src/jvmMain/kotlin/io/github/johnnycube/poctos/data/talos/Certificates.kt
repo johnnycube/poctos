@@ -3,16 +3,14 @@ package io.github.johnnycube.poctos.data.talos
 import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
 import io.github.johnnycube.poctos.domain.port.CertificateDates
-import org.bouncycastle.asn1.ASN1ObjectIdentifier
-import org.bouncycastle.asn1.ASN1String
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
 import org.bouncycastle.asn1.x500.style.BCStyle
-import org.bouncycastle.asn1.x500.style.IETFUtils
 import org.bouncycastle.cert.X509CertificateHolder
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.openssl.PEMKeyPair
 import org.bouncycastle.openssl.PEMParser
 import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,7 +27,7 @@ import kotlin.time.toKotlinInstant
 /**
  * Reading the certificates and keys of a talosconfig, with Bouncy Castle's provider as talos-kmp does: it parses
  * Ed25519 everywhere, while Android's own provider cannot before Android 13. Nothing here keeps or logs key material,
- * and every failure is a plain [IllegalArgumentException] without input text.
+ * and what cannot be read is null, without a word of the input.
  */
 internal object Certificates {
     /** Made on first use, not when Home first reads a date: building the provider takes a while, and dates need none. */
@@ -39,72 +37,80 @@ internal object Certificates {
         generateSequence { parser.readObject() }.filterIsInstance<X509CertificateHolder>().toList()
     }
 
+    /**
+     * The first certificate of [pem] with all the import asks of it, or null if any of that cannot be read. Bouncy Castle
+     * parses much of a certificate only when it is asked for, a name's text and the dates above all, so a hand-made one
+     * can pass the parser and throw at a later question. Here every question is asked at once, inside [readable], and
+     * [ReadCertificate] holds answers only.
+     */
+    fun certificate(pem: String): ReadCertificate? = readable {
+        certificates(pem).firstOrNull()?.let { holder ->
+            // Go reads the issuer's name by the same rules and refuses the certificate for it too.
+            SubjectNames.attributes(holder.issuer)
+            val subject = SubjectNames.attributes(holder.subject)
+            ReadCertificate(
+                holder = holder,
+                organizations = subject.filter { it.first == BCStyle.O }.map { it.second },
+                commonName = subject.lastOrNull { it.first == BCStyle.CN }?.second,
+                notBefore = holder.notBefore.toInstant().toKotlinInstant(),
+                notAfter = holder.notAfter.toInstant().toKotlinInstant(),
+                keyAlgorithm = algorithmOf(holder.subjectPublicKeyInfo.algorithm.algorithm.id),
+                fingerprint = fingerprint(holder),
+            )
+        }
+    }
+
+    /**
+     * [read]'s answer, or null when the input made it throw: the one place for every exception Bouncy Castle has for a
+     * certificate or key from anywhere, of many types and some unchecked. A cancellation and an [Error] go on.
+     */
+    private inline fun <T : Any> readable(read: () -> T?): T? = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
     /** SHA-256 of the DER encoding, the fingerprint `openssl x509 -fingerprint -sha256` shows. */
     fun fingerprint(certificate: X509CertificateHolder): CaFingerprint =
         CaFingerprint(MessageDigest.getInstance("SHA-256").digest(certificate.encoded).toHex())
 
-    /** The subject's organizations: Talos encodes the client's roles there. */
-    fun organizations(certificate: X509CertificateHolder): List<String> = subject(certificate, BCStyle.O)
-
-    /** The last one, as Go's `pkix.Name` has it. */
-    fun commonName(certificate: X509CertificateHolder): String? = subject(certificate, BCStyle.CN).lastOrNull()
-
-    /**
-     * The subject's attributes of one [type], as Go's `pkix.Name` reads them: one by one, whatever else stands in the same
-     * part of the name. `getRDNs(O)` gives whole parts, so a common name beside an organization was taken for a role.
-     *
-     * The text itself, as Go hands it to Talos. `IETFUtils.valueToString` is for X.500 names written as text: it puts a
-     * backslash before a blank at either end and before a comma or a plus, so `" os:admin"` was no role to poctos (P2-32).
-     */
-    private fun subject(certificate: X509CertificateHolder, type: ASN1ObjectIdentifier): List<String> =
-        certificate.subject.rdNs.flatMap { it.typesAndValues.toList() }
-            .filter { it.type == type }
-            .map { (it.value as? ASN1String)?.string ?: IETFUtils.valueToString(it.value) }
-
-    fun keyAlgorithm(certificate: X509CertificateHolder): KeyAlgorithm =
-        algorithmOf(certificate.subjectPublicKeyInfo.algorithm.algorithm.id)
-
     /** Whether [certificate] carries a valid signature of [issuer]. */
-    fun isIssuedBy(certificate: X509CertificateHolder, issuer: X509CertificateHolder): Boolean = try {
-        certificate.issuer == issuer.subject &&
-            certificate.isSignatureValid(JcaContentVerifierProviderBuilder().setProvider(provider).build(issuer))
-    } catch (_: Exception) {
-        false
-    }
+    fun isIssuedBy(certificate: ReadCertificate, issuer: ReadCertificate): Boolean = readable {
+        certificate.holder.issuer == issuer.holder.subject &&
+            certificate.holder.isSignatureValid(JcaContentVerifierProviderBuilder().setProvider(provider).build(issuer.holder))
+    } ?: false
 
     /**
      * The private key of a PEM text: PKCS#8 (`PRIVATE KEY`, and Go's `ED25519 PRIVATE KEY`), SEC1 (`EC PRIVATE KEY`) or
-     * PKCS#1 (`RSA PRIVATE KEY`). Unencrypted only, as talosctl writes them.
+     * PKCS#1 (`RSA PRIVATE KEY`). Unencrypted only, as talosctl writes them; null for anything else.
      */
-    fun privateKey(pem: String): PrivateKey {
+    fun privateKey(pem: String): PrivateKey? = readable {
         val normalized = pem.replace("-----BEGIN ED25519 PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----")
             .replace("-----END ED25519 PRIVATE KEY-----", "-----END PRIVATE KEY-----")
-        val info = try {
-            PEMParser(StringReader(normalized)).use { parser ->
-                when (val item = parser.readObject()) {
-                    is PrivateKeyInfo -> item
-                    is PEMKeyPair -> item.privateKeyInfo
-                    else -> null
-                }
+        val info = PEMParser(StringReader(normalized)).use { parser ->
+            when (val item = parser.readObject()) {
+                is PrivateKeyInfo -> item
+                is PEMKeyPair -> item.privateKeyInfo
+                else -> null
             }
-        } catch (_: Exception) {
-            null
-        } ?: throw IllegalArgumentException("not an unencrypted PEM private key")
-        val algorithm = when (algorithmOf(info.privateKeyAlgorithm.algorithm.id)) {
+        }
+        val algorithm = when (info?.let { algorithmOf(it.privateKeyAlgorithm.algorithm.id) }) {
             KeyAlgorithm.ED25519 -> "Ed25519"
             KeyAlgorithm.ECDSA -> "EC"
             KeyAlgorithm.RSA -> "RSA"
-            KeyAlgorithm.UNKNOWN -> throw IllegalArgumentException("unsupported key algorithm")
+            KeyAlgorithm.UNKNOWN, null -> null
         }
-        return KeyFactory.getInstance(algorithm, provider).generatePrivate(PKCS8EncodedKeySpec(info.encoded))
+        algorithm?.let { KeyFactory.getInstance(it, provider).generatePrivate(PKCS8EncodedKeySpec(info?.encoded)) }
     }
 
     /**
      * Whether [key] belongs to [certificate]: a random challenge signed with the key must verify with the certificate's
      * public key. Works the same for every key type, without deriving public keys by hand.
      */
-    fun matches(key: PrivateKey, certificate: X509CertificateHolder): Boolean = try {
-        val algorithm = when (keyAlgorithm(certificate)) {
+    fun matches(key: PrivateKey, certificate: ReadCertificate): Boolean = readable {
+        val algorithm = when (certificate.keyAlgorithm) {
             KeyAlgorithm.ED25519 -> "Ed25519"
             KeyAlgorithm.ECDSA -> "SHA256withECDSA"
             KeyAlgorithm.RSA -> "SHA256withRSA"
@@ -120,16 +126,14 @@ internal object Certificates {
                 sign()
             }
             val publicKey = KeyFactory.getInstance(key.algorithm, provider)
-                .generatePublic(java.security.spec.X509EncodedKeySpec(certificate.subjectPublicKeyInfo.encoded))
+                .generatePublic(java.security.spec.X509EncodedKeySpec(certificate.holder.subjectPublicKeyInfo.encoded))
             Signature.getInstance(algorithm, provider).run {
                 initVerify(publicKey)
                 update(challenge)
                 verify(signature)
             }
         }
-    } catch (_: Exception) {
-        false
-    }
+    } ?: false
 
     private fun algorithmOf(oid: String): KeyAlgorithm = when (oid) {
         "1.3.101.112" -> KeyAlgorithm.ED25519
@@ -140,6 +144,19 @@ internal object Certificates {
 
     private fun ByteArray.toHex(): String = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 }
+
+/** A certificate whose parts were all read: nothing here throws any more. [holder] is for its signature and its key only. */
+internal class ReadCertificate(
+    val holder: X509CertificateHolder,
+    /** The subject's organizations: Talos encodes the client's roles there. */
+    val organizations: List<String>,
+    /** The last one, as Go's `pkix.Name` has it. */
+    val commonName: String?,
+    val notBefore: Instant,
+    val notAfter: Instant,
+    val keyAlgorithm: KeyAlgorithm,
+    val fingerprint: CaFingerprint,
+)
 
 /**
  * When a PEM text's certificates end, read with Bouncy Castle as at the import: the CA that the member list and Home

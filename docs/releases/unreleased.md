@@ -41,6 +41,8 @@
   A cluster you imported before shows the old words until you import it again.
 - **Only an organization of a certificate is read as a role.** A common name in the same part of the subject was shown
   as a role too, and counted as one where poctos checks a reboot or shutdown; Talos never did either.
+- **Security: a broken certificate could end the app at the import**, one with text that is not valid in its subject for
+  example. It is now refused as a certificate that cannot be read, and the same holds for the CA and the key.
 - **A long list of roles is cut** with "and 36 more" and never hides a role of Talos. Names that look alike, hold a comma
   or hold blanks you cannot see are told apart.
 - **A certificate that can write but not read says so** in the review, before you import it.

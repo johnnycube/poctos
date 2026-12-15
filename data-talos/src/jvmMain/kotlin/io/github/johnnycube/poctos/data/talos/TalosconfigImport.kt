@@ -20,7 +20,6 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlin.time.toKotlinInstant
 
 /**
  * The talosconfig reader of the import: talos-kmp parses the file, this checks every context the way Talos would at the
@@ -57,19 +56,19 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
             issues += ImportIssue.BAD_ENDPOINT
         }
 
-        val ca = context.caPem?.let { pem -> runCatching { Certificates.certificates(pem).firstOrNull() }.getOrNull() }
+        val ca = context.caPem?.let(Certificates::certificate)
         when {
             context.caPem == null -> issues += ImportIssue.NO_CA
             ca == null -> issues += ImportIssue.BAD_CA
         }
 
-        val certificate = context.certificatePem?.let { pem -> runCatching { Certificates.certificates(pem).firstOrNull() }.getOrNull() }
+        val certificate = context.certificatePem?.let(Certificates::certificate)
         when {
             context.certificatePem == null -> issues += ImportIssue.NO_CERTIFICATE
             certificate == null -> issues += ImportIssue.BAD_CERTIFICATE
         }
 
-        val key = context.privateKeyPem?.let { pem -> runCatching { Certificates.privateKey(pem) }.getOrNull() }
+        val key = context.privateKeyPem?.let(Certificates::privateKey)
         when {
             context.privateKeyPem == null -> issues += ImportIssue.NO_KEY
             key == null -> issues += ImportIssue.UNSUPPORTED_KEY
@@ -79,19 +78,16 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
         var summary: CertificateSummary? = null
         if (certificate != null) {
             if (ca != null && !Certificates.isIssuedBy(certificate, ca)) issues += ImportIssue.NOT_ISSUED_BY_CA
-            val notBefore = certificate.notBefore.toInstant().toKotlinInstant()
-            val notAfter = certificate.notAfter.toInstant().toKotlinInstant()
             val now: Instant = clock.now()
-            if (now > notAfter) issues += ImportIssue.CERTIFICATE_EXPIRED
-            if (now < notBefore) issues += ImportIssue.CERTIFICATE_NOT_YET_VALID
-            val organizations = Certificates.organizations(certificate)
-            if (!organizations.all(TalosRoles::storable)) issues += ImportIssue.BAD_ROLE_NAME
+            if (now > certificate.notAfter) issues += ImportIssue.CERTIFICATE_EXPIRED
+            if (now < certificate.notBefore) issues += ImportIssue.CERTIFICATE_NOT_YET_VALID
+            if (!certificate.organizations.all(TalosRoles::storable)) issues += ImportIssue.BAD_ROLE_NAME
             summary = CertificateSummary(
-                roles = TalosRoles.fromOrganizations(organizations),
-                commonName = Certificates.commonName(certificate),
-                notBefore = notBefore,
-                notAfter = notAfter,
-                keyAlgorithm = Certificates.keyAlgorithm(certificate),
+                roles = TalosRoles.fromOrganizations(certificate.organizations),
+                commonName = certificate.commonName,
+                notBefore = certificate.notBefore,
+                notAfter = certificate.notAfter,
+                keyAlgorithm = certificate.keyAlgorithm,
             )
         }
 
@@ -108,7 +104,7 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
             name = context.name,
             endpoints = context.endpoints,
             nodes = context.nodes,
-            caFingerprint = ca?.let(Certificates::fingerprint),
+            caFingerprint = ca?.fingerprint,
             certificate = summary,
             issues = issues.distinct(),
             credentials = credentials,

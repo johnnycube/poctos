@@ -309,6 +309,7 @@ class LiveWriteGuardTest {
             "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosResourcesTest.kt",
             "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosSessionTest.kt",
             "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosWritesTest.kt",
+            "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/BrokenCertificatesTest.kt",
             "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/TalosconfigImportTest.kt",
             MINIFIED_PROBE,
         )
