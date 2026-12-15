@@ -48,7 +48,7 @@ network open beside it the same way.
 {{< screenshot src="feature-logs/logs-pane-expanded/expanded-dark.png" alt="The log of etcd at the width of the pane beside its machine on a tablet: paused, a line to a row, and a button for 3 new lines" caption="A log as it shows beside its machine" >}}
 
 Rotating, resizing and split screen keep the open machine, the sort of the list and its scroll position. With a
-keyboard, Tab goes from the list to the machine beside it.
+keyboard, Tab goes from the list to the machine beside it; see [Keyboard and mouse](../keyboard/).
 
 ## Large text
 

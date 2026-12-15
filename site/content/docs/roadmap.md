@@ -1,7 +1,7 @@
 ---
 title: Roadmap
 description: What comes next in poctos up to 1.0, version by version, what is not planned, and which Talos Linux versions its client library covers.
-weight: 14
+weight: 15
 ---
 
 poctos {{< version >}} reads Talos machines and can reboot or shut one down inside a write window. This page says what comes next, in which order, and what is not

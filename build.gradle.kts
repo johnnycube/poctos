@@ -593,3 +593,11 @@ project(":feature-shell") {
         inputs.files(aboutTextFiles).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("aboutTextFiles")
     }
 }
+// KeyboardGuideTest compares the guide's table of keys with the app's list.
+project(":ui-kit") {
+    tasks.withType<Test>().matching { it.name == "desktopTest" }.configureEach {
+        inputs.file(rootProject.file("site/content/docs/keyboard.md"))
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+            .withPropertyName("keyboardGuide")
+    }
+}

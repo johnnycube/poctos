@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,7 +38,6 @@ import io.github.johnnycube.poctos.feature.machines.MachineViewModel
 import io.github.johnnycube.poctos.feature.machines.MachineWritesViewModel
 import io.github.johnnycube.poctos.feature.machines.MembersScreen
 import io.github.johnnycube.poctos.feature.machines.MembersViewModel
-import io.github.johnnycube.poctos.feature.machines.WriteIntent
 import io.github.johnnycube.poctos.feature.shell.ShellScreen
 import io.github.johnnycube.poctos.feature.shell.ShellViewModel
 import io.github.johnnycube.poctos.feature.shell.about.AboutRoute
@@ -45,6 +45,7 @@ import io.github.johnnycube.poctos.feature.shell.licences.LicenceTextRoute
 import io.github.johnnycube.poctos.feature.shell.licences.LicencesRoute
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.clipboard.rememberCopySensitiveText
+import io.github.johnnycube.poctos.ui.keys.ScreenKeys
 import io.github.johnnycube.poctos.ui.layout.AdaptiveLayout
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
@@ -60,10 +61,10 @@ import kotlinx.coroutines.launch
  * belong to the activity's store, so rotation, resizing, split screen and a lock keep them; what must outlive the
  * process is in their `SavedStateHandle`. A lock removes their screens, and stops their loads itself (`WhileUnlocked`).
  * [AdaptiveLayout] measures the window, not the screen, so a split-screen half gets the layout of its own width. The
- * theme follows the system's light or dark setting.
+ * theme follows the system's light or dark setting. [shortcuts] holds the keys that work now, for Android's overview.
  */
 @Composable
-fun PoctosApp(graph: AppGraph) {
+fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { ShortcutOverview() }) {
     PoctosTheme(if (isSystemInDarkTheme()) ThemeVariant.DARK else ThemeVariant.LIGHT) {
         ProvideClipboard(graph.sensitiveClipboard) {
             ProvideKeyboardPrivacy {
@@ -93,7 +94,7 @@ fun PoctosApp(graph: AppGraph) {
                                 }
                             },
                         ) {
-                            Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) { Unlocked(graph) }
+                            Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) { Unlocked(graph, shortcuts) }
                         }
                     }
                 }
@@ -103,13 +104,19 @@ fun PoctosApp(graph: AppGraph) {
 }
 
 @Composable
-private fun Unlocked(graph: AppGraph) {
+private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview) {
+    val keys = remember { ScreenKeys() }
     val shell = viewModel { ShellViewModel(createSavedStateHandle(), graph.shellUseCases) }
     val state by shell.state.collectAsStateWithLifecycle()
     BackHandler(enabled = state.consumesBack) { shell.back() }
+    // After the shell's, so it wins while a sheet is open: Back closes the sheet first, as Esc does, and as its close
+    // button does it never cancels a write on its way.
+    BackHandler(enabled = keys.covered) { keys.closeOverlay() }
+    shortcuts.Show(keys)
     ShellScreen(
         state = state,
         onIntent = shell::onIntent,
+        keys = keys,
         routeContent = { route -> RouteContent(route, graph, shell) },
         emptyDetail = { route -> EmptyDetail(route, graph, shell) },
     )
@@ -185,10 +192,6 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
             val machineState by machine.state.collectAsStateWithLifecycle()
             val writeModel = viewModel(key = "writes:$route") { MachineWritesViewModel(route, graph.machineWritesUseCases) }
             val writeState by writeModel.state.collectAsStateWithLifecycle()
-            // Back closes the sheet, or the progress once its answer is in; it never cancels a write on its way.
-            BackHandler(enabled = writeState.sheet != null || writeState.progress?.result != null) {
-                writeModel.onIntent(if (writeState.progress != null) WriteIntent.DismissProgress else WriteIntent.DismissSheet)
-            }
             MachineScreenWithWrites(machineState, machine::onIntent, writeState, writeModel::onIntent)
         }
         is Route.Area -> {

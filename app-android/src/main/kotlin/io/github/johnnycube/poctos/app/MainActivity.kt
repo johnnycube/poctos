@@ -1,15 +1,21 @@
 package io.github.johnnycube.poctos.app
 
 import android.os.Bundle
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
+import io.github.johnnycube.poctos.R
+import io.github.johnnycube.poctos.app.lock.LockState
 
 /**
  * The single activity. A `FragmentActivity` because BiometricPrompt hosts its UI in fragments. Everything it shows sits
  * behind the lock gate of [PoctosApp]: the first frame of every process is the lock screen.
  */
 class MainActivity : FragmentActivity() {
+    private val shortcuts = ShortcutOverview()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Edge to edge: the dock and the rail pad themselves for the system bars.
         enableEdgeToEdge()
@@ -19,7 +25,14 @@ class MainActivity : FragmentActivity() {
         // Before the activity starts: result launchers must be registered on every creation, rotation included.
         graph.talosconfigSources.attach(this)
         graph.localNetworkAccess.attach(this)
-        setContent { PoctosApp(graph) }
+        setContent { PoctosApp(graph, shortcuts) }
+    }
+
+    /** Android asks when the user opens its overview of the shortcuts (Meta and `/`). A locked app has none. */
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        val lock = (application as PoctosApplication).graph.appLock
+        if (lock.state.value is LockState.Unlocked) shortcuts.group(getString(R.string.app_name))?.let(data::add)
     }
 
     /**

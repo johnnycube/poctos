@@ -12,7 +12,20 @@
   browser when you tap them. poctos hands over the address and nothing else, makes no request itself and asks for no new
   permission.
 
+- **Keys for a hardware keyboard.** `/` goes to a log's filter, Ctrl+R refreshes, Ctrl+1 to 9 open your clusters in the
+  order of Home, and Esc closes or goes back. Android's overview of the shortcuts (Meta and `/`) lists the keys that work on
+  the present screen, and the guide has them all. No key reboots or shuts down a machine, removes a cluster, opens the write
+  window or unlocks poctos.
+- **Mouse and trackpad.** Rows and buttons get a tint under the pointer, links show the hand, and a button that is only an icon
+  says its name after a moment, for the pointer and for the keyboard's focus.
+
 ## Changed
+
+- **Esc closes an open sheet before it leaves the screen**, and so does Android's back for the sort and the log line.
+- **In a log Tab stops once**, not at every line; Up and Down go from line to line, and the line with the focus has a ring.
+- **The keyboard's focus stays where you are**: inside an open sheet, back on the control that opened it, on the row you left
+  a screen by, and on the screen when the focused control goes away. Before, the keys could stop working until the next tap.
+- A licence and the disks, mounts and network of a machine can be scrolled with the keyboard.
 
 - The licence screen says that the source is published with poctos 1.0.
 

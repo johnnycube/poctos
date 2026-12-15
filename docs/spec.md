@@ -461,8 +461,8 @@ sticks to the top while the rows scroll.
 For a screen reader a header cell is a heading and a button with its sort as the state ("Sorted ascending", "Not
 sorted"). A table row is one stop, read as one sentence, name and status first: "talos-worker-2, Warning: nodeReady:
 kubelet is not healthy, worker, 10.20.0.22, Talos (v1.14.7)". Tab goes from the title's actions through the header
-into the rows; the arrow keys move between the rows and stop at the first and the last. Rows and table share one
-scroll position, so a resize that switches between them keeps the place.
+into the rows; the arrow keys move between the rows, past a failure's **Show all**, and stop at the first and the
+last. Rows and table share one scroll position, so a resize that switches between them keeps the place.
 
 ### Open in pock8s
 
@@ -602,7 +602,7 @@ log from the line under the title. A wrapped line hangs its continuation by abou
 - **Follow and pause.** While following, each batch scrolls to the newest line. Scrolling back pauses at once; a
   pill counts the lines that arrived since and jumps back, and so does scrolling to the very end. Unlike pock8s,
   **Follow** is also a toggle in the toolbar, so a keyboard or a screen reader can pause and follow without a
-  gesture. **Wrap** follows the window until the user chooses.
+  gesture. A line that has the keyboard's focus pauses too ("Keys"). **Wrap** follows the window until the user chooses.
 - **Filter.** Case-insensitive text, matches highlighted. The app's notes between the lines are hidden while
   filtering, and "No line in the buffer matches" offers to clear it.
 - **A line in full.** A tap opens the line in a sheet (a popover on wider windows), with **Copy line** and, for a
@@ -703,6 +703,45 @@ machine's. The status language,
 the activity indicator (400 ms delay, 500 ms minimum, placeholders in the rows' geometry) are pock8s's; the look is
 poctos's own (next section). The app follows the system's light or dark setting and offers true black.
 
+### Keys and pointer
+
+Backlog P9-8. One list in the code, `AppKey` (ui-kit), holds every key of the app. A screen offers the keys it can answer
+with `Modifier.offersKeys`; `ScreenKeys.available` is what works now, and the same list answers the keys (`KeyHost`),
+fills Android's overview (`ShortcutOverview`, `MainActivity.onProvideKeyboardShortcuts`) and is compared with the table of
+the guide (`KeyboardGuideTest`).
+
+| Key | What | Where |
+| --- | --- | --- |
+| `/` | the filter | a log |
+| Ctrl+R | refresh | member list, machine, areas |
+| Up, Down | the rows | the member list, offered while the focus is in it |
+| Ctrl+1 to 9 | the cluster in that place of the rail and Home, at every width | everywhere |
+| Esc | closes the top sheet as its close button does, or goes back | wherever there is something to close or to go back to |
+
+- **No key starts, confirms or shortens a write or a removal, opens the write window or passes the lock.** The keys exist only
+  inside the unlocked app; the lock screen has none. A new key is a decision: `KeysTest` holds the list, and
+  `MachineKeysUiTest` presses every key on every control of the machine screen and of its sheets.
+- While a sheet or a question is open only Esc acts. A key held from before it opened, such as the Enter of a hold to confirm,
+  does nothing in it until it was let go.
+- A key acts on its first press, not on its repeats; Esc acts when it is let go and is always taken, or Android turns it into
+  a second Back. The character decides for `/`, which is on another key on many layouts. With Alt or Meta no key is the app's.
+- With two panes the one with the focus answers, or else the one opened last.
+- The overview is a window of the system without poctos's `FLAG_SECURE`, so it says "Open cluster 2" and never a name.
+
+The focus. Tab follows the reading order and reaches every control. A sheet takes the focus without giving it to a
+button, keeps Tab inside, and gives the focus back to what opened it (`focusAfter`); a screen that comes back gives it
+to the row it was left by (`ReturnFocus`). When the focused control goes away, the focus waits at the start of its
+pane, without a ring (`QuietFocus`): without a focus no key would arrive. When the write window opens, the focus goes
+to **Close window**, never to a write, and back to **Open write window** when it closes. A log is one stop of Tab,
+with the arrow keys inside, and so is a list with nothing to press (`Modifier.readByKeys`). Only a keyboard moves the
+focus like this; a touch shows no ring.
+
+The pointer. Hover is a tint and never the only sign of anything; a link shows the hand. The tooltip of an icon-only
+button is its content description, after half a second under the pointer or with the keyboard's focus, until the
+button is pressed. It is drawn in the app's window, under its `FLAG_SECURE`, and hidden from screen readers, which
+read the description from the button. There is no right-click menu: no row has a long press, and every action has its
+button.
+
 ### Empty states
 
 Decided by the owner on 10 December 2026 (Q117): a list or pane with nothing to show says why, never with made-up rows. One component,
@@ -758,6 +797,8 @@ difference says something, and nowhere else.
   a dialog, Sort on the member rows) is underlined (`TextAction`), and nothing else is. Removing a cluster is the one
   filled button, in the failed colour (`DestructiveButton`).
 - A visible focus ring for keyboard and switch access: 2 dp of ink, 4 dp outside the control (`Modifier.focusRing`).
+- Under a pointer a row or a button has a faint tint of ink (`Modifier.hoverTint` and Material's own), and an icon-only
+  button shows its description as a tooltip ("Keys and pointer").
 - The monospace face is JetBrains Mono Nerd Font Mono, built without ligatures and with the slashed zero by
   `ui-kit/tools/mono_font.py`, so logs, prompts and TUIs draw their box drawing, powerline and icon glyphs.
   pock8s still uses Atkinson Hyperlegible Mono; the mono face becomes shared when pock8s takes the same font.
@@ -784,6 +825,11 @@ at ab9df73.
 | Table rows | at least 48 dp, growing with their content | 48 dp | a node's failure and a status reason wrap in their cell, and the text grows with the font size |
 | Sorted header | ink and semibold, with the chevron | violet, with the chevron | no accent hue |
 | Two targets per row | none: a row opens its machine | body drills, info zone opens the detail | a machine has nothing to drill into |
+| Refresh key | Ctrl+R | none | a machine's state is what the app is opened for; a bare letter beside Reboot would be too easy |
+| Command key | Ctrl alone | Ctrl or Command | Android keeps the Meta key for itself, its shortcut overview among others |
+| Esc | closes the top sheet, then goes back | goes back | a sheet left open over the screen before |
+| Keys while a sheet is open | Esc alone | not limited | a write's confirmation may be open |
+| Tooltip | on icon-only buttons | none | a pointer has no other way to the name |
 | Arrow keys in a list | move between the rows and stop at the ends | none | a keyboard walks a table row by row; Tab alone also stops at every **Show all** |
 
 **How the side-by-side check is made.** Before a change of either app's look is merged, the goldens of the same
