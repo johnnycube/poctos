@@ -98,12 +98,23 @@ class ScreenKeys(
                 repeated = !held.add(event.key)
                 return repeated && event.key in acted
             }
-            KeyEventType.KeyUp -> {
-                held -= event.key
-                acted -= event.key
-            }
+            KeyEventType.KeyUp -> letGo(event.key)
         }
         return false
+    }
+
+    /**
+     * The same before a keyboard app sees the key, which it does as soon as a field has the focus: `/` gives it to the
+     * filter, and the app would type the repeats of the press there. It may keep the release too, so that counts here.
+     */
+    internal fun watchBeforeKeyboardApp(event: KeyEvent): Boolean {
+        if (event.type == KeyEventType.KeyUp) letGo(event.key)
+        return event.type == KeyEventType.KeyDown && event.key in acted
+    }
+
+    private fun letGo(key: Key) {
+        held -= key
+        acted -= key
     }
 
     /** A release that is none: the platform took the press away. */

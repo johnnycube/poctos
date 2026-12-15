@@ -746,6 +746,8 @@ the guide (`KeyboardGuideTest`).
   Compose clicks on it as on any other. So a `DestructiveButton` (the typed shutdown, the removal of a cluster) takes it before
   its click, and the hold reads it as let go too early. Every other button may still click then; none of them sends a write or
   removes anything.
+- As soon as a field has the focus a keyboard app sees every key before poctos does. `/` moves the focus on its press, so its
+  repeats are taken before the keyboard app (`ScreenKeys.watchBeforeKeyboardApp`), or it would type them into the filter.
 - With two panes the one with the focus answers, or else the one opened last.
 - The overview is a window of the system without poctos's `FLAG_SECURE`, so it says "Open cluster 2" and never a name.
 

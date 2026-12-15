@@ -11,6 +11,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalWindowInfo
 import io.github.johnnycube.poctos.ui.tooltip.TooltipHost
@@ -26,6 +27,7 @@ fun KeyHost(keys: ScreenKeys, modifier: Modifier = Modifier, content: @Composabl
     Box(
         modifier
             .onFocusChanged { keys.hasFocus = it.hasFocus }
+            .onPreInterceptKeyBeforeSoftKeyboard(keys::watchBeforeKeyboardApp)
             .onPreviewKeyEvent(keys::watch)
             .onKeyEvent(keys::onKey)
             .quietFocus(keys.start),

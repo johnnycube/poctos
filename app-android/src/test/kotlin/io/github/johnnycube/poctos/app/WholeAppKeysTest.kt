@@ -624,6 +624,41 @@ class WholeAppKeysTest {
         assertEquals(0, sent(), "nothing more in the session after the unlock")
     }
 
+    /**
+     * H6 of the walk: `/` gives the filter the focus, and a keyboard app that is shown then sees the key before the
+     * activity does. This one types every key down that reaches it, as Gboard does, and keeps the release.
+     */
+    @Test
+    fun `a slash held in a log types nothing through a keyboard app`() {
+        openMachine()
+        tap(MachineTags.KERNEL_LOG)
+        fun filter() = compose.onNodeWithTag(LogsTags.FILTER).fetchSemanticsNode().config
+        fun slash(down: Long, action: Int, repeat: Int = 0) {
+            var taken = false
+            val event = KeyEvent(down, SystemClock.uptimeMillis(), action, KeyEvent.KEYCODE_SLASH, repeat)
+            compose.runOnUiThread { taken = compose.activity.window.decorView.dispatchKeyEventPreIme(event) }
+            when {
+                taken -> Unit
+                filter().getOrNull(SemanticsProperties.Focused) != true -> compose.runOnUiThread { compose.activity.dispatchKeyEvent(event) }
+                action == KeyEvent.ACTION_DOWN -> compose.onNodeWithTag(LogsTags.FILTER).performTextInput("/")
+            }
+            settle()
+        }
+        fun hold() {
+            val down = SystemClock.uptimeMillis()
+            for (repeat in 0..3) {
+                slash(down, KeyEvent.ACTION_DOWN, repeat)
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+            }
+            slash(down, KeyEvent.ACTION_UP)
+        }
+        hold()
+        compose.onNodeWithTag(LogsTags.FILTER).assertIsFocused()
+        assertEquals("", filter().getOrNull(SemanticsProperties.EditableText)?.text)
+        hold()
+        assertEquals("////", filter().getOrNull(SemanticsProperties.EditableText)?.text, "pressed in the filter it is a character that repeats")
+    }
+
     /** H4 of the walk: the sheet stood there after the unlock, its window long closed. */
     @Test
     fun `a lock closes the sheet of a write and forgets the typed name`() {
