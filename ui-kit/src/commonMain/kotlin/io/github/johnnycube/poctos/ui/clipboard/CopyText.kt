@@ -13,8 +13,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 
 /**
- * Where the app's copy buttons put text. Every copy says whether it may hold a secret: a sensitive copy is hidden from
- * the clipboard preview and from keyboards, and taken off the clipboard again after a while (spec, "Security model").
+ * Where the app's copy buttons put text. Every copy says whether it may hold a secret: a sensitive copy is flagged,
+ * which hides it from the clipboard preview and asks keyboards to leave it out of their history, and taken off the
+ * clipboard again after a while (spec, "Security model").
  * The Android app provides one (`SensitiveClipboard`); without one, both kinds go to the platform clipboard as plain
  * text, which is what desktop tests and the targets without an app see. Either way the text loses the control characters
  * a terminal acts on ([pasteSafe]).

@@ -6,12 +6,22 @@ import android.view.inputmethod.EditorInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.write.WriteFriction
+import io.github.johnnycube.poctos.feature.logs.LogsScreen
+import io.github.johnnycube.poctos.feature.logs.LogsState
+import io.github.johnnycube.poctos.feature.logs.LogsTags
+import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
+import io.github.johnnycube.poctos.ui.write.WriteConfirmation
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,18 +43,19 @@ class KeyboardPrivacyWiringTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun focusedAttributes(private: Boolean): EditorInfo {
-        compose.setContent {
-            ProvideKeyboardPrivacy {
-                val state = rememberTextFieldState("name: web")
-                if (private) {
-                    PrivateKeyboard { BasicTextField(state, Modifier.testTag(FIELD)) }
-                } else {
-                    BasicTextField(state, Modifier.testTag(FIELD))
-                }
-            }
+    private fun focusedAttributes(private: Boolean): EditorInfo = attributesOf(FIELD) {
+        val state = rememberTextFieldState("name: web")
+        if (private) {
+            PrivateKeyboard { BasicTextField(state, Modifier.testTag(FIELD)) }
+        } else {
+            BasicTextField(state, Modifier.testTag(FIELD))
         }
-        compose.onNodeWithTag(FIELD).performClick()
+    }
+
+    /** What the field with [tag] in [content] tells the platform once it has the focus, below the app's provider. */
+    private fun attributesOf(tag: String, content: @Composable () -> Unit): EditorInfo {
+        compose.setContent { PoctosTheme { ProvideKeyboardPrivacy(content) } }
+        compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
         val view = assertNotNull(compose.activity.window.decorView.findFocus(), "the field's view has the focus")
         val attributes = EditorInfo()
@@ -65,6 +76,36 @@ class KeyboardPrivacyWiringTest {
     fun aFieldThatIsNotPrivateKeepsComposesRequest() {
         val attributes = focusedAttributes(private = false)
         assertEquals(0, attributes.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+    }
+
+    /**
+     * The app's two private fields themselves, with the keyboard options they have: the log's filter and the typed
+     * hostname of a shutdown. Both flags leave the app; Gboard still showed suggestions in the filter on an emulator
+     * (13 December 2026), which is the keyboard's choice. Planted: the filter taken out of `PrivateKeyboard`.
+     */
+    @Test
+    fun theLogsFilterAsksForBothFlags() {
+        val attributes = attributesOf(LogsTags.FILTER) {
+            val route = Route.Logs(ClusterId("c"), "10.20.0.21", "talos-worker-1", controlPlane = false)
+            LogsScreen(LogsState(route), onIntent = {}, onCopy = { true })
+        }
+        assertPrivate(attributes)
+    }
+
+    @Test
+    fun theTypedHostnameAsksForBothFlags() {
+        val attributes = attributesOf(TYPED_FIELD_TAG) {
+            val friction = WriteFriction.TypedHostname("talos-worker-2")
+            WriteConfirmation(friction, "Shut down talos-worker-2", "Keep running", onConfirm = {}, onCancel = {})
+        }
+        assertPrivate(attributes)
+    }
+
+    private fun assertPrivate(attributes: EditorInfo) {
+        assertTrue(attributes.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+        assertTrue(attributes.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0)
+        assertEquals(InputType.TYPE_CLASS_TEXT, attributes.inputType and InputType.TYPE_MASK_CLASS)
+        assertEquals(0, attributes.inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT)
     }
 
     /**

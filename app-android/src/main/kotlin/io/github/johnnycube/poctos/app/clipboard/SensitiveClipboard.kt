@@ -20,8 +20,9 @@ import kotlin.time.TimeSource
 interface ClipboardPort {
     /**
      * Replaces the clip with [text]. [marker] goes into the clip's description, so the app can tell its own clip later
-     * without reading the content; [sensitive] hides the clip from the clipboard preview and from keyboards. False when
-     * the platform refused the clip (too large for its transaction): the clipboard is as it was. The same as pock8s's.
+     * without reading the content; [sensitive] flags the clip: Android hides it from the clipboard preview, and keyboards are
+     * asked to keep it out of their history. False when the platform refused the clip (too large for its transaction): the
+     * clipboard is as it was. The same as pock8s's.
      */
     fun put(text: CharSequence, sensitive: Boolean, marker: String): Boolean
 
@@ -57,9 +58,9 @@ sealed interface ClipMarker {
 
 /**
  * Every copy of the app (spec, "Security model"; security review, App lock 4; decision 0003, keyboard and clipboard
- * hygiene). A sensitive copy is flagged so the system hides its preview and keyboards keep it out of their history, and
- * it is taken off the clipboard [clearAfter] later and on every lock ([onLock]), but only while the clipboard still holds
- * that very clip: a later copy, in this app or in another, is never cleared.
+ * hygiene). A sensitive copy is flagged so the system hides its preview and keyboards that honour the flag keep it out of
+ * their history, and it is taken off the clipboard [clearAfter] later and on every lock ([onLock]), but only while the
+ * clipboard still holds that very clip: a later copy, in this app or in another, is never cleared.
  *
  * The app knows its clip by a random marker in the clip's description, kept in memory only; reading the description
  * does not count as reading the clipboard, so Android shows no "pasted" notice for it. Android lets only the app whose

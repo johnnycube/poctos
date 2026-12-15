@@ -9,8 +9,8 @@ import kotlin.test.assertEquals
 
 /**
  * Nothing below the app's root may provide another keyboard privacy or implement one (pock8s's A4 security review L2):
- * a provider in a feature module or in `ui-kit` would put a typed confirmation back on a keyboard that learns and
- * suggests, and every screen test would still pass on its own marking provider.
+ * a provider in a feature module or in `ui-kit` would put a typed confirmation back on a keyboard that nobody
+ * asked not to learn, and every screen test would still pass on its own marking provider.
  *
  * The scan reads the main code of every module of the repository as the architecture scans do ([ShippedSources]):
  * every Kotlin file outside the build output, the tooling folders and the test source sets. A file may name

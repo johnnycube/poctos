@@ -177,7 +177,7 @@ class WriteConfirmationTest {
     }
 
     /**
-     * The typed hostname asks the keyboard not to learn or suggest (pock8s's typed confirmations, A4 security review L1,
+     * The typed hostname asks the keyboard not to learn it (pock8s's typed confirmations, A4 security review L1,
      * for uniformity): a learning keyboard would offer the cluster's machine names in other apps.
      */
     @Test

@@ -12,10 +12,11 @@ import io.github.johnnycube.poctos.ui.input.KeyboardPrivacy
 import io.github.johnnycube.poctos.ui.input.LocalKeyboardPrivacy
 
 /**
- * Asks the keyboard not to learn from or suggest for the text fields it wraps (pock8s's, as pock8s has it): Compose's
+ * Asks the keyboard not to learn from the text fields it wraps (pock8s's, as pock8s has it): Compose's
  * `KeyboardOptions` has no switch for `IME_FLAG_NO_PERSONALIZED_LEARNING`, so each input session's request is wrapped
  * and the flags are set on its `EditorInfo` after Compose filled it in. The typed confirmation of a write and the log's
- * filter use it; a keyboard that ignores the flags is outside poctos's reach, as in every app.
+ * filter use it. Both flags are requests: Gboard answered the first with its incognito mode and showed its suggestions all
+ * the same ([KeyboardPrivacy]); what a keyboard does with them is outside poctos's reach, as in every app.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 object AndroidKeyboardPrivacy : KeyboardPrivacy {
@@ -38,7 +39,7 @@ fun ProvideKeyboardPrivacy(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalKeyboardPrivacy provides AndroidKeyboardPrivacy, content = content)
 }
 
-/** [request], with the keyboard asked for no personalised learning and no suggestions. */
+/** [request], with the flags that ask the keyboard for no personalised learning and no suggestions. */
 @OptIn(ExperimentalComposeUiApi::class)
 internal class PrivateRequest(private val request: PlatformTextInputMethodRequest) : PlatformTextInputMethodRequest by request {
     override fun createInputConnection(outAttributes: EditorInfo): InputConnection {

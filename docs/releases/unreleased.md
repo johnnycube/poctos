@@ -5,9 +5,10 @@
 
 ## Changed
 
-- **Shut down: the keyboard is asked not to learn the hostname you type**, nor to suggest from it, as pock8s asks for
-  its typed confirmations. The log's filter asks the same and turns autocorrect off: a filter can name a host or a
-  secret. A keyboard may ignore the request. Not yet tried with a real keyboard.
+- **The keyboard is asked not to learn the hostname you type for a shutdown**, as pock8s asks for its typed
+  confirmations. The log's filter asks the same and turns autocorrect off: a filter can name a host or a secret. It is a
+  request, and a keyboard decides what it does with it: on an emulator Gboard went into its incognito mode in the log's
+  filter and still showed its strip of suggestions. The hostname's field and other keyboards were not tried.
 
 ## Fixed
 

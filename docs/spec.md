@@ -926,8 +926,8 @@ pock8s's rule (its Q55), which the apps share, ported with its code and tests (`
 copy goes through `SensitiveClipboard`: the copy buttons through `LocalTextCopier`, which say per button whether the
 text may hold a secret (`rememberCopyText`, `rememberCopySensitiveText`), and what Compose copies by itself (a text
 field's copy and cut, a selection) through `LocalClipboard`, as sensitive. A sensitive clip is flagged, which hides it
-from the clipboard preview and keyboards, and taken off the clipboard 60 seconds later and on every lock, but only
-while the clipboard still holds that very clip: the app knows its clip by a random marker in the clip's description,
+from the clipboard preview and asks keyboards to keep it out of their history, and taken off the clipboard 60 seconds
+later and on every lock, but only while the clipboard still holds that very clip: the app knows its clip by a random marker in the clip's description,
 never by its text or a fixed label, so a later copy, in poctos or elsewhere, is never cleared. Android lets only the app
 whose window has focus read the clipboard, the clip's description included (writing and clearing need no focus), and
 the app clears only its own copy, so a clear due while the app is in the background, frozen there (Android 14 and
@@ -1403,10 +1403,13 @@ an error.
 **Confirmations come from the confirmation sheet (backlog P2-30, pock8s M4-7).** What the user did, a held button or a
 typed hostname, is a `Confirmation`, and only `ui-kit`'s confirmation sheet (`WriteConfirmation`) makes one; the
 machines feature passes it on. The typed hostname's field, and the log's filter (technical text that may name a host
-or a secret, with autocorrect off), ask the keyboard for no personalised learning and no suggestions
-(`IME_FLAG_NO_PERSONALIZED_LEARNING`, `TYPE_TEXT_FLAG_NO_SUGGESTIONS`) through `ui-kit`'s `KeyboardPrivacy`, pock8s's,
-which the Android app provides at its root (`ProvideKeyboardPrivacy`); no other module provides or implements one
-(`KeyboardPrivacyProvidersTest`). The compiler enforces it: `Held` and `Typed` are final classes whose constructors carry
+or a secret, with autocorrect off), ask the keyboard not to learn what is typed, through `ui-kit`'s `KeyboardPrivacy`,
+pock8s's, which the Android app provides at its root (`ProvideKeyboardPrivacy`); no other module provides or implements
+one (`KeyboardPrivacyProvidersTest`). It sets `IME_FLAG_NO_PERSONALIZED_LEARNING` and `TYPE_TEXT_FLAG_NO_SUGGESTIONS`,
+and both are requests: on an emulator Gboard went into its incognito mode in the log's filter and still showed its
+strip of suggestions (13 December 2026), so poctos promises no keyboard without suggestions.
+
+The compiler enforces that only the sheet makes one: `Held` and `Typed` are final classes whose constructors carry
 the domain's internal opt-in marker `ConfirmationMaker` (level error), neither is a data class (a `copy` would make one
 without the constructor), and `Confirmation` is sealed. No source outside `domain` can name an internal marker, so
 `@OptIn` of it fails with an invisible reference, whose suppression the build makes an error when it is spelled in

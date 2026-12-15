@@ -30,8 +30,8 @@ as the node writes them, and the newest line stays in view while **Follow** is o
 Type in **Filter lines** to keep only the lines that contain the text, whatever their case; the matches are
 highlighted. The count under the title says how many of the lines kept match. The filter stays when you rotate or
 resize the window. When no line matches, the log says **No line matches**, with **Clear the filter**. A filter can
-name a host or a secret, so poctos asks the keyboard not to learn what you type there, suggest from it or correct it;
-a keyboard may ignore that request.
+name a host or a secret, so poctos asks the keyboard not to learn what you type there, and not to correct it. That
+is a request: what a keyboard does with it is its own choice, and it may still show suggestions while you type.
 
 ## Copy
 
@@ -44,8 +44,8 @@ drag, and copy that: the menu offers **Copy** and **Select all**, and the copy g
 out of a copy, so a pasted line cannot hide or run anything you did not see; a carriage return or a line break inside
 a line becomes a space, so the words on either side stay apart, and tabs stay. A log holds a token or a password more
 often than it should, so poctos copies log lines as sensitive: Android does not show them in the clipboard preview,
-and keyboards do not suggest them. poctos takes the copy off the clipboard after 60 seconds and when it locks, but only
-while the clipboard still holds that copy: what you copied since, in poctos or in another app, stays. Android lets
+and keyboards that honour the flag keep them out of their clipboard history. poctos takes the copy off the clipboard
+after 60 seconds and when it locks, but only while the clipboard still holds that copy: what you copied since, in poctos or in another app, stays. Android lets
 poctos look at the clipboard only while poctos is in front, and poctos clears only its own copy, so a clear that falls
 due while you are away happens the moment you return to poctos; a screen turned off while poctos's window has the focus,
 with no screen saver over it, clears it at once. A keyboard's own clipboard history is out of its reach. A copy holds at
