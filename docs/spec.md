@@ -732,7 +732,7 @@ from both repositories' `screenshots/` folders, not kept in either. What to look
 rhythm, type sizes and status marks, and a difference only where the table above has one.
 
 The two websites keep the same contract: one layout and one stylesheet, byte for byte (`site/README.md`, "Shared with
-the sibling site"); only `site/assets/css/tokens.css` differs, and it takes its values from `PoctosColors`.
+other sites"); only `site/assets/css/tokens.css` differs, and it takes its values from `PoctosColors`.
 
 **Contrast.** Measured with the WCAG 2 formula on the tokens of `PoctosColors`, the lowest ratio of each pair over
 canvas, surface and raised; a tint is composited over its ground first. `PoctosColorsContrastTest` asserts every

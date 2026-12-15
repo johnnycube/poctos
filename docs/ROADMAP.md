@@ -4,8 +4,8 @@ The order in which poctos grows from the read-only browser of 0.1 into version 1
 not dates: a version ships when its backlog rows pass their acceptance tests. `docs/spec.md` describes what is built
 and what is decided; the maintainer's task list holds the rows named here with their acceptance tests and status.
 
-Every minor version is a signed tag, release notes in `docs/releases/` and the website with the guide for that
-version, which stays there beside the guides of later ones. `docs/RELEASING.md` has the steps for the tag and the
+Every minor version is a signed tag and release notes in `docs/releases/`; from 1.0 on also the website with the guide for
+that version, which stays there beside the guides of later ones. `docs/RELEASING.md` has the steps for the tag and the
 release.
 
 ## Versions
