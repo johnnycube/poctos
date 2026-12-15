@@ -225,7 +225,24 @@ adb shell rm /sdcard/Download/reader-talosconfig.yaml
 
 The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
-Last run: 13 December 2026, for 0.5.0, built against talos-kmp `v0.4.0` (ea561c1), on poctos `rel-0.5.0` 7a713a6;
+Last run: 15 December 2026, for 0.5.1, built against talos-kmp `v0.4.1` (a12e792), on poctos `main` edc7c76.
+`verifyMinifiedIsRelease` passed, executed, not restored from the cache. API 37 emulator, Talos v1.14.7 in docker with
+one control plane and one worker. The review showed `os:reader`, `Ed25519` and the CA fingerprint computed from the
+talosconfig. After **Grant access** the members with the cluster health and the control plane machine with its status,
+version, memory and load, services, etcd and kernel log loaded. The QR import read the same talosconfig (1,590 bytes,
+one code) from the emulator's camera, which was given a picture, and showed the same review; a code that holds no
+talosconfig was refused. Back from 68 seconds in another app after a copy of log lines, the copy was gone 0.1 to 0.3
+seconds before the one prompt was asked for, in 3 of 3 runs, and stayed gone after Home on the prompt; a copy made in
+Chrome meanwhile was left alone, 2 of 2. After the power key the copy was gone within 2.2 to 2.5 seconds, 3 of 3.
+Four locks by screen off, two right after a tap on Refresh and one with the scanner open: locked each time, one
+prompt, and the screens loaded again after the unlock. With the scanner open Android listed the camera as released 3.6
+to 4.5 seconds after the power key, 1.3 to 1.6 seconds after the screen-off began, 3 of 3; after Home 3.1 to 4.1
+seconds, 3 of 3. The `grep` printed nothing. The second one, for `StrictMode`, `NetworkOnMainThreadException`,
+`internal_error` and `Failed to read record`, printed four lines of the system's own flag names and six of the app:
+Bouncy Castle's `internal_error(80)` alert with `SocketException: Software caused connection abort`, each about 5
+seconds after another app came in front of an open log, as Android destroyed the app's sockets; none at a lock.
+
+The run before it: 13 December 2026, for 0.5.0, built against talos-kmp `v0.4.0` (ea561c1), on poctos `rel-0.5.0` 7a713a6;
 the later commits of the release change documents only. `verifyMinifiedIsRelease` passed, executed, not restored
 from the cache. API 37 emulator, Talos v1.14.7 in docker with one control plane and one worker. The review showed
 `os:reader`, `Ed25519` and the CA fingerprint computed from the talosconfig. Android 17 asked for the local network;
@@ -237,10 +254,6 @@ the power key. Four locks by screen off, two right after a tap on Refresh and on
 time, and the screen loaded again after each unlock. The `grep` printed nothing; a second one for `StrictMode`,
 `NetworkOnMainThreadException`, `internal_error` and `Failed to read record` printed four lines of the system's own
 flag names and none of the app.
-
-Not yet confirmed: with the scanner open, about 4 seconds after the power key the system still listed poctos as a
-camera client, in one sample that was not repeated at later seconds. The first emulator walk of 0.5.0 saw no camera
-client 5 seconds after screen off. After the unlock the scanner was gone.
 
 The walks before it: 0.1.1, with talos-kmp `v0.2.0`; 0.2.0, with `v0.3.1` on an API 37 emulator; and 0.3.0, on
 11 December 2026, with `v0.3.1` (565477b) on poctos `release/0.3.0` df63d66 and an API 36 emulator, whose Android 16
