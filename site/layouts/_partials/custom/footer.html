@@ -1,11 +1,13 @@
 {{- /*
-  Footer: licence, then every part of the site, the source and the imprint. The links repeat the navbar on purpose:
+  Footer: licence, the line on Sidero Labs in the words of content/about.md and of the app (AboutTextTest of
+  feature-shell compares them), then every part of the site, the source and the imprint. The links repeat the navbar on purpose:
   on a small screen the navbar's menu needs JavaScript, the footer does not. The list has no bullets, so role="list"
   keeps it a list for every screen reader. docs/link.html keeps the reader in the version of the docs being read.
 */ -}}
 {{- $repo := site.Params.repoURL -}}
 <div class="poc-footer">
   <p>{{ site.Title }} is licensed under the <a href="{{ "licenses/Apache-2.0.txt" | relURL }}">Apache License 2.0</a>. The source will be published with {{ site.Title }} 1.0.</p>
+  <p>poctos is an independent project and is not affiliated with Sidero Labs.</p>
   <nav aria-label="Footer">
     <ul role="list">
       <li><a href="{{ partial "docs/link.html" "/docs" }}">Guide</a></li>
@@ -18,6 +20,7 @@
       <li><a href="{{ $repo }}">Source on GitHub</a></li>
       {{- end }}
       <li><a href="{{ partial "docs/link.html" "/licences" }}">Licences</a></li>
+      <li><a href="{{ partial "docs/link.html" "/about" }}">About</a></li>
       <li><a href="{{ site.Params.imprintURL }}">Imprint</a></li>
     </ul>
   </nav>

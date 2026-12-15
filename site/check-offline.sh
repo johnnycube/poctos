@@ -61,7 +61,8 @@ ALLOW=(
   "github.com/googlefonts/atkinson-hyperlegible-next"  # copyright line of the font licences
   "github.com/nextapps-de/flexsearch"           # licence header inside the vendored FlexSearch file
   "www.apache.org/licenses/"                    # FlexSearch's licence text in licenses/, the licence in the structured data
-  "johanneskueber.com/"                         # the author in the structured data, and the imprint the footer links to
+  "johanneskueber.com"                          # the author: structured data, the About page's link, the footer's imprint
+  "poctos.johanneskueber.com"                   # the About page's link to this site, whose Markdown ends it with ")"
   "schema.org"                                  # JSON-LD vocabulary of the structured data, an identifier, never fetched
   # Text inside the licence files of the app, served under /licenses/app/ (the folder the app ships); plain text, never fetched.
   "pictogrammers.com"
