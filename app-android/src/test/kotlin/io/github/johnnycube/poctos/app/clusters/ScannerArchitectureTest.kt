@@ -61,7 +61,7 @@ import kotlin.test.assertTrue
 class ScannerArchitectureTest {
     @Test
     fun `the scanner's package names no way to keep a frame or a text`() {
-        val sources = SOURCE_DIR.listFiles { file -> file.extension == "kt" }.orEmpty().toList()
+        val sources = SOURCE_DIR.walkTopDown().filter { file -> file.extension == "kt" }.toList()
         val names = sources.map { it.name }
         assertTrue(
             names.containsAll(listOf("QrScanActivity.kt", "QrDecoding.kt", "TalosconfigSources.kt", "DocumentReader.kt")),
@@ -425,7 +425,7 @@ class ScannerArchitectureTest {
             // The network (its constructors are patterns below).
             "java.net", "javax.net", "okhttp", "HttpURLConnection",
             // Print and log, also by reflection (the calls by name are patterns below), the event log and a stack trace.
-            "android.util.Log", "println", "::print", "printStackTrace", "java.util.logging", "Logger.", "EventLog",
+            "android.util.Log", "println", "::print", "printStackTrace", "java.util.logging", "Logger.", "EventLog", "noteSlowCall",
             "StackTraceElement", "getMethods", "getDeclaredMethod", "getFields", "getDeclaredField", "getConstructor",
             "getDeclaredConstructor", "dumpHprof", "MethodHandles",
             // A process of its own.

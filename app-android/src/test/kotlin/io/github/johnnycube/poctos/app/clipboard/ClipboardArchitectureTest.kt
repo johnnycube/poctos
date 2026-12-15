@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 class ClipboardArchitectureTest {
     @Test
     fun `the clipboard's package names no way to keep or send a text but the clipboard`() {
-        val sources = SOURCE_DIR.listFiles { file -> file.extension == "kt" }.orEmpty().toList()
+        val sources = SOURCE_DIR.walkTopDown().filter { file -> file.extension == "kt" }.toList()
         val names = sources.map { it.name }
         assertTrue(
             names.containsAll(listOf("AndroidClipboardPort.kt", "PasteTalosconfig.kt", "ProvideClipboard.kt", "SensitiveClipboard.kt")),
@@ -30,7 +30,7 @@ class ClipboardArchitectureTest {
     /** Each allowed span is still used, so the list does not outlive the code it is for. */
     @Test
     fun `every allowed span stands in the package`() {
-        val code = SOURCE_DIR.listFiles { file -> file.extension == "kt" }.orEmpty().joinToString("\n") { it.readText() }
+        val code = SOURCE_DIR.walkTopDown().filter { file -> file.extension == "kt" }.joinToString("\n") { it.readText() }
         assertEquals(emptyList(), ALLOWED.filter { it !in code })
     }
 
@@ -50,6 +50,7 @@ class ClipboardArchitectureTest {
             "Toast.makeText(context, text, Toast.LENGTH_LONG).show()",
             "context.startActivity(Intent(Intent.ACTION_SEND).putExtra(\"t\", text))",
             "Trace.beginSection(text)",
+            "StrictMode.noteSlowCall(text)",
             // The allowed spans allow no more than themselves.
             "putString(EXTRA_TEXT, text)",
             "manager.setPrimaryClip(ClipData.newPlainText(LABEL, text))",
