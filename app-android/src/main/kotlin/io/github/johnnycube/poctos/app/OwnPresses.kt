@@ -41,7 +41,7 @@ internal class OwnPresses(private val now: () -> Long = SystemClock::uptimeMilli
             KeyEvent.ACTION_DOWN -> (event.repeatCount == 0 && begun.add(press)) || press in begun ||
                 (event.eventTime > event.downTime && beganHere(event))
             // Android ends a press whose window lost the focus with a canceled release, which can come after the loss. It
-            // must arrive: it ends a hold to confirm. Alone it does nothing.
+            // must arrive: the button that holds the press lets go of it. Alone it does nothing.
             KeyEvent.ACTION_UP -> begun.remove(press) || event.isCanceled || beganHere(event)
             else -> true
         }

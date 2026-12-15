@@ -5,7 +5,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,19 +29,12 @@ import androidx.compose.ui.input.key.type
  *
  * [unlocked] is asked for every key and for the overview, live: the lock takes effect at once, but the screens it
  * covers are gone only with the next frame, and a key between the two must do nothing. [canceled] is the platform's word
- * that a key let go was taken away instead, as Android says when the window lost the focus under a held key. [eventTime]
- * is when the key was pressed or let go, in the platform's milliseconds and not when the app came to it; null where the
- * platform does not say, and then no hold by key confirms ([HoldToConfirmButton][io.github.johnnycube.poctos.ui.write.HoldToConfirmButton]).
- * [newPress] is the platform's word that a key down begins a press and repeats none. The same key comes down anew while it
- * is held when its release was lost, or on a second keyboard. Without that word every key down counts as new, so a hold
- * whose key repeats confirms nothing.
+ * that a key let go was taken away instead, as Android says when the window lost the focus under a held key.
  */
 @Stable
 class ScreenKeys(
     private val unlocked: () -> Boolean = { true },
     private val canceled: (KeyEvent) -> Boolean = { false },
-    private val eventTime: (KeyEvent) -> Long? = { null },
-    private val newPress: (KeyEvent) -> Boolean = { true },
 ) {
     internal class Offer(val rank: Int) {
         /** State, for [available]; the actions are not, as they are only called. */
@@ -71,20 +63,6 @@ class ScreenKeys(
     /** The held keys that already did what they do: their repeats are nobody's, also after the focus moved. */
     private val acted = mutableSetOf<Key>()
     private var repeated = false
-
-    /**
-     * Counts what ends a hold to confirm wherever it happens in the window: another key, a second finger, a lost focus.
-     * A hold compares it at its release, so nothing has to reach the button first.
-     */
-    internal var disturbances by mutableIntStateOf(0)
-        private set
-
-    /** How many fingers are on the window, wherever they are. */
-    internal var fingers: Int = 0
-
-    internal fun disturb() {
-        disturbances++
-    }
 
     /** A sheet or a question is open: it is answered or closed first, so no key but Esc does anything. */
     val covered: Boolean get() = overlays.isNotEmpty()
@@ -118,7 +96,6 @@ class ScreenKeys(
         when (event.type) {
             KeyEventType.KeyDown -> {
                 repeated = !held.add(event.key)
-                if (!repeated || newPress(event)) disturb()
                 return repeated && event.key in acted
             }
             KeyEventType.KeyUp -> letGo(event.key)
@@ -140,27 +117,14 @@ class ScreenKeys(
         acted -= key
     }
 
-    /** The lock takes effect at once, the screens go with the next frame: what confirms asks here. */
-    internal val isUnlocked: Boolean get() = unlocked()
-
-    /** When [event] happened; see [eventTime]. */
-    internal fun timeOf(event: KeyEvent): Long? = eventTime(event)
-
-    /** The key down in work is the repeat of a press that began earlier, maybe on another control. */
-    internal val inRepeat: Boolean get() = repeated
-
     /** A release that is none: the platform took the press away. */
     internal fun takenAway(event: KeyEvent): Boolean = event.type == KeyEventType.KeyUp && canceled(event)
 
-    /**
-     * The window lost the focus: whatever is let go now is let go elsewhere, and the next press is a new one. [KeyHost]
-     * sees that with its next frame; a platform that knows it at once calls this, as a focus that is back by then is missed.
-     */
-    fun forgetHeld() {
+    /** The window lost the focus: whatever is let go now is let go elsewhere, and the next press is a new one. */
+    internal fun forgetHeld() {
         held.clear()
         acted.clear()
         overlays.forEach { it.oldKeys.clear() }
-        disturb()
     }
 
     /** The keys held at this moment, for an overlay that opens under them. */

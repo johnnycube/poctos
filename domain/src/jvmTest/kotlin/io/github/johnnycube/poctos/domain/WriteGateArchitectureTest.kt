@@ -603,9 +603,9 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * What the user did is a `Confirmation`, and only the design system's confirmation sheet makes one, from the button
-     * the user held, the name the user typed or (pock8s) the diff the user accepted. A feature passes it on; a feature
-     * that built a held confirmation itself would skip the hold.
+     * What the user did is a `Confirmation`, and only the design system's confirmation sheet makes one, from the name
+     * the user typed or (pock8s) the diff the user accepted. A feature passes it on; a feature that built a confirmation
+     * itself would skip the typing.
      *
      * Since M4-7 the compiler keeps the constructors to `ui-kit` (an internal opt-in marker that only its build file and
      * the tests enable; [onlyTheConfirmationSheetsModuleOptsIntoMakingConfirmations]). The compiler sees modules, not
@@ -1214,7 +1214,7 @@ class WriteGateArchitectureTest {
         // no companion with the upgrade's timeout).
         val WRITE_PORT_TYPE_NAMERS = setOf("port/Sessions.kt")
         val WRITE_PORT_DECLARATION = Triple("port/Sessions.kt", "interface MachineWrites", "\n}\n")
-        const val CONFIRMATIONS = "Held|Typed"
+        const val CONFIRMATIONS = "Typed"
         const val CONFIRMATION_SHEET = "ui-kit/src/commonMain/kotlin/io/github/johnnycube/poctos/ui/write/WriteConfirmation.kt"
 
         /** The Java classes main code uses today ([mainCodeUsesOnlyTheAllowedJavaClasses]), none of them reflective. */

@@ -53,7 +53,7 @@ object WriteSamples {
         roles = listOf("os:admin"),
         target = target,
         action = kind,
-        friction = if (kind == MachineActionKind.REBOOT) WriteFriction.Hold else WriteFriction.TypedHostname(target.hostname),
+        friction = WriteFriction.TypedHostname(target.hostname),
         etcd = etcd,
         previousUnknown = previousUnknown,
     )

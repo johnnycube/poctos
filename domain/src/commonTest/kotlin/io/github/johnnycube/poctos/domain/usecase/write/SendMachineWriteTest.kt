@@ -55,8 +55,8 @@ class SendMachineWriteTest {
     private val sessions = HookedSessions(kit.sessions)
     private val send = kit.send(sessions = sessions)
 
-    private suspend fun reboot(confirmation: Confirmation = Confirmation.Held(), target: WriteTarget = WriteKit.worker) =
-        send(kit.cluster.id, target, MachineAction.Reboot, confirmation)
+    private suspend fun reboot(confirmation: Confirmation? = null, target: WriteTarget = WriteKit.worker) =
+        send(kit.cluster.id, target, MachineAction.Reboot, confirmation ?: Confirmation.Typed(target.hostname))
 
     private fun outcomes(): List<Pair<String, ActionOutcome>> = kit.log.all.map { it.attempt to it.outcome }
 
@@ -89,7 +89,7 @@ class SendMachineWriteTest {
     @Test
     fun oneConfirmationSendsOneWrite() = runTest {
         kit.openWindow()
-        val confirmation = Confirmation.Held()
+        val confirmation = Confirmation.Typed("talos-worker-1")
         reboot(confirmation)
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(confirmation))
         assertEquals(1, writes.sent.size)
@@ -100,11 +100,16 @@ class SendMachineWriteTest {
     fun theFrictionMustBeAnsweredExactly() = runTest {
         kit.openWindow()
         val notConfirmed = WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
-        assertEquals(notConfirmed, reboot(Confirmation.Typed("talos-worker-1")))
-        for (typed in listOf("Talos-worker-1", "talos-worker-1 ", "talos-worker-2", "")) {
-            assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Typed(typed)), typed)
+        // Q159: a reboot asks the same as a shutdown, and nothing else answers it.
+        for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
+            for (typed in listOf("Talos-worker-1", "talos-worker-1 ", "talos-worker-2", "")) {
+                assertEquals(
+                    notConfirmed,
+                    send(kit.cluster.id, WriteKit.worker, action, Confirmation.Typed(typed)),
+                    "${action.kind}: $typed",
+                )
+            }
         }
-        assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Held()))
         assertTrue(writes.sent.isEmpty())
         assertTrue(kit.log.all.isEmpty(), "what was not confirmed is no action")
     }
@@ -118,7 +123,7 @@ class SendMachineWriteTest {
         kit.clusters.save(kit.cluster.copy(id = ClusterId("lab-reader"), identity = kit.cluster.identity.copy(roles = Fixtures.roles(TalosRole.READER))))
         kit.openWindow()
         val notConfirmed = WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
-        assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Held()))
+        assertEquals(notConfirmed, send(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, Confirmation.Typed("talos-worker-2")))
         assertTrue(reboot() is WriteResult.Accepted)
         assertEquals(1, writes.sent.size)
     }
@@ -154,9 +159,9 @@ class SendMachineWriteTest {
         assertTrue(reader.session.writes.sent.isEmpty())
 
         kit.openWindow()
-        val held = Confirmation.Held()
-        assertEquals(Minted.Denied::class, kit.window.ticket(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, held)::class)
-        assertEquals(WriteResult.Accepted("actor-1", ""), reboot(held), "the refusal did not spend the confirmation")
+        val typed = Confirmation.Typed("talos-worker-1")
+        assertEquals(Minted.Denied::class, kit.window.ticket(kit.cluster.id, WriteKit.controlPlane, MachineAction.Reboot, typed)::class)
+        assertEquals(WriteResult.Accepted("actor-1", ""), reboot(typed), "the refusal did not spend the confirmation")
     }
 
     @Test
@@ -302,8 +307,11 @@ class SendMachineWriteTest {
         reboot()
         writes.answer = { WriteResult.Accepted("actor", "") }
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot())
-        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(Confirmation.Held(acknowledgedUnknown = "attempt-0")))
-        assertEquals(WriteResult.Accepted("actor", ""), reboot(Confirmation.Held(acknowledgedUnknown = "attempt-1")))
+        assertEquals(
+            WriteResult.NotSent(NotSentReason.NOT_CONFIRMED),
+            reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-0")),
+        )
+        assertEquals(WriteResult.Accepted("actor", ""), reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-1")))
         assertEquals(2, writes.sent.size)
     }
 
@@ -314,11 +322,14 @@ class SendMachineWriteTest {
         writes.answer = { WriteResult.Unknown("TIMEOUT") }
         reboot()
         kit.sessions.failures[kit.cluster.id] = TalosFailure.VaultLocked
-        assertEquals(WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.VaultLocked), reboot(Confirmation.Held(acknowledgedUnknown = "attempt-1")))
+        assertEquals(
+            WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.VaultLocked),
+            reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-1")),
+        )
         kit.sessions.failures.clear()
         writes.answer = { WriteResult.Accepted("actor", "") }
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot())
-        assertEquals(WriteResult.Accepted("actor", ""), reboot(Confirmation.Held(acknowledgedUnknown = "attempt-1")))
+        assertEquals(WriteResult.Accepted("actor", ""), reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-1")))
     }
 
     @Test
@@ -401,10 +412,13 @@ class SendMachineWriteTest {
     fun aBlankHostnameIsNeverConfirmed() = runTest {
         kit.openWindow()
         val nameless = WriteTarget(WriteKit.worker.node, "", controlPlane = false)
-        assertEquals(
-            WriteResult.NotSent(NotSentReason.NOT_CONFIRMED),
-            send(kit.cluster.id, nameless, MachineAction.Shutdown, Confirmation.Typed("")),
-        )
+        for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
+            assertEquals(
+                WriteResult.NotSent(NotSentReason.NOT_CONFIRMED),
+                send(kit.cluster.id, nameless, action, Confirmation.Typed("")),
+                "${action.kind}",
+            )
+        }
         assertTrue(writes.sent.isEmpty())
     }
 

@@ -10,7 +10,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,18 +32,19 @@ import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The last step of a write's sheet, and the only code that makes a [Confirmation]: from the button the user held for a
- * second and let go, or from the hostname the user typed. The compiler keeps the makers to `ui-kit`, whose build file alone opts in
- * to the constructors, and `WriteGateArchitectureTest` keeps them to this file (P2-30). The screen above it says what happens;
- * this part asks for the act. [action] labels the button with the outcome ("Reboot talos-worker-2"), never "OK", and
- * [cancel] the way out ("Keep running").
+ * The last step of a write's sheet, and the only code that makes a [Confirmation]: from the hostname the user typed.
+ * The compiler keeps the makers to `ui-kit`, whose build file alone opts in to the constructors, and
+ * `WriteGateArchitectureTest` keeps them to this file (P2-30). The screen above it says what happens; this part asks
+ * for the act. [action] labels the button with the outcome ("Reboot talos-worker-2"), never "OK", and [cancel] the way
+ * out ("Keep running").
  *
  * The typed field takes the exact text only, so a hostname that differs by case or a trailing space does not confirm,
- * and nothing is filled in for the user. [acknowledgedUnknown] is the attempt of a previous write whose outcome is unknown, which the sheet named above: the
- * confirmation carries it, and a write after an unknown one is sent only with it.
+ * and nothing is filled in for the user. [acknowledgedUnknown] is the attempt of a previous write whose outcome is
+ * unknown, which the sheet named above: the confirmation carries it, and a write after an unknown one is sent only
+ * with it.
  *
- * [typed] is what the field starts with, and [onTyped] hears every change: the caller keeps the text with its sheet, so a
- * rotation does not lose it and the end of the sheet or of the process does.
+ * [typed] is what the field starts with, and [onTyped] hears every change: the caller keeps the text with its sheet,
+ * so a rotation does not lose it and the end of the sheet or of the process does.
  */
 @Composable
 fun WriteConfirmation(
@@ -60,12 +60,6 @@ fun WriteConfirmation(
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (friction) {
-            WriteFriction.Hold -> Buttons(cancel, onCancel) {
-                // Another attempt to acknowledge is another question: a hold that began before it does not answer it.
-                key(acknowledgedUnknown) {
-                    HoldToConfirmButton(action, onConfirmed = { onConfirm(Confirmation.Held(acknowledgedUnknown)) })
-                }
-            }
             is WriteFriction.TypedHostname -> {
                 // Never in saved state: after the process died the name would stand there again, and the button be ready.
                 var text by remember(friction.hostname) { mutableStateOf(typed) }
@@ -120,6 +114,9 @@ private fun Buttons(cancel: String, onCancel: () -> Unit, confirm: @Composable (
         confirm()
     }
 }
+
+/** A button's label stays a label: an action and a hostname, with the count of what was cut beyond this. */
+private const val MAX_ACTION_LABEL = 72
 
 /** The hostname field, for tests that type into it. */
 const val TYPED_FIELD_TAG: String = "write-typed-hostname"

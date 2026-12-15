@@ -83,7 +83,7 @@ enum class OverlayPlacement {
  *
  * With a keyboard: it takes the focus when it opens, without a ring on any of its buttons, so the first Tab goes to its
  * close button; Tab goes round inside it, as what it covers is out of reach; Esc closes it; and a key that was already
- * held when it opened, such as the Enter of a hold to confirm, does nothing in it until it was let go. The control that
+ * held when it opened does nothing in it until it was let go. The control that
  * opened it takes the focus back with `focusAfter`.
  *
  * [bottomInset] keeps an anchored sheet above the dock; [popoverOffset] places a popover under the breadcrumb.

@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.domain.write
 
 import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import kotlin.test.Test
@@ -9,8 +10,8 @@ import kotlin.test.assertEquals
 
 /**
  * The friction of a write is the strictest of every registration of the same server (Q96, backlog P9-6): which
- * registrations count ([ConfirmedServer.sameServer]), and that the strictest of their frictions wins. Every cluster asks
- * the same today, so the registrations' frictions differ here only through [WriteDecisions.ofServer], the rule's seam.
+ * registrations count ([ConfirmedServer.sameServer]). There is one friction today, so that the strictest wins cannot be
+ * seen here; [WriteDecisions.ofServer] is the rule's seam.
  */
 class WriteDecisionsTest {
     private val target = WriteTarget("10.0.0.21", "talos-worker-1.lab", controlPlane = false)
@@ -18,26 +19,23 @@ class WriteDecisionsTest {
     private val labAgain = Fixtures.cluster(id = "lab-2", endpoints = listOf("https://cp-1.lab:50000/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
     private val edge = Fixtures.cluster(id = "edge", endpoints = listOf("cp-1.edge")).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
 
+    /** A read-only registration next to an admin one of the same server: a write through either asks what both ask. */
     @Test
-    fun theStrictestFrictionWins() {
+    fun aWriteThroughOneRegistrationAsksEveryRegistrationOfTheServer() {
         val typed = WriteFriction.TypedHostname(target.hostname)
-        assertEquals(typed, WriteDecisions.strictest(listOf(WriteFriction.Hold, typed)))
-        assertEquals(typed, WriteDecisions.strictest(listOf(typed, WriteFriction.Hold)))
-        assertEquals(typed, WriteDecisions.strictest(listOf(WriteFriction.Hold, typed, WriteFriction.Hold)))
-        assertEquals(WriteFriction.Hold, WriteDecisions.strictest(listOf(WriteFriction.Hold, WriteFriction.Hold)))
-    }
-
-    /** A read-only registration next to an admin one of the same server: a write through either asks the stricter. */
-    @Test
-    fun aWriteThroughOneRegistrationAsksTheStrictestOfTheServer() {
-        val typed = WriteFriction.TypedHostname(target.hostname)
-        val asks = mapOf(lab.id to WriteFriction.Hold, labAgain.id to typed, edge.id to typed)
+        fun asked(through: TalosCluster, all: List<TalosCluster>): Set<TalosCluster> = buildSet {
+            assertEquals(
+                typed,
+                WriteDecisions.ofServer(through, all) {
+                    add(it)
+                    typed
+                },
+            )
+        }
         val all = listOf(lab, labAgain, edge)
-        assertEquals(typed, WriteDecisions.ofServer(lab, all) { asks.getValue(it.id) }, "through the laxer registration")
-        assertEquals(typed, WriteDecisions.ofServer(labAgain, all) { asks.getValue(it.id) }, "through the stricter")
-        val laxEdge = mapOf(lab.id to WriteFriction.Hold, labAgain.id to WriteFriction.Hold, edge.id to typed)
-        assertEquals(WriteFriction.Hold, WriteDecisions.ofServer(lab, all) { laxEdge.getValue(it.id) }, "another server does not count")
-        assertEquals(WriteFriction.Hold, WriteDecisions.ofServer(lab, emptyList()) { laxEdge.getValue(it.id) }, "the cluster alone")
+        assertEquals(setOf(lab, labAgain), asked(lab, all), "another server does not count")
+        assertEquals(setOf(lab, labAgain), asked(labAgain, all))
+        assertEquals(setOf(lab), asked(lab, emptyList()), "the cluster alone")
     }
 
     @Test

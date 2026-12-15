@@ -278,11 +278,8 @@ class LiveWriteChannelTest {
                 val strictest = WriteDecisions.friction(action.kind, ready.target, readOnly, registrations)
                 assertEquals(strictest, ready.friction, "writable ${action.kind}")
                 assertEquals(WriteDecisions.friction(action.kind, ready.target, writable, registrations), ready.friction)
-                if (ready.friction is WriteFriction.TypedHostname) {
-                    // Anything weaker is not sent.
-                    val held = bench.sendMachineWrite(writable.id, ready.target, action, Confirmation.Held())
-                    assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), held, "writable ${action.kind} held")
-                }
+                val blank = bench.sendMachineWrite(writable.id, ready.target, action, Confirmation.Typed(""))
+                assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), blank, "writable ${action.kind}, nothing typed")
                 val result = bench.send(ready)
                 println("two registrations, ${action.kind}: friction ${ready.friction}, read-only $notSent, writable $result")
                 bench.assertTalosAnswered(action.kind, result, "writable ${action.kind}")
@@ -469,7 +466,6 @@ class LiveWriteChannelTest {
         fun actionOf(kind: MachineActionKind): MachineAction = ACTIONS.first { it.kind == kind }
 
         fun confirmationFor(friction: WriteFriction): Confirmation = when (friction) {
-            WriteFriction.Hold -> Confirmation.Held()
             is WriteFriction.TypedHostname -> Confirmation.Typed(friction.hostname)
         }
 

@@ -38,9 +38,7 @@ import kotlin.test.assertTrue
  * and in which order, where the focus is after a reload and a closed sheet, and what no key may do.
  */
 class MachineKeysUiTest {
-    /** The platform's time of a key event, which a desktop test has not. */
-    private var keyTime = 0L
-    private val keys = ScreenKeys(eventTime = { keyTime }, newPress = { false })
+    private val keys = ScreenKeys()
     private val asked = mutableListOf<MembersIntent>()
     private val writes = mutableListOf<WriteIntent>()
 
@@ -203,7 +201,7 @@ class MachineKeysUiTest {
 
     /** The sheet opens with the focus on none of its buttons, so an Enter pressed once more confirms nothing. */
     @Test
-    fun theRebootSheetNeedsItsHoldAlsoByKeyboard() {
+    fun theRebootSheetNeedsItsNameTypedAlsoByKeyboard() {
         var state by mutableStateOf(WriteSamples.open)
         val reboot = WriteTags.action(MachineActionKind.REBOOT)
         host(content = { Machine(state) }) {
@@ -218,11 +216,7 @@ class MachineKeysUiTest {
             press(Key.Spacebar)
             assertEquals(emptyList(), writes.toList())
             val order = walkByTab()
-            assertEquals(listOf("Close", "Keep running"), order.take(2))
-            assertEquals(3, order.size, "$order")
-            tabTo(order.last())
-            press(Key.Enter)
-            assertEquals(emptyList(), writes.toList(), "a press is no hold")
+            assertEquals(listOf("Close", TYPED_FIELD_TAG, "Keep running"), order, "the button is off while the name is not typed")
             press(Key.Escape)
             assertEquals(listOf<WriteIntent>(WriteIntent.DismissSheet), writes)
             runOnIdle { state = WriteSamples.open }
@@ -268,25 +262,18 @@ class MachineKeysUiTest {
         }
     }
 
-    /** The release of a second's hold turns the sheet into the progress, and closes nothing there. */
+    /** The Enter on the button turns the sheet into the progress, and closes nothing there. */
     @Test
-    fun theEnterOfAHoldDoesNotCloseTheProgress() {
-        var state by mutableStateOf(WriteSamples.reboot)
+    fun theEnterThatConfirmsDoesNotCloseTheProgress() {
+        var state by mutableStateOf(WriteSamples.reboot.copy(sheet = WriteSamples.reboot.sheet!!.copy(typed = worker.route.hostname)))
         host(content = {
             MachineScreenWithWrites(worker, {}, state, {
                 writes += it
                 if (it is WriteIntent.Confirm) state = WriteSamples.back
             })
         }) {
-            repeat(3) { press(Key.Tab) }
-            onRoot().performKeyInput {
-                keyDown(Key.Enter)
-                advanceEventTime(1_500)
-            }
-            waitForIdle()
-            assertEquals(emptyList(), writes.toList(), "not before it is let go")
-            keyTime += 1_500
-            onRoot().performKeyInput { keyUp(Key.Enter) }
+            repeat(4) { press(Key.Tab) }
+            press(Key.Enter)
             waitForIdle()
             assertTrue(writes.single() is WriteIntent.Confirm)
             press(Key.Tab)
@@ -297,7 +284,12 @@ class MachineKeysUiTest {
 
     /** Typing is the field's, the characters of the app's keys too; Enter in the field confirms nothing. */
     @Test
-    fun theShutdownSheetTakesTypingOnly() = host(content = { Machine(WriteSamples.shutdown) }) {
+    fun theSheetOfARebootTakesTypingOnly() = takesTypingOnly(WriteSamples.reboot)
+
+    @Test
+    fun theSheetOfAShutdownTakesTypingOnly() = takesTypingOnly(WriteSamples.shutdown)
+
+    private fun takesTypingOnly(sheet: MachineWritesState) = host(content = { Machine(sheet) }) {
         press(Key.Tab)
         press(Key.Tab)
         assertEquals(TYPED_FIELD_TAG, focusedControl())

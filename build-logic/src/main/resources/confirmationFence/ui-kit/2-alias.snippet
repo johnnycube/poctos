@@ -4,10 +4,10 @@ package io.github.johnnycube.poctos.ui.canary
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.Confirmation.Typed as Answer
 
-typealias Firm = Confirmation.Held
+typealias Firm = Confirmation.Typed
 
-fun alias() = Firm()
+fun alias() = Firm("talos-worker-2")
 fun importAlias() = Answer("talos-worker-2")
-fun reference() = Confirmation::Held
+fun reference() = Confirmation::Typed
 fun aliasReference() = ::Firm
 fun make(): (String, String?) -> Confirmation = Confirmation::Typed

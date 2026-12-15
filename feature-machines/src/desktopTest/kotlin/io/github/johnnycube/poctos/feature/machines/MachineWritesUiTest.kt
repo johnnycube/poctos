@@ -19,6 +19,7 @@ import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
+import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_lapsed
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_server_changed
@@ -31,6 +32,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
+import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -62,6 +64,22 @@ class MachineWritesUiTest {
         MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertDoesNotExist() }
         onNodeWithTag(WriteTags.OPEN_WINDOW).assertDoesNotExist()
         onNodeWithText("os:reader", substring = true).assertExists()
+    }
+
+    /** A write is confirmed by the machine's name, so one without a name gets neither, and its sheet says why. */
+    @Test
+    fun aMachineWithoutANameCannotBeRebootedOrShutDown() = runDesktopComposeUiTest(width = 400, height = 900) {
+        fun nameless(kind: MachineActionKind): MachineWritesState {
+            val route = WriteSamples.open.route
+            return WriteSamples.open.copy(sheet = WriteSheet(kind, WritePlan.OtherMachine(route.node, route.hostname, "")))
+        }
+        var state by mutableStateOf(nameless(MachineActionKind.REBOOT))
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(state, { intents += it }, OverlayPlacement.BOTTOM_SHEET) } }
+        for (kind in MachineActionKind.entries) {
+            runOnIdle { state = nameless(kind) }
+            onNodeWithText("has no hostname, so it cannot be confirmed by name", substring = true).assertExists()
+            onNodeWithTag(TYPED_FIELD_TAG).assertDoesNotExist()
+        }
     }
 
     @Test

@@ -18,4 +18,4 @@ fun close(w: WriteWindow, c: ClusterId) = w.close(c)
 
 // A confirmation the sheet made, passed on and read: what the machines feature does with one.
 fun passOn(c: Confirmation, send: (Confirmation) -> Unit) = send(c)
-fun answers(c: Confirmation) = c.answers(WriteFriction.Hold) && c.acknowledgedUnknown == null
+fun answers(c: Confirmation) = c.answers(WriteFriction.TypedHostname("talos-worker-2")) && c.acknowledgedUnknown == null

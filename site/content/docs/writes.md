@@ -68,17 +68,16 @@ Each write opens a sheet that names the cluster, the certificate's role, the mac
 and what the write does. The confirming button names the outcome, for example **Reboot talos-worker-2**; the other
 one is **Keep running**.
 
-- **Reboot**: hold the button for a second, until it says **Let go to confirm**, and let go. The reboot is sent when
-  you let go, not before. A tap does nothing, and neither does letting go early. With a keyboard, hold Enter, Space or the
-  D-pad centre; a screen reader confirms with its long press. Changed your mind while you hold? Slide your finger off the
-  button, or press Esc on the keyboard: nothing is sent. The same goes for a second finger, another key, or another window that comes up.
-- **Shut down**: type the hostname exactly as the sheet and the machine list show it, with its domain if it has one
-  (`talos-worker-2.lan`). The sheet says that the machine stays off until someone powers it on, at
-  the machine, its BMC or its hypervisor. poctos asks the keyboard not to learn the name, as pock8s does for its typed
-  confirmations. That is a request: what a keyboard does with it is its own choice, and it may still show suggestions.
-  Every sheet starts with an empty field: the name stays while you turn the phone, and is gone once the sheet closes,
-  poctos locks or Android ends it. If another window comes up while you hold Enter or Space on **Shut down**, nothing is
-  sent; press again.
+To confirm, type the hostname exactly as the sheet and the machine list show it, with its domain if it has one
+(`talos-worker-2.lan`). Until then the button does nothing.
+
+- **Reboot**: the machine's pods stop and it restarts; it is back in about a minute.
+- **Shut down**: the machine stays off until someone powers it on, at the machine, its BMC or its hypervisor.
+
+Every sheet starts with an empty field: the name stays while you turn the phone, and is gone once the sheet closes,
+poctos locks or Android ends it. If another window comes up while you hold Enter or Space on the button, nothing is
+sent; press again. poctos asks the keyboard not to learn the name, as pock8s does for its typed confirmations. That is a
+request: what a keyboard does with it is its own choice, and it may still show suggestions.
 
 On a control plane node poctos first counts what etcd keeps while this node is away. It asks every control plane
 node for its etcd status and its machine status, and reads etcd's member list. A member counts only when it answers
@@ -110,7 +109,7 @@ poctos refuses, with the reason and nothing to confirm:
 Bring the other control plane nodes back first, or use `talosctl`. poctos counts again right before the write leaves,
 and sends nothing if a member went down, or was sent a write, in the meantime.
 
-{{< screenshot src="feature-machines/write-sheet-control-plane/compact-dark.png" alt="Reboot machine sheet for talos-cp-2 of homelab: the consequence in words, the cluster and certificate role, the etcd note that 2 of 3 voting members remain, and the hold button Reboot talos-cp-2 beside Keep running" caption="Rebooting a control plane node" >}}
+{{< screenshot src="feature-machines/write-sheet-control-plane/compact-dark.png" alt="Reboot machine sheet for talos-cp-2 of homelab: the consequence in words, the cluster and certificate role, the etcd note that 2 of 3 voting members remain, the field for the hostname, and the button Reboot talos-cp-2 beside Keep running" caption="Rebooting a control plane node" >}}
 
 {{< screenshot src="feature-machines/write-sheet-quorum/compact-dark.png" alt="Shut down machine sheet for talos-cp-2, refused: without talos-cp-2, 1 of etcd's 3 voting members answered with a leader, and its quorum needs 2. Bring the other control plane nodes back first. No button to confirm" caption="A write etcd would not survive is refused" >}}
 

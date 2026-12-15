@@ -81,7 +81,7 @@ class LiveTalosWritesTest {
                         val label = "${member.hostname} (${member.node}) ${action.kind}, recorded ${recorded.names}"
                         if (!recorded.allows(action.kind)) {
                             assertIs<WritePlan.NotAllowed>(planned, label)
-                            val notSent = send(cluster.id, shown, action, Confirmation.Held())
+                            val notSent = send(cluster.id, shown, action, confirmationFor(WriteDecisions.friction(action.kind, shown)))
                             assertEquals(WriteResult.NotSent(NotSentReason.NOT_ALLOWED), notSent, label)
                             println("$label: not allowed by the gate, nothing sent")
                             continue
@@ -115,7 +115,6 @@ class LiveTalosWritesTest {
     }
 
     private fun confirmationFor(friction: WriteFriction): Confirmation = when (friction) {
-        WriteFriction.Hold -> Confirmation.Held()
         is WriteFriction.TypedHostname -> Confirmation.Typed(friction.hostname)
     }
 }

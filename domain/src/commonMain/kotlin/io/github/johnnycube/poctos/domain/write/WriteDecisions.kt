@@ -17,12 +17,11 @@ object WriteDecisions {
     val WINDOW_DURATION: Duration = 10.minutes
 
     /**
-     * Decided by the owner on 8 December 2026 (Q65): a reboot is held for a second; a shutdown, which the app cannot
-     * undo, needs the hostname typed, in full with its domain, as the list shows it.
+     * Every write needs the hostname typed, in full with its domain, as the list shows it: the shutdown since Q65 (8 December
+     * 2026), the reboot since Q159 (16 December 2026), "for now". Until 0.5.1 a reboot was confirmed by holding its button.
      */
     fun friction(kind: MachineActionKind, target: WriteTarget): WriteFriction = when (kind) {
-        MachineActionKind.REBOOT -> WriteFriction.Hold
-        MachineActionKind.SHUTDOWN -> WriteFriction.TypedHostname(target.hostname)
+        MachineActionKind.REBOOT, MachineActionKind.SHUTDOWN -> WriteFriction.TypedHostname(target.hostname)
     }
 
     /**
@@ -30,7 +29,7 @@ object WriteDecisions {
      * registration in [registrations] of the same server as [cluster] ([ConfirmedServer.sameServer]), so a second
      * registration of a cluster cannot be a weaker way to write (owner decision Q96, 9 December 2026; spec, "Writes").
      *
-     * Every cluster counts as production today, and the friction depends on the action alone, so each registration of a
+     * Every cluster counts as production today, and every write asks for the typed hostname, so each registration of a
      * server asks the same: the rule changes nothing until a registration can differ. [ofServer] takes each one's friction,
      * so such a change goes through here.
      */
@@ -42,28 +41,24 @@ object WriteDecisions {
     internal fun ofServer(cluster: TalosCluster, registrations: List<TalosCluster>, frictionOf: (TalosCluster) -> WriteFriction): WriteFriction =
         strictest((registrations.filter { ConfirmedServer.sameServer(cluster, it) } + cluster).map(frictionOf))
 
-    /** The strictest of [frictions]: a typed hostname over a hold. */
+    /** The strictest of [frictions]. There is one kind today; another one needs its rank here. */
     internal fun strictest(frictions: List<WriteFriction>): WriteFriction = frictions.maxBy { friction ->
         when (friction) {
-            WriteFriction.Hold -> 1
-            is WriteFriction.TypedHostname -> 2
+            is WriteFriction.TypedHostname -> 1
         }
     }
 }
 
 /** What the user must do before a write is sent. */
 sealed interface WriteFriction {
-    /** Hold the confirming button for a second. */
-    data object Hold : WriteFriction
-
     /** Type [hostname], exactly. */
     data class TypedHostname(val hostname: String) : WriteFriction
 }
 
 /**
  * Marks the constructors of every [Confirmation]: only the design system's confirmation sheet makes one, from the
- * button the user held or the name the user typed (pock8s backlog M4-7, here P2-30). A feature passes a confirmation
- * on and never makes one; one that built a held confirmation itself would skip the hold.
+ * name the user typed (pock8s backlog M4-7, here P2-30). A feature passes a confirmation on and never makes one; one that
+ * built a confirmation itself would skip the typing.
  *
  * The marker is internal: no source outside `domain` can name it, so `@OptIn` of it does not compile there, and the
  * build raises a suppressed visibility error to an error. Only a compiler flag opts in: `ui-kit`'s build file, for its
@@ -82,7 +77,7 @@ internal annotation class ConfirmationMaker
 
 /**
  * What the user did in the confirmation sheet: one confirmation, good for one write. Only ui-kit's confirmation makes
- * these, from the button the user held or the name the user typed; a feature passes them on. The compiler keeps the
+ * these, from the name the user typed; a feature passes them on. The compiler keeps the
  * makers to `ui-kit` ([ConfirmationMaker] on every constructor; the class is sealed and each kind final, none a data
  * class, whose `copy` would skip the constructor), and `WriteGateArchitectureTest` keeps them to its one sheet.
  * `SendMachineWrite` spends a confirmation the first time it takes it, so the same one never sends a second write.
@@ -91,10 +86,6 @@ internal annotation class ConfirmationMaker
  */
 sealed class Confirmation(val acknowledgedUnknown: String?) {
     private val spent = MutableStateFlow(false)
-
-    class Held @ConfirmationMaker constructor(acknowledgedUnknown: String? = null) : Confirmation(acknowledgedUnknown) {
-        override fun toString(): String = "Held"
-    }
 
     class Typed @ConfirmationMaker constructor(val text: String, acknowledgedUnknown: String? = null) : Confirmation(acknowledgedUnknown) {
         override fun toString(): String = "Typed"
@@ -105,7 +96,6 @@ sealed class Confirmation(val acknowledgedUnknown: String?) {
      * blank hostname is answered by nothing: typing nothing confirms nothing.
      */
     fun answers(friction: WriteFriction): Boolean = when (friction) {
-        WriteFriction.Hold -> this is Held
         is WriteFriction.TypedHostname -> this is Typed && friction.hostname.isNotBlank() && text == friction.hostname
     }
 

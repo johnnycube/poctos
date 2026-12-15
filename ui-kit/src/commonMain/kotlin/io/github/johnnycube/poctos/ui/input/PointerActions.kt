@@ -29,7 +29,7 @@ fun Modifier.onSecondaryClick(onClick: () -> Unit): Modifier = pointerInput(onCl
 }
 
 /**
- * The tint a pointer brings to everything clickable, for a control that is not `clickable` (a hold to confirm, a link's
+ * The tint a pointer brings to everything clickable, for a control that is not `clickable` (a link's
  * row). It only answers the pointer: nothing is said by it alone.
  */
 @Composable

@@ -1,19 +1,16 @@
 package io.github.johnnycube.poctos.app
 
-import android.view.ViewTreeObserver
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -108,21 +105,7 @@ fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { Shortcut
 
 @Composable
 private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview) {
-    val keys = remember {
-        ScreenKeys(
-            unlocked = { graph.appLock.unlocked },
-            canceled = { it.nativeKeyEvent.isCanceled },
-            eventTime = { it.nativeKeyEvent.eventTime },
-            newPress = { it.nativeKeyEvent.repeatCount == 0 },
-        )
-    }
-    val view = LocalView.current
-    DisposableEffect(view, keys) {
-        val listener = ViewTreeObserver.OnWindowFocusChangeListener { focused -> if (!focused) keys.forgetHeld() }
-        val observer = view.viewTreeObserver
-        observer.addOnWindowFocusChangeListener(listener)
-        onDispose { (if (observer.isAlive) observer else view.viewTreeObserver).removeOnWindowFocusChangeListener(listener) }
-    }
+    val keys = remember { ScreenKeys(unlocked = { graph.appLock.unlocked }, canceled = { it.nativeKeyEvent.isCanceled }) }
     val shell = viewModel { ShellViewModel(createSavedStateHandle(), graph.shellUseCases) }
     val state by shell.state.collectAsStateWithLifecycle()
     BackHandler(enabled = state.consumesBack) { shell.back() }

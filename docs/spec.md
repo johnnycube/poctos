@@ -18,7 +18,7 @@ The maintainer's task list tracks the tasks, and `docs/ROADMAP.md` says what com
 | Gateway on the JVM target | talos-kmp's TLS uses Bouncy Castle JSSE on the JVM; Android consumes the JVM target, like pock8s's `data-kube` |
 | Same modules, same rules as pock8s | Two apps, one way of working: the owner moves between them without relearning |
 | Writes come in 0.6, and only two: reboot, shutdown | Decided by the owner on 7 December 2026 with the upgrade as a third; every cluster counts as production and the window lasts 10 minutes (8 December 2026). The owner took the upgrade out again on 8 December 2026 (Q66): "this is a potential for disaster", it waits for after 1.0. See "Writes" and `docs/ROADMAP.md` |
-| One write window per cluster; reboot held for 1 s, shutdown by the typed full hostname; no force, staged upgrade or power cycle | Decided by the owner on 8 December 2026 (Q64, Q65, Q68), as P2-3 built them. Force, the staged upgrade and the power cycle wait for after 1.0. See "Writes" |
+| One write window per cluster; reboot and shutdown each confirmed by the typed full hostname; no force, staged upgrade or power cycle | Decided by the owner on 8 December 2026 (Q64, Q65, Q68), as P2-3 built them, and on 16 December 2026 for the reboot (Q159), which was held for a second until 0.5.1. Force, the staged upgrade and the power cycle wait for after 1.0. See "Writes" |
 | Sibling look: shared structure, own ink accent and squared forms | Decided by the owner on 7 December 2026. The apps read as one developer's through the mark, type, status vocabulary and structure; no accent hue, warm graphite and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
 | Removing a cluster is behind Manage on Home, as in pock8s | Decided by the owner on 7 December 2026 (Q47): poctos follows pock8s, which has no Remove on Home's rows. Both apps reach removal through **Manage** in Home's title. See "Routes" |
 | Tablet layouts as in pock8s: a table for lists, a detail in two columns | Decided by the owner on 7 December 2026 (Q50). A stretched phone layout is a defect in both apps. See "Member list", "Machine screen" and "Look: the sibling contract" |
@@ -733,7 +733,7 @@ the guide (`KeyboardGuideTest`).
   With Alt or Meta no key is the app's.
 - A press that did not begin in poctos's window does nothing in it, from its first repeat to its release, whatever the
   key. Android hands a held key to the window that gets the focus next, so the Enter that confirmed the system's
-  prompt would go on to press what has the focus in poctos, a hold to confirm included. `OwnPresses` is the rule, and
+  prompt would go on to press what has the focus in poctos, the button of a typed reboot included. `OwnPresses` is the rule, and
   `MainActivity` asks it before anything else in the window gets the key. A later part of a press whose first key down
   went elsewhere, to a keyboard app for one, counts by the time the key went down; a repeat that claims to be a press
   of its own, as some remote keyboards send, does not. Back is the exception: Android handles it before the window's
@@ -741,9 +741,9 @@ the guide (`KeyboardGuideTest`).
   TalkBack and Switch Access press by actions and not by keys, so the rule does not meet them. The scanner's own
   window has nothing that a key presses and needs no such rule; a key held since the scanner is one of another window
   in `MainActivity`.
-- A press that loses the window's focus on its way is over. Its canceled release still arrives, as it must end a hold, and
-  Compose clicks on it as on any other. So a `DestructiveButton` (the typed shutdown, the removal of a cluster) takes it before
-  its click, and a hold ends on it without confirming, however long it was. Every other button may still click then. None of them
+- A press that loses the window's focus on its way is over. Its canceled release still arrives, so the button lets go of it, and
+  Compose clicks on it as on any other. So a `DestructiveButton` (a typed reboot or shutdown, the removal of a cluster) takes it before
+  its click, and nothing is confirmed. Every other button may still click then. None of them
   sends a write, and only one removes something: the lock screen's reset, offered when Android has already made the vault's
   key useless.
 - As soon as a field has the focus a keyboard app sees every key before poctos does. `/` moves the focus on its press, so its
@@ -1051,7 +1051,7 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | Lost or stolen device | Vault encrypted with AES-256-GCM; the key sits in the Android Keystore (StrongBox or TEE; software only in debuggable builds) and needs strong biometrics or the device credential for every unlock, through BiometricPrompt with a `CryptoObject`. The database is encrypted with SQLCipher |
 | Unlocked phone in other hands | App lock on every new process, on screen off and device lock, and after 60 seconds in the background on the monotonic clock. On Android 14 and newer Android freezes a cached app about 10 seconds after it is cached (an app is cached at once when the user moves on to another app, about 60 seconds after the user goes to the home screen, so it froze after 70 to 79 seconds there; measured on the Android 17 emulator, pock8s's freezer findings of 10 December 2026): a frozen app runs no timer, and its screen-off broadcast is held until it returns. Those locks then take effect on the return, before the first frame when the 60 seconds have passed (the timer's overdue message runs first, and the check on return uses the clock that counts deep sleep), when the device is still locked, and when the device slept while the app was away (`LockTriggers`: `elapsedRealtime` minus `uptimeMillis` grew between the background report and the return; the device suspends only with the screen off). A screen-off while the device stayed awake is not seen there: one too short for a suspend, or one while another app holds a wakelock (music, navigation, a call, a hotspot, sometimes charging), which keeps the CPU awake for minutes while the freezer holds the broadcast; say music playing, the screen off for 40 seconds and the app opened at 50 seconds. The held broadcast then locks a frame or so after the first draw, a race no permission-free API closes (`isInteractive` is true at both ends, the broadcast is not sticky, the screen's history needs `PACKAGE_USAGE_STATS`). A held broadcast that arrives with the screen on again while the app is not unlocked is stale and adds no lock, so it does not make the unlock the return's lock prompted for discard itself; an unlocked app locks on every screen-off. Until the lock, the vault's content key and the sessions' clients, which hold the decrypted client keys, stay in the frozen process's memory; reading them needs root or a debugger, and release builds are not debuggable. Whether that memory is in the threat model is a discussion point for after 1.0 (pock8s's Q110, "Open questions"; backlog). A lock cancels every request in flight before it closes the sessions; nothing a request answers after the lock reaches a screen. An unlock waits for the last lock's cleanup |
 | A key that can do too much | `os:reader` recommended at the first step; admin and operator certificates warned in the review. With such a key, a write still needs a write window opened by a fresh authentication, a confirmation per write and the right role ("Writes") |
-| A write by mistake, twice, or in other hands | Every cluster counts as production: 10-minute window per cluster, closed on background and lock; a confirmation that names cluster, machine and consequence, held or typed; a single-use ticket checked when the gateway sends; never a retry; an unknown outcome said as such; every write logged before and after the call |
+| A write by mistake, twice, or in other hands | Every cluster counts as production: 10-minute window per cluster, closed on background and lock; a confirmation that names cluster, machine and consequence, answered by typing the hostname; a single-use ticket checked when the gateway sends; never a retry; an unknown outcome said as such; every write logged before and after the call |
 | Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway". The server certificate must name the address dialled. The system proxy is followed and sees only a CONNECT for the endpoint's host and port. An Omni context, which would need the web PKI, is refused at the import |
 | Shoulder surfing and screenshots | `FLAG_SECURE` on every window; the recents preview is blank |
 | Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip; a clear that falls due while poctos cannot look at the clipboard runs at the window's next focus, or as the screen goes off while poctos is in front ("Clipboard") |
@@ -1186,10 +1186,16 @@ The questions P2-3 left to the owner, decided on 8 December 2026. Each lives in 
 | Question | Decided | Where |
 | --- | --- | --- |
 | Q64. One write window per cluster, or one for the app? | Per cluster, as built | `WriteWindow`, keyed by cluster |
-| Q65. The friction per action | As built: reboot, hold for one second; shutdown, the full hostname typed, with its domain, as the list shows it | `WriteDecisions.friction` |
+| Q65. The friction per action | Shutdown: the full hostname typed, with its domain, as the list shows it. Reboot: held for one second, until Q159 | `WriteDecisions.friction` |
 | Q66. The upgrade | Out of the app, into the backlog for after 1.0 (P2-26): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function" | `MachineAction` has no upgrade; only the write channel compiles against talos-kmp's writes, and its `TicketCheck` refuses an upgrade before it leaves |
 | Q67. A write that takes etcd below quorum, or the only control plane node | Refused, with the reason and nothing to confirm; also when poctos cannot tell. The owner: "same as q66": allowing them after a warning goes to the backlog for after 1.0 (P2-28) | `EtcdRisk.of` and `EtcdRisk.refused`, in `PlanMachineWrite` and again in `SendMachineWrite` |
 | Q68. Force, staged upgrade, power cycle | None before 1.0, "backlog after 1.0" (P2-27): the library's defaults are sent | `MachineAction` has no such field; `TicketCheck` refuses any write but the library's defaults before it leaves |
+
+Decided by the owner on 16 December 2026 (Q159), asked whether a reboot should also offer typing the hostname, as a
+shutdown does: "yes, reboot also needs typing for now". So typing is the only way to confirm a reboot. Until 0.5.1 its
+button was held for a second, and a hold let go just before its second could still send the reboot. A later hold was
+judged by the platform's times and confirmed at the release; it was never released. "For now": the backlog (P2-35)
+names the last commit that has it.
 
 Decided by the owner on 9 December 2026 (Q96, backlog P9-6): a write gets the strictest friction of every registration
 of the same server, so a second registration of a cluster, say a read-only one beside an admin one (Q97), can never be a
@@ -1199,8 +1205,8 @@ port (`ConfirmedServer.sameServer`; the port was dropped in the review of 0.5 st
 at 443 and `host` at 50000 still pair when their CA bundles differ, such as the same CAs in another order). The sheet, the window and the
 send all take it from `WriteDecisions.friction(kind, target, cluster, registrations)`, with every registration of the
 repository; the sheet still names the registration the user opened, and the window is that registration's own. Every
-cluster counts as production today, so every registration asks the same and the rule changes nothing yet; it holds the
-moment a registration can ask less.
+cluster counts as production today and every write asks for the typed hostname, so every registration asks the same and
+the rule changes nothing yet; it holds the moment a registration can ask less.
 
 What P2-3 had built for the upgrade, and what it taught, is kept for when it comes back (the code is in the history
 before this decision, P2-26 has the list): talos-kmp's `upgrade` with the library's answer timeout of 5 minutes; the
@@ -1338,26 +1344,17 @@ the user sees, and never sending a write twice.
   judged at all: etcd runs on control plane nodes only, so a worker may be rebooted or shut down while etcd's quorum
   is lost, as at any other time. Allowing these
   writes after a warning, as P2-3 first built it, waits for after 1.0 (BACKLOG P2-28).
-- **Friction by action** (Q65):
+- **Friction by action** (Q65, Q159):
 
   | Action | Confirmation |
   | --- | --- |
-  | Reboot | Sheet, the confirming button held for one second |
+  | Reboot | Sheet that says the pods stop and the machine restarts, the full hostname typed |
   | Shutdown | Sheet that says the machine stays off until someone powers it on, the full hostname typed |
 
-  A hold confirms when it is let go, never before, and only when the release happened a whole second or more after the press. Both
-  times are the platform's own, stamped on the key or touch event: a busy phone hands a release over late, and 0.5.1,
-  which confirmed when its timer ended, sent a reboot for an Enter let go after 0.922 s. No timer confirms anything: it fills the
-  button and changes its words, which after the second say "Let go to confirm". Without a time, or with the release
-  before the press, nothing is confirmed. The press is the first key down the button itself saw, whatever a later
-  repeat says of it. A keyboard holds Enter, Space or the D-pad centre.
-
-  Everything that is no plain release confirms nothing, after the second too: a release Android canceled, the window or the
-  button without the focus, a finger that left the button or scrolls, a second finger anywhere in the window, another key,
-  Esc or Back, a lock, a sheet that is gone or asks about something else, a new activity. A write window that
-  ended under the hold is seen at the send, which refuses. A screen reader confirms with its long press, an
-  action and no press; it ends a hold by touch that came with it, and the sheet confirms once, so one gesture is one
-  write. Each step of a hold is announced. The hostname to type is the name as the sheet and
+  Both sheets have the same field and the same rules. What was typed is saved nowhere: it stays while the phone is turned and
+  goes with the sheet, a lock and the process. Enter in the field confirms nothing. A press on the button that Android took away
+  (a canceled release) sends nothing; see "Keys and pointer". A machine without a hostname gets neither a reboot nor a
+  shutdown, and the sheet says so. The hostname to type is the name as the sheet and
   the machine list show it, with its domain when the node has one (`talos-worker-2.lan`). It must match exactly, and a
   blank one is matched by nothing. The button's label carries the hostname as untrusted text, drawn and spoken with its
   escapes.
@@ -1371,7 +1368,7 @@ the user sees, and never sending a write twice.
 `SendMachineWrite` is the only way a write reaches a machine.
 
 1. It loads the cluster itself, checks the role and that the confirmation answers the action's friction. A
-   confirmation is made only by the ui-kit sheet (`Confirmation.Held`, `Confirmation.Typed`).
+   confirmation is made only by the ui-kit sheet (`Confirmation.Typed`).
 2. It asks the window for a `WriteTicket`: single-use, for this cluster, node and action, valid 15 seconds, and bound
    to the lock epoch and to the window it was confirmed in. No window, no ticket: nothing is sent. The window, the
    app's one write authority, checks the role and the friction again from its own repository and spends the
@@ -1612,7 +1609,7 @@ write fence (below), the opt-in rule is a scan: no source names talos-kmp's `Tal
 for the write channel's build-file line, and `DEPRECATION_ERROR` stays a scan only, as no compiler flag raises it beyond
 an error.
 
-**Confirmations come from the confirmation sheet (backlog P2-30, pock8s M4-7).** What the user did, a held button or a
+**Confirmations come from the confirmation sheet (backlog P2-30, pock8s M4-7).** What the user did, today always a
 typed hostname, is a `Confirmation`, and only `ui-kit`'s confirmation sheet (`WriteConfirmation`) makes one; the
 machines feature passes it on. The typed hostname's field, and the log's filter (technical text that may name a host
 or a secret, with autocorrect off), ask the keyboard not to learn what is typed, through `ui-kit`'s `KeyboardPrivacy`,
@@ -1621,8 +1618,8 @@ one (`KeyboardPrivacyProvidersTest`). It sets `IME_FLAG_NO_PERSONALIZED_LEARNING
 and both are requests: on an emulator Gboard went into its incognito mode in the log's filter and still showed its
 strip of suggestions (13 December 2026), so poctos promises no keyboard without suggestions.
 
-The compiler enforces that only the sheet makes one: `Held` and `Typed` are final classes whose constructors carry
-the domain's internal opt-in marker `ConfirmationMaker` (level error), neither is a data class (a `copy` would make one
+The compiler enforces that only the sheet makes one: every kind (`Typed` is the only one) is a final class whose constructor carries
+the domain's internal opt-in marker `ConfirmationMaker` (level error), none is a data class (a `copy` would make one
 without the constructor), and `Confirmation` is sealed. No source outside `domain` can name an internal marker, so
 `@OptIn` of it fails with an invisible reference, whose suppression the build makes an error when it is spelled in
 upper case (the compiler matches a suppressed name ignoring case, so `@Suppress("invisible_reference")` compiles and
@@ -1631,13 +1628,13 @@ in, set by `ui-kit`'s build file and, for every test compilation by its own name
 `checkCompileClasspaths` refuses the flag in a main compilation of any other module, Kotlin/Native and metadata
 compilations included (opt-in is checked by the compiler's front end on every target, unlike the write fence's
 classpath). The canary `checkConfirmationFence` compiles the forgeries against `feature-machines`'s own classpath and
-arguments (each constructor, a type alias, an import alias, references, `@OptIn`, its suppression, a kind or subclass of
+arguments (the constructor, a type alias, an import alias, references, `@OptIn`, its suppression, a kind or subclass of
 the feature's own, `copy`, destructuring and spending a confirmation again) and requires each error; `ui-kit` compiles
 their twins; `WriteFenceReportsTest` pins both corpora. What stays a scan: a suppression of the opt-in error (`OPT_IN_*`,
 which the compiler accepts; the suppression rule), a suppression of the invisible reference in any spelling but upper
 case (the same rule), an `expect` class actualised by a type alias of a kind
-(`noMainCodeOutsideTheDomainAliasesAnExpectedClass`; latent here, as an `actual typealias` refuses the kinds' default
-arguments), the flag's two build-file lines and the marker named only where it
+(`noMainCodeOutsideTheDomainAliasesAnExpectedClass`; latent here, as an `actual typealias` refuses the kind's default
+argument), the flag's two build-file lines and the marker named only where it
 is declared and in those two build files, and inside `ui-kit` the one file that makes confirmations (kept as the second
 wall). The run-time checks are unchanged: `SendMachineWrite` spends a confirmation the first time it takes it, and the
 window requires it to answer the friction it decides from its own repository.
@@ -1800,8 +1797,9 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   time), one write per confirmation, no retry after an unknown outcome, the progress from a scripted `machineStatus`
   sequence.
 - UI: Roborazzi goldens of the sheets (reboot, shutdown, the control plane warning, the etcd refusals, the unknown
-  outcome before) and the progress view in each state, also at twice the font size; the hold on its timing (one
-  second between the platform's times of press and release, Q65), everything that ends it, and its keys.
+  outcome before) and the progress view in each state, also at twice the font size; the typed hostname, which only
+  the exact text answers; and in the whole app (`WholeAppKeysTest`) a reboot and a shutdown by keyboard, with a press Android
+  took away, a rotation, a lock and the end of the process.
 - Live (`LiveTalosWritesTest`, a throwaway docker cluster). The owner's rule (Q71, 8 December 2026): "never reboot a
   real machine. At most docker Talos VMs". It runs only when every node reports the platform `container` and Talos
   1.12 or newer (`LiveWriteGuard`, talos-kmp's rule), whatever the talosconfig names, so no write can change a
@@ -1831,8 +1829,8 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   unknown, which the test still accepts until it runs again); without either the second attempt goes out. The
   registration edited after its session opened: another endpoint, port, address of the same node or CA, or one CA
   certificate more, is `SERVER_CHANGED` with its row; the same endpoint and CA written another way send. A second,
-  read-only registration of the cluster offers and sends no write, and the writable one still sends (Q96). Friction
-  depends on the action alone today, so the test cannot yet show a stricter registration winning. A relay on the loopback (`[::1]`, and the cut endpoint) copies bytes only, so TLS runs end to end; apid's
+  read-only registration of the cluster offers and sends no write, and the writable one still sends (Q96). Every
+  write asks for the typed hostname today, so the test cannot yet show a stricter registration winning. A relay on the loopback (`[::1]`, and the cut endpoint) copies bytes only, so TLS runs end to end; apid's
   certificate must name `::1`, one patch with no reboot. `LiveCluster.Write.sessions` takes the endpoints to store
   (`recordAs`); the guard judges whatever answers there.
 

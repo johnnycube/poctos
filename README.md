@@ -62,8 +62,8 @@ What it does:
   the clipboard only while it is in front, so a clear that falls due while you are in another app happens the moment
   you are back in poctos.
 - **Reboot and shut down** one machine at a time, with an `os:operator` or `os:admin` certificate, only inside a
-  10-minute write window your fingerprint or screen lock opens. A reboot is confirmed by holding its button, a
-  shutdown by typing the hostname; a write that would cost etcd its quorum is refused. Every write is checked again
+  10-minute write window your fingerprint or screen lock opens. Each is confirmed by typing the machine's
+  hostname; a write that would cost etcd its quorum is refused. Every write is checked again
   right before it leaves and recorded in an action log on the phone.
 - **Refresh** by pulling down, by button, by itself after an unlock, and every 30 seconds while a screen is open if
   you turn that on.

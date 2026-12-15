@@ -40,7 +40,7 @@ class WriteWindowTest {
     private suspend fun WriteWindow.mint(
         cluster: ClusterId = lab,
         action: MachineAction = MachineAction.Reboot,
-        confirmation: Confirmation = Confirmation.Held(),
+        confirmation: Confirmation = Confirmation.Typed(target.hostname),
     ): Minted = ticket(cluster, target, action, confirmation)
 
     private suspend fun issued(): WriteTicket = assertIs<Minted.Issued>(window.mint()).ticket
@@ -147,10 +147,17 @@ class WriteWindowTest {
     @Test
     fun theWindowChecksTheFrictionItselfAndSpendsTheConfirmation() = runTest {
         open()
-        assertEquals(NotSentReason.NOT_CONFIRMED, window.mint(action = MachineAction.Shutdown).reason(), "held is too weak for a shutdown")
-        val typed = Confirmation.Typed("talos-worker-1")
-        assertIs<Minted.Issued>(window.mint(action = MachineAction.Shutdown, confirmation = typed))
-        assertEquals(NotSentReason.NOT_CONFIRMED, window.mint(action = MachineAction.Shutdown, confirmation = typed).reason(), "spent")
+        for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
+            val other = Confirmation.Typed("talos-worker-2")
+            assertEquals(
+                NotSentReason.NOT_CONFIRMED,
+                window.mint(action = action, confirmation = other).reason(),
+                "another name, ${action.kind}",
+            )
+            val typed = Confirmation.Typed("talos-worker-1")
+            assertIs<Minted.Issued>(window.mint(action = action, confirmation = typed))
+            assertEquals(NotSentReason.NOT_CONFIRMED, window.mint(action = action, confirmation = typed).reason(), "spent, ${action.kind}")
+        }
     }
 
     @Test

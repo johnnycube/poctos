@@ -81,9 +81,6 @@
     <string name="key_back">Close or go back</string>
 
     <!-- The confirmation of a write (spec, "Writes"). -->
-    <string name="write_hold_hint">Press and hold</string>
-    <string name="write_hold_running">Keep holding, %1$d second</string>
-    <string name="write_hold_ready">Let go to confirm</string>
     <string name="write_type_hostname">Type the hostname to confirm:</string>
     <string name="write_type_label">Hostname</string>
     <string name="write_window_description">Write window open, %1$s left</string>

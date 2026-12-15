@@ -201,7 +201,7 @@ class KeysTest {
         listOf("before", "opener", "after").forEach { onNodeWithTag(it).assertIsNotFocused() }
     }
 
-    /** The Enter of a hold to confirm is still down when the next sheet opens: letting go must not press what is there. */
+    /** A sheet can open by itself while a key is down: letting go must not press what is there. */
     @Test
     fun aKeyHeldWhenASheetOpensDoesNothingInIt() {
         var open by mutableStateOf(false)

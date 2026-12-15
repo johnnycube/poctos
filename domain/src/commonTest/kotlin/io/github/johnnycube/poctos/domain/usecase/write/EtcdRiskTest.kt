@@ -51,7 +51,10 @@ class EtcdRiskTest {
         kit.openWindow()
         rebootFirst()
         assertEquals(WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)), plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
-        assertEquals(WriteResult.NotSent(NotSentReason.ETCD_QUORUM), send(kit.cluster.id, cp2, MachineAction.Reboot, Confirmation.Held()))
+        assertEquals(
+            WriteResult.NotSent(NotSentReason.ETCD_QUORUM),
+            send(kit.cluster.id, cp2, MachineAction.Reboot, Confirmation.Typed(cp2.hostname)),
+        )
         assertEquals(1, kit.session.writes.sent.size)
     }
 
@@ -289,7 +292,7 @@ class EtcdRiskTest {
 
     private suspend fun rebootFirst() {
         val first = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT))
-        assertIs<WriteResult.Accepted>(send(kit.cluster.id, first.target, MachineAction.Reboot, Confirmation.Held()))
+        assertIs<WriteResult.Accepted>(send(kit.cluster.id, first.target, MachineAction.Reboot, Confirmation.Typed(first.target.hostname)))
     }
 
     /** What cp-1 answers at one step of its restart: [stage] null is out of reach; a null change in [etcd] is now. */

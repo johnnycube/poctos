@@ -58,8 +58,9 @@ Decided by the owner:
   sent a reboot or shutdown in the last 15 minutes counts as away until it is seen back, so a rolling reboot waits
   for each node (from the review of 9 December 2026). Allowing a refused write after a warning is under "After 1.0
   or never".
-- One write window per cluster (Q64); a reboot is held for a second, a shutdown confirmed by typing the full hostname
-  with its domain, as the list shows it (Q65). Both decided on 8 December 2026, as built.
+- One write window per cluster (Q64, 8 December 2026); a reboot and a shutdown are each confirmed by typing the full
+  hostname with its domain, as the list shows it (Q65, 8 December 2026, for the shutdown; Q159, 16 December 2026, for the
+  reboot, "for now"; until 0.5.1 a reboot was held for a second).
 - A write is possible only inside a write window. The window is time-limited and opens with a fresh authentication,
   as pock8s's write window does.
 

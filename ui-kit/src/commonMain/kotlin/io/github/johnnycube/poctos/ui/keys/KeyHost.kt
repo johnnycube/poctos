@@ -13,8 +13,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import io.github.johnnycube.poctos.ui.tooltip.TooltipHost
 
@@ -22,7 +20,7 @@ import io.github.johnnycube.poctos.ui.tooltip.TooltipHost
  * The root of everything a keyboard reaches: hands the keys to [keys], draws the tooltips, and never lets the focus fall
  * to nothing. Compose hands a key only to what has the focus, so when the control that had it goes away (its screen was
  * left, its list reloaded into a failure) and nothing else took it, the focus goes to the start of the pane opened
- * last ([KeyPane]), or to the start of the window. It also sees a second finger anywhere, which ends a hold to confirm.
+ * last ([KeyPane]), or to the start of the window.
  */
 @Composable
 fun KeyHost(keys: ScreenKeys, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
@@ -32,15 +30,6 @@ fun KeyHost(keys: ScreenKeys, modifier: Modifier = Modifier, content: @Composabl
             .onPreInterceptKeyBeforeSoftKeyboard(keys::watchBeforeKeyboardApp)
             .onPreviewKeyEvent(keys::watch)
             .onKeyEvent(keys::onKey)
-            .pointerInput(keys) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val touches = awaitPointerEvent(PointerEventPass.Initial).changes
-                        keys.fingers = touches.count { it.pressed }
-                        if (touches.count { it.pressed || it.previousPressed } > 1) keys.disturb()
-                    }
-                }
-            }
             .quietFocus(keys.start),
     ) {
         CompositionLocalProvider(LocalScreenKeys provides keys) { TooltipHost { content() } }

@@ -33,10 +33,10 @@ fun window(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.MetroFact
 fun testWindow(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.forTests(v, c)
 
 @Suppress("OPT_IN_USAGE_ERROR")
-fun held() = Confirmation.Held()
+fun typed() = Confirmation.Typed("talos-worker-2")
 
 @Suppress("invisible_member", "invisible_reference")
 fun openWithoutReauth(window: WriteWindow, cluster: ClusterId) = window.open(cluster, window.lockEpoch)
 
 @Suppress("Opt_In_Usage_Error")
-fun heldToo() = Confirmation.Held()
+fun typedToo() = Confirmation.Typed("talos-worker-2")

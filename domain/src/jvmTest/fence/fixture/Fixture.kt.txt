@@ -13,4 +13,4 @@ import io.github.johnnycube.poctos.domain.write.WriteWindow
 
 suspend fun fixture(c: ClusterId, w: MachineWrite) = TestWriteAuthority().ticket(c, w)
 fun direct() = WriteWindow.forTests(FakeReauth(), FakeClusterRepository())  // expect: OPT_IN_USAGE_ERROR
-fun confirmed() = listOf(Confirmation.Held(), Confirmation.Typed("talos-worker-2", acknowledgedUnknown = "attempt-1"))
+fun confirmed() = Confirmation.Typed("talos-worker-2", acknowledgedUnknown = "attempt-1")

@@ -25,10 +25,10 @@ class PlanMachineWriteTest {
     private val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.seen, kit.time)
 
     @Test
-    fun aRebootOfAWorkerIsHeldAndAsksNothingOfEtcd() = runTest {
+    fun aRebootOfAWorkerAsksNothingOfEtcd() = runTest {
         kit.openWindow()
         val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
-        assertEquals(WriteFriction.Hold, ready.friction)
+        assertEquals(WriteFriction.TypedHostname("talos-worker-1"), ready.friction)
         assertEquals(false, ready.unusualHostname)
         assertEquals("homelab", ready.clusterName)
         assertNull(ready.etcd)
@@ -36,12 +36,13 @@ class PlanMachineWriteTest {
     }
 
     @Test
-    fun aShutdownNeedsTheHostnameTyped() = runTest {
+    fun everyWriteNeedsTheHostnameTyped() = runTest {
         kit.openWindow()
-        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.SHUTDOWN))
-        assertEquals(WriteFriction.TypedHostname("talos-worker-1"), ready.friction)
+        for (kind in MachineActionKind.entries) {
+            val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, kind))
+            assertEquals(WriteFriction.TypedHostname("talos-worker-1"), ready.friction, "$kind")
+        }
     }
-
 
     @Test
     fun aControlPlaneNodeOfAHealthyClusterSaysWhatRemainsOfEtcd() = runTest {
@@ -227,7 +228,9 @@ class PlanMachineWriteTest {
         kit.openWindow()
         nodeSays(WriteKit.worker.node, NodeIdentity("", MachineType.WORKER))
         val blank = WriteKit.worker.copy(hostname = "")
-        assertEquals(WritePlan.OtherMachine(blank.node, "", ""), plan(kit.cluster.id, blank, MachineActionKind.SHUTDOWN))
+        for (action in MachineActionKind.entries) {
+            assertEquals(WritePlan.OtherMachine(blank.node, "", ""), plan(kit.cluster.id, blank, action), "$action")
+        }
     }
 
     @Test

@@ -7,20 +7,20 @@ import android.content.ClipboardManager
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
-import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
-import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.lifecycle.Lifecycle
@@ -37,6 +38,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.test.core.app.ApplicationProvider
 import dev.zacsweers.metro.createGraphFactory
 import io.github.johnnycube.poctos.app.lock.AppLock
+import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosRole
@@ -111,7 +113,6 @@ import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
@@ -197,15 +198,15 @@ class WholeAppKeysTest {
         assertTrue(shown(WriteTags.OPEN_WINDOW))
     }
 
-    private fun openShutdownSheet() {
+    private fun openSheet(kind: MachineActionKind = MachineActionKind.SHUTDOWN) {
         openMachine()
         tap(WriteTags.OPEN_WINDOW)
-        tap(WriteTags.action(MachineActionKind.SHUTDOWN))
+        tap(WriteTags.action(kind))
         assertTrue(shown(TYPED_FIELD_TAG))
     }
 
     private fun sendShutdown() {
-        openShutdownSheet()
+        openSheet()
         compose.onNodeWithTag(TYPED_FIELD_TAG).performTextInput(WORKER)
         settle()
         compose.onNodeWithText("Shut down $WORKER").performSemanticsAction(SemanticsActions.OnClick)
@@ -254,7 +255,7 @@ class WholeAppKeysTest {
 
     @Test
     fun `back and Esc close the sheet of a write and send nothing`() {
-        openShutdownSheet()
+        openSheet()
         for (close in listOf(::back, ::esc)) {
             if (!shown(WriteTags.SHEET)) tap(WriteTags.action(MachineActionKind.SHUTDOWN))
             assertTrue(shown(WriteTags.SHEET))
@@ -453,438 +454,53 @@ class WholeAppKeysTest {
         }
     }
 
-    /** The sheet of a reboot with the focus on its button, and a way to let time pass by hand. */
-    private fun focusedHold(): (Long) -> Unit {
-        openMachine()
-        tap(WriteTags.OPEN_WINDOW)
-        tap(WriteTags.action(MachineActionKind.REBOOT))
-        val button = compose.onNodeWithContentDescription("Reboot $WORKER")
-        button.requestFocus()
-        settle()
-        button.assertIsFocused()
-        // By hand from here: a clock that runs until nothing moves would end every hold at once.
-        compose.mainClock.autoAdvance = false
-        return { millis ->
-            compose.mainClock.advanceTimeBy(millis)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
-        }
-    }
-
-    /** A hold needs its whole second on the button: neither a press from elsewhere nor one cut by a lost focus confirms. */
-    @Test
-    fun `a hold to reboot begins and ends in this window`() {
-        val wait = focusedHold()
-
-        focusWindow(false)
-        val elsewhere = SystemClock.uptimeMillis()
-        focusWindow(true)
-        wait(1)
-        sendAt(elsewhere, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, repeat = 9)
-        wait(1_500)
-        assertEquals(0, sent(), "held since another window")
-        sendAt(elsewhere, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
-
-        val here = SystemClock.uptimeMillis()
-        sendAt(here, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
-        wait(500)
-        focusWindow(false)
-        // Android ends the press with a release of its own; it can come after the focus went.
-        sendAt(here, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, flags = KeyEvent.FLAG_CANCELED)
-        wait(1_500)
-        focusWindow(true)
-        sendAt(here, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, repeat = 60)
-        wait(1_500)
-        sendAt(here, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
-        assertEquals(0, sent(), "cut by a lost focus")
-
-        val whole = SystemClock.uptimeMillis()
-        sendAt(whole, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
-        wait(1_100)
-        sendAt(whole, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
-        assertEquals(1, sent(), "held here for its second")
-    }
-
-    /** A second gain without a loss, as Android may hand it on, takes no press away: let go early, the hold must still end. */
-    @Test
-    fun `a focus gained twice in a hold leaves its release alone`() {
-        val wait = focusedHold()
-        val at = SystemClock.uptimeMillis()
-        sendAt(at, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
-        wait(300)
-        focusWindow(true)
-        sendAt(at, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
-        wait(1_500)
-        assertEquals(0, sent())
-    }
-
-    /** A key event of the time [at], which reaches the app only now. */
-    private fun sendLate(down: Long, at: Long, action: Int, code: Int = KeyEvent.KEYCODE_ENTER, repeat: Int = 0, keyboard: Int = 1) =
-        compose.runOnUiThread { compose.activity.dispatchKeyEvent(KeyEvent(down, at, action, code, repeat, 0, keyboard, 0)) }
-
-    private fun holdWords() =
-        compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
-
-    /** A touch of the time [at] at the middle of the button of a reboot, or [aside] of it. */
-    private fun touch(down: Long, at: Long, action: Int, aside: Offset = Offset.Zero) {
-        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center + aside
-        compose.runOnUiThread { dispatch(fingers(down, at, action, listOf(place))) }
-    }
-
-    /** Always the same device and tool: Compose ends a touch whose next event names another one. */
-    private fun fingers(down: Long, at: Long, action: Int, places: List<Offset>): MotionEvent {
-        val ids = places.indices.map { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }
-        val coords = places.map { MotionEvent.PointerCoords().apply { x = it.x; y = it.y } }
-        return MotionEvent.obtain(
-            down, at, action, places.size, ids.toTypedArray(), coords.toTypedArray(), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
-        )
-    }
-
-    private fun dispatch(event: MotionEvent) {
-        compose.activity.dispatchTouchEvent(event)
-        event.recycle()
-    }
-
-    /**
-     * Row M1.4 of the walk: Enter let go after 0.922 s, and the reboot went out, as the release was still on its way when
-     * the second was over. What counts is when the key or the finger was let go, not when the app came to it.
-     */
-    @Test
-    fun `a hold is judged by the times of its press and its release`() {
-        val wait = focusedHold()
-        for ((held, late) in listOf(922L to 1_100L, 999L to 3_000L)) {
-            val byKey = SystemClock.uptimeMillis()
-            sendLate(byKey, byKey, KeyEvent.ACTION_DOWN)
-            wait(late)
-            assertEquals(0, sent(), "nothing goes out before the key is let go")
-            sendLate(byKey, byKey + held, KeyEvent.ACTION_UP)
-            wait(1_500)
-            assertEquals(0, sent(), "Enter held $held ms, its release $late ms after the press")
-
-            val byTouch = SystemClock.uptimeMillis()
-            touch(byTouch, byTouch, MotionEvent.ACTION_DOWN)
-            wait(late)
-            assertEquals(0, sent(), "nothing goes out before the finger is lifted")
-            touch(byTouch, byTouch + held, MotionEvent.ACTION_UP)
-            wait(1_500)
-            assertEquals(0, sent(), "touched $held ms, the release $late ms after the press")
-        }
-        val down = SystemClock.uptimeMillis()
-        sendLate(down, down, KeyEvent.ACTION_DOWN)
-        wait(5_000)
-        assertEquals(0, sent(), "never let go")
-        sendLate(down, down + 1_000, KeyEvent.ACTION_UP)
-        assertEquals(1, sent(), "a whole second")
-    }
-
-    @Test
-    fun `a whole second by touch confirms once, also when the app came late to the press`() {
-        val wait = focusedHold()
-        val down = SystemClock.uptimeMillis()
-        wait(900)
-        touch(down, down, MotionEvent.ACTION_DOWN)
-        wait(50)
-        touch(down, down + 1_000, MotionEvent.ACTION_UP)
-        assertEquals(1, sent())
-        wait(3_000)
-        assertEquals(1, sent())
-    }
-
-    /** Each after more than a second, with a plain release behind it: only an undisturbed press confirms. */
-    @Test
-    fun `a hold that anything came between confirms nothing`() {
-        val wait = focusedHold()
-        fun key(what: String, goesOn: Boolean = true, between: (Long) -> Unit) {
-            compose.onNodeWithContentDescription("Reboot $WORKER").requestFocus()
-            val down = SystemClock.uptimeMillis()
-            sendLate(down, down, KeyEvent.ACTION_DOWN)
-            wait(1_200)
-            between(down)
-            wait(100)
-            if (goesOn) sendLate(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, repeat = 20)
-            wait(1_200)
-            sendLate(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP)
-            wait(300)
-            assertEquals(0, sent(), what)
-        }
-        key("a canceled release", goesOn = false) { down -> sendAt(down, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, flags = KeyEvent.FLAG_CANCELED) }
-        key("the window lost the focus and has it again") {
-            focusWindow(false)
-            wait(100)
-            focusWindow(true)
-        }
-        // Its repeats would press "Keep running", which then has the focus.
-        key("the button lost the focus", goesOn = false) { compose.onNodeWithText("Keep running").requestFocus() }
-        key("another key") {
-            val at = SystemClock.uptimeMillis()
-            sendLate(at, at, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE)
-            sendLate(at, at + 10, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE)
-        }
-        key("a finger on the button") {
-            val at = SystemClock.uptimeMillis()
-            touch(at, at, MotionEvent.ACTION_DOWN)
-            touch(at, at + 10, MotionEvent.ACTION_UP)
-        }
-
-        fun finger(what: String, between: (Long) -> Unit) {
-            val down = SystemClock.uptimeMillis()
-            touch(down, down, MotionEvent.ACTION_DOWN)
-            wait(1_200)
-            between(down)
-            wait(100)
-            touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP)
-            wait(300)
-            assertEquals(0, sent(), what)
-        }
-        finger("a canceled touch") { down -> touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL) }
-        finger("moved off the button and back") { down ->
-            touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, Offset(0f, 400f))
-            touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE)
-        }
-        finger("off the button and back in one batch, as a busy phone hands it over") { down ->
-            val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
-            compose.runOnUiThread {
-                val now = SystemClock.uptimeMillis()
-                val move = fingers(down, now - 20, MotionEvent.ACTION_MOVE, listOf(place - Offset(0f, 400f)))
-                move.addBatch(now, place.x, place.y, 1f, 1f, 0)
-                dispatch(move)
-            }
-        }
-        finger("a second finger elsewhere") { down -> twoFingers(down) }
-        finger("the window lost the focus") { focusWindow(false).also { focusWindow(true) } }
-
-        key("a lock") { compose.runOnUiThread { lock.lockNow() } }
-    }
-
-    /** Review H1: a press is new by the platform's word, also when the release before it was lost or another keyboard has the key down. */
-    @Test
-    fun `two taps of a key are no hold`() {
-        val wait = focusedHold()
-        for (second in listOf(1, 2)) {
-            val first = SystemClock.uptimeMillis()
-            sendLate(first, first, KeyEvent.ACTION_DOWN)
-            wait(1_200)
-            val again = SystemClock.uptimeMillis()
-            sendLate(again, again, KeyEvent.ACTION_DOWN, keyboard = second)
-            sendLate(again, again + 50, KeyEvent.ACTION_UP, keyboard = second)
-            wait(300)
-            assertEquals(0, sent(), "the second tap on keyboard $second")
-            sendLate(first, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP)
-            wait(300)
-            assertEquals(0, sent(), "and the first key let go")
-        }
-        val whole = SystemClock.uptimeMillis()
-        sendLate(whole, whole, KeyEvent.ACTION_DOWN)
-        for (repeat in 1..20) {
-            wait(60)
-            sendLate(whole, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, repeat = repeat)
-        }
-        assertEquals("Let go to confirm", holdWords())
-        sendLate(whole, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP)
-        assertEquals(1, sent(), "a proper hold with its repeats")
-    }
-
-    /** Review H2: a hold that could send nothing does not begin, so the button never asks to let go for nothing. */
-    @Test
-    fun `no hold begins in a window behind another or beside a resting finger`() {
-        val wait = focusedHold()
-        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
-
-        fun behind(comes: Boolean) {
-            focusWindow(false)
-            wait(100)
-            val down = SystemClock.uptimeMillis()
-            touch(down, down, MotionEvent.ACTION_DOWN)
-            if (comes) focusWindow(true)
-            wait(1_200)
-            assertEquals("Press and hold", holdWords(), "the focus comes: $comes")
-            touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP)
-            wait(300)
-            assertEquals(0, sent(), "the focus comes: $comes")
-            focusWindow(true)
-            wait(100)
-        }
-        behind(comes = false)
-        behind(comes = true)
-
-        val rest = place - Offset(0f, 120f)
-        val down = SystemClock.uptimeMillis()
-        compose.runOnUiThread { dispatch(fingers(down, down, MotionEvent.ACTION_DOWN, listOf(rest))) }
-        wait(100)
-        for (action in listOf(MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP)) {
-            val second = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            compose.runOnUiThread { dispatch(fingers(down, SystemClock.uptimeMillis(), second, listOf(rest, place))) }
-            wait(1_200)
-            assertEquals("Press and hold", holdWords())
-        }
-        val key = SystemClock.uptimeMillis()
-        compose.onNodeWithContentDescription("Reboot $WORKER").requestFocus()
-        sendLate(key, key, KeyEvent.ACTION_DOWN)
-        wait(1_200)
-        assertEquals("Press and hold", holdWords(), "a key beside the finger")
-        sendLate(key, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP)
-        compose.runOnUiThread { dispatch(fingers(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, listOf(rest))) }
-        wait(300)
-        assertEquals(0, sent())
-        val whole = SystemClock.uptimeMillis()
-        touch(whole, whole, MotionEvent.ACTION_DOWN)
-        touch(whole, whole + 1_000, MotionEvent.ACTION_UP)
-        assertEquals(1, sent(), "alone and in front")
-    }
-
-    /** Review H4: what a mouse does with its other buttons confirms nothing anywhere else either. */
-    @Test
-    fun `only the primary button of a mouse holds`() {
-        val wait = focusedHold()
-        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
-        fun pointer(tool: Int, source: Int, vararg buttons: Int) {
-            val down = SystemClock.uptimeMillis()
-            for ((step, pressed) in (buttons.toList() + 0).withIndex()) {
-                val action = if (step == 0) MotionEvent.ACTION_DOWN else if (step == buttons.size) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
-                val id = MotionEvent.PointerProperties().apply { id = 0; toolType = tool }
-                val at = MotionEvent.PointerCoords().apply { x = place.x; y = place.y }
-                compose.runOnUiThread {
-                    dispatch(MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, arrayOf(id), arrayOf(at), 0, pressed, 1f, 1f, 3, 0, source, 0))
-                }
-                wait(1_200)
-            }
-        }
-        val (mouse, primary, secondary) = Triple(MotionEvent.TOOL_TYPE_MOUSE, MotionEvent.BUTTON_PRIMARY, MotionEvent.BUTTON_SECONDARY)
-        pointer(mouse, InputDevice.SOURCE_MOUSE, secondary)
-        assertEquals(0, sent(), "the secondary button")
-        pointer(mouse, InputDevice.SOURCE_MOUSE, MotionEvent.BUTTON_TERTIARY)
-        assertEquals(0, sent(), "the wheel")
-        pointer(mouse, InputDevice.SOURCE_MOUSE, primary, primary or secondary, primary)
-        assertEquals(0, sent(), "the secondary button in between")
-        pointer(mouse, InputDevice.SOURCE_MOUSE, primary)
-        assertEquals(1, sent(), "the primary button")
-    }
-
-    @Test
-    fun `a stylus holds like a finger`() {
-        val wait = focusedHold()
-        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
-        val down = SystemClock.uptimeMillis()
-        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val id = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
-            val at = MotionEvent.PointerCoords().apply { x = place.x; y = place.y }
-            compose.runOnUiThread {
-                dispatch(
-                    MotionEvent.obtain(
-                        down, SystemClock.uptimeMillis(), action, 1, arrayOf(id), arrayOf(at), 0, 0, 1f, 1f, 4, 0, InputDevice.SOURCE_STYLUS, 0,
-                    ),
-                )
-            }
-            wait(1_100)
-        }
-        assertEquals(1, sent())
-    }
-
-    /** Review H5: the release looks for itself; no frame comes between it and what went before. */
-    @Test
-    fun `a key elsewhere ends the hold of a finger, also without a frame between`() {
-        val wait = focusedHold()
-        compose.onNodeWithText("Keep running").requestFocus()
-        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
-        for (frames in listOf(true, false)) {
-            val down = SystemClock.uptimeMillis()
-            touch(down, down, MotionEvent.ACTION_DOWN)
-            wait(1_200)
-            val key = SystemClock.uptimeMillis()
-            fun letter() = listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)
-                .forEach { compose.activity.dispatchKeyEvent(KeyEvent(key, key, it, KeyEvent.KEYCODE_A, 0)) }
-            fun release() = dispatch(fingers(down, key, MotionEvent.ACTION_UP, listOf(place)))
-            if (frames) {
-                compose.runOnUiThread(::letter)
-                wait(100)
-                compose.runOnUiThread(::release)
-            } else {
-                compose.runOnUiThread {
-                    letter()
-                    release()
-                }
-            }
-            wait(300)
-            assertEquals(0, sent(), "frames between: $frames")
-        }
-    }
-
-    /** A second finger comes down on the text above the button, and goes. */
-    private fun twoFingers(down: Long) {
-        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
-        for (action in listOf(MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP)) {
-            val second = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
-            compose.runOnUiThread { dispatch(fingers(down, SystemClock.uptimeMillis(), second, listOf(place, place - Offset(0f, 120f)))) }
-        }
-    }
-
-    /** The release comes before the next frame could say that the window ended: the send looks at the window itself. */
-    @Test
-    fun `a window that ends by its time under a hold sends nothing`() {
-        val wait = focusedHold()
-        val down = SystemClock.uptimeMillis()
-        sendLate(down, down, KeyEvent.ACTION_DOWN)
-        wait(1_200)
-        demo.marks += 11.minutes
-        sendLate(down, down + 1_200, KeyEvent.ACTION_UP)
-        wait(500)
-        assertEquals(0, sent())
-    }
-
-    @Test
-    fun `a hold does not outlive its activity`() {
-        val wait = focusedHold()
-        val down = SystemClock.uptimeMillis()
-        sendLate(down, down, KeyEvent.ACTION_DOWN)
-        wait(1_200)
-        compose.mainClock.autoAdvance = true
-        recreate()
-        compose.onNodeWithContentDescription("Reboot $WORKER").requestFocus()
-        sendLate(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, repeat = 20)
-        sendLate(down, SystemClock.uptimeMillis() + 1_500, KeyEvent.ACTION_UP)
-        settle()
-        assertEquals(0, sent())
-    }
-
-    /** Esc and the lock take the sheet at once, before the frame that removes the button. */
-    @Test
-    fun `a release right after the sheet went confirms nothing`() {
-        val wait = focusedHold()
-        val down = SystemClock.uptimeMillis()
-        sendLate(down, down, KeyEvent.ACTION_DOWN)
-        wait(1_200)
-        compose.runOnUiThread {
-            compose.activity.onBackPressedDispatcher.onBackPressed()
-            compose.activity.dispatchKeyEvent(KeyEvent(down, down + 1_200, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0))
-        }
-        wait(500)
-        assertEquals(0, sent())
-        assertFalse(shown(WriteTags.SHEET))
-        assertFalse(shown(WriteTags.PROGRESS))
-    }
-
-    /** A screen reader confirms by an action. The touch that a double tap and hold may bring along sends no second one. */
-    @Test
-    fun `an action and a touch at once are one write`() {
-        val wait = focusedHold()
-        val down = SystemClock.uptimeMillis()
-        touch(down, down, MotionEvent.ACTION_DOWN)
-        wait(1_200)
-        compose.onNodeWithContentDescription("Reboot $WORKER").performSemanticsAction(SemanticsActions.OnLongClick)
-        assertEquals(1, sent())
-        compose.runOnUiThread {
-            dispatch(fingers(down, down + 1_300, MotionEvent.ACTION_UP, listOf(Offset(10f, 10f))))
-        }
-        wait(1_500)
-        assertEquals(1, sent())
-    }
-
-    private fun typedShutdown() {
-        openShutdownSheet()
+    /** The sheet of [kind] with the name typed and the focus on its button. */
+    private fun typedWrite(kind: MachineActionKind): SemanticsNodeInteraction {
+        openSheet(kind)
         compose.onNodeWithTag(TYPED_FIELD_TAG).performTextInput(WORKER)
         settle()
-        compose.onNodeWithText("Shut down $WORKER").requestFocus()
+        val button = compose.onNodeWithText(if (kind == MachineActionKind.REBOOT) "Reboot $WORKER" else "Shut down $WORKER")
+        button.requestFocus()
         settle()
-        compose.onNodeWithText("Shut down $WORKER").assertIsFocused()
+        return button.assertIsFocused()
+    }
+
+    /** Q159: a reboot asks for the hostname, as a shutdown does. A press on its button, however long, does nothing before. */
+    @Test
+    fun `a reboot needs the exact hostname`() {
+        openSheet(MachineActionKind.REBOOT)
+        assertEquals("", typed())
+        val button = compose.onNodeWithText("Reboot $WORKER")
+        for (name in listOf("", "talos-worker", "Talos-worker-1", "$WORKER ")) {
+            compose.onNodeWithTag(TYPED_FIELD_TAG).performTextReplacement(name)
+            settle()
+            button.assertIsNotEnabled()
+            button.performTouchInput { longClick(durationMillis = 2_000) }
+            settle()
+            assertEquals(0, sent(), "typed: $name")
+        }
+        compose.onNodeWithTag(TYPED_FIELD_TAG).performTextReplacement(WORKER)
+        settle()
+        press(KeyEvent.KEYCODE_ENTER)
+        assertEquals(0, sent(), "Enter in the field confirms nothing")
+        button.performClick()
+        settle()
+        assertEquals(listOf(MachineAction.Reboot), demo.homelab.writes.sent.map { it.action })
+    }
+
+    /** The Enter of another window does not confirm, and a focus gained twice, as Android may hand it on, takes no press away. */
+    @Test
+    fun `only a press of this window confirms a typed reboot`() {
+        val button = typedWrite(MachineActionKind.REBOOT)
+        for (code in PRESSING) {
+            heldFromElsewhere(code, back = { button.requestFocus() })
+            assertEquals(0, sent(), "key $code")
+        }
+        val down = SystemClock.uptimeMillis()
+        sendAt(down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
+        focusWindow(true)
+        sendAt(down, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
+        assertEquals(1, sent())
     }
 
     /** [code] pressed and taken away by a loss of the focus; its canceled release comes [before] the loss or after it. */
@@ -899,8 +515,13 @@ class WholeAppKeysTest {
 
     /** Review M1: Compose clicks on a canceled release as on any other, and the typed shutdown went out. */
     @Test
-    fun `a press that Android took away does not confirm a typed shutdown`() {
-        typedShutdown()
+    fun `a press that Android took away does not confirm a typed shutdown`() = aPressTakenAwayConfirmsNothing(MachineActionKind.SHUTDOWN)
+
+    @Test
+    fun `a press that Android took away does not confirm a typed reboot`() = aPressTakenAwayConfirmsNothing(MachineActionKind.REBOOT)
+
+    private fun aPressTakenAwayConfirmsNothing(kind: MachineActionKind) {
+        typedWrite(kind)
         for (code in PRESSING) {
             pressTakenAway(code, before = true)
             assertEquals(0, sent(), "key $code, before the loss")
@@ -934,20 +555,31 @@ class WholeAppKeysTest {
     }
 
     @Test
-    fun `a rotation keeps the typed name and a closed sheet loses it`() {
-        typedShutdown()
+    fun `a rotation keeps the typed name and a closed sheet loses it`() = theTypedNameTurnsWithThePhone(MachineActionKind.SHUTDOWN)
+
+    @Test
+    fun `a rotation keeps the typed name and a closed sheet loses it, of a reboot`() =
+        theTypedNameTurnsWithThePhone(MachineActionKind.REBOOT)
+
+    private fun theTypedNameTurnsWithThePhone(kind: MachineActionKind) {
+        typedWrite(kind)
         recreate()
         assertEquals(WORKER, typed())
         esc()
         assertFalse(shown(WriteTags.SHEET))
-        tap(WriteTags.action(MachineActionKind.SHUTDOWN))
+        tap(WriteTags.action(kind))
         assertEquals("", typed())
     }
 
     /** Review M2: the process dies in the background, so the saved state is there and the ViewModels are not. */
     @Test
-    fun `a typed name does not come back after the process died`() {
-        typedShutdown()
+    fun `a typed name does not come back after the process died`() = theTypedNameDiesWithTheProcess(MachineActionKind.SHUTDOWN)
+
+    @Test
+    fun `a typed name does not come back after the process died, of a reboot`() = theTypedNameDiesWithTheProcess(MachineActionKind.REBOOT)
+
+    private fun theTypedNameDiesWithTheProcess(kind: MachineActionKind) {
+        typedWrite(kind)
         val old = compose.activity
         compose.runOnUiThread {
             old.lifecycle.addObserver(
@@ -964,7 +596,7 @@ class WholeAppKeysTest {
         unlock()
         assertFalse(shown(WriteTags.SHEET))
         tap(WriteTags.OPEN_WINDOW)
-        tap(WriteTags.action(MachineActionKind.SHUTDOWN))
+        tap(WriteTags.action(kind))
         assertEquals("", typed())
     }
 
@@ -1047,8 +679,13 @@ class WholeAppKeysTest {
 
     /** H4 of the walk: the sheet stood there after the unlock, its window long closed. */
     @Test
-    fun `a lock closes the sheet of a write and forgets the typed name`() {
-        openShutdownSheet()
+    fun `a lock closes the sheet of a write and forgets the typed name`() = theLockTakesTheSheet(MachineActionKind.SHUTDOWN)
+
+    @Test
+    fun `a lock closes the sheet of a write and forgets the typed name, of a reboot`() = theLockTakesTheSheet(MachineActionKind.REBOOT)
+
+    private fun theLockTakesTheSheet(kind: MachineActionKind) {
+        openSheet(kind)
         compose.onNodeWithTag(TYPED_FIELD_TAG).performTextInput(WORKER)
         compose.runOnUiThread { lock.lockNow() }
         settle()
@@ -1056,7 +693,7 @@ class WholeAppKeysTest {
         unlock()
         assertFalse(shown(WriteTags.SHEET))
         tap(WriteTags.OPEN_WINDOW)
-        tap(WriteTags.action(MachineActionKind.SHUTDOWN))
+        tap(WriteTags.action(kind))
         assertEquals("", typed())
         assertEquals(0, sent())
     }
@@ -1090,7 +727,7 @@ class DemoGraph(app: AppGraph) : AppGraph by app {
     private val log = FakeActionLog()
     private val seen = SeenLeaving()
     private val reauth = FakeReauth()
-    val marks = TestTimeSource()
+    private val marks = TestTimeSource()
     private val authority = TestWriteAuthority(marks, reauth, clusters)
     private val certificates = CheckCertificates(FakeCertificateDates(), time)
     private val store = ClusterStore(clusters, vault)
