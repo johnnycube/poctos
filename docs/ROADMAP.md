@@ -17,7 +17,7 @@ version. `docs/RELEASING.md` has the steps for the tag and the release.
 | 0.4 | More to read | P3-1 to P3-6 | Released early in 0.2.0: disks, mounts and network of a machine as `talosctl get` shows them, each on its own screen. Cluster health, certificate warnings and the version skew on the member list. "Every 30 s" keeps asking through connection failures (Q56) | talos-kmp: resource get and list, merged |
 | 0.5 | Bridges | P2-8, P2-4, P2-11 | Released as 0.5.0: open the same cluster in pock8s. QR import of a talosconfig. Omni and proxy endpoints: an Omni context is refused with its reason (Q144), endpoints behind a proxy that passes TCP through work, and a name missing from the node's certificate is said as such | talos-kmp v0.4.0: how a context signs in, `ServerNameMismatch`, URL endpoints dialled at 443 (Q145), the system proxy documented |
 | 0.6 | Writes behind a window | P2-3 | Released early in 0.2.0: reboot and shutdown of a machine, and nothing else. Only inside a time-limited write window that a fresh authentication opens. Only with a certificate whose Talos role allows that call | Its own spec section. talos-kmp: the write calls reboot and shutdown |
-| 1.0 | Release | P9-1 to P9-4, P9-3 without its Play listing, P9-6 | The accessibility, large font and tablet pass. The performance budget. The reproducible build. The complete guide | talos-kmp 1.0 (proposed). The gate below |
+| 1.0 | Release | P9-1 to P9-4, P9-3 without its Play listing, P9-6, P9-8 | The accessibility, large font and tablet pass, with a hardware keyboard and a trackpad. The performance budget. The reproducible build. The complete guide | talos-kmp 1.0 (proposed). The gate below |
 
 Releases are numbered for what they add, not by these rows (the owner's decision Q85 of 9 December 2026; for 0.3.0
 the owner asked for new minor releases): poctos 0.3.0 is not the 0.3 row, whose logs 0.2.0 already has; what it adds
@@ -31,8 +31,12 @@ Which Talos versions the app can talk to follows the library: see `../talos-kmp/
 
 Not placed in a version yet:
 
-- P2-9, the vault device test that fails on the emulator's software KeyMint.
+- P2-9, the vault device test: its wrong assertion is gone, and one run with a fingerprint enrolled is left.
 - P2-13, encrypted export and import of the clusters.
+- P2-17, a signal when a fingerprint was enrolled, to be judged in the security review before 1.0.
+- P2-24, an import that a lock cut short says what it stored.
+- P2-25, etcd's `NOSPACE` and `CORRUPT` alarms as a failure.
+- P2-31, a lock closes the write window's re-authentication prompt.
 
 ### 0.2
 
@@ -107,7 +111,7 @@ Decided by the owner on 7 December 2026.
 | Channel | When | Signed with |
 | --- | --- | --- |
 | GitHub Releases, followed by Obtainium | Today; Obtainium is tried in 0.2 (P2-10) | The owner's release key for poctos (`docs/RELEASING.md`). It is not pock8s's key |
-| F-Droid | After the repositories go public (P9-5). Not part of 1.0 | The same release key. The build is reproducible, so F-Droid can build the app from source and ship the APK that carries the owner's signature |
+| F-Droid | After the repositories go public (P9-5). Not part of 1.0 | The same release key. With a reproducible build (P9-3, not checked yet) F-Droid can build the app from source and ship the APK that carries the owner's signature |
 | Google Play | Not part of 1.0. It can follow later | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
 
 GitHub Releases with Obtainium are the first-class channel today, and F-Droid joins it once the repositories are public. Both carry the owner's signature.
