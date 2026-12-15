@@ -930,7 +930,8 @@ windows `members-wide-large-font` and `machine-wide-large-font` (medium and expa
 ### Layers
 
 The dependency rule of pock8s, enforced by `checkModuleDependencies`: features and adapters depend on `domain`,
-never on each other; only `data-talos` knows `talos-kmp`; `domain-testing` reaches the app only in debug builds.
+never on each other; only `data-talos` and `data-talos-writes` know `talos-kmp`, and its fake and its protocol types only
+in their tests; `domain-testing` reaches the app only in debug builds.
 
 ### Ports
 

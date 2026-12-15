@@ -167,4 +167,24 @@ class ModuleDependencyRulesTest {
         assertEquals(1, ModuleDependencyRules.violations(":app-android", listOf(writes.copy(configuration = "implementation"))).size)
         assertTrue(ModuleDependencyRules.isWritesArtifact("talos-kmp-writes") && !ModuleDependencyRules.isWritesArtifact("talos-kmp-writesx"))
     }
+
+    @Test
+    fun `the library's fake and its protocol types stay in the tests of the modules that know it`() {
+        listOf("talos-kmp-testing", "talos-kmp-protocol", "talos-kmp-testing-jvm", "talos-kmp-protocol-jvm").forEach { name ->
+            listOf(":data-talos", ":data-talos-writes").forEach { module ->
+                listOf("commonTestImplementation", "jvmTestImplementation").forEach { configuration ->
+                    val inTests = external(configuration, "io.github.johnnycube:$name")
+                    assertEquals(emptyList(), ModuleDependencyRules.violations(module, listOf(inTests)), "$module $configuration $name")
+                }
+                listOf("commonMainImplementation", "jvmMainApi", "jvmMainCompileOnly", "jvmMainRuntimeOnly").forEach { configuration ->
+                    val shipped = external(configuration, "io.github.johnnycube:$name")
+                    val violation = ModuleDependencyRules.violations(module, listOf(shipped)).single()
+                    assertTrue("Only tests may use it" in violation, violation)
+                }
+            }
+            // Elsewhere not even in tests, as for every artifact of the library.
+            val elsewhere = external("jvmTestImplementation", "io.github.johnnycube:$name")
+            assertEquals(1, ModuleDependencyRules.violations(":app-android", listOf(elsewhere)).size)
+        }
+    }
 }

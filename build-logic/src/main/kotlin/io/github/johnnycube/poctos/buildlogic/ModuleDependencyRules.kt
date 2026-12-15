@@ -123,6 +123,12 @@ object ModuleDependencyRules {
      */
     const val WRITES_ARTIFACT = "talos-kmp-writes"
 
+    /**
+     * The library's artifacts for tests: its fake client, whose writes succeed without a machine, and its protocol types,
+     * which it promises nothing for and which the tests' fake server answers with. Production code has no use for either.
+     */
+    private val testArtifacts = listOf("talos-kmp-testing", "talos-kmp-protocol")
+
     /** The modules that may declare [TALOS_KMP_PREFIX] artifacts, and the one that may declare [WRITES_ARTIFACT]. */
     private val libraryKinds = setOf(ModuleKind.DATA_TALOS, ModuleKind.DATA_TALOS_WRITES)
     private val writesKind = ModuleKind.DATA_TALOS_WRITES
@@ -201,6 +207,10 @@ object ModuleDependencyRules {
             return "$modulePath must not depend on ${dependency.target} in ${dependency.configuration}. " +
                 "Only data-talos and data-talos-writes may use talos-kmp."
         }
+        if (testArtifacts.any { isArtifact(name, it) } && !isTestConfiguration(dependency.configuration)) {
+            return "$modulePath must not depend on ${dependency.target} in ${dependency.configuration}. " +
+                "Only tests may use it."
+        }
         if (kind == ModuleKind.DOMAIN && !isTestConfiguration(dependency.configuration)) {
             val coordinate = "$group:$name"
             if (domainExternalAllowList.none { coordinate.startsWith(it) }) {
@@ -212,7 +222,9 @@ object ModuleDependencyRules {
     }
 
     /** The writes artifact by name, or one of its platform artifacts (`talos-kmp-writes-jvm`). */
-    fun isWritesArtifact(name: String): Boolean = name == WRITES_ARTIFACT || name.startsWith("$WRITES_ARTIFACT-")
+    fun isWritesArtifact(name: String): Boolean = isArtifact(name, WRITES_ARTIFACT)
+
+    private fun isArtifact(name: String, artifact: String): Boolean = name == artifact || name.startsWith("$artifact-")
 
     private val ModuleKind.label: String get() = name.lowercase().replace('_', '-')
 }
