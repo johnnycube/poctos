@@ -225,7 +225,44 @@ class MachineKeysUiTest {
             assertEquals(listOf<WriteIntent>(WriteIntent.DismissSheet), writes)
             runOnIdle { state = WriteSamples.open }
             waitForIdle()
-            assertEquals(reboot, focusedControl())
+            // Not on the write it was opened by: one more Enter must not begin it again.
+            assertEquals(WriteTags.CLOSE_WINDOW, focusedControl())
+        }
+    }
+
+    /** Review M1: with the write still going on the focus goes to the way back to its view, else to the window's button. */
+    @Test
+    fun afterTheProgressTheFocusIsOnNoWrite() {
+        val goingOn = listOf(WriteSamples.sending, WriteSamples.leaving)
+        val ended = listOf(WriteSamples.back, WriteSamples.refused, WriteSamples.unknown)
+        for (first in goingOn + ended) {
+            var state by mutableStateOf(first)
+            host(content = { Machine(state) }) {
+                press(Key.Escape)
+                assertEquals(listOf<WriteIntent>(WriteIntent.DismissProgress), writes)
+                writes.clear()
+                val left = if (first in goingOn) first.progress!!.copy(hidden = true) else null
+                runOnIdle { state = first.copy(progress = left) }
+                waitForIdle()
+                assertEquals(if (left != null) WriteTags.SHOW_PROGRESS else WriteTags.CLOSE_WINDOW, focusedControl())
+                if (left != null) {
+                    press(Key.Enter)
+                    assertEquals(listOf<WriteIntent>(WriteIntent.ShowProgress), writes)
+                    writes.clear()
+                }
+            }
+        }
+    }
+
+    /** A window that closed under the progress leaves its other button there. */
+    @Test
+    fun afterTheProgressOfAClosedWindowTheFocusIsOnItsButton() {
+        var state by mutableStateOf(WriteSamples.notSent)
+        host(content = { Machine(state) }) {
+            press(Key.Escape)
+            runOnIdle { state = WriteSamples.closed }
+            waitForIdle()
+            assertEquals(WriteTags.OPEN_WINDOW, focusedControl())
         }
     }
 
@@ -263,7 +300,7 @@ class MachineKeysUiTest {
         onNodeWithTag(TYPED_FIELD_TAG).performTextInput(worker.route.hostname)
         press(Key.Enter)
         assertEquals(emptyList(), writes.toList())
-val order = walkByTab()
+        val order = walkByTab()
         assertTrue(order.containsAll(listOf("Close", TYPED_FIELD_TAG, "Keep running")), "$order")
         press(Key.Escape)
         assertEquals(listOf<WriteIntent>(WriteIntent.DismissSheet), writes)

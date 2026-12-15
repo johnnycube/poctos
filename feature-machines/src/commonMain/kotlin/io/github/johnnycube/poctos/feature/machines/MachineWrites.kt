@@ -43,6 +43,8 @@ import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy
+import io.github.johnnycube.poctos.feature.machines.resources.write_busy_hidden
+import io.github.johnnycube.poctos.feature.machines.resources.write_ended_hidden
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_remaining
 import io.github.johnnycube.poctos.feature.machines.resources.write_keep_running
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_reboot
@@ -96,6 +98,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_title_
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_title_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_unusual_hostname
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_worker
+import io.github.johnnycube.poctos.feature.machines.resources.write_show_progress
 import io.github.johnnycube.poctos.feature.machines.resources.write_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_shutdown_named
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_back
@@ -118,7 +121,6 @@ import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.context.windowClock
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
-import io.github.johnnycube.poctos.ui.keys.focusAfter
 import io.github.johnnycube.poctos.ui.keys.requestFocusIfThere
 import io.github.johnnycube.poctos.ui.layout.ActionBesideOrBelow
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
@@ -139,6 +141,7 @@ object WriteTags {
     const val CLOSE_WINDOW = "write-close-window"
     const val SHEET = "write-sheet"
     const val PROGRESS = "write-progress"
+    const val SHOW_PROGRESS = "write-show-progress"
 
     fun action(kind: MachineActionKind): String = "write-${kind.name.lowercase()}"
 }
@@ -146,13 +149,15 @@ object WriteTags {
 /**
  * The machine's Actions (spec, "Before the write"): the write window, the two writes and the last write to this
  * machine. Without the role, one line says so and there is no window to open. Outside the window the writes are shown
- * disabled with the reason; while a write to this machine is under way, too.
+ * disabled with the reason; while a write to this machine is under way, too, and when its view was closed meanwhile, a
+ * button opens it again.
  */
 @Composable
 fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, modifier: Modifier = Modifier) {
     val access = state.access ?: return
     val colors = PoctosTheme.colors
-    val window = rememberWindowFocus(open = access.windowLeft != null)
+    val covered = state.sheet != null || state.progress?.hidden == false
+    val window = rememberWindowFocus(open = access.windowLeft != null, covered = covered)
     Column(modifier.fillMaxWidth().then(window.around), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!access.any) {
             Text(roleLine(access.roles, null), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
@@ -192,43 +197,83 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
         state.windowNotice?.let { WindowNotice(it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MachineActionKind.entries.filter { it in access.allowed }.forEach { kind ->
-                val open = (state.sheet?.action ?: state.progress?.action) == kind
                 RowAction(
                     onClick = { onIntent(WriteIntent.Start(kind)) },
                     enabled = left != null && !state.busy,
-                    modifier = Modifier.testTag(WriteTags.action(kind)).focusAfter(open),
+                    modifier = Modifier.testTag(WriteTags.action(kind)),
                 ) { Text(actionWord(kind)) }
             }
         }
         MachineActionKind.entries.filter { it !in access.allowed }.forEach { kind ->
             Text(roleLine(access.roles, kind), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
-        if (state.underWay) Text(stringResource(Res.string.write_busy), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+        val hidden = state.progress?.takeIf { it.hidden }
+        if (hidden != null) {
+            HiddenProgress(hidden, window.progress, onIntent)
+        } else if (state.underWay) {
+            Text(stringResource(Res.string.write_busy), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+        }
         LastWriteLine(state.lastWrite)
     }
 }
 
+/** A write whose view was closed: why the actions are off and until when, or that it ended, and the way back to the view. */
+@Composable
+private fun HiddenProgress(progress: WriteProgress, focus: FocusRequester, onIntent: (WriteIntent) -> Unit) {
+    val words = if (progress.holds) Res.string.write_busy_hidden else Res.string.write_ended_hidden
+    ActionBesideOrBelow(
+        text = {
+            Text(
+                stringResource(words, kindWord(progress.action)),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        action = {
+            TextAction(
+                stringResource(Res.string.write_show_progress),
+                onClick = { onIntent(WriteIntent.ShowProgress) },
+                modifier = Modifier.testTag(WriteTags.SHOW_PROGRESS).focusRequester(focus),
+            )
+        },
+    )
+}
+
 /** See [rememberWindowFocus]. */
-private class WindowFocus(val button: FocusRequester) {
+private class WindowFocus {
+    val button = FocusRequester()
+    val progress = FocusRequester()
     var inside = false
     val around = Modifier.onFocusChanged { inside = it.hasFocus }
 }
 
 /**
+ * Where the keyboard focus goes in the Actions when its control cannot have it: never to a write.
+ *
  * The button that opens the write window goes when the window opens, and everything the window allowed is disabled when it
- * closes, also by itself after its time. A keyboard focus in the Actions then goes to the window's other button, which
- * stands in the same place: never to a write.
+ * closes, also by itself after its time. The focus then goes to the window's other button, which stands in the same place.
+ * A sheet or a progress view that closes ([covered] ends) gives it to the same button, or to the one that opens the
+ * progress again, and not back to the write it was opened by: one more Enter must not begin the next one.
  */
 @Composable
-private fun rememberWindowFocus(open: Boolean): WindowFocus {
+private fun rememberWindowFocus(open: Boolean, covered: Boolean): WindowFocus {
     val modes = LocalInputModeManager.current
-    val focus = remember { WindowFocus(FocusRequester()) }
+    val focus = remember { WindowFocus() }
     var before by remember { mutableStateOf(open) }
+    var coveredBefore by remember { mutableStateOf(covered) }
     // Read while composing the change, before the button that leaves takes the focus with it.
     val had = focus.inside
     LaunchedEffect(open) {
         if (open != before && had && modes.inputMode == InputMode.Keyboard) focus.button.requestFocusIfThere()
         before = open
+    }
+    LaunchedEffect(covered) {
+        if (coveredBefore && !covered && modes.inputMode == InputMode.Keyboard) {
+            // Only one of the two is there, or both, and then the progress is asked last.
+            focus.button.requestFocusIfThere()
+            focus.progress.requestFocusIfThere()
+        }
+        coveredBefore = covered
     }
     return focus
 }
@@ -285,7 +330,7 @@ private fun LastWriteLine(last: LastWrite?) {
  */
 @Composable
 fun MachineWriteOverlay(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, placement: OverlayPlacement) {
-    val progress = state.progress
+    val progress = state.progress?.takeUnless { it.hidden }
     val sheet = state.sheet
     when {
         progress != null -> Overlay(

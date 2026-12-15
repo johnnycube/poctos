@@ -46,6 +46,19 @@ class WritesScreenshotTest {
     @Test
     fun actionsLastAccepted() = actions("write-actions-last-accepted", WriteSamples.lastAccepted)
 
+    /** A write goes on behind its closed view, and one that ended there. */
+    @Test
+    fun actionsProgressHidden() = actions("write-actions-progress-hidden", WriteSamples.leavingHidden)
+
+    @Test
+    fun actionsProgressHiddenLargeFont() =
+        ScreenshotMatrix.capture("write-actions-progress-hidden-large-font", phone, height = 1100, width = 360, fontScale = 2f) {
+            Column(Modifier.padding(16.dp)) { MachineActions(WriteSamples.leavingHidden, {}) }
+        }
+
+    @Test
+    fun actionsProgressEndedHidden() = actions("write-actions-progress-ended", WriteSamples.backHidden)
+
     @Test
     fun actionsLargeFont() = ScreenshotMatrix.capture("write-actions-large-font", phone, height = 1100, width = 360, fontScale = 2f) {
         Column(Modifier.padding(16.dp)) { MachineActions(WriteSamples.lastUnknown, {}) }

@@ -39,6 +39,9 @@
 
 ## Fixed
 
+- **A reboot or shutdown that has no answer yet can no longer be followed by a second one.** Closing its progress view gave
+  the machine's actions back at once. Now they stay off until the machine is back or off, or for 10 minutes after it took the
+  write, and **Show progress** in the Actions opens the view again.
 - **Security: a certificate with a role poctos did not know was called "read-only"** when it had `os:reader` too. Talos
   has had `os:meta:writer` since 1.13, and 1.15 adds `os:content-library:writer`: both may change something on a machine.
   Such a certificate now says **can change machines**, and one with a role poctos does not know **unknown role, may do

@@ -1370,7 +1370,14 @@ the user sees, and never sending a write twice.
    (`SENDER_CANCELLED`): the "started" row always gets its outcome, and nothing escapes to the screen.
 
 One tap sends one write: the sheet closes into the progress view before the call starts. While a write to a node is
-under way or followed, that node's actions are disabled.
+under way or followed, that node's actions are disabled, however its progress view was closed (Esc, Back, the gesture,
+a tap beside it, its buttons): the rule is `MachineWritesViewModel`'s, not the view's (`WriteProgress.holds`). Behind a
+closed view the write and its following go on, and the Actions say that a write is under way and until when, with **Show
+progress**. It has an end, so nobody is locked out: the write's answer, which comes within the send's bound; then the
+machine back or off, or 10 minutes after the answer (`LATE_AFTER`), when the following behind a closed view stops. While
+the app is locked nothing is followed, and the 10 minutes go on. A refusal, a write not sent and an unknown outcome hold
+nothing once their view is closed: to send again after an unknown outcome is the user's decision, with a confirmation
+that names it.
 
 **One write authority.** The app has one write authority, built by its graph: one `WriteWindow`, whose
 re-authentication verifier is fixed when it is built, on the graph's `ClusterRepository`. The guarantee is identity,
@@ -1713,7 +1720,7 @@ Three outcomes, each shown as such, never mixed:
   minutes with "talos-worker-2 could not be reached; it may be off", instead of polling for good. A node that is
   running and ready and was never seen leaving reads "No restart seen yet", never "nothing happened": a reboot by
   kexec can fall between two polls. Polling is a read: it runs through `WhileUnlocked`, goes on after the window
-  closed, and stops when the view is closed.
+  closed, and goes on behind a closed view until its end or those 10 minutes; an open view polls on after them.
 - **Refused.** The node's reason in place, as for a refused read, and "Nothing happened."
 - **Outcome unknown.** A state of its own, with its own glyph (a question mark in a broken circle) and words,
   neither success nor failure: "poctos cannot tell whether talos-worker-2 received the reboot. Check it before you

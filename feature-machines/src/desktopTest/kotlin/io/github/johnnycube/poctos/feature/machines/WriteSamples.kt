@@ -124,6 +124,13 @@ object WriteSamples {
             follow = following(MachineActionKind.REBOOT, FollowStep.WAITING, MachineStage.RUNNING).copy(late = true),
         ),
     )
+
+    /** The view of the write was closed: it goes on, or it ended meanwhile. */
+    private fun hidden(state: MachineWritesState) = state.copy(progress = state.progress!!.copy(hidden = true))
+    val sendingHidden = hidden(sending)
+    val leavingHidden = hidden(leaving)
+    val backHidden = hidden(back)
+    val lateHidden = hidden(noRestartSeen)
     val refused = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.Refused(TalosFailure.PermissionDenied("not authorized"))))
     val unknown = open.copy(
         lastWrite = unknownReboot,

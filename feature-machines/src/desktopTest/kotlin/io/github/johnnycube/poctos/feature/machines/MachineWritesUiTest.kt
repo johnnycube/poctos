@@ -4,8 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.NotSentReason
@@ -23,12 +24,12 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_lap
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_server_changed
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
-import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,6 +79,31 @@ class MachineWritesUiTest {
         waitForIdle()
         onAllNodesWithText("A write to this machine is under way.").assertCountEquals(0)
         MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
+    }
+
+    /** Review M1: the view of a write that goes on was closed. The Actions say why they are off and open it again. */
+    @Test
+    fun aWriteBehindItsClosedViewKeepsTheActionsOffAndCanBeOpened() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var state by mutableStateOf(WriteSamples.sendingHidden)
+        setContent {
+            PoctosTheme(ThemeVariant.DARK) { MachineScreenWithWrites(WriteSamples.workerState, {}, state, { intents += it }) }
+        }
+        for (hidden in listOf(WriteSamples.sendingHidden, WriteSamples.leavingHidden)) {
+            state = hidden
+            waitForIdle()
+            onNodeWithTag(WriteTags.PROGRESS).assertDoesNotExist()
+            MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
+            onNodeWithText("A reboot of this machine is under way. No other write until", substring = true).assertExists()
+        }
+        onNodeWithTag(WriteTags.SHOW_PROGRESS).performScrollTo().performClick()
+        assertEquals(listOf<WriteIntent>(WriteIntent.ShowProgress), intents)
+        for (ended in listOf(WriteSamples.backHidden, WriteSamples.lateHidden)) {
+            state = ended
+            waitForIdle()
+            MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsEnabled() }
+            onNodeWithText("poctos has news of the last reboot.").assertExists()
+            onNodeWithTag(WriteTags.SHOW_PROGRESS).assertExists()
+        }
     }
 
     @Test

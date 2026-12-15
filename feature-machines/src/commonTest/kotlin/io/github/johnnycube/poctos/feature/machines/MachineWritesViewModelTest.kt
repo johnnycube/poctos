@@ -13,6 +13,7 @@ import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.WriteResult
+import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.FakeActionLog
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
@@ -39,15 +40,7 @@ import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.navigation.Route
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,6 +51,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MachineWritesViewModelTest {
@@ -65,7 +68,11 @@ class MachineWritesViewModelTest {
     private val controlPlane = Route.Machine(DemoTalos.homelab.id, "10.20.0.12", "talos-cp-2", controlPlane = true)
     private val scopes = mutableListOf<CoroutineScope>()
 
-    private inner class Kit(val scope: TestScope, role: TalosRole = TalosRole.ADMIN) {
+    private inner class Kit(
+        val scope: TestScope,
+        role: TalosRole = TalosRole.ADMIN,
+        ids: IdGenerator = SequentialIds("attempt-"),
+    ) {
         val clusters = FakeClusterRepository(listOf(DemoTalos.homelab.copy(identity = DemoTalos.homelab.identity.copy(roles = Fixtures.roles(role)))))
         val sessions = FakeClusterSessions(script = DemoTalos::script)
         val reauth = FakeReauth()
@@ -81,7 +88,7 @@ class MachineWritesViewModelTest {
             CloseWriteWindow(window),
             ObserveLastWrite(log),
             PlanMachineWrite(clusters, sessions, window, log, seen, time),
-            authority.sendMachineWrite(clusters, sessions, log, seen, time, SequentialIds("attempt-")),
+            authority.sendMachineWrite(clusters, sessions, log, seen, time, ids),
             FollowMachineWrite(sessions, scope.testScheduler.timeSource, seen, time),
             ObserveReloads(sessions),
             WhileUnlocked(sessions),
@@ -276,6 +283,136 @@ class MachineWritesViewModelTest {
         assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step)
         assertFalse(vm.state.value.underWay)
         assertTrue(vm.state.value.busy)
+    }
+
+    private fun MachineWritesViewModel.reboot(acknowledgedUnknown: String? = null) {
+        onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        onIntent(WriteIntent.Confirm(Confirmation.Held(acknowledgedUnknown = acknowledgedUnknown)))
+    }
+
+    /** Whatever the screen lets through: no sheet opens and nothing more is sent. */
+    private fun Kit.assertNoOtherWrite(vm: MachineWritesViewModel, why: String) {
+        assertTrue(vm.state.value.busy, why)
+        assertTrue(vm.state.value.underWay, why)
+        for (kind in MachineActionKind.entries) {
+            vm.onIntent(WriteIntent.Start(kind))
+            assertNull(vm.state.value.sheet, why)
+        }
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Held(acknowledgedUnknown = "attempt-1")))
+        assertEquals(1, session.writes.sent.size, why)
+    }
+
+    /** Review M1 of P9-8: Esc closed the view of a write without an answer, and a second one could be sent beside it. */
+    @Test
+    fun closingTheViewOfAWriteWithoutAnAnswerFreesNothing() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING), running()))
+        kit.session.writes.hold = CompletableDeferred()
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.reboot()
+        vm.onIntent(WriteIntent.DismissProgress)
+        assertEquals(true, vm.state.value.progress?.hidden)
+        kit.assertNoOtherWrite(vm, "no answer yet")
+
+        vm.onIntent(WriteIntent.ShowProgress)
+        assertEquals(false, vm.state.value.progress?.hidden)
+        vm.onIntent(WriteIntent.DismissProgress)
+        kit.session.writes.release()
+        assertIs<WriteResult.Accepted>(vm.state.value.progress?.result)
+        assertEquals(true, vm.state.value.progress?.hidden, "its answer opens nothing by itself")
+        kit.assertNoOtherWrite(vm, "accepted, and followed behind the closed view")
+
+        advanceTimeBy(10.seconds)
+        assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step, "the follow goes on behind the closed view")
+        assertFalse(vm.state.value.busy)
+        assertFalse(vm.state.value.underWay)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
+        assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
+        assertNull(vm.state.value.progress)
+    }
+
+    /** The spec's "under way or followed"; the follow of a machine that never comes back holds the actions 10 minutes. */
+    @Test
+    fun closingTheViewOfAFollowedWriteFreesTheActionsOnlyAtItsEnd() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING), Outcome.Failure(TalosFailure.Timeout)))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.reboot()
+        vm.onIntent(WriteIntent.DismissProgress)
+        kit.assertNoOtherWrite(vm, "followed")
+        advanceTimeBy(FollowMachineWrite.LATE_AFTER - 10.seconds)
+        kit.assertNoOtherWrite(vm, "still followed")
+        advanceTimeBy(20.seconds)
+        assertFalse(vm.state.value.busy, "a machine that never comes back locks nobody out")
+        assertFalse(vm.state.value.underWay)
+
+        val polls = kit.session.calls.size
+        advanceTimeBy(5.minutes)
+        assertEquals(polls, kit.session.calls.size, "behind a closed view the follow ends with its 10 minutes")
+        vm.onIntent(WriteIntent.ShowProgress)
+        advanceTimeBy(10.seconds)
+        assertTrue(kit.session.calls.size > polls, "opened again it looks again")
+        assertTrue(vm.state.value.busy)
+        vm.onIntent(WriteIntent.DismissProgress)
+        assertNull(vm.state.value.progress)
+        assertFalse(vm.state.value.busy)
+    }
+
+    /** A lock stops the follow and frees nothing; after the unlock the follow goes on behind the closed view to its end. */
+    @Test
+    fun aLockDoesNotFreeTheActions() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.reboot()
+        vm.onIntent(WriteIntent.DismissProgress)
+        LockApp(kit.sessions, FakeCredentialVault(), kit.window)()
+        advanceTimeBy(1.minutes)
+        assertTrue(vm.state.value.busy)
+        // The session after the unlock is a new one, whose machine runs.
+        kit.sessions.resume()
+        assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step)
+        assertEquals(true, vm.state.value.progress?.hidden)
+        assertFalse(vm.state.value.busy)
+    }
+
+    /** A cancellation that is not this screen's own gives no answer: without one the actions would be off for good. */
+    @Test
+    fun aSendThatWasCancelledBeforeItBeganIsNotSent() = runWrites {
+        val kit = Kit(this, ids = { throw CancellationException("the session closed") })
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.reboot()
+        assertEquals(WriteResult.NotSent(NotSentReason.CANCELLED), vm.state.value.progress?.result)
+        assertEquals(emptyList(), kit.session.writes.sent)
+        vm.onIntent(WriteIntent.DismissProgress)
+        assertFalse(vm.state.value.busy)
+    }
+
+    /** Refused, not sent or unknown behind a closed view: the result waits to be opened and holds nothing. */
+    @Test
+    fun aResultBehindAClosedViewHoldsNothing() = runWrites {
+        val results = listOf(WriteResult.Refused(TalosFailure.Timeout), WriteResult.NotSent(NotSentReason.LAPSED), WriteResult.Unknown("TIMEOUT"))
+        for (result in results) {
+            val kit = Kit(this)
+            kit.session.writes.hold = CompletableDeferred()
+            kit.session.writes.answer = { result }
+            val vm = kit.viewModel()
+            vm.onIntent(WriteIntent.OpenWindow)
+            vm.reboot()
+            vm.onIntent(WriteIntent.DismissProgress)
+            kit.session.writes.release()
+            assertEquals(result, vm.state.value.progress?.result)
+            assertFalse(vm.state.value.busy, "$result")
+            assertFalse(vm.state.value.underWay, "$result")
+            vm.onIntent(WriteIntent.ShowProgress)
+            assertEquals(result, vm.state.value.progress?.result, "it can still be read")
+            vm.onIntent(WriteIntent.DismissProgress)
+            assertNull(vm.state.value.progress)
+        }
     }
 
     @Test

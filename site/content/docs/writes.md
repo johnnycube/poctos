@@ -109,13 +109,15 @@ and sends nothing if a member went down, or was sent a write, in the meantime.
 ## After the write
 
 The sheet closes into a progress view before the call starts, so one confirmation sends one write. While it is on its
-way and while poctos follows it, the machine's actions are disabled. A write ends in one of these ways, each shown as
+way and while poctos follows it, the machine's actions are disabled, also after you closed the progress view: the write
+goes on, the Actions say so, and **Show progress** opens the view again. They are free once the machine is back or off,
+and at the latest 10 minutes after the machine took the write. A write ends in one of these ways, each shown as
 such:
 
 - **Started.** The machine accepted it. poctos then looks at the machine's status every 3 seconds and shows each step
   it saw: leaving, out of reach, booting, and running and ready again. A machine that was shut down is off once it has
   been out of reach for 30 seconds. After 10 minutes without the end, poctos says the machine is not back yet and keeps
-  looking. A shutdown that never got an answer from the machine stops there instead, with "talos-worker-2 could not
+  looking while the progress view is open. A shutdown that never got an answer from the machine stops there instead, with "talos-worker-2 could not
   be reached; it may be off". "No restart seen yet" means poctos never saw the machine leave: a quick reboot can fall between two looks.
 - **Refused.** The machine's reason, and "Nothing happened."
 - **Outcome unknown.** The answer never came, or the connection closed while the write was on its way. poctos cannot
