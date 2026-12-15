@@ -24,6 +24,7 @@ Releases are numbered for what they add, not by these rows (the owner's decision
 the owner asked for new minor releases): poctos 0.3.0 is not the 0.3 row, whose logs 0.2.0 already has; what it adds
 is in the 0.1 row. There was no poctos 0.4.0: the owner decided the number 0.5.0 for the release that ships the 0.5
 row, the bridges, so there the number and the row agree. 0.5.1 is a patch release with fixes and no row of its own.
+0.6.0 ships early parts of the 1.0 row (P2-24, P2-31, P2-32, P9-8, P9-9), not the 0.6 row, which 0.2.0 has.
 Still open after it: the step-by-step check on a real phone and Obtainium of 0.2 (P2-1, P2-10), what else was not tried
 on a phone (`docs/releases/v0.5.1.md`; the QR import was, on 15 December 2026) and the release rows of 1.0.
 

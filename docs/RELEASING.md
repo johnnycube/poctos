@@ -10,8 +10,8 @@ signing"). Google Play is not part of 1.0. If it follows later, it gets its own 
 Google generates plus a separate upload key; the release key below is never uploaded to Google.
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
-(for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`;
-`v0.3.0` was the ref while the write channel moved to its writes artifact), never against a branch.
+(for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`, for
+0.6.0: `v0.4.2`; `v0.3.0` was the ref while the write channel moved to its writes artifact), never against a branch.
 
 ## The release key
 
@@ -405,8 +405,8 @@ stay under `/vX.Y/`. A patch release needs no cut: the website reads its number 
 `versionName` and `versionCode` are set in `app-android/build.gradle.kts`. `versionName` follows semantic versioning
 and equals the tag without the `v`. `versionCode` starts at 1 for 0.1.0 and grows by one with every published
 release; a code is never reused, because Android refuses to install a lower one over a higher one. A version name
-can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5 and 0.5.1 has code 6, and
-there was no 0.4.0.
+can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
+0.6.0 has code 7, and there was no 0.4.0.
 
 ## CI
 

@@ -55,7 +55,9 @@ the same talos-kmp v0.3.1. 0.5.0 adds the bridges of 0.5: the QR import, "Open i
 endpoints, with the clipboard's clear on return and at screen-off, built against talos-kmp v0.4.0. There was no
 0.4.0. 0.5.1 adds no feature: it fixes the unlock prompt that could come before the clipboard's clear, the scanner's late
 release of the camera and the log's copy notice, and asks the keyboard not to learn two fields, built against talos-kmp
-v0.4.1.
+v0.4.1. 0.6.0 adds, from 1.0, the About page, the hardware keyboard and the pointer, and the import's and lock's fixes of
+P2-24, P2-31 and P2-32, with the scanner's second pass and the role advice for newer Talos roles, built against talos-kmp
+v0.4.2.
 
 Not in milestone 1: logs and dmesg, any write (reboot, shutdown, reset, apply config), Kubernetes integration, QR
 import, store listings, iOS, desktop and web apps.
@@ -1826,7 +1828,7 @@ connect without their keys.
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
 SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import (CameraX's camera-core brings two native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the four ABIs, beside SQLCipher's and androidx.graphics's). talos-kmp as an included build, with Wire,
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
-0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 for 0.5.0, v0.4.1 for 0.5.1). minSdk 30, targetSdk 37.
+0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 for 0.5.0, v0.4.1 for 0.5.1, v0.4.2 for 0.6.0). minSdk 30, targetSdk 37.
 
 ## Decided for later versions
 

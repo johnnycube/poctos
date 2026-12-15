@@ -14,7 +14,7 @@ Android first. Kotlin Multiplatform, Compose Multiplatform.
 
 poctos is an independent project and is not affiliated with Sidero Labs.
 
-## Status: 0.5.1
+## Status: 0.6.0
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
 window. Signed APKs are attached to the [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium
@@ -71,6 +71,9 @@ What it does:
   room the member list is a table you sort by its columns, and the machine opens beside it, in two columns where it
   has the room. Each cluster keeps its sort when poctos starts again. An empty list or pane says why it is empty and
   offers what helps. Light and dark follow the system.
+- **Hardware keyboard, mouse and trackpad:** everything is reached with Tab, the arrow keys and Enter; a few shortcuts go
+  to the log's filter, refresh and open a cluster, and Android's shortcut overview lists them. No key reboots or shuts down
+  a machine, removes a cluster or unlocks poctos.
 - **Manage on Home:** removing a cluster is behind **Manage**, and asks first. **About** at the foot of Home says
   what poctos is and who makes it, links its website and source in the browser, and opens **Licences**, the licence of
   everything inside the app.
