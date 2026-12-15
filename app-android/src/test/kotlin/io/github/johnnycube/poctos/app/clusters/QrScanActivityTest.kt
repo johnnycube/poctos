@@ -21,11 +21,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 
 /**
@@ -60,6 +62,16 @@ class QrScanActivityTest {
         idle()
         assertEquals(listOf("unbindAll", "bind"), camera.calls, "bound")
         return controller
+    }
+
+    /**
+     * Turns the device to landscape, which recreates the scanner. A bare `configurationChange()` recreates nothing:
+     * Robolectric compares the configurations and finds no difference.
+     */
+    private fun ActivityController<QrScanActivity>.rotate() {
+        RuntimeEnvironment.setQualifiers("+land")
+        configurationChange()
+        idle()
     }
 
     private fun withCamera(granted: Boolean = true) {
@@ -184,6 +196,22 @@ class QrScanActivityTest {
     }
 
     /**
+     * A rotation pauses and stops with the screen on and keeps the scan: no release, the new activity binds again (pock8s's
+     * test). Planted: the stop's check of `isChangingConfigurations` dropped.
+     */
+    @Test
+    fun `a rotation releases nothing`() {
+        val controller = scanning()
+        val before = controller.get()
+        controller.rotate()
+        assertNotSame(before, controller.get(), "the rotation recreated the scanner")
+        assertFalse(before.isFinishing)
+        assertFalse(controller.get().isFinishing)
+        assertEquals(listOf("unbindAll", "bind", "unbindAll", "bind"), camera.calls, "only the new activity's own bind")
+        assertEquals(0, camera.releasesAfterBind)
+    }
+
+    /**
      * Review of 0.5.1, L2: a provider that fails after the scan was cancelled (the import stopped waiting first) must not
      * turn the cancel into "no camera".
      */
@@ -205,6 +233,23 @@ class QrScanActivityTest {
         assertEquals(emptyList(), camera.calls)
     }
 
+    /** A provider ready after a cancel binds nothing: no camera opens for a scan that ended (pock8s's test). */
+    @Test
+    fun `a provider ready after a cancel binds nothing`() {
+        val pending = PendingCameraProvider()
+        QrScanActivity.cameraProvider = pending.provide
+        withCamera()
+        val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
+        (application as ScanHostApplication).scanWanted.value = false
+        idle()
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(controller.get()).resultCode, "cancelled before the camera was there")
+
+        pending.ready(camera)
+        idle()
+
+        assertEquals(emptyList(), camera.calls)
+    }
+
     /** A provider that fails while the scan waits still says there is no camera. */
     @Test
     fun `a provider failing while the scan waits says no camera`() {
@@ -223,7 +268,10 @@ class QrScanActivityTest {
     fun `a configuration change does not end it`() {
         withCamera()
         val controller = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume()
-        controller.configurationChange()
+        val before = controller.get()
+        controller.rotate()
+        assertNotSame(before, controller.get(), "the rotation recreated the scanner")
+        assertFalse(before.isFinishing)
         assertFalse(controller.get().isFinishing)
     }
 

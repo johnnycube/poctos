@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.app.lock
 
 import android.Manifest
 import android.app.Application
+import android.app.KeyguardManager
 import android.content.ClipboardManager
 import android.os.Build
 import android.os.Looper
@@ -175,6 +176,27 @@ class LockPromptWiringTest {
         idle()
 
         assertTrue(prompted(), "asked at the resume, the window having the focus")
+    }
+
+    /**
+     * The same with the screen on and the device still locked: the power key lit the screen, and the device's lock screen
+     * covers poctos. Nothing is asked and the lock keeps its one prompt, which the resume after the device's unlock asks
+     * for. Planted: the keyguard's half of `screenOnAndDeviceUnlocked` dropped.
+     */
+    @Test
+    fun aLockComposedWhileTheDeviceIsLockedAsksOnlyOnceItIsUnlocked() {
+        val keyguard = shadowOf(application.getSystemService(KeyguardManager::class.java))
+        keyguard.setKeyguardLocked(true)
+        val activity = launch()
+        assertTrue(activity.hasFocus(), "the gate was composed with the window's focus")
+        assertEquals(LockState.Locked(), graph.appLock.state.value, "nothing asked over the device's lock screen, no failure")
+
+        keyguard.setKeyguardLocked(false)
+        activity.moveToState(Lifecycle.State.CREATED)
+        activity.moveToState(Lifecycle.State.RESUMED)
+        idle()
+
+        assertTrue(prompted(), "asked once the device was unlocked")
     }
 
     /**

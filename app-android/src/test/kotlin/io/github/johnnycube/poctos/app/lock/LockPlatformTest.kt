@@ -1,8 +1,10 @@
 package io.github.johnnycube.poctos.app.lock
 
 import android.app.Application
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -15,6 +17,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
@@ -61,7 +64,7 @@ class LockPlatformTest {
     fun `a device locked while away locks the app on return`() {
         val signals = RecordingSignals()
         val owner = Owner()
-        shadowOf(application.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceLocked(true)
+        shadowOf(application.getSystemService(KeyguardManager::class.java)).setIsDeviceLocked(true)
         LockTriggers(application, signals).register(owner)
         owner.lifecycle.currentState = Lifecycle.State.STARTED
         assertEquals(listOf("lock"), signals.events)
@@ -145,6 +148,29 @@ class LockPlatformTest {
         screen.on = false
         screenOff()
         assertEquals(listOf("lock", "lock"), signals.events)
+    }
+
+    /**
+     * When the lock may ask for its prompt by itself (`AppLock`'s `canPrompt`): the screen on and the device unlocked. The
+     * screen lit by the power key or a notification with the device's lock screen over poctos is not enough: the prompt
+     * would come over or under that lock screen. Planted: the keyguard's half dropped.
+     */
+    @Test
+    fun `a prompt needs the screen on and the device unlocked`() {
+        val power = shadowOf(application.getSystemService(PowerManager::class.java))
+        val keyguard = shadowOf(application.getSystemService(KeyguardManager::class.java))
+        power.setIsInteractive(true)
+        keyguard.setKeyguardLocked(false)
+        assertTrue(screenOnAndDeviceUnlocked(application))
+
+        keyguard.setKeyguardLocked(true)
+        assertFalse(screenOnAndDeviceUnlocked(application), "the screen is on, the device still locked")
+
+        power.setIsInteractive(false)
+        assertFalse(screenOnAndDeviceUnlocked(application), "the screen is off, the device locked")
+
+        keyguard.setKeyguardLocked(false)
+        assertFalse(screenOnAndDeviceUnlocked(application), "the screen is off, the device not locked yet")
     }
 
     @Test
