@@ -87,6 +87,16 @@ class AddClusterScreenshotTest {
         AddClusterScreen(AddClusterSamples.reviewMixed, {}, {}, {})
     }
 
+    @Test
+    fun contextsRoles() = ScreenshotMatrix.capture("add-contexts-roles", height = 1100) {
+        AddClusterScreen(AddClusterSamples.contextsRoles, {}, {}, {})
+    }
+
+    @Test
+    fun reviewRoles() = ScreenshotMatrix.capture("add-review-roles", height = 1500) {
+        AddClusterScreen(AddClusterSamples.reviewRoles, {}, {}, {})
+    }
+
     /** P2-4: each reason a scan gives no talosconfig, under the three sources; Open settings once Android stopped asking. */
     @Test
     fun sourceCameraDenied() = ScreenshotMatrix.capture("add-source-camera-denied", height = 1100) {

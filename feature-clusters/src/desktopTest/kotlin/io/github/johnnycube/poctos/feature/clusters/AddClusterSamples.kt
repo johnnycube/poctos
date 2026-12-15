@@ -15,7 +15,15 @@ internal object AddClusterSamples {
         issues = listOf(ImportIssue.CERTIFICATE_EXPIRED, ImportIssue.ALREADY_IMPORTED),
     )
     private val broken = Fixtures.context("old-laptop", issues = listOf(ImportIssue.KEY_MISMATCH))
-    private val custom = Fixtures.context("custom", roles = TalosRoles(emptySet(), listOf("os:custom")))
+    private val noRole = Fixtures.context("custom", roles = TalosRoles(emptySet(), listOf("system:masters")))
+    private val libraryWriter = Fixtures.context(
+        "library",
+        roles = Fixtures.roles(TalosRole.READER, TalosRole.CONTENT_LIBRARY_WRITER),
+    )
+    private val unknownRole = Fixtures.context(
+        "newer-talos",
+        roles = TalosRoles(setOf(TalosRole.READER), listOf("os:future:writer")),
+    )
 
     val source = AddClusterState()
     val sourceFailed = AddClusterState(failure = TalosFailure.InvalidTalosconfig("expected a mapping at line 1"))
@@ -49,7 +57,19 @@ internal object AddClusterSamples {
     ).let { AddClusterState(step = AddClusterStep.REVIEW, contexts = listOf(it), selected = setOf(it.name)) }
     val reviewMixed = AddClusterState(
         step = AddClusterStep.REVIEW,
-        contexts = listOf(admin, operator, custom),
+        contexts = listOf(admin, operator, noRole),
         selected = setOf("edge-admin", "basement", "custom"),
+    )
+
+    /** A role of Talos 1.15 that may write, and one poctos does not know, each beside os:reader. */
+    val contextsRoles = AddClusterState(
+        step = AddClusterStep.CONTEXTS,
+        contexts = listOf(homelab, libraryWriter, unknownRole, noRole),
+        selected = setOf("homelab"),
+    )
+    val reviewRoles = AddClusterState(
+        step = AddClusterStep.REVIEW,
+        contexts = listOf(libraryWriter, unknownRole),
+        selected = setOf("library", "newer-talos"),
     )
 }

@@ -42,7 +42,7 @@ fun RoleMarker(advice: RoleAdvice, modifier: Modifier = Modifier.size(15.dp.scal
     val colors = PoctosTheme.colors
     when (advice) {
         RoleAdvice.READ_ONLY -> Icon(PoctosIcons.Lock, contentDescription = null, modifier = modifier, tint = colors.textMuted)
-        RoleAdvice.MORE_THAN_READ, RoleAdvice.ADMIN ->
+        RoleAdvice.MORE_THAN_READ, RoleAdvice.UNKNOWN_ROLE, RoleAdvice.ADMIN ->
             Icon(PoctosIcons.Insecure, contentDescription = null, modifier = modifier, tint = colors.status(HealthState.WARNING))
         RoleAdvice.NO_ROLE -> Icon(PoctosIcons.Blocked, contentDescription = null, modifier = modifier, tint = colors.textMuted)
     }

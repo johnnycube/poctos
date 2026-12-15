@@ -51,8 +51,10 @@
     <string name="add_field_key">Key</string>
     <string name="add_advice_reader">Recommended: this certificate can only read.</string>
     <string name="add_advice_more">This certificate can change machines (%1$s). poctos reboots or shuts down a machine with it only inside a write window and after a confirmation, but the key on this phone could do more. For everyday use a certificate with os:reader is enough.</string>
+    <string name="add_advice_more_unused">This certificate can do more than read (%1$s). poctos never uses that, but the key on this phone could. For everyday use a certificate with os:reader is enough.</string>
+    <string name="add_advice_unknown">This certificate has a role poctos does not know (%1$s), so poctos cannot say what it may do: the key on this phone could do more than read. For everyday use a certificate with only os:reader is enough.</string>
     <string name="add_advice_admin">This certificate is an admin certificate (%1$s). poctos reboots or shuts down a machine with it only inside a write window and after a confirmation, but the key on this phone could reset or wipe the cluster. Prefer a certificate with os:reader for everyday use; you can still import this one.</string>
-    <string name="add_advice_none">This certificate has no Talos role, so every call will be refused.</string>
+    <string name="add_advice_none">This certificate has no Talos role that can read machines, so every call will be refused.</string>
     <plurals name="add_import">
         <item quantity="one">Import %1$d cluster</item>
         <item quantity="other">Import %1$d clusters</item>

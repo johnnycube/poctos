@@ -15,6 +15,8 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
+import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.model.TalosRoles
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
@@ -286,10 +288,38 @@ class AddClusterUiTest {
             content = { AddClusterScreen(AddClusterSamples.reviewMixed, intents::add, {}, {}) },
         ) {
             onNodeWithText("This certificate is an admin certificate", substring = true).assertExists()
-            onNodeWithText("This certificate has no Talos role, so every call will be refused.").assertExists()
+            onNodeWithText("This certificate has no Talos role that can read machines, so every call will be refused.").assertExists()
             onNodeWithTag(AddClusterTags.IMPORT).performScrollTo().performClick()
         }
         assertEquals(listOf<AddClusterIntent>(AddClusterIntent.Import), intents)
+    }
+
+    /** Neither says "Recommended", neither speaks of poctos's reboot and shutdown, and the unknown role is named alone. */
+    @Test
+    fun aWriterOfTalos115AndAnUnknownRoleAreNoReadOnlyKeys() {
+        ScreenshotMatrix.render(
+            compact,
+            height = 1500,
+            content = { AddClusterScreen(AddClusterSamples.reviewRoles, {}, {}, {}) },
+        ) {
+            onNodeWithText("This certificate can do more than read (os:reader, os:content-library:writer).", substring = true)
+                .assertExists()
+            onNodeWithText("This certificate has a role poctos does not know (os:future:writer),", substring = true).assertExists()
+            onNodeWithText("Recommended", substring = true).assertDoesNotExist()
+            onNodeWithText("reboots or shuts down", substring = true).assertDoesNotExist()
+        }
+    }
+
+    /** The role's name comes from the certificate and stands in the warning about it: it cannot turn the warning around. */
+    @Test
+    fun theNameOfAnUnknownRoleCannotRewriteItsWarning() {
+        val hostile = Fixtures.context("hostile", roles = TalosRoles(setOf(TalosRole.READER), listOf("os:\u202Eylno-daer")))
+        val state = AddClusterSamples.reviewRoles.copy(contexts = listOf(hostile), selected = setOf("hostile"))
+        ScreenshotMatrix.render(compact, height = 1500, content = { AddClusterScreen(state, {}, {}, {}) }) {
+            onNodeWithText("a role poctos does not know (os:‹U+202E›ylno-daer),", substring = true).assertExists()
+            onNodeWithText("os:reader, os:‹U+202E›ylno-daer").assertExists()
+            onNodeWithText("\u202E", substring = true).assertDoesNotExist()
+        }
     }
 
     @Test

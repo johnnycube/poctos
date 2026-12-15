@@ -13,6 +13,7 @@ import io.github.johnnycube.poctos.ui.resources.role_advice_admin
 import io.github.johnnycube.poctos.ui.resources.role_advice_more
 import io.github.johnnycube.poctos.ui.resources.role_advice_none
 import io.github.johnnycube.poctos.ui.resources.role_advice_reader
+import io.github.johnnycube.poctos.ui.resources.role_advice_unknown
 import io.github.johnnycube.poctos.ui.resources.write_window_description
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
@@ -70,6 +71,7 @@ fun roleAdviceText(advice: RoleAdvice): String = stringResource(
         RoleAdvice.READ_ONLY -> Res.string.role_advice_reader
         RoleAdvice.MORE_THAN_READ -> Res.string.role_advice_more
         RoleAdvice.ADMIN -> Res.string.role_advice_admin
+        RoleAdvice.UNKNOWN_ROLE -> Res.string.role_advice_unknown
         RoleAdvice.NO_ROLE -> Res.string.role_advice_none
     },
 )

@@ -115,6 +115,7 @@ import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.roleNamesText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.write.WriteConfirmation
@@ -327,7 +328,7 @@ private fun ReadySheet(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (Writ
         stringResource(
             Res.string.write_sheet_identity,
             plan.clusterName,
-            plan.roles.joinToString(", ").ifEmpty { "–" },
+            roleNamesText(plan.roles).ifEmpty { "–" },
             stringResource(if (target.controlPlane) Res.string.write_sheet_control_plane else Res.string.write_sheet_worker),
         ),
         style = MaterialTheme.typography.bodySmall,
@@ -502,7 +503,7 @@ private fun notSentText(reason: NotSentReason): String {
 @Composable
 private fun roleLine(roles: List<String>, kind: MachineActionKind?): String {
     if (roles.isEmpty()) return stringResource(Res.string.write_role_no_role)
-    val named = roles.joinToString(", ")
+    val named = roleNamesText(roles)
     return when (kind) {
         null -> stringResource(Res.string.write_role_none, named)
         MachineActionKind.REBOOT -> stringResource(Res.string.write_role_not_reboot, named)

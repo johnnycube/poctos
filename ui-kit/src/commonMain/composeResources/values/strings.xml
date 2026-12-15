@@ -12,7 +12,8 @@
     <string name="role_advice_reader">read-only (os:reader)</string>
     <string name="role_advice_more">can change machines</string>
     <string name="role_advice_admin">admin: can reset the cluster</string>
-    <string name="role_advice_none">no Talos role</string>
+    <string name="role_advice_unknown">unknown role, may do more</string>
+    <string name="role_advice_none">no role that can read</string>
 
     <!-- Context dock, rail and breadcrumb. -->
     <string name="context_home">Home</string>

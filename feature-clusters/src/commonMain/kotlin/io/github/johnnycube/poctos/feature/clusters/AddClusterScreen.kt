@@ -46,14 +46,18 @@ import io.github.johnnycube.poctos.domain.model.ContextPreview
 import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.allows
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.clusters.resources.Res
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_admin
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_more
+import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_more_unused
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_none
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_reader
+import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_unknown
 import io.github.johnnycube.poctos.feature.clusters.resources.add_back
 import io.github.johnnycube.poctos.feature.clusters.resources.add_body
 import io.github.johnnycube.poctos.feature.clusters.resources.add_clipboard_empty
@@ -126,6 +130,7 @@ import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.WholeUntrustedText
+import io.github.johnnycube.poctos.ui.text.roleNamesText
 import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -471,7 +476,7 @@ private fun ReviewCard(context: ContextPreview) {
             UntrustedText(context.name, style = MaterialTheme.typography.titleMedium, maxLines = NAME_LINES)
             RoleAdvice(context)
             Field(stringResource(Res.string.add_field_roles)) {
-                Text(context.roles.names.ifEmpty { listOf("–") }.joinToString(", "), style = PoctosTheme.type.mono)
+                Text(roleNamesText(context.roles.names).ifEmpty { "–" }, style = PoctosTheme.type.mono)
             }
             Field(stringResource(Res.string.add_field_endpoints)) {
                 // Whole at every size: the endpoint is what the user compares before trusting the key.
@@ -532,10 +537,16 @@ private fun DialledAddress(address: EndpointAddress) {
 @Composable
 private fun RoleAdvice(context: ContextPreview) {
     val colors = PoctosTheme.colors
-    val roles = context.roles.names.joinToString(", ")
+    val roles = roleNamesText(context.roles.names)
     val (state, text) = when (context.roles.advice) {
         RoleAdvice.READ_ONLY -> HealthState.HEALTHY to stringResource(Res.string.add_advice_reader)
-        RoleAdvice.MORE_THAN_READ -> HealthState.WARNING to stringResource(Res.string.add_advice_more, roles)
+        // Only a role that may reboot or shut down is told about poctos's own writes.
+        RoleAdvice.MORE_THAN_READ -> HealthState.WARNING to stringResource(
+            if (MachineActionKind.entries.any(context.roles::allows)) Res.string.add_advice_more else Res.string.add_advice_more_unused,
+            roles,
+        )
+        RoleAdvice.UNKNOWN_ROLE ->
+            HealthState.WARNING to stringResource(Res.string.add_advice_unknown, roleNamesText(context.roles.unknown))
         RoleAdvice.ADMIN -> HealthState.WARNING to stringResource(Res.string.add_advice_admin, roles)
         RoleAdvice.NO_ROLE -> HealthState.FAILED to stringResource(Res.string.add_advice_none)
     }
