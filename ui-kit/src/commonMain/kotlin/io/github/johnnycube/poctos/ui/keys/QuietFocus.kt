@@ -82,6 +82,32 @@ fun Modifier.focusAfter(open: Boolean): Modifier {
 }
 
 /**
+ * On a button that is disabled while its request runs ([working]), which takes the keyboard focus from it: after a request
+ * that leaves the button there, as a failed one, the focus is back on it. Only where it was on it before.
+ */
+@Composable
+fun Modifier.focusBackAfter(working: Boolean): Modifier {
+    val modes = LocalInputModeManager.current
+    val kept = remember { KeptFocus() }
+    // Read while composing the change, before the disabled button loses the focus.
+    if (working && !kept.working) kept.due = kept.focused
+    kept.working = working
+    LaunchedEffect(working) {
+        if (working || !kept.due) return@LaunchedEffect
+        kept.due = false
+        if (modes.inputMode == InputMode.Keyboard) kept.requester.requestFocusIfThere()
+    }
+    return focusRequester(kept.requester).onFocusChanged { kept.focused = it.isFocused }
+}
+
+private class KeptFocus {
+    val requester = FocusRequester()
+    var focused = false
+    var working = false
+    var due = false
+}
+
+/**
  * The row a screen was left by, saved with the screen: coming back, the keyboard focus is on that row again instead of
  * at the start of the list. Nothing is taken from a control that has the focus, such as a tile of the rail.
  */

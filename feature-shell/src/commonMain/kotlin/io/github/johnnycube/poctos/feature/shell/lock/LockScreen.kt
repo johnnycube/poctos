@@ -45,7 +45,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.lock_unlock
 import io.github.johnnycube.poctos.feature.shell.resources.lock_unlocking
 import io.github.johnnycube.poctos.ui.chips.PrimaryButton
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
-import io.github.johnnycube.poctos.ui.keys.focusAfter
+import io.github.johnnycube.poctos.ui.keys.focusBackAfter
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
@@ -186,7 +186,7 @@ private fun UnlockButton(unlocking: Boolean, onIntent: (LockIntent) -> Unit, act
             .heightIn(min = Dimensions.MinTouchTarget + 4.dp)
             .testTag(LockTags.UNLOCK)
             // Disabled while the prompt is up; after a cancelled one a keyboard is back on it.
-            .focusAfter(unlocking),
+            .focusBackAfter(unlocking),
     ) {
         if (unlocking) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.textMuted)
