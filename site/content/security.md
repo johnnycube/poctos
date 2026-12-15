@@ -15,8 +15,9 @@ pock8s's, minus what does not apply to a Talos browser.
   certificate whose role allows it, a write window that your fingerprint or screen lock opens, and a confirmation
   that names the machine ([Writes](/docs/writes/)). With an `os:reader` certificate poctos cannot change anything.
 - The import recommends a certificate with the `os:reader` role, which is all poctos needs: it can read machine
-  state, but not change anything or read secrets. Certificates with more rights (`os:operator`, `os:etcd:backup`,
-  `os:admin`, `os:impersonator`) are imported only after a visible warning, and their role stays visible on Home and
+  state, but not change anything or read secrets. Certificates with more rights (such as `os:operator` or `os:admin`),
+  or with a role poctos does not know, are imported only after a visible warning, and their role stays visible on Home
+  and
   in the cluster chip. See [Create a read-only talosconfig](/docs/add-cluster/#create-a-read-only-talosconfig).
 
 ## Server trust
@@ -53,7 +54,8 @@ pock8s's, minus what does not apply to a Talos browser.
 - The vault is encrypted with AES-256-GCM. Its key sits in the Android Keystore, in StrongBox when the phone has it,
   and can only be used after you authenticate with strong biometrics or the device credential, for every unlock.
 - Talos up to 1.14 issues Ed25519 client keys, which the Android Keystore cannot hold or use for this connection on the
-  Android versions poctos supports. Clusters made with Talos 1.15 get ECDSA keys; poctos stores every key the same way.
+  Android versions poctos supports. Clusters made with Talos 1.15, or whose CA was rotated with it, get ECDSA keys;
+  poctos stores every key the same way.
   The private key is therefore stored as PEM text inside its vault entry, sealed with the
   vault's key, and decrypted only when a connection is built. An attacker who runs code inside the unlocked app could
   read it from memory; with a read-only key that gives read access only. The Android Keystore offers Ed25519 only

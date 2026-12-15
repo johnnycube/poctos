@@ -69,10 +69,13 @@ until the certificate expires. Talos cannot revoke a single certificate.
 - Put only a read-only talosconfig in a QR code:
   `talosctl config new poctos-talosconfig --roles os:reader`.
 - Show the code in a terminal on your own computer, without writing an image file:
-  `qrencode -t ansiutf8 -r poctos-talosconfig`. Make the terminal large enough to show the code whole.
+  `qrencode -t ansiutf8 -r poctos-talosconfig`. Make the terminal large enough to show the code whole: for a cluster
+  made with Talos 1.15 that is about 85 lines of 169 columns, so make its font smaller.
+- If it does not fit, write a picture instead, `qrencode -l L -s 8 -o poctos-qr.png -r poctos-talosconfig`, show it in
+  an image viewer, and delete it right after the scan: the picture is the key.
 - Show it only where nobody else can see it: not during a screen share, a video call or a remote desktop session,
   and not where a camera or another person can see your screen.
-- Do not save it as an image, print it, or send it in a chat.
+- Do not keep it as an image, print it, or send it in a chat.
 - Scan it with poctos only. The camera app, Google Lens and other scanners may keep the picture or send it to a
   server.
 - Close the code as soon as poctos has read it. Delete `poctos-talosconfig` from your computer if you made it only
@@ -81,13 +84,13 @@ until the certificate expires. Talos cannot revoke a single certificate.
   read-only key for more than reading.
 
 A QR code holds about 2.9 KB at most. One read-only context fits, also one of a cluster made with Talos 1.15, whose
-keys are larger (about 2.3 KB). A talosconfig with several contexts or an RSA key
-does not; import that one as a file. poctos reads one QR code with the talosconfig as plain text: a talosconfig split
-over several codes, or compressed first, is refused with that reason. If a large code does not scan, bring the phone
-closer, so that the code fills most of the picture.
+keys are larger (about 2.3 KB). A talosconfig with several contexts or an RSA key does not; import that one as a file.
+poctos reads one QR code with the talosconfig as plain text: a talosconfig split over several codes, or compressed
+first, is refused with that reason.
 
 Tap **Scan a QR code**. On a phone without a camera the screen says so and asks nothing. The first time, Android asks
-whether poctos may use the camera. Point the camera at the code;
+whether poctos may use the camera. Fill the picture with the code, then move slowly closer: a large code is read at
+some distances and not at others.
 poctos reads it on the phone, without a network, and closes the camera at once. No picture is saved, and the
 scanner window is hidden from screenshots like every poctos window. The contexts step then begins with
 **Scanned. Close the QR code now.** From there the import is the same as for a file.
@@ -150,9 +153,10 @@ poctos reads the Talos roles from the certificate and says what the key could do
 | Roles | Shown |
 | --- | --- |
 | only `os:reader` | **read-only (os:reader)**, with a lock: recommended |
-| `os:operator` or `os:etcd:backup` | **can change machines**, with a warning |
+| `os:operator`, `os:etcd:backup`, `os:meta:writer` or `os:content-library:writer` | **can change machines**, with a warning |
 | `os:admin` or `os:impersonator` | **admin: can reset the cluster**, with a warning; still importable |
-| none of these | **no Talos role**: every call will be refused |
+| a role poctos does not know | **unknown role, may do more**, with a warning; still importable |
+| none of these | **no role that can read**: every call will be refused |
 
 The same words appear on Home and on the cluster chip, so you always see what the key on the phone could do.
 

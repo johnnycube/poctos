@@ -144,10 +144,19 @@ Role advice (`RoleAdvice`), from the certificate's subject organizations:
 
 | Advice | Roles | Shown |
 | --- | --- | --- |
-| Read-only | only `os:reader` | Recommended, lock glyph |
-| More than read | `os:operator`, `os:etcd:backup` | Warning box: the key could change machines |
+| Read-only | `os:reader`, alone or with `os:image:verifier` or `os:content-library:reader`, which add nothing to it | Recommended, lock glyph |
+| More than read | `os:operator`, `os:etcd:backup`, `os:meta:writer`, `os:content-library:writer` | Warning box: the key could change machines; poctos's own writes are named only for a role that may make them |
+| Unknown role | any organization poctos does not know beside `os:reader`, or an unknown one that starts with `os:` | Warning box: poctos does not know the role and cannot say what it may do |
 | Admin | `os:admin`, `os:impersonator` | Warning box: the key could reset or wipe the cluster; still importable |
 | No role | none of the above | Failed box: every call will be refused |
+
+The first that fits decides, in this order: admin, more than read, unknown, read-only, no role. The roles are those of Talos
+1.12 to 1.14 and v1.15.0-rc.0 (`pkg/machinery/role/role.go`): `os:image:verifier` and `os:meta:writer` came with 1.13,
+the two of the content library with 1.15. Until 0.5.1 poctos knew only the five of 1.12 and called a certificate with
+`os:reader` and any role it did not know read-only. The advice is words only: what a write is checked against
+(`TalosRoles.allows`) stays `os:operator` and `os:admin`, and an unknown role never allows one.
+An organization is free text from the certificate, so its name is cleaned as untrusted text wherever it is shown, also
+inside the sentences that warn about it (`roleNamesText`).
 
 The talosconfig text and the preview with its keys live only in the import ViewModel's memory, never in a
 `SavedStateHandle`. The ViewModel forgets them when the app locks or the import leaves the stack.
@@ -222,9 +231,13 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   `ImageAnalysis` (keep only the latest frame) at 1920x1080 in 16:9, else the closest larger, else the closest smaller
   size: CameraX's default 640x480 leaves about 2.3 pixels a module for a version 32 code at 70 % of the short side,
   too few (`QrDecodeTest`). ZXing decodes the Y plane on the device, QR only, `TRY_HARDER`, UTF-8. Each frame is
-  copied once without its row padding, and that copy and ZXing's binarised picture are zeroed after every decode, and
-  so are the byte copies ZXing hands back with a result (its raw codewords and byte segments); the size check counts
-  the text's UTF-8 bytes without encoding it. ZXing keeps copies this cannot reach until the garbage collector takes
+  copied once without its row padding. A frame that gives nothing is read a second time: its centre square, enlarged
+  to twice the size (not above 1440 pixels, where the pixels suffice, and not once the scan ended). Both pictures and
+  ZXing's binarised ones are zeroed after every decode, an exception's included, and so are the byte copies ZXing
+  hands back with a result (its raw codewords and byte segments); the size check counts the text's UTF-8 bytes without
+  encoding it. The analysis thread has one frame at a time and CameraX keeps only the latest for it, so a slow phone
+  skips frames and queues none; the camera's release does not wait for the frame in work. ZXing keeps copies this
+  cannot reach until the garbage collector takes
   them: the sampled grid of the code's modules, the codeword arrays and the `StringBuilder` of the text; the decoded
   String cannot be overwritten. No `ImageCapture`, `VideoCapture`, media store, file, bitmap or log
   (`ScannerArchitectureTest`, as strict as pock8s's: also no clip data, clipboard, network, toast, notification, and
@@ -260,11 +273,22 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   is gone leaves no wait behind. The flag "refused before" is forgotten once the camera is allowed, so after a revoke
   or an expired one-time grant a closed dialog is not read as "Android no longer asks". "Open settings" opens the app's
   own details page and nothing else (`AppSettingsPageTest`).
-- **Known limit.** In the JVM test ZXing reads a version 40 code (2,953 bytes) at 1920x1080 only when it fills about 90
-  % of the short side; at 70 % it does not. The guide says to bring the phone closer. The version 36 code of a Talos
-  1.15 context (2,341 bytes) is read at 74, 78 and 82 %, not at exactly 70 %; no phone has tried one. A phone's camera read the code of
-  an `os:reader` talosconfig on 15 December 2026 (the owner's check); the code's version and the seconds it took were
-  not noted. Should a phone fail on a version 30 to 32 code, Q140's option B (gzip) comes back.
+- **Known limit.** How large a code is read depends on how its modules fall on the camera's pixels, so it is read at
+  some distances and not at others. `QrDecodeTest` counts it on drawn frames of 1920x1080: two payloads a size, each
+  at ten distances filling 60 to 96 % of the short side, first with the first pass alone, then with the second.
+
+  | Code | Straight: first pass, with the second | Tilted 4 degrees, with noise |
+  |---|---|---|
+  | Version 29 (1,611 bytes) | 16, 20 of 20 | 6, 17 of 20 |
+  | Version 32 (1,900 bytes) | 12, 18 of 20 | 2, 9 of 20 |
+  | Version 36 (2,341 bytes, a context of Talos 1.15) | 5, 14 of 20 | 0, 5 of 20 |
+  | Version 40 (2,953 bytes, the largest) | 10, 11 of 20 | 0, 4 of 20 |
+
+  With twice the tilt and more noise neither pass reads any. On the development laptop the second pass takes a frame
+  from about 4 to 13 ms, and from 12 to 34 ms with noise. So the hint and the guide say to fill the picture and to
+  move slowly closer, which passes through many distances. No phone has tried a version 36 code. A phone's camera read
+  the code of an `os:reader` talosconfig on 15 December 2026 (the owner's check); the code's version and the seconds
+  it took were not noted. Should a phone fail on a version 30 to 36 code, Q140's option B (gzip) comes back.
 
 ### Member list
 

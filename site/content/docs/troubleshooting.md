@@ -94,8 +94,8 @@ The machine did not answer within 10 seconds. It may be busy, rebooting or behin
 ## "The certificate's roles do not allow this: …"
 
 Talos refused one call for the roles in your certificate. Only the part of the screen that made this call shows the
-message. A certificate without a Talos role is refused everywhere; the import warns about that as "no Talos role".
-Create a talosconfig with `os:reader`, see [Add a cluster](../add-cluster/#create-a-read-only-talosconfig).
+message. A certificate without a Talos role is refused everywhere; the import warns about that as "no role that can
+read". Create a talosconfig with `os:reader`, see [Add a cluster](../add-cluster/#create-a-read-only-talosconfig).
 
 ## "The node rejected the client certificate."
 

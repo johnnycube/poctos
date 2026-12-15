@@ -320,6 +320,10 @@ the phone on USB debugging and `$ANDROID_HOME/build-tools/37.0.0/` on the path:
 
    In the app: **Add a cluster**, **Open file**. The review must show the role `os:reader`, the key type `Ed25519`
    and that fingerprint. After the import: `adb shell rm /sdcard/Download/reader-talosconfig`.
+
+   Once more with a test cluster made with Talos 1.15 or newer (`talosctl` of that version; its keys are ECDSA on
+   P-384), and this one by **Scan a QR code**: the review must show the key type `ECDSA`, and step 5 must work with it.
+   Its code is larger (version 36). Note the distance and the seconds it took to read.
 5. On Android 17 **Grant access** to the local network. The member list must show every machine with its status;
    open a control plane machine and check status, version, memory and load, services and etcd; open a worker.
 6. A second connection: turn the screen off and on. The app is locked, which closed the connection; after the

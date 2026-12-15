@@ -31,7 +31,8 @@ device's KeyMint accepts.
 
 Added on 15 December 2026, from the sources of v1.15.0-rc.0: `talosctl` of Talos 1.15 makes new CAs with **ECDSA on
 P-384**, and the client key in a talosconfig follows the CA. A cluster made for 1.14 or older keeps its Ed25519 CA after
-an upgrade. So the sentences above that only Ed25519 keys are met in practice hold for the clusters of today, not for
+an upgrade, until `talosctl rotate-ca` of 1.15 replaces it with one on P-384. So the sentences above that only Ed25519
+keys are met in practice hold for the clusters of today, not for
 those made with 1.15 and later. The decision below covers every key algorithm and stands until it is revisited.
 
 ## Decision

@@ -7,6 +7,20 @@
 
 - **Mounts of the types `nfs` and `tmpfs`, new in Talos 1.15, show their name** in a machine's mounts; before, they
   showed as "8" and "9".
+- **The QR scanner reads large codes at more distances.** When a picture gives nothing, poctos looks at its middle
+  once more, enlarged. In a test with drawn pictures, the larger code of a cluster made with Talos 1.15 was read at 14 of
+  20 distances instead of 5, and tilted and with noise at 5 instead of none. So it still needs some patience: the
+  scanner's hint now says to fill the picture and to move slowly closer. No phone has tried it yet.
+
+## Fixed
+
+- **Security: a certificate with a role poctos did not know was called "read-only"** when it had `os:reader` too. Talos
+  has had `os:meta:writer` since 1.13, and 1.15 adds `os:content-library:writer`: both may change something on a machine.
+  Such a certificate now says **can change machines**, and one with a role poctos does not know **unknown role, may do
+  more**. What poctos itself may do with a certificate did not change: reboot and shutdown still need `os:operator` or
+  `os:admin`. A cluster that is already imported shows the new words too. Look at yours on Home.
+- **The role names of a certificate are cleaned before they are shown**, like every other text from a talosconfig. A
+  crafted certificate could turn the direction of the warning that names its roles.
 
 ## Talos 1.15
 
@@ -15,5 +29,5 @@ against a throwaway cluster of the prerelease v1.15.0-rc.0, and needed no change
 neither on an emulator nor on a phone.
 
 A cluster made with Talos 1.15 has larger keys of another kind (ECDSA instead of Ed25519). poctos imports such a
-talosconfig as before. Its QR code is denser, so it may need the phone a little closer or farther away. A talosconfig
-made with the new option `--with-pqc` is refused at the import: poctos cannot use its key.
+talosconfig as before. A cluster that is upgraded keeps its keys until its CA is rotated with `talosctl rotate-ca` of
+1.15. A talosconfig made with the new option `--with-pqc` is refused at the import: poctos cannot use its key.
