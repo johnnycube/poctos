@@ -16,12 +16,15 @@ class OwnPressesTest {
     private var now = 1_000L
     private val presses = OwnPresses { now }
 
-    private fun down(key: Int, at: Long, repeat: Int = 0, device: Int = 1) = presses.owns(event(KeyEvent.ACTION_DOWN, key, at, repeat, device))
+    /** [at] is when the key went down; a repeat comes after Android's first delay and then every 50 ms. */
+    private fun down(key: Int, at: Long, repeat: Int = 0, device: Int = 1, time: Long = if (repeat == 0) at else at + 350 + 50L * repeat) =
+        presses.owns(event(KeyEvent.ACTION_DOWN, key, at, time, repeat, device))
 
-    private fun up(key: Int, at: Long, flags: Int = 0, device: Int = 1) = presses.owns(event(KeyEvent.ACTION_UP, key, at, 0, device, flags))
+    private fun up(key: Int, at: Long, flags: Int = 0, device: Int = 1) =
+        presses.owns(event(KeyEvent.ACTION_UP, key, at, at + 2_000, 0, device, flags))
 
-    private fun event(action: Int, key: Int, at: Long, repeat: Int, device: Int, flags: Int = 0) =
-        KeyEvent(at, now, action, key, repeat, 0, device, 0, flags)
+    private fun event(action: Int, key: Int, at: Long, time: Long, repeat: Int, device: Int, flags: Int = 0) =
+        KeyEvent(at, time, action, key, repeat, 0, device, 0, flags)
 
     private fun focusAt(time: Long) {
         now = time
@@ -71,6 +74,28 @@ class OwnPressesTest {
         focusAt(2_000)
         assertTrue(down(KeyEvent.KEYCODE_DPAD_DOWN, at = 2_100, repeat = 1))
         assertTrue(up(KeyEvent.KEYCODE_DPAD_DOWN, at = 2_100))
+    }
+
+    /** Review L1: some remote keyboards stamp every repeat as a press of its own, which says nothing of when it began. */
+    @Test
+    fun `a repeat that claims to be its own press does not count by its time`() {
+        focusAt(2_000)
+        assertFalse(down(ENTER, at = 2_100, repeat = 5, time = 2_100))
+        assertFalse(down(ENTER, at = 2_150, repeat = 6, time = 2_150))
+        assertTrue(down(ENTER, at = 2_200))
+        assertTrue(down(ENTER, at = 2_250, repeat = 1, time = 2_250), "of a press seen here")
+        assertTrue(up(ENTER, at = 2_250))
+    }
+
+    /** Review L2. Android may hand a loss and a gain on as one gain; only a loss ends what began here. */
+    @Test
+    fun `a second gain of the focus ends no press`() {
+        focusAt(2_000)
+        assertTrue(down(ENTER, at = 2_100))
+        focusAt(2_500)
+        assertTrue(down(ENTER, at = 2_100, repeat = 1))
+        assertTrue(up(ENTER, at = 2_100))
+        assertFalse(down(TAB, at = 2_300, repeat = 1), "held since before the second gain")
     }
 
     @Test

@@ -14,10 +14,12 @@ import android.view.KeyEvent
  *
  * A press is the window's own from its first key down. That one may never come here: a keyboard app may take it, and after
  * a touch Android itself may take a first arrow key to bring the focus back. So a later part counts too when the key went
- * down after the window got the focus. A lost focus ends every press, as its release goes elsewhere.
+ * down after the window got the focus. Some remote keyboards stamp every repeat as if the key went down just then; such a
+ * repeat says nothing of when the press began and counts only after its first key down. A lost focus ends every press, as its
+ * release goes elsewhere; a second gain ends none.
  *
  * `MainActivity` asks before it hands a key to anything. What never is a key event of the window is not judged: the
- * actions of TalkBack and Switch Access, the text of a keyboard app, and the keys Android keeps for itself.
+ * actions of TalkBack and Switch Access, the text of a keyboard app, and the keys Android keeps for itself, Back among them.
  */
 internal class OwnPresses(private val now: () -> Long = SystemClock::uptimeMillis) {
     private data class Press(val device: Int, val key: Int)
@@ -28,7 +30,7 @@ internal class OwnPresses(private val now: () -> Long = SystemClock::uptimeMilli
     private var focusedSince: Long? = null
 
     fun onWindowFocusChanged(hasFocus: Boolean) {
-        begun.clear()
+        if (!hasFocus) begun.clear()
         focusedSince = if (hasFocus) now() else null
     }
 
@@ -36,7 +38,8 @@ internal class OwnPresses(private val now: () -> Long = SystemClock::uptimeMilli
     fun owns(event: KeyEvent): Boolean {
         val press = Press(event.deviceId, event.keyCode)
         return when (event.action) {
-            KeyEvent.ACTION_DOWN -> (event.repeatCount == 0 && begun.add(press)) || press in begun || beganHere(event)
+            KeyEvent.ACTION_DOWN -> (event.repeatCount == 0 && begun.add(press)) || press in begun ||
+                (event.eventTime > event.downTime && beganHere(event))
             // Android ends a press whose window lost the focus with a canceled release, which can come after the loss. It
             // must arrive: it ends a hold to confirm. Alone it does nothing.
             KeyEvent.ACTION_UP -> begun.remove(press) || event.isCanceled || beganHere(event)

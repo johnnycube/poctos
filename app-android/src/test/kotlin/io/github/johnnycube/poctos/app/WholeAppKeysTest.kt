@@ -235,15 +235,14 @@ class WholeAppKeysTest {
     fun `back and Esc close a log line and not the log`() {
         openMachine()
         tap(MachineTags.KERNEL_LOG)
-        // The log shows its lines in batches.
+        // The log shows its lines in batches, and builds what it shows on another thread.
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-        settle()
+        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodes(LOG_LINE).fetchSemanticsNodes().isNotEmpty() }
         for (close in listOf(::back, ::esc)) {
             compose.onAllNodes(LOG_LINE).onFirst().performSemanticsAction(SemanticsActions.OnClick)
-            settle()
-            assertTrue(shown(LINE_SHEET_TAG))
+            compose.waitUntil(timeoutMillis = 10_000) { shown(LINE_SHEET_TAG) }
             close()
-            assertFalse(shown(LINE_SHEET_TAG))
+            compose.waitUntil(timeoutMillis = 10_000) { !shown(LINE_SHEET_TAG) }
             assertTrue(shown(LogsTags.FILTER))
         }
     }
@@ -425,6 +424,7 @@ class WholeAppKeysTest {
         focusOn(WriteTags.CLOSE_WINDOW)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
         val down = SystemClock.uptimeMillis()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
         sendAt(down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, repeat = 1)
         sendAt(down, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
         assertTrue(shown(WriteTags.OPEN_WINDOW))
@@ -448,22 +448,27 @@ class WholeAppKeysTest {
         }
     }
 
-    /** A hold needs its whole second on the button: neither a press from elsewhere nor one cut by a lost focus confirms. */
-    @Test
-    fun `a hold to reboot begins and ends in this window`() {
+    /** The sheet of a reboot with the focus on its button, and a way to let time pass by hand. */
+    private fun focusedHold(): (Long) -> Unit {
         openMachine()
         tap(WriteTags.OPEN_WINDOW)
         tap(WriteTags.action(MachineActionKind.REBOOT))
         val button = compose.onNodeWithContentDescription("Reboot $WORKER")
-        fun wait(millis: Long) {
-            compose.mainClock.advanceTimeBy(millis)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
-        }
         button.requestFocus()
         settle()
         button.assertIsFocused()
         // By hand from here: a clock that runs until nothing moves would end every hold at once.
         compose.mainClock.autoAdvance = false
+        return { millis ->
+            compose.mainClock.advanceTimeBy(millis)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+        }
+    }
+
+    /** A hold needs its whole second on the button: neither a press from elsewhere nor one cut by a lost focus confirms. */
+    @Test
+    fun `a hold to reboot begins and ends in this window`() {
+        val wait = focusedHold()
 
         focusWindow(false)
         val elsewhere = SystemClock.uptimeMillis()
@@ -492,6 +497,39 @@ class WholeAppKeysTest {
         wait(1_100)
         sendAt(whole, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
         assertEquals(1, sent(), "held here for its second")
+    }
+
+    /** A second gain without a loss, as Android may hand it on, takes no press away: let go early, the hold must still end. */
+    @Test
+    fun `a focus gained twice in a hold leaves its release alone`() {
+        val wait = focusedHold()
+        val at = SystemClock.uptimeMillis()
+        sendAt(at, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
+        wait(300)
+        focusWindow(true)
+        sendAt(at, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
+        wait(1_500)
+        assertEquals(0, sent())
+    }
+
+    /** The lock closes sheets, not the view of a write on its way: what was sent is not undone and not called unsent. */
+    @Test
+    fun `a lock while a write is on its way keeps its progress and the actions off`() {
+        val writes = demo.homelab.writes
+        writes.hold = CompletableDeferred()
+        sendShutdown()
+        compose.runOnUiThread { lock.lockNow() }
+        settle()
+        assertTrue(shown(LockTags.SCREEN))
+        unlock()
+        assertTrue(shown(WriteTags.PROGRESS))
+        compose.onNodeWithText("Not sent", substring = true).assertDoesNotExist()
+        esc()
+        tap(WriteTags.OPEN_WINDOW)
+        MachineActionKind.entries.forEach { kind -> compose.onNodeWithTag(WriteTags.action(kind)).assertIsNotEnabled() }
+        assertTrue(shown(WriteTags.SHOW_PROGRESS))
+        assertEquals(1, writes.sent.size)
+        assertEquals(0, sent(), "nothing more in the session after the unlock")
     }
 
     /** H4 of the walk: the sheet stood there after the unlock, its window long closed. */
