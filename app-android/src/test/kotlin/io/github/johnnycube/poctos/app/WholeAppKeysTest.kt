@@ -659,6 +659,28 @@ class WholeAppKeysTest {
         assertEquals("////", filter().getOrNull(SemanticsProperties.EditableText)?.text, "pressed in the filter it is a character that repeats")
     }
 
+    @Test
+    fun `a slash still held takes no other key from a keyboard app`() {
+        openMachine()
+        tap(MachineTags.KERNEL_LOG)
+        val down = SystemClock.uptimeMillis()
+        fun takenFromKeyboardApp(key: Int, repeat: Int): Boolean {
+            var taken = false
+            val event = KeyEvent(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, key, repeat)
+            compose.runOnUiThread { taken = compose.activity.window.decorView.dispatchKeyEventPreIme(event) }
+            settle()
+            return taken
+        }
+        compose.runOnUiThread {
+            compose.activity.dispatchKeyEvent(KeyEvent(down, down, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SLASH, 0))
+        }
+        settle()
+        compose.onNodeWithTag(LogsTags.FILTER).assertIsFocused()
+        assertTrue(takenFromKeyboardApp(KeyEvent.KEYCODE_SLASH, repeat = 1))
+        assertFalse(takenFromKeyboardApp(KeyEvent.KEYCODE_A, repeat = 0))
+        assertFalse(takenFromKeyboardApp(KeyEvent.KEYCODE_A, repeat = 1))
+    }
+
     /** H4 of the walk: the sheet stood there after the unlock, its window long closed. */
     @Test
     fun `a lock closes the sheet of a write and forgets the typed name`() {

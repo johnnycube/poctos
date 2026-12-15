@@ -744,8 +744,9 @@ the guide (`KeyboardGuideTest`).
   in `MainActivity`.
 - A press that loses the window's focus on its way is over. Its canceled release still arrives, as it must end a hold, and
   Compose clicks on it as on any other. So a `DestructiveButton` (the typed shutdown, the removal of a cluster) takes it before
-  its click, and the hold reads it as let go too early. Every other button may still click then; none of them sends a write or
-  removes anything.
+  its click, and the hold reads it as let go too early. Every other button may still click then. None of them
+  sends a write, and only one removes something: the lock screen's reset, offered when Android has already made the vault's
+  key useless.
 - As soon as a field has the focus a keyboard app sees every key before poctos does. `/` moves the focus on its press, so its
   repeats are taken before the keyboard app (`ScreenKeys.watchBeforeKeyboardApp`), or it would type them into the filter.
 - With two panes the one with the focus answers, or else the one opened last.
