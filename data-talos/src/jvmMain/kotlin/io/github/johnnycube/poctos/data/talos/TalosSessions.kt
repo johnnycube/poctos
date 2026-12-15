@@ -138,7 +138,7 @@ class TalosSessionFactory internal constructor(
 }
 
 private fun newTalosClient(endpoints: List<TalosEndpoint>, ca: String, identity: TalosIdentity, timeout: Duration): TalosClient =
-    TalosClients.create(endpoints, ca, identity, timeout)
+    TalosClients.create(endpoints, ca, identity) { callTimeout = timeout }
 
 /** The writes of a session without a write channel ([TalosSessionFactory.readOnly]): no ticket sends anything. */
 private object NoWrites : MachineWrites {

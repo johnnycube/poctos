@@ -332,7 +332,7 @@ class TalosSessionTest {
         val factory = TalosSessionFactory(Dispatchers.IO, 5.seconds, TalosWriteChannels.forTests(TestWriteAuthority().window)) { endpoints, ca, identity, timeout ->
             building.countDown()
             release.await(10, TimeUnit.SECONDS)
-            RecordingClient(TalosClients.create(endpoints, ca, identity, timeout)).also { built.complete(it) }
+            RecordingClient(TalosClients.create(endpoints, ca, identity) { callTimeout = timeout }).also { built.complete(it) }
         }
         val cluster = Fixtures.cluster(endpoints = listOf(apid.endpoint)).copy(caPem = TestPki.pem(pki.ca))
         val open = launch(Dispatchers.Default) { factory.create(cluster) { Outcome.Success(identity()) } }
