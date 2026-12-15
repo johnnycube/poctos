@@ -27,6 +27,7 @@ import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.taloskmp.client.TalosClients
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
 import io.github.johnnycube.taloskmp.testing.FakeTalosClient
@@ -47,6 +48,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import cosi.resource.Metadata as CosiMetadata
 import dev.talos.api.machine.ServiceHealth as ProtoServiceHealth
@@ -191,6 +193,22 @@ class TalosSessionTest {
             assertEquals(Outcome.Failure(TalosFailure.Timeout), it.version(null))
             assertTrue(start.elapsedNow() < 6.seconds, "ended after ${start.elapsedNow()}")
         }
+    }
+
+    /** 5 seconds to connect, whatever the library's default is; a call timeout not above that leaves it to the library. */
+    @Test
+    fun theConnectTimeoutOfAPhoneIsFiveSeconds() {
+        fun settings(call: Duration): Pair<Duration, Duration> {
+            var seen: Pair<Duration, Duration>? = null
+            TalosClients.create(listOf(TalosEndpoint.parse(apid.endpoint)), TestPki.pem(pki.ca), identity = null) {
+                timeouts(call)
+                seen = callTimeout to connectTimeout
+            }.close()
+            return checkNotNull(seen)
+        }
+        assertEquals(10.seconds to 5.seconds, settings(call = 10.seconds))
+        assertEquals(5.seconds, settings(call = 5.seconds).first)
+        assertTrue(settings(call = 5.seconds).second < 5.seconds)
     }
 
     @Test

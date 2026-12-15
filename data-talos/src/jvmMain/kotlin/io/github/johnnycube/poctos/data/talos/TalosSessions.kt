@@ -39,6 +39,7 @@ import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import io.github.johnnycube.taloskmp.client.TalosClient
+import io.github.johnnycube.taloskmp.client.TalosClientConfig
 import io.github.johnnycube.taloskmp.client.TalosClients
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
@@ -138,7 +139,20 @@ class TalosSessionFactory internal constructor(
 }
 
 private fun newTalosClient(endpoints: List<TalosEndpoint>, ca: String, identity: TalosIdentity, timeout: Duration): TalosClient =
-    TalosClients.create(endpoints, ca, identity) { callTimeout = timeout }
+    TalosClients.create(endpoints, ca, identity) { timeouts(timeout) }
+
+/**
+ * The timeouts of a session's client. The one to connect is written out: the library's own follows the call timeout, and
+ * with the app's 10 seconds it would be 3.3, which is less than phones had so far on a slow network. The library refuses
+ * one that is not below the call timeout. Only tests set a call timeout that short; they get the library's own.
+ */
+internal fun TalosClientConfig.timeouts(call: Duration) {
+    callTimeout = call
+    if (CONNECT_TIMEOUT < call) connectTimeout = CONNECT_TIMEOUT
+}
+
+/** How long an address may take to connect, and again for the TLS handshake, before the next one is tried. */
+private val CONNECT_TIMEOUT = 5.seconds
 
 /** The writes of a session without a write channel ([TalosSessionFactory.readOnly]): no ticket sends anything. */
 private object NoWrites : MachineWrites {
