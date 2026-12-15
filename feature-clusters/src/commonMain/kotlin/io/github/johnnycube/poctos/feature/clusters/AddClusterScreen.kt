@@ -133,13 +133,16 @@ import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.focusBackAfter
+import io.github.johnnycube.poctos.ui.keys.offersKeys
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.WholeUntrustedText
-import io.github.johnnycube.poctos.ui.text.roleNamesText
 import io.github.johnnycube.poctos.ui.text.detailLines
+import io.github.johnnycube.poctos.ui.text.roleNamesText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
@@ -183,7 +186,10 @@ fun AddClusterScreen(
     onOpenCameraSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxSize()) {
+    // As Android's back: one step back, and from the first step the shell leaves the import.
+    val keys: Map<AppKey, () -> Unit> =
+        if (state.step == AddClusterStep.SOURCE) emptyMap() else mapOf(AppKey.BACK to { onIntent(AddClusterIntent.StepBack) })
+    Column(modifier.fillMaxSize().offersKeys(keys)) {
         ActivityBar(active = state.reading || state.importing, description = stringResource(Res.string.add_reading))
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -254,7 +260,7 @@ private fun ColumnScope.SourceStep(
                 Text(stringResource(Res.string.add_reader_title), style = MaterialTheme.typography.titleSmall)
             }
             Text(stringResource(Res.string.add_reader_body), style = MaterialTheme.typography.bodyMedium)
-            SelectionContainer {
+            SelectionContainer(Modifier.focusRing(PoctosTheme.colors.accent, PoctosShapes.control)) {
                 Text(stringResource(Res.string.add_reader_command), style = PoctosTheme.type.monoSmall, color = colors.text)
             }
         }
@@ -263,7 +269,7 @@ private fun ColumnScope.SourceStep(
         onClick = onOpenFile,
         enabled = !state.reading,
         busy = state.reading,
-        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.OPEN_FILE),
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.OPEN_FILE).focusBackAfter(state.reading),
     ) {
         Icon(PoctosIcons.File, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
         Text(stringResource(Res.string.add_open_file), modifier = Modifier.padding(start = 8.dp))
@@ -272,7 +278,7 @@ private fun ColumnScope.SourceStep(
     SecondaryButton(
         onClick = onPaste,
         enabled = !state.reading,
-        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.PASTE),
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.PASTE).focusBackAfter(state.reading),
     ) {
         Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
         Text(stringResource(Res.string.add_paste), modifier = Modifier.padding(start = 8.dp))
@@ -290,7 +296,7 @@ private fun ColumnScope.SourceStep(
     SecondaryButton(
         onClick = onScanQr,
         enabled = !state.reading,
-        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.SCAN),
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.SCAN).focusBackAfter(state.reading),
     ) {
         Icon(PoctosIcons.QrCode, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
         Text(stringResource(Res.string.add_scan), modifier = Modifier.padding(start = 8.dp))
@@ -507,7 +513,7 @@ private fun ColumnScope.ReviewStep(state: AddClusterState, onIntent: (AddCluster
         onClick = { onIntent(AddClusterIntent.Import) },
         enabled = !state.importing,
         busy = state.importing,
-        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.IMPORT),
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.IMPORT).focusBackAfter(state.importing),
     ) { ButtonProgress(state.importing) { Text(pluralStringResource(Res.plurals.add_import, count, count)) } }
 }
 
@@ -688,7 +694,7 @@ private fun Fingerprint(display: String) {
                 .firstOrNull { it <= available }
                 ?: available
         }
-        SelectionContainer {
+        SelectionContainer(Modifier.focusRing(PoctosTheme.colors.accent, PoctosShapes.control)) {
             Text(text, style = style, modifier = Modifier.width(with(LocalDensity.current) { lineWidth.toDp() }))
         }
     }

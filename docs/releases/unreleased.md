@@ -21,7 +21,8 @@
 
 ## Changed
 
-- **Esc closes an open sheet before it leaves the screen**, and so does Android's back for the sort and the log line.
+- **Esc closes an open sheet before it leaves the screen**, and so does Android's back for the sort and the log line. In the import Esc goes
+  back one step, as Android's back does.
 - **In a log Tab stops once**, not at every line; Up and Down go from line to line, and the line with the focus has a ring.
 - **The keyboard's focus stays where you are**: inside an open sheet, back on the control that opened it, on the row you left
   a screen by, and on the screen when the focused control goes away. Before, the keys could stop working until the next tap.
