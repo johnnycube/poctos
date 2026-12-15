@@ -16,11 +16,13 @@ import io.github.johnnycube.poctos.feature.logs.resources.logs_copy_line
 import io.github.johnnycube.poctos.feature.logs.resources.logs_line_cut
 import io.github.johnnycube.poctos.feature.logs.resources.logs_line_title
 import io.github.johnnycube.poctos.ui.chips.SecondaryButton
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
@@ -51,7 +53,8 @@ internal fun LineSheet(row: LogRow.Line, onIntent: (LogsIntent) -> Unit, onCopy:
             Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, top = 4.dp, bottom = Dimensions.ScreenInset),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SelectionContainer {
+            // The selection is a stop for the keyboard of its own: ringed, so the focus is never out of sight.
+            SelectionContainer(Modifier.focusRing(PoctosTheme.colors.accent, PoctosShapes.control)) {
                 UntrustedText(
                     line.text,
                     style = PoctosTheme.type.terminal,

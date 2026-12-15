@@ -35,10 +35,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextIndent
@@ -56,6 +69,9 @@ import io.github.johnnycube.poctos.feature.logs.resources.logs_new_lines
 import io.github.johnnycube.poctos.feature.logs.resources.logs_open_line
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.QuietFocus
+import io.github.johnnycube.poctos.ui.keys.focusAfter
+import io.github.johnnycube.poctos.ui.keys.quietFocus
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -85,6 +101,10 @@ private const val END_KEY = "end"
  * Scrolling towards older lines by hand pauses follow; the pill counts what arrived since and jumps back, and so does
  * scrolling to the very end or the toolbar's Follow. Only user input pauses: the list's own scrolling never reaches the
  * nested scroll connection. With wrap off, the whole list scrolls sideways as one.
+ *
+ * For a keyboard the log is one stop: Tab enters it at the first line on the screen and leaves it from any line, or a
+ * log of 5,000 lines would stand between the toolbar and everything after it. Inside, the arrow keys go from line to
+ * line. A line that has the focus pauses follow, as scrolling back does, or the next batch would carry it out of view.
  */
 @Composable
 internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boolean, listState: LazyListState) {
@@ -126,7 +146,34 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
         state.filter.trim().takeIf { it.isNotEmpty() }?.let { Regex(Regex.escape(it), RegexOption.IGNORE_CASE) }
     }
     val scope = rememberCoroutineScope()
+    val modes = LocalInputModeManager.current
+    val lineFocused = {
+        if (currentFollowing && modes.inputMode == InputMode.Keyboard) {
+            pausedHere = true
+            currentIntent(LogsIntent.Pause)
+        }
+    }
+    val before = remember { QuietFocus() }
+    val after = remember { QuietFocus() }
+    val focus = LocalFocusManager.current
+    val lineKeys: (KeyEvent) -> Boolean = keys@{ event ->
+        val direction = when (event.key) {
+            Key.Tab, Key.DirectionDown, Key.DirectionUp -> {
+                val back = if (event.key == Key.Tab) event.isShiftPressed else event.key == Key.DirectionUp
+                if (back) FocusDirection.Previous else FocusDirection.Next
+            }
+            else -> return@keys false
+        }
+        if (event.type == KeyEventType.KeyDown) {
+            if (event.key == Key.Tab) (if (event.isShiftPressed) before else after).request()
+            focus.moveFocus(direction)
+        }
+        true
+    }
+    val firstLine = remember(state.rows) { state.rows.firstOrNull { it is LogRow.Line }?.key }
+    val lastLine = remember(state.rows) { state.rows.lastOrNull { it is LogRow.Line }?.key }
     Box(Modifier.fillMaxSize()) {
+        Box(Modifier.quietFocus(before))
         BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(connection)) {
             val viewport = maxWidth
             val sideways = if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState())
@@ -144,7 +191,18 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
                     items(state.rows, key = { it.key }, contentType = { if (it is LogRow.Line) 0 else 1 }) { row ->
                         val rowModifier = Modifier.widthIn(min = viewport).fillMaxWidth().testTag(logRowTag(row.key))
                         when (row) {
-                            is LogRow.Line -> LineRow(row, wrap, highlight, onIntent, rowModifier)
+                            is LogRow.Line -> {
+                                val keys = Modifier.onPreviewKeyEvent { event ->
+                                    // An arrow at an end of the log is taken and does nothing, as in the member list.
+                                    val end = (event.key == Key.DirectionUp && row.key == firstLine) ||
+                                        (event.key == Key.DirectionDown && row.key == lastLine)
+                                    end || lineKeys(event)
+                                }
+                                val focused = Modifier
+                                    .onFocusChanged { if (it.isFocused) lineFocused() }
+                                    .focusAfter(state.selected?.key == row.key)
+                                LineRow(row, wrap, highlight, onIntent, rowModifier.then(keys).then(focused))
+                            }
                             is LogRow.Marker -> Note(markerText(row.marker), wrap, rowModifier)
                         }
                     }
@@ -152,11 +210,14 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
                 }
             }
         }
+        Box(Modifier.quietFocus(after))
         if (!following) {
             FollowPill(
                 state.newLines,
                 onClick = {
                     pausedHere = false
+                    // The pill goes: the next Tab goes on from where it was.
+                    if (modes.inputMode == InputMode.Keyboard) after.request()
                     onIntent(LogsIntent.Follow)
                     scope.launch { listState.scrollToItem(end) }
                 },
@@ -177,6 +238,7 @@ private fun LineRow(row: LogRow.Line, wrap: Boolean, highlight: Regex?, onIntent
     val style = remember(terminal, wrap) { if (wrap) terminal.copy(textIndent = TextIndent(restLine = HANGING_INDENT)) else terminal }
     Row(
         modifier
+            .focusRing(PoctosTheme.colors.accent, RectangleShape, outset = 0.dp)
             .clickable(onClickLabel = open) { onIntent(LogsIntent.OpenLine(row.key)) }
             .padding(horizontal = Dimensions.ScreenInset, vertical = 2.dp),
     ) {

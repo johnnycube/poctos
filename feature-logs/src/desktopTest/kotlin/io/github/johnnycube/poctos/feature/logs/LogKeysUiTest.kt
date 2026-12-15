@@ -1,0 +1,125 @@
+package io.github.johnnycube.poctos.feature.logs
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.DesktopComposeUiTest
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
+import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.KeyHost
+import io.github.johnnycube.poctos.ui.keys.KeyPane
+import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
+import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.testing.focusedControl
+import io.github.johnnycube.poctos.ui.testing.press
+import io.github.johnnycube.poctos.ui.testing.walkByTab
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The log by keyboard alone, inside the shell's [KeyHost]. */
+class LogKeysUiTest {
+    private val keys = ScreenKeys()
+    private var state by mutableStateOf(LogSamples.kubelet)
+    private val intents = mutableListOf<LogsIntent>()
+
+    /** As the ViewModel answers: a line opens and closes, follow pauses and goes on. */
+    private fun onIntent(intent: LogsIntent) {
+        intents += intent
+        when (intent) {
+            is LogsIntent.OpenLine -> {
+                state = state.copy(selected = state.rows.filterIsInstance<LogRow.Line>().first { it.key == intent.key })
+            }
+            LogsIntent.CloseLine -> state = state.copy(selected = null)
+            LogsIntent.Pause -> state = state.copy(following = false)
+            LogsIntent.Follow -> state = state.copy(following = true)
+            is LogsIntent.FilterChanged -> state = state.copy(filter = intent.text)
+            else -> Unit
+        }
+    }
+
+    @Composable
+    private fun Logs() = KeyHost(keys) { KeyPane(0) { LogsScreen(state, ::onIntent, { true }) } }
+
+    private fun render(size: ScreenshotSize = ScreenshotSize.COMPACT, block: DesktopComposeUiTest.() -> Unit) =
+        ScreenshotMatrix.render(ScreenshotVariant(size, ScreenshotTheme.DARK), content = { Logs() }, block = block)
+
+    private val toolbar = listOf(LogsTags.FILTER, LogsTags.FOLLOW, LogsTags.WRAP, LogsTags.COPY)
+
+    /** The log is one stop between the toolbar and the pill, at every width, whatever its length; both ways. */
+    @Test
+    fun theLogIsOneStop() {
+        for (size in ScreenshotSize.entries) {
+            state = LogSamples.kubelet
+            render(size) {
+                val order = walkByTab()
+                assertEquals(toolbar, order.take(toolbar.size), "$size")
+                assertTrue(order[toolbar.size].startsWith("log:"), "$size: $order")
+                val after = order.drop(toolbar.size + 1)
+                assertEquals(1, after.size, "$size: $order")
+                assertTrue(after.none { it.startsWith("log:") }, "$size: $order")
+                val back = walkByTab(back = true)
+                assertEquals(1, back.count { it.startsWith("log:") }, "$size: $back")
+            }
+        }
+    }
+
+    /** Up and Down go from line to line, the focus pauses follow, and the focused line stays in view. */
+    @Test
+    fun theArrowKeysGoFromLineToLine() = render {
+        repeat(toolbar.size + 1) { press(Key.Tab) }
+        assertEquals(LogsIntent.Pause, intents.single())
+        val first = focusedControl()!!
+        press(Key.DirectionDown)
+        val second = focusedControl()!!
+        assertEquals(first.removePrefix("log:").toLong() + 1, second.removePrefix("log:").toLong())
+        repeat(8) { press(Key.DirectionUp) }
+        onNodeWithTag(focusedControl()!!).assertIsDisplayed()
+        repeat(100) { press(Key.DirectionUp) }
+        assertEquals(logRowTag(state.rows.first().key), focusedControl())
+    }
+
+    /** Enter opens the line; the sheet's Esc, which is also the whole list's only key then, gives the focus back to it. */
+    @Test
+    fun aLineOpensAndGivesTheFocusBack() = render {
+        repeat(toolbar.size + 1) { press(Key.Tab) }
+        press(Key.DirectionDown)
+        val line = focusedControl()
+        press(Key.Enter)
+        onNodeWithTag(LINE_SHEET_TAG).assertExists()
+        assertEquals(listOf(AppKey.BACK), keys.available)
+        press(Key.Slash)
+        assertTrue(intents.none { it is LogsIntent.FilterChanged })
+        val order = walkByTab()
+        assertEquals("Close", order.first())
+        assertEquals("Copy line", order.last())
+        press(Key.Escape)
+        onNodeWithTag(LINE_SHEET_TAG).assertDoesNotExist()
+        assertEquals(line, focusedControl())
+    }
+
+    /**
+     * `/` goes to the filter and leaves no character in it; clearing the filter keeps the focus there. That the field keeps
+     * its characters from then on is tested on Android's own key events (ShortcutOverviewTest).
+     */
+    @Test
+    fun slashGoesToTheFilter() = render(ScreenshotSize.MEDIUM) {
+        assertEquals(listOf(AppKey.FILTER), keys.available)
+        press(Key.Slash)
+        assertEquals(LogsTags.FILTER, focusedControl())
+        assertEquals("", state.filter)
+        onNodeWithTag(LogsTags.FILTER).performTextInput("kubelet")
+        press(Key.Tab)
+        assertEquals("Clear the filter", focusedControl())
+        press(Key.Enter)
+        assertEquals("", state.filter)
+        assertEquals(LogsTags.FILTER, focusedControl())
+    }
+}

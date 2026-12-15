@@ -35,7 +35,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -50,12 +54,12 @@ import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.logs.resources.Res
+import io.github.johnnycube.poctos.feature.logs.resources.logs_broke
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copied
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copied_newest
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copy
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copy_description
 import io.github.johnnycube.poctos.feature.logs.resources.logs_copy_refused
-import io.github.johnnycube.poctos.feature.logs.resources.logs_broke
 import io.github.johnnycube.poctos.feature.logs.resources.logs_ended
 import io.github.johnnycube.poctos.feature.logs.resources.logs_ended_empty
 import io.github.johnnycube.poctos.feature.logs.resources.logs_ended_empty_title
@@ -89,14 +93,17 @@ import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
+import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.offersKeys
+import io.github.johnnycube.poctos.ui.keys.requestFocusIfThere
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.LARGE_FONT_SCALE
 import io.github.johnnycube.poctos.ui.text.UntrustedString
 import io.github.johnnycube.poctos.ui.text.UntrustedText
-import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.text.detailLines
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlinx.coroutines.delay
@@ -162,6 +169,13 @@ fun LogsScreen(
         filter = text
         onIntent(LogsIntent.FilterChanged(text))
     }
+    val filterFocus = remember { FocusRequester() }
+    val modes = LocalInputModeManager.current
+    // What clears the filter goes with it, so a keyboard goes on in the field.
+    val clearFilter: () -> Unit = {
+        setFilter("")
+        if (modes.inputMode == InputMode.Keyboard) filterFocus.requestFocusIfThere()
+    }
     val copy: () -> Unit = {
         val taken = LogCopy.of(state.rows)
         if (taken.lines > 0) {
@@ -171,14 +185,14 @@ fun LogsScreen(
     }
     val fontScale = LocalDensity.current.fontScale
     val largeFont = fontScale >= LARGE_FONT_SCALE
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.FILTER to { filterFocus.requestFocusIfThere() }))) {
         val wide = maxWidth >= WideLogMinWidth * fontScale
         val wrap = state.wrap ?: (!wide || largeFont)
         // A long failure at a large font must not push the log off a phone: the banner's text scrolls within a third of it.
         val bannerMax = maxHeight * BANNER_SHARE
         Column(Modifier.fillMaxSize()) {
             Header(state, copyInTitle = largeFont, copy = copy)
-            Toolbar(state, onIntent, filter, setFilter, wrap, stacked = !wide, withCopy = !largeFont, copy = copy)
+            Toolbar(state, onIntent, filter, setFilter, clearFilter, filterFocus, wrap, stacked = !wide, withCopy = !largeFont, copy = copy)
             CopiedNotice(state.copied, onIntent)
             // Said, not drawn: the service id goes through the same escaping as the text on screen.
             val opening = stringResource(Res.string.logs_opening, spoken(sourceName(state.route.source)), spoken(state.route.hostname))
@@ -195,7 +209,7 @@ fun LogsScreen(
                         stringResource(Res.string.logs_filtered_empty_title),
                         stringResource(Res.string.logs_filtered_empty),
                         Modifier.testTag(LogsTags.EMPTY),
-                    ) { RowAction(onClick = { setFilter("") }) { Text(stringResource(Res.string.logs_filter_clear)) } }
+                    ) { RowAction(onClick = clearFilter) { Text(stringResource(Res.string.logs_filter_clear)) } }
                     // While the log opens it is not known to be empty: only the activity runs, and "No lines yet" waits until
                     // the log has stayed quiet, as pock8s keeps its loading apart from its empty log.
                     LogsContent.WAITING -> if (!state.opening || quiet) {
@@ -315,6 +329,8 @@ private fun Toolbar(
     onIntent: (LogsIntent) -> Unit,
     filter: String,
     setFilter: (String) -> Unit,
+    clearFilter: () -> Unit,
+    filterFocus: FocusRequester,
     wrap: Boolean,
     stacked: Boolean,
     withCopy: Boolean,
@@ -349,39 +365,39 @@ private fun Toolbar(
     val padding = Modifier.fillMaxWidth().padding(horizontal = Dimensions.ScreenInset, vertical = 6.dp)
     if (stacked) {
         Column(padding, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            FilterField(filter, setFilter, Modifier.fillMaxWidth())
+            FilterField(filter, setFilter, clearFilter, filterFocus, Modifier.fillMaxWidth())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { toggles() }
         }
     } else {
         Row(padding, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterField(filter, setFilter, Modifier.weight(1f).widthIn(max = FilterMaxWidth))
+            FilterField(filter, setFilter, clearFilter, filterFocus, Modifier.weight(1f).widthIn(max = FilterMaxWidth))
             toggles()
         }
     }
 }
 
 @Composable
-private fun FilterField(filter: String, setFilter: (String) -> Unit, modifier: Modifier) {
+private fun FilterField(filter: String, setFilter: (String) -> Unit, clear: () -> Unit, focus: FocusRequester, modifier: Modifier) {
     // A filter is technical text that may name a host or a secret: the keyboard is asked not to learn it or correct it,
     // as the typed hostname of a write is (review of 0.5.1, L4). The box keeps the row's weight for the field.
     Box(modifier) {
-        PrivateKeyboard { FilterTextField(filter, setFilter) }
+        PrivateKeyboard { FilterTextField(filter, setFilter, clear, focus) }
     }
 }
 
 @Composable
-private fun FilterTextField(filter: String, setFilter: (String) -> Unit) {
+private fun FilterTextField(filter: String, setFilter: (String) -> Unit, clear: () -> Unit, focus: FocusRequester) {
     val colors = PoctosTheme.colors
     OutlinedTextField(
         value = filter,
         onValueChange = setFilter,
-        modifier = Modifier.fillMaxWidth().testTag(LogsTags.FILTER),
+        modifier = Modifier.fillMaxWidth().testTag(LogsTags.FILTER).focusRequester(focus),
         singleLine = true,
         textStyle = PoctosTheme.type.monoSmall,
         placeholder = { Text(stringResource(Res.string.logs_filter_placeholder)) },
         leadingIcon = { Icon(PoctosIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
         trailingIcon = if (filter.isNotEmpty()) {
-            { IconAction(PoctosIcons.Close, stringResource(Res.string.logs_filter_clear), { setFilter("") }, tint = colors.textMuted) }
+            { IconAction(PoctosIcons.Close, stringResource(Res.string.logs_filter_clear), clear, tint = colors.textMuted) }
         } else {
             null
         },
