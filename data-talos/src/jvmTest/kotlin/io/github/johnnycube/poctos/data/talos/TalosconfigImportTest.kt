@@ -9,6 +9,8 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
 import io.github.johnnycube.poctos.domain.model.TalosconfigText
+import org.bouncycastle.asn1.x500.X500NameBuilder
+import org.bouncycastle.asn1.x500.style.BCStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import java.security.MessageDigest
@@ -81,6 +83,24 @@ class TalosconfigImportTest {
             assertEquals(RoleAdvice.ADMIN, roles(padded).advice, padded)
         }
         assertEquals(listOf("a, b+c"), roles("a, b+c").names)
+    }
+
+    /**
+     * Review L4: one part of a subject may hold several attributes. Go takes each by its own type, whatever stands beside
+     * it: the organizations are the roles, and the last common name is the name.
+     */
+    @Test
+    fun onlyAnOrganizationIsARoleAlsoBesideAnotherAttribute() = runTest {
+        val subject = X500NameBuilder(BCStyle.INSTANCE)
+            .addMultiValuedRDN(arrayOf(BCStyle.CN, BCStyle.O, BCStyle.OU), arrayOf("os:admin", "os:reader", "os:operator"))
+            .addMultiValuedRDN(arrayOf(BCStyle.O, BCStyle.CN), arrayOf("team", "a, b"))
+            .build()
+        val (keys, certificate) = pki.client(name = subject)
+        val context = pki.context("lab", "10.0.0.1")
+            .copy(crt = TestPki.pem(certificate), key = TestPki.goEd25519KeyPem(keys))
+        val read = read(pki.talosconfig("lab", context)).contexts.single()
+        assertEquals(listOf("os:reader", "team"), read.roles.names)
+        assertEquals("a, b", read.certificate?.commonName)
     }
 
     @Test

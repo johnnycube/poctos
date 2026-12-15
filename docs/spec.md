@@ -163,7 +163,8 @@ the two of the content library with 1.15. Until 0.5.1 poctos knew only the five 
 Talos trims each organization (Go's `strings.TrimSpace`) and then compares it exactly, so `" os:admin"` is admin to it.
 The advice reads a name the same way (`TalosRole.asTalosReads`; P2-32). The write check does not: a role with blanks
 around it warns and never opens poctos's own writes, and the review says so. poctos reads the organizations as they stand
-in the certificate, without the escaping of a printed name, and keeps the blanks in the database, so the difference
+in the certificate, without the escaping of a printed name and one attribute at a time, as Go does: a common name in the
+same part of the subject is no role. It keeps the blanks in the database, so the difference
 survives a restart.
 
 Reading needs `os:reader`, `os:operator` or `os:admin` (`machined.go`). A certificate that only writes, or only

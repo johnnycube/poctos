@@ -385,8 +385,9 @@ internal class FakeWrites(private val containerMode: Boolean = false) {
     private fun roles(call: RecordedRequest): Set<String> {
         val certificate = call.handshake!!.peerCertificates.first() as X509Certificate
         return org.bouncycastle.asn1.x500.X500Name(certificate.subjectX500Principal.name)
-            .getRDNs(org.bouncycastle.asn1.x500.style.BCStyle.O)
-            .flatMap { rdn -> rdn.typesAndValues.map { it.value.toString() } }
+            .rdNs.flatMap { it.typesAndValues.toList() }
+            .filter { it.type == org.bouncycastle.asn1.x500.style.BCStyle.O }
+            .map { it.value.toString() }
             .toSet()
     }
 

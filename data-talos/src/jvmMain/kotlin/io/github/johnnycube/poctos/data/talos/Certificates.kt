@@ -3,7 +3,7 @@ package io.github.johnnycube.poctos.data.talos
 import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
 import io.github.johnnycube.poctos.domain.port.CertificateDates
-import org.bouncycastle.asn1.ASN1Encodable
+import org.bouncycastle.asn1.ASN1ObjectIdentifier
 import org.bouncycastle.asn1.ASN1String
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
 import org.bouncycastle.asn1.x500.style.BCStyle
@@ -44,17 +44,22 @@ internal object Certificates {
         CaFingerprint(MessageDigest.getInstance("SHA-256").digest(certificate.encoded).toHex())
 
     /** The subject's organizations: Talos encodes the client's roles there. */
-    fun organizations(certificate: X509CertificateHolder): List<String> =
-        certificate.subject.getRDNs(BCStyle.O).flatMap { rdn -> rdn.typesAndValues.map { textOf(it.value) } }
+    fun organizations(certificate: X509CertificateHolder): List<String> = subject(certificate, BCStyle.O)
+
+    /** The last one, as Go's `pkix.Name` has it. */
+    fun commonName(certificate: X509CertificateHolder): String? = subject(certificate, BCStyle.CN).lastOrNull()
 
     /**
+     * The subject's attributes of one [type], as Go's `pkix.Name` reads them: one by one, whatever else stands in the same
+     * part of the name. `getRDNs(O)` gives whole parts, so a common name beside an organization was taken for a role.
+     *
      * The text itself, as Go hands it to Talos. `IETFUtils.valueToString` is for X.500 names written as text: it puts a
      * backslash before a blank at either end and before a comma or a plus, so `" os:admin"` was no role to poctos (P2-32).
      */
-    private fun textOf(value: ASN1Encodable): String = (value as? ASN1String)?.string ?: IETFUtils.valueToString(value)
-
-    fun commonName(certificate: X509CertificateHolder): String? =
-        certificate.subject.getRDNs(BCStyle.CN).firstOrNull()?.first?.value?.let(IETFUtils::valueToString)
+    private fun subject(certificate: X509CertificateHolder, type: ASN1ObjectIdentifier): List<String> =
+        certificate.subject.rdNs.flatMap { it.typesAndValues.toList() }
+            .filter { it.type == type }
+            .map { (it.value as? ASN1String)?.string ?: IETFUtils.valueToString(it.value) }
 
     fun keyAlgorithm(certificate: X509CertificateHolder): KeyAlgorithm =
         algorithmOf(certificate.subjectPublicKeyInfo.algorithm.algorithm.id)

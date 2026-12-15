@@ -60,9 +60,10 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         keys: KeyPair = ed25519(),
         notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
         notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+        name: X500Name? = null,
     ): Pair<KeyPair, X509Certificate> {
         // The organizations as they are, not parsed from a text: a hand-made certificate may hold anything in them.
-        val subject = X500NameBuilder(BCStyle.INSTANCE).apply {
+        val subject = name ?: X500NameBuilder(BCStyle.INSTANCE).apply {
             if (roles.isEmpty()) {
                 addRDN(BCStyle.CN, "nobody")
             } else {
