@@ -184,7 +184,9 @@ class TalosWriteChannelsTest {
 
     /**
      * What leaves must be the confirmed write: another node, another action, a power cycle or force is refused at the
-     * check. Every other action of the library is tried, so one it gets later, its upgrade for example (Q66), is too.
+     * check. Reboot and shutdown differ in the reboot mode too, which only a reboot has, so this test stays green for a
+     * check that does not look at the action; WriterBytecodeTest holds that it does. Every action the library gets later,
+     * its upgrade for example (Q66), is tried here too.
      */
     @Test
     fun anAttemptThatIsNotTheConfirmedWriteSendsNothing() = runTest {
