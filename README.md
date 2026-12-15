@@ -12,7 +12,7 @@ behind a write window. The sibling of [pock8s](https://github.com/johnnycube/poc
 the same design and the same quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath.
 Android first. Kotlin Multiplatform, Compose Multiplatform.
 
-## Status: 0.5.0
+## Status: 0.5.1
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
 window. Signed APKs are attached to the [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium
