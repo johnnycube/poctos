@@ -40,7 +40,7 @@ import kotlin.test.assertTrue
 class MachineKeysUiTest {
     /** The platform's time of a key event, which a desktop test has not. */
     private var keyTime = 0L
-    private val keys = ScreenKeys(eventTime = { keyTime })
+    private val keys = ScreenKeys(eventTime = { keyTime }, newPress = { false })
     private val asked = mutableListOf<MembersIntent>()
     private val writes = mutableListOf<WriteIntent>()
 

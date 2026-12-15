@@ -41,8 +41,12 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.isOutOfBounds
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
@@ -201,6 +205,9 @@ private class Hold(private val scope: CoroutineScope, private val now: () -> Sur
         // A finger on a button held by a key, or the other way round: neither is a clear act.
         if (press != null) return end()
         val around = now()
+        // It could send nothing, and the button must not ask to let go for nothing.
+        val others = (around.keys?.fingers ?: 0) - if (by is PointerId) 1 else 0
+        if (others > 0 || !around.window.isWindowFocused) return
         press = Press(by, at, around.label, around.keys?.disturbances)
         phase = HoldPhase.RUNNING
         timer = scope.launch {
@@ -260,6 +267,7 @@ private class Hold(private val scope: CoroutineScope, private val now: () -> Sur
 
 private suspend fun PointerInputScope.holdByTouch(hold: Hold) = awaitEachGesture {
     val down = awaitFirstDown()
+    if (otherMouseButton(down)) return@awaitEachGesture
     down.consume()
     hold.begin(down.id, down.uptimeMillis)
     try {
@@ -275,12 +283,16 @@ private suspend fun PointerInputScope.holdByTouch(hold: Hold) = awaitEachGesture
 private suspend fun AwaitPointerEventScope.awaitPlainUp(finger: PointerId): PointerInputChange? {
     while (true) {
         val change = awaitPointerEvent().changes.firstOrNull { it.id == finger }
-        if (change == null || leftTheButton(change)) return null
+        if (change == null || leftTheButton(change) || otherMouseButton(change)) return null
         if (change.changedToUp()) return change
         // Consumed: a scroll took it, or the platform canceled it, which Compose reports as a consumed release.
         if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) return null
     }
 }
+
+/** A mouse holds with its primary button alone; a finger and a stylus have none. */
+private fun AwaitPointerEventScope.otherMouseButton(change: PointerInputChange): Boolean =
+    change.type == PointerType.Mouse && change.pressed && currentEvent.buttons.run { !isPrimaryPressed || isSecondaryPressed || isTertiaryPressed }
 
 /** A busy phone hands several moves over as one, so the places between count too. */
 private fun AwaitPointerEventScope.leftTheButton(change: PointerInputChange): Boolean {

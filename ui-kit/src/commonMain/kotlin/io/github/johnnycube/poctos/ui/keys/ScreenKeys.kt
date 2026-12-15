@@ -33,12 +33,16 @@ import androidx.compose.ui.input.key.type
  * that a key let go was taken away instead, as Android says when the window lost the focus under a held key. [eventTime]
  * is when the key was pressed or let go, in the platform's milliseconds and not when the app came to it; null where the
  * platform does not say, and then no hold by key confirms ([HoldToConfirmButton][io.github.johnnycube.poctos.ui.write.HoldToConfirmButton]).
+ * [newPress] is the platform's word that a key down begins a press and repeats none. The same key comes down anew while it
+ * is held when its release was lost, or on a second keyboard. Without that word every key down counts as new, so a hold
+ * whose key repeats confirms nothing.
  */
 @Stable
 class ScreenKeys(
     private val unlocked: () -> Boolean = { true },
     private val canceled: (KeyEvent) -> Boolean = { false },
     private val eventTime: (KeyEvent) -> Long? = { null },
+    private val newPress: (KeyEvent) -> Boolean = { true },
 ) {
     internal class Offer(val rank: Int) {
         /** State, for [available]; the actions are not, as they are only called. */
@@ -74,6 +78,9 @@ class ScreenKeys(
      */
     internal var disturbances by mutableIntStateOf(0)
         private set
+
+    /** How many fingers are on the window, wherever they are. */
+    internal var fingers: Int = 0
 
     internal fun disturb() {
         disturbances++
@@ -111,7 +118,7 @@ class ScreenKeys(
         when (event.type) {
             KeyEventType.KeyDown -> {
                 repeated = !held.add(event.key)
-                if (!repeated) disturb()
+                if (!repeated || newPress(event)) disturb()
                 return repeated && event.key in acted
             }
             KeyEventType.KeyUp -> letGo(event.key)

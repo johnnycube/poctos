@@ -3,13 +3,19 @@ package io.github.johnnycube.poctos.ui.write
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -28,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -158,6 +165,40 @@ class WriteConfirmationTest {
         assertEquals(emptyList(), confirmed)
         hold(5_000, 6_000)
         held()
+    }
+
+    /** Reviews H1 and H5: without the platform's word a repeat may be a new press, and a window lost without a frame counts too. */
+    @OptIn(InternalComposeUiApi::class)
+    @Test
+    fun aRepeatOfUnknownOriginAndALostWindowDoNotConfirm() {
+        val window = object : WindowInfo {
+            override var isWindowFocused by mutableStateOf(true)
+        }
+        runDesktopComposeUiTest(width = 400, height = 400, testTimeout = 5.minutes) {
+            val keys = ScreenKeys(eventTime = { mainClock.currentTime })
+            setContent {
+                PoctosTheme(ThemeVariant.DARK) {
+                    CompositionLocalProvider(LocalWindowInfo provides window) {
+                        KeyHost(keys) { WriteConfirmation(WriteFriction.Hold, ACTION, "Keep running", { confirmed += it }, {}) }
+                    }
+                }
+            }
+            mainClock.autoAdvance = false
+            val button = onNodeWithContentDescription(ACTION)
+            button.requestFocus()
+            fun key(type: KeyEventType) = button.performKeyPress(KeyEvent(Key.Enter, type))
+            key(KeyEventType.KeyDown)
+            mainClock.advanceTimeBy(1_200)
+            key(KeyEventType.KeyDown)
+            key(KeyEventType.KeyUp)
+            assertEquals(emptyList(), confirmed, "a repeat")
+            mainClock.advanceTimeBy(500)
+            button.performTouchInput { down(center) }
+            mainClock.advanceTimeBy(1_200)
+            window.isWindowFocused = false
+            button.performTouchInput { up() }
+            assertEquals(emptyList(), confirmed, "a lost window")
+        }
     }
 
     /** Another machine or another unknown attempt is another question, also when it comes back to the first. */

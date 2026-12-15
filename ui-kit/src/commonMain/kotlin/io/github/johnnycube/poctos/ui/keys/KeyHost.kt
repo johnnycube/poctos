@@ -35,8 +35,9 @@ fun KeyHost(keys: ScreenKeys, modifier: Modifier = Modifier, content: @Composabl
             .pointerInput(keys) {
                 awaitPointerEventScope {
                     while (true) {
-                        val fingers = awaitPointerEvent(PointerEventPass.Initial).changes.count { it.pressed || it.previousPressed }
-                        if (fingers > 1) keys.disturb()
+                        val touches = awaitPointerEvent(PointerEventPass.Initial).changes
+                        keys.fingers = touches.count { it.pressed }
+                        if (touches.count { it.pressed || it.previousPressed } > 1) keys.disturb()
                     }
                 }
             }

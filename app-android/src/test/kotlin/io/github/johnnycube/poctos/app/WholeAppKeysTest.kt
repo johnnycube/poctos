@@ -518,9 +518,11 @@ class WholeAppKeysTest {
     }
 
     /** A key event of the time [at], which reaches the app only now. */
-    private fun sendLate(down: Long, at: Long, action: Int, code: Int = KeyEvent.KEYCODE_ENTER, repeat: Int = 0) = compose.runOnUiThread {
-        compose.activity.dispatchKeyEvent(KeyEvent(down, at, action, code, repeat))
-    }
+    private fun sendLate(down: Long, at: Long, action: Int, code: Int = KeyEvent.KEYCODE_ENTER, repeat: Int = 0, keyboard: Int = 1) =
+        compose.runOnUiThread { compose.activity.dispatchKeyEvent(KeyEvent(down, at, action, code, repeat, 0, keyboard, 0)) }
+
+    private fun holdWords() =
+        compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
 
     /** A touch of the time [at] at the middle of the button of a reboot, or [aside] of it. */
     private fun touch(down: Long, at: Long, action: Int, aside: Offset = Offset.Zero) {
@@ -651,6 +653,159 @@ class WholeAppKeysTest {
         finger("the window lost the focus") { focusWindow(false).also { focusWindow(true) } }
 
         key("a lock") { compose.runOnUiThread { lock.lockNow() } }
+    }
+
+    /** Review H1: a press is new by the platform's word, also when the release before it was lost or another keyboard has the key down. */
+    @Test
+    fun `two taps of a key are no hold`() {
+        val wait = focusedHold()
+        for (second in listOf(1, 2)) {
+            val first = SystemClock.uptimeMillis()
+            sendLate(first, first, KeyEvent.ACTION_DOWN)
+            wait(1_200)
+            val again = SystemClock.uptimeMillis()
+            sendLate(again, again, KeyEvent.ACTION_DOWN, keyboard = second)
+            sendLate(again, again + 50, KeyEvent.ACTION_UP, keyboard = second)
+            wait(300)
+            assertEquals(0, sent(), "the second tap on keyboard $second")
+            sendLate(first, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP)
+            wait(300)
+            assertEquals(0, sent(), "and the first key let go")
+        }
+        val whole = SystemClock.uptimeMillis()
+        sendLate(whole, whole, KeyEvent.ACTION_DOWN)
+        for (repeat in 1..20) {
+            wait(60)
+            sendLate(whole, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, repeat = repeat)
+        }
+        assertEquals("Let go to confirm", holdWords())
+        sendLate(whole, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP)
+        assertEquals(1, sent(), "a proper hold with its repeats")
+    }
+
+    /** Review H2: a hold that could send nothing does not begin, so the button never asks to let go for nothing. */
+    @Test
+    fun `no hold begins in a window behind another or beside a resting finger`() {
+        val wait = focusedHold()
+        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
+
+        fun behind(comes: Boolean) {
+            focusWindow(false)
+            wait(100)
+            val down = SystemClock.uptimeMillis()
+            touch(down, down, MotionEvent.ACTION_DOWN)
+            if (comes) focusWindow(true)
+            wait(1_200)
+            assertEquals("Press and hold", holdWords(), "the focus comes: $comes")
+            touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP)
+            wait(300)
+            assertEquals(0, sent(), "the focus comes: $comes")
+            focusWindow(true)
+            wait(100)
+        }
+        behind(comes = false)
+        behind(comes = true)
+
+        val rest = place - Offset(0f, 120f)
+        val down = SystemClock.uptimeMillis()
+        compose.runOnUiThread { dispatch(fingers(down, down, MotionEvent.ACTION_DOWN, listOf(rest))) }
+        wait(100)
+        for (action in listOf(MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP)) {
+            val second = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+            compose.runOnUiThread { dispatch(fingers(down, SystemClock.uptimeMillis(), second, listOf(rest, place))) }
+            wait(1_200)
+            assertEquals("Press and hold", holdWords())
+        }
+        val key = SystemClock.uptimeMillis()
+        compose.onNodeWithContentDescription("Reboot $WORKER").requestFocus()
+        sendLate(key, key, KeyEvent.ACTION_DOWN)
+        wait(1_200)
+        assertEquals("Press and hold", holdWords(), "a key beside the finger")
+        sendLate(key, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP)
+        compose.runOnUiThread { dispatch(fingers(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, listOf(rest))) }
+        wait(300)
+        assertEquals(0, sent())
+        val whole = SystemClock.uptimeMillis()
+        touch(whole, whole, MotionEvent.ACTION_DOWN)
+        touch(whole, whole + 1_000, MotionEvent.ACTION_UP)
+        assertEquals(1, sent(), "alone and in front")
+    }
+
+    /** Review H4: what a mouse does with its other buttons confirms nothing anywhere else either. */
+    @Test
+    fun `only the primary button of a mouse holds`() {
+        val wait = focusedHold()
+        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
+        fun pointer(tool: Int, source: Int, vararg buttons: Int) {
+            val down = SystemClock.uptimeMillis()
+            for ((step, pressed) in (buttons.toList() + 0).withIndex()) {
+                val action = if (step == 0) MotionEvent.ACTION_DOWN else if (step == buttons.size) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
+                val id = MotionEvent.PointerProperties().apply { id = 0; toolType = tool }
+                val at = MotionEvent.PointerCoords().apply { x = place.x; y = place.y }
+                compose.runOnUiThread {
+                    dispatch(MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, arrayOf(id), arrayOf(at), 0, pressed, 1f, 1f, 3, 0, source, 0))
+                }
+                wait(1_200)
+            }
+        }
+        val (mouse, primary, secondary) = Triple(MotionEvent.TOOL_TYPE_MOUSE, MotionEvent.BUTTON_PRIMARY, MotionEvent.BUTTON_SECONDARY)
+        pointer(mouse, InputDevice.SOURCE_MOUSE, secondary)
+        assertEquals(0, sent(), "the secondary button")
+        pointer(mouse, InputDevice.SOURCE_MOUSE, MotionEvent.BUTTON_TERTIARY)
+        assertEquals(0, sent(), "the wheel")
+        pointer(mouse, InputDevice.SOURCE_MOUSE, primary, primary or secondary, primary)
+        assertEquals(0, sent(), "the secondary button in between")
+        pointer(mouse, InputDevice.SOURCE_MOUSE, primary)
+        assertEquals(1, sent(), "the primary button")
+    }
+
+    @Test
+    fun `a stylus holds like a finger`() {
+        val wait = focusedHold()
+        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val id = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+            val at = MotionEvent.PointerCoords().apply { x = place.x; y = place.y }
+            compose.runOnUiThread {
+                dispatch(
+                    MotionEvent.obtain(
+                        down, SystemClock.uptimeMillis(), action, 1, arrayOf(id), arrayOf(at), 0, 0, 1f, 1f, 4, 0, InputDevice.SOURCE_STYLUS, 0,
+                    ),
+                )
+            }
+            wait(1_100)
+        }
+        assertEquals(1, sent())
+    }
+
+    /** Review H5: the release looks for itself; no frame comes between it and what went before. */
+    @Test
+    fun `a key elsewhere ends the hold of a finger, also without a frame between`() {
+        val wait = focusedHold()
+        compose.onNodeWithText("Keep running").requestFocus()
+        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
+        for (frames in listOf(true, false)) {
+            val down = SystemClock.uptimeMillis()
+            touch(down, down, MotionEvent.ACTION_DOWN)
+            wait(1_200)
+            val key = SystemClock.uptimeMillis()
+            fun letter() = listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)
+                .forEach { compose.activity.dispatchKeyEvent(KeyEvent(key, key, it, KeyEvent.KEYCODE_A, 0)) }
+            fun release() = dispatch(fingers(down, key, MotionEvent.ACTION_UP, listOf(place)))
+            if (frames) {
+                compose.runOnUiThread(::letter)
+                wait(100)
+                compose.runOnUiThread(::release)
+            } else {
+                compose.runOnUiThread {
+                    letter()
+                    release()
+                }
+            }
+            wait(300)
+            assertEquals(0, sent(), "frames between: $frames")
+        }
     }
 
     /** A second finger comes down on the text above the button, and goes. */

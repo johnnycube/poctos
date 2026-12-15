@@ -113,6 +113,7 @@ private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview) {
             unlocked = { graph.appLock.unlocked },
             canceled = { it.nativeKeyEvent.isCanceled },
             eventTime = { it.nativeKeyEvent.eventTime },
+            newPress = { it.nativeKeyEvent.repeatCount == 0 },
         )
     }
     val view = LocalView.current
