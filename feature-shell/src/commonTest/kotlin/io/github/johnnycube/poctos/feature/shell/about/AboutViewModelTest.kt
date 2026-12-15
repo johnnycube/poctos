@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.WebLink
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeWebBrowser
+import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.usecase.about.OpenWebLink
 import io.github.johnnycube.poctos.feature.shell.ShellNavigator
 import io.github.johnnycube.poctos.navigation.Route
@@ -19,6 +20,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AboutViewModelTest {
@@ -26,6 +29,7 @@ class AboutViewModelTest {
     private val navigator = ShellNavigator(SavedStateHandle()).apply { drill(Route.About) }
     private val browser = FakeWebBrowser()
     private val sessions = FakeClusterSessions()
+    private val time = TestTime()
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -33,20 +37,23 @@ class AboutViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun TestScope.about() = AboutUseCases("1.2.3", OpenWebLink(browser, sessions)).viewModel(navigator, backgroundScope)
+    private fun TestScope.about() = AboutUseCases("1.2.3", OpenWebLink(browser, sessions), time).viewModel(navigator, backgroundScope)
 
     @Test
     fun theVersionIsTheBuildsAndALinkGoesToTheBrowser() = runTest(dispatcher) {
         val about = about()
         assertEquals(AboutState("1.2.3"), about.state.value)
-        WebLink.entries.forEach { about.onIntent(AboutIntent.OpenLink(it)) }
+        WebLink.entries.forEach {
+            about.onIntent(AboutIntent.OpenLink(it))
+            time.advanceBy(2.seconds)
+        }
         assertEquals(WebLink.entries.toList(), browser.opened.toList())
         assertEquals(AboutState("1.2.3"), about.state.value)
         assertEquals(Route.About, navigator.stack.value.top, "Back in the browser returns to About")
     }
 
     @Test
-    fun withoutABrowserTheLinkSaysSoUntilOneOpensOrTheScreenIsLeft() = runTest(dispatcher) {
+    fun aLinkThatDidNotOpenSaysSoUntilOneOpensOrTheScreenIsLeft() = runTest(dispatcher) {
         browser.installed = false
         val about = about()
         about.onIntent(AboutIntent.OpenLink(WebLink.SOURCE))
@@ -58,9 +65,25 @@ class AboutViewModelTest {
         assertNull(about.state.value.notOpened)
 
         browser.installed = false
+        time.advanceBy(2.seconds)
         about.onIntent(AboutIntent.OpenLink(WebLink.SOURCE))
+        assertEquals(WebLink.SOURCE, about.state.value.notOpened)
         navigator.back()
         assertNull(about.state.value.notOpened, "system Back goes past the screen")
+    }
+
+    /** Two links at once count as a double tap as well; after a second a tap is meant, the same link again too. */
+    @Test
+    fun aDoubleTapOpensTheAddressOnceAndALaterTapOpensItAgain() = runTest(dispatcher) {
+        val about = about()
+        about.onIntent(AboutIntent.OpenLink(WebLink.SOURCE))
+        time.advanceBy(150.milliseconds)
+        about.onIntent(AboutIntent.OpenLink(WebLink.SOURCE))
+        about.onIntent(AboutIntent.OpenLink(WebLink.LIBRARY))
+        assertEquals(listOf(WebLink.SOURCE), browser.opened.toList())
+        time.advanceBy(1.seconds)
+        about.onIntent(AboutIntent.OpenLink(WebLink.SOURCE))
+        assertEquals(listOf(WebLink.SOURCE, WebLink.SOURCE), browser.opened.toList())
     }
 
     @Test

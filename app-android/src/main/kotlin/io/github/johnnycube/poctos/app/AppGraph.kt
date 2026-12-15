@@ -252,9 +252,14 @@ interface AppGraph {
     /** The version is the installed package's, so the screen shows what Android shows. */
     @Provides
     @SingleIn(AppScope::class)
-    fun provideAboutUseCases(application: Application, openWebLink: OpenWebLink): AboutUseCases = AboutUseCases(
+    fun provideAboutUseCases(
+        application: Application,
+        openWebLink: OpenWebLink,
+        timeSource: TimeSource.WithComparableMarks,
+    ): AboutUseCases = AboutUseCases(
         version = application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty(),
         openWebLink = openWebLink,
+        timeSource = timeSource,
     )
 
     @Provides
