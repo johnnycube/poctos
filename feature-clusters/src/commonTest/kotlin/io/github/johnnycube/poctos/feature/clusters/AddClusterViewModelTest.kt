@@ -256,6 +256,9 @@ class AddClusterViewModelTest {
             go.complete(Unit)
             val expected = if (opened) before else AddClusterState(importCut = ImportCut(listOf("lab"), emptyList()))
             assertEquals(expected, add.state.value)
+            // It was there to read, so the next lock takes it away, though no unlock came after it.
+            vault.lock()
+            assertEquals(AddClusterState(), add.state.value)
         }
     }
 

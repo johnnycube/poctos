@@ -68,6 +68,9 @@ class AddClusterViewModel(
     /** The app was unlocked since [AddClusterState.importCut] was set, so it was there to read: the next lock takes it away. */
     private var importCutShown = false
 
+    /** What this ViewModel heard last: the app locked, the import left, or neither. */
+    private var gone: Gone? = null
+
     init {
         val locked = observeVaultState().map { it == VaultState.Locked }
         val onStack = navigator.stack.map { Route.AddCluster in it.routes }
@@ -80,8 +83,9 @@ class AddClusterViewModel(
                 }
             }
                 .distinctUntilChanged()
-                .collect { gone ->
-                    when (gone) {
+                .collect { now ->
+                    gone = now
+                    when (now) {
                         // A pick still waiting has no screen any more: end it, and the read it would start.
                         Gone.LEFT -> {
                             sources.cancel()
@@ -289,7 +293,8 @@ class AddClusterViewModel(
     private fun cutShort(run: ImportRun) {
         if (importRun !== run) return
         importRun = null
-        importCutShown = false
+        // Still importing, so the lock that cut it off was not heard yet; else this can come after the unlock already.
+        importCutShown = !mutableState.value.importing && gone == null
         val cut = ImportCut(run.stored.toList(), run.names - run.stored.toSet())
         mutableState.update {
             when {
