@@ -399,7 +399,8 @@ private fun FilterTextField(filter: String, setFilter: (String) -> Unit) {
  * all fit, and that the lock takes the copy off the clipboard. Gone after [COPIED_SHOWN_MILLIS], or as soon as the copy
  * left the clipboard (cleared, replaced, or the app locked): it would no longer say what the clipboard holds (pock8s's
  * third device walk, S9; the notice came back with the log after the unlock). A copy the platform refused says so in the
- * same place and for the same time, whatever the clipboard holds.
+ * same place and for the same time, and goes at a lock too, which the ViewModel sees. It says nothing of what the
+ * clipboard holds: an earlier copy may be cleared while it shows.
  */
 @Composable
 private fun CopiedNotice(copied: Copied?, onIntent: (LogsIntent) -> Unit) {

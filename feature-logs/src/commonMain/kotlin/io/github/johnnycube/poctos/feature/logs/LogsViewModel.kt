@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -127,10 +128,25 @@ class LogsViewModel(
                 updateView { it.copy(selected = row) }
             }
             LogsIntent.CloseLine -> updateView { it.copy(selected = null) }
-            is LogsIntent.Copied -> updateView { it.copy(copied = Copied(intent.lines, intent.of, intent.refused)) }
+            is LogsIntent.Copied -> {
+                val copied = Copied(intent.lines, intent.of, intent.refused)
+                updateView { it.copy(copied = copied) }
+                if (copied.refused) endAtLock(copied)
+            }
             LogsIntent.CopiedSaid -> updateView { it.copy(copied = null) }
             LogsIntent.Retry -> attempts.update { it + 1 }
             LogsIntent.Resolve -> viewModelScope.launch { useCases.requestLocalNetworkAccess() }
+        }
+    }
+
+    /**
+     * Takes the notice of a refused copy away at a lock. The notice of a copy goes by itself then, as the copier says that
+     * the copy is gone; a refusal has no copy, and the lock removes the screen that counts the notice's seconds.
+     */
+    private fun endAtLock(refusal: Copied) {
+        viewModelScope.launch {
+            useCases.whileUnlocked { view.first { it.copied != refusal } }
+            updateView { if (it.copied == refusal) it.copy(copied = null) else it }
         }
     }
 

@@ -333,6 +333,31 @@ class LogsViewModelTest {
         assertEquals(Copied(3000, 5000, refused = true), logs.state.copied)
     }
 
+    /**
+     * Review of 0.5.1 (B1p), L1: the notice of a refused copy goes at a lock, as the other does when the lock clears the
+     * copy. The lock removes the screen and its ten seconds with it, so the notice came back with the log after the unlock.
+     */
+    @Test
+    fun aRefusedCopysNoticeGoesAtALock() = runTest {
+        val logs = shown()
+        logs.viewModel.onIntent(LogsIntent.Copied(lines = 3000, of = 3000, refused = true))
+        runCurrent()
+        assertEquals(Copied(3000, 3000, refused = true), logs.state.copied, "said while unlocked")
+
+        sessions.disposeAll()
+        runCurrent()
+        assertNull(logs.state.copied, "gone with the lock")
+        sessions.resume()
+        runCurrent()
+        assertNull(logs.state.copied, "and not back after the unlock")
+
+        logs.viewModel.onIntent(LogsIntent.Copied(lines = 2, of = 2, refused = true))
+        logs.viewModel.onIntent(LogsIntent.Copied(lines = 1, of = 1))
+        sessions.disposeAll()
+        runCurrent()
+        assertEquals(Copied(1, 1), logs.state.copied, "the lock ends a refusal only; the copier ends the notice of a copy")
+    }
+
     /** Granted in place, every screen loads again by itself, and so does the log: from its start, as none was read. */
     @Test
     fun aLocalNetworkRefusalIsResolvedInPlace() = runTest {

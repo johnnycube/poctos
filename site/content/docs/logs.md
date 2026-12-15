@@ -40,19 +40,19 @@ title, so the log keeps its room.
 
 **Copy** puts the lines shown on the clipboard, one per line: all lines, or the matching ones while a filter is on.
 **Copy line** in a line's sheet copies that line. In the sheet you can also select part of the line, long-press and
-drag, and copy that: the menu offers **Copy** and **Select all**, and the copy gets the same protection below. Control characters, such as an escape, are left
-out of a copy, so a pasted line cannot hide or run anything you did not see; a carriage return or a line break inside
-a line becomes a space, so the words on either side stay apart, and tabs stay. A log holds a token or a password more
-often than it should, so poctos copies log lines as sensitive: Android does not show them in the clipboard preview,
-and keyboards that honour the flag keep them out of their clipboard history. poctos takes the copy off the clipboard
-after 60 seconds and when it locks, but only while the clipboard still holds that copy: what you copied since, in poctos or in another app, stays. Android lets
-poctos look at the clipboard only while poctos is in front, and poctos clears only its own copy, so a clear that falls
-due while you are away happens the moment you return to poctos; a screen turned off while poctos's window has the focus,
-with no screen saver over it, clears it at once. A keyboard's own clipboard history is out of its reach. A copy holds at
-most 200,000 characters; when the lines shown are more, poctos copies the newest lines that fit and says how many, and
-that it clears them as above. That notice stays about 10 seconds, and goes earlier once the copy is off the clipboard,
-cleared or replaced, and when poctos locks. Should Android refuse the lines as too large for its clipboard, poctos says
-that they could not be copied, and the clipboard is as it was. See
+drag, and copy that: the menu offers **Copy** and **Select all**, and the copy gets the same protection below. Control
+characters, such as an escape, are left out of a copy, so a pasted line cannot hide or run anything you did not see; a
+carriage return or a line break inside a line becomes a space, so the words on either side stay apart, and tabs stay. A
+log holds a token or a password more often than it should, so poctos copies log lines as sensitive: Android does not
+show them in the clipboard preview, and keyboards that honour the flag keep them out of their clipboard history. poctos
+takes the copy off the clipboard after 60 seconds and when it locks, but only while the clipboard still holds that copy:
+what you copied since, in poctos or in another app, stays. Android lets poctos look at the clipboard only while poctos
+is in front, and poctos clears only its own copy, so a clear that falls due while you are away happens the moment you
+return to poctos; a screen turned off while poctos's window has the focus, with no screen saver over it, clears it at
+once. A keyboard's own clipboard history is out of its reach. A copy holds at most 200,000 characters; when the lines
+shown are more, poctos copies the newest lines that fit and says how many, and that it clears them as above. That notice
+stays about 10 seconds, and goes earlier once the copy is off the clipboard, cleared or replaced, and when poctos locks.
+Should Android refuse the lines as too large for its clipboard, poctos says that they could not be copied. See
 [The clipboard](../app-lock/#the-clipboard).
 
 ## What poctos keeps
