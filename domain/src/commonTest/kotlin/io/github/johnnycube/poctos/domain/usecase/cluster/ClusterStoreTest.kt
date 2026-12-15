@@ -97,13 +97,27 @@ class ClusterStoreTest {
         }
     }
 
-    /** Neither half can be taken back and no row was written: the key waits for the sweep. */
+    /** A full disk refuses the save and the removal, and still reads: there is no row, so the key goes at once. */
     @Test
-    fun aKeyWhoseRowCouldNotBeRemovedGoesWithTheSweep() = runTest {
-        val broken = object : ClusterRepository by clusters {
+    fun aKeyGoesAtOnceWhenTheDatabaseOnlyReads() = runTest {
+        val full = object : ClusterRepository by clusters {
             override suspend fun save(cluster: TalosCluster) = error("disk full")
 
             override suspend fun remove(id: ClusterId) = error("disk full")
+        }
+        assertIs<Outcome.Failure>(ClusterStore(full, vault).store(lab, Fixtures.identity()))
+        assertTrue(vault.entries.isEmpty())
+    }
+
+    /** Nobody can tell whether there is a row: the key waits for the sweep, which finds none once the database reads. */
+    @Test
+    fun aKeyWhoseRowIsInDoubtWaitsForTheSweep() = runTest {
+        val broken = object : ClusterRepository by clusters {
+            override suspend fun save(cluster: TalosCluster) = error("cannot open")
+
+            override suspend fun remove(id: ClusterId) = error("cannot open")
+
+            override suspend fun find(id: ClusterId): TalosCluster? = throw NotImplementedError("out of memory, say")
         }
         val store = ClusterStore(broken, vault)
         assertIs<Outcome.Failure>(store.store(lab, Fixtures.identity()))

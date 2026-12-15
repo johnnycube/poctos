@@ -31,7 +31,7 @@ class ImportOnTheDatabaseTest {
 
     @Test
     fun `a database that cannot write is a failure and leaves no key behind`() = runTest {
-        db.exec("DROP TABLE cluster")
+        db.exec("PRAGMA query_only = ON")
         assertIs<Outcome.Failure>(import(listOf(Fixtures.context("lab"))))
         assertTrue(vault.entries.isEmpty(), "a private key without a cluster")
     }

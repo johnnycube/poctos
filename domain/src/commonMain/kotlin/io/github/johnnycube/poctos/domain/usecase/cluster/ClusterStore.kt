@@ -59,17 +59,23 @@ class ClusterStore(private val clusters: ClusterRepository, private val vault: C
     }
 
     /**
-     * The row first, and the key only once the row is gone: the save may have failed after it wrote, and a row keeps its
-     * key. If the row cannot be removed, by an exception or an error, both are left to the next [removeLeftBehind], which
-     * knows by then whether there is a row. What ended the save goes on as it was.
+     * The row first, and the key only once there is no row: the save may have failed after it wrote, and a row keeps its
+     * key. Where that cannot be told, both are left to the next [removeLeftBehind]. What ended the save goes on as it was.
      */
     private suspend fun takeBack(cluster: TalosCluster) {
+        if (isWithoutRow(cluster)) quietly { vault.delete(cluster.vaultRef) }
+    }
+
+    /** Removes the row. A database that refuses that, being full, may still say that there is none. An error counts as no answer. */
+    private suspend fun isWithoutRow(cluster: TalosCluster): Boolean = try {
+        clusters.remove(cluster.id)
+        true
+    } catch (_: Throwable) {
         try {
-            clusters.remove(cluster.id)
+            clusters.find(cluster.id) == null
         } catch (_: Throwable) {
-            return
+            false
         }
-        quietly { vault.delete(cluster.vaultRef) }
     }
 
     /**
