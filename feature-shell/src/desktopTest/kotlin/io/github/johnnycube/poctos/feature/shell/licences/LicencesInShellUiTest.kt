@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -15,14 +16,17 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.feature.shell.ShellIntent
-import io.github.johnnycube.poctos.feature.shell.ShellScreen
 import io.github.johnnycube.poctos.feature.shell.ShellSamples
+import io.github.johnnycube.poctos.feature.shell.ShellScreen
 import io.github.johnnycube.poctos.feature.shell.ShellState
 import io.github.johnnycube.poctos.feature.shell.ShellTags
 import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
+import io.github.johnnycube.poctos.ui.testing.focusedControl
+import io.github.johnnycube.poctos.ui.testing.press
+import io.github.johnnycube.poctos.ui.testing.walkByTab
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -122,5 +126,41 @@ class LicencesInShellUiTest {
         open("wire")
         onNodeWithTag(LicencesTags.TEXT_BACK).assertIsDisplayed()
         onNodeWithTag(LicencesTags.file("Apache-2.0.txt")).assertIsDisplayed()
+    }
+
+    /** By keyboard alone: every row in order, a text that the keys scroll, and back on the row that opened it. */
+    @Test
+    fun theListAndATextAreWalkedByKeyboard() {
+        for ((layout, width) in listOf(LayoutClass.COMPACT to 400, LayoutClass.MEDIUM to 700, LayoutClass.EXPANDED to 1280)) {
+            stack = DrillStack(Route.Home).push(Route.Licences)
+            runDesktopComposeUiTest(width = width, height = 860) {
+                setContent { Shell(layout) }
+                waitForIdle()
+                val ids = LicenceCatalogue.sections(LicenceFiles.entries).flatMap { it.entries }.map { it.id }
+                val rows = ids.map(LicencesTags::row)
+                assertEquals(listOf(LicencesTags.BACK) + rows, walkByTab(max = 200).take(rows.size + 1), "$layout")
+
+                val row = LicencesTags.row("jetbrains-mono")
+                // From the end of the long list Tab comes round to the first row in view; Shift with Tab goes up from there.
+                repeat(200) { if (focusedControl() != row) press(Key.Tab, shift = true) }
+                assertEquals(row, focusedControl(), "$layout")
+                press(Key.Enter)
+                assertEquals(Route.LicenceText("jetbrains-mono"), stack.top)
+                val back = onNodeWithTag(LicencesTags.TEXT_BACK)
+                back.assertIsDisplayed()
+                // On an expanded window the list stays beside the text, and Tab goes on to it.
+                repeat(200) { if (focusedControl() != LicencesTags.TEXT_BACK) press(Key.Tab) }
+                assertEquals(LicencesTags.TEXT_BACK, focusedControl())
+                press(Key.PageDown)
+                press(Key.PageDown)
+                back.assertIsNotDisplayed()
+                press(Key.DirectionDown)
+                press(Key.MoveHome)
+                back.assertIsDisplayed()
+                press(Key.Escape)
+                assertEquals(Route.Licences, stack.top)
+                if (layout != LayoutClass.EXPANDED) assertEquals(row, focusedControl(), "$layout")
+            }
+        }
     }
 }
