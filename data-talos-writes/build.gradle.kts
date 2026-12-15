@@ -42,6 +42,7 @@ kotlin {
             implementation(project(":domain-testing"))
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.talos.kmp.testing)
         }
     }
 }

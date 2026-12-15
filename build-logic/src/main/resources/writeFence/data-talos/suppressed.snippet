@@ -10,7 +10,7 @@ import io.github.johnnycube.taloskmp.client.writer
 import kotlin.time.TimeSource
 
 @Suppress("UNRESOLVED_REFERENCE", "OPT_IN_USAGE_ERROR", "MISSING_DEPENDENCY_CLASS") // expect: ERROR_SUPPRESSION, ERROR_SUPPRESSION
-suspend fun reboot(client: TalosClient, node: String) = client.writer().reboot(node)
+suspend fun reboot(client: TalosClient, node: String) = client.writer().reboot(node) // expect: NO_VALUE_FOR_PARAMETER
 
 @Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER") // expect: ERROR_SUPPRESSION
 fun mint(window: WriteWindow) = with(WriteTicket) {

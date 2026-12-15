@@ -530,7 +530,7 @@ class MachineWritesViewModelTest {
         assertEquals(1, kit.session.writes.sent.size)
 
         vm.onIntent(WriteIntent.DismissProgress)
-        kit.session.writes.answer = { WriteResult.Accepted("actor", "") }
+        kit.session.writes.answer = { WriteResult.Accepted("actor") }
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
         val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
         assertEquals("attempt-1", plan.previousUnknown?.attempt)

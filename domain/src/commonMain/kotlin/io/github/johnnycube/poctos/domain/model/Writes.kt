@@ -41,8 +41,8 @@ data class MachineWrite(val node: String, val action: MachineAction)
 
 /** How a write ended. Accepted is not done: Talos answers first and acts afterwards. */
 sealed interface WriteResult {
-    /** The node started the action. [actorId] is the id Talos gave it; [ack] what it said. */
-    data class Accepted(val actorId: String, val ack: String) : WriteResult
+    /** The node started the action. [actorId] is the id Talos gave it. */
+    data class Accepted(val actorId: String) : WriteResult
 
     /**
      * The node refused, or no endpoint could be reached: nothing happened. [detail] is the action log's word when the

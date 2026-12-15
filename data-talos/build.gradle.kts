@@ -33,7 +33,8 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             // The fake apid answers with the protocol types of talos-kmp, as a real node would.
-            implementation(libs.talos.kmp.api)
+            implementation(libs.talos.kmp.protocol)
+            implementation(libs.talos.kmp.testing)
             implementation(libs.okhttp.mockwebserver)
             implementation(libs.bouncycastle.tls)
         }

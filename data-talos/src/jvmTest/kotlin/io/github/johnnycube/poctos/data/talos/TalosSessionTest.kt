@@ -27,10 +27,9 @@ import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
-import io.github.johnnycube.taloskmp.client.TalosClient
-import io.github.johnnycube.taloskmp.client.TalosClients
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
+import io.github.johnnycube.taloskmp.testing.FakeTalosClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -376,12 +375,12 @@ class TalosSessionTest {
     @Test
     fun aClientBuiltForACancelledOpenIsClosed() = runBlocking<Unit> {
         val building = CountDownLatch(1)
-        val built = CompletableDeferred<RecordingClient>()
+        val built = CompletableDeferred<FakeTalosClient>()
         val release = CountDownLatch(1)
-        val factory = TalosSessionFactory(Dispatchers.IO, 5.seconds, TalosWriteChannels.forTests(TestWriteAuthority().window)) { endpoints, ca, identity, timeout ->
+        val factory = TalosSessionFactory(Dispatchers.IO, 5.seconds, TalosWriteChannels.forTests(TestWriteAuthority().window)) { _, _, _, _ ->
             building.countDown()
             release.await(10, TimeUnit.SECONDS)
-            RecordingClient(TalosClients.create(endpoints, ca, identity) { callTimeout = timeout }).also { built.complete(it) }
+            FakeTalosClient().also { built.complete(it) }
         }
         val cluster = Fixtures.cluster(endpoints = listOf(apid.endpoint)).copy(caPem = TestPki.pem(pki.ca))
         val open = launch(Dispatchers.Default) { factory.create(cluster) { Outcome.Success(identity()) } }
@@ -390,17 +389,7 @@ class TalosSessionTest {
         release.countDown()
         open.join()
         val client = withTimeout(5.seconds) { built.await() }
-        assertTrue(client.closed)
-    }
-
-    private class RecordingClient(private val client: TalosClient) : TalosClient by client {
-        @Volatile
-        var closed = false
-
-        override fun close() {
-            closed = true
-            client.close()
-        }
+        assertTrue(client.isClosed)
     }
 
     private inline fun <T> ManagedClusterSession.use(block: (ManagedClusterSession) -> T): T = try {

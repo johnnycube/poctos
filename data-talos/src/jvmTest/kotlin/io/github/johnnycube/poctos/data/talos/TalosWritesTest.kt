@@ -146,7 +146,7 @@ class TalosWritesTest {
     fun anAdminRebootIsSentOnceToTheNamedNodeWithTheDefaults() = runBlocking<Unit> {
         val result = send(TalosRole.ADMIN, arrayOf("os:admin"), MachineAction.Reboot, Confirmation.Typed(target.hostname))
         val received = writes.received.single()
-        assertEquals(WriteResult.Accepted(received.actorId!!, ""), result)
+        assertEquals(WriteResult.Accepted(received.actorId!!), result)
         assertEquals(FakeWrites.REBOOT, received.method)
         assertEquals(node, received.node)
         assertEquals(RebootRequest(mode = RebootRequest.Mode.DEFAULT), received.request)

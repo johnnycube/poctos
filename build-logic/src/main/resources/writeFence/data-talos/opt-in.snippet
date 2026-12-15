@@ -5,4 +5,4 @@ import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.writer
 
 @OptIn(io.github.johnnycube.taloskmp.writes.TalosWriteApi::class) // expect: UNRESOLVED_REFERENCE
-fun writerOf(client: TalosClient) = client.writer() // expect: MISSING_DEPENDENCY_CLASS
+fun writerOf(client: TalosClient) = client.writer() // expect: MISSING_DEPENDENCY_CLASS, NO_VALUE_FOR_PARAMETER

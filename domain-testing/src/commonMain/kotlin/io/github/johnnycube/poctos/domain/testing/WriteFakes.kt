@@ -30,7 +30,7 @@ class FakeMachineWrites(private val clusterId: ClusterId) : MachineWrites {
     val sent: MutableList<MachineWrite> = mutableListOf()
     var refusedTickets: Int = 0
         private set
-    var answer: (MachineWrite) -> WriteResult = { WriteResult.Accepted("actor-${sent.size}", "") }
+    var answer: (MachineWrite) -> WriteResult = { WriteResult.Accepted("actor-${sent.size}") }
 
     /** Calls wait for [release] while set. A cancelled call ends; nothing about it is known then. */
     var hold: CompletableDeferred<Unit>? = null

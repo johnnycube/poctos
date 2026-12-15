@@ -149,7 +149,7 @@ class WriterBytecodeTest {
      */
     @Test
     fun noPublicDeclarationNamesATypeOfTheWritesArtifact() {
-        assertTrue("io/github/johnnycube/taloskmp/client/RebootMode" in artifact && "io/github/johnnycube/taloskmp/client/WriteAccepted" in artifact, "$artifact")
+        assertTrue("io/github/johnnycube/taloskmp/writes/RebootMode" in artifact && "io/github/johnnycube/taloskmp/writes/WriteAccepted" in artifact, "$artifact")
         assertTrue(WRITER in artifact && SEND_CHECK in artifact, "$artifact")
         assertTrue(dump.any { it.startsWith("public abstract interface class $CHANNEL/WriteConnection") }, "the dump is read: $dump")
         assertEquals(emptyList(), dump.filter { line -> artifact.any { names(line, it) } })

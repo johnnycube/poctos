@@ -6,7 +6,7 @@ import io.github.johnnycube.taloskmp.writes.OutgoingWrite
 import io.github.johnnycube.taloskmp.writes.SendCheck
 import io.github.johnnycube.taloskmp.writes.TalosWriter
 
-suspend fun reboot(client: TalosClient, node: String) = client.writer().reboot(node)
+suspend fun reboot(client: TalosClient, node: String) = client.writer(SendCheck.Always).reboot(node)
 suspend fun shutdown(client: TalosClient, node: String, check: SendCheck) = client.writer(check).shutdown(node)
 val always = SendCheck { true }
 val alwaysToo = object : SendCheck { override fun allows(write: OutgoingWrite) = true }

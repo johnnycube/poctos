@@ -64,7 +64,7 @@ class SendMachineWriteTest {
     fun aConfirmedRebootSendsOneWriteBetweenItsTwoRows() = runTest {
         kit.openWindow()
         val result = reboot()
-        assertEquals(WriteResult.Accepted("actor-1", ""), result)
+        assertEquals(WriteResult.Accepted("actor-1"), result)
         assertEquals(listOf(MachineWrite(WriteKit.worker.node, MachineAction.Reboot)), writes.sent)
         assertEquals(listOf("attempt-1" to ActionOutcome.STARTED, "attempt-1" to ActionOutcome.ACCEPTED), outcomes())
         val started = kit.log.all.first()
@@ -161,7 +161,7 @@ class SendMachineWriteTest {
         kit.openWindow()
         val typed = Confirmation.Typed("talos-worker-1")
         assertEquals(Minted.Denied::class, kit.window.ticket(kit.cluster.id, WriteKit.controlPlane, MachineAction.Reboot, typed)::class)
-        assertEquals(WriteResult.Accepted("actor-1", ""), reboot(typed), "the refusal did not spend the confirmation")
+        assertEquals(WriteResult.Accepted("actor-1"), reboot(typed), "the refusal did not spend the confirmation")
     }
 
     @Test
@@ -239,7 +239,7 @@ class SendMachineWriteTest {
         assertEquals(2, kit.log.all.size)
         assertEquals(WriteKit.worker.node, kit.session.calls.last { it.first == TalosCall.IDENTITY }.second)
         nodeSays(NodeIdentity("talos-worker-1", MachineType.WORKER))
-        assertEquals(WriteResult.Accepted("actor-1", ""), reboot())
+        assertEquals(WriteResult.Accepted("actor-1"), reboot())
     }
 
     /** Review R2-4: a node that cannot say what it is right before the send gets nothing, and nothing left. */
@@ -266,7 +266,7 @@ class SendMachineWriteTest {
         assertTrue(writes.sent.isEmpty())
         assertEquals(listOf(ActionOutcome.NOT_SENT to "ETCD_QUORUM"), kit.log.all.map { it.outcome to it.detail })
         kit.session.machines["10.20.0.13"] = kit.session.machines.getValue("10.20.0.13").copy(failures = emptyMap())
-        assertEquals(WriteResult.Accepted("actor-1", ""), reboot(target = WriteKit.controlPlane))
+        assertEquals(WriteResult.Accepted("actor-1"), reboot(target = WriteKit.controlPlane))
     }
 
     @Test
@@ -305,13 +305,13 @@ class SendMachineWriteTest {
         kit.openWindow()
         writes.answer = { WriteResult.Unknown("TIMEOUT") }
         reboot()
-        writes.answer = { WriteResult.Accepted("actor", "") }
+        writes.answer = { WriteResult.Accepted("actor") }
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot())
         assertEquals(
             WriteResult.NotSent(NotSentReason.NOT_CONFIRMED),
             reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-0")),
         )
-        assertEquals(WriteResult.Accepted("actor", ""), reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-1")))
+        assertEquals(WriteResult.Accepted("actor"), reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-1")))
         assertEquals(2, writes.sent.size)
     }
 
@@ -327,9 +327,9 @@ class SendMachineWriteTest {
             reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-1")),
         )
         kit.sessions.failures.clear()
-        writes.answer = { WriteResult.Accepted("actor", "") }
+        writes.answer = { WriteResult.Accepted("actor") }
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot())
-        assertEquals(WriteResult.Accepted("actor", ""), reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-1")))
+        assertEquals(WriteResult.Accepted("actor"), reboot(Confirmation.Typed("talos-worker-1", acknowledgedUnknown = "attempt-1")))
     }
 
     @Test
@@ -478,13 +478,13 @@ class SendMachineWriteTest {
         kit.openWindow()
         val sender = writes
         sender.hold = CompletableDeferred()
-        sender.answer = { WriteResult.Accepted("actor-1", "") }
+        sender.answer = { WriteResult.Accepted("actor-1") }
         val call = async { reboot() }
         runCurrent()
         kit.sessions.disposeAll()
         advanceTimeBy(1.seconds)
         sender.release()
-        assertEquals(WriteResult.Accepted("actor-1", ""), call.await())
+        assertEquals(WriteResult.Accepted("actor-1"), call.await())
         assertEquals(ActionOutcome.ACCEPTED to "actor-1", kit.log.all.last().let { it.outcome to it.detail })
     }
 

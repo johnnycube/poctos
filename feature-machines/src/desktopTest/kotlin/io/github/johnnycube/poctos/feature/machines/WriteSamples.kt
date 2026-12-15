@@ -102,7 +102,7 @@ object WriteSamples {
         failure = failure,
     )
 
-    private val accepted = WriteResult.Accepted("actor-1", "")
+    private val accepted = WriteResult.Accepted("actor-1")
     private val away = TalosFailure.Unreachable("connection refused")
 
     val sending = open.copy(progress = WriteProgress(MachineActionKind.REBOOT))

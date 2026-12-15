@@ -27,8 +27,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * says so ([NotSentReason.SERVER_CHANGED]); a write other than the confirmed one sends nothing either
  * ([NotSentReason.TICKET_REFUSED]), nor does a ticket that lapsed after the take ([NotSentReason.LAPSED]: a lock, the
  * window, its time). It sends exactly the write the ticket holds, once, with the
- * library's defaults: no force and no power cycle (Q68); the library's upgrade is never called (Q66), and the check
- * refuses one. Nothing is repeated here or in the library.
+ * library's defaults: no force and no power cycle (Q68); the library has no upgrade (Q66), and the check
+ * refuses every action but the confirmed one. Nothing is repeated here or in the library.
  *
  * What the call ends with, in this order, as in pock8s: the check's refusal, certain and never retried; a cancellation,
  * rethrown as it is, never taken for "nothing was sent" (the domain's send tells its own from one that came out of the
@@ -61,7 +61,7 @@ internal class TalosMachineWrites(
                 MachineAction.Reboot -> armed.writer.reboot(write.node)
                 MachineAction.Shutdown -> armed.writer.shutdown(write.node)
             }
-            WriteResult.Accepted(accepted.actorId, accepted.ack)
+            WriteResult.Accepted(accepted.actorId)
         } catch (e: TalosException.NotSent) {
             // Certainly nothing was sent, and nothing is tried again.
             val reason = when (armed.check.refusal) {
@@ -97,7 +97,7 @@ internal class TalosMachineWrites(
 
     /**
      * The one place that builds a writer: of the session's client, with a [TicketCheck] of [ticket] and the [write] it
-     * handed out, built right here. Never `writer()` without a check, never another check (`WriterBytecodeTest`).
+     * handed out, built right here. talos-kmp has no writer without a check; never another check (`WriterBytecodeTest`).
      * Private here, since one adapter sends; pock8s has it internal at the top level of its `TicketCheck.kt`, for its
      * three.
      */

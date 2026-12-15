@@ -3,5 +3,5 @@ import io.github.johnnycube.taloskmp.client.TalosClient
 import io.github.johnnycube.taloskmp.client.writer
 import kotlin.time.Duration.Companion.minutes
 
-suspend fun upgrade(client: TalosClient, node: String, image: String) = client.writer().upgrade(node, image, timeout = 5.minutes) // expect: MISSING_DEPENDENCY_CLASS, UNRESOLVED_REFERENCE
+suspend fun upgrade(client: TalosClient, node: String, image: String) = client.writer().upgrade(node, image, timeout = 5.minutes) // expect: MISSING_DEPENDENCY_CLASS, NO_VALUE_FOR_PARAMETER, UNRESOLVED_REFERENCE
 suspend fun upgradeAsBefore(client: TalosClient, node: String, image: String) = client.upgrade(node, image) // expect: UNRESOLVED_REFERENCE

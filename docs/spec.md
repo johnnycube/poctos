@@ -1187,7 +1187,7 @@ The questions P2-3 left to the owner, decided on 8 December 2026. Each lives in 
 | --- | --- | --- |
 | Q64. One write window per cluster, or one for the app? | Per cluster, as built | `WriteWindow`, keyed by cluster |
 | Q65. The friction per action | Shutdown: the full hostname typed, with its domain, as the list shows it. Reboot: held for one second, until Q159 | `WriteDecisions.friction` |
-| Q66. The upgrade | Out of the app, into the backlog for after 1.0 (P2-26): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function" | `MachineAction` has no upgrade; only the write channel compiles against talos-kmp's writes, and its `TicketCheck` refuses an upgrade before it leaves |
+| Q66. The upgrade | Out of the app, into the backlog for after 1.0 (P2-26): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function" | `MachineAction` has no upgrade; only the write channel compiles against talos-kmp's writes, which have no upgrade in 1.0, and its `TicketCheck` refuses every action but the confirmed one before it leaves |
 | Q67. A write that takes etcd below quorum, or the only control plane node | Refused, with the reason and nothing to confirm; also when poctos cannot tell. The owner: "same as q66": allowing them after a warning goes to the backlog for after 1.0 (P2-28) | `EtcdRisk.of` and `EtcdRisk.refused`, in `PlanMachineWrite` and again in `SendMachineWrite` |
 | Q68. Force, staged upgrade, power cycle | None before 1.0, "backlog after 1.0" (P2-27): the library's defaults are sent | `MachineAction` has no such field; `TicketCheck` refuses any write but the library's defaults before it leaves |
 
@@ -1220,12 +1220,13 @@ warning when it is not the image's.
 ### What talos-kmp guarantees
 
 talos-kmp (its writes artifact, `TalosWriter.reboot` and `shutdown`, since 0.3.0) gives the app these properties; poctos
-relies on them and does not build them again. The library also has `upgrade`, which poctos never sends (Q66).
+relies on them and does not build them again. The library had `upgrade` up to 0.4.2, which poctos never sent
+(Q66); it comes back after talos-kmp 1.0, for P2-26.
 
 - **One node.** Every write names exactly one node; there is no fan-out.
 - **At most once.** The library never repeats a write, and its transport never sends a request twice. It moves on to
   another endpoint only when the request certainly did not leave.
-- **Three kinds of result.** `WriteAccepted(actorId, ack)`: the node started the action; accepted is not done. Any
+- **Three kinds of result.** `WriteAccepted(actorId)`: the node started the action; accepted is not done. Any
   other `TalosException` but `UnknownOutcome`: the node refused or could not be reached, and nothing happened.
   `TalosException.UnknownOutcome`: the write may or may not have happened (a timeout, a call that broke after the
   request left, any status Talos does not give before it acts).
@@ -1461,10 +1462,10 @@ Each send takes its steps in this order: the ticket must be one the graph's wind
 spends nothing); `takeSend()` hands out its write once while the ticket holds; a ticket for another cluster than the
 session's sends nothing. The channel takes the session's client and asks the ticket once more (`stillAllowed()`, the
 same pre-check as pock8s's). Then one private extension, `TalosClient.writerFor(ticket, write)`, builds the library's
-writer of that client, always as `writer(TicketCheck(ticket, write))`, never `writer()` without a check, and returns
+writer of that client, always as `writer(TicketCheck(ticket, write))` (talos-kmp has no writer without a check), and returns
 it with its check (`Armed`); the channel calls `reboot(node)` or `shutdown(node)` on it. talos-kmp asks the check right before every endpoint attempt leaves, with
 exactly what that attempt sends (`OutgoingWrite`: the action, the node, the endpoint, the connection's trust, the
-reboot mode, force, image, stage). `TicketCheck` (internal, final, its one constructor takes the ticket and the write it handed out) says yes only
+reboot mode, force). `TicketCheck` (internal, final, its one constructor takes the ticket and the write it handed out) says yes only
 when, checked in this order (its `Refusal`: `SERVER`, `MISMATCH`, `LAPSED`):
 
 - the attempt's endpoint is one of the confirmed cluster's (`WriteTicket.server`, a `ConfirmedServer` the window reads
@@ -1479,8 +1480,8 @@ when, checked in this order (its `Refusal`: `SERVER`, `MISMATCH`, `LAPSED`):
   certificate more or fewer, another order, a stored PEM without a certificate, or a trust the library cannot name
   (`UNKNOWN`) is another server (`SERVER`). The domain has no SHA-256, so the channel computes the digests (`trustOf`);
   `TalosWritesTest.aCaBundleIsReadAsTheLibraryReadsIt` holds that reading to the library's, on a bundle of two;
-- the attempt is exactly the confirmed write: the same action, reboot or shutdown and never an upgrade (Q66), the same
-  node, the default reboot mode, no force, no image, no stage (Q68);
+- the attempt is exactly the confirmed write: the same action, reboot or shutdown, the same node, the default
+  reboot mode, no force (Q68). Any other action is refused, an upgrade that a later talos-kmp has again too (Q66);
 - the ticket still holds (`stillAllowed()`): not expired, no lock or background since the confirmation, the same window
   open. The library may wait between two endpoints; a lock in that wait stops the write.
 
@@ -1575,11 +1576,12 @@ exit and class files for a positive control, and no crash or internal error in t
 as a control (pock8s review of M4-7, L3). The gateway's nine snippets
 are the shapes of the design (M4-5 step A3), each line with the exact errors it must get: a write on the writer and on
 the client as talos-kmp 0.2.0 had it, the adapter's upgrade from before Q66, a check as a lambda or an object, the
-writer as a reference carried out as a value, a `TalosWriterProvider` of its own (the marker's class is not on the
-gateway's path, so naming the interface as a supertype compiles; no writer can be handed out or asked for), the
+writer as a reference carried out as a value, a `TalosWriterProvider` of its own (only talos-kmp implements it, and
+no writer can be handed out or asked for), the
 artifact's types under a type alias and an import alias, the marker opted into in source, a suppression around a write
-and around a mint, and a ticket or the channel's check minted by hand. The write channel's three snippets are their
-twins and must compile, so a fence that holds for another reason fails as a control. `WriteFenceReportsTest` pins each
+and around a mint, and a ticket or the channel's check minted by hand. Two of the write channel's three snippets are
+their twins and must compile, so a fence that holds for another reason fails as a control; the third says that the library
+has no upgrade, and fails when it has one again (Q66). `WriteFenceReportsTest` pins each
 corpus's size (`SNIPPETS`), so deleting a snippet fails, and whether it must fail (`MUST_FAIL`). Every report
 carries the build's id, and the domain's `WriteFenceReportsTest`, in the task `checkWriteFenceReports` that runs after
 all of them, fails unless each module's reports are of this build, judged the compilations the root build file found
@@ -1655,7 +1657,7 @@ artifact (`noPublicDeclarationNamesATypeOfTheWritesArtifact`). What is public is
 `data-talos-writes/api/data-talos-writes.api` (Kotlin's ABI validation; `check` runs `checkKotlinAbi`, and
 `updateKotlinAbi` writes the dump after a deliberate change), with the generic signatures of the classes and members
 it lists, which the JVM dump leaves out. The artifact's types are the classes of the jar that holds `TalosWriter`,
-which include `RebootMode` and `WriteAccepted` in the client's package (A3 review L2). The upgrade, a reboot mode and force (Q66, Q68) are refused by the
+which include `RebootMode` and `WriteAccepted` (A3 review L2). Another action, a reboot mode and force (Q66, Q68) are refused by the
 check before an attempt leaves, which `TalosWriteChannelsTest` shows. `WritesArchitectureTest` (in `data-talos-writes`)
 keeps tickets used by the channel alone: no other main code outside the domain takes a ticket's write or asks a ticket
 anything. The scans of step A2 that named the library's writes, their shapes, the upgrade and the adapter's order of
