@@ -114,22 +114,8 @@ private repositories need a paid GitHub plan).
    what the release contains, and `.github/talos-kmp-ref` names the talos-kmp tag the app was tested against. The
    workflow refuses a tag whose notes are missing or whose `versionName` differs.
 
-   A new minor or major version also needs its guide on the website, in the same commit. First read `site/content` for
-   what stops being true with this release, because `cut` publishes it as it is: the roadmap, "not yet", "up to 1.0",
-   "before 1.0" and what is said about tests that have been done since. Such sentences stand in
-   `docs/roadmap.md`, `docs/not-yet.md`, `accessibility.md` and the rows of `_index.md`, and elsewhere:
-
-   ```
-   grep -rnE '[Nn]ot yet|1\.0|[Pp]lanned|next release' site/content
-   site/shared/versions.py cut 1.0.0
-   A11Y=require site/check-offline.sh
-   ```
-
-   That copies `site/content`, the guide of the coming release, to `site/versions/v1.0` and makes it the version at the
-   root of <https://poctos.johanneskueber.com>; the guides of the older minors stay under `/vX.Y/`. A Gitea server
-   deploys the website on the tag (`.gitea/workflows/deploy.yml`) and refuses a tag whose minor has no guide there.
-   Between this commit and the tag it deploys nothing, also not by hand. A patch release needs no such step: the
-   website reads its number and date from the tag (`site/README.md`, "Versions").
+   From 1.0.0 on, a new minor or major version also needs its guide on the website, in the same commit: see "The
+   website" below. A 0.x release needs nothing there.
 
 2. **talos-kmp.** If the release needs a talos-kmp change, release talos-kmp first (bump its `version` in
    `build.gradle.kts`, push a signed `v<version>` tag there), put the tag into `.github/talos-kmp-ref` and check the
@@ -373,6 +359,37 @@ gh release create v0.1.0 --repo johnnycube/poctos --title "poctos 0.1.0" --verif
 
 The key comes from `~/keys/poctos`; `releaseApk` fails if it is not there. The `build` of this command signs too,
 because the command names `releaseApk`; `./gradlew build` alone would not.
+
+## The website
+
+<https://poctos.johanneskueber.com> covers poctos from 1.0.0 on. A Gitea server builds and deploys it
+(`.gitea/workflows/deploy.yml`); GitHub has no part in it. `site/README.md`, "Versions", has the details.
+
+**A 0.x release changes nothing on the website.** The workflow runs on its tag and checks `site/content` as 1.0.0 would
+publish it, so a mistake there shows now, but it deploys nothing, and the host keeps what was deployed last. Started by
+hand before 1.0.0 is cut, the workflow stops with "versions/versions.json lists no version": there is no released guide
+to deploy. `docs/releases/v<version>.md` is needed as for every release, for the GitHub release.
+
+**1.0.0 starts it.** In the release commit, before the tag, first read `site/content` for what stops being true with the
+release, because `cut` publishes it as it is: the roadmap, "not yet", "up to 1.0", "before 1.0", what is said of 0.x
+versions, and what is said about tests that have been done since. Such sentences stand in `docs/roadmap.md`,
+`docs/not-yet.md`, `docs/install.md`, `accessibility.md` and the rows of `_index.md`, and elsewhere:
+
+```
+grep -rnE '[Nn]ot yet|\b0\.[0-9]|\b1\.0|[Pp]lanned|next release' site/content
+site/shared/versions.py cut 1.0.0
+git rm -r site/unreleased                # the preview's layouts of the time before 1.0.0; nothing uses them any more
+A11Y=require site/check-offline.sh       # needs docs/releases/v1.0.0.md, which the home page links to
+git add site
+```
+
+`cut` copies `site/content`, the guide of the coming release, to `site/versions/v1.0`, with the goldens it shows, and
+makes it the version at the root of the site. Pushing the tag `v1.0.0` then deploys it and replaces everything that the
+host had. The workflow refuses the tag when the cut is missing: then cut, push to `main` and start the workflow there by
+hand, as a tag is never moved. Between the release commit and the tag it deploys nothing, also not by hand.
+
+**After 1.0.0,** every new minor or major version is cut the same way (`cut 1.1.0`), and the guides of the older minors
+stay under `/vX.Y/`. A patch release needs no cut: the website reads its number and date from the tag.
 
 ## Versions
 
