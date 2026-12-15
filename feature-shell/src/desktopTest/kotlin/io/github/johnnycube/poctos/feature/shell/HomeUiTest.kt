@@ -300,10 +300,7 @@ class HomeUiTest {
         }
     }
 
-    /**
-     * A question that was cancelled is forgotten: when a later one is answered with the mouse while the keyboard focus
-     * is on the rail, the focus stays on the rail.
-     */
+    /** A question that was cancelled is forgotten: when its cluster goes later, the focus stays where it is, on the rail. */
     @Test
     fun aCancelledQuestionDoesNotPullTheFocusLater() {
         val shell = RemovingShell()
@@ -313,12 +310,23 @@ class HomeUiTest {
             tabTo(HomeTags.CONFIRM_REMOVAL)
             onNodeWithText("Cancel").performSemanticsAction(SemanticsActions.OnClick)
             tabTo(ContextTags.railCluster("basement"))
-            // Clicks that do not move the focus, as a touch or a screen reader's double tap.
-            onNodeWithTag(HomeTags.remove("edge-admin")).performSemanticsAction(SemanticsActions.OnClick)
-            onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performSemanticsAction(SemanticsActions.OnClick)
-            runOnIdle { shell.finishRemoval() }
+            runOnIdle { shell.state = shell.state.copy(clusters = shell.state.clusters.filter { it.badge.name != "edge-admin" }) }
             onNodeWithTag(HomeTags.remove("edge-admin")).assertDoesNotExist()
             onNodeWithTag(ContextTags.railCluster("basement")).assertIsFocused()
+        }
+    }
+
+    /** A question opened and answered with the mouse while a keyboard is in use: the focus went into it, and then to Manage. */
+    @Test
+    fun aQuestionTakesTheFocusAlsoFromTheRail() {
+        val shell = RemovingShell()
+        ScreenshotMatrix.render(expanded, content = { ShellScreen(shell.state, shell::onIntent) }) {
+            tabTo(ContextTags.railCluster("basement"))
+            onNodeWithTag(HomeTags.remove("edge-admin")).performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithTag(ContextTags.railCluster("basement")).assertIsNotFocused()
+            onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performSemanticsAction(SemanticsActions.OnClick)
+            runOnIdle { shell.finishRemoval() }
+            onNodeWithTag(HomeTags.MANAGE).assertIsFocused()
         }
     }
 

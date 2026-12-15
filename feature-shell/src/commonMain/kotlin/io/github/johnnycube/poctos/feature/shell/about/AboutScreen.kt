@@ -24,6 +24,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -63,6 +65,9 @@ import io.github.johnnycube.poctos.feature.shell.resources.about_why_title
 import io.github.johnnycube.poctos.feature.shell.resources.licences_title
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.input.hoverTint
+import io.github.johnnycube.poctos.ui.keys.rememberReturnFocus
+import io.github.johnnycube.poctos.ui.keys.returnsFocus
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -92,6 +97,7 @@ fun AboutRoute(viewModel: AboutViewModel, modifier: Modifier = Modifier) {
  */
 @Composable
 fun AboutScreen(state: AboutState, onIntent: (AboutIntent) -> Unit, modifier: Modifier = Modifier) {
+    val returnFocus = rememberReturnFocus()
     Box(modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -133,7 +139,10 @@ fun AboutScreen(state: AboutState, onIntent: (AboutIntent) -> Unit, modifier: Mo
                 if (state.notOpened == link) NotOpened()
             }
             HorizontalDivider(Modifier.padding(start = Dimensions.ScreenInset, top = 12.dp), color = PoctosTheme.colors.line)
-            LicencesRow { onIntent(AboutIntent.OpenLicences) }
+            LicencesRow(Modifier.returnsFocus(returnFocus, AboutTags.LICENCES)) {
+                returnFocus.leavingBy(AboutTags.LICENCES)
+                onIntent(AboutIntent.OpenLicences)
+            }
         }
     }
 }
@@ -168,7 +177,7 @@ private fun WebLink.sentence(): StringResource = when (this) {
 /**
  * What is there and its address, which is a link in the text: a screen reader says "link", which no `Role` can. The
  * annotation is a clickable one, never a `LinkAnnotation.Url`, so that the one way out is [onOpen]. A touch counts on the
- * whole row, the keyboard focus rings it.
+ * whole row, the keyboard focus rings it, and a pointer gets the hand there.
  */
 @Composable
 private fun LinkRow(link: WebLink, onOpen: () -> Unit) {
@@ -179,6 +188,8 @@ private fun LinkRow(link: WebLink, onOpen: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .focusRing(colors.accent, RectangleShape, outset = 0.dp)
+            .hoverTint()
+            .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(link) { detectTapGestures { open() } }
             .heightIn(min = Dimensions.MinTouchTarget)
             .padding(horizontal = Dimensions.ScreenInset, vertical = 8.dp),
@@ -214,10 +225,10 @@ private fun NotOpened() {
 }
 
 @Composable
-private fun LicencesRow(onOpen: () -> Unit) {
+private fun LicencesRow(modifier: Modifier, onOpen: () -> Unit) {
     val colors = PoctosTheme.colors
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .testTag(AboutTags.LICENCES)
             .focusRing(colors.accent, RectangleShape, outset = 0.dp)

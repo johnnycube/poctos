@@ -1,7 +1,6 @@
 package io.github.johnnycube.poctos.feature.shell
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,17 +11,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import io.github.johnnycube.poctos.feature.shell.home.HomeScreen
 import io.github.johnnycube.poctos.feature.shell.home.RemovalQuestion
@@ -34,6 +25,12 @@ import io.github.johnnycube.poctos.ui.context.ContextBarActions
 import io.github.johnnycube.poctos.ui.context.ContextBreadcrumb
 import io.github.johnnycube.poctos.ui.context.ContextDock
 import io.github.johnnycube.poctos.ui.context.ContextRail
+import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.KeyHost
+import io.github.johnnycube.poctos.ui.keys.KeyPane
+import io.github.johnnycube.poctos.ui.keys.SHELL_RANK
+import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.keys.offersKeys
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -51,38 +48,46 @@ object ShellTags {
  *
  * [routeContent] draws the routes of the feature modules, plugged in by the composition root; Home is the shell's own.
  * [emptyDetail] draws the pane beside a list whose detail is not open ([Panes.emptyDetail]), also by the composition
- * root, which knows what the list holds. Esc goes back while no text field holds focus.
+ * root, which knows what the list holds.
+ *
+ * [keys] are the keys that work now ([AppKey]); the composition root passes its own to show them in Android's overview.
+ * The shell answers Ctrl with 1 to 9, the cluster of that place in the rail and on Home at every window size, as
+ * pock8s does, and Esc, which goes back where no screen has a step of its own to go back.
  */
 @Composable
 fun ShellScreen(
     state: ShellState,
     onIntent: (ShellIntent) -> Unit,
     modifier: Modifier = Modifier,
+    keys: ScreenKeys = remember { ScreenKeys() },
     emptyDetail: @Composable (Route) -> Unit = {},
     routeContent: @Composable (Route) -> Unit = {},
 ) {
     val layoutClass = LocalLayoutClass.current
-    val focus = remember { FocusRequester() }
     val removeFocus = remember { RemoveFocus() }
     val actions = remember(onIntent, state.bar.cluster?.id) { actionsOf(state, onIntent) }
     val content: @Composable (Route) -> Unit = { route ->
         if (route == Route.Home) {
-            HomeScreen(state.clusters, state.ready, onIntent, managing = state.managing, removeFocus = removeFocus)
+            HomeScreen(
+                state.clusters,
+                state.ready,
+                onIntent,
+                managing = state.managing,
+                removeFocus = removeFocus,
+                asking = state.confirmRemoval?.badge?.id,
+            )
         } else {
             routeContent(route)
         }
     }
-    Box(
+    KeyHost(
+        keys,
         modifier
             .fillMaxSize()
             .background(PoctosTheme.colors.canvas)
-            .testTag(ShellTags.ROOT)
-            .focusRequester(focus)
-            .focusable()
-            .onKeyEvent { event ->
-                (event.type == KeyEventType.KeyUp && event.key == Key.Escape).also { if (it) onIntent(ShellIntent.Back) }
-            },
+            .testTag(ShellTags.ROOT),
     ) {
+        Box(Modifier.offersKeys(shellKeys(state, onIntent), SHELL_RANK))
         if (layoutClass == LayoutClass.EXPANDED) {
             Row(Modifier.fillMaxSize()) {
                 ContextRail(state.bar, state.rail, actions)
@@ -99,7 +104,12 @@ fun ShellScreen(
         }
         state.confirmRemoval?.let { RemovalQuestion(it, layoutClass, onIntent, removeFocus) }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+/** What the shell's own keys do now. A cluster that is not there has no key, and on Home there is nothing to go back to. */
+private fun shellKeys(state: ShellState, onIntent: (ShellIntent) -> Unit): Map<AppKey, () -> Unit> = buildMap {
+    AppKey.clusters.zip(state.rail.clusters).forEach { (key, cluster) -> put(key) { onIntent(ShellIntent.OpenCluster(cluster.id)) } }
+    if (state.consumesBack) put(AppKey.BACK) { onIntent(ShellIntent.Back) }
 }
 
 private fun actionsOf(state: ShellState, onIntent: (ShellIntent) -> Unit) = ContextBarActions(
@@ -133,17 +143,21 @@ private fun PaneArea(
     }
     val secondary = panes.secondary
     if (secondary == null && !panes.emptyDetail) {
-        Box(modifier.fillMaxWidth().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
+        KeyPane(0, modifier.fillMaxWidth().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
     } else {
         // The list keeps the narrower share beside a machine, which has the long values. On medium the empty pane gets the
         // same share, so opening a machine moves nothing; on expanded the list has pock8s's 1.4 to 1 beside the empty
         // pane, so a tablet shows the table, and goes to its rows when a machine opens.
         val listShare = PaneShares.list(layoutClass, machineOpen = secondary != null)
         Row(modifier.fillMaxWidth()) {
-            Box(Modifier.weight(listShare).fillMaxHeight().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
+            KeyPane(0, Modifier.weight(listShare).fillMaxHeight().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
             VerticalDivider(color = PoctosTheme.colors.line)
-            Box(Modifier.weight(1f - listShare).fillMaxHeight().testTag(ShellTags.SECONDARY_PANE)) {
-                if (secondary != null) pane(secondary, secondaryHandoff) else emptyDetail(panes.primary)
+            val beside = Modifier.weight(1f - listShare).fillMaxHeight().testTag(ShellTags.SECONDARY_PANE)
+            // The empty pane has nothing to press, so it is no place for the focus.
+            if (secondary != null) {
+                KeyPane(1, beside) { pane(secondary, secondaryHandoff) }
+            } else {
+                Box(beside) { emptyDetail(panes.primary) }
             }
         }
     }

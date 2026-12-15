@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,14 +23,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,9 @@ import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.readByKeys
+import io.github.johnnycube.poctos.ui.keys.rememberReturnFocus
+import io.github.johnnycube.poctos.ui.keys.returnsFocus
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -84,6 +88,7 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
     // Read before the lazy list composes its items: a heading far down is composed while the list scrolls, and a string
     // that is first read there would block the thread that has to deliver it.
     val groupTitles = LicenceGroup.entries.associateWith { stringResource(it.title()) }
+    val returnFocus = rememberReturnFocus()
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.LIST),
@@ -116,7 +121,10 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
                             )
                         }
                         items(section.entries, key = { "entry-${it.id}" }) { entry ->
-                            EntryRow(entry, selected = entry.id == state.selected) { onIntent(LicencesIntent.Open(entry.id)) }
+                            EntryRow(entry, selected = entry.id == state.selected, Modifier.returnsFocus(returnFocus, entry.id)) {
+                                returnFocus.leavingBy(entry.id)
+                                onIntent(LicencesIntent.Open(entry.id))
+                            }
                             HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
                         }
                     }
@@ -135,10 +143,10 @@ private fun LicenceGroup.title(): StringResource = when (this) {
 }
 
 @Composable
-private fun EntryRow(entry: LicenceEntry, selected: Boolean, onOpen: () -> Unit) {
+private fun EntryRow(entry: LicenceEntry, selected: Boolean, modifier: Modifier, onOpen: () -> Unit) {
     val colors = PoctosTheme.colors
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(if (selected) colors.selected else Color.Transparent)
             // Selected is also a bar at the leading edge and a state for a screen reader, never the tint alone.
@@ -201,9 +209,11 @@ fun LicenceTextScreen(state: LicenceTextState, onIntent: (LicenceTextIntent) -> 
     val onBack = { onIntent(LicenceTextIntent.Back) }
     val onRetry = { onIntent(LicenceTextIntent.Retry) }
     val colors = PoctosTheme.colors
+    val listState = rememberLazyListState()
     Box(modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.TEXT_LIST),
+            Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.TEXT_LIST).readByKeys(listState),
+            state = listState,
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             when (state) {
