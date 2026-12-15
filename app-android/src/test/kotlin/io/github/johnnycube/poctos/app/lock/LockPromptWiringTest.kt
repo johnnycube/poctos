@@ -235,4 +235,12 @@ class LockPromptWiringTest {
         val lock = graph.substringAfter("fun provideAppLock(").substringBefore("\n    )\n")
         assertTrue(Regex("""onPromptClosed\s*=\s*clipboard::retryDueClear\b""").containsMatchIn(lock), lock)
     }
+
+    /** P2-32: the graph hands the lock the sweep of keys without a cluster, on the store the import writes through. */
+    @Test
+    fun theGraphSweepsTheVaultAfterAnUnlock() {
+        val graph = File("src/main/kotlin/io/github/johnnycube/poctos/app/AppGraph.kt").readText()
+        val lock = graph.substringAfter("fun provideAppLock(").substringBefore("\n    )\n")
+        assertTrue(Regex("""onUnlocked\s*=\s*clusterStore::removeLeftBehind\b""").containsMatchIn(lock), lock)
+    }
 }

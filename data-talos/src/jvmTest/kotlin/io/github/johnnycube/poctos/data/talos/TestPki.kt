@@ -1,7 +1,11 @@
 package io.github.johnnycube.poctos.data.talos
 
 import io.github.johnnycube.poctos.domain.model.TalosCluster
+import org.bouncycastle.asn1.ASN1Encodable
+import org.bouncycastle.asn1.DERUTF8String
 import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.asn1.x500.X500NameBuilder
+import org.bouncycastle.asn1.x500.style.BCStyle
 import org.bouncycastle.asn1.x509.BasicConstraints
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage
 import org.bouncycastle.asn1.x509.Extension
@@ -57,7 +61,14 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
         notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
     ): Pair<KeyPair, X509Certificate> {
-        val subject = X500Name(roles.joinToString("+") { "O=$it" }.ifEmpty { "CN=nobody" })
+        // The organizations as they are, not parsed from a text: a hand-made certificate may hold anything in them.
+        val subject = X500NameBuilder(BCStyle.INSTANCE).apply {
+            if (roles.isEmpty()) {
+                addRDN(BCStyle.CN, "nobody")
+            } else {
+                addMultiValuedRDN(Array(roles.size) { BCStyle.O }, Array<ASN1Encodable>(roles.size) { DERUTF8String(roles[it]) })
+            }
+        }.build()
         return keys to issue(subject, keys, caKeys, client = true, notBefore = notBefore, notAfter = notAfter)
     }
 

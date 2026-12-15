@@ -15,7 +15,10 @@ enum class MachineActionKind(val requiredRoles: Set<TalosRole>) {
     SHUTDOWN(setOf(TalosRole.OPERATOR, TalosRole.ADMIN)),
 }
 
-/** Whether a certificate with these roles may make [kind]. `os:impersonator` does not count: Talos does not let it. */
+/**
+ * Whether a certificate with these roles may make [kind]. `os:impersonator` does not count: Talos does not let it. Nor does
+ * a role with blanks around its name ([TalosRoles.padded]), though Talos accepts it.
+ */
 fun TalosRoles.allows(kind: MachineActionKind): Boolean = known.any { it in kind.requiredRoles }
 
 sealed interface MachineAction {

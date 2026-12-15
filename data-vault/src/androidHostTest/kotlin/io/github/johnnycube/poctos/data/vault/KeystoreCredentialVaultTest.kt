@@ -73,6 +73,20 @@ class KeystoreCredentialVaultTest {
     }
 
     @Test
+    fun `the entries are named while locked, without a prompt, and a damaged file names none`() = runTest {
+        val vault = vault()
+        assertEquals(emptySet(), vault.refs())
+        vault.unlock()
+        vault.put(lab, identity)
+        vault.lock()
+        val prompts = authenticator.prompts.size
+        assertEquals(setOf(lab), vault.refs())
+        assertEquals(prompts, authenticator.prompts.size)
+        file.writeBytes(byteArrayOf(1, 2, 3))
+        assertEquals(emptySet(), vault.refs())
+    }
+
+    @Test
     fun `lock forgets the content key, so reading needs a new prompt`() = runTest {
         val vault = vault()
         vault.unlock()

@@ -3,6 +3,8 @@ package io.github.johnnycube.poctos.data.talos
 import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.KeyAlgorithm
 import io.github.johnnycube.poctos.domain.port.CertificateDates
+import org.bouncycastle.asn1.ASN1Encodable
+import org.bouncycastle.asn1.ASN1String
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo
 import org.bouncycastle.asn1.x500.style.BCStyle
 import org.bouncycastle.asn1.x500.style.IETFUtils
@@ -43,7 +45,13 @@ internal object Certificates {
 
     /** The subject's organizations: Talos encodes the client's roles there. */
     fun organizations(certificate: X509CertificateHolder): List<String> =
-        certificate.subject.getRDNs(BCStyle.O).flatMap { rdn -> rdn.typesAndValues.map { IETFUtils.valueToString(it.value) } }
+        certificate.subject.getRDNs(BCStyle.O).flatMap { rdn -> rdn.typesAndValues.map { textOf(it.value) } }
+
+    /**
+     * The text itself, as Go hands it to Talos. `IETFUtils.valueToString` is for X.500 names written as text: it puts a
+     * backslash before a blank at either end and before a comma or a plus, so `" os:admin"` was no role to poctos (P2-32).
+     */
+    private fun textOf(value: ASN1Encodable): String = (value as? ASN1String)?.string ?: IETFUtils.valueToString(value)
 
     fun commonName(certificate: X509CertificateHolder): String? =
         certificate.subject.getRDNs(BCStyle.CN).firstOrNull()?.first?.value?.let(IETFUtils::valueToString)

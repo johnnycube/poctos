@@ -84,8 +84,10 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
             val now: Instant = clock.now()
             if (now > notAfter) issues += ImportIssue.CERTIFICATE_EXPIRED
             if (now < notBefore) issues += ImportIssue.CERTIFICATE_NOT_YET_VALID
+            val organizations = Certificates.organizations(certificate)
+            if (!organizations.all(TalosRoles::storable)) issues += ImportIssue.BAD_ROLE_NAME
             summary = CertificateSummary(
-                roles = TalosRoles.fromOrganizations(Certificates.organizations(certificate)),
+                roles = TalosRoles.fromOrganizations(organizations),
                 commonName = Certificates.commonName(certificate),
                 notBefore = notBefore,
                 notAfter = notAfter,

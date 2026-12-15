@@ -101,6 +101,11 @@ class AppLock(
      * can still hold the focus; a prompt asked for then failed or was cancelled unseen and used up the lock's one prompt.
      */
     private val canPrompt: () -> Boolean = { true },
+    /**
+     * Runs after every unlock, once the app shows; a lock cancels it. The vault then loses the keys an import that the end
+     * of the process cut off left without a cluster (`ClusterStore.removeLeftBehind`, P2-32).
+     */
+    private val onUnlocked: suspend () -> Unit = {},
 ) : LockSignals {
     private val mutableState = MutableStateFlow<LockState>(LockState.Locked())
     val state: StateFlow<LockState> = mutableState.asStateFlow()
@@ -143,7 +148,10 @@ class AppLock(
             when {
                 started != epoch -> lockApp()
                 result is Outcome.Failure -> mutableState.value = LockState.Locked(result.failure)
-                else -> mutableState.value = LockState.Unlocked
+                else -> {
+                    mutableState.value = LockState.Unlocked
+                    onUnlocked()
+                }
             }
         }
     }

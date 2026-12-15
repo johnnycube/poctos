@@ -53,8 +53,10 @@ import io.github.johnnycube.poctos.domain.model.allows
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.clusters.resources.Res
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_admin
+import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_admin_unused
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_more
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_more_unused
+import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_no_reads
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_none
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_reader
 import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_unknown
@@ -96,6 +98,7 @@ import io.github.johnnycube.poctos.feature.clusters.resources.issue_already_impo
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_ca
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_certificate
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_endpoint
+import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_role_name
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_expired
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_key_mismatch
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_no_ca
@@ -538,18 +541,20 @@ private fun DialledAddress(address: EndpointAddress) {
 private fun RoleAdvice(context: ContextPreview) {
     val colors = PoctosTheme.colors
     val roles = roleNamesText(context.roles.names)
+    val writes = MachineActionKind.entries.any(context.roles::allows)
     val (state, text) = when (context.roles.advice) {
         RoleAdvice.READ_ONLY -> HealthState.HEALTHY to stringResource(Res.string.add_advice_reader)
         // Only a role that may reboot or shut down is told about poctos's own writes.
-        RoleAdvice.MORE_THAN_READ -> HealthState.WARNING to stringResource(
-            if (MachineActionKind.entries.any(context.roles::allows)) Res.string.add_advice_more else Res.string.add_advice_more_unused,
-            roles,
-        )
+        RoleAdvice.MORE_THAN_READ ->
+            HealthState.WARNING to stringResource(if (writes) Res.string.add_advice_more else Res.string.add_advice_more_unused, roles)
         RoleAdvice.UNKNOWN_ROLE ->
             HealthState.WARNING to stringResource(Res.string.add_advice_unknown, roleNamesText(context.roles.unknown))
-        RoleAdvice.ADMIN -> HealthState.WARNING to stringResource(Res.string.add_advice_admin, roles)
+        RoleAdvice.ADMIN ->
+            HealthState.WARNING to stringResource(if (writes) Res.string.add_advice_admin else Res.string.add_advice_admin_unused, roles)
         RoleAdvice.NO_ROLE -> HealthState.FAILED to stringResource(Res.string.add_advice_none)
     }
+    // A role that only writes, as os:meta:writer, warns and still shows nothing: both are said before the import.
+    val blind = !context.roles.mayRead && (context.roles.advice == RoleAdvice.MORE_THAN_READ || context.roles.advice == RoleAdvice.ADMIN)
     val tint = colors.status(state)
     Surface(
         shape = MaterialTheme.shapes.small,
@@ -563,7 +568,10 @@ private fun RoleAdvice(context: ContextPreview) {
             verticalAlignment = Alignment.Top,
         ) {
             StatusGlyph(state, Modifier.padding(top = 2.dp))
-            Text(text, style = MaterialTheme.typography.bodyMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+                if (blind) Text(stringResource(Res.string.add_advice_no_reads), style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }
@@ -593,6 +601,7 @@ internal fun issueText(issue: ImportIssue): String = stringResource(
         ImportIssue.NO_CERTIFICATE -> Res.string.issue_no_certificate
         ImportIssue.BAD_CERTIFICATE -> Res.string.issue_bad_certificate
         ImportIssue.NO_KEY -> Res.string.issue_no_key
+        ImportIssue.BAD_ROLE_NAME -> Res.string.issue_bad_role_name
         ImportIssue.UNSUPPORTED_KEY -> Res.string.issue_unsupported_key
         ImportIssue.KEY_MISMATCH -> Res.string.issue_key_mismatch
         ImportIssue.NOT_ISSUED_BY_CA -> Res.string.issue_not_issued_by_ca

@@ -52,6 +52,9 @@ interface CredentialVault {
 
     /** Works while locked: deleting needs no key. Idempotent. */
     suspend fun delete(ref: VaultRef)
+
+    /** The entries there are, by name; nothing is decrypted, so it works while locked. Empty when the file is damaged. */
+    suspend fun refs(): Set<VaultRef>
 }
 
 /**

@@ -54,6 +54,8 @@
     <string name="add_advice_more_unused">This certificate can do more than read (%1$s). poctos never uses that, but the key on this phone could. For everyday use a certificate with os:reader is enough.</string>
     <string name="add_advice_unknown">This certificate has a role poctos does not know (%1$s), so poctos cannot say what it may do: the key on this phone could do more than read. For everyday use a certificate with only os:reader is enough.</string>
     <string name="add_advice_admin">This certificate is an admin certificate (%1$s). poctos reboots or shuts down a machine with it only inside a write window and after a confirmation, but the key on this phone could reset or wipe the cluster. Prefer a certificate with os:reader for everyday use; you can still import this one.</string>
+    <string name="add_advice_admin_unused">This certificate is an admin certificate (%1$s). poctos reboots and shuts down nothing with it, but the key on this phone could reset or wipe the cluster. Prefer a certificate with os:reader for everyday use; you can still import this one.</string>
+    <string name="add_advice_no_reads">It has no role that can read machines, so Talos will also refuse what poctos reads: you would see failures instead of your machines. Add os:reader to the certificate.</string>
     <string name="add_advice_none">This certificate has no Talos role that can read machines, so every call will be refused.</string>
     <plurals name="add_import">
         <item quantity="one">Import %1$d cluster</item>
@@ -69,6 +71,7 @@
     <string name="issue_no_certificate">The context has no client certificate.</string>
     <string name="issue_bad_certificate">The client certificate cannot be read.</string>
     <string name="issue_no_key">The context has no private key.</string>
+    <string name="issue_bad_role_name">A role in the client certificate has a line break or a null character in its name. No role of Talos has one, and poctos does not store such a certificate. Ask for a new one.</string>
     <string name="issue_unsupported_key">The private key is not an unencrypted Ed25519, ECDSA or RSA key.</string>
     <string name="issue_key_mismatch">The private key does not belong to the certificate.</string>
     <string name="issue_not_issued_by_ca">The certificate was not issued by the context's CA, so Talos would refuse it.</string>

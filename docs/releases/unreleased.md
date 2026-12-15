@@ -32,6 +32,16 @@
   `os:admin`. A cluster that is already imported shows the new words too. Look at yours on Home.
 - **The role names of a certificate are cleaned before they are shown**, like every other text from a talosconfig. A
   crafted certificate could turn the direction of the warning that names its roles.
+- **Security: a key could stay in the vault without a cluster.** A certificate made by hand, with a line break in a role
+  name, crashed the import after its key was stored. Such a certificate is now refused with a reason. When storing a
+  cluster fails for any other reason, poctos removes the key again, and after each unlock it removes keys that belong
+  to no cluster.
+- **Security: a role with a blank before or after its name**, as in ` os:admin`, was called "no role that can read", but
+  Talos accepts it. poctos now warns as Talos reads it. It does not reboot or shut down a machine with such a role.
+  A cluster you imported before shows the old words until you import it again.
+- **A long list of roles is cut** with "and 36 more" and never hides a role of Talos. Names that look alike, hold a comma
+  or hold blanks you cannot see are told apart.
+- **A certificate that can write but not read says so** in the review, before you import it.
 - **A lock closes the system's question for a write window** that is still open. Before, the question stayed; its answer
   never opened a window.
 

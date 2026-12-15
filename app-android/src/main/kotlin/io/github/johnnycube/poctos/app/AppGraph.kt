@@ -54,6 +54,7 @@ import io.github.johnnycube.poctos.domain.usecase.about.OpenWebLink
 import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
 import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
+import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
@@ -420,6 +421,7 @@ interface AppGraph {
         writeWindow: WriteWindow,
         reauth: KeystoreReauthVerifier,
         application: Application,
+        clusterStore: ClusterStore,
     ): AppLock = AppLock(
         unlockApp,
         lockApp,
@@ -433,5 +435,6 @@ interface AppGraph {
         },
         onPromptClosed = clipboard::retryDueClear,
         canPrompt = { screenOnAndDeviceUnlocked(application) },
+        onUnlocked = clusterStore::removeLeftBehind,
     )
 }

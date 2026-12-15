@@ -163,6 +163,10 @@ class KeystoreCredentialVault internal constructor(
         }
     }
 
+    override suspend fun refs(): Set<VaultRef> = mutex.withLock {
+        withContext(ioContext) { readDocument()?.entries?.keys.orEmpty().mapTo(mutableSetOf(), ::VaultRef) }
+    }
+
     /**
      * Starts over after `VaultKeyInvalidated`: deletes the vault key and the file. Stored credentials are lost, which is
      * the point of invalidation; clusters stay and need their talosconfig imported again.

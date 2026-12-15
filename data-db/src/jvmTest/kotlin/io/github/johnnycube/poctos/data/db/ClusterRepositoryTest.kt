@@ -34,6 +34,16 @@ class ClusterRepositoryTest {
         variants.forEach { assertEquals(it, repository.find(it.id)) }
     }
 
+    /** P2-32: trimmed on the way, a padded role would come back as the exact one, and that opens poctos's writes. */
+    @Test
+    fun `a role with blanks around it comes back with them`() = runTest {
+        val padded = Fixtures.cluster(id = "padded", roles = TalosRoles.fromOrganizations(listOf(" os:admin", "\u0085os:operator\r")))
+        repository.save(padded)
+        val read = repository.find(padded.id)
+        assertEquals(padded, read)
+        assertEquals(listOf(" os:admin", "\u0085os:operator\r"), read?.identity?.roles?.padded)
+    }
+
     @Test
     fun `clusters are listed by name and every change is emitted`() = runTest {
         repository.observeAll().test {

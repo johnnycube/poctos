@@ -85,6 +85,8 @@ class FakeCredentialVault(unlocked: Boolean = true) : CredentialVault {
         deleted += ref
         entries.remove(ref)
     }
+
+    override suspend fun refs(): Set<VaultRef> = entries.keys.toSet()
 }
 
 class FakeTalosconfigReader(

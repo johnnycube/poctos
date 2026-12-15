@@ -14,6 +14,11 @@
     <string name="role_advice_admin">admin: can reset the cluster</string>
     <string name="role_advice_unknown">unknown role, may do more</string>
     <string name="role_advice_none">no role that can read</string>
+    <!-- The names of a certificate's roles, then how many more there are. -->
+    <plurals name="role_names_more">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
 
     <!-- Context dock, rail and breadcrumb. -->
     <string name="context_home">Home</string>

@@ -34,7 +34,7 @@ class ImportClustersTest {
     private val clusters = FakeClusterRepository()
     private val vault = FakeCredentialVault()
     private val time = TestTime()
-    private val import = ImportClusters(clusters, vault, SequentialIds(), time)
+    private val import = ImportClusters(ClusterStore(clusters, vault), SequentialIds(), time)
 
     @Test
     fun theIdentityGoesToTheVaultAndOnlyPublicFactsToTheDatabase() = runTest {
@@ -78,6 +78,26 @@ class ImportClustersTest {
         assertTrue(clusters.all.isEmpty())
     }
 
+    /** Each context is told as it is stored, the one that a lock caught in the middle included (P2-24). */
+    @Test
+    fun whatWasStoredIsToldAlsoToACancelledCaller() = runTest {
+        val written = CompletableDeferred<Unit>()
+        val slowVault = object : CredentialVault by vault {
+            override suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit> =
+                vault.put(ref, secret).also { if (ref.value.contains("id-2")) written.await() }
+        }
+        val import = ImportClusters(ClusterStore(clusters, slowVault), SequentialIds(), time)
+        val stored = mutableListOf<String>()
+        val running = launch { import(listOf("a", "b", "c").map { Fixtures.context(it) }, onStored = stored::add) }
+        runCurrent()
+        assertEquals(listOf("a"), stored)
+        running.cancel()
+        written.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("a", "b"), stored)
+        assertEquals(stored, clusters.all.map { it.name })
+    }
+
     @Test
     fun aLockedVaultRefusesTheImport() = runTest {
         vault.lock()
@@ -96,7 +116,7 @@ class ImportClustersTest {
             override suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit> =
                 vault.put(ref, secret).also { written.await() }
         }
-        val import = ImportClusters(clusters, slowVault, SequentialIds(), time)
+        val import = ImportClusters(ClusterStore(clusters, slowVault), SequentialIds(), time)
         val running = launch { import(listOf(Fixtures.context("lab"), Fixtures.context("edge"))) }
         runCurrent()
         running.cancel()
@@ -123,7 +143,7 @@ class ImportClustersTest {
                     return vault.put(ref, secret)
                 }
             }
-            val import = ImportClusters(FakeClusterRepository(), slowVault, SequentialIds(), time)
+            val import = ImportClusters(ClusterStore(FakeClusterRepository(), slowVault), SequentialIds(), time)
             var answer: Outcome<*>? = null
             val running = launch { answer = import(listOf(Fixtures.context("lab"))) }
             runCurrent()

@@ -126,4 +126,15 @@ class AddClusterScreenshotTest {
     /** P2-4: after a scan the contexts step says first to close the QR code. */
     @Test
     fun contextsScanned() = ScreenshotMatrix.capture("add-contexts-scanned") { AddClusterScreen(AddClusterSamples.contextsScanned, {}, {}, {}) }
+
+    /** P2-32: certificates made by hand: a name poctos does not store, names in disguise, a role that cannot read. */
+    @Test
+    fun contextsHandMade() = ScreenshotMatrix.capture("add-contexts-hand-made", height = 900) {
+        AddClusterScreen(AddClusterSamples.contextsHandMade, {}, {}, {})
+    }
+
+    @Test
+    fun reviewHandMade() = ScreenshotMatrix.capture("add-review-hand-made", height = 1900) {
+        AddClusterScreen(AddClusterSamples.reviewHandMade, {}, {}, {})
+    }
 }

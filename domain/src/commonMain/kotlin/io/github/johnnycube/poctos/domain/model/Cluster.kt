@@ -58,9 +58,15 @@ value class CaFingerprint(val sha256Hex: String) {
 /** The address of a vault entry. Names an owner by its random id and a purpose; nothing secret. */
 @JvmInline
 value class VaultRef(val value: String) {
+    /** Whether this is an entry [forCluster] names: the only ones `ClusterStore` may take for left behind. */
+    val isClusterIdentity: Boolean get() = value.startsWith(CLUSTER_PREFIX) && value.endsWith(IDENTITY_SUFFIX)
+
     companion object {
+        private const val CLUSTER_PREFIX = "cluster/"
+        private const val IDENTITY_SUFFIX = "/talos-identity"
+
         /** The client certificate and key of a cluster. */
-        fun forCluster(id: ClusterId): VaultRef = VaultRef("cluster/${id.value}/talos-identity")
+        fun forCluster(id: ClusterId): VaultRef = VaultRef("$CLUSTER_PREFIX${id.value}$IDENTITY_SUFFIX")
     }
 }
 

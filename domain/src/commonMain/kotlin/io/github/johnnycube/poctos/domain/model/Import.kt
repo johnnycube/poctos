@@ -60,6 +60,9 @@ enum class ImportIssue(val blocks: Boolean) {
     BAD_CERTIFICATE(blocks = true),
     NO_KEY(blocks = true),
 
+    /** A role name of the certificate holds a line break or a null character, which poctos cannot keep (P2-32). */
+    BAD_ROLE_NAME(blocks = true),
+
     /** The key is not Ed25519, ECDSA or RSA, or not an unencrypted PEM key. */
     UNSUPPORTED_KEY(blocks = true),
 

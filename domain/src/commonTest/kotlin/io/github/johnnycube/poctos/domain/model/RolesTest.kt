@@ -66,6 +66,50 @@ class RolesTest {
         }
     }
 
+    /**
+     * P2-32: Talos trims each organization with Go's `strings.TrimSpace` and gives the role, so the advice names it.
+     * poctos's write check stays at the exact name, and so does what the database gives back.
+     */
+    @Test
+    fun aRoleWithBlanksAroundItWarnsAsTalosReadsItAndOpensNoWrite() {
+        for (blank in listOf(" ", "\t", "\r", "\u0085", "\u00A0", "\u2003", "\u3000")) {
+            for (padded in listOf("${blank}os:admin", "os:admin$blank", "$blank${blank}os:admin$blank")) {
+                val roles = TalosRoles.fromOrganizations(listOf(padded))
+                assertEquals(RoleAdvice.ADMIN, roles.advice, "U+" + blank.first().code.toString(16))
+                assertEquals(true, roles.mayRead)
+                assertEquals(false, MachineActionKind.entries.any(roles::allows), "a write on a padded role")
+                assertEquals(roles, TalosRoles.fromOrganizations(roles.names), "read back from the database")
+            }
+        }
+        assertEquals(RoleAdvice.MORE_THAN_READ, advice("os:reader", " os:operator"))
+        assertEquals(RoleAdvice.READ_ONLY, advice(" os:reader"))
+    }
+
+    /** Kotlin's `trim` takes these off and Go's does not: for Talos they are part of a name it does not know. */
+    @Test
+    fun whatTalosDoesNotTrimIsNoRole() {
+        for (other in listOf("\u001C", "\u001F", "\u200B", "\u2800", "\uFEFF")) {
+            assertEquals(RoleAdvice.NO_ROLE, advice("${other}os:admin"), "U+" + other.first().code.toString(16))
+        }
+    }
+
+    @Test
+    fun ofSeveralSpellingsOfARoleTheExactOneCounts() {
+        val exact = TalosRoles.fromOrganizations(listOf(" os:operator", "os:operator"))
+        assertEquals(TalosRoles(setOf(TalosRole.OPERATOR)), exact)
+        assertEquals(true, exact.allows(MachineActionKind.REBOOT))
+        val many = TalosRoles.fromOrganizations((1..50).map { " ".repeat(it) + "os:admin" })
+        assertEquals(listOf(" os:admin"), many.names)
+    }
+
+    /** `machined.go`: what poctos reads needs one of three roles. The ones that only write, and impersonation, are none. */
+    @Test
+    fun onlyThreeRolesMayReadMachines() {
+        val reading = TalosRole.entries.filter { TalosRoles(setOf(it)).mayRead }
+        assertEquals(listOf(TalosRole.READER, TalosRole.OPERATOR, TalosRole.ADMIN), reading)
+        assertEquals(false, TalosRoles.fromOrganizations(listOf("os:future:writer")).mayRead)
+    }
+
     @Test
     fun withoutATalosRoleTheCertificateIsFlagged() {
         val roles = TalosRoles.fromOrganizations(listOf("system:masters", " "))

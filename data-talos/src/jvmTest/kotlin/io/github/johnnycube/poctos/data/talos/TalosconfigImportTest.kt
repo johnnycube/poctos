@@ -59,6 +59,30 @@ class TalosconfigImportTest {
         assertEquals(setOf(TalosRole.OPERATOR, TalosRole.READER), preview.contexts[1].roles.known)
     }
 
+    /** P2-32: poctos keeps the roles as lines, so a name with a line break is refused here, with its reason. */
+    @Test
+    fun aRoleWithALineBreakIsRefused() = runTest {
+        for (role in listOf("os:reader\nos:admin", "os:reader\n", "os:reader\u0000")) {
+            val context = read(pki.talosconfig("lab", pki.context("lab", "10.0.0.1", role))).contexts.single()
+            assertFalse(context.importable, role)
+            assertEquals(listOf(ImportIssue.BAD_ROLE_NAME), context.issues)
+        }
+    }
+
+    /**
+     * P2-32: Talos trims each organization (`role.Parse`, 1.12 to 1.15), so one with blanks around a role gives that role.
+     * The advice says so; a comma or a plus in a name arrives without the backslash an X.500 text form puts before it.
+     */
+    @Test
+    fun theOrganizationsAreReadAsTalosReadsThem() = runTest {
+        suspend fun roles(vararg organizations: String) =
+            read(pki.talosconfig("lab", pki.context("lab", "10.0.0.1", *organizations))).contexts.single().roles
+        for (padded in listOf(" os:admin", "os:admin ", "\tos:admin", "\u0085os:admin", "\u00A0os:admin")) {
+            assertEquals(RoleAdvice.ADMIN, roles(padded).advice, padded)
+        }
+        assertEquals(listOf("a, b+c"), roles("a, b+c").names)
+    }
+
     @Test
     fun aKeyOfAnotherCertificateIsAMismatch() = runTest {
         val context = pki.context("lab", "10.0.0.1").copy(key = TestPki.goEd25519KeyPem(TestPki.ed25519()))

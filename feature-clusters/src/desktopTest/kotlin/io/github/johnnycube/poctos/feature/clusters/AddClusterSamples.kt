@@ -72,4 +72,31 @@ internal object AddClusterSamples {
         contexts = listOf(libraryWriter, unknownRole),
         selected = setOf("library", "newer-talos"),
     )
+
+    /**
+     * P2-32: a certificate made by hand: a role with a line break (refused), an admin role behind a blank beside names that
+     * look like others, and a role that writes and reads nothing.
+     */
+    private val lineBreak = Fixtures.context(
+        "line-break",
+        roles = TalosRoles(setOf(TalosRole.READER), listOf("custom\nos:admin")),
+        issues = listOf(ImportIssue.BAD_ROLE_NAME),
+    )
+    private val disguised = Fixtures.context(
+        "disguised",
+        roles = TalosRoles.fromOrganizations(
+            listOf(" os:admin", "custom, os:reader", "\u2800") + List(2) { "x".repeat(64) + it } + List(40) { "team-$it" },
+        ),
+    )
+    private val metaWriter = Fixtures.context("meta", roles = Fixtures.roles(TalosRole.META_WRITER))
+    val contextsHandMade = AddClusterState(
+        step = AddClusterStep.CONTEXTS,
+        contexts = listOf(lineBreak, disguised, metaWriter),
+        selected = setOf("disguised"),
+    )
+    val reviewHandMade = AddClusterState(
+        step = AddClusterStep.REVIEW,
+        contexts = listOf(disguised, metaWriter),
+        selected = setOf("disguised", "meta"),
+    )
 }

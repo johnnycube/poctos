@@ -142,7 +142,7 @@ Issues found by the reader (`ImportIssue`):
 
 | Blocks the import | Warns only |
 | --- | --- |
-| no endpoints, an endpoint or node that is not a host, no CA or an unreadable CA, no certificate or an unreadable one, no key, an unsupported or encrypted key, a key that does not belong to the certificate, a certificate not issued by the context's CA; alone and instead of all these, a sign-in through Omni or another sign-in than the client certificate (see "Omni and proxy endpoints") | expired, not yet valid, a cluster with this name and CA already imported |
+| no endpoints, an endpoint or node that is not a host, no CA or an unreadable CA, no certificate or an unreadable one, no key, an unsupported or encrypted key, a key that does not belong to the certificate, a certificate not issued by the context's CA, a role whose name has a line break or a null character; alone and instead of all these, a sign-in through Omni or another sign-in than the client certificate (see "Omni and proxy endpoints") | expired, not yet valid, a cluster with this name and CA already imported |
 
 Role advice (`RoleAdvice`), from the certificate's subject organizations:
 
@@ -159,8 +159,26 @@ The first that fits decides, in this order: admin, more than read, unknown, read
 the two of the content library with 1.15. Until 0.5.1 poctos knew only the five of 1.12 and called a certificate with
 `os:reader` and any role it did not know read-only. The advice is words only: what a write is checked against
 (`TalosRoles.allows`) stays `os:operator` and `os:admin`, and an unknown role never allows one.
+
+Talos trims each organization (Go's `strings.TrimSpace`) and then compares it exactly, so `" os:admin"` is admin to it.
+The advice reads a name the same way (`TalosRole.asTalosReads`; P2-32). The write check does not: a role with blanks
+around it warns and never opens poctos's own writes, and the review says so. poctos reads the organizations as they stand
+in the certificate, without the escaping of a printed name, and keeps the blanks in the database, so the difference
+survives a restart.
+
+Reading needs `os:reader`, `os:operator` or `os:admin` (`machined.go`). A certificate that only writes, or only
+impersonates, gets a second sentence in its warning: Talos will refuse what poctos reads, too.
+
 An organization is free text from the certificate, so its name is cleaned as untrusted text wherever it is shown, also
-inside the sentences that warn about it (`roleNamesText`).
+inside the sentences that warn about it (`roleNamesText`, P2-32):
+
+- Talos's roles come first and are never left out; then names that start with `os:`, then the rest, at most eight of these
+  two kinds, and "and N more".
+- A name with a comma, a blank inside or another sign of the sentence stands in quotes, so it never reads as two.
+- A blank that cannot be seen (at an end, doubled, U+00A0, U+2800, a variation selector) shows as its code point.
+- A name is cut at 64 characters; names that look alike after that are numbered, "(2)".
+
+A name with a line break or a null character is refused at the import: the database keeps one name per line.
 
 The talosconfig text and the preview with its keys live only in the import ViewModel's memory, never in a
 `SavedStateHandle`. The ViewModel forgets them when the app locks or the import leaves the stack.
@@ -863,6 +881,13 @@ The import's work is of the unlocked period too. A file from the picker is opene
 what it gave reaches the import only inside `WhileUnlocked` ("Picked files"). A lock that cancels the import stores each context
 whole or not at all: its key goes into the vault and its row into the database without a cancellation between them,
 and the contexts after it are not started (P2-24).
+
+**No key without its cluster** (P2-32). The vault and the database share no transaction. `ClusterStore`, the only code
+that puts a key into the vault, takes the row and the key back when anything fails after the put, exceptions and errors
+included. What it cannot take back (the process ended between the two, or the vault file could not be written again)
+goes after the next unlock: `AppLock.onUnlocked` runs `ClusterStore.removeLeftBehind`, which deletes every cluster
+identity in the vault that no stored cluster names. A database that cannot be read deletes nothing. Both hold one lock,
+so the sweep never meets an import between its halves.
 
 ### Transport
 

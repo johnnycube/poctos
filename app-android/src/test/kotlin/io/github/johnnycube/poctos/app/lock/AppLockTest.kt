@@ -257,6 +257,35 @@ class AppLockTest {
         assertEquals(listOf("unlock prompt", "prompt closed", "clear", "unlock prompt"), order)
     }
 
+    /** P2-32: the vault is swept once the app shows, after every unlock and after no other end of the prompt. */
+    @Test
+    fun `every unlock and nothing else runs what follows it`() = runTest {
+        val seen = mutableListOf<LockState>()
+        lateinit var lock: AppLock
+        lock = AppLock(
+            UnlockApp(vault, sessions),
+            LockApp(sessions, vault, writeWindow),
+            vault.state,
+            time,
+            backgroundScope,
+            writeWindow,
+            onLock = {},
+            onUnlocked = { seen += lock.state.value },
+        )
+        vault.unlockResult = Outcome.Failure(TalosFailure.AuthenticationCancelled)
+        lock.unlock()
+        runCurrent()
+        assertEquals(emptyList(), seen)
+        vault.unlockResult = Outcome.Success(Unit)
+        repeat(2) {
+            lock.unlock()
+            runCurrent()
+            lock.lockNow()
+            runCurrent()
+        }
+        assertEquals(listOf<LockState>(LockState.Unlocked, LockState.Unlocked), seen)
+    }
+
     @Test
     fun `a short trip to the background keeps the app unlocked`() = runTest {
         val lock = unlocked()

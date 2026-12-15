@@ -18,6 +18,7 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
@@ -54,7 +55,7 @@ class AddClusterViewModelTest {
 
     private fun TestScope.viewModel() = AddClusterViewModel(
         PreviewTalosconfig(reader, clusters),
-        ImportClusters(clusters, vault, SequentialIds("id-"), TestTime()),
+        ImportClusters(ClusterStore(clusters, vault), SequentialIds("id-"), TestTime()),
         ObserveVaultState(vault),
         WhileUnlocked(sessions),
         navigator,

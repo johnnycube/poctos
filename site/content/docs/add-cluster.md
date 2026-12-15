@@ -160,6 +160,15 @@ poctos reads the Talos roles from the certificate and says what the key could do
 
 The same words appear on Home and on the cluster chip, so you always see what the key on the phone could do.
 
+A certificate that only writes or impersonates, without `os:reader`, `os:operator` or `os:admin`, cannot read. The
+review then also says that Talos will refuse what poctos reads. Add `os:reader` to the certificate.
+
+A role name is free text in a certificate, so poctos shows an odd one with care. A name with a comma or a blank in it
+stands in quotes, a blank you would not see shows as its code (`‹U+0020›`), and a long list ends with "and 36 more", never
+hiding a role of Talos. Talos ignores blanks around a role, so poctos warns about ` os:admin` as it does about
+`os:admin`, but does not reboot or shut down a machine with it. A certificate with a line break in a role name is
+refused.
+
 {{< screenshot src="feature-clusters/add-review-mixed/compact-dark.png" alt="Review of three contexts: an admin certificate with a warning, an operator certificate that has expired and duplicates a cluster already in the app, and a certificate without a Talos role" caption="The review warns before an admin or operator key is stored" >}}
 
 ## Omni
@@ -234,6 +243,9 @@ returns Home to its normal list, where a tap opens a cluster.
 | The vault | The client certificate and its private key |
 | The encrypted database | Name, endpoints, nodes, the CA and its fingerprint, the roles, the certificate's expiry and the key type |
 | Nowhere | The talosconfig as a whole, and every context you did not choose |
+
+Both halves are stored, or neither: when one fails, poctos removes the other. Should Android end poctos in between, it
+removes the key that has no cluster after the next unlock.
 
 The talosconfig is held in memory during the import only. poctos forgets it when the app locks or when you leave the
 import. A file you pick while the app locks behind the file picker is read only after the unlock, and its bytes are

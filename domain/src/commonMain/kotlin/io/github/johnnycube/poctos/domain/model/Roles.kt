@@ -29,9 +29,26 @@ enum class TalosRole(val wire: String) {
     ;
 
     companion object {
-        fun of(text: String): TalosRole? = entries.firstOrNull { it.wire == text.trim() }
+        /** The role written exactly [text]. */
+        fun of(text: String): TalosRole? = entries.firstOrNull { it.wire == text }
+
+        /** The role Talos reads in a certificate's [organization]: it trims blanks around the name first. */
+        fun asTalosReads(organization: String): TalosRole? = of(trimmedAsTalosDoes(organization))
     }
 }
+
+/**
+ * [organization] without the blanks that `role.Parse` takes off with Go's `strings.TrimSpace` (Talos 1.12 to 1.15).
+ * Kotlin's `trim` is another set: it leaves U+0085 and takes U+001C to U+001F, so it would read a role where Talos reads
+ * none, and none where Talos gives `os:admin`.
+ */
+private fun trimmedAsTalosDoes(organization: String): String = organization.trim { it in GO_WHITE_SPACE }
+
+/** Go's `unicode.IsSpace`: Unicode's White_Space. */
+private val GO_WHITE_SPACE: Set<Char> =
+    (('\u0009'..'\u000D') + '\u0020' + '\u0085' + '\u00A0' + '\u1680' + ('\u2000'..'\u200A') +
+        '\u2028' + '\u2029' + '\u202F' + '\u205F' + '\u3000')
+        .toSet()
 
 /** What poctos recommends about a certificate's roles, from best to worst for everyday browsing. */
 enum class RoleAdvice {
@@ -57,21 +74,45 @@ enum class RoleAdvice {
     NO_ROLE,
 }
 
-/** The roles of one client certificate, as its subject organizations name them. Unknown organizations are kept for display. */
-data class TalosRoles(val known: Set<TalosRole>, val unknown: List<String> = emptyList()) {
+/**
+ * The roles of one client certificate, as its subject organizations name them. Unknown organizations are kept for display.
+ *
+ * [padded] holds the organizations that are a role of Talos only once the blanks around it are gone, as the certificate
+ * writes them. Talos trims, so such a certificate has the role, and [advice] and [mayRead] say so. poctos's own write
+ * check ([allows]) asks [known] alone: no role of Talos is issued with a blank, and a name that needs reading twice opens
+ * no write. The spelling is kept, in the database too, so that a cluster read back is no different.
+ */
+data class TalosRoles(
+    val known: Set<TalosRole>,
+    val unknown: List<String> = emptyList(),
+    val padded: List<String> = emptyList(),
+) {
+    /** What Talos gives this certificate. */
+    private val given: Set<TalosRole> get() = known + padded.mapNotNull(TalosRole::asTalosReads)
+
     val advice: RoleAdvice
-        get() = when {
-            TalosRole.ADMIN in known || TalosRole.IMPERSONATOR in known -> RoleAdvice.ADMIN
-            known.any { it in MORE_THAN_READ } -> RoleAdvice.MORE_THAN_READ
-            // Beside os:reader any organization poctos does not know speaks against "read only". Alone, only one that is
-            // named like a Talos role may be one; another, as Kubernetes' system:masters, gives nothing in Talos.
-            unknown.isNotEmpty() && TalosRole.READER in known || unknown.any { it.startsWith(ROLE_PREFIX) } -> RoleAdvice.UNKNOWN_ROLE
-            TalosRole.READER in known -> RoleAdvice.READ_ONLY
-            else -> RoleAdvice.NO_ROLE
+        get() {
+            val given = given
+            return when {
+                TalosRole.ADMIN in given || TalosRole.IMPERSONATOR in given -> RoleAdvice.ADMIN
+                given.any { it in MORE_THAN_READ } -> RoleAdvice.MORE_THAN_READ
+                // Beside os:reader any organization poctos does not know speaks against "read only". Alone, only one that is
+                // named like a Talos role may be one; another, as Kubernetes' system:masters, gives nothing in Talos.
+                unknown.isNotEmpty() && TalosRole.READER in given || unknown.any { it.startsWith(ROLE_PREFIX) } ->
+                    RoleAdvice.UNKNOWN_ROLE
+                TalosRole.READER in given -> RoleAdvice.READ_ONLY
+                else -> RoleAdvice.NO_ROLE
+            }
         }
 
-    /** Every role as written in the certificate, known ones first in a fixed order, for display. */
-    val names: List<String> get() = TalosRole.entries.filter { it in known }.map { it.wire } + unknown
+    /**
+     * Whether Talos answers the calls poctos reads a machine with: `os:reader`, `os:operator` and `os:admin` may make
+     * them all (`machined.go`, 1.12 to 1.15). The roles that only write, and `os:impersonator` by itself, may not.
+     */
+    val mayRead: Boolean get() = given.any { it in READING }
+
+    /** Every role as written in the certificate, the ones Talos knows first in a fixed order, for display and the database. */
+    val names: List<String> get() = TalosRole.entries.filter { it in known }.map { it.wire } + padded + unknown
 
     companion object {
         /** `Prefix` in Talos's `role.go`: every role it has ever had starts with it. */
@@ -80,11 +121,29 @@ data class TalosRoles(val known: Set<TalosRole>, val unknown: List<String> = emp
         private val MORE_THAN_READ =
             setOf(TalosRole.OPERATOR, TalosRole.ETCD_BACKUP, TalosRole.META_WRITER, TalosRole.CONTENT_LIBRARY_WRITER)
 
-        /** The roles of a certificate whose subject has [organizations]. */
+        private val READING = setOf(TalosRole.READER, TalosRole.OPERATOR, TalosRole.ADMIN)
+
+        /**
+         * The characters of an organization that poctos cannot keep: the database holds the roles as lines, and a null
+         * character may end a text early. The import refuses a certificate with one (`ImportIssue.BAD_ROLE_NAME`).
+         */
+        fun storable(organization: String): Boolean = organization.none { it == '\n' || it == '\u0000' }
+
+        /**
+         * The roles of a certificate whose subject has [organizations]. Of several spellings of one role the exact one
+         * counts, else the first: the same role again says nothing new.
+         */
         fun fromOrganizations(organizations: List<String>): TalosRoles {
             val known = organizations.mapNotNull(TalosRole::of).toSet()
-            val unknown = organizations.map { it.trim() }.filter { it.isNotEmpty() && TalosRole.of(it) == null }.distinct()
-            return TalosRoles(known, unknown)
+            val padded = organizations
+                .filter { name -> TalosRole.asTalosReads(name).let { it != null && it !in known } }
+                .distinctBy(TalosRole::asTalosReads)
+            val unknown = organizations
+                .filter { TalosRole.asTalosReads(it) == null }
+                .map(::trimmedAsTalosDoes)
+                .filter { it.isNotEmpty() }
+                .distinct()
+            return TalosRoles(known, unknown, padded)
         }
     }
 }

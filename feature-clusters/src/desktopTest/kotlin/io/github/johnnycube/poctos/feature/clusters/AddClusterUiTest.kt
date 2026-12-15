@@ -25,6 +25,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
@@ -322,6 +323,44 @@ class AddClusterUiTest {
         }
     }
 
+    /** P2-32: Talos reads " os:admin" as admin, so the review warns; poctos's writes stay out of the sentence, as of its reach. */
+    @Test
+    fun anAdminRoleBehindABlankWarnsAndPromisesNoWrite() {
+        ScreenshotMatrix.render(compact, height = 2400, content = { AddClusterScreen(AddClusterSamples.reviewHandMade, {}, {}, {}) }) {
+            onNodeWithText("This certificate is an admin certificate (‹U+0020›os:admin, ", substring = true).assertExists()
+            onNodeWithText("poctos reboots and shuts down nothing with it", substring = true).assertExists()
+            onNodeWithText("only inside a write window", substring = true).assertDoesNotExist()
+            onAllNodesWithText("“custom, os:reader”, ‹U+2800›", substring = true).assertCountEquals(2)
+            onAllNodesWithText("and 36 more", substring = true).assertCountEquals(2)
+        }
+    }
+
+    /** P2-32: a role that only writes: the review also says that poctos will show nothing with it. Not so with a reader. */
+    @Test
+    fun aRoleThatOnlyWritesSaysThatReadsAreRefused() {
+        val refused = "Talos will also refuse what poctos reads"
+        ScreenshotMatrix.render(compact, height = 2400, content = { AddClusterScreen(AddClusterSamples.reviewHandMade, {}, {}, {}) }) {
+            onAllNodesWithText(refused, substring = true).assertCountEquals(1)
+        }
+        for (reading in listOf(AddClusterSamples.reviewRoles, AddClusterSamples.reviewMixed)) {
+            ScreenshotMatrix.render(compact, height = 2400, content = { AddClusterScreen(reading, {}, {}, {}) }) {
+                onNodeWithText(refused, substring = true).assertDoesNotExist()
+            }
+        }
+    }
+
+    /** P2-32: the reason stands by the context, whose name cannot be chosen. */
+    @Test
+    fun aRoleWithALineBreakSaysWhyItIsRefused() {
+        val intents = mutableListOf<AddClusterIntent>()
+        val state = AddClusterSamples.contextsHandMade
+        ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(state, intents::add, {}, {}) }) {
+            onNodeWithText("A role in the client certificate has a line break or a null character in its name.", substring = true).assertExists()
+            onNodeWithTag(AddClusterTags.context("line-break")).performScrollTo().performClick()
+        }
+        assertEquals(emptyList(), intents)
+    }
+
     @Test
     fun importingDisablesTheButton() {
         ScreenshotMatrix.render(
@@ -343,7 +382,7 @@ class AddClusterUiTest {
         val vault = FakeCredentialVault()
         val viewModel = AddClusterViewModel(
             PreviewTalosconfig(reader, clusters),
-            ImportClusters(clusters, vault, SequentialIds("id-"), TestTime()),
+            ImportClusters(ClusterStore(clusters, vault), SequentialIds("id-"), TestTime()),
             ObserveVaultState(vault),
             WhileUnlocked(FakeClusterSessions()),
             RecordingNavigator(),
@@ -373,7 +412,7 @@ class AddClusterUiTest {
         val vault = FakeCredentialVault()
         val viewModel = AddClusterViewModel(
             PreviewTalosconfig(reader, clusters),
-            ImportClusters(clusters, vault, SequentialIds("id-"), TestTime()),
+            ImportClusters(ClusterStore(clusters, vault), SequentialIds("id-"), TestTime()),
             ObserveVaultState(vault),
             WhileUnlocked(FakeClusterSessions()),
             RecordingNavigator(),
