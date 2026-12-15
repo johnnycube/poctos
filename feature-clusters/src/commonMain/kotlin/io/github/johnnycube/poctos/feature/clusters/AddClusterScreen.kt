@@ -94,6 +94,11 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_title
 import io.github.johnnycube.poctos.feature.clusters.resources.file_busy
 import io.github.johnnycube.poctos.feature.clusters.resources.file_interrupted
 import io.github.johnnycube.poctos.feature.clusters.resources.file_timed_out
+import io.github.johnnycube.poctos.feature.clusters.resources.import_cut_all
+import io.github.johnnycube.poctos.feature.clusters.resources.import_cut_none
+import io.github.johnnycube.poctos.feature.clusters.resources.import_cut_not_stored
+import io.github.johnnycube.poctos.feature.clusters.resources.import_cut_some
+import io.github.johnnycube.poctos.feature.clusters.resources.import_cut_stored
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_already_imported
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_ca
 import io.github.johnnycube.poctos.feature.clusters.resources.issue_bad_certificate
@@ -154,6 +159,7 @@ object AddClusterTags {
     const val BACK = "add-back"
     const val DIALLED = "add-dialled"
     const val FILE_NOTICE = "add-file-notice"
+    const val IMPORT_CUT = "add-import-cut"
 
     fun context(name: String): String = "add-context-$name"
 }
@@ -234,6 +240,7 @@ private fun ColumnScope.SourceStep(
 ) {
     val colors = PoctosTheme.colors
     Title(stringResource(Res.string.add_title))
+    state.importCut?.let { ImportCutNotice(it) }
     Text(stringResource(Res.string.add_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -342,6 +349,45 @@ private fun FileNoticeLine(notice: FileNotice) {
         )
     }
 }
+
+/** What a lock left of an import (P2-24): first what happened and what to do, then the names, as untrusted as ever. */
+@Composable
+private fun ImportCutNotice(cut: ImportCut) {
+    val colors = PoctosTheme.colors
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = colors.raised,
+        contentColor = colors.text,
+        border = BorderStroke(1.dp, colors.status(HealthState.WARNING)),
+        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.IMPORT_CUT),
+    ) {
+        Row(
+            Modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp), size = 16.dp.scaledLikeText())
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(
+                        when {
+                            cut.notStored.isEmpty() -> Res.string.import_cut_all
+                            cut.stored.isEmpty() -> Res.string.import_cut_none
+                            else -> Res.string.import_cut_some
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (cut.stored.isNotEmpty()) Field(stringResource(Res.string.import_cut_stored)) { ContextNames(cut.stored) }
+                if (cut.notStored.isNotEmpty()) Field(stringResource(Res.string.import_cut_not_stored)) { ContextNames(cut.notStored) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContextNames(names: List<String>) =
+    names.forEach { UntrustedText(it, style = MaterialTheme.typography.titleSmall, maxLines = NAME_LINES) }
 
 /** The start padding of a text button's label (Material 3's `TextButtonContentPadding`). */
 private val TEXT_ACTION_INSET = 12.dp

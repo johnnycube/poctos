@@ -183,6 +183,11 @@ A name with a line break or a null character is refused at the import: the datab
 The talosconfig text and the preview with its keys live only in the import ViewModel's memory, never in a
 `SavedStateHandle`. The ViewModel forgets them when the app locks or the import leaves the stack.
 
+**An import cut short by a lock** (P2-24) says so on the first step after the unlock, with the names of the contexts that
+are stored and of those that are not (`ImportCut`). It holds names only, in memory only: the end of the process takes it
+away, and so do the next source, the next lock after it could be read, and leaving the import. Leaving while the import
+runs is the user's own end and shows nothing. The lock screen shows nothing of it.
+
 **Picked files.** The same rules as pock8s's add flow and its `DocumentReader` (pock8s S5b and its re-review), so both
 apps read a picked credential one way. The picker is another app; while it is in front poctos is in the background and
 locks after 60 s, or at once when the screen goes off. Only the picked document's address waits across a lock

@@ -323,6 +323,32 @@ class AddClusterUiTest {
         }
     }
 
+    /** P2-24: one sentence for each end, and the names under their word, as untrusted text. */
+    @Test
+    fun anImportALockCutShortSaysWhatWasStored() {
+        ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.importCutSome, {}, {}, {}) }) {
+            onNodeWithText("stored only some of the clusters. For the others, import the talosconfig again", substring = true).assertExists()
+            val stored = onNodeWithText("Stored").getUnclippedBoundsInRoot()
+            val notStored = onNodeWithText("Not stored").getUnclippedBoundsInRoot()
+            listOf("homelab", "edge-admin").forEach {
+                val name = onNodeWithText(it).getUnclippedBoundsInRoot()
+                assertTrue(name.top >= stored.bottom && name.bottom <= notStored.top, it)
+            }
+            assertTrue(onNodeWithText("basement").getUnclippedBoundsInRoot().top >= notStored.bottom)
+        }
+        ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.importCutNone, {}, {}, {}) }) {
+            onNodeWithText("before it stored a cluster", substring = true).assertExists()
+            onNodeWithText("Stored").assertDoesNotExist()
+        }
+        ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.importCutAll, {}, {}, {}) }) {
+            onNodeWithText("Everything you chose is stored.", substring = true).assertExists()
+            onNodeWithText("Not stored").assertDoesNotExist()
+        }
+        ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.source, {}, {}, {}) }) {
+            onAllNodesWithTag(AddClusterTags.IMPORT_CUT).assertCountEquals(0)
+        }
+    }
+
     /** P2-32: Talos reads " os:admin" as admin, so the review warns; poctos's writes stay out of the sentence, as of its reach. */
     @Test
     fun anAdminRoleBehindABlankWarnsAndPromisesNoWrite() {

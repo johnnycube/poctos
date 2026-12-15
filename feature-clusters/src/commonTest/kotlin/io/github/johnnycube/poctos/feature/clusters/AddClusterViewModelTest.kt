@@ -10,6 +10,8 @@ import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
 import io.github.johnnycube.poctos.domain.model.VaultRef
 import io.github.johnnycube.poctos.domain.model.VaultSecret
+import io.github.johnnycube.poctos.domain.model.VaultState
+import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
@@ -28,6 +30,7 @@ import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -53,7 +56,7 @@ class AddClusterViewModelTest {
 
     private val pickers = FakePickers()
 
-    private fun TestScope.viewModel() = AddClusterViewModel(
+    private fun TestScope.viewModel(vault: CredentialVault = this@AddClusterViewModelTest.vault) = AddClusterViewModel(
         PreviewTalosconfig(reader, clusters),
         ImportClusters(ClusterStore(clusters, vault), SequentialIds("id-"), TestTime()),
         ObserveVaultState(vault),
@@ -180,6 +183,143 @@ class AddClusterViewModelTest {
         add.onIntent(AddClusterIntent.Import)
         assertEquals(2, clusters.all.size)
         assertEquals(listOf("navigate ${Route.Home}"), navigator.moves)
+    }
+
+    /** A vault whose put of the cluster [waitsAt] waits for [go], before it writes ([first]) or after. */
+    private class SlowVault(private val vault: FakeCredentialVault, private val waitsAt: String, private val first: Boolean) :
+        CredentialVault by vault {
+        val go = CompletableDeferred<Unit>()
+
+        override suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit> {
+            val waits = "/$waitsAt/" in ref.value
+            if (waits && first) go.await()
+            return vault.put(ref, secret).also { if (waits && !first) go.await() }
+        }
+    }
+
+    private fun TestScope.importing(vault: CredentialVault, vararg names: String): AddClusterViewModel {
+        reader.result = Outcome.Success(TalosconfigPreview(null, names.map { Fixtures.context(it) }))
+        val add = viewModel(vault)
+        add.onIntent(AddClusterIntent.Loaded(text))
+        names.forEach { if (it !in add.state.value.selected) add.onIntent(AddClusterIntent.Toggle(it)) }
+        add.onIntent(AddClusterIntent.Continue)
+        add.onIntent(AddClusterIntent.Import)
+        assertTrue(add.state.value.importing)
+        return add
+    }
+
+    /** P2-24: the second of three is being stored when the lock comes; it is stored whole, and the third never starts. */
+    @Test
+    fun anImportThatALockCutShortSaysWhatItStored() = runTest {
+        val slow = SlowVault(vault, "id-2", first = false)
+        val add = importing(slow, "lab", "edge", "attic")
+        lock()
+        slow.go.complete(Unit)
+        assertEquals(AddClusterState(importCut = ImportCut(listOf("lab", "edge"), listOf("attic"))), add.state.value)
+        assertEquals(listOf("edge", "lab"), clusters.all.map { it.name })
+        assertTrue(navigator.stack.value.routes.last() == Route.AddCluster, "nothing navigates")
+        vault.unlock()
+        assertEquals(ImportCut(listOf("lab", "edge"), listOf("attic")), add.state.value.importCut, "there after the unlock")
+        vault.lock()
+        assertEquals(AddClusterState(), add.state.value, "it was there to read: the next lock takes it away")
+    }
+
+    /** The vault locks before the put gets its turn and answers "locked": the same cut, not a failure to show. */
+    @Test
+    fun aPutTheLockOvertookIsNotStored() = runTest {
+        val slow = SlowVault(vault, "id-2", first = true)
+        val add = importing(slow, "lab", "edge")
+        lock()
+        slow.go.complete(Unit)
+        vault.unlock()
+        assertEquals(AddClusterState(importCut = ImportCut(listOf("lab"), listOf("edge"))), add.state.value)
+        assertEquals(1, vault.entries.size)
+    }
+
+    /** The last context is still being stored after the unlock: the notice comes then, but not over a talosconfig opened since. */
+    @Test
+    fun aLateNoticeLeavesATalosconfigOpenedSinceAlone() = runTest {
+        for (opened in listOf(false, true)) {
+            vault.unlock()
+            sessions.resume()
+            val go = CompletableDeferred<Unit>()
+            val late = object : CredentialVault by vault {
+                override suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit> = vault.put(ref, secret).also { go.await() }
+            }
+            val add = importing(late, "lab")
+            lock()
+            vault.unlock()
+            sessions.resume()
+            assertEquals(null, add.state.value.importCut)
+            if (opened) add.onIntent(AddClusterIntent.Loaded(text))
+            val before = add.state.value
+            go.complete(Unit)
+            val expected = if (opened) before else AddClusterState(importCut = ImportCut(listOf("lab"), emptyList()))
+            assertEquals(expected, add.state.value)
+        }
+    }
+
+    /** The vault can answer "locked" before this ViewModel hears of the lock: that lock must not wipe what it caused. */
+    @Test
+    fun theAnswerOfALockThatWasNotHeardYetStays() = runTest {
+        val heard = MutableStateFlow<VaultState>(VaultState.Unlocked)
+        val early = object : CredentialVault by vault {
+            override val state = heard
+
+            override suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit> =
+                if ("id-2" in ref.value) Outcome.Failure(TalosFailure.VaultLocked) else vault.put(ref, secret)
+        }
+        reader.result = Outcome.Success(TalosconfigPreview(null, listOf(Fixtures.context("lab"), Fixtures.context("edge"))))
+        val add = viewModel(early)
+        add.onIntent(AddClusterIntent.Loaded(text))
+        listOf("lab", "edge").forEach { add.onIntent(AddClusterIntent.Toggle(it)) }
+        add.onIntent(AddClusterIntent.Continue)
+        add.onIntent(AddClusterIntent.Import)
+        val cut = ImportCut(listOf("lab"), listOf("edge"))
+        assertEquals(cut, add.state.value.importCut)
+        heard.value = VaultState.Locked
+        assertEquals(cut, add.state.value.importCut)
+        heard.value = VaultState.Unlocked
+        assertEquals(cut, add.state.value.importCut)
+        heard.value = VaultState.Locked
+        assertEquals(null, add.state.value.importCut)
+    }
+
+    @Test
+    fun theNoticeGoesWithTheNextSourceAndWithLeaving() = runTest {
+        suspend fun cut(): AddClusterViewModel {
+            vault.unlock()
+            val slow = SlowVault(vault, "id-1", first = false)
+            val add = importing(slow, "lab")
+            lock()
+            slow.go.complete(Unit)
+            vault.unlock()
+            sessions.resume()
+            assertEquals(ImportCut(listOf("lab"), emptyList()), add.state.value.importCut)
+            return add
+        }
+        cut().let { add ->
+            add.onIntent(AddClusterIntent.Loaded(null, ImportSource.CLIPBOARD))
+            assertEquals(null, add.state.value.importCut)
+        }
+        cut().let { add ->
+            add.onIntent(AddClusterIntent.OpenFile)
+            assertEquals(null, add.state.value.importCut)
+        }
+        cut().let { add ->
+            navigator.navigate(Route.Home)
+            assertEquals(AddClusterState(), add.state.value)
+        }
+    }
+
+    /** Leaving is the user's own end of the import: a context still being stored then brings no notice back. */
+    @Test
+    fun anImportTheUserLeftSaysNothing() = runTest {
+        val slow = SlowVault(vault, "id-1", first = false)
+        val add = importing(slow, "lab", "edge")
+        navigator.navigate(Route.Home)
+        slow.go.complete(Unit)
+        assertEquals(AddClusterState(), add.state.value)
     }
 
     @Test

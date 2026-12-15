@@ -28,6 +28,11 @@ internal object AddClusterSamples {
     val source = AddClusterState()
     val sourceFailed = AddClusterState(failure = TalosFailure.InvalidTalosconfig("expected a mapping at line 1"))
 
+    /** P2-24: what a lock left of an import of three. */
+    val importCutSome = AddClusterState(importCut = ImportCut(stored = listOf("homelab", "edge-admin"), notStored = listOf("basement")))
+    val importCutNone = AddClusterState(importCut = ImportCut(stored = emptyList(), notStored = listOf("homelab")))
+    val importCutAll = AddClusterState(importCut = ImportCut(stored = listOf("homelab"), notStored = emptyList()))
+
     /** P2-4: each reason a scan gives no talosconfig. */
     fun scanRefused(notice: ScanNotice) = AddClusterState(scanNotice = notice)
 

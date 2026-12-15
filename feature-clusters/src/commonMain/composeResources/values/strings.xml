@@ -17,6 +17,13 @@
     <string name="add_scan">Scan a QR code</string>
     <string name="add_scan_body">The camera is used only for this scan.</string>
 
+    <!-- After the unlock: a lock cut an import short. Then the names of the contexts. -->
+    <string name="import_cut_some">poctos locked during the import and stored only some of the clusters. For the others, import the talosconfig again and choose only them.</string>
+    <string name="import_cut_none">poctos locked during the import, before it stored a cluster. Import the talosconfig again.</string>
+    <string name="import_cut_all">poctos locked during the import. Everything you chose is stored.</string>
+    <string name="import_cut_stored">Stored</string>
+    <string name="import_cut_not_stored">Not stored</string>
+
     <!-- Why a scan gave no talosconfig. Never quotes what was scanned. -->
     <string name="scan_camera_denied">Camera access was denied. Choose Scan a QR code again to be asked once more, or use another source.</string>
     <string name="scan_camera_settings">Android no longer asks for camera access for poctos. Allow the camera in the app's settings, or use another source.</string>

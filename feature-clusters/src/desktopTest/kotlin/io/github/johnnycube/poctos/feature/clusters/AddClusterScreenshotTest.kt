@@ -127,6 +127,21 @@ class AddClusterScreenshotTest {
     @Test
     fun contextsScanned() = ScreenshotMatrix.capture("add-contexts-scanned") { AddClusterScreen(AddClusterSamples.contextsScanned, {}, {}, {}) }
 
+    /** P2-24: after the unlock, what a lock left of the import. */
+    @Test
+    fun sourceImportCut() = ScreenshotMatrix.capture("add-source-import-cut", height = 1200) {
+        AddClusterScreen(AddClusterSamples.importCutSome, {}, {}, {})
+    }
+
+    @Test
+    fun sourceImportCutOnANarrowPhoneAtALargeFont() = ScreenshotMatrix.capture(
+        "add-source-import-cut-large-font",
+        listOf(ScreenshotSize.COMPACT),
+        height = 2700,
+        width = 320,
+        fontScale = 2f,
+    ) { AddClusterScreen(AddClusterSamples.importCutSome, {}, {}, {}) }
+
     /** P2-32: certificates made by hand: a name poctos does not store, names in disguise, a role that cannot read. */
     @Test
     fun contextsHandMade() = ScreenshotMatrix.capture("add-contexts-hand-made", height = 900) {

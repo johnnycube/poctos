@@ -48,6 +48,13 @@ enum class FileNotice {
 }
 
 /**
+ * An import that a lock cut short (P2-24), by the names of its contexts: what is a cluster now and what is not. Names only,
+ * in memory only; the keys are gone with the preview.
+ */
+@Immutable
+data class ImportCut(val stored: List<String>, val notStored: List<String>)
+
+/**
  * Everything the import screen draws. The preview holds the private keys of the talosconfig, so this state lives only
  * in the ViewModel's memory: nothing of it goes to saved state, and leaving the screen drops it. After process death the
  * import starts over, which is the price of never writing a key outside the vault.
@@ -68,6 +75,8 @@ data class AddClusterState(
     val scanNotice: ScanNotice? = null,
     /** Why the last picked file gave nothing. */
     val fileNotice: FileNotice? = null,
+    /** A lock cut the last import short; on the first step, until the next source, the next lock or the way out. */
+    val importCut: ImportCut? = null,
     /** The contexts came from a QR code, which the user should close now. */
     val scanned: Boolean = false,
     val contexts: List<ContextPreview> = emptyList(),

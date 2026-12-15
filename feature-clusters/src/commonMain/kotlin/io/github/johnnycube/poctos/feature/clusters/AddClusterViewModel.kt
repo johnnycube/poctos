@@ -12,6 +12,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.navigation.Navigator
 import io.github.johnnycube.poctos.navigation.Route
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,6 +38,9 @@ import kotlinx.coroutines.launch
  * back reaches this state only through [WhileUnlocked], a second gate. A lock while the file is read says so after the
  * unlock ([FileNotice.INTERRUPTED]); leaving the import ends a pick or scan that still runs.
  *
+ * An import that the lock cuts short says after the unlock which contexts are clusters now and which are not ([ImportCut]),
+ * by name: until the next source, the next lock or the way out.
+ *
  * A scanned talosconfig takes exactly the path of a file: the same reader, contexts, role advice and review. What
  * differs is said, never quoted: a scan that gives no talosconfig sets a [ScanNotice], and a scan that does reminds the
  * user to close the QR code.
@@ -58,6 +62,12 @@ class AddClusterViewModel(
     private var work: Job? = null
     private val sources = SingleFlight()
 
+    /** The import that runs, or that a lock cut off and whose last context is still being stored. */
+    private var importRun: ImportRun? = null
+
+    /** The app was unlocked since [AddClusterState.importCut] was set, so it was there to read: the next lock takes it away. */
+    private var importCutShown = false
+
     init {
         val locked = observeVaultState().map { it == VaultState.Locked }
         val onStack = navigator.stack.map { Route.AddCluster in it.routes }
@@ -75,11 +85,18 @@ class AddClusterViewModel(
                         // A pick still waiting has no screen any more: end it, and the read it would start.
                         Gone.LEFT -> {
                             sources.cancel()
-                            forget()
+                            startOver()
                         }
                         // A pick waits across a lock: the picker's answer is read after the unlock.
-                        Gone.LOCKED -> forget(interruptedRead = mutableState.value.readingFile)
-                        null -> Unit
+                        Gone.LOCKED -> {
+                            val before = mutableState.value
+                            // Cut off by this very lock, and said already: the vault can close before this hears of it.
+                            val cut = before.importCut.takeUnless { importCutShown }
+                            forget()
+                            val interruptedRead = if (before.readingFile) FileNotice.INTERRUPTED else null
+                            mutableState.update { it.copy(fileNotice = interruptedRead, importCut = it.importCut ?: cut) }
+                        }
+                        null -> importCutShown = true
                     }
                 }
         }
@@ -132,7 +149,7 @@ class AddClusterViewModel(
                     else -> AddClusterState()
                 }
             }
-            AddClusterIntent.StartOver -> forget()
+            AddClusterIntent.StartOver -> startOver()
         }
     }
 
@@ -146,7 +163,7 @@ class AddClusterViewModel(
     private fun open(source: ImportSource) {
         if (mutableState.value.reading) return
         sources.start(viewModelScope) {
-            mutableState.update { it.copy(fileNotice = null) }
+            mutableState.update { it.copy(fileNotice = null, importCut = null) }
             val result = when (source) {
                 ImportSource.FILE -> pickers.pickFile(reading = ::readingFile)
                 else -> pickers.scanQr()
@@ -183,6 +200,7 @@ class AddClusterViewModel(
                     clipboardEmpty = intent.source == ImportSource.CLIPBOARD,
                     failure = null,
                     scanNotice = null,
+                    importCut = null,
                 )
             }
             return
@@ -191,7 +209,7 @@ class AddClusterViewModel(
         mutableState.update { it.copy(readingFile = false) }
         work = viewModelScope.launch {
             whileUnlocked {
-                mutableState.update { it.copy(reading = true, failure = null, clipboardEmpty = false, scanNotice = null) }
+                mutableState.update { it.copy(reading = true, failure = null, clipboardEmpty = false, scanNotice = null, importCut = null) }
                 when (val read = preview(TalosconfigText(text))) {
                     // The reader's message may quote the text; a QR code that is no talosconfig gets its own reason instead.
                     is Outcome.Failure -> mutableState.update {
@@ -218,28 +236,67 @@ class AddClusterViewModel(
     }
 
     /**
-     * Drops the contexts with their keys, and a read still running, so its result cannot bring them back. After a lock
-     * that cut a file's read off, [interruptedRead] leaves the notice that says so.
+     * Drops the contexts with their keys, and a read or an import still running, so its result cannot bring them back. The
+     * context that is being stored is stored whole; the ones after it are not started.
      */
-    private fun forget(interruptedRead: Boolean = false) {
+    private fun forget() {
         work?.cancel()
         work = null
-        mutableState.value = AddClusterState(fileNotice = if (interruptedRead) FileNotice.INTERRUPTED else null)
+        mutableState.value = AddClusterState()
+    }
+
+    /** [forget] by the user's will, on the way out or with Start over: an import it ends has nothing to say. */
+    private fun startOver() {
+        importRun = null
+        forget()
+    }
+
+    private class ImportRun(val names: List<String>) {
+        val stored = mutableListOf<String>()
     }
 
     private fun import() {
         val state = mutableState.value
         if (state.importing || !state.canContinue) return
+        val run = ImportRun(state.chosen.map { it.name })
+        importRun = run
         mutableState.update { it.copy(importing = true, failure = null) }
         work = viewModelScope.launch {
-            when (val result = importClusters(state.chosen)) {
-                is Outcome.Failure -> mutableState.update { it.copy(importing = false, failure = result.failure) }
-                is Outcome.Success -> {
+            val result = try {
+                importClusters(state.chosen, onStored = { run.stored += it })
+            } catch (e: CancellationException) {
+                cutShort(run)
+                throw e
+            }
+            when {
+                // The lock's own answer to a context that came after it.
+                result is Outcome.Failure && result.failure == TalosFailure.VaultLocked -> cutShort(run)
+                result is Outcome.Failure -> mutableState.update { it.copy(importing = false, failure = result.failure) }
+                result is Outcome.Success -> {
                     // Drop the keys before leaving: the vault holds them now.
                     mutableState.value = AddClusterState()
                     val only = result.value.singleOrNull()
                     if (only != null) navigator.navigate(Route.Members(only)) else navigator.navigate(Route.Home)
                 }
+            }
+        }
+    }
+
+    /**
+     * A lock ended [run]. Called once the context it was storing is done, so the names are final; that can be after the
+     * lock, whose screen shows nothing of this. Only an import nobody left meanwhile.
+     */
+    private fun cutShort(run: ImportRun) {
+        if (importRun !== run) return
+        importRun = null
+        importCutShown = false
+        val cut = ImportCut(run.stored.toList(), run.names - run.stored.toSet())
+        mutableState.update {
+            when {
+                it.importing -> AddClusterState(importCut = cut)
+                // Back on the first step after the unlock; a talosconfig the user has opened since is not disturbed.
+                it.step == AddClusterStep.SOURCE && !it.reading -> it.copy(importCut = cut)
+                else -> it
             }
         }
     }

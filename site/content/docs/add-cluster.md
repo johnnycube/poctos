@@ -247,6 +247,9 @@ returns Home to its normal list, where a tap opens a cluster.
 Both halves are stored, or neither: when one fails, poctos removes the other. Should Android end poctos in between, it
 removes the key that has no cluster after the next unlock.
 
+If poctos locks while it imports several clusters, the first step of the import says after the unlock which are stored
+and which are not. Import the talosconfig again and choose only those that are missing.
+
 The talosconfig is held in memory during the import only. poctos forgets it when the app locks or when you leave the
 import. A file you pick while the app locks behind the file picker is read only after the unlock, and its bytes are
 overwritten once read. A scanned code is kept only while the app is unlocked; the camera picture is never stored.

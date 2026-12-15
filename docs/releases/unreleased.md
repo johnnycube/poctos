@@ -42,6 +42,8 @@
 - **A long list of roles is cut** with "and 36 more" and never hides a role of Talos. Names that look alike, hold a comma
   or hold blanks you cannot see are told apart.
 - **A certificate that can write but not read says so** in the review, before you import it.
+- **An import that a lock cut short says what it stored.** After the unlock, poctos names the clusters that are stored and
+  those that are not.
 - **A lock closes the system's question for a write window** that is still open. Before, the question stayed; its answer
   never opened a window.
 
