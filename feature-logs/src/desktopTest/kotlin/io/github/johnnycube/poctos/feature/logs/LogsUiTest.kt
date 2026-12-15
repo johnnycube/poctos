@@ -291,7 +291,11 @@ class LogsUiTest {
         val intents = mutableListOf<LogsIntent>()
         mainClock.autoAdvance = false
         setContent {
-            Themed(compact) { CompositionLocalProvider(LocalTextCopier provides copier) { LogsScreen(LogSamples.copiedNewest, { intents += it }, { true }) } }
+            Themed(compact) {
+                CompositionLocalProvider(LocalTextCopier provides copier) {
+                    LogsScreen(LogSamples.copiedNewest, { intents += it }, { true })
+                }
+            }
         }
         mainClock.advanceTimeBy(9_900)
         assertTrue(LogsIntent.CopiedSaid !in intents)
