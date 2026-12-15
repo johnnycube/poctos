@@ -278,7 +278,7 @@ internal class TalosClusterSession(
         val lines = try {
             when (source) {
                 is LogSource.Service -> client.logs(source.id, node, follow = true, tailLines = tailLines)
-                LogSource.Kernel -> client.dmesg(node, follow = true, tail = tailLines == 0)
+                LogSource.Kernel -> client.dmesg(node, follow = true, onlyNew = tailLines == 0)
             }
         } catch (_: IllegalArgumentException) {
             // A blank id, a negative tail or an invalid node, refused before any call. Its message may name the node.
@@ -305,9 +305,24 @@ internal class TalosClusterSession(
         operatingSystem = operatingSystem,
     )
 
-    private fun TalosStage.toDomain(): MachineStage = MachineStage.valueOf(name)
+    // With an else, not by name: talos-kmp may add a constant in a minor release.
+    private fun TalosStage.toDomain(): MachineStage = when (this) {
+        TalosStage.BOOTING -> MachineStage.BOOTING
+        TalosStage.INSTALLING -> MachineStage.INSTALLING
+        TalosStage.MAINTENANCE -> MachineStage.MAINTENANCE
+        TalosStage.RUNNING -> MachineStage.RUNNING
+        TalosStage.REBOOTING -> MachineStage.REBOOTING
+        TalosStage.SHUTTING_DOWN -> MachineStage.SHUTTING_DOWN
+        TalosStage.RESETTING -> MachineStage.RESETTING
+        TalosStage.UPGRADING -> MachineStage.UPGRADING
+        else -> MachineStage.UNKNOWN
+    }
 
-    private fun TalosServiceHealth.toDomain(): ServiceHealth = ServiceHealth.valueOf(name)
+    private fun TalosServiceHealth.toDomain(): ServiceHealth = when (this) {
+        TalosServiceHealth.HEALTHY -> ServiceHealth.HEALTHY
+        TalosServiceHealth.UNHEALTHY -> ServiceHealth.UNHEALTHY
+        else -> ServiceHealth.UNKNOWN
+    }
 
     private fun TalosLinkState.toDomain(): LinkState = when (this) {
         TalosLinkState.UP -> LinkState.UP

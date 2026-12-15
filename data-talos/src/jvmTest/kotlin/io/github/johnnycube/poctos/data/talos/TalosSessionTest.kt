@@ -145,6 +145,19 @@ class TalosSessionTest {
         }
     }
 
+    /** The mapping is written out, with UNKNOWN for what talos-kmp may add: none of today's stages may fall into that. */
+    @Test
+    fun everyStageHasItsNameInTheDomain() = runBlocking<Unit> {
+        session().use { session ->
+            for (stage in RuntimeMachineStage.entries) {
+                val spec = MachineStatusSpec(stage = stage, status = MachineStatusStatus(ready = true)).encodeByteString()
+                apid.answer("/cosi.resource.State/Get", GetResponse(Resource(CosiMetadata(id = "machine"), Spec(proto_spec = spec))))
+                val status = (session.machineStatus("10.20.0.11") as Outcome.Success).value
+                assertEquals(stage.name, "MACHINE_STAGE_${status.stage}")
+            }
+        }
+    }
+
     @Test
     fun aRefusedCallIsPermissionDeniedWithTheServersWords() = runBlocking<Unit> {
         apid.on("/machine.MachineService/ServiceList") { FakeApid.status(7, "not authorized") }
