@@ -5,4 +5,5 @@
 
 ## Changed
 
-- The address of a cluster no longer stays in the names of the app's threads, which a debugger or adb can read.
+- The threads that talk to a cluster no longer keep its address in their names, which a debugger or adb can read. One idle
+  thread may still show the address of one cluster for minutes.
