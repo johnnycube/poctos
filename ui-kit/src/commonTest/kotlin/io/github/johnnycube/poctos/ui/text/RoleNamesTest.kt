@@ -63,7 +63,9 @@ class RoleNamesTest {
         val padded = TalosRole.entries.map { " \t".repeat(100_000) + it.wire + " \t".repeat(100_000) }
         val (shown, more) = roleNames(marks + padded)
         assertEquals(0, more)
-        TalosRole.entries.forEachIndexed { at, role -> assertTrue(role.wire in shown[at], role.wire) }
+        TalosRole.entries.forEachIndexed { at, role ->
+            assertEquals("‹U+0020… ×200000›${role.wire}‹U+0020… ×200000›", shown[at], "whole, both marks included")
+        }
         val length = shown.joinToString(", ").length
         assertTrue(length <= 1300, "$length characters")
     }

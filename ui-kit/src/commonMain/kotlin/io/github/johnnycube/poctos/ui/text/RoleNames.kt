@@ -53,12 +53,11 @@ internal fun roleNames(names: List<String>): RoleNames {
 
 private fun roleName(name: String): String {
     val signs = codePoints(name)
-    // Nothing but blanks beside the role, which are two marks at most.
-    val whole = TalosRole.asTalosReads(name) != null
     var quoted = false
     var index = 0
     val text = StringBuilder()
-    while (index < signs.size && (whole || text.length < ROLE_NAME_MAX)) {
+    // A role of Talos with blanks around it is a mark, the role and a mark, which is shorter than the cut.
+    while (index < signs.size && text.length < ROLE_NAME_MAX) {
         var end = index
         while (end < signs.size && signs.isHidden(end)) end++
         if (end > index) {
