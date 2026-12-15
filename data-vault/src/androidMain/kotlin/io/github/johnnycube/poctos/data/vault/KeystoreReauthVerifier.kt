@@ -6,6 +6,8 @@ import io.github.johnnycube.poctos.domain.write.ReauthProof
 import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
 import io.github.johnnycube.poctos.domain.write.ReauthPrompt
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -43,7 +45,10 @@ class KeystoreReauthVerifier(
     private val outstanding = mutableListOf<IssuedProof>()
     private val random = SecureRandom()
 
-    /** Prompts for [purpose]. Fails with `AuthenticationCancelled`, `VaultKeyInvalidated` or `Unexpected`. */
+    /**
+     * Prompts for [purpose]; cancelling the call closes the prompt. Fails with `AuthenticationCancelled`,
+     * `VaultKeyInvalidated` or `Unexpected`.
+     */
     override suspend fun authenticate(purpose: ReauthPurpose): Outcome<ReauthProof> {
         val cipher = try {
             withContext(ioContext) { vaultKey.encryptCipher() }
@@ -58,6 +63,8 @@ class KeystoreReauthVerifier(
             is AuthResult.Unavailable -> return Outcome.Failure(TalosFailure.Unexpected(result.reason))
             is AuthResult.Failed -> return Outcome.Failure(TalosFailure.Unexpected(result.reason))
         }
+        // A lock closes the prompt by cancelling this call; an answer that came in the same moment uses no key (P2-31).
+        currentCoroutineContext().ensureActive()
         try {
             unlocked.doFinal(ByteArray(CHALLENGE_BYTES).also(random::nextBytes))
         } catch (_: GeneralSecurityException) {

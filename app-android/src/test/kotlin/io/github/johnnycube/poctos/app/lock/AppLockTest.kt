@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -217,6 +218,43 @@ class AppLockTest {
         runCurrent()
         assertEquals(1, promptsClosed)
         assertEquals(1, failures.size)
+    }
+
+    /**
+     * P2-31: the write window's prompt is work of the unlocked app. A lock closes it before the clipboard's clear runs
+     * (`onLock`), and the next unlock prompt comes after both: the order the clear at the window's focus depends on.
+     */
+    @Test
+    fun `a lock closes the re-authentication prompt, then clears, then the unlock may ask`() = runTest {
+        val order = mutableListOf<String>()
+        val prompting = object : CredentialVault by vault {
+            override suspend fun unlock(): Outcome<Unit> {
+                order += "unlock prompt"
+                return vault.unlock()
+            }
+        }
+        val lock = AppLock(
+            UnlockApp(prompting, sessions),
+            LockApp(sessions, vault, writeWindow),
+            vault.state,
+            time,
+            backgroundScope,
+            writeWindow,
+            onLock = { order += "clear" },
+        )
+        lock.unlock()
+        runCurrent()
+        backgroundScope.launch {
+            sessions.whileUnlocked {
+                // As BiometricPromptAuthenticator: the system's prompt is told within the cancellation itself.
+                suspendCancellableCoroutine<Unit> { prompt -> prompt.invokeOnCancellation { order += "prompt closed" } }
+            }
+        }
+        runCurrent()
+        lock.lockNow()
+        lock.unlock()
+        runCurrent()
+        assertEquals(listOf("unlock prompt", "prompt closed", "clear", "unlock prompt"), order)
     }
 
     @Test

@@ -6,11 +6,16 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.write.ReauthProof
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import javax.crypto.Cipher
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -80,6 +85,24 @@ class KeystoreReauthVerifierTest {
         val issued = proof(openLab)
         verifier.revokeAll()
         assertFalse(verifier.redeem(issued, openLab))
+    }
+
+    /** P2-31: a finger accepted in the moment the lock closes the prompt uses no key and gives no proof. */
+    @Test
+    fun `a prompt answered after its caller was cancelled authenticates nothing`() = runTest {
+        var cipher: Cipher? = null
+        lateinit var asking: Job
+        authenticator.answer = {
+            cipher = it
+            asking.cancel()
+            AuthResult.Authenticated(it)
+        }
+        var answer: Outcome<ReauthProof>? = null
+        asking = launch(start = CoroutineStart.LAZY) { answer = verifier.authenticate(openLab) }
+        asking.join()
+        assertNull(answer)
+        // GCM gives one operation per cipher: that this one still works says the verifier made none with it.
+        assertEquals(1 + 16, checkNotNull(cipher).doFinal(ByteArray(1)).size)
     }
 
     @Test

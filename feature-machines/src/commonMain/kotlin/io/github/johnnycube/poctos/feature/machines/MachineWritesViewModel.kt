@@ -100,8 +100,9 @@ sealed interface WriteIntent {
  * The Actions of one machine (spec, "Writes"): the write window, the two writes, their confirmation sheets and the
  * progress after one. Every step is a use case; this only keeps what the screen shows.
  *
- * The send runs in the ViewModel's scope and not in `WhileUnlocked`: `SendMachineWrite` finishes what it started
- * however it is cancelled, and a lock voids a ticket that was not sent yet. The progress polls inside `WhileUnlocked`,
+ * The request for a window runs in `WhileUnlocked`, so a lock closes its prompt. The send runs in the ViewModel's scope
+ * and not in `WhileUnlocked`: `SendMachineWrite` finishes what it started however it is cancelled, and a lock voids a
+ * ticket that was not sent yet. The progress polls inside `WhileUnlocked`,
  * since it reads, and starts again from where it was after an unlock. Nothing here repeats a write.
  */
 class MachineWritesViewModel(
@@ -121,8 +122,14 @@ class MachineWritesViewModel(
         viewModelScope.launch {
             useCases.observeLastWrite(route.cluster, route.node).collect { last -> mutableState.update { it.copy(lastWrite = last) } }
         }
-        // After an unlock the progress goes on from where the lock stopped it.
-        viewModelScope.launch { useCases.observeReloads().drop(1).collect { follow() } }
+        // After an unlock the progress goes on from where the lock stopped it. Why a window did not open before the lock is
+        // old by then: the screen that goes off can fail the prompt a moment before the lock closes it (P2-31).
+        viewModelScope.launch {
+            useCases.observeReloads().drop(1).collect {
+                mutableState.update { it.copy(windowNotice = null) }
+                follow()
+            }
+        }
     }
 
     fun onIntent(intent: WriteIntent) {
@@ -148,9 +155,13 @@ class MachineWritesViewModel(
         if (mutableState.value.requestingWindow) return
         mutableState.update { it.copy(requestingWindow = true, windowNotice = null) }
         viewModelScope.launch {
-            val answer = useCases.requestWriteWindow(route.cluster)
-            val notice = answer.takeUnless { it is WindowRequest.Opened || it == WindowRequest.Cancelled }
-            mutableState.update { it.copy(requestingWindow = false, windowNotice = notice) }
+            // Work of the unlocked app: a lock closes the prompt at once, as it closes the unlock prompt (P2-31).
+            useCases.whileUnlocked {
+                val answer = useCases.requestWriteWindow(route.cluster)
+                val notice = answer.takeUnless { it is WindowRequest.Opened || it == WindowRequest.Cancelled }
+                mutableState.update { it.copy(windowNotice = notice) }
+            }
+            mutableState.update { it.copy(requestingWindow = false) }
         }
     }
 

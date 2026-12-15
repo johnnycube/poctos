@@ -17,11 +17,13 @@ import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.FakeActionLog
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
 import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
@@ -39,6 +41,7 @@ import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -139,6 +142,50 @@ class MachineWritesViewModelTest {
         vm.onIntent(WriteIntent.OpenWindow)
         assertNull(vm.state.value.access?.windowLeft)
         assertFalse(vm.state.value.requestingWindow)
+    }
+
+    /** P2-31: the prompt goes with the lock, not with the user's next tap, and nothing is left to show after the unlock. */
+    @Test
+    fun aLockClosesThePromptAndSaysNothingAfterTheUnlock() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        var closed = false
+        kit.reauth.duringPrompt = {
+            try {
+                awaitCancellation()
+            } finally {
+                closed = true
+            }
+        }
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertTrue(vm.state.value.requestingWindow)
+        LockApp(kit.sessions, FakeCredentialVault(), kit.window)()
+        assertTrue(closed, "the prompt is still up behind the lock")
+        assertFalse(vm.state.value.requestingWindow)
+        assertNull(vm.state.value.windowNotice)
+
+        kit.reauth.duringPrompt = {}
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertEquals(1, kit.reauth.prompts.size, "no prompt while locked")
+
+        kit.sessions.resume()
+        assertNull(vm.state.value.windowNotice)
+        assertNull(vm.state.value.access?.windowLeft)
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertEquals(10.minutes, vm.state.value.access?.windowLeft, "asked again after the unlock, it opens")
+    }
+
+    /** The screen goes off under the prompt: Android may end it with an error before the lock is there to cancel it. */
+    @Test
+    fun aFailureFromJustBeforeTheLockIsNotShownAfterTheUnlock() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        kit.reauth.failure = TalosFailure.Unexpected("the screen went off")
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertNotNull(vm.state.value.windowNotice)
+        LockApp(kit.sessions, FakeCredentialVault(), kit.window)()
+        kit.sessions.resume()
+        assertNull(vm.state.value.windowNotice)
     }
 
     @Test

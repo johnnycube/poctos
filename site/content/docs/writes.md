@@ -32,7 +32,8 @@ is the authority: if it refuses anyway, poctos shows its reason.
 
 The **Actions** section, at the end of the machine screen, shows the two writes disabled until a window is open, with
 **Open write window**. Tap it and the system asks for your fingerprint, face or screen lock, at that moment and for
-this purpose: that you unlocked poctos a minute ago does not count.
+this purpose: that you unlocked poctos a minute ago does not count. If poctos locks while the system asks, the question
+closes and no window opens.
 
 The window is for this cluster only and lasts 10 minutes. The cluster chip shows the time left in place of its role
 marker, with a power symbol, and the machine's Actions say it in words with **Close write window**. The window closes:

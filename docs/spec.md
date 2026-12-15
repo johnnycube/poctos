@@ -1124,7 +1124,9 @@ the user sees, and never sending a write twice.
   no write to another. Outside it the actions are shown but disabled, with "Open a write window to reboot or shut
   down" and **Open write window**.
 - A fresh authentication opens it: the system's prompt (a strong biometric or the device credential), shown for this
-  purpose at that moment, with the vault key as its `CryptoObject` (`KeystoreReauthVerifier`). The Keystore makes the
+  purpose at that moment, with the vault key as its `CryptoObject` (`KeystoreReauthVerifier`). It is work of the
+  unlocked app, so a lock closes it at once, an answer that came in the same moment uses no key, and nothing about it
+  shows after the unlock (P2-31). The Keystore makes the
   key usable once per authentication, so an unlock a minute ago does not count. The prompt's proof is good once, for
   this cluster, for 30 seconds.
 - It lasts 10 minutes on the monotonic clock that counts deep sleep. The cluster chip shows the time left in place of

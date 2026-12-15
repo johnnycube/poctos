@@ -32,6 +32,8 @@
   `os:admin`. A cluster that is already imported shows the new words too. Look at yours on Home.
 - **The role names of a certificate are cleaned before they are shown**, like every other text from a talosconfig. A
   crafted certificate could turn the direction of the warning that names its roles.
+- **A lock closes the system's question for a write window** that is still open. Before, the question stayed; its answer
+  never opened a window.
 
 ## Talos 1.15
 
