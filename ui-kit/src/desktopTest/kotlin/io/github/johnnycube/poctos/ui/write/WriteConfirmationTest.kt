@@ -1,16 +1,23 @@
 package io.github.johnnycube.poctos.ui.write
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +32,8 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.WriteFriction
+import io.github.johnnycube.poctos.ui.keys.KeyHost
+import io.github.johnnycube.poctos.ui.keys.ScreenKeys
 import io.github.johnnycube.poctos.ui.testing.MarkingKeyboardPrivacy
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -42,6 +51,9 @@ class WriteConfirmationTest {
     private val confirmed = mutableListOf<Confirmation>()
     private val privacy = MarkingKeyboardPrivacy()
 
+    /** When the next key event happened, if not just now; the platform's time of it, which a desktop test has not. */
+    private var stamp: (now: Long) -> Long? = { it }
+
     private fun test(
         friction: WriteFriction,
         effects: CoroutineContext = EmptyCoroutineContext,
@@ -49,22 +61,32 @@ class WriteConfirmationTest {
         action: String = ACTION,
         block: DesktopComposeUiTest.() -> Unit,
     ) = runDesktopComposeUiTest(width = 400, height = 900, effectContext = effects, testTimeout = 5.minutes) {
+        val keys = ScreenKeys(eventTime = { stamp(mainClock.currentTime) })
         setContent {
             PoctosTheme(ThemeVariant.DARK) {
                 privacy.Provide {
-                    WriteConfirmation(
-                        friction,
-                        action,
-                        "Keep running",
-                        onConfirm = { confirmed += it },
-                        onCancel = {},
-                        acknowledgedUnknown = acknowledged,
-                    )
+                    KeyHost(keys) {
+                        WriteConfirmation(
+                            friction,
+                            shownAction ?: action,
+                            "Keep running",
+                            onConfirm = { confirmed += it },
+                            onCancel = {},
+                            acknowledgedUnknown = shownAttempt ?: acknowledged,
+                        )
+                    }
                 }
             }
         }
         block()
     }
+
+    private var shownAction by mutableStateOf<String?>(null)
+    private var shownAttempt by mutableStateOf<String?>(null)
+
+    private fun DesktopComposeUiTest.state() =
+        onNode(hasStateDescription("Press and hold") or hasStateDescription("Keep holding, 1 second") or hasStateDescription("Let go to confirm"))
+            .fetchSemanticsNode().config[SemanticsProperties.StateDescription]
 
     private fun held(): Confirmation.Held = assertIs<Confirmation.Held>(confirmed.single())
 
@@ -96,6 +118,102 @@ class WriteConfirmationTest {
         assertEquals("attempt-7", held().acknowledgedUnknown)
     }
 
+    /** Only the release confirms: the second may be over for long. */
+    @Test
+    fun aHoldThatIsNeverLetGoDoesNotConfirm() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        onNodeWithContentDescription(ACTION).performTouchInput { down(center) }
+        mainClock.advanceTimeBy(30_000)
+        assertEquals(emptyList(), confirmed)
+        assertEquals("Let go to confirm", state())
+    }
+
+    /** What the platform says of the times counts, not when the events come here. */
+    @Test
+    fun aKeyIsJudgedByThePlatformsTimes() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        val button = onNodeWithContentDescription(ACTION)
+        button.requestFocus()
+        fun hold(pressed: Long?, released: Long?) {
+            stamp = { pressed }
+            button.performKeyInput { keyDown(Key.Enter) }
+            mainClock.advanceTimeBy(1_500)
+            stamp = { released }
+            button.performKeyInput { keyUp(Key.Enter) }
+            mainClock.advanceTimeBy(500)
+        }
+        hold(5_000, 5_922)
+        hold(5_000, 5_999)
+        hold(5_000, 3_000)
+        hold(null, 9_000)
+        hold(5_000, null)
+        hold(null, null)
+        assertEquals(emptyList(), confirmed)
+        hold(5_000, 6_000)
+        held()
+    }
+
+    /** Another machine or another unknown attempt is another question, also when it comes back to the first. */
+    @Test
+    fun aHoldAnswersOnlyTheQuestionItBeganWith() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        for (change in listOf({ shownAction = "Reboot talos-worker-3" }, { shownAttempt = "attempt-8" })) {
+            onNodeWithText("Keep running").requestFocus()
+            val button = onNode(hasStateDescription("Press and hold"))
+            button.requestFocus()
+            button.performKeyInput { keyDown(Key.Enter) }
+            mainClock.advanceTimeBy(1_500)
+            assertEquals("Let go to confirm", state())
+            change()
+            mainClock.advanceTimeBy(100)
+            assertEquals("Press and hold", state())
+            onNode(hasStateDescription("Press and hold")).requestFocus()
+            onNode(hasStateDescription("Press and hold")).performKeyInput { keyUp(Key.Enter) }
+            mainClock.advanceTimeBy(500)
+            assertEquals(emptyList(), confirmed)
+        }
+    }
+
+    /** The button must not shrink from under the finger: every step's words have their room from the start. */
+    @Test
+    fun theButtonKeepsItsSizeThroughAHold() = test(WriteFriction.Hold, action = "Reboot a") {
+        mainClock.autoAdvance = false
+        fun bounds() = onNodeWithContentDescription("Reboot a").fetchSemanticsNode().boundsInRoot
+        val idle = bounds()
+        onNodeWithContentDescription("Reboot a").performTouchInput { down(center) }
+        mainClock.advanceTimeBy(500)
+        assertEquals(idle, bounds())
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(idle, bounds())
+        assertEquals("Let go to confirm", state())
+    }
+
+    /** Let go over the button, but after a moment beside it, or with a second finger on it in between. */
+    @Test
+    fun aFingerThatLeftOrWasNotAloneDoesNotConfirm() = test(WriteFriction.Hold) {
+        mainClock.autoAdvance = false
+        val button = onNodeWithContentDescription(ACTION)
+        val between = listOf<TouchInjectionScope.() -> Unit>(
+            {
+                moveTo(0, Offset(center.x, -300f))
+                moveTo(0, center)
+            },
+            {
+                down(1, centerLeft + Offset(5f, 0f))
+                up(1)
+            },
+        )
+        for ((number, act) in between.withIndex()) {
+            button.performTouchInput { down(0, center) }
+            mainClock.advanceTimeBy(1_500)
+            button.performTouchInput { act() }
+            mainClock.advanceTimeBy(1_500)
+            button.performTouchInput { up(0) }
+            mainClock.advanceTimeBy(500)
+            assertEquals(emptyList(), confirmed, "case $number")
+        }
+    }
+
     @Test
     fun aShortPressDoesNotConfirmWithAnimationsOff() = shortPressAt(animatorScale = 0f)
 
@@ -118,6 +236,7 @@ class WriteConfirmationTest {
         mainClock.advanceTimeBy(900)
         assertEquals(emptyList(), confirmed, "not before the second is over")
         mainClock.advanceTimeBy(300)
+        assertEquals(emptyList(), confirmed, "not before it is let go")
         onNodeWithContentDescription(ACTION).performTouchInput { up() }
         mainClock.advanceTimeBy(500)
         held()
@@ -131,6 +250,9 @@ class WriteConfirmationTest {
         button.performTouchInput { down(center) }
         mainClock.advanceTimeBy(100)
         assertEquals("Keep holding, 1 second", button.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        mainClock.advanceTimeBy(1_000)
+        assertEquals("Let go to confirm", button.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        assertEquals(LiveRegionMode.Polite, button.fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
         button.performTouchInput { up() }
         mainClock.advanceTimeBy(300)
         assertEquals("Press and hold", button.fetchSemanticsNode().config[SemanticsProperties.StateDescription])

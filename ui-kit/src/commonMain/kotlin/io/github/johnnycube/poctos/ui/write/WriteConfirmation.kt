@@ -10,6 +10,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,7 +34,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The last step of a write's sheet, and the only code that makes a [Confirmation]: from the button the user held for a
- * second, or from the hostname the user typed. The compiler keeps the makers to `ui-kit`, whose build file alone opts in
+ * second and let go, or from the hostname the user typed. The compiler keeps the makers to `ui-kit`, whose build file alone opts in
  * to the constructors, and `WriteGateArchitectureTest` keeps them to this file (P2-30). The screen above it says what happens;
  * this part asks for the act. [action] labels the button with the outcome ("Reboot talos-worker-2"), never "OK", and
  * [cancel] the way out ("Keep running").
@@ -60,7 +61,10 @@ fun WriteConfirmation(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (friction) {
             WriteFriction.Hold -> Buttons(cancel, onCancel) {
-                HoldToConfirmButton(action, onConfirmed = { onConfirm(Confirmation.Held(acknowledgedUnknown)) })
+                // Another attempt to acknowledge is another question: a hold that began before it does not answer it.
+                key(acknowledgedUnknown) {
+                    HoldToConfirmButton(action, onConfirmed = { onConfirm(Confirmation.Held(acknowledgedUnknown)) })
+                }
             }
             is WriteFriction.TypedHostname -> {
                 // Never in saved state: after the process died the name would stand there again, and the button be ready.

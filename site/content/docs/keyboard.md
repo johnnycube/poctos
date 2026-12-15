@@ -37,8 +37,8 @@ down**, but on the button of the write window or on **Show progress**, so one mo
 No key of the table reboots or shuts down a machine, removes a cluster, opens the write window or unlocks poctos, and
 while poctos is locked none of them does anything. With Tab and Enter you reach the same buttons as with a finger, and
 they ask for the same: your fingerprint or screen lock for the window, the typed hostname where one is asked, and a
-second's hold. With a keyboard you hold Enter or the space bar; letting go early sends nothing. See [Reboot, shut
-down](../writes/).
+second's hold. With a keyboard you hold Enter or the space bar; the reboot is sent when you let go after the second, and
+letting go early sends nothing. See [Reboot, shut down](../writes/).
 
 A key that you still hold from somewhere else, such as the Enter that confirmed your PIN in the system's prompt, does
 nothing in poctos until you let it go and press it again.

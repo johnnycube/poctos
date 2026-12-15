@@ -725,8 +725,7 @@ the guide (`KeyboardGuideTest`).
   `MachineKeysUiTest` presses every key on every control of the machine screen and of its sheets.
 - The lock counts at once: `ScreenKeys` asks it for every key and for the overview, so nothing happens between the lock and
   the frame that takes the screens away.
-- While a sheet or a question is open only Esc acts. A key held from before it opened, such as the Enter of a hold to confirm,
-  does nothing in it until it was let go.
+- While a sheet or a question is open only Esc acts. A key held from before it opened does nothing in it until it was let go.
 - A key acts on its first press, not on its repeats, and those go to nobody, so a `/` held a moment longer types nothing into
   the filter. When the window loses the focus the held keys are forgotten, as their key up goes elsewhere. Esc acts when it
   is let go, unless Android took it away (`FLAG_CANCELED`), and is always taken, or Android turns it into
@@ -744,7 +743,7 @@ the guide (`KeyboardGuideTest`).
   in `MainActivity`.
 - A press that loses the window's focus on its way is over. Its canceled release still arrives, as it must end a hold, and
   Compose clicks on it as on any other. So a `DestructiveButton` (the typed shutdown, the removal of a cluster) takes it before
-  its click, and the hold reads it as let go too early. Every other button may still click then. None of them
+  its click, and a hold ends on it without confirming, however long it was. Every other button may still click then. None of them
   sends a write, and only one removes something: the lock screen's reset, offered when Android has already made the vault's
   key useless.
 - As soon as a field has the focus a keyboard app sees every key before poctos does. `/` moves the focus on its press, so its
@@ -1346,9 +1345,19 @@ the user sees, and never sending a write twice.
   | Reboot | Sheet, the confirming button held for one second |
   | Shutdown | Sheet that says the machine stays off until someone powers it on, the full hostname typed |
 
-  A hold is timed with a delay, never by its fill animation, so animations off cannot shorten it. A keyboard holds
-  Enter, Space or the D-pad centre for the same second, and a hold ends when the focus moves on. A screen reader
-  confirms with its long press; the countdown of a hold is announced. The hostname to type is the name as the sheet and
+  A hold confirms when it is let go, never before, and only when the release happened a whole second or more after the press. Both
+  times are the platform's own, stamped on the key or touch event: a busy phone hands a release over late, and 0.5.1,
+  which confirmed when its timer ended, sent a reboot for an Enter let go after 0.922 s. No timer confirms anything: it fills the
+  button and changes its words, which after the second say "Let go to confirm". Without a time, or with the release
+  before the press, nothing is confirmed. The press is the first key down the button itself saw, whatever a later
+  repeat says of it. A keyboard holds Enter, Space or the D-pad centre.
+
+  Everything that is no plain release confirms nothing, after the second too: a release Android canceled, the window or the
+  button without the focus, a finger that left the button or scrolls, a second finger anywhere in the window, another key,
+  Esc or Back, a lock, a sheet that is gone or asks about something else, a new activity. A write window that
+  ended under the hold is seen at the send, which refuses. A screen reader confirms with its long press, an
+  action and no press; it ends a hold by touch that came with it, and the sheet confirms once, so one gesture is one
+  write. Each step of a hold is announced. The hostname to type is the name as the sheet and
   the machine list show it, with its domain when the node has one (`talos-worker-2.lan`). It must match exactly, and a
   blank one is matched by nothing. The button's label carries the hostname as untrusted text, drawn and spoken with its
   escapes.
@@ -1792,7 +1801,7 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   sequence.
 - UI: Roborazzi goldens of the sheets (reboot, shutdown, the control plane warning, the etcd refusals, the unknown
   outcome before) and the progress view in each state, also at twice the font size; the hold on its timing (one
-  second, Q65) and its keys.
+  second between the platform's times of press and release, Q65), everything that ends it, and its keys.
 - Live (`LiveTalosWritesTest`, a throwaway docker cluster). The owner's rule (Q71, 8 December 2026): "never reboot a
   real machine. At most docker Talos VMs". It runs only when every node reports the platform `container` and Talos
   1.12 or newer (`LiveWriteGuard`, talos-kmp's rule), whatever the talosconfig names, so no write can change a

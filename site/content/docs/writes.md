@@ -68,8 +68,10 @@ Each write opens a sheet that names the cluster, the certificate's role, the mac
 and what the write does. The confirming button names the outcome, for example **Reboot talos-worker-2**; the other
 one is **Keep running**.
 
-- **Reboot**: hold the button for a second. A tap does nothing. With a keyboard, hold Enter, Space or the D-pad
-  centre; a screen reader confirms with its long press. Moving the focus away ends the hold.
+- **Reboot**: hold the button for a second, until it says **Let go to confirm**, and let go. The reboot is sent when
+  you let go, not before. A tap does nothing, and neither does letting go early. With a keyboard, hold Enter, Space or the
+  D-pad centre; a screen reader confirms with its long press. Changed your mind while you hold? Slide your finger off the
+  button, or press Esc on the keyboard: nothing is sent. The same goes for a second finger, another key, or another window that comes up.
 - **Shut down**: type the hostname exactly as the sheet and the machine list show it, with its domain if it has one
   (`talos-worker-2.lan`). The sheet says that the machine stays off until someone powers it on, at
   the machine, its BMC or its hypervisor. poctos asks the keyboard not to learn the name, as pock8s does for its typed

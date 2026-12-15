@@ -38,7 +38,9 @@ import kotlin.test.assertTrue
  * and in which order, where the focus is after a reload and a closed sheet, and what no key may do.
  */
 class MachineKeysUiTest {
-    private val keys = ScreenKeys()
+    /** The platform's time of a key event, which a desktop test has not. */
+    private var keyTime = 0L
+    private val keys = ScreenKeys(eventTime = { keyTime })
     private val asked = mutableListOf<MembersIntent>()
     private val writes = mutableListOf<WriteIntent>()
 
@@ -266,7 +268,7 @@ class MachineKeysUiTest {
         }
     }
 
-    /** The second's hold turns the sheet into the progress; the Enter that is let go there closes nothing. */
+    /** The release of a second's hold turns the sheet into the progress, and closes nothing there. */
     @Test
     fun theEnterOfAHoldDoesNotCloseTheProgress() {
         var state by mutableStateOf(WriteSamples.reboot)
@@ -282,11 +284,13 @@ class MachineKeysUiTest {
                 advanceEventTime(1_500)
             }
             waitForIdle()
+            assertEquals(emptyList(), writes.toList(), "not before it is let go")
+            keyTime += 1_500
+            onRoot().performKeyInput { keyUp(Key.Enter) }
+            waitForIdle()
             assertTrue(writes.single() is WriteIntent.Confirm)
             press(Key.Tab)
             assertEquals("Close", focusedControl())
-            onRoot().performKeyInput { keyUp(Key.Enter) }
-            waitForIdle()
             assertEquals(1, writes.size, "$writes")
         }
     }

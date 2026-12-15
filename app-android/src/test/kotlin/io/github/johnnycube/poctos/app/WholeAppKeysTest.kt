@@ -7,8 +7,10 @@ import android.content.ClipboardManager
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
+import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -109,6 +111,7 @@ import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
@@ -514,6 +517,215 @@ class WholeAppKeysTest {
         assertEquals(0, sent())
     }
 
+    /** A key event of the time [at], which reaches the app only now. */
+    private fun sendLate(down: Long, at: Long, action: Int, code: Int = KeyEvent.KEYCODE_ENTER, repeat: Int = 0) = compose.runOnUiThread {
+        compose.activity.dispatchKeyEvent(KeyEvent(down, at, action, code, repeat))
+    }
+
+    /** A touch of the time [at] at the middle of the button of a reboot, or [aside] of it. */
+    private fun touch(down: Long, at: Long, action: Int, aside: Offset = Offset.Zero) {
+        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center + aside
+        compose.runOnUiThread {
+            val event = MotionEvent.obtain(down, at, action, place.x, place.y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            compose.activity.dispatchTouchEvent(event)
+            event.recycle()
+        }
+    }
+
+    /**
+     * Row M1.4 of the walk: Enter let go after 0.922 s, and the reboot went out, as the release was still on its way when
+     * the second was over. What counts is when the key or the finger was let go, not when the app came to it.
+     */
+    @Test
+    fun `a hold is judged by the times of its press and its release`() {
+        val wait = focusedHold()
+        for ((held, late) in listOf(922L to 1_100L, 999L to 3_000L)) {
+            val byKey = SystemClock.uptimeMillis()
+            sendLate(byKey, byKey, KeyEvent.ACTION_DOWN)
+            wait(late)
+            assertEquals(0, sent(), "nothing goes out before the key is let go")
+            sendLate(byKey, byKey + held, KeyEvent.ACTION_UP)
+            wait(1_500)
+            assertEquals(0, sent(), "Enter held $held ms, its release $late ms after the press")
+
+            val byTouch = SystemClock.uptimeMillis()
+            touch(byTouch, byTouch, MotionEvent.ACTION_DOWN)
+            wait(late)
+            assertEquals(0, sent(), "nothing goes out before the finger is lifted")
+            touch(byTouch, byTouch + held, MotionEvent.ACTION_UP)
+            wait(1_500)
+            assertEquals(0, sent(), "touched $held ms, the release $late ms after the press")
+        }
+        val down = SystemClock.uptimeMillis()
+        sendLate(down, down, KeyEvent.ACTION_DOWN)
+        wait(5_000)
+        assertEquals(0, sent(), "never let go")
+        sendLate(down, down + 1_000, KeyEvent.ACTION_UP)
+        assertEquals(1, sent(), "a whole second")
+    }
+
+    @Test
+    fun `a whole second by touch confirms once, also when the app came late to the press`() {
+        val wait = focusedHold()
+        val down = SystemClock.uptimeMillis()
+        wait(900)
+        touch(down, down, MotionEvent.ACTION_DOWN)
+        wait(50)
+        touch(down, down + 1_000, MotionEvent.ACTION_UP)
+        assertEquals(1, sent())
+        wait(3_000)
+        assertEquals(1, sent())
+    }
+
+    /** Each after more than a second, with a plain release behind it: only an undisturbed press confirms. */
+    @Test
+    fun `a hold that anything came between confirms nothing`() {
+        val wait = focusedHold()
+        fun key(what: String, goesOn: Boolean = true, between: (Long) -> Unit) {
+            compose.onNodeWithContentDescription("Reboot $WORKER").requestFocus()
+            val down = SystemClock.uptimeMillis()
+            sendLate(down, down, KeyEvent.ACTION_DOWN)
+            wait(1_200)
+            between(down)
+            wait(100)
+            if (goesOn) sendLate(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, repeat = 20)
+            wait(1_200)
+            sendLate(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP)
+            wait(300)
+            assertEquals(0, sent(), what)
+        }
+        key("a canceled release", goesOn = false) { down -> sendAt(down, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, flags = KeyEvent.FLAG_CANCELED) }
+        key("the window lost the focus and has it again") {
+            focusWindow(false)
+            wait(100)
+            focusWindow(true)
+        }
+        // Its repeats would press "Keep running", which then has the focus.
+        key("the button lost the focus", goesOn = false) { compose.onNodeWithText("Keep running").requestFocus() }
+        key("another key") {
+            val at = SystemClock.uptimeMillis()
+            sendLate(at, at, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE)
+            sendLate(at, at + 10, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE)
+        }
+        key("a finger on the button") {
+            val at = SystemClock.uptimeMillis()
+            touch(at, at, MotionEvent.ACTION_DOWN)
+            touch(at, at + 10, MotionEvent.ACTION_UP)
+        }
+
+        fun finger(what: String, between: (Long) -> Unit) {
+            val down = SystemClock.uptimeMillis()
+            touch(down, down, MotionEvent.ACTION_DOWN)
+            wait(1_200)
+            between(down)
+            wait(100)
+            touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP)
+            wait(300)
+            assertEquals(0, sent(), what)
+        }
+        finger("a canceled touch") { down -> touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL) }
+        finger("moved off the button and back") { down ->
+            touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, Offset(0f, 400f))
+            touch(down, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE)
+        }
+        finger("off the button and back in one batch, as a busy phone hands it over") { down ->
+            val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
+            compose.runOnUiThread {
+                val now = SystemClock.uptimeMillis()
+                val move = MotionEvent.obtain(down, now - 20, MotionEvent.ACTION_MOVE, place.x, place.y - 400, 0)
+                move.addBatch(now, place.x, place.y, 1f, 1f, 0)
+                move.source = InputDevice.SOURCE_TOUCHSCREEN
+                compose.activity.dispatchTouchEvent(move)
+                move.recycle()
+            }
+        }
+        finger("a second finger elsewhere") { down -> twoFingers(down) }
+        finger("the window lost the focus") { focusWindow(false).also { focusWindow(true) } }
+
+        key("a lock") { compose.runOnUiThread { lock.lockNow() } }
+    }
+
+    /** A second finger comes down on the text above the button, and goes. */
+    private fun twoFingers(down: Long) {
+        val place = compose.onNodeWithContentDescription("Reboot $WORKER").fetchSemanticsNode().boundsInWindow.center
+        val both = arrayOf(0, 1).map { MotionEvent.PointerProperties().apply { id = it; toolType = MotionEvent.TOOL_TYPE_FINGER } }.toTypedArray()
+        val places = arrayOf(place.y, place.y - 120).map { MotionEvent.PointerCoords().apply { x = place.x; y = it } }.toTypedArray()
+        for (action in listOf(MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP)) {
+            val second = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+            compose.runOnUiThread {
+                val event = MotionEvent.obtain(
+                    down, SystemClock.uptimeMillis(), second, 2, both, places, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
+                )
+                compose.activity.dispatchTouchEvent(event)
+                event.recycle()
+            }
+        }
+    }
+
+    /** The release comes before the next frame could say that the window ended: the send looks at the window itself. */
+    @Test
+    fun `a window that ends by its time under a hold sends nothing`() {
+        val wait = focusedHold()
+        val down = SystemClock.uptimeMillis()
+        sendLate(down, down, KeyEvent.ACTION_DOWN)
+        wait(1_200)
+        demo.marks += 11.minutes
+        sendLate(down, down + 1_200, KeyEvent.ACTION_UP)
+        wait(500)
+        assertEquals(0, sent())
+    }
+
+    @Test
+    fun `a hold does not outlive its activity`() {
+        val wait = focusedHold()
+        val down = SystemClock.uptimeMillis()
+        sendLate(down, down, KeyEvent.ACTION_DOWN)
+        wait(1_200)
+        compose.mainClock.autoAdvance = true
+        recreate()
+        compose.onNodeWithContentDescription("Reboot $WORKER").requestFocus()
+        sendLate(down, SystemClock.uptimeMillis(), KeyEvent.ACTION_DOWN, repeat = 20)
+        sendLate(down, SystemClock.uptimeMillis() + 1_500, KeyEvent.ACTION_UP)
+        settle()
+        assertEquals(0, sent())
+    }
+
+    /** Esc and the lock take the sheet at once, before the frame that removes the button. */
+    @Test
+    fun `a release right after the sheet went confirms nothing`() {
+        val wait = focusedHold()
+        val down = SystemClock.uptimeMillis()
+        sendLate(down, down, KeyEvent.ACTION_DOWN)
+        wait(1_200)
+        compose.runOnUiThread {
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+            compose.activity.dispatchKeyEvent(KeyEvent(down, down + 1_200, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0))
+        }
+        wait(500)
+        assertEquals(0, sent())
+        assertFalse(shown(WriteTags.SHEET))
+        assertFalse(shown(WriteTags.PROGRESS))
+    }
+
+    /** A screen reader confirms by an action. The touch that a double tap and hold may bring along sends no second one. */
+    @Test
+    fun `an action and a touch at once are one write`() {
+        val wait = focusedHold()
+        val down = SystemClock.uptimeMillis()
+        touch(down, down, MotionEvent.ACTION_DOWN)
+        wait(1_200)
+        compose.onNodeWithContentDescription("Reboot $WORKER").performSemanticsAction(SemanticsActions.OnLongClick)
+        assertEquals(1, sent())
+        compose.runOnUiThread {
+            val up = MotionEvent.obtain(down, down + 1_300, MotionEvent.ACTION_UP, 10f, 10f, 0)
+            compose.activity.dispatchTouchEvent(up)
+            up.recycle()
+        }
+        wait(1_500)
+        assertEquals(1, sent())
+    }
+
     private fun typedShutdown() {
         openShutdownSheet()
         compose.onNodeWithTag(TYPED_FIELD_TAG).performTextInput(WORKER)
@@ -726,7 +938,7 @@ class DemoGraph(app: AppGraph) : AppGraph by app {
     private val log = FakeActionLog()
     private val seen = SeenLeaving()
     private val reauth = FakeReauth()
-    private val marks = TestTimeSource()
+    val marks = TestTimeSource()
     private val authority = TestWriteAuthority(marks, reauth, clusters)
     private val certificates = CheckCertificates(FakeCertificateDates(), time)
     private val store = ClusterStore(clusters, vault)

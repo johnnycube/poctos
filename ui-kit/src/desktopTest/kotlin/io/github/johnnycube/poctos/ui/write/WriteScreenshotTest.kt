@@ -9,6 +9,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
@@ -30,6 +33,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** The design system's part of a write: the two confirmations, the open window on the cluster chip, the unknown glyph. */
+@OptIn(ExperimentalTestApi::class)
 class WriteScreenshotTest {
     private val open = ClusterBadge(ClusterId("edge"), "edge-admin", RoleAdvice.ADMIN, listOf("os:admin"), writeWindowLeft = 9.minutes + 41.seconds)
     private val ending = ClusterBadge(ClusterId("lab"), "basement-operator", RoleAdvice.MORE_THAN_READ, listOf("os:operator"), writeWindowLeft = 4.seconds)
@@ -54,6 +58,29 @@ class WriteScreenshotTest {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             WriteConfirmation(WriteFriction.Hold, "Reboot talos-worker-2", "Keep running", onConfirm = {}, onCancel = {})
             WriteConfirmation(WriteFriction.TypedHostname("talos-worker-2"), "Shut down talos-worker-2", "Keep running", onConfirm = {}, onCancel = {})
+        }
+    }
+
+    /** Held for its second: the button is full and says what to do. At twice the font size too. */
+    @Test
+    fun aHoldToLetGo() {
+        for ((name, scale) in listOf("write-hold-ready" to 1f, "write-hold-ready-large-font" to 2f)) {
+            ScreenshotMatrix.capture(
+                name,
+                sizes = listOf(ScreenshotSize.COMPACT),
+                height = 200,
+                width = 360,
+                fontScale = scale,
+                interact = {
+                    mainClock.autoAdvance = false
+                    onNodeWithContentDescription("Reboot talos-worker-2").performTouchInput { down(center) }
+                    mainClock.advanceTimeBy(1_200)
+                },
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    WriteConfirmation(WriteFriction.Hold, "Reboot talos-worker-2", "Keep running", onConfirm = {}, onCancel = {})
+                }
+            }
         }
     }
 
