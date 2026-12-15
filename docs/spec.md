@@ -966,8 +966,10 @@ The links are poctos's first way out to the web. What they may do:
 - **Fixed addresses.** `WebLink` is an enum of four: `https://poctos.johanneskueber.com`,
   `https://github.com/johnnycube/poctos`, `https://github.com/johnnycube/talos-kmp` and `https://johanneskueber.com`. The
   port `WebBrowser` takes a `WebLink` and no string, so nothing from a machine, a talosconfig or a saved state can be
-  opened. `OpenWebLinkTest` pins the list; a fifth address is a decision. `WebLinkArchitectureTest` finds any other main code
-  that names a way to open an address.
+  opened. `OpenWebLinkTest` pins the list; a fifth address is a decision. `WebLinkArchitectureTest` reads the
+  Kotlin and Java main code for a list of words that open or request an address, for the four files that may start an
+  activity, and for addresses of the author or GitHub. It is a word list, not a proof: a way under a name it lacks is
+  left to review.
 - **Shown first.** Each row shows the whole address but for `https://`. The address is a link in the text, which a screen
   reader calls one; a touch counts on the whole row, and the keyboard reaches each link.
 - **Nothing sent along.** `AndroidWebBrowser` starts `ACTION_VIEW` with `BROWSABLE`, the address and
@@ -975,11 +977,16 @@ The links are poctos's first way out to the web. What they may do:
   starts which app asked (`Activity.getReferrer`); poctos cannot prevent that and adds nothing to it. The app that opens is the user's
   browser, or the app the user lets open such addresses. poctos requests nothing from these sites, and needs no
   permission and no `<queries>` entry, since it does not look for a browser first.
-- **No browser** (or one that may not be started): the screen says so under the link, in a polite live region, until a
-  link opens or the screen is left.
-- **Leaving the app is leaving the app.** A link opens only while poctos is unlocked (`OpenWebLink`). Nothing holds the
-  lock off for it: the stop that follows closes every write window, the 60 seconds count, and a sensitive copy keeps its
-  clear (`AndroidWebBrowserTest`). About sits behind the lock like every other route; the lock screen shows nothing of it.
+- **Not opened**, because no app takes the address or Android refuses the start: the screen says under the link that the
+  address could not be opened, in a polite live region, until a link opens or the screen is left.
+- **One tap, one start.** The screen takes touches until the browser is in front, so a further tap within a second of one
+  that opened an address does nothing (`AboutViewModel`). A later tap opens again.
+- **Leaving the app is leaving the app.** A link opens only while poctos is unlocked (`OpenWebLink`), and nothing holds the
+  lock off for it. When the browser covers poctos, poctos is stopped: that closes every write window, and the 60 seconds
+  count (`AndroidWebBrowserTest`). In split screen poctos stays visible and is not stopped, as beside any other app: a
+  write window stays open until its 10 minutes are up or the app locks, the 60 seconds do not start, and the screen going
+  off or the device's lock still locks. A sensitive copy keeps its clear in both. About sits behind the lock like every
+  other route; the lock screen shows nothing of it.
 
 ### Clipboard
 

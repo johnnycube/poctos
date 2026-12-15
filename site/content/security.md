@@ -101,7 +101,8 @@ Details: [Lock and vault](/docs/app-lock/).
 ## No backend
 
 No account, no analytics, no telemetry, no crash upload, no relay server. The app talks only to the Talos machines
-you import; a link of the About screen opens in your browser, not in poctos. Release builds strip the app's log calls. See [Privacy](/privacy/).
+you import; a link of the About screen opens in your browser, or another app that you let open it, not in poctos. Release
+builds strip the app's log calls. See [Privacy](/privacy/).
 
 ## Releases and supply chain
 
@@ -119,11 +120,11 @@ you import; a link of the About screen opens in your browser, not in poctos. Rel
   none that points back at the phone.
 - poctos opens web addresses, and only the four of the **About** screen: this website, the source code of poctos and of
   talos-kmp on GitHub, and the author's website. They are fixed in the app and all https; nothing a machine or a
-  talosconfig says can become one, and text from a machine is never a link. A tap hands the address to your browser and
-  nothing else: no data of a cluster, no credential, no added referrer. Android itself can tell the browser which app
-  opened the address. poctos requests nothing from these sites itself and needs no permission for them. The lock, an open
-  write window and a copied value behave as with any other app in front of poctos. See
-  [About and licences](/docs/app-licences/#the-links).
+  talosconfig says can become one, and text from a machine is never a link. A tap hands the address to your browser, or to
+  another app that you let open such links, and nothing else: no data of a cluster, no credential, no added referrer.
+  Android itself can tell that app that poctos opened the address. poctos requests nothing from these sites itself and
+  needs no permission for them. The lock, an open write window and a copied value behave as with any other app in front
+  of poctos or beside it. See [About and licences](/docs/app-licences/#the-links).
 
 ## Report a vulnerability
 

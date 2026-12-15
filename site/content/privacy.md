@@ -11,9 +11,9 @@ poctos collects nothing about you and sends nothing to the project.
   to.
 - The app connects only to the Talos machines of the talosconfigs you import.
 - **About** has four links: this website, the source code of poctos and of its library on GitHub, and the author's
-  website. Only when you tap one, poctos hands its address to your browser and nothing else. poctos itself loads
-  nothing from it. The browser may learn from Android that poctos opened the address, and the site you visit has its
-  own policy.
+  website. Only when you tap one, poctos hands its address to your browser, or to another app that you let open
+  such links, and nothing else. poctos itself loads nothing from it. The app that opens it may learn from Android that
+  poctos opened the address, and the site you visit has its own policy.
 - The app can see whether one other app is on your phone, pock8s, and who signed it. It can see no other app. Only
   when you tap **Open in pock8s**, it hands pock8s the address of the cluster's Kubernetes API and nothing else.
 

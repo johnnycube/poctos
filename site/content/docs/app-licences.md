@@ -26,11 +26,13 @@ each shows its whole address:
 | The library | `github.com/johnnycube/talos-kmp` |
 | About the author | `johanneskueber.com` |
 
-poctos hands over the address and nothing else, and loads nothing itself. Without a browser on the phone, the screen
-says under the link that the address was not opened.
+poctos hands over the address and nothing else, and loads nothing itself. If the address could not be opened, for want
+of a browser for one, the screen says so under the link.
 
-To poctos the browser is like any other app in front of it: an open write window closes at once, poctos locks after 60
-seconds, and a copied value is cleared as described in [Lock and vault](../app-lock/).
+To poctos the browser is like any other app. When it covers poctos, an open write window closes at once and poctos
+locks after 60 seconds. In split screen, with the browser beside it, poctos stays on the screen: a write window stays
+open until its time is up, and the 60 seconds do not start. Locking the phone locks poctos in both cases. A copied value
+is cleared as described in [Lock and vault](../app-lock/).
 
 ## The licences
 
