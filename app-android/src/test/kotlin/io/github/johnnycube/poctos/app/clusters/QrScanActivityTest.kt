@@ -25,6 +25,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
@@ -153,6 +156,55 @@ class QrScanActivityTest {
         assertEquals(1, (application as ScanHostApplication).delivered.size)
         controller.pause().stop()
         assertEquals(1, camera.releasesAfterBind, "once")
+    }
+
+    /**
+     * The analysis thread may be in the middle of a frame when the scan ends, with the second pass still to come on a slow
+     * phone. The camera goes at once all the same: the end takes no lock and waits for no frame.
+     */
+    @Test
+    fun `the release does not wait for the frame in work`() {
+        val controller = scanning()
+        val reading = CountDownLatch(1)
+        val goOn = CountDownLatch(1)
+        val analysis = thread {
+            controller.get().analyse(
+                qrFrame("context: poctos") {
+                    reading.countDown()
+                    goOn.await(30, TimeUnit.SECONDS)
+                },
+            )
+        }
+        assertTrue(reading.await(30, TimeUnit.SECONDS))
+
+        (application as ScanHostApplication).scanWanted.value = false
+        idle()
+        assertEquals(1, camera.releasesAfterBind, "while the frame is still being read")
+        assertTrue(analysis.isAlive)
+
+        goOn.countDown()
+        analysis.join(30_000)
+        idle()
+        assertEquals(emptyList(), application.delivered, "a code read too late is dropped")
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(controller.get()).resultCode)
+    }
+
+    /** A frame in work when the scan ends is read once and not enlarged; while the scan waits, it is. */
+    @Test
+    fun `an ended scan begins no second pass`() {
+        val activity = scanning().get()
+        activity.analyse(qrFrame(""))
+        assertEquals(960 * 960, activity.decoder.enlarged.size, "a frame without a code, while the scan waits")
+
+        val other = Robolectric.buildActivity(QrScanActivity::class.java).create().start().resume().get()
+        other.analyse(
+            qrFrame("") {
+                (application as ScanHostApplication).scanWanted.value = false
+                idle()
+            },
+        )
+        assertTrue(other.isFinishing)
+        assertEquals(0, other.decoder.enlarged.size)
     }
 
     /**

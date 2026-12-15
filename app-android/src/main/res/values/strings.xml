@@ -9,5 +9,5 @@
     <string name="prompt_write_window_subtitle">Confirm it is you to reboot or shut down machines of this cluster for 10 minutes</string>
 
     <!-- The QR scanner, a plain Android view over the camera picture. -->
-    <string name="qr_scan_hint">Point the camera at the QR code of a talosconfig</string>
+    <string name="qr_scan_hint">Fill the picture with the QR code, then move slowly closer</string>
 </resources>

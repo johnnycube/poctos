@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.app.clusters
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.EncodeHintType
+import com.google.zxing.NotFoundException
 import com.google.zxing.Result
 import com.google.zxing.ResultMetadataType
 import com.google.zxing.common.BitMatrix
@@ -14,8 +15,12 @@ import io.github.johnnycube.poctos.feature.clusters.SourceResult
 import org.junit.Test
 import java.nio.ByteBuffer
 import kotlin.io.encoding.Base64
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
 import kotlin.random.Random
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -52,30 +57,38 @@ class QrDecodeTest {
     }
 
     /**
-     * A cluster made with Talos 1.15 has the larger keys: version 36, about 4.5 pixels a module at 70 %. These frames read
-     * at some distances and not at others, for every size of code (this one not at 70 %, at 74 % and 78 % it does); a hand
-     * that moves passes through them.
+     * How many of twenty frames are read: two payloads of each size, each at ten distances, filling 60 to 96 % of the short
+     * side. First by the first pass alone, then with the second. The version 36 code is the one of a cluster made with Talos
+     * 1.15, version 40 the largest there is. Where a size is missed depends on how its modules fall on the pixels, so one
+     * distance says nothing; a hand that moves closer passes through many. The numbers are ZXing's on these drawn frames, exact,
+     * so that a change of either shows, and no promise for a phone: much more noise and tilt (10 and 8) reads none.
      */
     @Test
-    fun `the analysis size reads the code of a context of Talos 1_15`() {
-        val text = talosconfigOf(P384)
-        for (fill in listOf(0.74, 0.78, 0.82)) {
-            val decoded = QrFrameDecoder().decode(frame(text, 1920, 1080, fill = fill), 1920, 1920, 1080)
-            assertEquals(text, assertIs<QrDecoded.Text>(decoded, "at $fill of the short side").text)
+    fun `the second pass reads most of what the first one misses`() {
+        val conditions = listOf("straight" to (0.0 to 0.0), "tilted, noisy" to (4.0 to 6.0))
+        val rates = conditions.flatMap { (name, condition) ->
+            listOf(ED25519, REAL_ED25519_HIGH, P384, QR_MAX_BYTES).map { bytes ->
+                var first = 0
+                var both = 0
+                for (seed in 1..2) {
+                    val text = talosconfigOf(bytes, seed)
+                    for (percent in 60..96 step 4) {
+                        val frame = frame(text, 1920, 1080, fill = percent / 100.0, tilt = condition.first, noise = condition.second)
+                        if (reads(text, frame) { true }) first++
+                        if (reads(text, frame) { false }) both++
+                    }
+                }
+                "$name, version ${version(talosconfigOf(bytes))}: $first, then $both of 20"
+            }
         }
+        assertEquals(RATES, rates.joinToString("\n"))
     }
 
-    /**
-     * The largest code, version 40, has 185 modules with its quiet zone. At 70 % of 1080 pixels that is about 4 pixels a
-     * module, and ZXing does not read it from these frames; filling 90 % (about 5.3) it does. One read-only context
-     * is version 29 to 36, so this matters only for a talosconfig near the limit (the guide says to move closer).
-     */
-    @Test
-    fun `the largest code needs to fill most of the frame`() {
-        val text = talosconfigOf(QR_MAX_BYTES)
-        assertNull(QrFrameDecoder().decode(frame(text, 1920, 1080), 1920, 1920, 1080), "read at 70 %")
-        val decoded = QrFrameDecoder().decode(frame(text, 1920, 1080, fill = 0.9), 1920, 1920, 1080)
-        assertEquals(text, assertIs<QrDecoded.Text>(decoded, "not read at 90 %").text)
+    /** Whether the frame gives exactly [text]; a wrong text is a failure, not a miss. */
+    private fun reads(text: String, frame: ByteBuffer, ended: () -> Boolean): Boolean {
+        val decoded = QrFrameDecoder().decode(frame, 1920, 1920, 1080, ended) ?: return false
+        assertEquals(text, assertIs<QrDecoded.Text>(decoded).text)
+        return true
     }
 
     @Test
@@ -148,6 +161,70 @@ class QrDecodeTest {
         assertBlank(assertNotNull(reader.bitmap).blackMatrix)
     }
 
+    /**
+     * The second pass holds the same secrets as the first: its picture, its binarised copy and what ZXing handed back are
+     * zero when decode returns, whether it read the code, found none, or ZXing failed in a way nobody expects.
+     */
+    @Test
+    fun `the second pass leaves nothing either`() {
+        val text = talosconfigOf(ED25519)
+        val reader = CapturingReader(failFirst = true)
+        val decoder = QrFrameDecoder(reader)
+        assertEquals(text, assertIs<QrDecoded.Text>(decoder.decode(frame(text, 1920, 1080), 1920, 1920, 1080)).text)
+        assertEquals(2, reader.bitmaps.size)
+        assertEquals(2160 to 2160, reader.bitmaps[1].width to reader.bitmaps[1].height)
+        reader.bitmaps.forEach { assertBlank(it.blackMatrix) }
+        val result = assertNotNull(reader.result)
+        assertTrue(assertNotNull(result.rawBytes).all { it == 0.toByte() }, "the raw codewords stayed")
+        val segments = result.resultMetadata[ResultMetadataType.BYTE_SEGMENTS] as List<*>
+        assertTrue(segments.all { segment -> (segment as ByteArray).all { it == 0.toByte() } }, "a byte segment stayed")
+        assertEquals(2160 * 2160, decoder.enlarged.size)
+        assertClean(decoder)
+
+        val noise = ByteBuffer.wrap(ByteArray(1280 * 720) { (it * 31 % 256).toByte() })
+        assertNull(decoder.decode(noise, 1280, 1280, 720))
+        assertEquals(1440 * 1440, decoder.enlarged.size)
+        assertClean(decoder)
+
+        var pass = 0
+        val broken = QrFrameDecoder {
+            it.blackMatrix
+            if (++pass == 1) throw NotFoundException.getNotFoundInstance() else throw IllegalStateException()
+        }
+        assertFailsWith<IllegalStateException> { broken.decode(frame(text, 1920, 1080), 1920, 1920, 1080) }
+        assertEquals(2, pass)
+        assertClean(broken)
+    }
+
+    /** Nobody waits any more: the first pass is all a frame in work still gets, however the second would end. */
+    @Test
+    fun `an ended scan gets no second pass`() {
+        val reader = CapturingReader(failFirst = true)
+        val decoder = QrFrameDecoder(reader)
+        val frame = frame(talosconfigOf(ED25519), 1920, 1080)
+        assertNull(decoder.decode(frame, 1920, 1920, 1080) { true })
+        assertEquals(1, reader.bitmaps.size)
+        assertEquals(0, decoder.enlarged.size)
+        assertClean(decoder)
+
+        // It ends while the picture is being enlarged.
+        var asked = 0
+        val late = QrFrameDecoder(CapturingReader(failFirst = true))
+        assertNull(late.decode(frame, 1920, 1920, 1080) { ++asked > 1 })
+        assertEquals(2, asked)
+        assertClean(late)
+    }
+
+    /** A phone whose closest size is larger than 1920x1080 gets one pass: pixels enough, and no picture four times that. */
+    @Test
+    fun `a large frame is not enlarged`() {
+        val reader = CapturingReader()
+        val decoder = QrFrameDecoder(reader)
+        assertNull(decoder.decode(ByteBuffer.wrap(ByteArray(2560 * 1441) { 0x7f }), 2560, 2560, 1441))
+        assertEquals(1, reader.bitmaps.size)
+        assertEquals(0, decoder.enlarged.size)
+    }
+
     /** The zeroing must not break the next frames: one decoder, different and equal codes. */
     @Test
     fun `one decoder reads a series of frames`() {
@@ -202,8 +279,20 @@ class QrDecodeTest {
     /** A talosconfig is ASCII: one byte segment without an ECI header, as `qrencode` writes it. */
     private fun version(text: String): Int = Encoder.encode(text, ErrorCorrectionLevel.L).version.versionNumber
 
-    /** A frame of [width]x[height] with the code of [text] in its middle, [fill] of the short side, on a light ground. */
-    private fun frame(text: String, width: Int, height: Int, rowStride: Int = width, fill: Double = FILL): ByteBuffer {
+    /**
+     * A frame of [width]x[height] with the code of [text] in its middle, [fill] of the short side, on a light ground.
+     * [tilt] turns the phone that many degrees, and leans it so that the code's far edge is that many percent smaller than
+     * its middle; [noise] is the standard deviation of the sensor's noise, in grey levels of 255.
+     */
+    private fun frame(
+        text: String,
+        width: Int,
+        height: Int,
+        rowStride: Int = width,
+        fill: Double = FILL,
+        tilt: Double = 0.0,
+        noise: Double = 0.0,
+    ): ByteBuffer {
         val hints = mapOf(
             EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L,
             EncodeHintType.MARGIN to 4,
@@ -213,23 +302,33 @@ class QrDecodeTest {
         val scale = side.toDouble() / modules.width
         val left = (width - side) / 2
         val top = (height - side) / 2
+        val cos = cos(Math.toRadians(tilt))
+        val sin = sin(Math.toRadians(tilt))
+        val lean = 2 * tilt / 100 / side
         val sharp = FloatArray(width * height) { GROUND }
-        for (y in 0 until side) {
-            for (x in 0 until side) {
+        for (y in maxOf(0, top - side / 4) until minOf(height, top + side + side / 4)) {
+            for (x in maxOf(0, left - side / 4) until minOf(width, left + side + side / 4)) {
                 // Area sampling: a pixel across a module edge is grey, as on a sensor.
                 var dark = 0
+                var paper = 0
                 for (sy in 0 until SUB) {
                     for (sx in 0 until SUB) {
-                        val mx = ((x + (sx + 0.5) / SUB) / scale).toInt().coerceAtMost(modules.width - 1)
-                        val my = ((y + (sy + 0.5) / SUB) / scale).toInt().coerceAtMost(modules.height - 1)
-                        if (modules[mx, my]) dark++
+                        val dx = x - left + (sx + 0.5) / SUB - side / 2.0
+                        val dy = y - top + (sy + 0.5) / SUB - side / 2.0
+                        val away = 1 - lean * dy
+                        val mx = floor(((cos * dx + sin * dy) / away + side / 2.0) / scale).toInt()
+                        val my = floor(((cos * dy - sin * dx) / away + side / 2.0) / scale).toInt()
+                        if (mx in 0 until modules.width && my in 0 until modules.height) {
+                            paper++
+                            if (modules[mx, my]) dark++
+                        }
                     }
                 }
-                val share = dark.toFloat() / (SUB * SUB)
-                sharp[(top + y) * width + left + x] = WHITE + (BLACK - WHITE) * share
+                sharp[y * width + x] = (GROUND * (SUB * SUB - paper) + WHITE * (paper - dark) + BLACK * dark) / (SUB * SUB)
             }
         }
         val plane = ByteArray(rowStride * height)
+        val grain = java.util.Random(text.length.toLong())
         for (y in 0 until height) {
             for (x in 0 until width) {
                 // A one-pixel box blur for the lens and the focus.
@@ -245,7 +344,8 @@ class QrDecodeTest {
                         }
                     }
                 }
-                plane[y * rowStride + x] = (sum / count).toInt().toByte()
+                val level = sum / count + if (noise > 0) grain.nextGaussian() * noise else 0.0
+                plane[y * rowStride + x] = level.toInt().coerceIn(0, 255).toByte()
             }
         }
         return ByteBuffer.wrap(plane, 0, rowStride * (height - 1) + width)
@@ -265,6 +365,17 @@ class QrDecodeTest {
          */
         const val P384 = 2341
 
+        val RATES = """
+            straight, version 29: 16, then 20 of 20
+            straight, version 32: 12, then 18 of 20
+            straight, version 36: 5, then 14 of 20
+            straight, version 40: 10, then 11 of 20
+            tilted, noisy, version 29: 6, then 17 of 20
+            tilted, noisy, version 32: 2, then 9 of 20
+            tilted, noisy, version 36: 0, then 5 of 20
+            tilted, noisy, version 40: 0, then 4 of 20
+        """.trimIndent()
+
         const val FILL = 0.7
         const val SUB = 3
         const val GROUND = 200f
@@ -272,8 +383,8 @@ class QrDecodeTest {
         const val BLACK = 35f
 
         /** A talosconfig of exactly [bytes] bytes, shaped as `talosctl` writes one, with random blobs for CA, certificate and key. */
-        fun talosconfigOf(bytes: Int): String {
-            val random = Random(bytes)
+        fun talosconfigOf(bytes: Int, seed: Int = bytes): String {
+            val random = Random(seed)
             fun blob(length: Int) = Base64.encode(random.nextBytes(length)).take(length)
             val crt = blob(780)
             val key = blob(160)
@@ -285,14 +396,27 @@ class QrDecodeTest {
         }
     }
 
-    /** ZXing's own reader, keeping what it was given and what it returned, for the tests of the zeroing. */
-    private class CapturingReader : (BinaryBitmap) -> Result {
+    private fun assertClean(decoder: QrFrameDecoder) {
+        assertTrue(decoder.luminance.all { it == 0.toByte() }, "the frame stayed in memory")
+        assertTrue(decoder.enlarged.all { it == 0.toByte() }, "the enlarged frame stayed in memory")
+    }
+
+    /**
+     * ZXing's own reader, keeping what it was given and what it returned, for the tests of the zeroing. With [failFirst]
+     * it misses the code in the first picture, so the second pass is the one that reads it.
+     */
+    private class CapturingReader(private val failFirst: Boolean = false) : (BinaryBitmap) -> Result {
         private val zxing = QrFrameDecoder.zxing()
-        var bitmap: BinaryBitmap? = null
+        val bitmaps = mutableListOf<BinaryBitmap>()
+        val bitmap: BinaryBitmap? get() = bitmaps.lastOrNull()
         var result: Result? = null
 
         override fun invoke(image: BinaryBitmap): Result {
-            bitmap = image
+            bitmaps += image
+            if (failFirst && bitmaps.size == 1) {
+                image.blackMatrix
+                throw NotFoundException.getNotFoundInstance()
+            }
             return zxing(image).also { result = it }
         }
     }

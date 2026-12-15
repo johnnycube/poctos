@@ -49,23 +49,29 @@ internal class PendingCameraProvider {
     fun fail(failure: Exception) = checkNotNull(onReady).invoke { throw ExecutionException(failure) }
 }
 
-/** A camera frame of 640x480 luminance with the QR code of [text] in its middle, as the analysis hands it over. */
-internal fun qrFrame(text: String): ImageProxy {
+/**
+ * A camera frame of 640x480 luminance with the QR code of [text] in its middle (none when it is empty), as the analysis hands it
+ * over. [onRead]
+ * runs on the analysis thread as the scanner takes the pixels.
+ */
+internal fun qrFrame(text: String, onRead: () -> Unit = {}): ImageProxy {
     val width = 640
     val height = 480
-    val modules = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 400, 400)
-    val left = (width - modules.width) / 2
-    val top = (height - modules.height) / 2
     val luminance = ByteArray(width * height) { 0xd0.toByte() }
-    for (y in 0 until modules.height) {
-        for (x in 0 until modules.width) {
-            if (modules[x, y]) luminance[(top + y) * width + left + x] = 0x20
+    if (text.isNotEmpty()) {
+        val modules = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 400, 400)
+        val left = (width - modules.width) / 2
+        val top = (height - modules.height) / 2
+        for (y in 0 until modules.height) {
+            for (x in 0 until modules.width) {
+                if (modules[x, y]) luminance[(top + y) * width + left + x] = 0x20
+            }
         }
     }
     val planeType = ImageProxy.PlaneProxy::class.java
     val plane = Proxy.newProxyInstance(planeType.classLoader, arrayOf(planeType)) { _, method, _ ->
         when (method.name) {
-            "getBuffer" -> ByteBuffer.wrap(luminance)
+            "getBuffer" -> ByteBuffer.wrap(luminance).also { onRead() }
             "getRowStride" -> width
             "getPixelStride" -> 1
             else -> null

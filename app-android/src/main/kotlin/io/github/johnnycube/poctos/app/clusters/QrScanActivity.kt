@@ -69,7 +69,10 @@ interface QrScanHost {
  *   still listed as a camera client about 4 seconds after the power key, in one sample).
  * - It opens only while the import waits for it and the app is unlocked ([QrScanHost.scanWanted]), and ends when that
  *   turns false, so it never shows a camera over a locked app or after process death, when no import waits.
- * - Each frame's copy, and the byte copies ZXing hands back, are zeroed after its decode ([QrFrameDecoder]).
+ * - Each frame's copy, its enlarged centre, and the byte copies ZXing hands back, are zeroed after its decode
+ *   ([QrFrameDecoder]).
+ * - One frame at a time: CameraX hands over the next one, the latest, only after [analyse] closed the one before, so a
+ *   slow phone skips frames and queues none. The end of the scan does not wait for the frame in work.
  *
  * Frames are decoded on the device with ZXing: no `ImageCapture`, no `VideoCapture`, no file, no bitmap, no log. The
  * first decoded result goes to the app-scoped [TalosconfigSources] in memory, never into the result intent, so it
@@ -80,7 +83,10 @@ interface QrScanHost {
 class QrScanActivity : ComponentActivity() {
     private val done = AtomicBoolean(false)
     private lateinit var analysis: ExecutorService
-    private val decoder = QrFrameDecoder()
+
+    /** Internal for the test that a scan which ended begins no second pass. */
+    @VisibleForTesting
+    internal val decoder = QrFrameDecoder()
 
     /**
      * Lets go of the camera now: the provider's unbind once the use cases were handed to it, nothing before. Called on
@@ -183,7 +189,7 @@ class QrScanActivity : ComponentActivity() {
         image.use {
             if (done.get()) return
             val plane = it.planes.firstOrNull() ?: return
-            val decoded = decoder.decode(plane.buffer, plane.rowStride, it.width, it.height) ?: return
+            val decoded = decoder.decode(plane.buffer, plane.rowStride, it.width, it.height, done::get) ?: return
             if (done.compareAndSet(false, true)) {
                 runOnUiThread {
                     // The host keeps it only if the app is still unlocked now, on the main thread where the lock flips.

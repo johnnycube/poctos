@@ -35,6 +35,11 @@ const val QR_MAX_BYTES: Int = 2953
  * ZXing's binarised picture of it (the bitmap's black matrix), and the byte arrays ZXing hands back with a result (the
  * code's raw codewords and its byte segments, each a copy of the talosconfig with its key).
  *
+ * A frame that gives nothing is read once more: its centre square, drawn twice as large into [enlarged], which is zeroed
+ * with the first copy. ZXing looks for the code's corners in steps of whole pixels, so a dense code (version 36, a
+ * cluster made with Talos 1.15) is missed at some distances and read at others; the larger picture closes most of those
+ * gaps (`QrDecodeTest` has the numbers). It costs several times the first pass, so it is left out once the scan ended.
+ *
  * ZXing keeps other copies that this decoder cannot reach, until the garbage collector takes them: the sampled grid of
  * the code's modules (a `BitMatrix` of the detector), the array of all codewords the parser reads from it, each data
  * block's codewords, and the `StringBuilder` the text is assembled in. The decoded text is a String, which cannot be
@@ -48,18 +53,22 @@ class QrFrameDecoder internal constructor(private val read: (BinaryBitmap) -> Re
     internal var luminance: ByteArray = ByteArray(0)
         private set
 
+    /** The reused picture of the second pass, empty until one was needed; internal for the same test. */
+    internal var enlarged: ByteArray = ByteArray(0)
+        private set
+
     /**
      * [plane] is the frame's Y plane, [rowStride] bytes a row and one byte a pixel (CameraX's YUV_420_888). Null when
-     * the frame shows no readable QR code.
+     * the frame shows no readable QR code. [ended] says that nobody waits for an answer any more: then the second pass is
+     * not begun.
      */
-    fun decode(plane: ByteBuffer, rowStride: Int, width: Int, height: Int): QrDecoded? {
+    fun decode(plane: ByteBuffer, rowStride: Int, width: Int, height: Int, ended: () -> Boolean = { false }): QrDecoded? {
         // No frame CameraX hands over has this shape; no message, which the scanner's sources never build.
         if (width <= 0 || height <= 0 || rowStride < width) throw IllegalArgumentException()
         // A plane shorter than its rows say is no frame to read.
         if (plane.remaining().toLong() < rowStride.toLong() * (height - 1) + width) return null
         val size = width * height
         if (luminance.size != size) luminance = ByteArray(size)
-        var bitmap: BinaryBitmap? = null
         try {
             val rows = plane.duplicate()
             val start = rows.position()
@@ -67,8 +76,22 @@ class QrFrameDecoder internal constructor(private val read: (BinaryBitmap) -> Re
                 rows.position(start + row * rowStride)
                 rows.get(luminance, row * width, width)
             }
-            val source = PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false)
-            bitmap = BinaryBitmap(HybridBinarizer(source))
+            readPicture(luminance, width, height)?.let { return it }
+            val side = minOf(width, height)
+            // A frame this large has enough pixels a module already, and its enlarged copy would be large too.
+            if (side > ENLARGE_MAX || ended()) return null
+            enlargeCentre(width, height, side)
+            return if (ended()) null else readPicture(enlarged, 2 * side, 2 * side)
+        } finally {
+            luminance.fill(0)
+            enlarged.fill(0)
+        }
+    }
+
+    /** One pass of ZXing over [picture], which it reads in place. Null when it finds no readable code. */
+    private fun readPicture(picture: ByteArray, width: Int, height: Int): QrDecoded? {
+        val bitmap = BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(picture, width, height, 0, 0, width, height, false)))
+        try {
             val result = read(bitmap)
             return try {
                 classify(result)
@@ -78,17 +101,39 @@ class QrFrameDecoder internal constructor(private val read: (BinaryBitmap) -> Re
         } catch (_: ReaderException) {
             return null
         } finally {
-            luminance.fill(0)
             // The binarised picture of the frame, kept by the bitmap; cleared, not left for the collector.
             try {
-                bitmap?.blackMatrix?.clear()
+                bitmap.blackMatrix?.clear()
             } catch (_: ReaderException) {
                 // No picture was made.
             }
         }
     }
 
+    /** The centre square of the frame, [side] pixels wide, into [enlarged] at twice the size, between pixels linearly. */
+    private fun enlargeCentre(width: Int, height: Int, side: Int) {
+        val wide = 2 * side
+        if (enlarged.size != wide * wide) enlarged = ByteArray(wide * wide)
+        val left = (width - side) / 2
+        val top = (height - side) / 2
+        for (y in 0 until wide) {
+            // The nearer source row or column counts three times, the one on the other side of the point once.
+            val near = (top + y / 2) * width + left
+            val far = (top + (y / 2 + if (y % 2 == 0) -1 else 1).coerceIn(0, side - 1)) * width + left
+            for (x in 0 until wide) {
+                val a = x / 2
+                val b = (a + if (x % 2 == 0) -1 else 1).coerceIn(0, side - 1)
+                val sum = 9 * (luminance[near + a].toInt() and 0xff) + 3 * (luminance[near + b].toInt() and 0xff) +
+                    3 * (luminance[far + a].toInt() and 0xff) + (luminance[far + b].toInt() and 0xff)
+                enlarged[y * wide + x] = ((sum + 8) / 16).toByte()
+            }
+        }
+    }
+
     internal companion object {
+        /** The largest short side of a frame that gets a second pass: 1440 pixels are 5 a module for the largest code. */
+        const val ENLARGE_MAX = 1440
+
         /** ZXing's QR reader, reset after every frame. A parameter of the decoder so a test sees what ZXing was given. */
         fun zxing(): (BinaryBitmap) -> Result {
             val reader = QRCodeReader()
