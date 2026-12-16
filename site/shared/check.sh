@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the site into public/ and checks it. The same file in every repository that has such a site.
 #
-# 1. versions.py check: hugo.yaml, versions/ and versions/versions.json agree. A file in assets/ that shared/assets/ also
+# 1. versions-test.py: what versions.py makes of releases, patches and prerelease tags, in repositories of its own.
+#    versions.py check: hugo.yaml, versions/ and versions/versions.json agree. A file in assets/ that shared/assets/ also
 #    has needs shared/assets mounted first. check-deploy.py: a site under a path is deployed into that path, so that it
 #    does not remove the other sites of its host.
 # 2. The accent in assets/css/tokens.css and the --primary-* values the theme wants are the same colour.
@@ -25,6 +26,7 @@ base="$(sed -n 's/^baseURL: *"\{0,1\}\([^" ]*\).*/\1/p' hugo.yaml)"
 path="$(sed -E 's#^https?://[^/]+##' <<<"$base")"
 
 echo "== Versions"
+python3 shared/versions-test.py
 python3 shared/versions.py check
 
 # Of two mounts Hugo takes the last one for assets (and the first one for layouts). The wrong order is silent: the site

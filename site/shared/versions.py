@@ -12,7 +12,8 @@
   versions.py labels     take the newest patch of every version, and its date, from the git tags vX.Y.Z. The deploy runs
                          it, so a patch release needs no commit for the site. Fails, so that nothing is deployed, when
                          the docs and the tags do not fit: a release without docs, docs of a release that has no tag
-                         yet, or a checkout older than the newest release
+                         yet, or a checkout older than the newest release. Fails too when it runs for a tag that is no
+                         release X.Y.Z, such as v1.1.0-rc1: a prerelease is never the version the site shows
 
 content/ is next, the pages of the coming release: `hugo server` shows them at /next/, the built site never has them.
 So the docs always describe a released version, also when the site is deployed from main between two releases. The newest
@@ -27,6 +28,7 @@ import argparse
 import datetime
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -210,6 +212,10 @@ def check():
 
 
 def labels():
+    # The ref of the run, as the workflow sets it, also for a run by hand. Elsewhere there is none.
+    ref = os.environ.get("GITHUB_REF", "")
+    if ref.startswith("refs/tags/") and not RELEASE.fullmatch(ref.removeprefix("refs/tags/")):
+        fail(f"{ref.removeprefix('refs/tags/')} is a prerelease or no release at all: only a tag vX.Y.Z deploys the site, or a run by hand on main")
     versions = load()
     if not versions:
         fail("versions/versions.json lists no version; run `versions.py cut X.Y.Z` first")
