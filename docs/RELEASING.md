@@ -443,32 +443,78 @@ because the command names `releaseApk`; `./gradlew build` alone would not.
 publish it, so a mistake there shows now, but it deploys nothing, and the host keeps what was deployed last. Started by
 hand before 1.0.0 is cut, the workflow stops with "versions/versions.json lists no version": there is no released guide
 to deploy. Never start it by hand from the tag v0.5.1 or an older one: their workflow has no such check and would
-deploy the old website, also over the one of 1.0.0. `docs/releases/v<version>.md` is needed as for every release, for the GitHub release.
+deploy the old website, also over the one of 1.0.0. `docs/releases/v<version>.md` is needed as for every release, for the
+GitHub release; the website gives the notes of 0.x no page.
 
-**1.0.0 starts it.** In the release commit, before the tag, first read `site/content` for what stops being true with the
-release, because `cut` publishes it as it is: the roadmap, "not yet", "up to 1.0", "before 1.0", what is said of 0.x
-versions, and what is said about tests that have been done since. Such sentences stand in `docs/roadmap.md`,
-`docs/not-yet.md`, `docs/install.md`, `accessibility.md` and the rows of `_index.md`, and elsewhere. The same goes for
-what is said of a private repository (backlog P9-11): the security and install pages, the sentence about the source in
-the footer (`site/layouts/_partials/custom/footer.html`), and `sourcePublic` with the GitHub menu entry in
-`site/hugo.yaml`. After the cut a correction must be made twice, in `site/content` and in `site/versions/v1.0/content`:
+**A prerelease tag changes nothing either.** On a tag with a hyphen, such as `v1.0.0-rc1` or `v1.1.0-rc1`, the workflow
+checks and deploys nothing, and started by hand on such a tag it stops in `versions.py labels`. A prerelease is never cut,
+never the version the website shows, and its notes get no page. `release.yml` refuses such a tag, so there is no GitHub
+release for it.
 
-```
-grep -rnE '[Nn]ot yet|\b0\.[0-9]|\b1\.0|[Pp]lanned|next release' site/content
-grep -rnEi 'private|sourcePublic|source will be|once the (source|repository)' site/content site/layouts site/hugo.yaml
-site/shared/versions.py cut 1.0.0
-git rm -r site/unreleased                # the preview's layouts of the time before 1.0.0; nothing uses them any more
-A11Y=require site/check-offline.sh       # needs docs/releases/v1.0.0.md, which the home page links to
-git add site
-```
+**1.0.0 starts it.** Everything here belongs into the release commit, before the tag, in this order. `cut` publishes
+`site/content` as it is, and after it a correction must be made twice, in `site/content` and in `site/versions/v1.0/content`:
+
+1. Write `docs/releases/v1.0.0.md`. It is the website's first release page, so it says what poctos 1.0.0 does and nothing of
+   0.x (Q152). The home page links to it, and `site/check-offline.sh` fails after the cut without it.
+2. Change what is said of a private repository; the list is below.
+3. Read `site/content` for what else stops being true, above all `docs/not-yet.md` ("What was tested, and how"),
+   `docs/roadmap.md` (the Talos versions and their date), `accessibility.md` and the rows of `_index.md`:
+
+   ```
+   grep -rnE '[Nn]ot yet|not been tried|\b0\.[0-9]|\b1\.0|[Pp]lanned|2026' site/content
+   ```
+
+4. Cut, remove the preview's layouts of the time before 1.0.0, check, and add everything:
+
+   ```
+   site/shared/versions.py cut 1.0.0
+   git rm -r site/unreleased
+   A11Y=require site/check-offline.sh
+   git add site docs/releases/v1.0.0.md
+   ```
 
 `cut` copies `site/content`, the guide of the coming release, to `site/versions/v1.0`, with the goldens it shows, and
 makes it the version at the root of the site. Pushing the tag `v1.0.0` then deploys it and replaces everything that the
 host had. The workflow refuses the tag when the cut is missing: then cut, push to `main` and start the workflow there by
-hand, as a tag is never moved. Between the release commit and the tag it deploys nothing, also not by hand.
+hand, as a tag is never moved. Between the release commit and the tag it deploys nothing, also not by hand; `versions.py
+labels` then says "there is no tag v1.0.0 yet".
 
-**After 1.0.0,** every new minor or major version is cut the same way (`cut 1.1.0`), and the guides of the older minors
-stay under `/vX.Y/`. A patch release needs no cut: the website reads its number and date from the tag.
+The website follows the tag by itself, and its links to GitHub work only once the repository is public.
+
+**What is said of a private repository.** It stays until 1.0.0 (P9-11, Q151). All of it, found with
+
+```
+grep -rnEi 'private (repo|for now)|is private|stay private|sourcePublic|source-public|(will be|is) published|(repository|source) (is|goes|becomes) public|be open to you' \
+  --exclude-dir=releases --exclude-dir=reviews \
+  site/content site/layouts site/hugo.yaml README.md SECURITY.md docs .github feature-shell/src/commonMain/composeResources
+```
+
+| Where | What | On the day |
+| --- | --- | --- |
+| `site/hugo.yaml`, `params.sourcePublic` | `false`, with its comments | `true`: shows the `source-public` blocks, the footer's link and the source in `llms.txt` |
+| `site/hugo.yaml`, `menu.main` | The GitHub entry, kept in the comment at `sourcePublic` | Restore it |
+| `site/hugo.yaml`, `params.seo` | "While the source is private ... add codeRepository" | Add `codeRepository` to `software`, remove the sentence |
+| `site/layouts/_partials/custom/footer.html` | "The source will be published with poctos 1.0." | Remove it. `AboutTextTest` reads this file, so run `./gradlew build` |
+| `site/content/licences.md`, first paragraph | "The source will be published with poctos 1.0." | Link to the repository |
+| `site/content/docs/app-licences.md`, "The licences" | "its source will be published with poctos 1.0" | The same |
+| `site/content/docs/install.md`, "Obtainium" | The note that Obtainium needs a GitHub token | Remove it |
+| `site/content/security.md`, "Report a vulnerability" | "The repository is private for now, so ... is not open to you", and "Once the source is public" in the `source-public` block | Remove the first; begin the second with "You can also use" |
+| `site/content/_index.md`, row "Store listing" | "F-Droid follows once the repository is public", "F-Droid after the repository is public" | "F-Droid is to follow" |
+| `site/content/docs/roadmap.md`, "Where to get it" | "F-Droid is to follow once the repository is public" | The same |
+| `site/content/accessibility.md`, `security.md` | `source-public` blocks | Nothing: they show by themselves |
+| `licences_intro` in `feature-shell`'s `strings.xml` | "The source is published with poctos 1.0." | True from that day; say it without the version if you like. Its goldens change with it |
+| `README.md`, "What it does not do yet", "Build", "License" | F-Droid; "the repositories, which stay private until 1.0"; "The source will be published with poctos 1.0." | Change all three |
+| This document | F-Droid at the top; environments in "Secrets"; "Both repositories must be open to you" in "Reproduce a release"; this section; talos-kmp's deploy key in "CI" | Change them; the deploy key goes when talos-kmp is public |
+| `docs/ROADMAP.md`, "0.2", "After the repositories go public", "Distribution and signing"; the maintainer's task list, P9-5, P9-11 and the two notes on Q151; `docs/spec.md`, the item with Q151 | Until when the repository is private | Change them. "The repositories stay private" at the releases of the backlog is history and stays |
+| `.github/workflows/ci.yml`, `release.yml` | talos-kmp's deploy key; "a standard runner for a private repository" | With talos-kmp; the runner of a public repository is larger |
+
+`SECURITY.md` is written for a public repository already: GitHub's private vulnerability reporting has to be turned on in
+the repository's settings for it to be true.
+
+**After 1.0.0,** every new minor or major version is cut the same way (`cut 1.1.0`, the check, `git add site`), with its notes
+in `docs/releases/`, and the guides of the older minors stay under `/vX.Y/`. A patch release needs no cut: the website reads
+its number and date from the tag, and its notes get their page from `docs/releases/`. `site/README.md`, "From 1.0.0 on", says how to
+change the guide in a patch.
 
 ## Versions
 
