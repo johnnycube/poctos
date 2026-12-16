@@ -1,5 +1,8 @@
 package io.github.johnnycube.poctos.ui.write
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
@@ -95,6 +98,21 @@ class WriteConfirmationTest {
         actionButton().assertIsEnabled()
         kept = ""
         tester.recreate()
+        actionButton().assertIsNotEnabled()
+    }
+
+    /** Reboot and shutdown ask for the same name: what was typed for the one must not confirm the other (review of P2-35, L1). */
+    @Test
+    fun aNameTypedForOneActionDoesNotConfirmTheOther() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var action by mutableStateOf("Shut down talos-worker-2")
+        setContent {
+            PoctosTheme(ThemeVariant.DARK) {
+                WriteConfirmation(WriteFriction.TypedHostname("talos-worker-2"), action, "Keep running", {}, {})
+            }
+        }
+        onNode(hasSetTextAction()).performTextInput("talos-worker-2")
+        action = ACTION
+        waitForIdle()
         actionButton().assertIsNotEnabled()
     }
 

@@ -62,7 +62,8 @@ fun WriteConfirmation(
         when (friction) {
             is WriteFriction.TypedHostname -> {
                 // Never in saved state: after the process died the name would stand there again, and the button be ready.
-                var text by remember(friction.hostname) { mutableStateOf(typed) }
+                // A sheet for the other action asks for the same name: it starts over.
+                var text by remember(friction.hostname, action) { mutableStateOf(typed) }
                 Text(stringResource(Res.string.write_type_hostname), style = MaterialTheme.typography.bodyMedium)
                 UntrustedText(friction.hostname, style = PoctosTheme.type.code, maxLength = 253, maxLines = 2, allowLineBreaks = false)
                 // The keyboard is asked not to learn the machine's name (as pock8s's typed confirmations).

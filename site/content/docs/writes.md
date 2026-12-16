@@ -71,7 +71,7 @@ one is **Keep running**.
 To confirm, type the hostname exactly as the sheet and the machine list show it, with its domain if it has one
 (`talos-worker-2.lan`). Until then the button does nothing.
 
-- **Reboot**: the machine's pods stop and it restarts; it is back in about a minute.
+- **Reboot**: the machine's pods stop and it restarts; it is usually back in a few minutes.
 - **Shut down**: the machine stays off until someone powers it on, at the machine, its BMC or its hypervisor.
 
 Every sheet starts with an empty field: the name stays while you turn the phone, and is gone once the sheet closes,

@@ -1280,7 +1280,7 @@ the user sees, and never sending a write twice.
   letter": some of them look like others.
 - **The confirmation names everything.** A sheet (the ui-kit `Overlay`) with the cluster's name and role, the
   machine's hostname, address and type, and the action and its consequence in words: "Reboot talos-worker-2
-  (10.20.0.22) of homelab. Its pods stop and it restarts; it is back in about a minute." The confirming button names
+  (10.20.0.22) of homelab. Its pods stop and it restarts; it is usually back in a few minutes." The confirming button names
   the outcome ("Reboot talos-worker-2"), the other one is **Keep running**. Never a bare "OK".
 - **etcd's quorum and the only control plane** (Q67, decided by the owner on 8 December 2026: refused, "same as
   q66"). Before the sheet of a control plane node, `EtcdRisk.of` asks discovery (of that node) for the control plane
