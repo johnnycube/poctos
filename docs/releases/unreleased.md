@@ -15,9 +15,27 @@
   it was ready for a moment only.
 - The question about a write with an unknown outcome is also asked when it was sent through another import of the
   cluster, and is no longer hidden by a write to another machine that had the address.
+- The focus follows one rule, with a keyboard and with TalkBack: a screen that opens gets it on its title, Back returns it to
+  the row you came from, and turning the device or unlocking keeps it. TalkBack reads each pane of a tablet as a whole.
+- A refresh no longer dims the answers on the screen. They stay readable, and open to a tap.
+- TalkBack says when the health of the cluster changed, when a refresh got no answer, and when one you asked for is done. It
+  no longer repeats that pock8s is not installed.
+- The review of an import shows the CA fingerprint first, and each step starts at its top.
+- A phone held sideways with large text shows one pane, and the title and the controls scroll away with the list, the machine
+  or the log. Nothing lies under the camera hole any more.
+- A machine opened again from the list starts at its top; Back still finds the place you left.
 - The threads that talk to a cluster no longer keep its address in their names, which a debugger or adb can read. One idle
   thread may still show the address of one cluster for minutes.
 
 ## Fixed
 
 - A write that was sent is no longer called "Not sent" when the phone's log was interrupted right after it.
+- TalkBack says whether a context is ticked in the import, and the result of the log's filter.
+- A log holds still while TalkBack is on one of its lines.
+- Nothing beside a sheet is "Unlabelled" any more, and rows that open a screen are no switches.
+- A long cluster name is shortened with one ellipsis. The sentence on the cluster's health wraps.
+- The sort sheet stays open when a tablet is turned.
+- After **Reset vault** no screen of a removed cluster stays open.
+- The first key after a click shows the focus. `/` on the button that clears the log's filter goes to the filter.
+- On a phone held sideways the sheet of a write stands above the on-screen keyboard with the name, the field and the button.
+- The lock screen no longer keeps a processor busy while Android's prompt is open.

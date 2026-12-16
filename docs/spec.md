@@ -132,13 +132,13 @@ cluster settings, so its Manage is a mode of Home with the same entry and the sa
    recommends a read-only certificate and shows `talosctl config new poctos-talosconfig --roles os:reader`.
 2. **Contexts.** One row per context with its role advice, endpoints and issues. The current context is preselected
    when it can be imported, else the only importable one. A context with a blocking issue says why and cannot be
-   chosen.
-3. **Review.** Per chosen context: role advice, roles, endpoints (under one written as a URL, the address dialled),
-   nodes (or "the endpoint answers"), the full SHA-256 fingerprint of the CA, certificate subject, expiry and key
+   chosen. The row is one checkbox for a screen reader, with its tick as the state.
+3. **Review.** Per chosen context: first the full SHA-256 fingerprint of the CA, then role advice, roles, endpoints
+   (under one written as a URL, the address dialled), nodes (or "the endpoint answers"), certificate subject, expiry and key
    type, and the non-blocking issues. Endpoints, nodes and the address dialled are drawn whole at every size, through
    `WholeUntrustedText` (no line limit, no ellipsis, up to 1,024 characters, so a host of 253 characters written as a
    URL with a port fits): the user checks them before trusting the key. The user compares the fingerprint if they know
-   it, then imports.
+   it, then imports. Each step starts at its top, so the name and the fingerprint are in sight when the review opens.
 
 Issues found by the reader (`ImportIssue`):
 
@@ -348,9 +348,9 @@ as in a row. The table's rows are at least 48 dp high and grow with their conten
 
 The list can be sorted by any column: a tap on a header sorts by it ascending, a second tap turns it around. Above the
 rows a **Sort** action, its direction as a chevron after the label, offers a sheet with the same columns, where the
-chosen one says its direction and that choosing it again turns it around; the sheet closes when a resize shows the
-table. The action is not among the title's actions, which do not wrap and would leave a phone's title no room at a
-large font size. The default is the role, ascending, which is the order above; ties keep it. Status ascending puts the
+chosen one says its direction and that choosing it again turns it around; the sheet stays when a resize shows the
+table, which sorts by the same columns. The action is not among the title's actions, which do not wrap and would
+leave a phone's title no room at a large font size. The default is the role, ascending, which is the order above; ties keep it. Status ascending puts the
 machines that need attention first (failed, warning, progressing, unknown, suspended, ready) and those still asked
 last. Numbers in hostnames, addresses and versions sort by their value. The sort is kept in the list's
 `SavedStateHandle`, so rotation, resizing and process death keep it, and since Q117 it is stored per cluster in the
@@ -462,8 +462,8 @@ sticks to the top while the rows scroll.
 
 For a screen reader a header cell is a heading and a button with its sort as the state ("Sorted ascending", "Not
 sorted"). A table row is one stop, read as one sentence, name and status first: "talos-worker-2, Warning: nodeReady:
-kubelet is not healthy, worker, 10.20.0.22, Talos (v1.14.7)". Tab goes from the title's actions through the header
-into the rows; the arrow keys move between the rows, past a failure's **Show all**, and stop at the first and the
+kubelet is not healthy, worker, 10.20.0.22, Talos (v1.14.7)". A row of the phone's list says the same.
+Tab goes from the title's actions through the header into the rows; the arrow keys move between the rows, past a failure's **Show all**, and stop at the first and the
 last. Rows and table share one scroll position, so a resize that switches between them keeps the place.
 
 ### Open in pock8s
@@ -520,9 +520,9 @@ The block stands above machines only: a list that failed or is empty says why in
 looked up at every load before the rows show, which calls no machine, so the block comes with the rows and pushes nothing
 down. While the address is asked, which takes up to the call's timeout per control plane node out of reach, its two lines
 are placeholders ("Looking for the Kubernetes address" for a screen reader) and **Open in pock8s** stands disabled in its
-place. pock8s is looked up again at the tap; the row then says what the tap found, and the sentence is a polite live
-region, so a screen reader announces it. If Android refuses the start (an entry behind a permission, or a package
-replaced since the look), the row says what a fresh look finds: signed by someone else or not installed.
+place. pock8s is looked up again at the tap; the row then says what the tap found, and the sentence is then a polite live
+region, so a screen reader announces it; on a visit or a refresh it is a line to be read like the others. If
+Android refuses the start (an entry behind a permission, or a package replaced since the look), the row says what a fresh look finds: signed by someone else or not installed.
 
 **The contract.** pock8s's side has to implement exactly this. The names are constants of `AndroidPock8sApp`, and
 `Pock8sBridgeTest` pins what is sent.
@@ -583,7 +583,8 @@ and scrolls with it, above the last answers, so a long TLS message never takes t
 
 Since 0.3 every service row opens that service's log, and a **Logs** section opens the kernel log. Since 0.4 a
 section **Storage and network** between memory and load and the logs opens the machine's areas (below). These rows are targets as the member rows are: the whole width, a chevron, and while their log is open beside the
-machine, the selected tint with the accent bar and the selected state for a screen reader. A service's health message
+machine, the selected tint with the accent bar and "Open" as the state for a screen reader (`opensBeside`; `selected`
+would make the row a toggle on Android). A service's health message
 stays outside the target, with its own **Show all**.
 
 Since 0.6 a section **Actions** after the logs holds the write window, **Reboot** and **Shut down**, and the
@@ -604,9 +605,11 @@ log from the line under the title. A wrapped line hangs its continuation by abou
 - **Follow and pause.** While following, each batch scrolls to the newest line. Scrolling back pauses at once; a
   pill counts the lines that arrived since and jumps back, and so does scrolling to the very end. Unlike pock8s,
   **Follow** is also a toggle in the toolbar, so a keyboard or a screen reader can pause and follow without a
-  gesture. A line that has the keyboard's focus pauses too ("Keys"). **Wrap** follows the window until the user chooses.
+  gesture. A line that has the keyboard's focus or a screen reader's pauses too ("Keys"). **Wrap** follows the
+  window until the user chooses.
 - **Filter.** Case-insensitive text, matches highlighted. The app's notes between the lines are hidden while
-  filtering, and "No line in the buffer matches" offers to clear it.
+  filtering, and "No line in the buffer matches" offers to clear it. One second after the last letter a screen reader
+  hears the result once ("What a screen reader hears by itself").
 - **A line in full.** A tap opens the line in a sheet (a popover on wider windows), with **Copy line** and, for a
   line the gateway cut at 16 KiB, a note that it is the beginning. The text is selectable for partial copies, as in
   pock8s (Q63, decided by the owner on 8 December 2026): a selection's Copy goes through the app's clipboard like
@@ -688,13 +691,32 @@ that reboots, comes back, and a part that answered may answer again. A pause is 
 a screen reader, and a line under the title says that polling waits for a refresh that gets an answer. A refresh by
 hand still asks. After an unlock or a granted local network permission every screen on the stack loads again by
 itself, and polls on if the choice was on; a ViewModel whose route was closed loads nothing until it is opened again,
-and then refreshes at once, its last answer dimmed as any refresh's. A refresh keeps the shown content, dimmed, until the answer replaces it.
+and then refreshes at once, its last answer under the progress line as any refresh's. A refresh
+keeps the shown content as it is, at full strength and open to a tap, until the answer replaces it; the progress line says that
+it runs. Until 0.6 the content was dimmed, to 1.7:1 at the worst, which with "Every 30 s" and one silent machine was a third of
+the time. The Actions of a machine stay live too: the sheet of a write reads its own plan when it opens.
+
+#### What a screen reader hears by itself
+
+Little, and each thing once (`Announcer`, a polite live region that goes after three seconds). Nothing is said of the first
+answer of a visit, which the user came to read, and nothing with a name from a machine in it.
+
+| When | What | How often |
+| --- | --- | --- |
+| A refresh, also one of "Every 30 s", finds another health of the cluster than before | "Cluster health: Unknown, 2 of 3 machines ready" | once per change, when every machine answered or failed |
+| A refresh gets no answer where the one before got one | "The refresh got no answer" | once, not at the polls after it |
+| A refresh by hand runs longer than 400 ms | "Refreshing the machines" | once per tap |
+| A refresh by hand ends | "Refreshed", unless one of the first two is said | once per tap |
+| A poll that finds the same | nothing | - |
+| The log's filter changed and the typing rested for a second | "12 of 500 lines" or "No line matches" | once |
+| A tap on **Open in pock8s** finds another pock8s than was there | the sentence of "Open in pock8s" | once |
 
 ### Context chrome and layout
 
 As in pock8s, with the cluster and the node as the two context values: a dock with a home button, the cluster chip
 (with its role marker) and the node chip on compact and medium windows; a rail with the clusters and a breadcrumb on
-expanded ones. Medium and expanded windows show the machine beside the member list it was opened from: the list takes
+expanded ones. Names are shortened there with one ellipsis and no count of what is left out; a screen reader gets them whole.
+Medium and expanded windows show the machine beside the member list it was opened from: the list takes
 45 % of a medium window's content and 38 % of an expanded one's, the machine the rest. The open machine is the
 selection; it lives on the drill stack, which is saved, so rotation, resizing and process death keep it. Until a
 machine is open, the pane beside the list says what opens there (Q117): "No machine open" while the list loads or
@@ -703,7 +725,15 @@ a machine moves nothing. On an expanded one it takes pock8s's 1.4 to 1 beside th
 the table, and narrows to its 38 % and its rows when a machine opens. Compact shows the machine alone, and Back returns to the list. Tab goes from the list's pane to the
 machine's. The status language,
 the activity indicator (400 ms delay, 500 ms minimum, placeholders in the rows' geometry) are pock8s's; the look is
-poctos's own (next section). The app follows the system's light or dark setting and offers true black.
+poctos's own (next section).
+
+A window with less height than 320 dp times the font scale is short (`LocalShortWindow`): a phone held sideways with
+large text. It shows one pane, has the rail instead of the dock, the title and the controls of a screen scroll away with its
+content (`ScrollAwayHeader`; in a log a button brings them back), and a sheet takes the whole height. The chrome and the
+panes keep clear of the camera hole. A sheet stands above the on-screen keyboard; where little height is left, the button
+of a write stands beside the field, so the machine's name, what is typed and the button are in sight together.
+
+The app follows the system's light or dark setting and offers true black.
 
 ### Keys and pointer
 
@@ -751,15 +781,28 @@ the guide (`KeyboardGuideTest`).
 - With two panes the one with the focus answers, or else the one opened last.
 - The overview is a window of the system without poctos's `FLAG_SECURE`, so it says "Open cluster 2" and never a name.
 
-The focus. Tab follows the reading order and reaches every control. A sheet takes the focus without giving it to a
-button, keeps Tab inside, and gives the focus back to what opened it (`focusAfter`); a screen that comes back gives it
-to the row it was left by (`ReturnFocus`), but with a pane open beside it, as after a rotation, the focus is that pane's.
-A closed sheet or progress view of a write never gives it back to the write's button: it goes to **Show progress** while
-the write goes on, else to the button of the write window. When the focused control goes away, the focus waits at the start of its
-pane, without a ring (`QuietFocus`): without a focus no key would arrive. When the write window opens, the focus goes
-to **Close window**, never to a write, and back to **Open write window** when it closes. A log is one stop of Tab,
-with the arrow keys inside, and so is a list with nothing to press (`Modifier.readByKeys`). Only a keyboard moves the
-focus like this; a touch shows no ring.
+The focus, one rule for a keyboard and a screen reader (`FocusMemory`, `LocalScreenReader`): what opens gets it, Back
+returns it to the row one came from, and a rotation, another layout or a lock in between keeps it on the control it was on.
+
+- A screen that opens gives it to its title (`screenTitle`), which is no stop of Tab and shows no ring: the next step goes
+  into the screen. Each step of the import does the same.
+- A row that leaves its screen says so (`rememberLeaving`), and Back goes to it.
+- A control is found again in another layout by its key (`focusPlace`). What is saved are keys and routes, never a text; a
+  context of a talosconfig is remembered by its number. A text field that is typed into keeps the focus for a touch too.
+- A sheet takes the focus without giving it to a button, keeps Tab inside, also the first one after a click, and gives
+  the focus back to what opened it (`focusAfter`).
+- Never to a write: after the sheet or the progress view of a write it goes to **Show progress** while the write goes on,
+  else to the button of the write window. When the window opens it goes to **Close window**, and back to **Open write
+  window** when it closes.
+- When the focused control goes away, the focus waits at the start of its pane, without a ring (`QuietFocus`): without a
+  focus no key would arrive.
+
+Tab follows the reading order and reaches every control. A screen reader reads each pane to its end, the pane opened first
+before the next, then the rail, the dock or the breadcrumb. A log is one stop of Tab, with the arrow keys inside, and so is a
+list with nothing to press (`Modifier.readByKeys`). Who only touches the screen sees no focus move; the ring shows once a key
+moves the focus, also the first one after a click. A screen reader's own focus is read from the events the app sends to it
+(`ProvideScreenReader`), and of the control only its test tag. With a screen reader the focus moves 300 ms after a screen
+opened: Android tells it only of controls it knew before.
 
 The pointer. Hover is a tint and never the only sign of anything; a link shows the hand. The tooltip of an icon-only
 button is its content description, after half a second under the pointer or with the keyboard's focus, until the
