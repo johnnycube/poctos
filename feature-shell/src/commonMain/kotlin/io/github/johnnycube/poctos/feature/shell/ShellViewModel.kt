@@ -57,6 +57,7 @@ class ShellViewModel(
     // With no cluster left there is nothing to manage, however the rows went: Remove, or a vault reset outside the shell.
     private val clusters = useCases.observeClusters()
         .onEach { if (it.isEmpty()) setManaging(false) }
+        .onEach(::forgetRemoved)
         .onStart<List<TalosCluster>?> { emit(null) }
 
     private val notices = useCases.observeClusters()
@@ -150,6 +151,20 @@ class ShellViewModel(
         if (navigatorImpl.stack.value.top == Route.Home) return false
         navigatorImpl.navigate(Route.Home)
         return true
+    }
+
+    private var known: Set<ClusterId>? = null
+
+    /**
+     * No screen of a cluster that is gone stays open, whoever removed it: Remove here, or **Reset vault** on the lock
+     * screen. A cluster that was never in the list is left alone: a new one opens as its import ends, which can be before
+     * the list has it. Only the stack restored at the start is checked against the first list.
+     */
+    private fun forgetRemoved(clusters: List<TalosCluster>) {
+        val now = clusters.map { it.id }.toSet()
+        val before = known ?: navigatorImpl.stack.value.routes.filterIsInstance<ClusterRoute>().map { it.cluster }.toSet()
+        known = now
+        (before - now).forEach(navigatorImpl::forget)
     }
 
     private fun setManaging(on: Boolean) {

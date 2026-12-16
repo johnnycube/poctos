@@ -198,6 +198,26 @@ class ShellViewModelTest {
         assertEquals(DrillStack(Route.Home), shell.state.value.stack)
     }
 
+    /** **Reset vault** on the lock screen removes the clusters without the shell: none of their screens is there after it. */
+    @Test
+    fun noScreenOfAClusterRemovedElsewhereStaysOpen() = runTest {
+        val shell = viewModel()
+        shell.onIntent(ShellIntent.OpenCluster(lab.id))
+        clusters.remove(edge.id)
+        assertEquals(Route.Members(lab.id), shell.state.value.stack.top, "another cluster's end leaves it open")
+        clusters.remove(lab.id)
+        assertEquals(DrillStack(Route.Home), shell.state.value.stack)
+    }
+
+    /** The same when the process died between the reset and the next start. */
+    @Test
+    fun aSavedStackOfAClusterThatIsGoneStartsAtHome() = runTest {
+        val saved = SavedStateHandle()
+        viewModel(saved).onIntent(ShellIntent.OpenCluster(lab.id))
+        clusters.remove(lab.id)
+        assertEquals(DrillStack(Route.Home), viewModel(saved).state.value.stack)
+    }
+
     @Test
     fun manageShowsRemovalUntilDoneOrBack() = runTest {
         val shell = viewModel()
