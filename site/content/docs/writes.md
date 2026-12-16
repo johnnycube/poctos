@@ -30,7 +30,7 @@ is the authority: if it refuses anyway, poctos shows its reason.
 
 ## The write window
 
-The **Actions** section, at the end of the machine screen, shows the two writes disabled until a window is open, with
+The **Actions** section of the machine screen, below **Logs**, shows the two writes disabled until a window is open, with
 **Open write window**. Tap it and the system asks for your fingerprint, face or screen lock, at that moment and for
 this purpose: that you unlocked poctos a minute ago does not count. If poctos locks while the system asks, the question
 closes and no window opens.
@@ -180,8 +180,7 @@ another.", and confirming it acknowledges that. The same goes for a write sent t
 
 ## Not in poctos
 
-Upgrading a machine is not part of poctos. The owner decided on 8 December 2026 that it waits until after 1.0: an
-upgrade can go wrong in more ways than a reboot (the installer image of an Image Factory schematic, a skipped minor
-release, a downgrade), and it needs more experience first. Use `talosctl upgrade`. Force, a staged upgrade and the
-power-cycle reboot wait for after 1.0 too, and so does allowing a write that etcd's quorum or the only control plane
-node would not survive.
+Upgrading a machine is not part of poctos: an upgrade can go wrong in more ways than a reboot (the installer image of an
+Image Factory schematic, a skipped minor release, a downgrade), and it needs more experience first. Use `talosctl upgrade`. Force, a staged upgrade, the
+power-cycle reboot and a write that etcd would not survive are not part of it either. See the
+[Roadmap](../roadmap/).
