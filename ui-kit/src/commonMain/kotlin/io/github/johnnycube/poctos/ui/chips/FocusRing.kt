@@ -10,10 +10,14 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -52,7 +56,10 @@ private data class FocusRingElement(val color: Color, val shape: Shape, val outs
     }
 }
 
-private class FocusRingNode(var color: Color, var shape: Shape, var outset: Dp) : Modifier.Node(), FocusEventModifierNode, DrawModifierNode {
+private class FocusRingNode(var color: Color, var shape: Shape, var outset: Dp) : Modifier.Node(),
+    FocusEventModifierNode,
+    DrawModifierNode,
+    CompositionLocalConsumerModifierNode {
     private var focused = false
 
     override fun onFocusEvent(focusState: FocusState) {
@@ -65,7 +72,8 @@ private class FocusRingNode(var color: Color, var shape: Shape, var outset: Dp) 
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        if (!focused) return
+        // In touch mode a screen reader can have brought the focus here, and draws its own mark.
+        if (!focused || currentValueOf(LocalInputModeManager).inputMode != InputMode.Keyboard) return
         val width = FocusRingWidth.toPx()
         // The stroke is centred on the outline, so the outline runs half a ring width inside the outer edge.
         val grow = outset.toPx() - width / 2

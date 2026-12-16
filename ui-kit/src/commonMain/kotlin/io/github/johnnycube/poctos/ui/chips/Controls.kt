@@ -106,7 +106,11 @@ fun Modifier.actionUnderline(color: Color): Modifier = drawBehind {
     drawRect(color, topLeft = Offset(0f, size.height - stroke), size = Size(size.width, stroke))
 }
 
-/** A square icon button with a 48dp target. A pointer on it or the keyboard focus shows [description] as its tooltip. */
+/**
+ * A square icon button with a 48dp target. A pointer on it or the keyboard focus shows [description] as its tooltip.
+ * [spoken] says more to a screen reader where two such buttons can be on one screen, as "Refresh talos-worker-2"; it
+ * contains the words of [description], which voice control asks for.
+ */
 @Composable
 fun IconAction(
     icon: ImageVector,
@@ -115,6 +119,7 @@ fun IconAction(
     modifier: Modifier = Modifier,
     tint: Color = PoctosTheme.colors.text,
     size: Dp = Dimensions.MinTouchTarget,
+    spoken: String = description,
 ) {
     val interactions = remember { MutableInteractionSource() }
     Box(
@@ -126,12 +131,11 @@ fun IconAction(
             .clickable(
                 interactionSource = interactions,
                 indication = LocalIndication.current,
-                onClickLabel = description,
                 role = Role.Button,
                 onClick = onClick,
             )
             .tooltip(description, interactions)
-            .semantics { contentDescription = description },
+            .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))

@@ -50,7 +50,7 @@ fun RoleMarker(advice: RoleAdvice, modifier: Modifier = Modifier.size(15.dp.scal
 
 /** Cluster chip: the context name and the role marker. A tap goes to the cluster's machines; without one, it adds one. */
 @Composable
-fun ClusterChip(cluster: ClusterBadge?, actions: ContextBarActions, modifier: Modifier = Modifier, maxLength: Int = 40) {
+fun ClusterChip(cluster: ClusterBadge?, actions: ContextBarActions, modifier: Modifier = Modifier) {
     val colors = PoctosTheme.colors
     if (cluster == null) {
         val hint = stringResource(Res.string.context_no_cluster_hint)
@@ -67,7 +67,7 @@ fun ClusterChip(cluster: ClusterBadge?, actions: ContextBarActions, modifier: Mo
         modifier = modifier,
     ) {
         Icon(PoctosIcons.Cluster, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.textMuted)
-        UntrustedText(cluster.name, style = PoctosTheme.type.code, maxLength = maxLength, modifier = Modifier.weight(1f, fill = false))
+        UntrustedText(cluster.name, style = PoctosTheme.type.code, countCut = false, modifier = Modifier.weight(1f, fill = false))
         // An open write window takes the role marker's place: the role allowed it, and the time left matters more now.
         cluster.writeWindowLeft?.let { WriteWindowMark(it) } ?: RoleMarker(cluster.advice)
     }
@@ -100,7 +100,7 @@ fun NodeChip(node: NodeBadge, actions: ContextBarActions, modifier: Modifier = M
         modifier = modifier,
     ) {
         Icon(PoctosIcons.Node, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.textMuted)
-        UntrustedText(node.hostname, style = PoctosTheme.type.mono, maxLength = 63, modifier = Modifier.weight(1f, fill = false))
+        UntrustedText(node.hostname, style = PoctosTheme.type.mono, countCut = false, modifier = Modifier.weight(1f, fill = false))
         if (node.controlPlane) Text("cp", style = PoctosTheme.type.monoSmall, color = colors.textMuted)
     }
 }

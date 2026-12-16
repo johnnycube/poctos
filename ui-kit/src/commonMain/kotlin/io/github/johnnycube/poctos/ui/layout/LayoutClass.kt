@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -48,13 +49,32 @@ enum class LayoutClass {
 val LocalLayoutClass = staticCompositionLocalOf { LayoutClass.COMPACT }
 
 /**
- * Measures the space the app window gives the content and provides the matching [LayoutClass]. Placed once at the root
- * of the app, so split screen and freeform resizing reclassify on the next layout pass.
+ * A window with little height for its font size: a phone held sideways with large text, or the small part of a split
+ * screen. The width's class stays, but nothing may then stand above a list for good: one pane, and the headers scroll
+ * away ([ScrollAwayHeader]).
+ */
+val LocalShortWindow = staticCompositionLocalOf { false }
+
+/**
+ * About six rows of a list at the normal font size. A phone held sideways has some 390 dp and is not short at the normal
+ * size; at 150 % it is.
+ */
+private val ShortWindowHeight: Dp = 320.dp
+
+fun isShortWindow(height: Dp, fontScale: Float): Boolean = height < ShortWindowHeight * fontScale.coerceAtLeast(1f)
+
+/**
+ * Measures the space the app window gives the content and provides the matching [LayoutClass], and whether the window
+ * is short ([LocalShortWindow]). Placed once at the root of the app, so split screen and freeform resizing reclassify on
+ * the next layout pass.
  */
 @Composable
 fun AdaptiveLayout(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     BoxWithConstraints(modifier) {
-        CompositionLocalProvider(LocalLayoutClass provides LayoutClass.fromWidth(maxWidth)) {
+        CompositionLocalProvider(
+            LocalLayoutClass provides LayoutClass.fromWidth(maxWidth),
+            LocalShortWindow provides isShortWindow(maxHeight, LocalDensity.current.fontScale),
+        ) {
             content()
         }
     }

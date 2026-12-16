@@ -73,7 +73,7 @@ internal fun rememberOverlayFocus(onDismiss: () -> Unit): OverlayFocus {
     val scope = rememberCoroutineScope()
     val focus = remember { OverlayFocus(manager, scope, keys?.heldNow().orEmpty()) }
     if (keys != null) {
-        val entry = remember { ScreenKeys.OpenOverlay(focus.heldFromBefore, onDismiss) }
+        val entry = remember { ScreenKeys.OpenOverlay(focus.heldFromBefore, onDismiss) { if (!focus.inside) focus.start.request() } }
         SideEffect { entry.close = onDismiss }
         DisposableEffect(keys) {
             keys.overlays += entry

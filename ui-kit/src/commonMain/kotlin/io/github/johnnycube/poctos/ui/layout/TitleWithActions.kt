@@ -61,8 +61,9 @@ fun TitleWithActions(
             }
         } else {
             layout(constraints.maxWidth, placedActions.height + placedTitle.height) {
-                placedActions.placeRelative(actionsEnd - placedActions.width, 0)
+                // First, though it stands below: Tab goes in the order of placing, and from the title on to the actions.
                 placedTitle.placeRelative(inset, placedActions.height)
+                placedActions.placeRelative(actionsEnd - placedActions.width, 0)
             }
         }
     }

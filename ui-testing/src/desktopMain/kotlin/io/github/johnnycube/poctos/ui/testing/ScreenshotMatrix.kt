@@ -11,12 +11,15 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.ThresholdValidator
 import io.github.johnnycube.poctos.ui.activity.ActivityTiming
 import io.github.johnnycube.poctos.ui.activity.LocalActivityTiming
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
+import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
+import io.github.johnnycube.poctos.ui.layout.isShortWindow
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import io.github.takahirom.roborazzi.captureRoboImage
@@ -133,20 +136,53 @@ object ScreenshotMatrix {
     }
 
     /**
+     * Captures [content] on a phone held sideways at font scale [LARGE_FONT_SCALE], where the window is short
+     * ([LocalShortWindow]): a small phone in the medium class and a large one in the expanded class, as
+     * `screenshots/<name>/sideways-<size>-<theme>.png`.
+     */
+    fun captureSideways(
+        name: String,
+        themes: List<ScreenshotTheme> = listOf(ScreenshotTheme.DARK),
+        interact: DesktopComposeUiTest.(ScreenshotVariant) -> Unit = {},
+        content: @Composable (ScreenshotVariant) -> Unit,
+    ) {
+        for ((size, window) in SIDEWAYS) {
+            for (theme in themes) {
+                val variant = ScreenshotVariant(size, theme)
+                render(variant, window.second, window.first, LARGE_FONT_SCALE, windowed = true, content = content) {
+                    interact(variant)
+                    waitForIdle()
+                    onRoot().captureRoboImage("screenshots/$name/sideways-${variant.fileName}", roborazziOptions = options)
+                }
+            }
+        }
+    }
+
+    /** The windows of [captureSideways], width and height in dp. */
+    val SIDEWAYS: Map<ScreenshotSize, Pair<Int, Int>> =
+        mapOf(ScreenshotSize.MEDIUM to (780 to 360), ScreenshotSize.EXPANDED to (923 to 411))
+
+    /**
      * Renders [content] in one cell without capturing, for Compose UI tests that need a forced size class and the real
-     * theme (fonts included, so text measures as in the app).
+     * theme (fonts included, so text measures as in the app). [windowed]: the height is the app window's, so a low one is a
+     * short window as [AdaptiveLayout][io.github.johnnycube.poctos.ui.layout.AdaptiveLayout] finds it; else it is only the
+     * room a component is given.
      */
     fun render(
         variant: ScreenshotVariant,
         height: Int = variant.size.height,
         width: Int = variant.size.width,
         fontScale: Float = 1f,
+        windowed: Boolean = false,
         content: @Composable (ScreenshotVariant) -> Unit,
         block: DesktopComposeUiTest.() -> Unit,
     ) = runDesktopComposeUiTest(width = width, height = height, testTimeout = TEST_TIMEOUT) {
         setContent {
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalShortWindow provides (windowed && isShortWindow(height.dp, fontScale)),
+            ) {
                 Themed(variant) { content(variant) }
             }
         }

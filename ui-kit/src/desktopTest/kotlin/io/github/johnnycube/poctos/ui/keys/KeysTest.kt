@@ -20,11 +20,13 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performKeyPress
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.withKeyDown
@@ -201,6 +203,22 @@ class KeysTest {
         listOf("before", "opener", "after").forEach { onNodeWithTag(it).assertIsNotFocused() }
     }
 
+    /** A sheet opened by a click has no focus in it. The first key starts there, not behind it, and shows its ring. */
+    @Test
+    fun theFirstKeyAfterAClickIsInTheSheet() {
+        var open by mutableStateOf(false)
+        host({
+            Control("behind") { open = true }
+            if (open) Overlay("Question", OverlayPlacement.DIALOG, onDismiss = { open = false }) { Control("yes") }
+        }) {
+            onNodeWithTag("behind").performMouseInput { click() }
+            waitForIdle()
+            repeat(2) { press(Key.Tab) }
+            onNodeWithTag("behind").assertIsNotFocused()
+            onNodeWithTag("yes").assertIsFocused()
+        }
+    }
+
     /** A sheet can open by itself while a key is down: letting go must not press what is there. */
     @Test
     fun aKeyHeldWhenASheetOpensDoesNothingInIt() {
@@ -351,23 +369,23 @@ class KeysTest {
         val tester = RecreationTester(this)
         tester.setContent {
             PoctosTheme {
-                KeyHost(keys) {
+                KeyHost(keys, screens = listOfNotNull("list", "machine".takeIf { beside })) {
                     Column {
-                        KeyPane(0) {
-                            val back = rememberReturnFocus()
+                        KeyPane(0, screen = "list") {
+                            val leaving = rememberLeaving()
                             Column {
                                 listOf("first", "row").forEach { row ->
                                     TextButton(
                                         {
-                                            back.leavingBy(row)
+                                            leaving(row)
                                             beside = true
                                         },
-                                        Modifier.returnsFocus(back, row).testTag(row),
+                                        Modifier.focusPlace(row),
                                     ) { Text(row) }
                                 }
                             }
                         }
-                        if (beside) KeyPane(1) { Control("machine") }
+                        if (beside) KeyPane(1, screen = "machine") { Control("machine") }
                     }
                 }
             }

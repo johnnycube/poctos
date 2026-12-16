@@ -22,6 +22,8 @@
 
     <!-- Context dock, rail and breadcrumb. -->
     <string name="context_home">Home</string>
+    <string name="header_show">Show the title and the controls</string>
+    <string name="row_open">Open</string>
     <string name="context_no_cluster_hint">Add a cluster</string>
     <string name="context_add_cluster">Add cluster</string>
     <string name="context_cluster_description">Cluster %1$s, %2$s</string>

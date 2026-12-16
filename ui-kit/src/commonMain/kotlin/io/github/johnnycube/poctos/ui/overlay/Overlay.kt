@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -23,20 +24,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.PANE_FIRST
 import io.github.johnnycube.poctos.ui.keys.quietFocus
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.resources.Res
@@ -89,7 +96,9 @@ enum class OverlayPlacement {
  * [bottomInset] keeps an anchored sheet above the dock; [popoverOffset] places a popover under the breadcrumb.
  *
  * Below the title, [content] scrolls when it is taller than the panel, as at a large font size on a phone, so a
- * sheet's buttons can always be reached. It therefore must not scroll lazily itself.
+ * sheet's buttons can always be reached. It therefore must not scroll lazily itself. It stays above the on-screen
+ * keyboard; where little height is left, as on a phone held sideways, the sheet takes all of it and the title scrolls
+ * along ([LocalSheetRoom]).
  */
 @Composable
 fun Overlay(
@@ -112,58 +121,90 @@ fun Overlay(
                 .background(colors.scrim)
                 // For a touch or a pointer; with a keyboard Esc does the same.
                 .focusProperties { canFocus = false }
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
-                .clearAndSetSemantics {},
+                .coversWithoutAName()
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
-        val maxPanelHeight = maxHeight * heightFraction
-        val shape = if (placement.growsUpward) PoctosShapes.sheet else PoctosShapes.container
-        val panel = when (placement) {
-            OverlayPlacement.BOTTOM_SHEET -> Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()
-            OverlayPlacement.ANCHORED_SHEET ->
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = bottomInset)
-                    .widthIn(max = Dimensions.SheetMaxWidth)
-                    .fillMaxWidth()
-                    .imePadding()
-            OverlayPlacement.POPOVER -> Modifier.align(Alignment.TopStart).padding(popoverOffset).width(Dimensions.PopoverWidth)
-            OverlayPlacement.DIALOG ->
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = maxHeight * 0.12f)
-                    .widthIn(max = Dimensions.PaletteDialogWidth)
-                    .fillMaxWidth()
-        }
-        Surface(
-            shape = shape,
-            color = colors.raised,
-            contentColor = colors.text,
-            border = BorderStroke(1.dp, colors.line),
-            shadowElevation = 12.dp,
-            modifier = modifier
-                .then(panel)
-                .overlayFocus(focus)
-                .heightIn(max = maxPanelHeight)
-                .semantics {
-                    paneTitle = title
-                    isTraversalGroup = true
-                    traversalIndex = -1f
-                },
-        ) {
-            Column {
-                Box(Modifier.quietFocus(focus.start))
-                if (showTitle) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = Dimensions.ScreenInset, end = 4.dp, top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
-                        IconAction(PoctosIcons.Close, stringResource(Res.string.overlay_close), onDismiss, tint = colors.textMuted)
+        val whole = maxHeight
+        // What the on-screen keyboard leaves. Measured again here, as the pane may stand above the dock.
+        BoxWithConstraints(Modifier.fillMaxSize().recalculateWindowInsets().imePadding()) {
+            val low = maxHeight < LowRoom * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val shape = if (placement.growsUpward) PoctosShapes.sheet else PoctosShapes.container
+            val panel = when (placement) {
+                OverlayPlacement.BOTTOM_SHEET -> Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                OverlayPlacement.ANCHORED_SHEET ->
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = bottomInset)
+                        .widthIn(max = Dimensions.SheetMaxWidth)
+                        .fillMaxWidth()
+                OverlayPlacement.POPOVER ->
+                    Modifier.align(Alignment.TopStart).padding(popoverOffset).width(Dimensions.PopoverWidth)
+                OverlayPlacement.DIALOG ->
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = if (low) 0.dp else whole * 0.12f)
+                        .widthIn(max = Dimensions.PaletteDialogWidth)
+                        .fillMaxWidth()
+            }
+            val titleRow: @Composable () -> Unit = {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = Dimensions.ScreenInset, end = 4.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
+                    IconAction(PoctosIcons.Close, stringResource(Res.string.overlay_close), onDismiss, tint = colors.textMuted)
+                }
+            }
+            Surface(
+                shape = shape,
+                color = colors.raised,
+                contentColor = colors.text,
+                border = BorderStroke(1.dp, colors.line),
+                shadowElevation = 12.dp,
+                modifier = modifier
+                    .then(panel)
+                    .overlayFocus(focus)
+                    .heightIn(max = if (low) maxHeight else whole * heightFraction)
+                    .semantics {
+                        paneTitle = title
+                        isTraversalGroup = true
+                        traversalIndex = OVERLAY_FIRST
+                    },
+            ) {
+                CompositionLocalProvider(LocalSheetRoom provides SheetRoom(maxHeight, low)) {
+                    Column {
+                        Box(Modifier.quietFocus(focus.start))
+                        if (showTitle && !low) titleRow()
+                        // The content keeps its place here however the room changes: a field in it keeps the focus.
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            if (showTitle && low) titleRow()
+                            content()
+                        }
+                        Box(Modifier.quietFocus(focus.end))
                     }
                 }
-                Column(Modifier.verticalScroll(rememberScrollState())) { content() }
-                Box(Modifier.quietFocus(focus.end))
             }
         }
     }
 }
+
+/** The height an [Overlay] has above the on-screen keyboard; [low] where its title and content share one scroll. */
+@Immutable
+data class SheetRoom(val height: Dp, val low: Boolean)
+
+/** For content that arranges itself by the room it has; not low outside an [Overlay]. */
+val LocalSheetRoom = compositionLocalOf { SheetRoom(Dp.Infinity, low = false) }
+
+/** Below this, at the normal font size, a sheet takes the whole height and its title scrolls with its content. */
+private val LowRoom = 320.dp
+
+/** Before the panes, which a screen reader goes through in their own order ([PANE_FIRST]). */
+private const val OVERLAY_FIRST = 2 * PANE_FIRST
+
+/**
+ * The scrim is in front of everything, so a screen reader cannot get behind it, and says nothing itself. First in the
+ * chain, as it takes away only the semantics of what comes after it: behind `clickable`, its tap stayed and was read as
+ * an unnamed button. Without any semantics the scrim would cover nothing for a screen reader, and what is behind the
+ * sheet would be read; an empty group counts as something and has nothing to say.
+ */
+private fun Modifier.coversWithoutAName(): Modifier = clearAndSetSemantics { selectableGroup() }

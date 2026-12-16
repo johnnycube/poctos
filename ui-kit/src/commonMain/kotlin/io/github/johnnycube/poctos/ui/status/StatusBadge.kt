@@ -56,7 +56,8 @@ fun StatusBadge(
 ) {
     val word = statusWord(state)
     Row(
-        modifier = modifier.semantics(mergeDescendants = true) { stateDescription = word },
+        // Without a reason the word is the text already; said as the state too it would be heard twice.
+        modifier = modifier.semantics(mergeDescendants = true) { if (!reason.isNullOrBlank()) stateDescription = word },
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

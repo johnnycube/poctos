@@ -15,8 +15,9 @@ import io.github.johnnycube.poctos.ui.resources.role_advice_none
 import io.github.johnnycube.poctos.ui.resources.role_advice_reader
 import io.github.johnnycube.poctos.ui.resources.role_advice_unknown
 import io.github.johnnycube.poctos.ui.resources.write_window_description
-import org.jetbrains.compose.resources.stringResource
+import io.github.johnnycube.poctos.ui.text.UntrustedString
 import kotlin.time.Duration
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A cluster as the chrome shows it: the context name and what its identity may do. Built from the domain's
@@ -76,9 +77,12 @@ fun roleAdviceText(advice: RoleAdvice): String = stringResource(
     },
 )
 
+/** A name from a file or a machine is said as it is drawn, with its escapes. */
+private fun spokenName(name: String): String = UntrustedString.of(name).visibleText
+
 @Composable
 internal fun clusterDescription(cluster: ClusterBadge): String {
-    val described = stringResource(Res.string.context_cluster_description, cluster.name, roleAdviceText(cluster.advice))
+    val described = stringResource(Res.string.context_cluster_description, spokenName(cluster.name), roleAdviceText(cluster.advice))
     val window = cluster.writeWindowLeft ?: return described
     return described + ", " + stringResource(Res.string.write_window_description, windowClock(window))
 }
@@ -92,6 +96,6 @@ fun windowClock(left: Duration): String {
 @Composable
 internal fun nodeDescription(node: NodeBadge): String = stringResource(
     Res.string.context_node_description,
-    node.hostname,
+    spokenName(node.hostname),
     stringResource(if (node.controlPlane) Res.string.context_node_control_plane else Res.string.context_node_worker),
 )

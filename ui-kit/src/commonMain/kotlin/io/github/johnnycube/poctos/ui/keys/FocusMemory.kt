@@ -1,0 +1,279 @@
+package io.github.johnnycube.poctos.ui.keys
+
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+
+/**
+ * Where the focus belongs, for a keyboard and a screen reader alike (spec, "Keys and pointer"). One rule:
+ *
+ * - a screen that opens gets the focus on its title ([screenTitle]), so the next step goes into it;
+ * - Back returns it to the row that screen was left by ([rememberLeaving]);
+ * - a rotation, another layout or a lock in between keeps it on the control it was on ([focusPlace]).
+ *
+ * A place is known by a key, as a rule its test tag, so the same control is found again in another layout: Home in the
+ * dock and in the rail, a machine as a row and in the table. The keys and the routes are all that is saved, and they
+ * name what the saved stack names already, ids and hostnames; never a text from a screen. The
+ * memory belongs above the app lock, whose own screen has no places.
+ *
+ * Who only touches the screen sees no focus move: without a keyboard or a screen reader nothing is asked for, except for
+ * a text field that was being typed into.
+ */
+@Stable
+class FocusMemory private constructor(
+    /** The screen on top when the focus was last settled. */
+    private var top: String?,
+    /** The place that has the focus, or had it last. */
+    private var at: String?,
+    left: Map<String, String>,
+) {
+    constructor() : this(null, null, emptyMap())
+
+    /** The row each open screen was left by. */
+    private val left = left.toMutableMap()
+
+    private val places = mutableListOf<FocusPlace>()
+    private val titles = mutableListOf<ScreenTitle>()
+
+    /** The on-screen keyboard is open: the field with the focus is being typed into. */
+    internal var typing = false
+
+    internal fun leavingBy(screen: String?, key: String) {
+        if (screen != null) left[screen] = key
+        at = key
+    }
+
+    /** The next visit of [screen] starts at its title: it is asked for by name, not by going back to it. */
+    fun startsAnew(screen: String) {
+        left -= screen
+    }
+
+    /** The place the screen reader is on now, null while it is on a text or on a control that is no place. */
+    internal var readerOn: String? = null
+        private set
+
+    /**
+     * The screen reader is on the control [tag]. On a text or a control that is no place, the last place stays the one to
+     * come back to.
+     */
+    fun readerAt(tag: String?) {
+        val place = places.lastOrNull { it.tag == tag }
+        readerOn = place?.key
+        if (place == null) return
+        at = place.key
+        place.onReader()
+    }
+
+    internal fun focusedAt(key: String) {
+        at = key
+    }
+
+    internal fun add(place: FocusPlace) = places.add(place)
+
+    internal fun remove(place: FocusPlace) = places.remove(place)
+
+    internal fun add(title: ScreenTitle) = titles.add(title)
+
+    internal fun remove(title: ScreenTitle) = titles.remove(title)
+
+    /** The control the focus was on, if it is there; null also for a touch, whose focus nobody sees, but for a field. */
+    internal fun lastPlace(rule: FocusRule): FocusPlace? =
+        place(at)?.takeIf { rule.moves || (it.field && typing) }
+
+    internal fun place(key: String?): FocusPlace? = if (key == null) null else places.lastOrNull { it.key == key && it.takesBack }
+
+    /**
+     * Gives the focus to where it belongs now that [screens] are open, the top one last. Nothing at the very first
+     * screen of the app, and nothing while [covered]: a sheet has its own focus.
+     */
+    internal suspend fun settle(screens: List<String>, rule: FocusRule, covered: () -> Boolean) {
+        val before = top
+        val now = screens.lastOrNull() ?: return
+        top = now
+        if (before == null) return
+        if (before != now) {
+            at = left.remove(now)
+            // A screen that is closed is opened anew the next time.
+            left.keys.retainAll(screens.toSet())
+        }
+        if (!rule.moves && !(before == now && typing)) return
+        val wanted = at
+        rule.waitUntilKnown()
+        repeat(FRAMES_TO_COMPOSE) {
+            if (covered()) return
+            if (wanted == null) {
+                if (titles.lastOrNull { it.screen == now }?.focus?.request() == true) return
+            } else if (place(wanted)?.let { (rule.moves || it.field) && it.focus.request(rule.inTouch) } == true) {
+                return
+            }
+            withFrameNanos {}
+        }
+        // The control is not there in this layout, or its list is still asked for.
+        if (rule.moves && !covered()) titles.lastOrNull { it.screen == now }?.focus?.request()
+    }
+
+    companion object {
+        internal val Saver = listSaver<FocusMemory, String>(
+            save = { memory ->
+                listOf(memory.top.orEmpty(), memory.at.orEmpty()) + memory.left.flatMap { (screen, key) -> listOf(screen, key) }
+            },
+            restore = { saved ->
+                FocusMemory(
+                    top = saved[0].ifEmpty { null },
+                    at = saved[1].ifEmpty { null },
+                    left = saved.drop(2).chunked(2).associate { (screen, tag) -> screen to tag },
+                )
+            },
+        )
+    }
+}
+
+/** One for the app, above everything the lock removes. */
+@Composable
+fun rememberFocusMemory(): FocusMemory = rememberSaveable(saver = FocusMemory.Saver) { FocusMemory() }
+
+/**
+ * A screen reader that moves by touch is on (TalkBack). The root of the app provides it; the focus then follows the same
+ * rule as a keyboard's, because a screen reader goes where the focus goes.
+ */
+val LocalScreenReader = staticCompositionLocalOf { false }
+
+/** Whether a focus that moves is seen or heard by anyone: with a keyboard or a screen reader. */
+@Stable
+internal class FocusRule(private val modes: InputModeManager, private val reader: Boolean) {
+    val moves: Boolean get() = reader || !inTouch
+    val inTouch: Boolean get() = modes.inputMode != InputMode.Keyboard
+
+    /**
+     * Android tells a screen reader of a focus only when a control it already knew gets it; it looks for new ones every
+     * 100 ms. A keyboard needs no wait.
+     */
+    suspend fun waitUntilKnown() {
+        if (reader) delay(READER_KNOWS)
+    }
+}
+
+@Composable
+internal fun rememberFocusRule(): FocusRule {
+    val modes = LocalInputModeManager.current
+    val reader = LocalScreenReader.current
+    return remember(modes, reader) { FocusRule(modes, reader) }
+}
+
+internal class FocusPlace(val tag: String, val key: String, val field: Boolean, val takesBack: Boolean) {
+    var onReader: () -> Unit = {}
+    val focus = AskedFocus()
+}
+
+internal class ScreenTitle(val screen: String?) {
+    val focus = AskedFocus(only = true)
+}
+
+/** The screen a pane shows, as [KeyPane] names it. */
+internal val LocalPaneScreen = staticCompositionLocalOf<String?> { null }
+
+/**
+ * A control the focus can be brought back to ([FocusMemory]), and its test tag, under which it is remembered. In front of
+ * the control's own focus target. [key] where the tag holds a name that is saved nowhere else, as a
+ * cluster's. [field]: a text field, which keeps the focus also for who only touches the screen, while it is being typed into. [onReader]: a screen reader came to it, which gives it no focus of its own.
+ * [takesBack] false: it is never given the focus, another control with the same [key] gets it instead, as for a button that
+ * begins a write.
+ */
+@Composable
+fun Modifier.focusPlace(
+    tag: String,
+    key: String = tag,
+    field: Boolean = false,
+    takesBack: Boolean = true,
+    onReader: () -> Unit = {},
+): Modifier {
+    val memory = LocalScreenKeys.current?.memory ?: return testTag(tag)
+    val place = remember(tag, key, field, takesBack) { FocusPlace(tag, key, field, takesBack) }
+    SideEffect { place.onReader = onReader }
+    DisposableEffect(memory, place) {
+        memory.add(place)
+        onDispose { memory.remove(place) }
+    }
+    val modifier = remember(memory, place) { place.focus.modifier { memory.focusedAt(place.key) } }
+    return testTag(tag).then(modifier)
+}
+
+/** For a screen that knows where the focus goes when one of its own controls cannot have it any more. */
+@Stable
+class FocusGiver internal constructor(private val memory: FocusMemory?, private val rule: FocusRule) {
+    /** The screen reader is on the place [key]; a keyboard's focus the screen sees itself. */
+    fun readerIsOn(key: String): Boolean = memory?.readerOn == key
+
+    /** Gives the focus to the place [key] for a keyboard or a screen reader; false if it is not there. */
+    suspend fun give(key: String): Boolean {
+        if (!rule.moves) return false
+        rule.waitUntilKnown()
+        return memory?.place(key)?.focus?.request(rule.inTouch) == true
+    }
+}
+
+@Composable
+fun rememberFocusGiver(): FocusGiver {
+    val memory = LocalScreenKeys.current?.memory
+    val rule = rememberFocusRule()
+    return remember(memory, rule) { FocusGiver(memory, rule) }
+}
+
+/** For the rows of a screen that open another: called with the row's key ([focusPlace]) before it opens. */
+@Composable
+fun rememberLeaving(): (String) -> Unit {
+    val memory = LocalScreenKeys.current?.memory
+    val screen = LocalPaneScreen.current
+    return remember(memory, screen) { { key -> memory?.leavingBy(screen, key) } }
+}
+
+/**
+ * On the title of a screen: a heading, and where the focus goes when the screen opens, quietly: no stop for Tab and no
+ * ring. A screen with several [part]s, as the steps of the import, gets it again with each.
+ */
+@Composable
+fun Modifier.screenTitle(part: Any? = null): Modifier {
+    val heading = semantics { heading() }
+    val memory = LocalScreenKeys.current?.memory ?: return heading
+    val screen = LocalPaneScreen.current
+    val title = remember(screen) { ScreenTitle(screen) }
+    DisposableEffect(memory, title) {
+        memory.add(title)
+        onDispose { memory.remove(title) }
+    }
+    val rule = rememberFocusRule()
+    var shown by remember { mutableStateOf(part) }
+    LaunchedEffect(part) {
+        if (shown == part) return@LaunchedEffect
+        shown = part
+        if (!rule.moves) return@LaunchedEffect
+        rule.waitUntilKnown()
+        title.focus.request()
+    }
+    return heading.then(remember(title) { title.focus.modifier() }).focusable()
+}
+
+private val READER_KNOWS = 300.milliseconds
+
+/** A list in a pane, or the row in it, is laid out a frame or two after the pane. */
+private const val FRAMES_TO_COMPOSE = 5

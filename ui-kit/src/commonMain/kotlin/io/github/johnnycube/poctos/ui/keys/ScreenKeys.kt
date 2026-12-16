@@ -35,6 +35,8 @@ import androidx.compose.ui.input.key.type
 class ScreenKeys(
     private val unlocked: () -> Boolean = { true },
     private val canceled: (KeyEvent) -> Boolean = { false },
+    /** Where the focus goes when the screens change; the app's root passes one that outlives them. */
+    val memory: FocusMemory = FocusMemory(),
 ) {
     internal class Offer(val rank: Int) {
         /** State, for [available]; the actions are not, as they are only called. */
@@ -44,7 +46,7 @@ class ScreenKeys(
     }
 
     /** [oldKeys]: held since before it opened, and not its own until they were let go. */
-    internal class OpenOverlay(val oldKeys: MutableSet<Key>, var close: () -> Unit)
+    internal class OpenOverlay(val oldKeys: MutableSet<Key>, var close: () -> Unit, val takeFocus: () -> Unit = {})
 
     internal val offers = mutableStateListOf<Offer>()
     internal val overlays = mutableStateListOf<OpenOverlay>()
@@ -96,6 +98,9 @@ class ScreenKeys(
         when (event.type) {
             KeyEventType.KeyDown -> {
                 repeated = !held.add(event.key)
+                // After a click the sheet has no focus yet. With the first key it starts there, or Tab would move what
+                // is behind the sheet and the ring would not be seen.
+                overlays.lastOrNull()?.takeFocus?.invoke()
                 return repeated && event.key in acted
             }
             KeyEventType.KeyUp -> letGo(event.key)

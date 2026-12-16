@@ -20,65 +20,88 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 
 /**
- * A place that can hold the focus without being a stop: the start of a pane or a sheet, so that keys still arrive and
- * the next Tab goes to the first control after it. Tab never stops here, and a screen reader knows nothing of it.
+ * Lets the focus go to a control when the app asks for it, also in touch mode, where Compose gives a button none: a
+ * screen reader follows the focus there. A touch on it asks for nothing, and a focus that came by a key ends with the next
+ * touch as ever. [only]: nothing but the app gives it the focus, so Tab passes it.
+ *
+ * Once given it is allowed for as long as it lasts, and by one modifier for good: Compose asks `canFocus` again whenever
+ * the modifier is renewed and takes the focus away on a no, which [KeyHost] would give back for ever.
  */
-@Stable
-class QuietFocus {
-    internal val requester = FocusRequester()
-    internal var asked = false
+internal class AskedFocus(private val only: Boolean = false) {
+    private val requester = FocusRequester()
+    private var asked = false
+    private var keeps = only
 
     /** The focus is here itself, not on a control inside. */
-    internal var active = false
+    var active = false
+        private set
 
-    fun request() {
+    /** [inTouch]: asked for in touch mode, for a screen reader. */
+    fun request(inTouch: Boolean = false): Boolean {
         asked = true
         try {
-            requester.requestFocusIfThere()
+            if (inTouch) keeps = true
+            return requester.requestFocusIfThere()
         } finally {
             asked = false
         }
     }
 
-    /**
-     * One modifier for good, and allowed as long as it holds the focus: Compose asks `canFocus` again whenever the
-     * modifier is renewed and takes the focus away on a no, which `KeyHost` would give back for ever.
-     */
-    internal val modifier: Modifier = Modifier
+    fun modifier(onFocused: () -> Unit = {}): Modifier = Modifier
         .focusRequester(requester)
-        .onFocusChanged { active = it.isFocused }
-        .focusProperties { canFocus = asked || active }
-        .focusTarget()
+        .onFocusChanged {
+            if (it.isFocused && !active) onFocused()
+            if (!it.isFocused && active) keeps = only
+            active = it.isFocused
+        }
+        .focusProperties { if (asked || (active && keeps)) canFocus = true else if (only) canFocus = false }
+}
+
+/**
+ * A place that can hold the focus without being a stop: the start of a pane or a sheet, so that keys still arrive and
+ * the next Tab goes to the first control after it. Tab never stops here, and a screen reader knows nothing of it.
+ */
+@Stable
+class QuietFocus {
+    private val focus = AskedFocus(only = true)
+
+    /** The focus is here itself, not on a control inside. */
+    internal val active: Boolean get() = focus.active
+
+    fun request(): Boolean = focus.request()
+
+    internal val modifier: Modifier = focus.modifier().focusTarget()
 }
 
 fun Modifier.quietFocus(focus: QuietFocus): Modifier = then(focus.modifier)
 
 /**
  * Asks for the focus only of a control that is there after the frame: it may be gone or disabled meanwhile, and a
- * request without a control throws on some Compose versions. Then the focus stays put.
+ * request without a control throws on some Compose versions. Then the focus stays put, and the answer is false.
  */
-fun FocusRequester.requestFocusIfThere() {
-    try {
-        requestFocus()
-    } catch (_: IllegalStateException) {
-        // No control took the request: nothing to move the focus to.
-    }
+fun FocusRequester.requestFocusIfThere(): Boolean = try {
+    requestFocus()
+} catch (_: IllegalStateException) {
+    false
 }
 
 /**
- * On the control that opens a sheet: when [open] ends, the keyboard focus is back on it. Only in keyboard mode, so a
- * touch gives no focus ring out of nowhere.
+ * On the control that opens a sheet: when [open] ends, the focus is back on it, for a keyboard and a screen reader
+ * ([FocusRule]).
  */
 @Composable
 fun Modifier.focusAfter(open: Boolean): Modifier {
-    val modes = LocalInputModeManager.current
-    val requester = remember { FocusRequester() }
+    val rule = rememberFocusRule()
+    val focus = remember { AskedFocus() }
     var opened by remember { mutableStateOf(open) }
     LaunchedEffect(open) {
-        if (opened && !open && modes.inputMode == InputMode.Keyboard) requester.requestFocusIfThere()
+        val closed = opened && !open
         opened = open
+        if (!closed || !rule.moves) return@LaunchedEffect
+        rule.waitUntilKnown()
+        focus.request(rule.inTouch)
     }
-    return focusRequester(requester)
+    return then(remember(focus) { focus.modifier() })
 }
 
 /**

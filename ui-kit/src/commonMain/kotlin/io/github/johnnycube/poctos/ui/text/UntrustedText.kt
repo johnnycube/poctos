@@ -47,6 +47,9 @@ private const val SUPPLEMENTARY = 0x10000
  * colour itself: the weight carries the match, not a colour. They index the raw string; an escaped character counts as
  * its own width.
  *
+ * [countCut]: false for a name in a chip, which has no room for the count: the ellipsis says that it is cut, and the
+ * control's description has the whole name.
+ *
  * [highlight] marks its matches within plain runs, for a filter the user typed, on a tinted background; a match never
  * spans an escape, so the marking cannot make an escaped character look like part of the text.
  */
@@ -62,10 +65,11 @@ fun UntrustedText(
     allowLineBreaks: Boolean = false,
     highlights: List<IntRange> = emptyList(),
     highlight: Regex? = null,
+    countCut: Boolean = true,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val untrusted = remember(value, maxLength, allowLineBreaks) { UntrustedString.of(value, maxLength, allowLineBreaks) }
-    UntrustedText(untrusted, modifier, style, color, maxLines, overflow, highlights, highlight, onTextLayout)
+    UntrustedText(untrusted, modifier, style, color, maxLines, overflow, highlights, highlight, countCut, onTextLayout)
 }
 
 /**
@@ -100,12 +104,17 @@ fun UntrustedText(
     overflow: TextOverflow = TextOverflow.MiddleEllipsis,
     highlights: List<IntRange> = emptyList(),
     highlight: Regex? = null,
+    countCut: Boolean = true,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val colors = PoctosTheme.colors
     val escapeStyle = PoctosTheme.type.monoSmall.toSpanStyle().copy(color = colors.textMuted, background = colors.escapeBackground)
     val highlightStyle = SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)
-    val omittedText = if (value.omitted > 0) pluralStringResource(Res.plurals.untrusted_omitted, value.omitted, value.omitted) else null
+    val omittedText = if (value.omitted > 0 && countCut) {
+        pluralStringResource(Res.plurals.untrusted_omitted, value.omitted, value.omitted)
+    } else {
+        null
+    }
     val matchStyle = SpanStyle(background = colors.accent.copy(alpha = MATCH_ALPHA))
     val rendered = remember(value, escapeStyle, omittedText, highlights, highlightStyle, highlight, matchStyle) {
         render(value, escapeStyle, omittedText, highlights, highlightStyle, highlight, matchStyle)
