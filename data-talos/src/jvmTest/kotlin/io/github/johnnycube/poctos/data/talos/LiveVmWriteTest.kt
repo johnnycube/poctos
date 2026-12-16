@@ -37,6 +37,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -53,6 +54,17 @@ import kotlin.time.TimeSource
  * python3 ../talos-kmp/compatibility/talos_vm.py create /var/tmp/w1 --worker
  * POCTOS_IT_VM_WRITE=/var/tmp/w1 ./gradlew --no-build-cache :data-talos:jvmTest --rerun --tests '*.LiveVmWriteTest' -i
  * python3 ../talos-kmp/compatibility/talos_vm.py destroy /var/tmp/w1
+ * ```
+ *
+ * The app itself, on an emulator on this computer, can be tried on such a pair too: apid's certificate names `10.0.2.2`, which
+ * is this computer to an emulator. No guard stands before the app, so the talosconfig of the pair is the only one it may hold, and
+ * the pair is made for that run and destroyed after it:
+ *
+ * ```
+ * P=$(sed -n 's/^port=//p' /var/tmp/w1/run.properties)
+ * (umask 077; sed "s/127\.0\.0\.1:$P/10.0.2.2:$P/" /var/tmp/w1/operator > /var/tmp/w1/emulator)
+ * adb -s emulator-5554 push /var/tmp/w1/emulator /sdcard/Download/w1    # import it in the app, then
+ * adb -s emulator-5554 shell rm /sdcard/Download/w1
  * ```
  *
  * The tests run in the order of their names, about 50 minutes in all. A line with `+` is what poctos says, one with `sees` the
@@ -80,7 +92,9 @@ class LiveVmWriteTest {
     private fun LiveVmCluster.door(): String = "127.0.0.1:${run().port}"
 
     private suspend fun describe(api: MachineApi, node: String): String = when (val answer = api.machineStatus(node)) {
-        is Outcome.Success -> answer.value.let { "${it.stage} ready=${it.ready} ${it.unmetConditions.joinToString { unmet -> unmet.name }}" }.trim()
+        is Outcome.Success -> answer.value.let { now ->
+            "${now.stage} ready=${now.ready} ${now.unmetConditions.joinToString { it.name }}".trim()
+        }
         is Outcome.Failure -> "${answer.failure::class.simpleName}"
     }
 
@@ -374,6 +388,23 @@ class LiveVmWriteTest {
         followLate(worker, state)
     }
 
+    /**
+     * Follows while the machine is leaving, which has to last [atLeast]: a pod that stopped at once would show nothing. What
+     * is after it comes back, to follow on from.
+     */
+    private suspend fun LiveVmCluster.App.leaving(
+        target: WriteTarget,
+        kind: MachineActionKind,
+        atLeast: Duration,
+        accepted: TimeSource.Monotonic.ValueTimeMark,
+    ): FollowState {
+        val gone = followed(target, start(ONE, target.node, kind)) { it.step != FollowStep.LEAVING }
+        val lasted = accepted.elapsedNow()
+        say("  left after $lasted, at least $atLeast expected")
+        assertTrue(lasted >= atLeast, "gone after $lasted already, at ${gone.step}")
+        return gone
+    }
+
     /** Looks on until the ten minutes are over: held to the end of them, and not a moment longer. */
     private suspend fun LiveVmCluster.App.followLate(worker: WriteTarget, from: FollowState, id: String = ONE) {
         val late = withTimeout(12.minutes) { follow(id, worker.node, from).first { it.late } }
@@ -405,7 +436,7 @@ class LiveVmWriteTest {
     }
 
     /** Shuts the worker down, sees it off and still held, powers it on again and follows it back. */
-    private suspend fun CoroutineScope.shutdownAndBack(vm: LiveVmCluster, label: String) {
+    private suspend fun CoroutineScope.shutdownAndBack(vm: LiveVmCluster, label: String, leaving: Duration = Duration.ZERO) {
         val worker = vm.worker()
         val file = database()
         vm.app(database(), mapOf(ONE to vm.door())).use { beside ->
@@ -418,7 +449,7 @@ class LiveVmWriteTest {
                 assertIs<WriteResult.Accepted>(app.sent(ready))
                 val watch = sees(beside, worker.node, start, CopyOnWriteArrayList())
                 var started: Job? = null
-                app.followed(worker, app.start(ONE, worker.node, MachineActionKind.SHUTDOWN)) { state ->
+                app.followed(worker, app.leaving(worker, MachineActionKind.SHUTDOWN, leaving, start)) { state ->
                     if (state.step == FollowStep.OFF && started == null) {
                         say("$label: off; ${vm.workerTimeline().last()}")
                         val second = app.send(ONE, worker, MachineAction.Reboot)
@@ -451,12 +482,14 @@ class LiveVmWriteTest {
                 val start = TimeSource.Monotonic.markNow()
                 assertIs<WriteResult.Accepted>(app.sent(ready))
                 val watch = sees(beside, worker.node, start, CopyOnWriteArrayList())
-                app.followed(worker, app.start(ONE, worker.node, MachineActionKind.REBOOT)) { it.step == FollowStep.BACK }
+                // 20 s are the kubelet's for such a pod at a reboot, and the pod's own 60 s the drain's at a shutdown.
+                val gone = app.leaving(worker, MachineActionKind.REBOOT, 18.seconds, start)
+                app.followed(worker, gone) { it.step == FollowStep.BACK }
                 watch.cancelAndJoin()
             }
         }
         assertEquals(0, vm.script("pod", "slow"))
-        shutdownAndBack(vm, "shutdown with a slow pod")
+        shutdownAndBack(vm, "shutdown with a slow pod", leaving = 58.seconds)
         assertEquals(0, vm.script("pod", "none"))
     }
 
@@ -473,7 +506,7 @@ class LiveVmWriteTest {
                 val start = TimeSource.Monotonic.markNow()
                 assertIs<WriteResult.Accepted>(app.sent(ready))
                 val watch = sees(beside, worker.node, start, CopyOnWriteArrayList())
-                val end = app.followed(worker, app.start(ONE, worker.node, MachineActionKind.SHUTDOWN)) {
+                val end = app.followed(worker, app.leaving(worker, MachineActionKind.SHUTDOWN, 5.minutes, start)) {
                     it.step == FollowStep.OFF || it.step == FollowStep.BACK
                 }
                 watch.cancelAndJoin()

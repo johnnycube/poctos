@@ -52,21 +52,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertIs
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
@@ -95,8 +89,16 @@ internal class LiveVmCluster(
         ProcessBuilder("python3", "-B", directory.resolve("talos_vm.py").path, command, directory.path, *more).inheritIO().start().waitFor()
     }
 
-    /** Every write that arrives from now on, whoever sends it. */
-    fun arrivals(): Arrivals = Arrivals(client(setOf("127.0.0.1:${run().port}"), credentials.caPem))
+    /** Every write that arrives from now on, whoever sends it. The log is open when this returns, so no write comes too early. */
+    suspend fun arrivals(): Arrivals {
+        val talos = client(setOf("127.0.0.1:${run().port}"), credentials.caPem)
+        val scope = CoroutineScope(Dispatchers.IO)
+        val log = talos.logs("apid", VmPairGuard.CONTROL_PLANE, follow = true, tailLines = 0)
+        return Arrivals.open(log, scope, call = { talos.version(VmPairGuard.CONTROL_PLANE) }) {
+            scope.cancel()
+            talos.close()
+        }
+    }
 
     private fun client(endpoints: Set<String>, caPem: String): TalosClient = TalosClients.create(
         endpoints.map(TalosEndpoint::parse),
@@ -217,7 +219,7 @@ internal class LiveVmCluster(
 
         /** Sends with the hostname typed; [named] is the attempt of an unknown outcome the sheet named. */
         suspend fun send(id: String, target: WriteTarget, action: MachineAction, named: String? = null): WriteResult =
-            withContext(ConfirmedMachine(target)) {
+            withContext(ConfirmedMachine(target, action)) {
                 sendWrite(ClusterId(id), target, action, Confirmation.Typed(target.hostname, named))
             }
 
@@ -251,48 +253,7 @@ internal class LiveVmCluster(
         override fun close() = runBlocking { stop() }
     }
 
-    /**
-     * The writes that arrive, by the log of the control plane node's apid, followed over a connection of its own: every call
-     * from outside goes through that apid, which no test here reboots.
-     */
-    class Arrivals internal constructor(private val talos: TalosClient) : AutoCloseable {
-        private val scope = CoroutineScope(Dispatchers.IO)
-        private val arrived = CopyOnWriteArrayList<Pair<MachineActionKind, String>>()
-        private val lines = AtomicInteger()
-
-        init {
-            scope.launch {
-                talos.logs("apid", VmPairGuard.CONTROL_PLANE, follow = true, tailLines = 0).collect { line ->
-                    lines.incrementAndGet()
-                    val kind = METHODS.entries.firstOrNull { "[/machine.MachineService/${it.value}]" in line.text }?.key ?: return@collect
-                    arrived += kind to Regex("""[;(]node=([^;)]*)""").find(line.text)?.groupValues?.get(1).orEmpty()
-                }
-            }
-        }
-
-        /** Waits until the log has caught up with a call made now, so that what is not in it did not arrive. */
-        suspend fun all(): List<Pair<MachineActionKind, String>> {
-            withTimeout(20.seconds) {
-                repeat(2) {
-                    val before = lines.get()
-                    while (lines.get() == before) {
-                        talos.version(VmPairGuard.CONTROL_PLANE)
-                        delay(500.milliseconds)
-                    }
-                }
-            }
-            return arrived.toList()
-        }
-
-        override fun close() {
-            scope.cancel()
-            talos.close()
-        }
-    }
-
     companion object {
-        private val METHODS = mapOf(MachineActionKind.REBOOT to "Reboot", MachineActionKind.SHUTDOWN to "Shutdown")
-
         /**
          * Why a talosconfig is not the one for writing to the two machines; null when it is: one port of this computer's
          * loopback, the control plane node's own loopback as the only node, and `os:operator` as the only role.

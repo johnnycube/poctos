@@ -126,7 +126,6 @@ class LiveWriteGuardTest {
             LiveCluster.Vm::class.java,
             LiveVmCluster::class.java,
             LiveVmCluster.App::class.java,
-            LiveVmCluster.Arrivals::class.java,
         )
         for (type in types) {
             // The compiler's synthetic accessors for lambdas cannot be called from Kotlin source.
@@ -157,7 +156,7 @@ class LiveWriteGuardTest {
             "a session that keeps its own write port" to
                 changed(LIVE_VM_CLUSTER, "override val writes = VmPairWrites(", "val guarded = VmPairWrites("),
             "another target than the confirmed one" to
-                changed(LIVE_VM_CLUSTER, "ConfirmedMachine(target)", "ConfirmedMachine(run().worker)"),
+                changed(LIVE_VM_CLUSTER, "ConfirmedMachine(target, action)", "ConfirmedMachine(run().worker, action)"),
             "a write of the client" to changed(LIVE_VM_CLUSTER, "answer { talos.hostname(node) }", "answer { talos.reboot(node) }"),
             "a send before the judgement" to
                 changed(VM_PAIR_GUARD, "        val refusals = judge(", "        channel.send(ticket)\n        val refusals = judge("),
@@ -168,6 +167,20 @@ class LiveWriteGuardTest {
                 (sources + ("data-talos/src/jvmTest/kotlin/Other.kt" to "val c = LiveVmCluster(dir, credentials)")),
             "a guard that reads what could lift it" to (sources + (VM_PAIR_GUARD to "$guard\nval lifted = System.getProperty(\"x\")")),
             "a guard that is not asked" to (sources + (LIVE_VM_CLUSTER to cluster.replace("VmPairWrites(", "OtherWrites("))),
+            "facts the cluster did not answer" to
+                changed(LIVE_VM_CLUSTER, "hostname = answer { talos.hostname(node) },", "hostname = run().worker.hostname,"),
+            "facts of another maker" to changed(LIVE_VM_CLUSTER, "ask = ::ask,", "ask = { run, _ -> recorded(run) },"),
+            "facts from another endpoint" to
+                changed(LIVE_VM_CLUSTER, "client(checkNotNull(server.endpoints), ", "client(setOf(\"127.0.0.1:${"$"}{run.port}\"), "),
+            "a port that is no relay's" to
+                changed(LIVE_VM_CLUSTER, "doors = { relays.map { it.port }.toSet() }", "doors = { relays.map { it.port }.toSet() + 50000 }"),
+            "a relay to somewhere else" to changed(LIVE_VM_CLUSTER, "Relay(run().port)", "Relay(50000)"),
+            "a relay that leaves this computer" to changed(RELAY, "Socket(\"127.0.0.1\", target)", "Socket(\"192.168.10.10\", target)"),
+            "a process that is what the run file says" to
+                changed(LIVE_VM_CLUSTER, "File(\"/proc/${"$"}pid/cmdline\")", "File(\"/var/tmp/${"$"}pid/cmdline\")"),
+            "another run file" to changed(LIVE_VM_CLUSTER, "resolve(\"run.properties\")", "resolve(\"mine.properties\")"),
+            "a talosconfig nobody judged" to
+                changed(LIVE_CLUSTER, "check(problem == null) { \"not the operator of", "println(problem) ; run { \"not the operator of"),
         )
         for ((way, changed) in ways) assertTrue(vmWriteProblems(changed).isNotEmpty(), way)
     }
@@ -305,15 +318,23 @@ class LiveWriteGuardTest {
         once("the write port is the guard's", """override val writes = VmPairWrites\(\s*channel = session\.writes,""")
         once("a session's write port is named", """\.writes\b(?!\.TalosWriteChannels)""")
         once("a write is sent", """\bsendWrite\(""")
-        once("the judged target is the sent one", """ConfirmedMachine\(target\)\)\s*\{\s*sendWrite\(ClusterId\(id\), target, action,""")
+        once("the judged target is the sent one", """ConfirmedMachine\(target, action\)\)\s*\{\s*sendWrite\(ClusterId\(id\), target, action,""")
         if (Regex("""\.\s*(reboot|shutdown|writer)\s*\(""").containsMatchIn(cluster)) problems += "the client writes"
         val guard = code.getValue(VM_PAIR_GUARD)
         if (Regex("""\bchannel\.send\(""").findAll(guard).count() != 1) problems += "a ticket is handed on other than once"
         val judged = """val refusals = judge\([^\n]*\)\s*if \(refusals\.isNotEmpty\(\)\) \{\s*refused \+= refusals\s*return WriteResult\.NotSent\([^\n]*\)\s*}\s*onLeaving\(\)\s*return channel\.send\(ticket\)"""
         if (!Regex(judged).containsMatchIn(guard)) problems += "a ticket is handed on without its judgement"
+        for ((path, text) in VM_INPUTS) {
+            val pinned = KotlinSource.withoutComments(text).spaced()
+            if (KotlinSource.withoutComments(sources.getValue(path)).spaced().windowed(pinned.length).count { it == pinned } != 1) {
+                problems += "an input of the guard is not the reviewed one: ${pinned.take(60)}"
+            }
+        }
         Regex("""\bSystem\s*\.|\bFile\s*\(|\breadText\b""").find(guard)?.let { problems += "the guard uses ${it.value}" }
         return problems
     }
+
+    private fun String.spaced(): String = trim().replace(Regex("""\s+"""), " ")
 
     private fun repository(): File = File("..").canonicalFile.also {
         assertTrue(it.resolve("settings.gradle.kts").isFile, "ran in ${File(".").absolutePath}")
@@ -376,6 +397,89 @@ class LiveWriteGuardTest {
         const val LIVE_VM_CLUSTER = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/LiveVmCluster.kt"
         const val VM_PAIR_GUARD = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/VmPairGuard.kt"
         const val LIVE_VM_TEST = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/LiveVmWriteTest.kt"
+        const val RELAY = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/Relay.kt"
+
+        private const val D = "$"
+        private const val Q = "\"\"\""
+
+        /**
+         * What feeds [VmPairGuard], word for word: the run file, the ports of the relays and where those lead, the processes, the
+         * cluster's own answers to questions asked where the ticket points, and the talosconfig's check. Each is there once. Who
+         * changes one changes it here too, and asks whether the guard still judges what is there.
+         */
+        private val VM_INPUTS = listOf(
+            LIVE_VM_CLUSTER to """
+                fun run(): VmPair = VmPair.parse(directory.resolve("run.properties").readText(), directory.path)
+                """,
+            LIVE_VM_CLUSTER to """
+                fun relay(): Relay = Relay(run().port).also { relays += it }
+                """,
+            LIVE_VM_CLUSTER to """
+                private fun client(endpoints: Set<String>, caPem: String): TalosClient = TalosClients.create(
+                    endpoints.map(TalosEndpoint::parse),
+                    caPem,
+                    TalosIdentity.Pem(credentials.certificatePem, credentials.privateKeyPem.reveal()),
+                )
+                """,
+            LIVE_VM_CLUSTER to """
+                private suspend fun ask(run: VmPair, server: ConfirmedServer): VmPairFacts =
+                    client(checkNotNull(server.endpoints), checkNotNull(server.caPem)).use { talos ->
+                        coroutineScope {
+                            val members = async { answer { talos.clusterMembers(VmPairGuard.CONTROL_PLANE) } }
+                            val etcd = async { answer { talos.etcdMembers(VmPairGuard.CONTROL_PLANE) } }
+                            val controlPlane = async { machine(talos, VmPairGuard.CONTROL_PLANE) }
+                            val worker = async { machine(talos, run.worker.address) }
+                            VmPairFacts(members.await(), etcd.await(), controlPlane.await(), worker.await())
+                        }
+                    }
+                """,
+            LIVE_VM_CLUSTER to """
+                private suspend fun machine(talos: TalosClient, node: String) = VmPairFacts.Machine(
+                    hostname = answer { talos.hostname(node) },
+                    uuid = answer {
+                        val spec = talos.resource("hardware", "SystemInformations.hardware.talos.dev", "systeminformation", node).yamlSpec
+                        Regex(${Q}(?m)^uuid: (\S+)${D}${Q}).findAll(spec).singleOrNull()?.groupValues?.get(1)
+                    },
+                    version = answer { talos.version(node) },
+                )
+                """,
+            LIVE_VM_CLUSTER to """
+                private suspend fun <T> answer(read: suspend () -> T): T? = try {
+                    read()
+                } catch (_: TalosException) {
+                    null
+                }
+                """,
+            LIVE_VM_CLUSTER to """
+                override val writes = VmPairWrites(
+                    channel = session.writes,
+                    runFile = ::run,
+                    doors = { relays.map { it.port }.toSet() },
+                    process = { pid ->
+                        runCatching { File("/proc/${D}pid/cmdline").readText().split('\u0000').filter { it.isNotEmpty() } }.getOrNull()
+                    },
+                    ask = ::ask,
+                    refused = refused,
+                    onLeaving = { onLeaving() },
+                )
+                """,
+            LIVE_CLUSTER to """
+                suspend fun vmWrite(): LiveVmCluster {
+                    var made: File? = null
+                    val context = context(VM_WRITE_VARIABLE) { directory ->
+                        made = directory.absoluteFile
+                        directory.resolve("operator")
+                    }
+                    val problem = LiveVmCluster.problem(context.endpoints, context.nodes, context.roles)
+                    check(problem == null) { "not the operator of two throwaway machines: ${D}problem" }
+                    return LiveVmCluster(checkNotNull(made), checkNotNull(context.credentials))
+                }
+                """,
+            RELAY to """
+                Socket("127.0.0.1", target)
+                """,
+        )
+
         const val GUARD_TEST = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/LiveWriteGuardTest.kt"
 
         /** The tests that read the system properties the build sets for them; none connects to a cluster. */

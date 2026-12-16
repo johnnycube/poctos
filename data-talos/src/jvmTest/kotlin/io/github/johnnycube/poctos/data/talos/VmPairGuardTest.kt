@@ -38,17 +38,32 @@ class VmPairGuardTest {
     private val controlUuid = "1aeb7f35-4eb7-4fcb-9768-b2b3bb2234f6"
     private val workerUuid = "5d1c8a52-9f0e-4b7a-8c3d-0a1b2c3d4e5f"
     private val user = "user,id=n0,ipv6=off,hostfwd=tcp:127.0.0.1:36059-:50000,restrict=on"
-    private val controlCable = cable("control-plane", "worker")
-    private val workerCable = cable("worker", "control-plane")
-    private val card = listOf("-device", "virtio-net-pci,netdev=n1,mac=52:54:00:00:03:02,addr=0x8", "-device", "virtio-rng-pci")
-    private val controlQemu = qemu(control, controlUuid) + listOf("-netdev", user, "-netdev", controlCable) + card
-    private val workerQemu = qemu(worker, workerUuid) + listOf("-netdev", workerCable) + card
+    private val workerCable =
+        "dgram,id=n1,local.type=unix,local.path=/var/tmp/w1/worker.sock,remote.type=unix,remote.path=/var/tmp/w1/control-plane.sock"
+
+    /** What the script of talos-kmp started on 16 December 2026, with the names of this test. */
+    private val controlQemu = (
+        "qemu-system-x86_64 -name $control -machine q35,accel=kvm -cpu host -smp 2 -m 2048 -smbios type=1,uuid=$controlUuid " +
+            "-drive file=/var/tmp/w1/disk.qcow2,if=virtio,format=qcow2,discard=unmap -netdev $user -device virtio-net-pci,netdev=n0 " +
+            "-netdev dgram,id=n1,local.type=unix,local.path=/var/tmp/w1/control-plane.sock," +
+            "remote.type=unix,remote.path=/var/tmp/w1/worker.sock -device virtio-net-pci,netdev=n1,mac=52:54:00:00:03:02,addr=0x8 " +
+            "-device virtio-rng-pci -display none -serial none -monitor none " +
+            "-qmp unix:/var/tmp/w1/qmp.sock,server=on,wait=off -pidfile /var/tmp/w1/qemu.pid -daemonize"
+        ).split(' ')
+    private val workerQemu = (
+        "qemu-system-x86_64 -name $worker -machine q35,accel=kvm -cpu host -smp 2 -m 2048 -smbios type=1,uuid=$workerUuid " +
+            "-drive file=/var/tmp/w1/worker/disk.qcow2,if=virtio,format=qcow2,discard=unmap -netdev $workerCable " +
+            "-device virtio-net-pci,netdev=n1,mac=52:54:00:00:03:03,addr=0x8 -device virtio-rng-pci " +
+            "-display none -serial none -monitor none " +
+            "-qmp unix:/var/tmp/w1/worker/qmp.sock,server=on,wait=off -pidfile /var/tmp/w1/worker/qemu.pid -daemonize"
+        ).split(' ')
     private val runText = text(controlQemu, workerQemu)
     private val run = VmPair.parse(runText, directory)
     private val running = mapOf(4242L to controlQemu, 4343L to workerQemu)
 
     private val target = WriteTarget("10.0.3.3", worker, controlPlane = false)
-    private val attempt = VmAttempt(setOf("127.0.0.1:36059"), listOf(caSha256), target)
+    private val reboot = MachineWrite("10.0.3.3", MachineAction.Reboot)
+    private val attempt = VmAttempt(setOf("127.0.0.1:36059"), listOf(caSha256), target, MachineAction.Reboot, reboot)
 
     private val controlMember = member(control, MachineType.CONTROL_PLANE, "10.0.2.15", "10.0.3.2")
     private val workerMember = member(worker, MachineType.WORKER, "10.0.3.3")
@@ -60,11 +75,6 @@ class VmPairGuardTest {
 
     private fun sha256(pem: String): String = MessageDigest.getInstance("SHA-256")
         .digest(Certificates.certificates(pem).first().encoded).joinToString("") { "%02x".format(it) }
-
-    private fun cable(mine: String, other: String) =
-        "dgram,id=n1,local.type=unix,local.path=$directory/$mine.sock,remote.type=unix,remote.path=$directory/$other.sock"
-
-    private fun qemu(name: String, uuid: String) = listOf("qemu-system-x86_64", "-name", name, "-smbios", "type=1,uuid=$uuid")
 
     private fun text(controlCommand: List<String>, workerCommand: List<String>) =
         "hostname=$control\nuuid=$controlUuid\ncaSha256=$caSha256\nport=36059\nguestAddress=10.0.2.15\ntalos=v1.14.8\nrestrict=on\n" +
@@ -108,7 +118,11 @@ class VmPairGuardTest {
             "the worker's address under another name" to ("target" to attempt.copy(target = target.copy(hostname = control))),
             "the worker as a control plane node" to ("target" to attempt.copy(target = target.copy(controlPlane = true))),
             "a LAN machine" to ("target" to attempt.copy(target = target.copy(node = "192.168.10.10"))),
-            "a send that does not say for which machine" to ("target" to attempt.copy(target = null)),
+            "a send that does not say for which machine" to ("target" to attempt.copy(target = null, action = null)),
+            "a ticket for the control plane node" to ("ticket" to attempt.copy(write = reboot.copy(node = "10.0.3.2"))),
+            "a ticket for a LAN machine" to ("ticket" to attempt.copy(write = reboot.copy(node = "192.168.10.10"))),
+            "a ticket for another action" to ("ticket" to attempt.copy(write = reboot.copy(action = MachineAction.Shutdown))),
+            "a ticket that cannot be read" to ("ticket" to attempt.copy(write = null)),
         )
         for ((plant, expected) in plants) {
             val refusals = VmPairGuard.attemptRefusals(run, expected.second, emptySet(), running::get)
@@ -127,32 +141,46 @@ class VmPairGuardTest {
         }
     }
 
-    /** Machines that run as recorded are refused when the record itself gives them another way out. */
+    /** Machines that run as recorded are refused when the record itself is not what the script starts, whatever QEMU makes of it. */
     @Test
-    fun aRecordWithAnotherNetworkOrDeviceIsRefused() {
+    fun aRecordWithAnyOtherOptionIsRefused() {
         fun control(from: String, to: String) = controlQemu.map { it.replace(from, to) } to workerQemu
         fun worker(from: String, to: String) = controlQemu to workerQemu.map { it.replace(from, to) }
+        fun workerAnd(vararg more: String) = controlQemu to workerQemu + more
         val plants = mapOf(
-            "the control plane node not cut off" to ("network" to control(",restrict=on", "")),
-            "a control plane node that says it is not" to ("network" to control("restrict=on", "restrict=off")),
-            "its port open to the LAN" to ("network" to control("hostfwd=tcp:127.0.0.1", "hostfwd=tcp:0.0.0.0")),
-            "another port forwarded" to ("network" to control("36059", "36060")),
-            "the proxy of the setup" to ("network" to control("restrict=on", "restrict=on,guestfwd=tcp:10.0.2.100:3128-cmd:x")),
-            "the worker on a bridge" to ("network" to worker(workerCable, "bridge,id=n1,br=br0")),
-            "the worker with a user network" to ("network" to (controlQemu to workerQemu + listOf("-netdev", user))),
-            "the worker with a second network" to ("network" to (controlQemu to workerQemu + listOf("-nic", "bridge,br=br0"))),
-            "a cable to somewhere else" to ("network" to worker("remote.path=$directory/", "remote.path=/run/user/1000/")),
-            "a cable without a control plane node on it" to ("network" to worker("$directory/worker.sock", "$directory/other.sock")),
-            "another machine as the worker" to ("machine" to worker(workerUuid, "5d1c8a52-9f0e-4b7a-8c3d-0a1b2c3d4e5e")),
-            "a device of this computer" to ("device" to (controlQemu to workerQemu + listOf("-device", "vfio-pci,host=01:00.0"))),
+            "the control plane node not cut off" to control(",restrict=on", ""),
+            "a control plane node that says it is not" to control("restrict=on", "restrict=off"),
+            "its port open to the LAN" to control("hostfwd=tcp:127.0.0.1", "hostfwd=tcp:0.0.0.0"),
+            "another port forwarded" to control("36059", "36060"),
+            "the proxy of the setup" to control("restrict=on", "restrict=on,guestfwd=tcp:10.0.2.100:3128-cmd:x"),
+            "the worker on a bridge" to worker(workerCable, "bridge,id=n1,br=br0"),
+            "the worker with a user network" to workerAnd("-netdev", user),
+            "a second network by -nic" to workerAnd("-nic", "bridge,br=br0"),
+            "a second network by --netdev, which QEMU takes as -netdev" to workerAnd("--netdev", "bridge,id=n2,br=br0"),
+            "a second network by --nic" to workerAnd("--nic", "bridge,br=br0"),
+            "a second network in one word" to workerAnd("-netdev=bridge,id=n2,br=br0"),
+            "options from a file" to workerAnd("-readconfig", "/var/tmp/more"),
+            "a device of this computer" to workerAnd("-device", "vfio-pci,host=01:00.0"),
+            "a device of this computer by --device" to workerAnd("--device", "vfio-pci,host=01:00.0"),
+            "a USB device of this computer" to workerAnd("-usbdevice", "host:1234:5678"),
+            "a disk of this computer" to worker("/var/tmp/w1/worker/disk.qcow2", "/dev/sda"),
+            "a second disk" to workerAnd("-hdb", "/dev/sda"),
+            "a cable to somewhere else" to worker("remote.path=/var/tmp/w1/", "remote.path=/run/user/1000/"),
+            "a cable without a control plane node on it" to worker("/var/tmp/w1/worker.sock", "/var/tmp/w1/other.sock"),
+            "another machine as the worker" to worker(workerUuid, "5d1c8a52-9f0e-4b7a-8c3d-0a1b2c3d4e5e"),
+            "another name" to worker("$worker", "talos-worker-2"),
+            "an option missing" to (controlQemu to workerQemu - "-daemonize"),
+            "the same options in another order" to
+                (controlQemu to listOf("qemu-system-x86_64", "-daemonize") + workerQemu.drop(1).dropLast(1)),
         )
-        for ((plant, expected) in plants) {
-            val (reason, commands) = expected
+        for ((plant, commands) in plants) {
             val recorded = VmPair.parse(text(commands.first, commands.second), directory)
             val processes = mapOf(4242L to commands.first, 4343L to commands.second)
             val refusals = VmPairGuard.attemptRefusals(recorded, attempt, emptySet(), processes::get)
-            assertEquals(listOf(reason), reasons(refusals), "$plant: $refusals")
+            assertEquals(listOf("command"), reasons(refusals), "$plant: $refusals")
         }
+        val elsewhere = VmPairGuard.attemptRefusals(VmPair.parse(runText, "/var/tmp/other"), attempt, emptySet(), running::get)
+        assertEquals(listOf("command", "command"), reasons(elsewhere), "the machines of another directory")
     }
 
     @Test
@@ -238,13 +266,14 @@ class VmPairGuardTest {
         processes: () -> Map<Long, List<String>> = { running },
         facts: VmPairFacts = good,
         confirmed: WriteTarget? = target,
+        write: MachineWrite = reboot,
         time: TestTimeSource = TestTimeSource(),
         asking: () -> Unit = {},
     ): Triple<WriteResult, Int, Int> {
         val operator = TalosRoles(setOf(TalosRole.OPERATOR))
         val cluster = Fixtures.cluster(id = "pair", endpoints = listOf(endpoint), roles = operator).trusting(pem)
         val authority = TestWriteAuthority(clusters = FakeClusterRepository(listOf(cluster)))
-        val ticket = authority.ticket(ClusterId("pair"), MachineWrite("10.0.3.3", MachineAction.Reboot))
+        val ticket = authority.ticket(ClusterId("pair"), write)
         val channel = Channel()
         val refused = mutableListOf<String>()
         var asked = 0
@@ -263,7 +292,11 @@ class VmPairGuardTest {
             onLeaving = { leaving++ },
             time = time,
         )
-        val result = if (confirmed == null) writes.send(ticket) else withContext(ConfirmedMachine(confirmed)) { writes.send(ticket) }
+        val result = if (confirmed == null) {
+            writes.send(ticket)
+        } else {
+            withContext(ConfirmedMachine(confirmed, MachineAction.Reboot)) { writes.send(ticket) }
+        }
         assertEquals(channel.tickets.size, leaving)
         assertEquals(channel.tickets.isEmpty(), refused.isNotEmpty(), "a refusal says why")
         return Triple(result, channel.tickets.size, asked)
@@ -284,6 +317,16 @@ class VmPairGuardTest {
         // Refused on what the cluster answered.
         assertEquals(Triple(no, 0, 1), send(facts = good.copy(members = null)))
         assertEquals(Triple(no, 0, 1), send(facts = good.copy(worker = workerFacts.copy(uuid = null))))
+    }
+
+    /** The review's plant: the send names the worker, the ticket another machine. What counts is what the ticket holds. */
+    @Test
+    fun aTicketForAnotherMachineThanTheConfirmedWorkerIsRefusedBeforeTheChannel() = runTest {
+        val no = WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
+        for (node in listOf("10.0.3.2", "10.0.2.15", "127.0.0.1", "192.168.10.10")) {
+            assertEquals(Triple(no, 0, 0), send(write = reboot.copy(node = node)), node)
+        }
+        assertEquals(Triple(no, 0, 0), send(write = reboot.copy(action = MachineAction.Shutdown)))
     }
 
     @Test
