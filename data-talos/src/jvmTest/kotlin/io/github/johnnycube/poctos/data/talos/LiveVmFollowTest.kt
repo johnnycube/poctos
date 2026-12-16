@@ -123,7 +123,6 @@ class LiveVmFollowTest {
             for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
                 val planned = plan(cluster.id, target, action.kind)
                 val confirmation = when (val friction = WriteDecisions.friction(action.kind, target)) {
-                    WriteFriction.Hold -> Confirmation.Held()
                     is WriteFriction.TypedHostname -> Confirmation.Typed(friction.hostname)
                 }
                 val sent = send(cluster.id, target, action, confirmation)
