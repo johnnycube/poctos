@@ -46,12 +46,12 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 
 /**
- * The write channel (M4-5) against a throwaway Talos cluster in docker, step A4: what the channel's check decides about
+ * The write channel against a throwaway Talos cluster in docker: what the channel's check decides about
  * attempts that really leave, through the real gate, gateway and talos-kmp. Like [LiveTalosWritesTest] it runs only when
  * `POCTOS_IT_WRITE_TALOSCONFIG` names a talosconfig of the cluster, and writes only after [LiveCluster] asked
  * [LiveWriteGuard] on the cluster's own answers: every node in docker on Talos 1.12 or newer, where reboot and shutdown
  * end in `FAILED_PRECONDITION` ("not supported in container mode") before anything happens. Every write goes to a worker:
- * the only control plane node of a docker cluster is refused for etcd (Q67) before the channel is reached.
+ * the only control plane node of a docker cluster is refused for etcd before the channel is reached.
  *
  * A certificate of any role will do. When it does not allow reboot and shutdown (`os:reader`), the cluster is recorded
  * as `os:admin` and Talos answers `PERMISSION_DENIED` instead: either answer shows that the attempt left, which a refusal
@@ -68,7 +68,7 @@ import kotlin.time.Clock
  * ```
  */
 class LiveWriteChannelTest {
-    /** A4 item 1: reboot and shutdown pass the check, reach the node once and end as Talos refused them, never retried. */
+    /** Reboot and shutdown pass the check, reach the node once and end as Talos refused them, never retried. */
     @Test
     fun rebootAndShutdownOfAWorkerLeaveOnceAndTalosRefusesThem() = runBlocking<Unit> {
         val live = LiveCluster.write()
@@ -92,7 +92,7 @@ class LiveWriteChannelTest {
     }
 
     /**
-     * A4 item 2: the endpoint as the user stored it, with `https://`, a trailing slash, an IPv6 literal with and without
+     * The endpoint as the user stored it, with `https://`, a trailing slash, an IPv6 literal with and without
      * brackets: the check reads it as talos-kmp does, admits the attempt, and Talos answers.
      */
     @Test
@@ -136,7 +136,7 @@ class LiveWriteChannelTest {
     }
 
     /**
-     * A4 item 3: two endpoints, the first cut right after the check allowed its attempt. While that attempt waits for a
+     * Two endpoints, the first cut right after the check allowed its attempt. While that attempt waits for a
      * handshake that never comes, the app locks or the window closes: the check refuses the second attempt, and nothing
      * reaches the second endpoint. Without a lock the second attempt goes out and Talos answers, the control.
      */
@@ -204,7 +204,7 @@ class LiveWriteChannelTest {
     }
 
     /**
-     * A4 item 4: the registration changed after the session opened, as an edit does. The session's client still goes
+     * The registration changed after the session opened, as an edit does. The session's client still goes
      * where it went; the user confirmed the edited registration. Another endpoint, port or CA, or one certificate more,
      * sends nothing and says the server changed; the same endpoint and CA written another way send.
      */
@@ -248,8 +248,8 @@ class LiveWriteChannelTest {
     }
 
     /**
-     * A4 item 5, Q96: a second registration of the same cluster, read-only. It offers no write and sends none; the
-     * writable one sends, at the friction Q96 gives. Friction depends on the action alone today, so this cannot yet
+     * A second registration of the same cluster, read-only. It offers no write and sends none; the
+     * writable one sends, at the strictest friction of the two. Friction depends on the action alone today, so this cannot yet
      * show a stricter registration winning.
      */
     @Test
@@ -305,7 +305,7 @@ class LiveWriteChannelTest {
             assertIs<OpenWriteWindow.Result.Opened>(guarded.authority.openWriteWindow(cluster, proof))
         }
 
-        /** A worker: a write to the only control plane node is refused for etcd before the channel (Q67). */
+        /** A worker: a write to the only control plane node is refused for etcd before the channel. */
         fun worker(): ClusterMember {
             val worker = guarded.members.firstOrNull { !it.machineType.isControlPlane }
             assumeTrue("the cluster has no worker", worker != null)

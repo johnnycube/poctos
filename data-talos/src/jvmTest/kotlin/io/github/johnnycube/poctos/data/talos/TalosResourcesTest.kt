@@ -37,7 +37,7 @@ import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
 import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountStatusSpec
 
-/** Disks, links, addresses and mounts (P3-1 to P3-3) through the gateway against a fake apid that keeps resources. */
+/** Disks, links, addresses and mounts through the gateway against a fake apid that keeps resources. */
 class TalosResourcesTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)

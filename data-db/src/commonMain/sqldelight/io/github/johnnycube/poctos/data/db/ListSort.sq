@@ -1,4 +1,4 @@
--- The order the user chose for a list of one cluster (Q117), so it survives a restart. Only the cluster's id, the list
+-- The order the user chose for a list of one cluster, so it survives a restart. Only the cluster's id, the list
 -- and the column's name: nothing of the cluster's machines. Removing the cluster removes its rows.
 CREATE TABLE list_sort (
     cluster_id TEXT NOT NULL REFERENCES cluster (id) ON DELETE CASCADE,

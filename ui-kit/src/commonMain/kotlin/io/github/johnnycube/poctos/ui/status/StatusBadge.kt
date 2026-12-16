@@ -39,7 +39,7 @@ private fun statusWordResource(state: HealthState): StringResource = when (state
 }
 
 /**
- * Glyph and word, never colour alone (CONTRIBUTING.md). [reason] comes from the cluster (`CrashLoopBackOff`,
+ * Glyph and word, never colour alone. [reason] comes from the cluster (`CrashLoopBackOff`,
  * `ProgressDeadlineExceeded`), so it is drawn through [UntrustedText]; without one the state's own word is shown. The
  * state word is always the semantic state, so a screen reader hears "Failed" even when the row shows the reason.
  *

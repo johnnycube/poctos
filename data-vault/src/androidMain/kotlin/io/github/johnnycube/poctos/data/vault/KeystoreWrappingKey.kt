@@ -19,10 +19,10 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * An AES-256-GCM key in the AndroidKeyStore (owner decisions in docs/decisions/0001).
+ * An AES-256-GCM key in the AndroidKeyStore.
  *
  * - StrongBox when the device has one, else the TEE. A key the platform reports as software backed is deleted and
- *   [InsecureKeystoreException] thrown: the vault never falls back silently (security review, Vault 1). Only a
+ *   [InsecureKeystoreException] thrown: the vault never falls back silently. Only a
  *   debuggable build may pass a [softwareKeys] policy that keeps it, for the emulator.
  * - `setUnlockedDeviceRequired(true)` for both keys: nothing decrypts while the device is locked, even with the app
  *   process alive.
@@ -33,10 +33,10 @@ import javax.crypto.spec.GCMParameterSpec
  *   rule): enrolling or removing a fingerprint or face and changing the PIN, pattern or password keep it; removing the
  *   screen lock invalidates it, which [decryptCipher] reports as [WrappingKeyInvalidatedException].
  *   `setInvalidatedByBiometricEnrollment` has no effect on such a key, so it is not called and the builder's default
- *   (true) stays, unused. A key for biometrics alone, which a new enrolment would invalidate, is rejected (owner,
- *   7 December 2026): it loses the device credential as the way back in and destroys the vault with every enrolment.
- *   A signal for a new enrolment is BACKLOG P2-17.
- * - [userAuthentication] false (the database key): no per-use authentication, by owner decision; the database holds no
+ *   (true) stays, unused. A key for biometrics alone, which a new enrolment would invalidate, is not
+ *   used: it loses the device credential as the way back in and destroys the vault with every enrolment. Nothing tells
+ *   the user yet that a new finger was enrolled.
+ * - [userAuthentication] false (the database key): no per-use authentication; the database holds no
  *   credentials and must open behind the lock screen.
  */
 class KeystoreWrappingKey(

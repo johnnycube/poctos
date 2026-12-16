@@ -13,7 +13,7 @@
     <!-- Lets every window hide overlays of other apps (Window.setHideOverlayWindows, API 31+), so a
          tapjacking overlay cannot sit over a confirmation. Normal protection level, granted at install. -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
-    <!-- Only for scanning a talosconfig QR code (backlog P2-4): a runtime permission, asked when the user picks that
+    <!-- Only for scanning a talosconfig QR code: a runtime permission, asked when the user picks that
          source and nowhere else. The camera is optional: the CAMERA permission implies android.hardware.camera and its
          autofocus as required features, so both are declared optional here, and camera.any as in pock8s; a device
          without a camera still installs the app and imports from a file or by pasting. -->
@@ -21,7 +21,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-    <!-- Package visibility for pock8s alone, the Kubernetes app of the same developer (backlog P2-8): whether it is
+    <!-- Package visibility for pock8s alone, the Kubernetes app of the same developer: whether it is
          installed and who signed it, before "Open in pock8s" sends it an address. No other app can be seen;
          verifyReleaseManifest holds the release to this one entry. -->
     <queries>

@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 /**
- * The log of a service or the kernel log of one machine (backlog P2-2), as pock8s's log viewer: follow, pause by
+ * The log of a service or the kernel log of one machine, as pock8s's log viewer: follow, pause by
  * scrolling back or with Follow, a filter that highlights, wrap, a line in full, and copy.
  *
  * The stream runs only while the screen collects [state]: the ViewModel belongs to the activity and outlives the screen,

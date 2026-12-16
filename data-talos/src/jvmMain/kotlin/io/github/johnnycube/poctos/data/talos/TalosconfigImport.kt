@@ -112,10 +112,10 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
     }
 
     /**
-     * Why a context that does not reach the machines with its client certificate alone cannot be used (P2-11, Q144), or
+     * Why a context that does not reach the machines with its client certificate alone cannot be used, or
      * null. A SideroV1 key is Omni's sign-in; a user name and password or an unknown method is another; the sign-in is
-     * the reason first. With no sign-in of its own, a `cluster` names a cluster for Omni's proxy to route to (review
-     * L4). talos-kmp keeps only the kind of `auth`, never the identity or a password.
+     * the reason first. With no sign-in of its own, a `cluster` names a cluster for Omni's proxy to route to.
+     * talos-kmp keeps only the kind of `auth`, never the identity or a password.
      */
     private fun signInIssue(context: TalosContext): ImportIssue? = when (context.signIn) {
         TalosSignIn.SIDERO_V1 -> ImportIssue.SIGNS_IN_THROUGH_OMNI

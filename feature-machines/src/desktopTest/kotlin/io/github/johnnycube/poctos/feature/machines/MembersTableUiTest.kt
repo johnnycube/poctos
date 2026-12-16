@@ -41,7 +41,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The member list on medium and expanded windows is a table, as pock8s's resource list (owner decision Q50): a header
+ * The member list on medium and expanded windows is a table, as pock8s's resource list: a header
  * with the columns, one row per machine. Without the machine beside it the table takes the width; with it, medium
  * windows show the phone's rows and expanded ones a narrower table.
  */

@@ -45,7 +45,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * A partial copy out of the log line sheet (Q63): the user long-presses part of a line and taps Copy in the selection's
+ * A partial copy out of the log line sheet: the user long-presses part of a line and taps Copy in the selection's
  * own toolbar, not **Copy line**. It must reach [SensitiveClipboard] like the button does, flagged and marked, so it is
  * cleared after 60 seconds and on lock, and without the marks `UntrustedText` draws. The real log screen, the real
  * `ProvideClipboard` and Compose's real selection, on a fake clipboard port. As pock8s's `LineSheetCopyTest`.
@@ -136,7 +136,7 @@ class LineSheetCopyTest {
         assertNull(port.clip)
     }
 
-    /** Owner decision Q59: Copy and Select all, and no other app the text could be handed to. */
+    /** Copy and Select all, and no other app the text could be handed to. */
     @Test
     fun theMenuOfTheSelectionOffersCopyAndSelectAllOnly() {
         installTextProcessor(compose.activity)

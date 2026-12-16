@@ -44,7 +44,7 @@ data class ClusterRow(
     val nodes: List<String>,
     val certificateNotAfter: Instant?,
     /**
-     * The client certificate or the CA inside the warning period or expired (P3-5); empty when both last. Null while
+     * The client certificate or the CA inside the warning period or expired; empty when both last. Null while
      * they are worked out: then Home says nothing of the certificate, rather than "valid until" a date already past.
      */
     val certificateNotices: List<CertificateNotice>? = emptyList(),

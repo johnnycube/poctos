@@ -34,7 +34,7 @@ object EmptyStateTags {
 }
 
 /**
- * What stands where a list or a pane has nothing to show (Q117): an icon, a short title and one sentence that says why
+ * What stands where a list or a pane has nothing to show: an icon, a short title and one sentence that says why
  * it is empty and what to do, and at most one [action] that helps, such as **Clear the filter** or **Refresh**. Never
  * dummy content, and never in place of a failure, which keeps its own block with the server's words.
  *

@@ -1,7 +1,7 @@
 package io.github.johnnycube.poctos.domain.model
 
 /**
- * The lists whose order the user chooses and poctos keeps across restarts (Q117), one stored order per cluster each.
+ * The lists whose order the user chooses and poctos keeps across restarts, one stored order per cluster each.
  * The stored name of an entry is part of the database's CHECK on `list_sort.list`. SQLite cannot change a CHECK in
  * place, so a new list adds an entry and a migration that rebuilds the table: a new table with the wider CHECK, the rows
  * copied, the old one dropped and the new one renamed.

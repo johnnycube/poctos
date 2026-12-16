@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
 plugins {
     // Root lifecycle tasks, so `./gradlew build` also runs the checks of the build logic itself.
     base
-    // Adds checkModuleDependencies to every module and runs it with `check`. See the repository guide, "Layout".
+    // Adds checkModuleDependencies to every module and runs it with `check`. See CONTRIBUTING.md, "Modules".
     id("poctos.module-dependencies")
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.compose) apply false
@@ -33,7 +33,7 @@ tasks.named("check") {
 // the same diagnostic fails the compiler, and that test keeps this flag here and every other copy of it, or of a flag
 // that undoes it, out of the repository. The same in pock8s and poctos.
 //
-// The write fence relies on this flag (M4-5): a module without the library's writes artifact on its compile classpath
+// The write fence relies on this flag: a module without the library's writes artifact on its compile classpath
 // cannot call a write, because the compiler's missing-class errors can then not be suppressed either (in upper case;
 // another spelling is the domain test's, and the compiler's back end cannot generate a call to a missing class anyway,
 // though it lets such a module hold a ticket typed as Any). A module that sets its compiler arguments instead of adding
@@ -233,10 +233,10 @@ project(":domain") {
     }
 }
 
-// The write fence (M4-5, backlog). Only the write channel, data-talos-writes, may have talos-kmp's writes artifact on a
+// The write fence (spec, "The write fence"). Only the write channel, data-talos-writes, may have talos-kmp's writes artifact on a
 // compile classpath and enable its marker; without the artifact no source can call a write, and the flag above keeps
-// the compiler's errors about it from being suppressed. Built in step A1 before the channel existed; step A2 made the
-// module, and step A3 gives it the writes artifact. The same in pock8s and poctos.
+// the compiler's errors about it from being suppressed.
+// The same in pock8s and poctos.
 //
 // - checkCompileClasspaths (build-logic, CompileClasspaths.kt) in every module, part of check, judges what each Kotlin
 //   compilation, main and test, really compiles against: the resolved graph of its compile classpath and the files its
@@ -248,11 +248,10 @@ project(":domain") {
 //   Any other target in data-talos or data-talos-writes fails the build here, at configuration.
 // - checkWriteFence (build-logic, WriteFence.kt) in the gateways is the canary: it compiles the snippets in
 //   build-logic/src/main/resources/writeFence/<module> with the catalog's Kotlin compiler against the module's own
-//   classpath and arguments and requires the errors each snippet expects. A task of its own with its own heap. The
-//   corpus is empty until step A3 gives the channel the writes artifact.
+//   classpath and arguments and requires the errors each snippet expects. A task of its own with its own heap.
 // - The test fixtures' marker goes to the test compilations alone, decided by the compilation's own name, not by a task
 //   name: `test`, `hostTest`, `debugUnitTest`, `debugAndroidTest`. Every other compilation is judged as main.
-// - Confirmations (pock8s backlog M4-7, here P2-30): the domain marks the constructors of every `Confirmation` with an
+// - Confirmations: the domain marks the constructors of every `Confirmation` with an
 //   internal marker, which ui-kit's build file enables for the confirmation sheet and this file for the test
 //   compilations, by the compilations' own names. checkCompileClasspaths refuses it in a main compilation of any other
 //   module, and the canary checkConfirmationFence compiles the forgeries in feature-machines, the feature that passes
@@ -262,7 +261,7 @@ project(":domain") {
 // one of them, fails unless every module's reports are of this build, judged the compilations listed here and say OK.
 val fenceWriteMarker = "io.github.johnnycube.taloskmp.writes.TalosWriteApi"
 val fenceFixtureMarker = "io.github.johnnycube.poctos.domain.testing.WriteAuthorityFixture"
-// The domain's marker on the constructors of a confirmation (P2-30): ui-kit's build file enables it for the
+// The domain's marker on the constructors of a confirmation: ui-kit's build file enables it for the
 // confirmation sheet, and the test compilations get it here, so tests make the confirmations they send.
 val fenceConfirmationMarker = "io.github.johnnycube.poctos.domain.write.ConfirmationMaker"
 val fenceConfirmationModule = "ui-kit"
@@ -443,7 +442,7 @@ subprojects {
         }
     }
     // A canary: the catalog's compiler against the module's own main view, on the snippets of [corpus] for this module.
-    // The gateways run the write fence's; feature-machines and ui-kit the confirmation fence's (M4-7).
+    // The gateways run the write fence's; feature-machines and ui-kit the confirmation fence's.
     fun canary(taskName: String, corpus: String, reportName: String, fence: String, failing: Boolean) {
         val fenceCompiler = configurations.create("${corpus}Compiler") {
             isCanBeConsumed = false
@@ -528,7 +527,7 @@ project(":domain") {
     tasks.matching { it.name == LifecycleBasePlugin.CHECK_TASK_NAME }.configureEach { dependsOn(reports) }
 }
 
-// The tests that read files outside their module declare those files as inputs (A2 confirmation pass N2): with the
+// The tests that read files outside their module declare those files as inputs: with the
 // build cache on, a test whose inputs did not change comes from the cache, so a change only in what it reads would
 // otherwise pass on an old result. The write-safety scans, and the guard of the live tests, read the repository as
 // ShippedSources does: every file outside each build's output, the caches, the tooling folders and the notes. The

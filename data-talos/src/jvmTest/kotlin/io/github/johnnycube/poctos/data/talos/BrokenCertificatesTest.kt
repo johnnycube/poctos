@@ -29,7 +29,7 @@ import kotlin.test.assertIs
 import kotlin.time.Clock
 
 /**
- * P2-32: a talosconfig is a file from anywhere. Whatever stands in its certificates and its key, the import answers with
+ * A talosconfig is a file from anywhere. Whatever stands in its certificates and its key, the import answers with
  * a reason and never ends the app, and it reads a subject as Go's `crypto/x509` does, since that is what Talos uses.
  */
 class BrokenCertificatesTest {

@@ -15,7 +15,7 @@ import org.bouncycastle.asn1.x500.X500Name
  * Talos takes the roles from what Go gives it. A role poctos reads and Go does not would be a wrong word about the key.
  *
  * `IETFUtils.valueToString` is for names written as text: it puts a backslash before a blank at either end and before a
- * comma or a plus, so `" os:admin"` was no role to poctos (P2-32).
+ * comma or a plus, so `" os:admin"` was no role to poctos.
  */
 internal object SubjectNames {
     /**

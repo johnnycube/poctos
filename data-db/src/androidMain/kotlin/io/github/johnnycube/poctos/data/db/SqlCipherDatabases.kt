@@ -7,7 +7,7 @@ import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 /**
- * Opens the encrypted database with SQLCipher (owner decision in docs/decisions/0001, wiring in 0003).
+ * Opens the encrypted database with SQLCipher.
  *
  * The 32-byte key comes from the data-vault's database key store, which unwraps it with a Keystore key that needs an
  * unlocked device but no user authentication: the database holds no credentials, and an app that cannot read its

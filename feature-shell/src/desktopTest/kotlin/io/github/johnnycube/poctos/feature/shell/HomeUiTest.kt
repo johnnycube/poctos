@@ -497,7 +497,7 @@ class HomeUiTest {
     }
 
     /**
-     * Review of P2-11: Home shows an endpoint written as a URL with the port it is dialled at, and that port must not
+     * Home shows an endpoint written as a URL with the port it is dialled at, and that port must not
      * be cut, on a phone at twice the font size and beside the name on a wide screen, the last endpoint or not.
      */
     @Test

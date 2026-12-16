@@ -54,11 +54,11 @@ interface QrScanHost {
 }
 
 /**
- * Scans one QR code that holds a talosconfig (backlog P2-4). Not exported; only the import starts it, after the camera
+ * Scans one QR code that holds a talosconfig. Not exported; only the import starts it, after the camera
  * was allowed ([TalosconfigSources.scanQr] asks, over the import screen, so the dialog stands beside the sentence that
  * the camera is used only for this scan).
  *
- * The same design as pock8s's scanner, with what both apps took from the poctos 0.5 design (1.5) and pock8s's S5b:
+ * The same design as pock8s's scanner:
  * - Analysis at 1920x1080 ([analysisResolution]). CameraX's default of 640x480 leaves about 2.5 pixels per module for
  *   the version 30 to 32 code of one read-only context, too few to read reliably.
  * - It ends in [onStop], and in [onPause] while the screen is off. Leaving the app or turning the screen off closes the

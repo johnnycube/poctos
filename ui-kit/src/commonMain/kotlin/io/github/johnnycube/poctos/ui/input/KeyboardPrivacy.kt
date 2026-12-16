@@ -5,8 +5,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
  * How a text field asks the platform's keyboard not to learn from what is typed into it: a keyboard that learns words
- * keeps them on the device and offers them elsewhere. pock8s's, which poctos takes for
- * uniformity (pock8s's A4, open question 4): pock8s wraps its YAML editor, its search and every typed confirmation;
+ * keeps them on the device and offers them elsewhere. The same in both apps:
+ * pock8s wraps its YAML editor, its search and every typed confirmation;
  * poctos has the typed confirmation of a write, whose machine names a learning keyboard would offer in other apps,
  * and the log's filter, technical text that may name a host or a secret.
  *

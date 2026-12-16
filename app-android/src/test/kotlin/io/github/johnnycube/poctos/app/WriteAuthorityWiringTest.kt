@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The app has one write authority, and the real graph wires it so (review of 9 December 2026): one window, which reads
+ * The app has one write authority, and the real graph wires it so: one window, which reads
  * clusters from the graph's own repository, and whose tickets are the only ones the write channel sends. A second
  * window or a send use case on another repository would then get nothing past the gateway or the window.
  */
@@ -23,7 +23,7 @@ class WriteAuthorityWiringTest {
     private val graph = createGraphFactory<AppGraph.Factory>().create(ApplicationProvider.getApplicationContext<Application>())
 
     /**
-     * M4-5 step A2: the write channel is a graph singleton Metro builds with the graph's window, the gateway sends through
+     * The write channel is a graph singleton Metro builds with the graph's window, the gateway sends through
      * it, and the send use case confirms in that same window.
      */
     @Test
@@ -37,13 +37,13 @@ class WriteAuthorityWiringTest {
         assertFalse("and no second window's", channels.sendsOnlyTicketsOf(TestWriteAuthority().window))
         assertTrue("the gateway's sessions send through the graph's channel", graph.talosSessionFactory.sendsThrough(channels))
         assertTrue(graph.talosSessionFactory.sendsOnlyTicketsOf(window))
-        // The use case the screens confirm with asks that same window, so what it confirms is what the channel sends
-        // (spec 8.2).
+        // The use case the screens confirm with asks that same window, so what it confirms is what the channel
+        // sends.
         assertTrue("the send use case confirms in the graph's window", graph.sendMachineWrite.confirmsWith(window))
         assertFalse(graph.sendMachineWrite.confirmsWith(TestWriteAuthority().window))
     }
 
-    /** P2-34: one hold for one machine in the whole app needs one holder: two would each let a write pass. */
+    /** One hold for one machine in the whole app needs one holder: two would each let a write pass. */
     @Test
     fun everySendClaimsItsMachineInTheOneHolder() {
         assertSame(graph.machineHolds, graph.machineHolds)

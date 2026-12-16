@@ -87,7 +87,7 @@ class KeystoreReauthVerifierTest {
         assertFalse(verifier.redeem(issued, openLab))
     }
 
-    /** P2-31: a finger accepted in the moment the lock closes the prompt uses no key and gives no proof. */
+    /** A finger accepted in the moment the lock closes the prompt uses no key and gives no proof. */
     @Test
     fun `a prompt answered after its caller was cancelled authenticates nothing`() = runTest {
         var cipher: Cipher? = null

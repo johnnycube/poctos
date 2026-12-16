@@ -41,7 +41,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * The write channel's checks (M4-5 steps A2 and A3), on a client whose writer asks the channel's check before every
+ * The write channel's checks, on a client whose writer asks the channel's check before every
  * endpoint attempt, as talos-kmp's does, and records what it let through: a ticket of the graph's window for the confirmed
  * cluster is sent once; a ticket of a second window and a ticket for another cluster id send nothing and never reach the
  * client; an attempt to an endpoint the user did not confirm (`SERVER_CHANGED`), an attempt that is not the confirmed
@@ -139,8 +139,8 @@ class TalosWriteChannelsTest {
     }
 
     /**
-     * A cluster whose stored endpoints read as a talosconfig may write them, `https://host/` and `host:port/` (A2 review
-     * M1), as the import and the gateway accept them: the ticket's server reads them the same, so the write goes out to
+     * A cluster whose stored endpoints read as a talosconfig may write them, `https://host/` and `host:port/`,
+     * as the import and the gateway accept them: the ticket's server reads them the same, so the write goes out to
      * the endpoints talos-kmp names for them, `https://host/` at 443.
      */
     @Test
@@ -154,7 +154,7 @@ class TalosWriteChannelsTest {
         assertEquals(WriteResult.Accepted("actor-1"), send(urlTicket(), cluster = urls.id))
         talos.endpoints = listOf("cp-3.lab:50000")
         assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(urlTicket(), cluster = urls.id))
-        // talos-kmp 0.3 dialled https://cp-1.lab/ at 50000; 0.4.0 dials it at 443 (Q145), and only that is confirmed.
+        // talos-kmp 0.3 dialled https://cp-1.lab/ at 50000; 0.4.0 dials it at 443, and only that is confirmed.
         talos.endpoints = listOf("cp-1.lab:50000")
         assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), send(urlTicket(), cluster = urls.id))
         assertEquals(listOf("reboot(10.0.0.21) at cp-1.lab:443"), calls)
@@ -162,7 +162,7 @@ class TalosWriteChannelsTest {
 
     /**
      * The domain reads a stored endpoint as talos-kmp does, and the library names an attempt's endpoint by its
-     * `TalosEndpoint`: the two readings must agree, or a confirmed cluster could not be written to (A2 notes, "for A3").
+     * `TalosEndpoint`: the two readings must agree, or a confirmed cluster could not be written to.
      * The domain keeps its own copy because it has no library; this holds the copy to the library's parser.
      */
     @Test
@@ -186,7 +186,7 @@ class TalosWriteChannelsTest {
      * What leaves must be the confirmed write: another node, another action, a power cycle or force is refused at the
      * check. Reboot and shutdown differ in the reboot mode too, which only a reboot has, so this test stays green for a
      * check that does not look at the action; WriterBytecodeTest holds that it does. Every action the library gets later,
-     * its upgrade for example (Q66), is tried here too.
+     * its upgrade for example, is tried here too.
      */
     @Test
     fun anAttemptThatIsNotTheConfirmedWriteSendsNothing() = runTest {
@@ -349,7 +349,7 @@ class TalosWriteChannelsTest {
 
     /**
      * A cancellation that comes out of the call after the request left is rethrown as it is, never taken for "nothing was
-     * sent": on the JVM it is an `IllegalStateException`, whose catch would have said so (A3 review M1). The domain's send
+     * sent": on the JVM it is an `IllegalStateException`, whose catch would have said so. The domain's send
      * then tells it from its own cancellation (`SENDER_CANCELLED`).
      */
     @Test
@@ -379,7 +379,7 @@ class TalosWriteChannelsTest {
 
     /**
      * Another CA, on the confirmed endpoints, is another server: what the attempt's connection trusts is compared with
-     * the confirmed cluster's stored CA, so a session built with another CA sends nothing (A2 review L5, closed).
+     * the confirmed cluster's stored CA, so a session built with another CA sends nothing.
      */
     @Test
     fun anotherCaIsAnotherServer() = runTest {

@@ -11,7 +11,7 @@ import kotlin.time.Clock
 
 /**
  * Whether the client certificate of [TalosCluster] expires within [CertificateExpiry.WarningPeriod] (30 days) or the
- * CA within [CertificateExpiry.CaWarningPeriod] (90 days, Q62), or either has expired (P3-5, Q57). Reads nothing
+ * CA within [CertificateExpiry.CaWarningPeriod] (90 days), or either has expired. Reads nothing
  * secret and asks no node: the client certificate's date was stored at the import, the CA is stored as it is.
  */
 @Inject

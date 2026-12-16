@@ -435,7 +435,7 @@ private fun ClusterText(row: ClusterRow, wide: Boolean, modifier: Modifier = Mod
 
 /**
  * The endpoints, each a text of its own that wraps to the next line as a whole: a long one is cut in its middle, never
- * at its end, so the port Home adds to an endpoint written as a URL (Q145) stays in view, the last endpoint or not.
+ * at its end, so the port Home adds to an endpoint written as a URL stays in view, the last endpoint or not.
  */
 @Composable
 private fun Endpoints(endpoints: List<String>, modifier: Modifier = Modifier) {

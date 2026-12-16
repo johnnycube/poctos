@@ -19,7 +19,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Follows one log of one machine into a bounded buffer (backlog P2-2) and hands out snapshots of it, at most one per
+ * Follows one log of one machine into a bounded buffer and hands out snapshots of it, at most one per
  * [batch]: a node sends what it keeps of a log within a fraction of a second, and a screen that drew every line on
  * its own would fall behind and lose lines in the gateway.
  *

@@ -30,7 +30,7 @@ data class FenceDiagnostic(val file: String, val line: Int, val id: String) : Co
 /**
  * How the write fence's canary reads its snippets and the compiler's answer. A snippet line that must not compile ends
  * in `// expect: ID, …`; a snippet without such a line must compile cleanly (a positive control), unless its corpus
- * must fail (a gateway's, a feature's), where it is refused: it would pass as a control (review of M4-7, L3). Each
+ * must fail (a gateway's, a feature's), where it is refused: it would pass as a control. Each
  * snippet is compiled on its own. The compiler, run with `-Xrender-internal-diagnostic-names`, reports
  * `file:line:col: error: [ID] message`; the canary requires exactly the expected errors, so a typo or a missing import
  * that fails for another reason fails the canary instead of passing as a fence. It also requires the exit code to match
@@ -104,10 +104,10 @@ object FenceDiagnostics {
 }
 
 /**
- * The canary of the write fence (M4-5 design, 8.2): it compiles the module's snippets with the build's own Kotlin
+ * The canary of the write fence: it compiles the module's snippets with the build's own Kotlin
  * compiler against exactly the module's view, its resolved main compile classpath and class output and the arguments
  * its compile task gets, and requires the errors each snippet expects. `checkCompileClasspaths` is the guarantee; this
- * shows that the compiler still refuses what the design says it refuses, so a Kotlin upgrade or a build change that
+ * shows that the compiler still refuses what it must refuse, so a Kotlin upgrade or a build change that
  * weakens the fence is seen at once.
  *
  * A task of its own, part of `check`, that runs the compiler in a JVM of its own with its own heap ([HEAP]): the
@@ -120,9 +120,9 @@ object FenceDiagnostics {
  *
  * Its report is `build-id`, the compiler version, the snippets with the compiler's answer to each (its exit code and the
  * errors it reported by line, or the class files it wrote) and `OK`; the domain's `WriteFenceReportsTest` asserts it
- * for every gateway. The corpus is empty until the writes module exists (step A3 adds it).
+ * for every gateway.
  *
- * The confirmation fence (pock8s backlog M4-7, here P2-30) runs the same canary as `checkConfirmationFence`, on its own
+ * The confirmation fence runs the same canary as `checkConfirmationFence`, on its own
  * corpus (`confirmationFence/<module>`): the shapes that would make a `Confirmation` outside the confirmation sheet
  * must not compile in a feature, and their twins must compile in `ui-kit`, whose build file opts in to the
  * constructors.
@@ -144,7 +144,7 @@ abstract class CheckWriteFence : DefaultTask() {
 
     /**
      * Whether every snippet must fail, as a gateway's and a feature's do: one without `// expect:` is then refused, not
-     * taken for a positive control (review of M4-7, L3). False for the corpora of controls, the write channel's and
+     * taken for a positive control. False for the corpora of controls, the write channel's and
      * `ui-kit`'s; set by the root build file and written to the report, which `WriteFenceReportsTest` reads.
      */
     @get:Input

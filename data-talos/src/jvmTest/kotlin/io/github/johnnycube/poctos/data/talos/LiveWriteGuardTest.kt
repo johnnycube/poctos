@@ -22,8 +22,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The live write test runs only where Talos refuses every write before it acts. The owner's rule (Q71, 8 December
- * 2026): "never reboot a real machine. At most docker Talos VMs". So every node must run in docker on Talos 1.12 or
+ * The live write test runs only where Talos refuses every write before it acts. The rule: never
+ * reboot a real machine, at most Talos in docker. So every node must run in docker on Talos 1.12 or
  * newer, and there is no option, environment variable or property that lifts it. A live cluster comes only from
  * [LiveCluster], the one test source that reads the environment, and it hands out sessions with writes only after it
  * asked [LiveWriteGuard] on the cluster's own answers and got a yes. The one other way to a write is [LiveVmCluster]'s, to the
@@ -55,7 +55,7 @@ class LiveWriteGuardTest {
     }
 
     /**
-     * Q71, reviews M1 and L-d: only [LiveCluster] reads the environment, of every source of the repository but the build
+     * Only [LiveCluster] reads the environment, of every source of the repository but the build
      * scripts, so a test gets a live cluster from it or not at all. A scan for "reads the environment and writes" missed
      * a second function, a helper in another file and calls it did not know, and a scan of the test source sets alone
      * missed a helper in a test-support module's main set; this one asks nothing of what the test does next.
@@ -77,7 +77,7 @@ class LiveWriteGuardTest {
     }
 
     /**
-     * Review L-d: a talosconfig needs no environment to be read, a fixed path will do. So outside the gateway, the app and
+     * A talosconfig needs no environment to be read, a fixed path will do. So outside the gateway, the app and
      * [LiveCluster], only the tests listed name what imports a talosconfig or connects to a cluster, and each of them
      * works against `FakeApid` or the test PKI, or is the shrunk gateway's probe, which writes nothing.
      */
@@ -213,7 +213,7 @@ class LiveWriteGuardTest {
         )
     }
 
-    /** The scans above, on the shapes the review found past the earlier scan, and on ways to name the environment. */
+    /** The scans above, on the shapes that got past an earlier scan, and on ways to name the environment. */
     @Test
     fun theRulesCatchTheWaysAround() {
         val elsewhere = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/"
@@ -490,9 +490,9 @@ class LiveWriteGuardTest {
             "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/WriteGateArchitectureTest.kt",
             // The Kotlin compiler, the class path and the snippets of the capabilityFence task, to compile the forgeries.
             "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/CapabilityFenceTest.kt",
-            // The build's id, the modules and their compilations, to read the write fence's reports (M4-5).
+            // The build's id, the modules and their compilations, to read the write fence's reports.
             "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/WriteFenceReportsTest.kt",
-            // The write channel's ABI dump, which its bytecode test reads (A3 review L2).
+            // The write channel's ABI dump, which its bytecode test reads.
             "data-talos-writes/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/writes/WriterBytecodeTest.kt",
             // The repository root, for the bundled fonts.
             "ui-kit/src/desktopTest/kotlin/io/github/johnnycube/poctos/ui/theme/BundledGlyphsTest.kt",
@@ -510,7 +510,7 @@ class LiveWriteGuardTest {
         /** Where the gateway and the app build sessions for real. */
         val PRODUCTION = listOf("data-talos/src/jvmMain/", "data-talos-writes/src/jvmMain/", "app-android/src/main/")
 
-        /** The write channel's test, whose client is a fake that records its calls (M4-5, step A2). */
+        /** The write channel's test, whose client is a fake that records its calls. */
         val CLIENT_FAKES = setOf(
             "data-talos-writes/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/writes/TalosWriteChannelsTest.kt",
         )

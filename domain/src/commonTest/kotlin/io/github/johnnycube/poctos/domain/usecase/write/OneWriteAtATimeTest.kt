@@ -51,7 +51,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
- * P2-34 (spec, "One write at a time"): nothing is sent to a machine while an earlier write to it has no end, whichever
+ * Spec, "One write at a time": nothing is sent to a machine while an earlier write to it has no end, whichever
  * screen, registration or run of the app sent that one; and that always ends.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -668,7 +668,7 @@ class OneWriteAtATimeTest {
         assertEquals(earlier, reboot())
     }
 
-    /** Second review of P2-34: one failed look and a machine that never restarted free nothing. */
+    /** One failed look and a machine that never restarted free nothing. */
     @Test
     fun aFailedLookAndAMachineThatRunsDoNotEndTheHold() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)

@@ -15,7 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** The import on the real tables: what the database refuses must not leave a private key in the vault (P2-32). */
+/** The import on the real tables: what the database refuses must not leave a private key in the vault. */
 class ImportOnTheDatabaseTest {
     private val db = TestDatabase(EmptyCoroutineContext)
     private val clusters = SqlClusterRepository(db.database, EmptyCoroutineContext)

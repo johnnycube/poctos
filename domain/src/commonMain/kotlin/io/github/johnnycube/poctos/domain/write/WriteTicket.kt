@@ -19,7 +19,7 @@ enum class TicketRefusal { USED, EXPIRED, LOCKED, WINDOW_CLOSED }
  * authority that a test, a breach or Metro's generated factory built) is refused there. The ticket carries where its
  * write may go ([server]), and the channel sends on no client of another cluster. The private constructor and the factory internal to `domain` are defence
  * in depth: an internal constructor alone would not do, because another module calls one through a type alias without
- * a diagnostic (review of 9 December 2026). A ticket is bound to its cluster and its write, to the
+ * a diagnostic. A ticket is bound to its cluster and its write, to the
  * lock epoch and to the window it was confirmed in. [claim] checks all of it at the moment the gateway sends: after any
  * lock or trip to the background since the confirmation, once that window closed (even if a new one is open), after
  * [WriteWindow.TICKET_LIFETIME], and the second time, it hands out nothing. The gateway sends exactly what [claim]
@@ -52,7 +52,7 @@ class WriteTicket private constructor(
     }
 
     /**
-     * The write channel's way in (M4-5 step A2): the write to send, the first time, in time, while the lock state and the
+     * The write channel's way in: the write to send, the first time, in time, while the lock state and the
      * window are unchanged; else null. The channel asks [issuedBy] of the graph's window first, then takes the write
      * here, then compares its client with [server] and asks [stillAllowed] right before the call.
      */

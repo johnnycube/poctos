@@ -35,10 +35,10 @@ class MachineUseCases(
     val loadDisks: LoadDisks,
     val loadNetwork: LoadNetwork,
     val loadMounts: LoadMounts,
-    /** The member list's order across restarts (Q117). */
+    /** The member list's order across restarts. */
     val loadListSort: LoadListSort,
     val saveListSort: SaveListSort,
-    /** The way to the same cluster in pock8s (P2-8). */
+    /** The way to the same cluster in pock8s. */
     val findKubernetesApi: FindKubernetesApi,
     val checkPock8s: CheckPock8s,
     val openInPock8s: OpenInPock8s,

@@ -3,8 +3,8 @@ package io.github.johnnycube.poctos.domain.model
 import kotlin.time.Instant
 
 // The two writes of poctos (spec, "Writes"): reboot and shutdown of one machine. Nothing else changes a machine. The
-// upgrade was taken out again by the owner (Q66, 8 December 2026) and waits in the backlog for after 1.0. Force, the
-// staged upgrade and the power-cycle mode are not offered either (Q68): the gateway sends the library's defaults.
+// upgrade waits for after 1.0 (docs/ROADMAP.md), until there is more experience with writes. Force, the
+// staged upgrade and the power-cycle mode are not offered either: the gateway sends the library's defaults.
 
 /**
  * What a write does, and the Talos roles that may do it, as Talos 1.12 to 1.14 and v1.15.0-rc.0 check them
@@ -91,7 +91,7 @@ enum class NotSentReason {
     LAPSED,
 
     /**
-     * The write channel found the session's endpoints or CA other than the ones the user confirmed (M4-5, A2 review L6):
+     * The write channel found the session's endpoints or CA other than the ones the user confirmed:
      * the cluster's registration changed since, or the session is wired to another cluster. Nothing was sent.
      */
     SERVER_CHANGED,
@@ -113,7 +113,7 @@ enum class NotSentReason {
 
     /**
      * Right before the send, etcd's quorum or the only control plane node would not have survived the write, or poctos
-     * could not tell (Q67).
+     * could not tell.
      */
     ETCD_QUORUM,
 

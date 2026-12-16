@@ -10,7 +10,7 @@ import javax.crypto.spec.SecretKeySpec
 class Sealed(val iv: ByteArray, val ciphertext: ByteArray)
 
 /**
- * AES-256-GCM with the in-memory content key. The IV always comes from the cipher (security review, Vault 3): the
+ * AES-256-GCM with the in-memory content key. The IV always comes from the cipher: the
  * provider draws it at random for every encryption, so no code path can reuse one.
  */
 internal object Aead {
@@ -37,7 +37,7 @@ internal object Aead {
 }
 
 /**
- * Associated data that binds every ciphertext to its place (security review, Vault 3): the format version, the owner
+ * Associated data that binds every ciphertext to its place: the format version, the owner
  * kind and id (cluster or identity) and the entry name. A ciphertext copied to another entry, another cluster or another
  * format version fails authentication instead of decrypting as someone else's credential.
  */

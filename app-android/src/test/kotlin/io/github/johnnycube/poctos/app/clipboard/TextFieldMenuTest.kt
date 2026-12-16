@@ -31,7 +31,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Owner decision Q59 in a text field, such as the filter of a log: the menu adds Cut and Paste to Copy and Select all,
+ * In a text field, such as the filter of a log, the menu adds Cut and Paste to Copy and Select all,
  * and no other app. The selection menu of read-only text: `SelectionCopyTest`. Native graphics and API 30 for the same
  * reasons as there. Ported from pock8s.
  */

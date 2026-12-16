@@ -63,7 +63,7 @@ class KeystoreReauthVerifier(
             is AuthResult.Unavailable -> return Outcome.Failure(TalosFailure.Unexpected(result.reason))
             is AuthResult.Failed -> return Outcome.Failure(TalosFailure.Unexpected(result.reason))
         }
-        // A lock closes the prompt by cancelling this call; an answer that came in the same moment uses no key (P2-31).
+        // A lock closes the prompt by cancelling this call; an answer that came in the same moment uses no key.
         currentCoroutineContext().ensureActive()
         try {
             unlocked.doFinal(ByteArray(CHALLENGE_BYTES).also(random::nextBytes))

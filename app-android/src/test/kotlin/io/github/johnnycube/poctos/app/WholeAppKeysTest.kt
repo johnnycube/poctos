@@ -286,7 +286,7 @@ class WholeAppKeysTest {
     }
 
     /**
-     * Review M1: however the view of a write is closed while it has no answer, the machine's actions stay off, its
+     * However the view of a write is closed while it has no answer, the machine's actions stay off, its
      * Actions say why, and the view opens again. Then the same while the machine is followed.
      */
     @Test
@@ -315,7 +315,7 @@ class WholeAppKeysTest {
         assertEquals(1, sent())
     }
 
-    /** Review M2: the lock counts at once, not with the frame that takes the screens away. */
+    /** The lock counts at once, not with the frame that takes the screens away. */
     @Test
     fun `between the lock and the next frame no key does anything and the overview is empty`() {
         openMembers()
@@ -338,7 +338,7 @@ class WholeAppKeysTest {
         assertTrue(demo.homelab.calls.size > calls, "unlocked, Ctrl+R refreshes")
     }
 
-    /** Review L1: the first press moves the focus into the filter, which must not get the repeats of a key held a moment longer. */
+    /** The first press moves the focus into the filter, which must not get the repeats of a key held a moment longer. */
     @Test
     fun `a slash held in a log types nothing into its filter`() {
         openMachine()
@@ -357,7 +357,7 @@ class WholeAppKeysTest {
         assertEquals("/", filter(), "pressed again it is a character")
     }
 
-    /** Review L4: Android takes a held key away with a key up of its own when the window loses the focus. */
+    /** Android takes a held key away with a key up of its own when the window loses the focus. */
     @Test
     fun `an Esc that Android took away does nothing`() {
         openMembers()
@@ -372,8 +372,8 @@ class WholeAppKeysTest {
     }
 
     /**
-     * A key of [code] pressed in another window and held while that window closes, as Android hands it on (the walk of
-     * 0.6.0, H3: Enter held in the system's PIN prompt): its repeats, with the time of the press, then its release. [there]
+     * A key of [code] pressed in another window and held while that window closes, as Android hands it on (such as
+     * Enter held in the system's PIN prompt): its repeats, with the time of the press, then its release. [there]
      * happens while the other window has the focus, [back] once poctos has it again and before the first repeat.
      */
     private fun heldFromElsewhere(code: Int, meta: Int = 0, there: () -> Unit = {}, back: () -> Unit = {}) {
@@ -410,7 +410,7 @@ class WholeAppKeysTest {
         compose.onNodeWithTag(tag).assertIsFocused()
     }
 
-    /** H3 of the walk: the prompt's Enter, held on, closed the window that it had just opened. */
+    /** The prompt's Enter, held on, closed the window that it had just opened. */
     @Test
     fun `an Enter held in the prompt for the window presses nothing in poctos`() {
         openMachine()
@@ -467,7 +467,7 @@ class WholeAppKeysTest {
         return button.assertIsFocused()
     }
 
-    /** Q159: a reboot asks for the hostname, as a shutdown does. A press on its button, however long, does nothing before. */
+    /** A reboot asks for the hostname, as a shutdown does. A press on its button, however long, does nothing before. */
     @Test
     fun `a reboot needs the exact hostname`() {
         openSheet(MachineActionKind.REBOOT)
@@ -515,7 +515,7 @@ class WholeAppKeysTest {
         focusWindow(true)
     }
 
-    /** Review M1: Compose clicks on a canceled release as on any other, and the typed shutdown went out. */
+    /** Compose clicks on a canceled release as on any other, and the typed shutdown went out. */
     @Test
     fun `a press that Android took away does not confirm a typed shutdown`() = aPressTakenAwayConfirmsNothing(MachineActionKind.SHUTDOWN)
 
@@ -573,7 +573,7 @@ class WholeAppKeysTest {
         assertEquals("", typed())
     }
 
-    /** Review M2: the process dies in the background, so the saved state is there and the ViewModels are not. */
+    /** The process dies in the background, so the saved state is there and the ViewModels are not. */
     @Test
     fun `a typed name does not come back after the process died`() = theTypedNameDiesWithTheProcess(MachineActionKind.SHUTDOWN)
 
@@ -623,7 +623,7 @@ class WholeAppKeysTest {
     }
 
     /**
-     * H6 of the walk: `/` gives the filter the focus, and a keyboard app that is shown then sees the key before the
+     * `/` gives the filter the focus, and a keyboard app that is shown then sees the key before the
      * activity does. This one types every key down that reaches it, as Gboard does, and keeps the release.
      */
     @Test
@@ -679,7 +679,7 @@ class WholeAppKeysTest {
         assertFalse(takenFromKeyboardApp(KeyEvent.KEYCODE_A, repeat = 1))
     }
 
-    /** H4 of the walk: the sheet stood there after the unlock, its window long closed. */
+    /** The sheet stood there after the unlock, its window long closed. */
     @Test
     fun `a lock closes the sheet of a write and forgets the typed name`() = theLockTakesTheSheet(MachineActionKind.SHUTDOWN)
 

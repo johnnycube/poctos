@@ -143,7 +143,7 @@ class DocumentReaderTest {
     /**
      * The lock flipped with the last byte, before the read's watcher saw it (the main thread had not run yet): the check
      * at the handover still finds it. The flow tells each collector the value it holds then and nothing later, so only
-     * the handover's own look sees the lock (the breach the review planted removed that look).
+     * the handover's own look sees the lock (the planted breach removed that look).
      */
     @Test
     fun `a lock the watcher has not seen yet still keeps the bytes back`() = runBlocking {
@@ -204,7 +204,7 @@ class DocumentReaderTest {
 
     /**
      * A stream whose close throws after a full read: the read is unreadable, and the array it read, the one it would have
-     * handed over, is zeroed, not carried away unzeroed with the close's failure (U1 review: `use` did that). The stream
+     * handed over, is zeroed, not carried away unzeroed with the close's failure (`use` does that). The stream
      * holds the very array.
      */
     @Test
@@ -227,8 +227,8 @@ class DocumentReaderTest {
     }
 
     /**
-     * The reads belong to the reader's own supervisor, whatever job the context it was given holds (U1 review: a job in
-     * it replaced the supervisor, so one read that failed with an `Error` cancelled that job, and every later read was
+     * The reads belong to the reader's own supervisor, whatever job the context it was given holds (a job in
+     * it once replaced the supervisor, so one read that failed with an `Error` cancelled that job, and every later read was
      * never started and timed out).
      */
     @Test
@@ -250,8 +250,8 @@ class DocumentReaderTest {
     }
 
     /**
-     * Only the array handed over holds the text: every buffer the read grew out of is zeroed (the breach the review
-     * planted removed this zeroing; a stream that records the arrays it was given finds the key in them then).
+     * Only the array handed over holds the text: every buffer the read grew out of is zeroed (the planted
+     * breach removed this zeroing; a stream that records the arrays it was given finds the key in them then).
      */
     @Test
     fun `the arrays the read grows out of are zeroed`() = runBlocking {

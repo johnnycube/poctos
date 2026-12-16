@@ -23,7 +23,7 @@ import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 import cosi.resource.Metadata as CosiMetadata
 
-/** Where a node says the Kubernetes API is (P2-8): `KubePrismEndpoints`, and a member's API server port from discovery. */
+/** Where a node says the Kubernetes API is: `KubePrismEndpoints`, and a member's API server port from discovery. */
 class KubernetesAddressTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)
@@ -119,9 +119,8 @@ class KubernetesAddressTest {
     }
 
     /**
-     * N1: the address costs a read of these two kinds and nothing else; never the machine config, which `os:reader` may
-     * not read. Also when the node has no `k8s-cluster` entry, and no member of that id, where a fallback would ask more
-     * (S6 re-review, plant 9b).
+     * The address costs a read of these two kinds and nothing else; never the machine config, which `os:reader` may
+     * not read. Also when the node has no `k8s-cluster` entry, and no member of that id, where a fallback would ask more.
      */
     @Test
     fun onlyTheEndpointsAndDiscoveryAreAsked() = runBlocking<Unit> {

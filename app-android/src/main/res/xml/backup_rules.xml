@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Used by Android 11 (API 30, the minSdk) only; Android 12 and newer read data_extraction_rules.
      Backups are off through allowBackup="false". This file keeps adb and device-to-device backups
-     empty should that flag ever change, including device-protected storage (pock8s security review, finding 18). -->
+     empty should that flag ever change, including device-protected storage. -->
 <full-backup-content>
     <exclude domain="root" path="." />
     <exclude domain="file" path="." />

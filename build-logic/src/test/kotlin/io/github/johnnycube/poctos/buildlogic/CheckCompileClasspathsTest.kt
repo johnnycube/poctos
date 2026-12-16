@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Runs `checkCompileClasspaths` on a small build with Gradle TestKit (M4-5): the writes artifact, provided by an
+ * Runs `checkCompileClasspaths` on a small build with Gradle TestKit: the writes artifact, provided by an
  * included build that substitutes its published coordinates, is found by its identity in the resolved graph, also when
  * a renamed project substitutes it, and by content in a renamed jar; and a main classpath that reads a jar packed from
  * test output or a folder outside the build is refused, as neither is a resolved artifact or a module's main output.

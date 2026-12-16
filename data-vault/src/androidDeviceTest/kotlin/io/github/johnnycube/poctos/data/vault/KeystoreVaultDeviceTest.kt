@@ -105,7 +105,7 @@ class KeystoreVaultDeviceTest {
         // Not checked: info.isInvalidatedByBiometricEnrollment. The platform sets it for biometric-only keys alone
         // (AndroidKeyStoreSecretKeyFactorySpi, API 37). A key that also accepts the device credential is bound to the
         // screen lock's secure user id and not to the enrolled biometrics (KeyStore2ParameterUtils.addSids), so the flag
-        // reads false with or without a fingerprint: removing the screen lock is what invalidates this key (P2-14).
+        // reads false with or without a fingerprint: removing the screen lock is what invalidates this key.
         DeviceKeys.assertMatchesHardware(level, info)
     }
 
@@ -138,7 +138,7 @@ class KeystoreVaultDeviceTest {
 
     @Test
     fun changingThePinKeepsTheVaultKey() {
-        // The vault key is bound to the screen lock's secure user id, which a credential change keeps (P2-14).
+        // The vault key is bound to the screen lock's secure user id, which a credential change keeps.
         key.encryptCipher()
         try {
             DeviceLock.changePin(DeviceLock.PIN, OTHER_PIN)

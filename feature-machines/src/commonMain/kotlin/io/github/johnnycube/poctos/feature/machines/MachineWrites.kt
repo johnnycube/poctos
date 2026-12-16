@@ -468,7 +468,7 @@ private fun ReadySheet(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (Writ
     )
 }
 
-/** What remains of etcd while a control plane node is away: a quorum still, or the sheet would be a refusal (Q67). */
+/** What remains of etcd while a control plane node is away: a quorum still, or the sheet would be a refusal. */
 @Composable
 private fun EtcdWarning(risk: EtcdRisk.Remaining) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
@@ -482,7 +482,7 @@ private fun EtcdWarning(risk: EtcdRisk.Remaining) {
     }
 }
 
-/** Why a write to a control plane node is refused (Q67): nothing to confirm, and no way around it in the app. */
+/** Why a write to a control plane node is refused: nothing to confirm, and no way around it in the app. */
 @Composable
 private fun refusal(risk: EtcdRisk, hostname: String): String = when (risk) {
     is EtcdRisk.Remaining -> stringResource(Res.string.write_refused_quorum, hostname, risk.remaining, risk.voting, risk.needed)
@@ -588,7 +588,7 @@ internal data class NotSentWording(val words: StringResource, val wrapped: Boole
 
 /**
  * The wording of each reason. A server that changed since the confirmation has a sentence of its own, the same as
- * pock8s's (A2 review L6): it asks the user to confirm again, not only says what happened.
+ * pock8s's: it asks the user to confirm again, not only says what happened.
  */
 internal fun notSentWording(reason: NotSentReason): NotSentWording = when (reason) {
     NotSentReason.NO_WINDOW, NotSentReason.WINDOW_CLOSED -> NotSentWording(Res.string.write_not_sent_window, wrapped = true)

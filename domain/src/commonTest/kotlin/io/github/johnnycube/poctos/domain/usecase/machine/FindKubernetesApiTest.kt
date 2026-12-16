@@ -15,7 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Where the cluster's Kubernetes API is (P2-8): the endpoint a control plane node names, else one API server, else unknown. */
+/** Where the cluster's Kubernetes API is: the endpoint a control plane node names, else one API server, else unknown. */
 class FindKubernetesApiTest {
     private val cluster = DemoTalos.homelab.id
     private val sessions = FakeClusterSessions(DemoTalos::script)

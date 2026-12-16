@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-/** Security review, App lock 1: the first frame of a process is the lock screen; nothing of the app is composed. */
+/** The first frame of a process is the lock screen; nothing of the app is composed. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class LockGateTest {

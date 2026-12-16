@@ -78,7 +78,7 @@ class ImportClustersTest {
         assertTrue(clusters.all.isEmpty())
     }
 
-    /** Each context is told as it is stored, the one that a lock caught in the middle included (P2-24). */
+    /** Each context is told as it is stored, the one that a lock caught in the middle included. */
     @Test
     fun whatWasStoredIsToldAlsoToACancelledCaller() = runTest {
         val written = CompletableDeferred<Unit>()

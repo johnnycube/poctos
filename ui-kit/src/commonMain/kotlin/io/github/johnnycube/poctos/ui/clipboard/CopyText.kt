@@ -27,8 +27,8 @@ fun interface TextCopier {
     /**
      * Whether a sensitive copy of the app is still on the clipboard as far as the copier knows: true from such a copy
      * until it is cleared or replaced, here or by another app, or the app locks, whose clear runs then or as soon as the
-     * app can read the clipboard. A notice that says when the copy will be cleared goes when this turns false (pock8s's
-     * third device walk, S9: "Copied…" stayed after the lock had cleared it; the same in poctos's log). A state, not an
+     * app can read the clipboard. A notice that says when the copy will be cleared goes when this turns false
+     * ("Copied…" once stayed after the lock had cleared it). A state, not an
      * event, since the lock removes the screens that would hear it. Null when the copier cannot tell, which is the
      * default: the notice keeps its own time. The same as pock8s's.
      */

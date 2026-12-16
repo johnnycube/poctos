@@ -45,7 +45,7 @@ internal sealed interface Minted {
 }
 
 /**
- * The write windows, one per cluster (owner question 1), as pock8s's. Every cluster counts as production, so every write
+ * The write windows, one per cluster, as pock8s's. Every cluster counts as production, so every write
  * needs its cluster's window open (spec, "The write window").
  *
  * Only [OpenWriteWindow] opens one, with a proof of a fresh authentication that [verifier] redeems: [open] is internal,
@@ -75,7 +75,7 @@ class WriteWindow private constructor(
 ) {
     /**
      * Set by [forTests] alone: the graph's window never mints through [ticketForTests], whoever opted in, and the write
-     * channel's test entry builds a channel only on a window built so (M4-5 A2 review L2).
+     * channel's test entry builds a channel only on a window built so.
      */
     var builtForTests = false
         private set

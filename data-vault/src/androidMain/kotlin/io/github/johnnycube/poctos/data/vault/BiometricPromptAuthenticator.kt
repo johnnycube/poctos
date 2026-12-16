@@ -45,7 +45,7 @@ class ForegroundActivities : Application.ActivityLifecycleCallbacks {
 
 /**
  * [UserAuthenticator] on androidx BiometricPrompt with a `CryptoObject`: strong biometrics or the device credential,
- * never weak biometrics (security review, App lock 2). The cipher that comes back is the one the Keystore unlocked for
+ * never weak biometrics. The cipher that comes back is the one the Keystore unlocked for
  * a single operation; there is no path that reports success without it.
  */
 class BiometricPromptAuthenticator(private val activities: ForegroundActivities) : UserAuthenticator {

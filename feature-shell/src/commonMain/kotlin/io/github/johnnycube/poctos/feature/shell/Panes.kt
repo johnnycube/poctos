@@ -8,7 +8,7 @@ import io.github.johnnycube.poctos.ui.layout.LayoutClass
 /**
  * What the content area shows: one route, a member list with the machine of its selected row beside it, or a machine
  * with one of its logs or areas (disks, network, mounts) beside it. [emptyDetail]: a member list with no machine open
- * on a window that has the room for one, so the pane beside it says so (Q117), as pock8s's list beside its detail does.
+ * on a window that has the room for one, so the pane beside it says so, as pock8s's list beside its detail does.
  */
 data class Panes(val primary: Route, val secondary: Route? = null, val emptyDetail: Boolean = false)
 

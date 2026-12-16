@@ -72,8 +72,8 @@ class LockPlatformTest {
 
     /**
      * Android 14 and newer freeze a cached app and hold its screen-off broadcast until it returns, after its first frame
-     * (pock8s's freezer findings, 2026-12-10). A device that slept had its screen off: the lock comes in the return
-     * itself, before the foreground, so nothing of a cluster is drawn first (pock8s's review, App lock 1).
+     * (measured on an Android 17 emulator). A device that slept had its screen off: the lock comes in the return
+     * itself, before the foreground, so nothing of a cluster is drawn first.
      */
     @Test
     fun `a device that slept while the app was away locks it on return, before the foreground`() {
@@ -129,7 +129,7 @@ class LockPlatformTest {
         assertEquals(listOf("lock"), signals.events, "the screen is off: lock, even when locked already")
     }
 
-    /** The clipboard hears every screen-off first, inside the broadcast, before the lock begins (second device walk, S1). */
+    /** The clipboard hears every screen-off first, inside the broadcast, before the lock begins. */
     @Test
     fun `a screen-off reaches the clipboard before the lock`() {
         val signals = RecordingSignals()

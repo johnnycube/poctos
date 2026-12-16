@@ -1,4 +1,4 @@
--- 0.6.x: the sort order of a cluster's lists across restarts (ListSort.sq, Q117). Adds one table and changes no
+-- 0.6.x: the sort order of a cluster's lists across restarts (ListSort.sq). Adds one table and changes no
 -- existing row.
 CREATE TABLE list_sort (
     cluster_id TEXT NOT NULL REFERENCES cluster (id) ON DELETE CASCADE,

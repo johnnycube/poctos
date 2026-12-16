@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * What is copied or pasted never reaches a log (review of 0.5.1, B1p, L3): a log line or a pasted talosconfig may hold a
+ * What is copied or pasted never reaches a log: a log line or a pasted talosconfig may hold a
  * secret, and this package catches a clip Android refused, where a log call would be the natural next line. No source
  * of `app/clipboard` may name a way to keep or send a text but the clipboard itself: no print or log, no exception that
  * carries a value, no file, network, intent, notification or trace.

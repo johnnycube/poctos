@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The write fence's classpath rule and the gateways' target rule (M4-5). The same in pock8s and poctos. */
+/** The write fence's classpath rule and the gateways' target rule. The same in pock8s and poctos. */
 class CompileClasspathRulesTest {
     private val repository = File("/repo")
     private val flag = "-Xsome-level=QUIET:error"
@@ -112,7 +112,7 @@ class CompileClasspathRulesTest {
         assertEquals(1, found.size, "$found")
         assertTrue("resolves the writes artifact (io.github.johnnycube:talos-kmp-writes, project :talos-kmp-writes of build :talos-kmp)" in found.single(), found.single())
         // From a repository, as a platform artifact, as a project of an included build under another group, or as a
-        // renamed project that substitutes what the dependents requested (review L1).
+        // renamed project that substitutes what the dependents requested.
         val published = ResolvedModule("io.github.johnnycube:talos-kmp-writes-jvm", null, null, listOf("jvmApiElements-published"), emptyList())
         val renamed = ResolvedModule("org.example:writes", ":lib", ":talos-kmp-writes", listOf("jvmApiElements"), emptyList())
         val substitutedByARenamedProject = ResolvedModule(
@@ -131,7 +131,7 @@ class CompileClasspathRulesTest {
             "/elsewhere/talos-kmp/talos-kmp-writes/build/libs/talos-kmp-writes-jvm-0.3.0.jar",
             "/home/u/.gradle/caches/talos-kmp-writes-0.3.0.jar",
             "/elsewhere/talos-kmp/talos-kmp-writes/build/classes/kotlin/jvm/main",
-            // Review L2: a renamed jar and a plain class folder that hold the writes package.
+            // A renamed jar and a plain class folder that hold the writes package.
             "/home/u/.gradle/caches/renamed.jar",
             "/home/u/.gradle/caches/plain/classes",
         ).forEach { file ->
@@ -157,7 +157,7 @@ class CompileClasspathRulesTest {
         assertEquals(emptyList(), violations("app-android", compilation(name = "android/debugUnitTest", main = false, arguments = fixture)))
     }
 
-    /** M4-7: only the confirmation sheet's module makes confirmations in main code; every test may. */
+    /** Only the confirmation sheet's module makes confirmations in main code; every test may. */
     @Test
     fun `the confirmation marker belongs to the confirmation sheet's module and the tests`() {
         val marked = listOf(flag, "-opt-in=app.guard.ConfirmationMarker")
@@ -180,7 +180,7 @@ class CompileClasspathRulesTest {
     @Test
     fun `a main compilation reads only what it can explain, wherever it lies`() {
         listOf(
-            // Review M3: test output packed into a jar of the module's build output, by any name.
+            // Test output packed into a jar of the module's build output, by any name.
             "/repo/domain/build/libs/domain-helpers.jar",
             "/repo/domain/build/classes/kotlin/jvm/test",
             "/repo/domain/build/intermediates/javac/debugUnitTest/classes",
@@ -206,7 +206,7 @@ class CompileClasspathRulesTest {
     }
 
     /**
-     * A1 review pass 3: a build file adds test output to a project's own main variant as an extra outgoing artifact. The
+     * A build file adds test output to a project's own main variant as an extra outgoing artifact. The
      * artifact resolves from `jvmApiElements` like the jar, so a project of this build explains a file only as a main
      * output: its class folders or an archive its main targets' own tasks pack. A project of an included build still
      * explains its resolved artifacts.
@@ -225,7 +225,7 @@ class CompileClasspathRulesTest {
         assertEquals(emptyList(), violations("data-talos", compilation(files = listOf(domainJar, included), artifacts = listOf(artifact(domainJar, "domain"), fromIncluded))))
     }
 
-    /** A1 review pass 3: of a platform's folders, only its libraries explain a file, not anything put beside them. */
+    /** Of a platform's folders, only its libraries explain a file, not anything put beside them. */
     @Test
     fun `a platform explains only its own libraries`() {
         val konan = "/home/u/.konan/kotlin-native-prebuilt-linux-x86_64-2.5.0"
@@ -255,7 +255,7 @@ class CompileClasspathRulesTest {
         assertEquals(1, found.size, "$found")
         assertTrue("not one of its main variants with its own capability" in found.single(), found.single())
         assertEquals(1, violations("data-talos", compilation(modules = listOf(project("domain", "testElements"), client))).size)
-        // The confirmation pass of A1 (M3): a custom variant, under another capability or the project's own, and a main
+        // A custom variant, under another capability or the project's own, and a main
         // variant under another capability; by its full group and name, not the name alone.
         listOf(
             project("domain", "helperElements", "evil:domain"),

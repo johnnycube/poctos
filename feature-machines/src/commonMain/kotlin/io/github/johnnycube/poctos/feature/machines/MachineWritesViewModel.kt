@@ -175,7 +175,7 @@ class MachineWritesViewModel(
             }
         }
         // After an unlock the progress goes on from where the lock stopped it. Why a window did not open before the lock is
-        // old by then: the screen that goes off can fail the prompt a moment before the lock closes it (P2-31).
+        // old by then: the screen that goes off can fail the prompt a moment before the lock closes it.
         viewModelScope.launch {
             useCases.observeReloads().drop(1).collect {
                 mutableState.update { it.copy(windowNotice = null) }
@@ -221,7 +221,7 @@ class MachineWritesViewModel(
         if (mutableState.value.requestingWindow) return
         mutableState.update { it.copy(requestingWindow = true, windowNotice = null) }
         viewModelScope.launch {
-            // Work of the unlocked app: a lock closes the prompt at once, as it closes the unlock prompt (P2-31).
+            // Work of the unlocked app: a lock closes the prompt at once, as it closes the unlock prompt.
             useCases.whileUnlocked {
                 val answer = useCases.requestWriteWindow(route.cluster)
                 val notice = answer.takeUnless { it is WindowRequest.Opened || it == WindowRequest.Cancelled }

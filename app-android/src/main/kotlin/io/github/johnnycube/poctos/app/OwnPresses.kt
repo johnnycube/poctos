@@ -10,7 +10,7 @@ import android.view.KeyEvent
  * Android hands a key that is still held to the window that gets the focus next: its repeats, as key downs that count on
  * ([KeyEvent.getRepeatCount]) and keep the time of the press ([KeyEvent.getDownTime]), then its release. Compose does not
  * look at the count, so the first repeat pressed whatever had the focus and the release clicked it: the Enter that
- * confirmed the system's prompt for the write window, held three seconds, closed that window again (the walk of 0.6.0, H3).
+ * confirmed the system's prompt for the write window, held three seconds, closed that window again.
  *
  * A press is the window's own from its first key down. That one may never come here: a keyboard app may take it, and after
  * a touch Android itself may take a first arrow key to bring the focus back. So a later part counts too when the key went

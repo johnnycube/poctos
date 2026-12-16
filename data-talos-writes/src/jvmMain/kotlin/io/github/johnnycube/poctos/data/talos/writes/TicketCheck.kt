@@ -14,18 +14,18 @@ import java.security.MessageDigest
 import kotlin.io.encoding.Base64
 
 /**
- * The channel's last word on a write (M4-5 step A3): talos-kmp asks it right before every endpoint attempt of the write
+ * The channel's last word on a write: talos-kmp asks it right before every endpoint attempt of the write
  * leaves, with exactly what that attempt sends ([OutgoingWrite]). It says yes only when all of these hold at that moment:
  *
  * - the attempt goes to one of the endpoints the user confirmed ([WriteTicket.server], read by the window from its own
- *   repository), whatever cluster the gateway wired the client to (Q13), and over a connection that trusts exactly the
+ *   repository), whatever cluster the gateway wired the client to, and over a connection that trusts exactly the
  *   confirmed cluster's CA: `OutgoingWrite.trust`, which talos-kmp fills in from the client's own TLS setup, must be
  *   [TrustKind.CUSTOM_CA] with the SHA-256 of every certificate of the stored CA PEM, in order ([trustOf]). Another CA,
  *   one more or one fewer certificate, another order, or a trust the library cannot name ([TrustKind.UNKNOWN]) is
  *   another server;
  * - the attempt is exactly the [expected] write the ticket handed out: the same action, reboot or shutdown, the same node,
- *   the default reboot mode, no force (Q68). Any other action is refused, one that a later talos-kmp adds too: the library
- *   has no upgrade in 1.0, and this is what refuses it when it comes back (Q66);
+ *   the default reboot mode, no force. Any other action is refused, one that a later talos-kmp adds too: the library
+ *   has no upgrade in 1.0, and this is what refuses it when it comes back;
  * - the ticket is still good ([WriteTicket.stillAllowed]): not expired, the app not locked or in the background since the
  *   confirmation, the same window still open. So a lock or a closed window during the library's own waits (an endpoint
  *   that cannot be reached before the next is tried) stops the write.

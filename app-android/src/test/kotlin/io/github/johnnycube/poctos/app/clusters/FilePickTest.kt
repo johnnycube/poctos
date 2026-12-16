@@ -119,7 +119,7 @@ class FilePickTest {
 
     /**
      * The very array the read handed over is zero once the decoding is done, here a refusal. A file longer than the limit
-     * makes the handed-over array the last one the provider filled, so the stream holds it (the breach the review planted
+     * makes the handed-over array the last one the provider filled, so the stream holds it (the planted breach
      * removed the decoder's zeroing, and a shorter file's copy hid it).
      */
     @Test
@@ -160,7 +160,7 @@ class FilePickTest {
     }
 
     /**
-     * The gate passed, then the app locked while the provider was still delivering (the breach the review planted: a
+     * The gate passed, then the app locked while the provider was still delivering (the planted breach: a
      * read that finished behind the lock was handed over). Nothing reaches the locked app, and what was read is zero.
      */
     @Test

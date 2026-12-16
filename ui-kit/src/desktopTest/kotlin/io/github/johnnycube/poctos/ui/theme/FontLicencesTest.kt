@@ -14,7 +14,7 @@ import kotlin.test.fail
  * file of each set. The texts are copied unchanged from pinned sources, so the NOTICE records the SHA-256 of each; an
  * editor that trims whitespace or a hand edit would make the copy differ from the source it names. This test holds the
  * folder and the NOTICE together: every file the NOTICE names is here, every recorded sum matches, and every file here
- * is named (P2-19).
+ * is named.
  *
  * A name counts as named when it stands on its own in the NOTICE: `requirements.txt` in `ui-kit/tools/requirements.txt`
  * or `LICENSE.txt` at the end of an address are paths elsewhere, not files of this folder.

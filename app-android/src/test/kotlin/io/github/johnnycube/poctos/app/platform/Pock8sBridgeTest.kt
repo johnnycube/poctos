@@ -38,7 +38,7 @@ import java.security.MessageDigest
 
 /**
  * Robolectric 4.18 has no `hasSigningCertificate`: answered here from the signer a test installed the package with. Android's
- * own answer is for the walk on a device.
+ * own answer needs a device.
  */
 @Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
 class SigningPackageManager : ShadowApplicationPackageManager() {
@@ -53,7 +53,7 @@ class SigningPackageManager : ShadowApplicationPackageManager() {
     }
 }
 
-/** What leaves poctos for pock8s, and to whom (P2-8; spec, "Open in pock8s"). */
+/** What leaves poctos for pock8s, and to whom (spec, "Open in pock8s"). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30, 36], application = Application::class, shadows = [SigningPackageManager::class])

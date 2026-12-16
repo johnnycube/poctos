@@ -1,6 +1,6 @@
 package io.github.johnnycube.poctos.domain.model
 
-// The logs of a machine (backlog P2-2): a system service's log or the kernel log, followed. Lines live in memory only:
+// The logs of a machine: a system service's log or the kernel log, followed. Lines live in memory only:
 // a log may hold a token or a password, so nothing of it is ever stored, saved or put on a route.
 
 /** Which log of a machine. */

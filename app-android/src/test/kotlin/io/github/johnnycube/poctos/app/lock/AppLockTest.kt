@@ -90,7 +90,7 @@ class AppLockTest {
     }
 
     /**
-     * pock8s's S9, shared: the unlock prompt holds the window's focus, and a clipboard clear refused under it is tried
+     * The unlock prompt holds the window's focus, and a clipboard clear refused under it is tried
      * again when it closes, whatever the outcome: unlocked, cancelled, failed, or closed by a lock.
      */
     @Test
@@ -152,7 +152,7 @@ class AppLockTest {
     }
 
     /**
-     * Review of 0.5.1, M1: the screen-off lock composes the lock screen while the window may still have the focus, and
+     * The screen-off lock composes the lock screen while the window may still have the focus, and
      * the gate asks at once. A prompt then went unseen and used up the lock's one prompt; now nothing is asked and the
      * prompt comes on the return, once.
      */
@@ -221,7 +221,7 @@ class AppLockTest {
     }
 
     /**
-     * P2-31: the write window's prompt is work of the unlocked app. A lock closes it before the clipboard's clear runs
+     * The write window's prompt is work of the unlocked app. A lock closes it before the clipboard's clear runs
      * (`onLock`), and the next unlock prompt comes after both: the order the clear at the window's focus depends on.
      */
     @Test
@@ -257,7 +257,7 @@ class AppLockTest {
         assertEquals(listOf("unlock prompt", "prompt closed", "clear", "unlock prompt"), order)
     }
 
-    /** P2-32: the vault is swept once the app shows, after every unlock and after no other end of the prompt. */
+    /** The vault is swept once the app shows, after every unlock and after no other end of the prompt. */
     @Test
     fun `every unlock and nothing else runs what follows it`() = runTest {
         val seen = mutableListOf<LockState>()
@@ -322,7 +322,7 @@ class AppLockTest {
         assertEquals(VaultState.Locked, vault.state.value)
     }
 
-    /** The owner's report after v0.1.0: a login that took over a minute in the browser was lost to the lock. */
+    /** Once reported: a login that took over a minute in the browser was lost to the lock. */
     @Test
     fun `nothing reopens a session until the unlock`() = runTest {
         val lock = unlocked()

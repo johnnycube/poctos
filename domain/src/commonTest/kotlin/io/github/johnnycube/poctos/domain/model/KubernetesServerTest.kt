@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** The address of a Kubernetes API server that may leave poctos (P2-8): a node reports it, so every form is hostile until read. */
+/** The address of a Kubernetes API server that may leave poctos: a node reports it, so every form is hostile until read. */
 class KubernetesServerTest {
     private fun url(host: String, port: Long = 6443): String? = KubernetesServer.of(host, port)?.url
 

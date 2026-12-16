@@ -105,7 +105,7 @@ class SendMachineWriteTest {
     fun theFrictionMustBeAnsweredExactly() = runTest {
         kit.openWindow()
         val notConfirmed = WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
-        // Q159: a reboot asks the same as a shutdown, and nothing else answers it.
+        // A reboot asks the same as a shutdown, and nothing else answers it.
         for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
             for (typed in listOf("Talos-worker-1", "talos-worker-1 ", "talos-worker-2", "")) {
                 assertEquals(
@@ -120,7 +120,7 @@ class SendMachineWriteTest {
     }
 
     /**
-     * Q96: a read-only registration of the same server next to the admin one changes nothing for a write through the
+     * A read-only registration of the same server next to the admin one changes nothing for a write through the
      * admin one: every registration asks the action's friction today, so the strictest is the same (`WriteDecisionsTest`).
      */
     @Test
@@ -149,8 +149,8 @@ class SendMachineWriteTest {
 
     /**
      * A second copy of the use case, on the app's one window but with a repository of its own that makes a reader
-     * certificate an admin, gets no ticket: the window reads the role from its own repository (review of 9 December
-     * 2026). The friction is the window's own reading too: a confirmation weaker than the action's is refused there,
+     * certificate an admin, gets no ticket: the window reads the role from its own repository.
+     * The friction is the window's own reading too: a confirmation weaker than the action's is refused there,
      * whatever the use case checked.
      */
     @Test
@@ -229,7 +229,7 @@ class SendMachineWriteTest {
     }
 
     /**
-     * Review R2-4: the plan asked the node minutes ago; by the send its address may belong to another machine. The node
+     * The plan asked the node minutes ago; by the send its address may belong to another machine. The node
      * is asked again right before the ticket is claimed, and the write goes nowhere else.
      */
     @Test
@@ -247,7 +247,7 @@ class SendMachineWriteTest {
         assertEquals(WriteResult.Accepted("actor-1"), reboot())
     }
 
-    /** Review R2-4: a node that cannot say what it is right before the send gets nothing, and nothing left. */
+    /** A node that cannot say what it is right before the send gets nothing, and nothing left. */
     @Test
     fun aNodeThatCannotSayWhatItIsByTheSendGetsNothing() = runTest {
         kit.openWindow()
@@ -258,7 +258,7 @@ class SendMachineWriteTest {
     }
 
     /**
-     * Q67: the plan judged etcd minutes ago; by the send a second control plane node may be down. Judged again right
+     * The plan judged etcd minutes ago; by the send a second control plane node may be down. Judged again right
      * before the ticket is claimed, a write that would leave etcd without its quorum is not sent.
      */
     @Test
@@ -283,7 +283,7 @@ class SendMachineWriteTest {
     }
 
     /**
-     * Second review of P2-34: the log writes the started row, but too late for the send. Nothing left, and the log says so:
+     * The log writes the started row, but too late for the send. Nothing left, and the log says so:
      * the next sheet asks about no unknown outcome.
      */
     @Test
@@ -349,7 +349,7 @@ class SendMachineWriteTest {
         assertEquals(2, writes.sent.size)
     }
 
-    /** Review L4: a write that was not sent does not stand in for the unknown one before it. */
+    /** A write that was not sent does not stand in for the unknown one before it. */
     @Test
     fun aWriteThatWasNotSentDoesNotClearAnUnknownOutcome() = runTest {
         kit.openWindow()
@@ -395,7 +395,7 @@ class SendMachineWriteTest {
 
     /**
      * A send that never answers, run beside the test: its result is read only once it completed, and the hold is let
-     * go at the end, so a send without its bound fails the test at once instead of hanging it (review M3).
+     * go at the end, so a send without its bound fails the test at once instead of hanging it.
      */
     private fun TestScope.neverAnswered(block: suspend () -> WriteResult, check: (Deferred<WriteResult>) -> Unit) {
         writes.hold = CompletableDeferred()
@@ -421,7 +421,7 @@ class SendMachineWriteTest {
     }
 
 
-    /** Review M2: whatever the sender throws, the started row gets its outcome and nothing escapes. */
+    /** Whatever the sender throws, the started row gets its outcome and nothing escapes. */
     @Test
     fun anExceptionFromTheSenderIsAnUnknownOutcome() = runTest {
         kit.openWindow()
@@ -441,7 +441,7 @@ class SendMachineWriteTest {
         )
     }
 
-    /** Review L1: a machine without a name is confirmed by nothing, not by typing nothing. */
+    /** A machine without a name is confirmed by nothing, not by typing nothing. */
     @Test
     fun aBlankHostnameIsNeverConfirmed() = runTest {
         kit.openWindow()
@@ -469,7 +469,7 @@ class SendMachineWriteTest {
     }
 
     /**
-     * A full lock while the write's attempt waits for its TLS handshake (poctos A4, 10 December 2026): the session closes,
+     * A full lock while the write's attempt waits for its TLS handshake: the session closes,
      * talos-kmp ends the client's sockets and says, moments later, that nothing left. That answer is believed, not
      * overtaken by the close: nothing was sent, which the user can act on, where an unknown outcome asks them to check.
      */

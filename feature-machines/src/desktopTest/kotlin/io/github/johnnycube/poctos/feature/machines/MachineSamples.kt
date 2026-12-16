@@ -66,7 +66,7 @@ internal object MachineSamples {
         etcd = homelab.take(3).associate { it.member.node to Outcome.Success(it.etcdStatus!!) },
     )
 
-    /** The way to pock8s above a healthy cluster's machines (P2-8). */
+    /** The way to pock8s above a healthy cluster's machines. */
     val bridge = Pock8sBridge(Pock8sState.READY, KubernetesApi.ClusterEndpoint(KubernetesServer.of("k8s.homelab.example", 6443)!!))
     val membersBridge = membersHealthy.copy(bridge = bridge)
 
@@ -96,7 +96,7 @@ internal object MachineSamples {
             detail = "10.20.0.11:50000 does not speak TLS 1.3, the only version this client accepts",
         ),
     )
-    /** P2-11: the endpoint is a load balancer whose name apid's certificate lacks; the names come from the certificate. */
+    /** The endpoint is a load balancer whose name apid's certificate lacks; the names come from the certificate. */
     val membersNameMismatch = MembersState(
         loading = false,
         failure = TalosFailure.ServerNameMismatch(
@@ -111,7 +111,7 @@ internal object MachineSamples {
     )
     val membersEmpty = MembersState(loading = false)
 
-    /** The member list refused for the certificate's roles (Q117): not an error to retry away, said as such. */
+    /** The member list refused for the certificate's roles: not an error to retry away, said as such. */
     val membersDenied = MembersState(
         loading = false,
         failure = TalosFailure.PermissionDenied("rpc error: code = PermissionDenied desc = not authorized"),

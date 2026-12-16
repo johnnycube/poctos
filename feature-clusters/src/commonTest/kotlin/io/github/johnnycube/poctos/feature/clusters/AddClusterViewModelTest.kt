@@ -103,7 +103,7 @@ class AddClusterViewModelTest {
         assertEquals(setOf("admin"), add.state.value.selected)
     }
 
-    /** P2-11: an Omni-only talosconfig reaches the contexts step, with its reason and nothing to choose or review. */
+    /** An Omni-only talosconfig reaches the contexts step, with its reason and nothing to choose or review. */
     @Test
     fun anOmniOnlyTalosconfigShowsItsReasonWithNothingToChoose() = runTest {
         val omni = Fixtures.omniContext()
@@ -208,7 +208,7 @@ class AddClusterViewModelTest {
         return add
     }
 
-    /** P2-24: the second of three is being stored when the lock comes; it is stored whole, and the third never starts. */
+    /** The second of three is being stored when the lock comes; it is stored whole, and the third never starts. */
     @Test
     fun anImportThatALockCutShortSaysWhatItStored() = runTest {
         val slow = SlowVault(vault, "id-2", first = false)
@@ -386,7 +386,7 @@ class AddClusterViewModelTest {
         assertFalse(add.consumesBack)
     }
 
-    /** P2-4's acceptance: the same talosconfig gives the same contexts whether it came from a file, a paste or a QR code. */
+    /** The same talosconfig gives the same contexts whether it came from a file, a paste or a QR code. */
     @Test
     fun theSameTalosconfigGivesTheSameContextsFromEverySource() = runTest {
         reader.result = Outcome.Success(TalosconfigPreview("lab", listOf(lab, admin, broken)))
@@ -404,7 +404,7 @@ class AddClusterViewModelTest {
         assertFalse(file.scanned)
     }
 
-    /** Q141: an admin key from a QR code is imported like one from a file, after the same visible warning. */
+    /** An admin key from a QR code is imported like one from a file, after the same visible warning. */
     @Test
     fun aScannedAdminKeyGetsTheRoleWarningOfAFileAndImports() = runTest {
         reader.result = Outcome.Success(TalosconfigPreview("admin", listOf(admin)))
@@ -449,7 +449,7 @@ class AddClusterViewModelTest {
         assertNull(add.state.value.failure)
     }
 
-    /** A code of a series (or one beyond a single code's capacity) is refused before anything reads it (Q140). */
+    /** A code of a series (or one beyond a single code's capacity) is refused before anything reads it. */
     @Test
     fun aTooLargeQrCodeIsRefusedWithItsReason() = runTest {
         val add = viewModel()
@@ -530,7 +530,7 @@ class AddClusterViewModelTest {
         assertEquals(AddClusterState(), add.state.value)
     }
 
-    /** A double tap on "Open file", or "Open file" and "Scan a QR code" at once, opens one picker (pock8s S5b review). */
+    /** A double tap on "Open file", or "Open file" and "Scan a QR code" at once, opens one picker. */
     @Test
     fun aDoubleTapOpensOnePicker() = runTest {
         val add = viewModel()

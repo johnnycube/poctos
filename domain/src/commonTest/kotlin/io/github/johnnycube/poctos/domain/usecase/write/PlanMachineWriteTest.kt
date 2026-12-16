@@ -58,7 +58,7 @@ class PlanMachineWriteTest {
         )
     }
 
-    /** Q67: one of three members is down already; rebooting a second would leave one of three, below the quorum of two. */
+    /** One of three members is down already; rebooting a second would leave one of three, below the quorum of two. */
     @Test
     fun aSecondControlPlaneNodeOfThreeIsRefusedWhileOneIsDown() = runTest {
         kit.openWindow()
@@ -187,7 +187,7 @@ class PlanMachineWriteTest {
         kit.session.machines[node] = kit.session.machines.getValue(node).copy(identity = identity)
     }
 
-    /** Review M1: the address discovery named now belongs to another machine; the typed name would not protect it. */
+    /** The address discovery named now belongs to another machine; the typed name would not protect it. */
     @Test
     fun aNodeThatAnswersWithAnotherHostnameGetsNoWrite() = runTest {
         kit.openWindow()
@@ -201,7 +201,7 @@ class PlanMachineWriteTest {
     }
 
     /**
-     * Review R2-1: discovery and the node both name it with its domain (`talos-worker-1.lan`), and that full name is
+     * Discovery and the node both name it with its domain (`talos-worker-1.lan`), and that full name is
      * compared exactly. The same hostname in another domain is another machine; a prefix is not a match.
      */
     @Test
@@ -222,7 +222,7 @@ class PlanMachineWriteTest {
         )
     }
 
-    /** Review L1: a node without a name could be confirmed by typing nothing. */
+    /** A node without a name could be confirmed by typing nothing. */
     @Test
     fun aNodeWithoutAHostnameGetsNoWrite() = runTest {
         kit.openWindow()
@@ -240,7 +240,7 @@ class PlanMachineWriteTest {
         assertEquals(WritePlan.Unverified(TalosFailure.Timeout), plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
     }
 
-    /** Review M1: discovery's type is not the node's. The node's answer decides the etcd warning and the target. */
+    /** Discovery's type is not the node's. The node's answer decides the etcd warning and the target. */
     @Test
     fun aControlPlaneNodeThatDiscoveryCallsUnknownIsWarnedAboutAsOne() = runTest {
         kit.openWindow()

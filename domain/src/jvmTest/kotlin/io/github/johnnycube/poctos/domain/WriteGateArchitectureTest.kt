@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * The domain's half of "only through `SendMachineWrite`" (CONTRIBUTING.md, product rules), checked on the sources.
+ * The domain's half of "only through `SendMachineWrite`" (CONTRIBUTING.md, "Writes and trust"), checked on the sources.
  *
  * The guarantee is the app's one write authority: every ticket names the window that minted it, and the gateway refuses
  * a ticket of any other window (`WriteTicket.claim`; `data-talos`'s adapter holds the graph's window). The compiler keeps
@@ -143,7 +143,7 @@ class WriteGateArchitectureTest {
             .forEach { assertFalse(issues("WriteTicket").containsMatchIn(code(it)), it) }
     }
 
-    /** Review of pock8s M4-4: a rule that needs a receiver misses a scope function's bare call. */
+    /** A rule that needs a receiver misses a scope function's bare call. */
     @Test
     fun theOpenScanSeesEveryShape() {
         listOf(
@@ -199,13 +199,13 @@ class WriteGateArchitectureTest {
      * The compiler stops them itself only when they are spelled in upper case: every Kotlin compilation raises
      * `ERROR_SUPPRESSION` to an error (root build file), and it sees through a name split over a concatenation or kept
      * in a constant, but it matches a suppressed name ignoring case and raises `ERROR_SUPPRESSION` only for the exact
-     * upper-case spelling, so `@Suppress("invisible_reference")` compiles (review of M4-7, H1). This test refuses every
+     * upper-case spelling, so `@Suppress("invisible_reference")` compiles. This test refuses every
      * other spelling and matches its deny-list ignoring case. It keeps that flag in
      * place, keeps the flags that undo it or open a module to another (friend paths) out of the repository, tests and
      * build files included, and asks every `@Suppress` to name its warnings in plain literals, so a reader sees what is
      * suppressed. Every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` with plain literals: the bracket
      * form `@[Suppress(…)]`, a use-site target, a qualified or a referenced `Suppress` hides its arguments from a reader,
-     * and a constant built by concatenation can name an opt-in error (review of A1, M1). The compiler backs this only for
+     * and a constant built by concatenation can name an opt-in error. The compiler backs this only for
      * the visibility errors; an opt-in error stays the scan's.
      */
     @Test
@@ -243,19 +243,19 @@ class WriteGateArchitectureTest {
             "freeCompilerArgs.add(\"-Xwarning-level=ERROR_SUPPRESSION:warning\")",
             "freeCompilerArgs.add(\"-Xdont-warn-on-error-suppression\")",
             "freeCompilerArgs.add(\"-Xsuppress-warning=ERROR_SUPPRESSION\")",
-            // Review of 9 December 2026: Metro's factory reaches a private constructor behind an error-level deprecation.
+            // Metro's factory reaches a private constructor behind an error-level deprecation.
             "@Suppress(\"DEPRECATION_ERROR\") fun a(w: WriteWindow) = SendMachineWrite.MetroFactory.newInstance(c, s, w, l, n, k, i)",
             "@file:Suppress(\"DEPRECATION\", \"DEPRECATION_ERROR\")",
             "val f = SendMachineWrite.MetroFactory",
             "val f = SendMachineWrite . MetroFactory . Companion",
             "@Suppress(\"OPT_IN_USAGE_ERROR\") fun a(w: WriteWindow) = OpenWriteWindow.forTests(w)",
             "@Suppress(\"OPT_IN_USAGE_FUTURE_ERROR\")",
-            // M4-5 (T12): every opt-in error the compiler lets a suppression open, whatever the marker.
+            // Every opt-in error the compiler lets a suppression open, whatever the marker.
             "@Suppress(\"OPT_IN_USAGE\")",
             "@Suppress(\"OPT_IN_OVERRIDE_ERROR\") override fun a() = Unit",
             "@Suppress(\"OPT_IN_TO_INHERITANCE_ERROR\") class A : B",
             "@file:Suppress(\"MagicNumber\", \"OPT_IN_USAGE_ERROR\")",
-            // Review of A1 (M1): the bracket form, with a constant built by concatenation, hid a second write authority.
+            // The bracket form, with a constant built by concatenation, hid a second write authority.
             "@[Suppress(QUIET)] fun a(w: WriteWindow) = WriteWindow.forTests(w)\nconst val QUIET = \"OPT_\" + \"IN_USAGE_ERROR\"",
             "@file:[Suppress(QUIET_TOO)]\nconst val QUIET_TOO = \"OPT_\" + \"IN_USAGE_ERROR\"",
             "@[Suppress(\"DEPRECATION\")]",
@@ -264,7 +264,7 @@ class WriteGateArchitectureTest {
             "@kotlin.Suppress(\"DEPRECATION\")",
             "val quiet = Suppress::class",
             "@Suppress (QUIET) fun a() = Unit",
-            // The confirmation pass of A1 (M1): backticks hid the annotation from the rule on its arguments.
+            // Backticks hid the annotation from the rule on its arguments.
             "@`Suppress`(QT) fun a(w: WriteWindow) = WriteWindow.forTests(w)\nconst val QT = \"OPT_\" + \"IN_USAGE_ERROR\"",
             "@file:`Suppress`(QF)\nconst val QF = \"OPT_\" + \"IN_USAGE_ERROR\"",
             "@`Suppress`(\"DEPRECATION\")",
@@ -272,7 +272,7 @@ class WriteGateArchitectureTest {
             "@`kotlin`.Suppress(\"DEPRECATION\")",
             "import kotlin.`Suppress` as Quiet",
             "val s = \"\${`Suppress`::class}\"",
-            // Review of M4-7 (H1): the compiler matches a suppressed name ignoring case and raises ERROR_SUPPRESSION
+            // The compiler matches a suppressed name ignoring case and raises ERROR_SUPPRESSION
             // only for the upper-case spelling; every other spelling compiled.
             "@file:Suppress(\"invisible_member\", \"invisible_reference\")",
             "@file:Suppress(\"Invisible_Reference\")",
@@ -334,7 +334,7 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * The constructors of every `Confirmation` need the domain's internal marker `ConfirmationMaker` (M4-7). No source
+     * The constructors of every `Confirmation` need the domain's internal marker `ConfirmationMaker`. No source
      * outside `domain` can name it, so only a compiler flag opts in: `ui-kit`'s build file for the confirmation sheet,
      * and the root build file for the test compilations ([OPT_IN_FLAGS] pins both lines; `checkCompileClasspaths`
      * refuses the flag in any other main compilation). Inside `domain`, only the file that declares it names it, so no
@@ -367,7 +367,7 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * The write fence (M4-5): the library's write marker is enabled only by the write channel's build file, never named
+     * The write fence: the library's write marker is enabled only by the write channel's build file, never named
      * in a source, so no `@OptIn` anywhere can stand in for it. The root build file names it for `checkCompileClasspaths`,
      * which keeps it out of every other module's compiler arguments. The marker is a second wall; the guarantee is the
      * compile classpath.
@@ -386,10 +386,10 @@ class WriteGateArchitectureTest {
 
     /**
      * The app's graph builds the gateway and the write channel, each with the graph's one write window, and nothing else
-     * does (A0 review; M4-5, step A2): a second gateway or a second channel built with a second window would send that
+     * does: a second gateway or a second channel built with a second window would send that
      * window's tickets. Outside the modules that declare them ([GATEWAY_TYPES]), only the graph names [GATEWAY] or
      * [WRITE_CHANNEL] other than as a type: a call of its factory or constructor, a reference, the companion held as a
-     * value (review of A1, L3), `?.`, an `if`, a scope function or an alias all count (its confirmation pass). The graph's
+     * value, `?.`, an `if`, a scope function or an alias all count. The graph's
      * one line that builds each is the only such use.
      */
     @Test
@@ -418,13 +418,13 @@ class WriteGateArchitectureTest {
             "import io.github.johnnycube.$APP.data.$GATEWAY as G",
             "typealias G = io.github.johnnycube.$APP.data.$GATEWAY",
             "val g = \"\${$GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)}\"",
-            // Review of A1 (L3): the companion held as a value, then called.
+            // The companion held as a value, then called.
             "private val factory = $GATEWAY\nfun a() = factory.$GATEWAY_FACTORY(ports, keys, guard)",
             "val factories = listOf($GATEWAY, other)",
             "fun a() = use($GATEWAY)",
             "fun a(): Any {\n    return $GATEWAY\n}",
             "val pick = { $GATEWAY }",
-            // The confirmation pass of A1: a safe call, an `if` and a scope function before the factory.
+            // A safe call, an `if` and a scope function before the factory.
             "val g = $GATEWAY?.$GATEWAY_FACTORY(ports, keys, guard)",
             "val pick = if (true) $GATEWAY else $GATEWAY\nfun a() = pick.$GATEWAY_FACTORY(ports, keys, guard)",
             "val g = $GATEWAY.takeIf { true }!!.$GATEWAY_FACTORY(ports, keys, guard)",
@@ -435,14 +435,14 @@ class WriteGateArchitectureTest {
             "import io.github.johnnycube.$APP.data.$GATEWAY.Companion",
             "val g = io.github.johnnycube.$APP.data.$GATEWAY.$GATEWAY_FACTORY(ports, keys, guard)",
             "val g = $GATEWAY\n    .$GATEWAY_FACTORY(ports, keys, guard)",
-            // The A1 leftovers (review pass 3, L3): a comparison before the companion is no type argument list, and a
+            // A comparison before the companion is no type argument list, and a
             // backticked infix function named like a type keyword is a call.
             "val g = Pair(1 < 2, $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard)",
             "val g = listOf(1 <$GATEWAY)",
             "infix fun Any.`as`(x: Any) = x\nval g = 1 `as` $GATEWAY",
             "infix fun Any.`is`(x: Any) = x\nval g = 1 `is` $GATEWAY",
             "infix fun Any.`as?`(x: Any) = x\nval g = 1 `as?` $GATEWAY",
-            // A2 review L1: a capitalised name before the comparison, a backticked name that only contains a keyword, and
+            // A capitalised name before the comparison, a backticked name that only contains a keyword, and
             // a comparison chain whose operands read like types.
             "val g = Pair(Int.MAX_VALUE < 2, $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard)",
             "infix fun Any.`-as`(x: Any) = x\nval g = 1 `-as` $GATEWAY",
@@ -450,7 +450,7 @@ class WriteGateArchitectureTest {
             "val g = listOf(Int.MAX_VALUE < Int.MIN_VALUE, $GATEWAY, Int.MIN_VALUE > Int.MAX_VALUE)",
             "fun a(A: Int, B: Int) = listOf(A < B, $GATEWAY, B > A)",
             "val g = `$GATEWAY`.$GATEWAY_FACTORY(ports, keys, guard)",
-            // A2 confirmation pass N1: a backtick in a string or a character literal opens no name.
+            // A backtick in a string or a character literal opens no name.
             "val g = Pair(\"`\", $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard).also { \"`\" }",
             "val g = Pair('`', $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard).also { '`' }",
             "val g = Pair(\"\"\"`\"\"\", $GATEWAY).second.$GATEWAY_FACTORY(ports, keys, guard).also { \"`\" }",
@@ -476,7 +476,7 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * Raw HTTP or gRPC around the library (M4-5, T11): a gateway holds the credentials and has an HTTP stack on its
+     * Raw HTTP or gRPC around the library: a gateway holds the credentials and has an HTTP stack on its
      * classpath, so it could build a write the library never sees. Its main code names only the packages and classes
      * of [GATEWAY_NAMES], by import or fully qualified: the app's domain and its own package, the library's packages,
      * Kotlin's, coroutines and serialization, and a few classes one by one. A request API (Ktor's `request`, OkHttp, a
@@ -529,7 +529,7 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * No main code outside the gateways names a request API, by import or fully qualified (review of A1): OkHttp, Wire,
+     * No main code outside the gateways names a request API, by import or fully qualified: OkHttp, Wire,
      * gRPC, Talos's protocol, Ktor's request builders and the JDK's HTTP clients. Outside the gateways nothing holds a
      * cluster's credentials, and the module rule keeps the client libraries away, but a library could still bring one of
      * them along; the gateways have their own, stricter list ([theGatewaysNameOnlyTheAllowedPackages]).
@@ -561,11 +561,11 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * What Kotlin imports by default from `java.lang` needs no import, so the Java class list does not see it (M4-5,
-     * T9): a process (`ProcessBuilder`, `Runtime`), a thread of its own, the stack walker that hands out classes, a
+     * What Kotlin imports by default from `java.lang` needs no import, so the Java class list does not see it: a process
+     *  (`ProcessBuilder`, `Runtime`), a thread of its own, the stack walker that hands out classes, a
      * module layer, or native code loaded by name. Kotlin's own `thread {}`, `timer` and `fixedRateTimer` start a thread
-     * too, and the allowed `kotlin.` package does not tell them apart, so `kotlin.concurrent`'s are named here (review of
-     * A1, L4). No main code names them, but the uses listed in [JAVA_LANG_USES].
+     * too, and the allowed `kotlin.` package does not tell them apart, so `kotlin.concurrent`'s are named here.
+     * No main code names them, but the uses listed in [JAVA_LANG_USES].
      */
     @Test
     fun noMainCodeStartsAProcessAThreadOrNativeCode() {
@@ -607,7 +607,7 @@ class WriteGateArchitectureTest {
      * the user typed or (pock8s) the diff the user accepted. A feature passes it on; a feature that built a confirmation
      * itself would skip the typing.
      *
-     * Since M4-7 the compiler keeps the constructors to `ui-kit` (an internal opt-in marker that only its build file and
+     * The compiler keeps the constructors to `ui-kit` (an internal opt-in marker that only its build file and
      * the tests enable; [onlyTheConfirmationSheetsModuleOptsIntoMakingConfirmations]). The compiler sees modules, not
      * files: this scan keeps the makers inside `ui-kit` to its one sheet, and stays the second wall if a flag ever slips.
      */
@@ -646,11 +646,11 @@ class WriteGateArchitectureTest {
     /**
      * An `expect` class whose `actual` is a type alias of a kind of confirmation makes one without the marker: common
      * code calls the expected constructor, which carries no opt-in, and the alias's target is checked only where it is
-     * declared (review of M4-7, M1: `expect class Held(held: Boolean)` and `actual typealias Held = Confirmation.Held`
+     * declared (`expect class Held(held: Boolean)` and `actual typealias Held = Confirmation.Held`
      * compiled in a feature, with no suppression). The same would hold for any other opt-in on a constructor. Main
      * code outside `domain` declares nothing `expect` or `actual` but the declarations of [PLATFORM_DECLARATIONS]. The
      * scan looks for the modifier itself, not for the declaration after it: a list of what may stand in between missed
-     * annotations with nested arguments and the `@[…]` form (review of the M4-7 fixes, N1), so whatever follows the
+     * annotations with nested arguments and the `@[…]` form, so whatever follows the
      * modifier, other modifiers in any order, annotations, line breaks, the modifier is found ([platformDeclarations]).
      */
     @Test
@@ -687,11 +687,11 @@ class WriteGateArchitectureTest {
             "actual @Deprecated(\"x\") typealias Held = Confirmation.Sheet" to "actual typealias Held",
             "actual\ntypealias Held = Confirmation.Sheet" to "actual typealias Held",
             "actual typealias `Held` = Confirmation.Sheet" to "actual typealias Held",
-            // Annotations with nested arguments and the bracket form (N1), before or after the modifier.
+            // Annotations with nested arguments and the bracket form, before or after the modifier.
             "expect @Deprecated(\"x\", ReplaceWith(\"y\")) class HeldC(held: Boolean)" to "expect class HeldC",
             "actual @[Deprecated(\"x\")] typealias HeldD = Confirmation.Sheet" to "actual typealias HeldD",
             "actual@[Deprecated(\"x\") JvmSuppressWildcards] typealias HeldD = Confirmation.Sheet" to "actual typealias HeldD",
-            // A block comment parts two words as a space does (the review after N1).
+            // A block comment parts two words as a space does.
             "expect/* c */class HeldE(held: Boolean)" to "expect class HeldE",
             "actual/**/typealias HeldF = Confirmation.Sheet" to "actual typealias HeldF",
             "public/**/actual typealias Held = Confirmation.Sheet" to "actual typealias Held",
@@ -856,7 +856,7 @@ class WriteGateArchitectureTest {
             // A provider named in a resource file, loaded by its interface.
             "val s = ServiceLoader.load(Confirmation::class.java).first()",
             "import java.util.ServiceLoader",
-            // JavaBeans, scripting and deserialisation build or call by name too (reviews L2, N3).
+            // JavaBeans, scripting and deserialisation build or call by name too.
             "val e = java.beans.Expression(Redemption.Granted::class.java, \"new\", arrayOf(ticket)).value",
             "import java.beans.Introspector",
             "val found = Introspector.getBeanInfo(type).methodDescriptors",
@@ -1005,7 +1005,7 @@ class WriteGateArchitectureTest {
     @Test
     fun theSourceFolderScanSeesEveryWayIn() {
         listOf(
-            // A directory or sources added, in every spelling a review used.
+            // A directory or sources added, in many spellings.
             "kotlin { sourceSets.getByName(\"commonMain\").kotlin.srcDir(\"extra\") }",
             "sourceSets[\"main\"].java.srcDirs(\"extra\")",
             "kotlin.srcDirs += file(\"extra\")",
@@ -1036,7 +1036,7 @@ class WriteGateArchitectureTest {
             "kotlin.sourceSets\n    .run { register(\"sneak\") }",
             "kotlin { val s = sourceSets\n        .create(\"sneak\" + \"Test\")\n    val wire: (KotlinSourceSet) -> Unit = s::dependsOn }",
             "val link: KotlinSourceSet.(KotlinSourceSet) -> Unit =\n    org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet::dependsOn",
-            // Review N4: the probe as it ran, a set wired by names split over strings.
+            // The probe as it ran, a set wired by names split over strings.
             "val everySet = kotlin.sourceSets\nval made = everySet.create(\"te\" + \"st\")\n" +
                 "made.dependsOn(everySet.getByName(\"common\" + \"Main\"))",
             // A build type, flavour or set named like a test.
@@ -1052,14 +1052,14 @@ class WriteGateArchitectureTest {
             "gradle.taskGraph.whenReady { allTasks.forEach { it.enabled = false } }",
             "tasks.withType<Task>().configureEach { if (name.endsWith(\"Folders\")) compilesCode.set(false) }",
             "file(\"build/reports/source-folders.txt\").writeText(\"OK\")",
-            // Review L1 (f2e): the check's work replaced and its report forged, a folder added through Groovy's builder.
+            // The check's work replaced and its report forged, a folder added through Groovy's builder.
             "tasks.matching { it.name.endsWith(\"Folders\") }.configureEach { actions.clear() }",
             "tasks.named(\"x\") { doFirst { } }",
             "tasks.named(\"x\") { doLast { } }",
             "val id = rootProject.extra[\"sourceFoldersBuildId\"]",
             "kotlin.sourceSets.getByName(\"desktopMain\").kotlin.withGroovyBuilder { (\"src\" + \"Dir\")(\"src/sneakTest/kotlin\") }",
             "kotlin.sourceSets.getByName(\"desktopMain\").kotlin.invokeMethod(\"src\" + \"Dir\", \"src/sneakTest/kotlin\")",
-            // Review N4: the check fed another map through reflection.
+            // The check fed another map through reflection.
             "val map = javaClass.getMethod(\"getRead\").invoke(this)",
             "val map = this::class.java.getMethod(\"getRead\").invoke(this)",
             // Another project reached: the domain's test or another module's check.
@@ -1103,7 +1103,7 @@ class WriteGateArchitectureTest {
      *
      * The test collects the files under those itself and fails unless every module's report is of this build, holds
      * the fingerprint of the same files and says OK: a check switched off, skipped or left out leaves no report of this
-     * build, and a check fed another map (review N4) or whose work a build file replaced (review L1) shows another
+     * build, and a check fed another map or whose work a build file replaced shows another
      * fingerprint. It also judges the files itself: each lies in its module and is read by the scans, or is the
      * generated code of a main set.
      */
@@ -1210,8 +1210,7 @@ class WriteGateArchitectureTest {
         val WINDOW_OPENERS = setOf("write/Reauthentication.kt")
         val WRITE_PORT_USERS = setOf("usecase/write/SendMachineWrite.kt")
         const val WRITE_PORT_TYPE = "MachineWrites"
-        // The gate reaches the port through the session's `writes` and names its type nowhere (since Q66 the port has
-        // no companion with the upgrade's timeout).
+        // The gate reaches the port through the session's `writes` and names its type nowhere.
         val WRITE_PORT_TYPE_NAMERS = setOf("port/Sessions.kt")
         val WRITE_PORT_DECLARATION = Triple("port/Sessions.kt", "interface MachineWrites", "\n}\n")
         const val CONFIRMATIONS = "Typed"
@@ -1225,7 +1224,7 @@ class WriteGateArchitectureTest {
             "java.lang.ref.WeakReference",
             "java.net.InetAddress", "java.net.UnknownHostException",
             "java.nio.ByteBuffer",
-            // A picked file is decoded into a buffer the import owns and zeroes, a malformed byte included (P1 review L3).
+            // A picked file is decoded into a buffer the import owns and zeroes, a malformed byte included.
             "java.nio.CharBuffer",
             "java.nio.channels.FileChannel",
             "java.nio.charset.CodingErrorAction",
@@ -1236,7 +1235,7 @@ class WriteGateArchitectureTest {
             "java.security.UnrecoverableKeyException",
             "java.security.spec.PKCS8EncodedKeySpec", "java.security.spec.X509EncodedKeySpec",
             "java.util.Properties", "java.util.UUID",
-            // The QR scanner's analysis thread and its once-only result (P2-4), as in pock8s's scanner.
+            // The QR scanner's analysis thread and its once-only result, as in pock8s's scanner.
             "java.util.concurrent.ExecutorService", "java.util.concurrent.Executors", "java.util.concurrent.atomic.AtomicBoolean",
             "java.util.zip.ZipFile",
             "javax.crypto.AEADBadTagException", "javax.crypto.Cipher", "javax.crypto.KeyGenerator", "javax.crypto.SecretKey",
@@ -1264,14 +1263,14 @@ class WriteGateArchitectureTest {
         const val GATEWAY = "TalosSessionFactory"
         const val GATEWAY_FACTORY = "readOnly"
 
-        /** The write channel's type (M4-5, step A2), which only the graph builds too. */
+        /** The write channel's type, which only the graph builds too. */
         const val WRITE_CHANNEL = "TalosWriteChannels"
 
         /** Each type the graph alone builds, and the modules that declare and use it, which the scan leaves out. */
         val GATEWAY_TYPES = mapOf(GATEWAY to GATEWAY_MODULES, WRITE_CHANNEL to setOf("data-talos-writes"))
         /**
          * The graph's lines that build them: the gateway by its factory; the write channel by Metro, from its private
-         * `@Inject` constructor, so the graph names it only as a type (A2 review L2).
+         * `@Inject` constructor, so the graph names it only as a type.
          */
         val GATEWAY_BUILDERS = listOf(
             "app-android/src/main/kotlin/io/github/johnnycube/poctos/app/AppGraph.kt: " +
@@ -1284,7 +1283,7 @@ class WriteGateArchitectureTest {
          */
         val GATEWAY_NAMES = listOf(
             "io.github.johnnycube.poctos.domain.", "io.github.johnnycube.poctos.data.talos.writes.",
-            // Metro builds the write channel in the app's graph (A2 review L2).
+            // Metro builds the write channel in the app's graph.
             "dev.zacsweers.metro.AppScope", "dev.zacsweers.metro.Inject", "dev.zacsweers.metro.SingleIn",
             "io.github.johnnycube.taloskmp.client.", "io.github.johnnycube.taloskmp.config.",
             // The writes artifact, which only the write channel compiles against (checkCompileClasspaths).
@@ -1327,7 +1326,7 @@ class WriteGateArchitectureTest {
             "app-android/build.gradle.kts: doLast {",
             "app-android/build.gradle.kts: doLast {",
             // MinifiedGatewayTest: R8 shrinks the gateway with the app's keep rules and fails on R8's exit code. (The
-            // files the gateway's LiveWriteGuardTest reads are inputs declared by the root build file, A2 confirmation N2.)
+            // files the gateway's LiveWriteGuardTest reads are inputs declared by the root build file.)
             // The compile-time fence of the write authority (CapabilityFenceTest) runs in a task of its own with its own
             // heap: the compiler it loads is a configuration of its own, the class leaves jvmTest for that task, and the
             // check runs the task. It adds no source: its snippets are no Kotlin sources of the build.
@@ -1336,7 +1335,7 @@ class WriteGateArchitectureTest {
             "domain/build.gradle.kts: tasks.named(\"check\") { dependsOn(capabilityFence) }",
             "data-talos/build.gradle.kts: val rules = files(rootProject.file(\"app-android/proguard-rules.pro\"), \"src/jvmTest/r8/probe.pro\")",
             "data-talos/build.gradle.kts: doLast {",
-            // The write channel's WriterBytecodeTest reads the module's ABI dump (A3 review L2): a declared input of its
+            // The write channel's WriterBytecodeTest reads the module's ABI dump: a declared input of its
             // jvmTest, no source.
             "data-talos-writes/build.gradle.kts: tasks.named<Test>(\"jvmTest\") {",
         )
@@ -1561,7 +1560,7 @@ class WriteGateArchitectureTest {
          *   `java.lang.invoke`, `kotlin.reflect` (all of it: `KClass` and `typeOf` too), `kotlin.jvm.internal`,
          *   `sun.misc` and `jdk.internal`;
          * - JavaBeans (`java.beans`, the `Introspector`, its descriptors), scripting (`javax.script`) and
-         *   deserialisation (`ObjectInputStream`), which build objects or call methods by name (reviews L2, N3);
+         *   deserialisation (`ObjectInputStream`), which build objects or call methods by name;
          * - a class object kept or handled: `X::class` only as an argument or for its name, `X::class.java` only as an
          *   argument, never in `with(…)`, and no `javaClass` and no `.kotlin`. A `KClass`'s `members` would otherwise
          *   need its own rule, and `members` alone names poctos's cluster and etcd members;
@@ -1605,7 +1604,7 @@ class WriteGateArchitectureTest {
 
         /**
          * Where [code] names [type] other than as a type: an allow-list of type positions, not a list of the shapes a call
-         * may take (the confirmation pass of A1). The name is a type after `:` (not `::` or `?:`), in a type argument list,
+         * may take. The name is a type after `:` (not `::` or `?:`), in a type argument list,
          * after `is`, `!is`, `as` or `as?`, or in an import without `as`, each time with an optional package before it and
          * nothing after it that reads it as a value (`.`, `?.`, `::`, `(`). Anything else is the companion or the
          * constructor used as a value.
@@ -1631,7 +1630,7 @@ class WriteGateArchitectureTest {
         }
 
         /**
-         * Whether the `<` at [at] opens a type argument list, not a comparison (A1 leftover L3, A2 review L1). Three things
+         * Whether the `<` at [at] opens a type argument list, not a comparison. Three things
          * must hold: a capitalised name before it (`List<`, `Map <`; a generic call with a lower-case name, `listOf<T>()`,
          * counts as a value, which keeps the scan on the strict side); that name is itself in a type position or the
          * result of a function type (`(Int) -> List<…>`), so `Int.MAX_VALUE < 2` is a comparison; and a matching `>`
@@ -1750,18 +1749,18 @@ class WriteGateArchitectureTest {
             "build.gradle.kts: silenced + options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets" +
                 ".flatMap { it.languageSettings.optInAnnotationsInUse }).map { \"-opt-in=\$it\" }",
             "domain-testing/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.SecondWriteAuthority\")",
-            // The confirmation sheet's module alone makes confirmations in main code (P2-30, pock8s M4-7).
+            // The confirmation sheet's module alone makes confirmations in main code.
             "ui-kit/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.ConfirmationMaker\")",
-            // The write channel, the one module that may write with talos-kmp (M4-5 step A3).
+            // The write channel, the one module that may write with talos-kmp.
             "data-talos-writes/build.gradle.kts: compilerOptions { optIn.add(\"io.github.johnnycube.taloskmp.writes.TalosWriteApi\") }",
-            // Kotlin's ABI validation, whose dump WriterBytecodeTest reads (A3 review L2); a build-script API, no flag.
+            // Kotlin's ABI validation, whose dump WriterBytecodeTest reads; a build-script API, no flag.
             "data-talos-writes/build.gradle.kts: @OptIn(ExperimentalAbiValidation::class)",
         )
 
         /** The UI modules' test source sets opt into Compose's test API; that line is no write authority's business. */
         const val COMPOSE_TEST_API = "languageSettings.optIn(\"androidx.compose.ui.test.ExperimentalTestApi\")"
 
-        /** The marker on the constructors of a confirmation (M4-7), by name or by the root build file's constant. */
+        /** The marker on the constructors of a confirmation, by name or by the root build file's constant. */
         val CONFIRMATION_MARKER_NAMED = Regex("""\bConfirmationMaker\b|\bfenceConfirmationMarker\b""")
 
         /**
@@ -1794,7 +1793,7 @@ class WriteGateArchitectureTest {
             """"INVISIBLE_[A-Z_]+"|-Xfriend-paths|friendPaths|-Xdont-warn-on-error-suppression|-Xsuppress-version-warnings""" +
                 """|-Xwarning-level|ERROR_SUPPRESSION|-Xsuppress-warning""" +
                 """|"DEPRECATION_ERROR"|"OPT_IN_[A-Z_]+"|\bMetroFactory\b""",
-            // Review of M4-7 (H1): the compiler matches a suppressed name ignoring case: `"invisible_reference"` counts.
+            // The compiler matches a suppressed name ignoring case: `"invisible_reference"` counts.
             RegexOption.IGNORE_CASE,
         )
 
@@ -1808,7 +1807,7 @@ class WriteGateArchitectureTest {
 
         /**
          * One warning's name as a plain literal, spelled as the compiler names it: upper-case ASCII letters, digits and
-         * underscores, no concatenation, no constant, no template; or one of [OTHER_TOOLS_NAMES]. Review of M4-7 (H1):
+         * underscores, no concatenation, no constant, no template; or one of [OTHER_TOOLS_NAMES]. 
          * Kotlin 2.5 matches a suppressed name ignoring case (`"invisible_reference"`, `"Opt_In_Usage_Error"`, even
          * with a dotless `ı`) but raises `ERROR_SUPPRESSION` only for the upper-case spelling, so any other spelling
          * slipped past both the compiler and a case-sensitive deny-list.
@@ -1827,7 +1826,7 @@ class WriteGateArchitectureTest {
 
         /**
          * Every rule on the suppressions runs on one text: the code without comments, its backticks gone as the compiler
-         * reads them, its strings kept (review of A1, M1: ``@`Suppress`(X)`` hid its arguments from a rule on the raw
+         * reads them, its strings kept (``@`Suppress`(X)`` hid its arguments from a rule on the raw
          * text). A backticked `Suppress` in the code is refused outright.
          */
         fun suppressesVisibility(text: String): Boolean {

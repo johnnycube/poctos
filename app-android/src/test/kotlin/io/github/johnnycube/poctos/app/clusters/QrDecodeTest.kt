@@ -31,9 +31,9 @@ import kotlin.test.assertTrue
  * The scanner's decoder on frames rendered here: ZXing's own encoder draws a talosconfig-shaped text at level L, as
  * `qrencode` does by default, into a luminance plane of the analysis size, the code filling 70 % of the short side, its
  * edges area-sampled and blurred by a pixel as a camera's optics would. The texts have the sizes measured on real
- * talosconfigs (poctos-0.5 design, 1.2) but random blobs instead of keys: no key is generated or committed.
+ * talosconfigs but random blobs instead of keys: no key is generated or committed.
  *
- * The phone is the proof (S7); this test shows why the scanner asks for 1920x1080, what it reads there, and holds the
+ * The phone is the proof; this test shows why the scanner asks for 1920x1080, what it reads there, and holds the
  * decoder's bounds and its zeroing.
  */
 class QrDecodeTest {
@@ -137,7 +137,7 @@ class QrDecodeTest {
     }
 
     /**
-     * The decoder calls the wipe (the breach the review planted removed it): what ZXing handed back, and its picture of
+     * The decoder calls the wipe (the planted breach removed it): what ZXing handed back, and its picture of
      * the frame, are zero when decode returns. ZXing's reader is wrapped to keep what it was given and returned.
      */
     @Test
@@ -251,7 +251,7 @@ class QrDecodeTest {
         assertNull(QrFrameDecoder().decode(ByteBuffer.wrap(ByteArray(100)), 1280, 1280, 720))
     }
 
-    /** Q140: one plain-text code. A code of a series is refused whatever it holds; ZXing marks it in the metadata. */
+    /** One plain-text code. A code of a series is refused whatever it holds; ZXing marks it in the metadata. */
     @Test
     fun `a code of a series is refused`() {
         val part = Result("context: poctos", null, null, BarcodeFormat.QR_CODE).apply {
@@ -353,7 +353,7 @@ class QrDecodeTest {
     }
 
     private companion object {
-        /** Raw sizes measured on talosconfigs with one context, three endpoints and one node (design, 1.2). */
+        /** Raw sizes measured on talosconfigs with one context, three endpoints and one node. */
         const val ED25519 = 1611
         const val P256 = 1843
 

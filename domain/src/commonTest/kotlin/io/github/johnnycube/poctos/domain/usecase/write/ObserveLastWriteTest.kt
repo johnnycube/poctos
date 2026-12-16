@@ -43,7 +43,7 @@ class ObserveLastWriteTest {
         }
     }
 
-    /** Review L4: a write that was confirmed but not sent leaves the machine's last write, an unknown one too, standing. */
+    /** A write that was confirmed but not sent leaves the machine's last write, an unknown one too, standing. */
     @Test
     fun aWriteThatWasNotSentDoesNotHideAnUnknownOne() = runTest {
         kit.log.append(row("a1", ActionOutcome.STARTED))
@@ -63,7 +63,7 @@ class ObserveLastWriteTest {
     }
 
     /**
-     * Review of P2-34: `h1` got a write nobody knows the end of; another machine, `h2`, got one at the address `h1` has now.
+     * `h1` got a write nobody knows the end of; another machine, `h2`, got one at the address `h1` has now.
      * Nobody was asked about the first for the second, so the first is still asked for.
      */
     @Test

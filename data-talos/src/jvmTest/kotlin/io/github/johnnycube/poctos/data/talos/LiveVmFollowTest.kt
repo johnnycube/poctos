@@ -101,7 +101,7 @@ class LiveVmFollowTest {
         override suspend fun resume() = Unit
     }
 
-    private fun say(text: String) = println("W1 ${java.time.LocalTime.now()} poctos: $text")
+    private fun say(text: String) = println("${java.time.LocalTime.now()} poctos: $text")
 
     private suspend fun MachineApi.onlyMember(): ClusterMember = (members(null) as Outcome.Success).value.single()
 

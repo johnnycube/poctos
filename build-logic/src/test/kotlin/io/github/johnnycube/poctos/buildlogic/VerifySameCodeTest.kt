@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 /**
  * Runs `verifyMinifiedIsRelease`'s task on a small build with Gradle TestKit: the same APK twice, so only the sources
  * decide. [SameCodeTest] holds what each check says; this test holds that the task asks them, `src/release` included
- * (F2 review: a task that left out the release-source check failed no test).
+ * (a task that left out the release-source check once failed no test).
  */
 class VerifySameCodeTest {
     private val projectDir: File = Files.createTempDirectory("verify-same-code").toFile()

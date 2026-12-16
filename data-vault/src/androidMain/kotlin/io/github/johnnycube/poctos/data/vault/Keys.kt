@@ -7,7 +7,7 @@ import javax.crypto.Cipher
 
 /**
  * Where a Keystore key lives. There is no software level on purpose: a key that the platform reports as software
- * backed is deleted and refused (owner decision in docs/decisions/0001: StrongBox first, then TEE, never software).
+ * backed is deleted and refused (StrongBox first, then TEE, never software).
  */
 enum class KeySecurityLevel {
     /** A separate secure element (Android's StrongBox). */
@@ -27,7 +27,7 @@ enum class KeySecurityLevel {
 }
 
 /**
- * Whether software-backed keys are accepted (security review, Vault 1: never). Devices that launched with Android 8 or
+ * Whether software-backed keys are accepted: never on a user's device. Devices that launched with Android 8 or
  * later must have a hardware keystore, so the emulator is the place where this matters: without the allowance a debug
  * build could not unlock there, and the instrumented tests could not run. [allowWhenDebuggable] checks the installed
  * app's own debuggable flag rather than trusting the caller, so a release build refuses whatever the wiring says.

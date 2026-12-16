@@ -19,7 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * A new cluster's two halves, its key in the vault and its row in the database, kept together (P2-32). The two stores
+ * A new cluster's two halves, its key in the vault and its row in the database, kept together. The two stores
  * share no transaction, so a private key could stay in the vault with no cluster to name or remove it:
  * [store] takes back what it put when the rest fails, and [removeLeftBehind] removes what a process that ended in between,
  * or a store that could not be written a second time, left there.

@@ -1,6 +1,6 @@
 // Positive control: a test compilation, with the root build file's flag, builds a write authority of its own through
 // `domain-testing`'s fixture; the domain's own test entries stay closed to it. With the root build file's second flag
-// for tests, it makes the confirmations its cases send (P2-30).
+// for tests, it makes the confirmations its cases send.
 package fence
 
 import io.github.johnnycube.poctos.domain.model.ClusterId

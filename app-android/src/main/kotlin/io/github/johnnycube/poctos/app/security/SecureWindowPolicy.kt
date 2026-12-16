@@ -8,7 +8,7 @@ import android.view.Window
 import android.view.WindowManager
 
 /**
- * Window protection for every activity of the app (pock8s security review, finding 15), registered once in the
+ * Window protection for every activity of the app, registered once in the
  * [Application] so a new activity cannot forget it. Setting the flags per activity is how the first version missed
  * every screen but the launcher.
  *

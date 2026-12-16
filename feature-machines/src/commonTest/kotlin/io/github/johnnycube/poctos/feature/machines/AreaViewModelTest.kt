@@ -79,7 +79,7 @@ class AreaViewModelTest {
         assertIs<Outcome.Failure>(network.addresses)
     }
 
-    /** Q3: a down port or a down link with an address is a warning; the tunnels every node keeps down are not. */
+    /** A down port or a down link with an address is a warning; the tunnels every node keeps down are not. */
     @Test
     fun aDownLinkIsAWarningOnlyWhereItMatters() = runTest {
         val network = assertIs<AreaContent.Network>(viewModel(MachineArea.NETWORK).state.value.content)
@@ -90,7 +90,7 @@ class AreaViewModelTest {
         assertEquals(HealthState.HEALTHY, states["eth0"])
     }
 
-    /** M4: a node with thousands of links costs the first 500 only, and the area says how many more there are. */
+    /** A node with thousands of links costs the first 500 only, and the area says how many more there are. */
     @Test
     fun onlyTheFirstItemsAreKept() = runTest {
         val machine = harness.homelab.machines.getValue(worker.node)
@@ -133,7 +133,7 @@ class AreaViewModelTest {
         assertEquals(2, calls().count { it == TalosCall.MOUNTS })
     }
 
-    /** L5: a closed area asks nothing on an unlock; opened again, it loads what it missed. */
+    /** A closed area asks nothing on an unlock; opened again, it loads what it missed. */
     @Test
     fun aClosedAreaDoesNotLoadOnAnUnlock() = runTest {
         viewModel(MachineArea.MOUNTS)

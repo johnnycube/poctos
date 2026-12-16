@@ -126,7 +126,7 @@ class MinifiedGatewayTest {
 
     /**
      * OkHttp's check of the address runs after the handshake, on the certificate Bouncy Castle parsed; since talos-kmp
-     * 0.4.0 the mismatch is its own failure (P2-11), shrunk and plain alike.
+     * 0.4.0 the mismatch is its own failure, shrunk and plain alike.
      */
     @Test
     fun aServerCertificateForAnotherAddressIsRefused() = assertRefusedAlike(
@@ -220,7 +220,7 @@ class MinifiedGatewayTest {
     }
 
     /**
-     * TLS 1.3 alone, as apid speaks it (P2-15): `supported_versions` holds 0x0304 and nothing else, and the cipher suites
+     * TLS 1.3 alone, as apid speaks it: `supported_versions` holds 0x0304 and nothing else, and the cipher suites
      * are TLS 1.3's three of Go, in Go's order. Before and after R8, so the rules cannot let an older version back in.
      *
      * Not a case of the test above, which compares the two builds whatever they offer: this one needs talos-kmp from

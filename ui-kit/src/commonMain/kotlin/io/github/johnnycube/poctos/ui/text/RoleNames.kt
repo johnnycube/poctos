@@ -28,7 +28,7 @@ fun roleNamesText(names: List<String>): String {
 internal data class RoleNames(val shown: List<String>, val more: Int)
 
 /**
- * Prepares the organizations of a certificate for display (P2-32). Each is untrusted text ([UntrustedString]), so it cannot
+ * Prepares the organizations of a certificate for display. Each is untrusted text ([UntrustedString]), so it cannot
  * turn the sentence around it, hide in it or fill the screen, and beyond that
  *
  * - a role Talos gives rights for is never left out: those come first, all of them, then the names that look like a role,

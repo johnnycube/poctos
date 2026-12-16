@@ -9,8 +9,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Where a ticket's write may go (M4-5 steps A2 and A3, Q13): the endpoint of one attempt, compared structurally with the
- * confirmed cluster's; and which registrations are the same server (Q96).
+ * Where a ticket's write may go: the endpoint of one attempt, compared structurally with the
+ * confirmed cluster's; and which registrations are the same server.
  */
 class ConfirmedServerTest {
     private val ca = CaFingerprint("ab".repeat(32))
@@ -24,8 +24,8 @@ class ConfirmedServerTest {
         assertEquals("[fd00::1]:50000", ConfirmedServer.normalised("fd00::1"))
         assertEquals("[fd00::1]:50000", ConfirmedServer.normalised("[FD00::1]"))
         assertEquals("[fd00::1]:6443", ConfirmedServer.normalised("[fd00::1]:6443"))
-        // As the import and the gateway read them (talos-kmp's TalosEndpoint.parse; A2 review M1): a URL without a port is
-        // dialled at 443 since talos-kmp 0.4.0 (Q145), as talosctl dials it.
+        // As the import and the gateway read them (talos-kmp's TalosEndpoint.parse): a URL without a port is
+        // dialled at 443 since talos-kmp 0.4.0, as talosctl dials it.
         assertEquals("cp-1.lab:443", ConfirmedServer.normalised("https://cp-1.lab/"))
         assertEquals("cp-1.lab:50000", ConfirmedServer.normalised("cp-1.lab:50000/"))
         assertEquals("cp-1.lab:50000", ConfirmedServer.normalised("https://cp-1.lab:50000//"))
@@ -60,8 +60,8 @@ class ConfirmedServerTest {
     }
 
     /**
-     * Q96: registrations of one server share the CA or an endpoint's host; either is enough, and neither makes it another
-     * server. The host counts without its port (review L3, erring strict): `https://cp-2.lab` (443) and `cp-2.lab` (50000)
+     * Registrations of one server share the CA or an endpoint's host; either is enough, and neither makes it another
+     * server. The host counts without its port (erring strict): `https://cp-2.lab` (443) and `cp-2.lab` (50000)
      * still pair even when their CA bundles differ, such as the same CAs in another order.
      */
     @Test

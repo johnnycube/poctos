@@ -60,7 +60,7 @@ class ClusterNoticesUiTest {
         onNodeWithText("2 of 5 machines ready", substring = true).assertExists()
     }
 
-    /** Review L2: with a control plane node out of reach, a lost quorum is what the reachable members show, said so. */
+    /** With a control plane node out of reach, a lost quorum is what the reachable members show, said so. */
     @Test
     fun aLostQuorumWithANodeOutOfReachSaysWhatThePhoneCanSee() = runDesktopComposeUiTest(width = 400, height = 1600) {
         val members = MachineSamples.members
@@ -79,7 +79,7 @@ class ClusterNoticesUiTest {
         onNodeWithText("etcd 3 of 3 healthy", substring = true).assertExists()
     }
 
-    /** P2-8: a heading, the address in one stop that says what it is, and a button that asks for exactly one thing. */
+    /** A heading, the address in one stop that says what it is, and a button that asks for exactly one thing. */
     @Test
     fun theWayToPock8sIsAHeadingAnAddressAndAButton() = runDesktopComposeUiTest(width = 400, height = 1600) {
         val intents = mutableListOf<MembersIntent>()
@@ -133,8 +133,8 @@ class ClusterNoticesUiTest {
     }
 
     /**
-     * L3: while the address is asked the block already stands, as high as it will be, and its action waits. An answer
-     * without an address keeps that height too (S6 re-review): the line of the address stays, empty.
+     * While the address is asked the block already stands, as high as it will be, and its action waits. An answer
+     * without an address keeps that height too: the line of the address stays, empty.
      */
     @Test
     fun whileTheAddressIsAskedTheBlockKeepsItsPlace() = runDesktopComposeUiTest(width = 400, height = 1600) {
@@ -157,7 +157,7 @@ class ClusterNoticesUiTest {
         assertEquals(asking, onNodeWithTag(BridgeTags.BRIDGE).getUnclippedBoundsInRoot(), "nothing moves when no address comes")
     }
 
-    /** N3: what the tap found is announced. On a visit or a refresh the same line is read in its turn, as the others. */
+    /** What the tap found is announced. On a visit or a refresh the same line is read in its turn, as the others. */
     @Test
     fun theStateSentenceIsAnnouncedOnlyAfterATap() = runDesktopComposeUiTest(width = 400, height = 1600) {
         val found = MachineSamples.membersBridge.copy(bridge = MachineSamples.bridge.copy(app = Pock8sState.FOREIGN_SIGNER))

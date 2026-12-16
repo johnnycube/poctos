@@ -72,7 +72,7 @@ class HealthTest {
         assertEquals(HealthState.PROGRESSING, TalosHealth.of(link.copy(state = LinkState.TESTING), addressed = true))
     }
 
-    /** Q3: tunnels that stay down on every node are not a warning; a virtual link that carries an address is. */
+    /** Tunnels that stay down on every node are not a warning; a virtual link that carries an address is. */
     @Test
     fun aVirtualLinkThatIsDownIsAWarningOnlyWithAnAddress() {
         val links = Fixtures.links().associateBy { it.id }
@@ -95,7 +95,7 @@ class HealthTest {
     @Test
     fun anEtcdMemberWithNoLeaderAtTheMomentIsUnknown() {
         assertEquals(HealthState.UNKNOWN, TalosHealth.of(Fixtures.etcdStatus(1UL, 0UL)).state)
-        // As a real etcd reports it: its "no leader" error is the missing leader, not an alarm (review G1).
+        // As a real etcd reports it: its "no leader" error is the missing leader, not an alarm.
         assertEquals(HealthVerdict(HealthState.UNKNOWN), TalosHealth.of(Fixtures.etcdNoLeader(1UL)))
         val alarm = TalosHealth.of(Fixtures.etcdStatus(1UL, 0UL, listOf(EtcdMemberStatus.NO_LEADER_ERROR, "NOSPACE")))
         assertEquals(HealthVerdict(HealthState.WARNING, "NOSPACE"), alarm)

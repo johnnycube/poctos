@@ -12,7 +12,7 @@ import io.github.johnnycube.taloskmp.client.TalosException
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The app's write channel (M4-5): the only code that sends a write to a Talos node, and the only module that declares
+ * The app's write channel: the only code that sends a write to a Talos node, and the only module that declares
  * talos-kmp's writes artifact. The app's graph builds one, a singleton with its one [WriteWindow] (spec, "The write
  * channel"), and hands it to the gateway, whose sessions take their `MachineWrites` from [forCluster]. The constructor is
  * private and Metro builds it: a second channel needs Metro's generated factory, behind an error-level deprecation whose

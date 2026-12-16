@@ -27,8 +27,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
- * What taking a control plane node away does to etcd (spec, "etcd's quorum and the only control plane"). Decided by
- * the owner on 8 December 2026 (Q67): a write that would leave etcd without a quorum, or that takes the only control
+ * What taking a control plane node away does to etcd (spec, "etcd's quorum and the only control plane").
+ * A write that would leave etcd without a quorum, or that takes the only control
  * plane node away, is refused, and so is one whose consequence poctos cannot judge. Allowing them after a warning
  * waits for after 1.0.
  */
@@ -53,7 +53,7 @@ sealed interface EtcdRisk {
      */
     data class Unreadable(val failure: TalosFailure) : EtcdRisk
 
-    /** Refused, with nothing to confirm (Q67). */
+    /** Refused, with nothing to confirm. */
     val refused: Boolean
         get() = when (this) {
             is Remaining -> breaksQuorum

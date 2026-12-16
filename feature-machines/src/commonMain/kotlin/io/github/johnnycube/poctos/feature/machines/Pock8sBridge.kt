@@ -45,7 +45,7 @@ import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The way to the same cluster in pock8s (P2-8): what the device has, and where the cluster's Kubernetes API is; [api] is
+ * The way to the same cluster in pock8s: what the device has, and where the cluster's Kubernetes API is; [api] is
  * null while it is asked, which can take a while when control plane nodes are out of reach.
  */
 @Immutable

@@ -30,7 +30,7 @@ object AndroidKeyboardPrivacy : KeyboardPrivacy {
 }
 
 /**
- * Gives every `PrivateKeyboard` below [content] the Android request (pock8s's A4 security review L1). The app's root
+ * Gives every `PrivateKeyboard` below [content] the Android request. The app's root
  * wraps all of it, so every screen's private fields, the confirmation sheet's included, get it without providing it
  * themselves.
  */

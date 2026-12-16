@@ -156,7 +156,7 @@ class LogsUiTest {
     }
 
     /**
-     * Q63: the line is selectable, and a selection's Copy goes to the clipboard the composition provides, never around
+     * The line is selectable, and a selection's Copy goes to the clipboard the composition provides, never around
      * it: the app root provides its sensitive clipboard there, and the sheet is no platform window that would get the
      * platform's back. `LineSheetCopyTest` in app-android shows the copy flagged, marked and cleared at the lock.
      */
@@ -244,7 +244,7 @@ class LogsUiTest {
     }
 
     /**
-     * pock8s's third device walk, S9, the same in poctos: "Copied…" stayed on screen after the lock had cleared the
+     * A fault once seen: "Copied…" stayed on screen after the lock had cleared the
      * clipboard, and came back with the log after the unlock. The notice goes as soon as the copier says the copy left the
      * clipboard (cleared, replaced, or the app locked), also when that happened while the screen was not composed (the
      * lock removes it): the copier's state, not an event, says so.
@@ -319,7 +319,7 @@ class LogsUiTest {
     }
 
     /**
-     * Review of 0.5.1, L4: the filter is technical text and may name a host or a secret, so the keyboard is asked not to
+     * The filter is technical text and may name a host or a secret, so the keyboard is asked not to
      * learn it (`PrivateKeyboard`, as the typed hostname of a write), in the narrow and the wide layout alike.
      */
     @Test

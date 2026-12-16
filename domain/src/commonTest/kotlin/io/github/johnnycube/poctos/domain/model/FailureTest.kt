@@ -17,7 +17,7 @@ class FailureTest {
         assertFalse(TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "10.0.0.1:50000 does not speak TLS 1.3").isConnectivity)
     }
 
-    /** Q56: polling pauses only for what asking again repeats. */
+    /** Polling pauses only for what asking again repeats. */
     @Test
     fun onlyATlsRefusalOrANameMissingOnEveryEndpointAndARefusedCertificateRepeatUntilFixed() {
         assertTrue(TalosFailure.TlsVersionUnsupported(everyEndpoint = true).repeatsUntilFixed)
@@ -31,14 +31,14 @@ class FailureTest {
         assertFalse(TalosFailure.UnknownResourceType("Disks.block.talos.dev").repeatsUntilFixed)
     }
 
-    /** P2-11: the endpoint answered with a certificate of the cluster that lacks its name, a setup to fix. */
+    /** The endpoint answered with a certificate of the cluster that lacks its name, a setup to fix. */
     @Test
     fun aNameMissingFromTheCertificateIsNotConnectivity() {
         assertFalse(TalosFailure.ServerNameMismatch("lb.lab", listOf("10.0.0.1"), everyEndpoint = true).isConnectivity)
     }
 
     /**
-     * Review M1: beside an endpoint out of reach, talos-kmp reports the other endpoint's missing name. The machine is
+     * Beside an endpoint out of reach, talos-kmp reports the other endpoint's missing name. The machine is
      * out of reach all the same: a reboot behind it is followed, and the cluster's health is unknown, not failed.
      */
     @Test

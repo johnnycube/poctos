@@ -32,8 +32,8 @@ import kotlin.time.Clock
 import kotlin.time.TimeSource
 
 /**
- * The one place a test takes a live cluster from the environment. The owner's rule (Q71, 8 December 2026): "never
- * reboot a real machine. At most docker Talos VMs". `LiveWriteGuardTest` holds every other test source to reading no
+ * The one place a test takes a live cluster from the environment. The rule: never
+ * reboot a real machine, at most Talos in docker. `LiveWriteGuardTest` holds every other test source to reading no
  * environment at all, so a live cluster comes from here or from nowhere, and in four ways only:
  *
  * - [read] (`POCTOS_IT_TALOSCONFIG`): any cluster, handed out as a [MachineApi], which has no writes.
@@ -46,7 +46,7 @@ import kotlin.time.TimeSource
  *   to it, and [LiveWriteGuard] would refuse it.
  * - [vmWrite] (`POCTOS_IT_VM_WRITE`): poctos's own writes to the worker of the two throwaway machines the same script makes
  *   with `--worker`, where they are carried out. [LiveVmCluster] hands out sessions whose writes [VmPairGuard] judges one by
- *   one; it knows no other machine. The owner's permission for virtual machines a run made itself is of 15 December 2026.
+ *   one; it knows no other machine. A virtual machine that the run made itself is the one exception to the rule.
  *
  * None hands out the talosconfig, the client key or anything that would connect to the cluster another way.
  */
@@ -87,7 +87,7 @@ internal object LiveCluster {
          * repository and redeeming [verifier]'s proofs, as the app's graph builds it with its one window.
          *
          * [recordAs] turns the context's endpoints into the ones the registration stores, for the write channel's live
-         * tests (M4-5 step A4): another spelling of the same endpoint, or a relay on the loopback in front of it. The guard
+         * tests: another spelling of the same endpoint, or a relay on the loopback in front of it. The guard
          * still judges what answers at the stored endpoints, through these very sessions, so whatever they name must be
          * Talos in docker or nothing is written.
          */

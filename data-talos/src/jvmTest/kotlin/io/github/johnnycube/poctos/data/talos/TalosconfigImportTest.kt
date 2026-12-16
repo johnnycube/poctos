@@ -61,7 +61,7 @@ class TalosconfigImportTest {
         assertEquals(setOf(TalosRole.OPERATOR, TalosRole.READER), preview.contexts[1].roles.known)
     }
 
-    /** P2-32: poctos keeps the roles as lines, so a name with a line break is refused here, with its reason. */
+    /** poctos keeps the roles as lines, so a name with a line break is refused here, with its reason. */
     @Test
     fun aRoleWithALineBreakIsRefused() = runTest {
         for (role in listOf("os:reader\nos:admin", "os:reader\n", "os:reader\u0000")) {
@@ -72,7 +72,7 @@ class TalosconfigImportTest {
     }
 
     /**
-     * P2-32: Talos trims each organization (`role.Parse`, 1.12 to 1.15), so one with blanks around a role gives that role.
+     * Talos trims each organization (`role.Parse`, 1.12 to 1.15), so one with blanks around a role gives that role.
      * The advice says so; a comma or a plus in a name arrives without the backslash an X.500 text form puts before it.
      */
     @Test
@@ -86,7 +86,7 @@ class TalosconfigImportTest {
     }
 
     /**
-     * Review L4: one part of a subject may hold several attributes. Go takes each by its own type, whatever stands beside
+     * One part of a subject may hold several attributes. Go takes each by its own type, whatever stands beside
      * it: the organizations are the roles, and the last common name is the name.
      */
     @Test
@@ -217,7 +217,7 @@ class TalosconfigImportTest {
         cluster = "cluster",
     )
 
-    /** P2-11, Q144: one reason that says why, not the three missing parts, and no identity anywhere. */
+    /** One reason that says why, not the three missing parts, and no identity anywhere. */
     @Test
     fun anOmniContextIsRefusedForItsSignInAlone() = runTest {
         val preview = read(pki.talosconfig(omni.name, omni)).contexts.single()
@@ -244,7 +244,7 @@ class TalosconfigImportTest {
     }
 
     /**
-     * Review L4: a client certificate and no sign-in of its own, but a `cluster` for Omni to route to. It does not sign in
+     * A client certificate and no sign-in of its own, but a `cluster` for Omni to route to. It does not sign in
      * through Omni; it names a cluster that only Omni's proxy routes by, which poctos, connecting to the machines
      * directly, cannot use. Refused with that reason, alone, with or without the certificate.
      */
@@ -288,7 +288,7 @@ class TalosconfigImportTest {
         assertEquals(emptyList(), preview.contexts[1].issues)
     }
 
-    /** An endpoint written as a URL with a certificate is an ordinary context (Q145: it is dialled at 443). */
+    /** An endpoint written as a URL with a certificate is an ordinary context; it is dialled at 443. */
     @Test
     fun aContextWithAUrlEndpointImports() = runTest {
         val preview = read(pki.talosconfig(null, pki.context("lab", "https://cp-1.lab"))).contexts.single()

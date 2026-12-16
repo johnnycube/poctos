@@ -43,7 +43,7 @@ data class MachineState(
     val openArea: MachineArea? = null,
 ) {
     /**
-     * Whether "Every 30 s" asks again now, by the rule of the member list and the areas (Q56): it pauses only on what
+     * Whether "Every 30 s" asks again now, by the rule of the member list and the areas: it pauses only on what
      * asking again repeats until something changes ([TalosFailure.repeatsUntilFixed]), every endpoint refused for the
      * TLS version, every endpoint's certificate lacking its name, or the node refused the certificate: when the session
      * could not be opened, for that failure, else when every part failed so. Anything less polls on, since a part that

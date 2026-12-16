@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // The SQLDelight store: schema, queries and the adapters behind the app-scoped persistence ports. Android opens the
-// database through SQLCipher (docs/decisions/0003); the JVM target uses the sqlite driver for tests and later desktop.
+// database through SQLCipher; the JVM target uses the sqlite driver for tests and later desktop.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kmp.library)

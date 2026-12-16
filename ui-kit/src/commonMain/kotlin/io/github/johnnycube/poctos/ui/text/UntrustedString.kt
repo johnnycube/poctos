@@ -3,7 +3,7 @@ package io.github.johnnycube.poctos.ui.text
 /**
  * A string that came from a cluster or a file (names, labels, reasons, messages), prepared for display.
  *
- * Cluster strings are untrusted (decision 0001): a pod named with a right-to-left override can make `exe.txt` read as
+ * Cluster strings are untrusted: a pod named with a right-to-left override can make `exe.txt` read as
  * `txt.exe`, a zero-width space can make two different namespaces look identical, and a control character can break a
  * row. So every such string goes through this one place: characters that change direction, hide, or control the
  * terminal are replaced by a visible `‹U+XXXX›` marker instead of being applied, and the length is capped with a count

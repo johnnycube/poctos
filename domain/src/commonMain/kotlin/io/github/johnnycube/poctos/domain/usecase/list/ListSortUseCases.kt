@@ -23,7 +23,7 @@ class LoadListSort(private val store: ListSortStore) {
 }
 
 /**
- * Keeps the order the user chose, so the list opens in it after a restart (Q117). Losing it costs a tap, so a store
+ * Keeps the order the user chose, so the list opens in it after a restart. Losing it costs a tap, so a store
  * that cannot write is no failure of the sort; the screen keeps the order in its saved state meanwhile.
  */
 @Inject

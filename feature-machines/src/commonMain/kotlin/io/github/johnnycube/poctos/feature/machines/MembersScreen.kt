@@ -266,7 +266,7 @@ fun MembersScreen(
                         if (state.certificates.isNotEmpty()) ClusterNotices(state)
                     }
                     state.loading -> MembersSkeleton()
-                    // An empty list stays live while it asks again: its Refresh shows the progress (review L3).
+                    // An empty list stays live while it asks again: its Refresh shows the progress.
                     // A refresh changes nothing of the rows but what it finds: they stay as they are, to be read and opened.
                     else -> MemberList(state, onIntent, refresh, listState, presentation, leaving)
                 }
@@ -280,7 +280,7 @@ fun MembersScreen(
 }
 
 /**
- * The member list refused for the certificate's roles: its own block, never an empty list (Q117, as pock8s's forbidden
+ * The member list refused for the certificate's roles: its own block, never an empty list (as pock8s's forbidden
  * list), with the warning glyph and its word, the role that reads, the server's own words as untrusted text (nothing
  * hidden), and Retry for a talosconfig replaced meanwhile, busy while it asks.
  */
@@ -413,7 +413,7 @@ private fun MemberList(
                             stringResource(Res.string.members_empty_title),
                             stringResource(Res.string.members_empty),
                         ) {
-                            // Busy while it asks again, so a tap on an empty list is seen to do something (review L3).
+                            // Busy while it asks again, so a tap on an empty list is seen to do something.
                             RowAction(onClick = onRefresh, busy = state.refreshing) {
                                 ButtonProgress(state.refreshing) { Text(stringResource(Res.string.refresh)) }
                             }

@@ -17,7 +17,7 @@ object Storage {
 
     /**
      * The SQLCipher database, opened on its first statement. A new database key means any existing file was encrypted
-     * with a lost key; it holds settings only, so it is deleted and starts empty (decision 0003).
+     * with a lost key; it holds settings only, so it is deleted and starts empty.
      */
     fun database(context: Context): PoctosDatabase = PoctosDatabase(
         LazySqlDriver {

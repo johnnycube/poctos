@@ -165,7 +165,7 @@ class MachineWritesViewModelTest {
         assertFalse(vm.state.value.requestingWindow)
     }
 
-    /** P2-31: the prompt goes with the lock, not with the user's next tap, and nothing is left to show after the unlock. */
+    /** The prompt goes with the lock, not with the user's next tap, and nothing is left to show after the unlock. */
     @Test
     fun aLockClosesThePromptAndSaysNothingAfterTheUnlock() = runWrites {
         val kit = Kit(this)
@@ -322,7 +322,7 @@ class MachineWritesViewModelTest {
         assertEquals(1, session.writes.sent.size, why)
     }
 
-    /** Review M1 of P9-8: Esc closed the view of a write without an answer, and a second one could be sent beside it. */
+    /** Esc closed the view of a write without an answer, and a second one could be sent beside it. */
     @Test
     fun closingTheViewOfAWriteWithoutAnAnswerFreesNothing() = runWrites {
         val kit = Kit(this)
@@ -404,7 +404,7 @@ class MachineWritesViewModelTest {
         assertFalse(vm.state.value.busy)
     }
 
-    /** The walk of 0.6.0, H4: the lock closed the window, and after the unlock the old sheet still offered its button. */
+    /** The lock closed the window, and after the unlock the old sheet still offered its button. */
     @Test
     fun aLockClosesTheSheetAlsoWhileItIsPrepared() = runWrites {
         val kit = Kit(this)
@@ -431,7 +431,7 @@ class MachineWritesViewModelTest {
         assertTrue(kit.session.writes.sent.isEmpty())
     }
 
-    /** Review M2: the typed name lives with its sheet and in no saved state, so the next sheet starts empty. */
+    /** The typed name lives with its sheet and in no saved state, so the next sheet starts empty. */
     @Test
     fun theTypedNameLivesAndEndsWithItsSheet() = runWrites {
         val kit = Kit(this)
@@ -578,7 +578,7 @@ class MachineWritesViewModelTest {
         assertNotNull(plan.etcd)
     }
 
-    /** Review M1: the screen's machine is not the node's answer; the sheet says so, and nothing can be confirmed. */
+    /** The screen's machine is not the node's answer; the sheet says so, and nothing can be confirmed. */
     @Test
     fun aNodeThatIsAnotherMachineGetsNoWrite() = runWrites {
         val kit = Kit(this)
@@ -628,7 +628,7 @@ class MachineWritesViewModelTest {
         runCurrent()
     }
 
-    // P2-34: the hold is the domain's; a write that this screen did not send is shown and followed here too.
+    // The hold is the domain's; a write that this screen did not send is shown and followed here too.
 
     private fun assertFrozen(vm: MachineWritesViewModel, why: String) {
         assertTrue(vm.state.value.busy, why)
@@ -761,7 +761,7 @@ class MachineWritesViewModelTest {
         kit.assertNoOtherWrite(vm, "followed")
     }
 
-    /** Review of P2-34: this screen's own write ended, and its view is open; another screen's write holds the machine. */
+    /** This screen's own write ended, and its view is open; another screen's write holds the machine. */
     @Test
     fun showProgressOpensTheViewOfTheWriteThatHoldsTheMachine() = runWrites {
         val kit = Kit(this)

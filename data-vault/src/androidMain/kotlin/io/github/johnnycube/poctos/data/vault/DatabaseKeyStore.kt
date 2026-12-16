@@ -7,7 +7,7 @@ import javax.crypto.AEADBadTagException
 
 /**
  * The SQLCipher key: 32 random bytes, stored only wrapped by an AES-256-GCM Keystore key without per-use
- * authentication but with `setUnlockedDeviceRequired` (owner decision, docs/decisions/0001 and 0003). The blob lives in
+ * authentication but with `setUnlockedDeviceRequired`. The blob lives in
  * `noBackupFilesDir` and is written atomically.
  */
 class DatabaseKeyStore internal constructor(

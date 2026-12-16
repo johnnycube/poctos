@@ -6,43 +6,43 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The camera frame is never stored, and nothing scanned or picked leaves memory (P2-4's acceptance). No source of the
+ * The camera frame is never stored, and nothing scanned or picked leaves memory. No source of the
  * scanner's package (the scanner, its decoder, the import's sources and the document reader) may name a way to keep a
  * picture or a text: no capture or video use case, no media store, no file, stream or cache, no intent data, type,
  * component, extra or clip data, no saved instance state, no bundle value, no bitmap, no clipboard (the paste lives in
  * `app/clipboard`), no network, no print or log, no toast or notification, and no exception that carries a value. A
  * change that needs one of them needs its own spec section first.
  *
- * pock8s's word list, with the gaps its reviewer named: a lazy message of `check`, `require`, `checkNotNull`,
+ * pock8s's word list, with the gaps found since: a lazy message of `check`, `require`, `checkNotNull`,
  * `requireNotNull` or `assert`, after the call or inside it; `TODO`; `kotlin.error(`; arguments on the next line; a
- * space before the parenthesis. And the P1 review's (L1): code after a block comment, a bare `Exception(` or `Error(`,
+ * space before the parenthesis. Also: code after a block comment, a bare `Exception(` or `Error(`,
  * writers and print streams, every app directory, an intent with an action, a URI or another intent, `bundleOf`, a
  * provider's `call`, and the log by reflection or by `java.util.logging`. Each file is read whole, without its comments,
  * so a call split over lines is seen as one. A line that starts with `*` is code unless a comment is open: a spread
- * argument (`*arrayOf(Log.d(...))`) hid the rest of its line from the first copy (P1 re-review). An intent's type,
+ * argument (`*arrayOf(Log.d(...))`) hid the rest of its line from the first copy. An intent's type,
  * component, package, selector and identifier, in the Kotlin property form and the Java setter, count as its data, and
- * so does a `ComponentName` (P1 re-review, U1 re-review).
+ * so does a `ComponentName`.
  *
  * The stripper knows no string literal. A plain string ends on its line, and a line that starts with one is no comment,
- * but a raw string spans lines, and one of its lines that starts with a comment's opening hid the code after it (U1
- * review). So raw strings are refused in these files outright, as pock8s refuses them: none of them needs one. The U1
- * review also added the platform's own file calls (`android.system.Os`), an intent parsed from text (`Intent.parseUri`),
+ * but a raw string spans lines, and one of its lines that starts with a comment's opening hid the code after it.
+ * So raw strings are refused in these files outright, as pock8s refuses them: none of them needs one. The list
+ * also has the platform's own file calls (`android.system.Os`), an intent parsed from text (`Intent.parseUri`),
  * a constructor reference to an exception (`::IllegalStateException`, which takes its message where it is called), a
- * cancellation with a cause or message, loading a class or a member by name, and SQLite; its re-review reflection
+ * cancellation with a cause or message, loading a class or a member by name, SQLite, and reflection
  * through the lists of a class's methods and fields.
  *
- * The gaps the P2 review named: the event log (`EventLog`), a process (`exec(`, `ProcessBuilder`), lines written to a
+ * Also: the event log (`EventLog`), a process (`exec(`, `ProcessBuilder`), lines written to a
  * path (`writeLines`, `appendLines`), an intent's category or chooser (`addCategory`, `createChooser`), an exception's
  * message by override (`override val message`, `localizedMessage`, `getMessage`, `getLocalizedMessage`, with any
  * modifiers between `override` and `val`, `var` or `fun`), a stack trace built by hand (`StackTraceElement`), and every
  * call word (`forName`, `getMethod`, `getField`, `Socket`, `URL`, `exec`, `getDir` in any case) with any whitespace
  * before its parenthesis, a line break included.
  *
- * The F2 review closed what still slipped through, as pock8s's F1 review did there: an import under another name
+ * And what still slipped through, in pock8s too: an import under another name
  * (`import … as`), a backtick anywhere (a name in backticks is a word the scan does not know), a block comment that
  * does not start its line (it could stand between a word and its parenthesis), a constructor by reflection
  * (`getConstructor`, `getDeclaredConstructor`, `newInstance(`, `.constructors`, `.declaredConstructors`) and TLS
- * sockets (`javax.net`). And its probes: an anonymous subclass of an exception (`object : …Exception`, `Error`,
+ * sockets (`javax.net`). And these: an anonymous subclass of an exception (`object : …Exception`, `Error`,
  * `Throwable`), an override of `toString`, with any modifiers, the system trace (`Trace.`, androidx's `trace(`,
  * `startMethodTracing`), a heap dump (`dumpHprof`), `MethodHandles`, a web view (`WebView`, `loadUrl`), the download
  * manager, a task description (the recents' label), a provider's insert, update (by any receiver, as pock8s's) or bulk
@@ -73,7 +73,7 @@ class ScannerArchitectureTest {
 
     /**
      * An exception that carries no value is allowed, and so is a lambda after a call that is no check, and the false hits
-     * the P1 review named that could be narrowed without opening a way out. A constant message (`IOException("closed")`)
+     * that could be narrowed without opening a way out. A constant message (`IOException("closed")`)
      * stays forbidden: the scan is the only guard, a constant becomes a template in one edit, and the code needs none.
      */
     @Test
@@ -85,7 +85,7 @@ class ScannerArchitectureTest {
             "if (width <= 0) throw IllegalArgumentException()",
             "check(ready)\nif (done) {\n    finish()\n}",
             "requireNotNull(host)\nlaunch {\n}",
-            // The false hits the review named, narrowed where that opens nothing.
+            // False hits, narrowed where that opens nothing.
             "val f = fingerprint(cert)",
             "val t = decompress(bytes)",
             "val data = plane.buffer",
@@ -119,7 +119,7 @@ class ScannerArchitectureTest {
     }
 
     @Test
-    fun `the scan sees the plants of the reviews`() {
+    fun `the scan sees what is planted`() {
         listOf(
             "java.io.File(cacheDir, \"frame\").writeBytes(data)",
             "File(filesDir, \"scan\").appendBytes(data)",
@@ -149,7 +149,7 @@ class ScannerArchitectureTest {
             "notificationManager.notify(1, Notification.Builder(this, channel).build())",
             "contentResolver.openFileDescriptor(uri, \"w\")",
             "contentResolver.insert(uri, ContentValues().apply { put(\"t\", text) })",
-            // An exception built with a value, the breach the review planted, in every form named since.
+            // An exception built with a value, the planted breach, in every form named since.
             "throw IllegalStateException(text)",
             "throw IllegalArgumentException(\"bad: \$text\")",
             "throw Throwable(decoded.text)",
@@ -166,7 +166,7 @@ class ScannerArchitectureTest {
             "check(\n    a(b(c)),\n) { text }",
             "TODO(\"read \$text\")",
             "TODO()",
-            // The P1 review's gaps (L1).
+            // Code after a comment, writers, app directories, intents, the log by another way.
             "/* x */ android.util.Log.d(\"scan\", text)",
             "/* x\n   y */ Log.d(\"scan\", text)",
             " * end of a KDoc */ Log.d(\"scan\", text)",
@@ -214,7 +214,7 @@ class ScannerArchitectureTest {
             "System.out.write(bytes)",
             "java.lang.System.err.print(text)",
             "System.setProperty(\"k\", text)",
-            // The P1 re-review: a spread argument at the start of a line hid the rest of it, and an intent's type,
+            // A spread argument at the start of a line hid the rest of it, and an intent's type,
             // component, package and selector carry text as its data does.
             "listOf(\n    *arrayOf(Log.d(\"scan\", text)),\n)",
             "  * arrayOf(android.util.Log.d(\"scan\", text))",
@@ -227,7 +227,7 @@ class ScannerArchitectureTest {
             "intent.selector = other",
             "intent.setSelector(other)",
             "intent.identifier = text",
-            // The U1 review: a raw string whose line starts a comment hid the code after it, and the ways out it named.
+            // A raw string whose line starts a comment hid the code after it, and more ways out.
             "val s = \"\"\"\n/* x\n\"\"\"\nLog.d(\"scan\", text)",
             "val s = \"\"\"\n/*\n\"\"\"\nprintln(text)",
             "val q = \"\"\"plain\"\"\"",
@@ -247,7 +247,7 @@ class ScannerArchitectureTest {
             "Other::class.java.getDeclaredField(\"f\")",
             "db.execSQL(\"insert into t values ('\$text')\")",
             "SQLiteDatabase.openOrCreateDatabase(file, null)",
-            // The U1 re-review: a component by name, and reflection through a class's lists of members.
+            // A component by name, and reflection through a class's lists of members.
             "ComponentName(packageName, text)",
             "ComponentName.unflattenFromString(text)",
             "intent.setClassName(packageName, text)",
@@ -256,7 +256,7 @@ class ScannerArchitectureTest {
             "Other::class.java.getMethods()",
             "Other::class.java.fields",
             "Other::class.java.getField(\"f\")",
-            // The P2 review: the event log, a process, lines written to a path, an intent's category or chooser, an
+            // The event log, a process, lines written to a path, an intent's category or chooser, an
             // exception's message by override, a stack trace built by hand, and the call words with a space before `(`.
             "android.util.EventLog.writeEvent(0, text)",
             "EventLog.writeEvent(1, text)",
@@ -280,7 +280,7 @@ class ScannerArchitectureTest {
             "URL (text).openStream()",
             "getDir (\"scan\", 0)",
             "GETDIR (\"scan\", 0)",
-            // The F2 review, as pock8s's F1 review: an import under another name, a backtick around a call word, a
+            // An import under another name, a backtick around a call word, a
             // comment between a word and its parenthesis or after code, a constructor by reflection, TLS sockets.
             "import android.content.ComponentName as CN\nCN(packageName, text)",
             "import android.util.Log as L",
@@ -296,7 +296,7 @@ class ScannerArchitectureTest {
             "Other::class.java.declaredConstructors",
             "Other::class.java.constructors",
             "javax.net.ssl.SSLSocketFactory.getDefault()",
-            // The F2 review's probes: an anonymous exception, toString, the trace, a heap dump, method handles, a web
+            // An anonymous exception, toString, the trace, a heap dump, method handles, a web
             // view, the download manager, the recents' label, a provider's insert, a thread's name.
             "val e = object : RuntimeException() {}",
             "throw object: Error() {}",
@@ -326,7 +326,7 @@ class ScannerArchitectureTest {
             // pock8s's word list has any receiver's update, not only a resolver's: one held in another name.
             "val r = contentResolver\nr.update(uri, values, null, null)",
             "rows . update(values, null, null)",
-            // The re-review's probes: toString with a modifier, a coroutine's name, androidx's trace, a shortcut, the
+            // More of the same: toString with a modifier, a coroutine's name, androidx's trace, a shortcut, the
             // screen reader, the platform's HTTP stack, method tracing, the thread builders, a message's object.
             "override final fun toString() = text",
             "override open fun toString(): String = text",

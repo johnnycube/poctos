@@ -27,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 /**
  * "Every 30 s" on a machine whose parts failed and on a member list that failed. A network failure may heal, so the
  * screen asks again. When everything failed because every endpoint refused for the TLS version or the node refused the
- * certificate, asking again repeats it until something changes, so the screen stops asking (Q56); a refresh by hand
+ * certificate, asking again repeats it until something changes, so the screen stops asking; a refresh by hand
  * still asks. Anything less keeps the polling: another endpoint
  * out of reach, such as a node that reboots behind a load balancer that ends TLS, may answer again soon.
  */
@@ -101,7 +101,7 @@ class AutoRefreshFailureUiTest {
         waitForIdle()
     }
 
-    /** Q56: a member list out of reach keeps asking, since a node that reboots comes back, and says nothing of a pause. */
+    /** A member list out of reach keeps asking, since a node that reboots comes back, and says nothing of a pause. */
     @Test
     fun aMemberListOutOfReachIsAskedAgain() = runDesktopComposeUiTest(width = 400, height = 860) {
         memberListFailingWith(TalosFailure.Unreachable("connection refused"))
@@ -109,7 +109,7 @@ class AutoRefreshFailureUiTest {
         onNodeWithText(PAUSED).assertDoesNotExist()
     }
 
-    /** Q56: a certificate the node refuses is refused on every call, so the list pauses and says so the same way. */
+    /** A certificate the node refuses is refused on every call, so the list pauses and says so the same way. */
     @Test
     fun aMemberListWhoseCertificateIsRefusedPausesAndSaysSo() = runDesktopComposeUiTest(width = 400, height = 860) {
         memberListFailingWith(TalosFailure.Unauthenticated)
@@ -122,7 +122,7 @@ class AutoRefreshFailureUiTest {
         assertEquals(2, memberCalls(), "a refresh by hand")
     }
 
-    /** Q56: every endpoint refused for the TLS version pauses the list as it pauses a machine. */
+    /** Every endpoint refused for the TLS version pauses the list as it pauses a machine. */
     @Test
     fun aMemberListBehindAnEndpointWithoutTls13Pauses() = runDesktopComposeUiTest(width = 400, height = 860) {
         memberListFailingWith(TLS_ON_EVERY_ENDPOINT)

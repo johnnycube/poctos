@@ -61,7 +61,7 @@ import kotlin.time.Duration.Companion.seconds
  * 3. Opens the session and asks the node again what it is, as [PlanMachineWrite] did: minutes may have passed since,
  *    and the address may belong to another machine now. A node that names another machine, or cannot say, gets
  *    nothing. A control plane node is judged again as the plan judged it ([EtcdRisk]): a member may have gone down
- *    since, and a write that etcd's quorum or the only control plane node would not survive is not sent (Q67). That
+ *    since, and a write that etcd's quorum or the only control plane node would not survive is not sent. That
  *    judgement, the claim and the started row of step 4 are one turn per cluster ([MachineHolds.etcdTurn]), so of two
  *    control plane nodes at the same moment the second is judged with the first one away. A cancel up to here sends
  *    nothing and logs it.
@@ -91,7 +91,7 @@ class SendMachineWrite private constructor(
 ) {
     /**
      * Whether this use case confirms in [window], by identity: for the app's graph test, which asks it of the graph's one
-     * window, the window the write channel sends for (M4-5, spec 8.2).
+     * window, the window the write channel sends for.
      */
     fun confirmsWith(window: WriteWindow): Boolean = this.window === window
 
@@ -264,7 +264,7 @@ class SendMachineWrite private constructor(
      * may still say what happened. A full lock while an attempt waits for its TLS handshake closes the session; talos-kmp
      * then ends the client's sockets at once, and a call that failed before its request was written is one that sent
      * nothing (the transport marks it, and the closed client tries no further endpoint), so the channel answers
-     * [NotSentReason.SESSION] within moments (poctos A4, 10 December 2026). The library guarantees that answer, so it is
+     * [NotSentReason.SESSION] within moments. The library guarantees that answer, so it is
      * taken; a sender with no answer by then stays [WriteResult.Unknown] with [SESSION_CLOSED], as every answer the
      * library cannot vouch for already is. That includes a lock during a TCP connect that hangs: the library ends sockets
      * from the TLS layer on, so the connect runs to its own timeout, as long as the grace, and may answer too late.

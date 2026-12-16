@@ -93,7 +93,7 @@ fun AboutRoute(viewModel: AboutViewModel, modifier: Modifier = Modifier) {
 
 /**
  * What poctos is, why it exists, the library under it, who makes it, its links and the way to the licences. The words are
- * the owner's and the same as on the website (`AboutTextTest`). Stateless: `AboutScreen(state, onIntent)`.
+ * the same as on the website (`AboutTextTest`). Stateless: `AboutScreen(state, onIntent)`.
  */
 @Composable
 fun AboutScreen(state: AboutState, onIntent: (AboutIntent) -> Unit, modifier: Modifier = Modifier) {

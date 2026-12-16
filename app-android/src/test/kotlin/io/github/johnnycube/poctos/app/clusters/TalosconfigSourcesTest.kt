@@ -52,8 +52,8 @@ class TalosconfigSourcesTest {
 
     /**
      * The characters decoded are zeroed whatever the decoding gave, held here as the very buffer. A malformed byte after
-     * the key leaves the key in the characters decoded so far (the review's L3: `CharsetDecoder.decode` threw and its
-     * buffer was never zeroed).
+     * the key leaves the key in the characters decoded so far (`CharsetDecoder.decode` throws and never
+     * zeroes its buffer).
      */
     @Test
     fun `the characters decoded from a file are zeroed`() {

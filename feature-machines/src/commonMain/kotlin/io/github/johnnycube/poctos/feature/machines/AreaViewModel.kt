@@ -54,7 +54,7 @@ data class Shown<T>(val items: List<T>, val keys: List<String>, val notShown: In
 /** Enough for any machine read by hand; past it, the area says how many more there are. */
 const val AREA_ITEMS_SHOWN = 500
 
-/** A link with its state, worked out once per answer: a down link is a warning only where it matters (Q3). */
+/** A link with its state, worked out once per answer: a down link is a warning only where it matters. */
 @Immutable
 data class LinkRow(val link: NetworkLink, val state: HealthState)
 
@@ -127,8 +127,8 @@ sealed interface AreaIntent {
 }
 
 /**
- * One area of a machine: its disks, its links and addresses, or its mounts, as `talosctl get` shows them (P3-1 to
- * P3-3). Asked only while the area is open, so the machine screen's own refresh stays at its few calls.
+ * One area of a machine: its disks, its links and addresses, or its mounts, as `talosctl get` shows them.
+ * Asked only while the area is open, so the machine screen's own refresh stays at its few calls.
  *
  * Loads again by itself after an unlock or a granted permission while the area is on [stack] ([loadOnReloads]), through
  * [MachineUseCases.whileUnlocked], so a lock cancels a load and nothing of it lands after. It keeps the first

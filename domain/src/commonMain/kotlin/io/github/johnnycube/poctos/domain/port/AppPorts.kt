@@ -105,7 +105,7 @@ interface ActionLog {
 }
 
 /**
- * The order the user chose for a list, per cluster (Q117), kept across restarts in the encrypted database. It holds the
+ * The order the user chose for a list, per cluster, kept across restarts in the encrypted database. It holds the
  * cluster's id, the list and the column's name, nothing of the cluster's machines; removing the cluster removes it.
  */
 interface ListSortStore {

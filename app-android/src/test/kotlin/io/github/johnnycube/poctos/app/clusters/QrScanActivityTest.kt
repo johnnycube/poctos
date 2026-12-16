@@ -130,7 +130,7 @@ class QrScanActivityTest {
      * about 4 seconds after the power key. The camera went only with the activity's stop, through CameraX's lifecycle,
      * and Android may stop a finishing activity seconds after it finished, while the display sleeps. Now the camera is
      * released the moment the scanner ends, before Android pauses or stops it, and only once: one unbind on the provider
-     * after the bind (review of 0.5.1, L1: the real bind hands over the release). Planted: the release not taken from
+     * after the bind (the real bind hands over the release). Planted: the release not taken from
      * the provider at the bind.
      */
     @Test
@@ -264,7 +264,7 @@ class QrScanActivityTest {
     }
 
     /**
-     * Review of 0.5.1, L2: a provider that fails after the scan was cancelled (the import stopped waiting first) must not
+     * A provider that fails after the scan was cancelled (the import stopped waiting first) must not
      * turn the cancel into "no camera".
      */
     @Test
@@ -303,7 +303,7 @@ class QrScanActivityTest {
     }
 
     /**
-     * Review of 0.5.1 (B1p), L4: a bind that throws ends the scan with "no camera", and lets go of the camera, since some of
+     * A bind that throws ends the scan with "no camera", and lets go of the camera, since some of
      * the use cases may be bound already. Planted: the release handed over only after the bind; a failure not caught.
      */
     @Test

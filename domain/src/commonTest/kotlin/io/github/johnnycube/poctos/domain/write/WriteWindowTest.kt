@@ -187,7 +187,7 @@ class WriteWindowTest {
         assertEquals(reboot, forger.ticket(lab, reboot).sentBy(forger.window), "the same shape, claimed by its own window")
     }
 
-    /** The write channel's way in (M4-5 step A2): the write once, and the ticket asked again without taking it. */
+    /** The write channel's way in: the write once, and the ticket asked again without taking it. */
     @Test
     fun takeSendHandsOutTheWriteOnceAndStillAllowedFollowsTheWindow() = runTest {
         open()
@@ -212,7 +212,7 @@ class WriteWindowTest {
         assertNull(locked.takeSend())
     }
 
-    /** The ticket carries the cluster's endpoints as the window read them from its own repository (Q13). */
+    /** The ticket carries the cluster's endpoints as the window read them from its own repository. */
     @Test
     fun aTicketCarriesTheClusterTheWindowRead() = runTest {
         open()

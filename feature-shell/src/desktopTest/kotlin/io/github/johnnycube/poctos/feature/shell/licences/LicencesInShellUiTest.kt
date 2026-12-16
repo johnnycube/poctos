@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
 
 /**
  * The licence routes as the shell lays them out: the real screens in the real panes, on a stack that Back, Esc and the
- * arrow all pop (P2-20: the same behaviour as the machine beside its list).
+ * arrow all pop (the same behaviour as the machine beside its list).
  */
 @OptIn(ExperimentalTestApi::class)
 class LicencesInShellUiTest {

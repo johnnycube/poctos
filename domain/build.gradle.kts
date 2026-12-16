@@ -28,7 +28,7 @@ kotlin {
     }
 }
 
-// The compile-time fence around the write authority (review of 9 December 2026): CapabilityFenceTest compiles the
+// The compile-time fence around the write authority: CapabilityFenceTest compiles the
 // snippets in src/jvmTest/fence with the build's own Kotlin compiler against the domain and domain-testing, and checks
 // every diagnostic by name, file and line. It runs in a task of its own, with its own heap, as part of check.
 val fenceCompiler: Configuration by configurations.creating {

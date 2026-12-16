@@ -76,7 +76,7 @@ abstract class CheckModuleDependencies : DefaultTask() {
         reportFile.writeText(violations.joinToString(separator = "\n", postfix = "\n").ifBlank { "OK\n" })
         if (violations.isNotEmpty()) {
             throw GradleException(
-                "Module dependency rule broken (see CONTRIBUTING.md, \"Layout\",):\n" +
+                "Module dependency rule broken (see CONTRIBUTING.md, \"Modules\"):\n" +
                     violations.joinToString(separator = "\n") { "  - $it" },
             )
         }

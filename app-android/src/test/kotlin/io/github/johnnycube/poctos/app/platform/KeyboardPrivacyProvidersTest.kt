@@ -8,7 +8,7 @@ import java.io.File
 import kotlin.test.assertEquals
 
 /**
- * Nothing below the app's root may provide another keyboard privacy or implement one (pock8s's A4 security review L2):
+ * Nothing below the app's root may provide another keyboard privacy or implement one:
  * a provider in a feature module or in `ui-kit` would put a typed confirmation back on a keyboard that nobody
  * asked not to learn, and every screen test would still pass on its own marking provider.
  *

@@ -85,23 +85,23 @@ data class MembersState(
     val etcdFresh: Set<String> = emptySet(),
     /** Whether no etcd member has had a leader for longer than an election takes, judged on fresh answers only. */
     val noLeader: NoLeaderWatch = NoLeaderWatch(),
-    /** The client certificate or the CA of the talosconfig inside the warning period or expired (P3-5). */
+    /** The client certificate or the CA of the talosconfig inside the warning period or expired. */
     val certificates: List<CertificateNotice> = emptyList(),
-    /** The way to the same cluster in pock8s (P2-8); null until the device and the cluster have been asked. */
+    /** The way to the same cluster in pock8s; null until the device and the cluster have been asked. */
     val bridge: Pock8sBridge? = null,
 ) {
     /** [bridge] above machines only: a list without any says why it is empty, and has no cluster to open. */
     val shownBridge: Pock8sBridge? get() = bridge?.takeIf { rows.isNotEmpty() }
 
     /**
-     * The cluster's health from the answers so far (P3-4). A machine still asked counts as neither healthy nor a
+     * The cluster's health from the answers so far. A machine still asked counts as neither healthy nor a
      * finding, so one machine out of reach never holds back the others. Null while there are no rows, and while the
      * member list itself failed: the rows are then the last answer, and a verdict on them would say the cluster is as
      * it was. Worked out once per state, when first read: the screen reads only the newest of many quick updates.
      */
     val health: ClusterHealthReport? by lazy(LazyThreadSafetyMode.PUBLICATION) { judge() }
 
-    /** The Talos versions when the members run more than one (P3-6), from what discovery says of each. Once, as [health]. */
+    /** The Talos versions when the members run more than one, from what discovery says of each. Once, as [health]. */
     val versionSkew: List<VersionShare> by lazy(LazyThreadSafetyMode.PUBLICATION) { VersionSkew.of(rows.map { it.member }) }
 
     private fun judge(): ClusterHealthReport? = if (rows.isEmpty() || failure != null) {
@@ -123,7 +123,7 @@ data class MembersState(
     }
 
     /**
-     * Whether "Every 30 s" asks again now (Q56): it polls on through failures of the connection, since a node that
+     * Whether "Every 30 s" asks again now: it polls on through failures of the connection, since a node that
      * reboots comes back, and pauses only when the list failed with what asking again repeats until something changes
      * ([TalosFailure.repeatsUntilFixed]): every endpoint refused for the TLS version, every endpoint's certificate lacks
      * its name, or the node refused the client certificate. A refresh by hand always asks.
@@ -164,10 +164,10 @@ sealed interface MembersIntent {
  * Loads again by itself after an unlock or a granted permission (the sessions' revision), while the list is on the
  * stack ([loadOnReloads]). The sort and the auto refresh choice are kept in [savedState], so rotation, resizing and
  * process death keep them, and a lock too: the lock removes the screen, not this ViewModel. The sort is also stored per
- * cluster (Q117), so a restart of the app opens the list in the order last chosen; the saved state, when there is one,
+ * cluster, so a restart of the app opens the list in the order last chosen; the saved state, when there is one,
  * is the newer of the two. The selection is the machine on the drill stack.
  *
- * Where the cluster's Kubernetes API is, for the link to pock8s (P2-8), is asked once a visit: the cluster's endpoint
+ * Where the cluster's Kubernetes API is, for the link to pock8s, is asked once a visit: the cluster's endpoint
  * hardly ever changes, and a refresh every 30 seconds need not ask for it. A visit starts with the screen, with its return
  * to the stack and after an unlock; a manual refresh asks again only while no address was found. What pock8s the device
  * has is looked up at every load, which costs no call, before the rows show.
@@ -280,7 +280,7 @@ class MembersViewModel(
         loadJob = viewModelScope.launch {
             useCases.whileUnlocked {
                 val certificates = useCases.loadCertificateNotices(cluster)
-                // Also with no rows: Refresh and Retry on an empty or refused list show that they ask (review L3).
+                // Also with no rows: Refresh and Retry on an empty or refused list show that they ask.
                 mutableState.update { it.copy(refreshing = !it.loading, certificates = certificates) }
                 when (val members = useCases.loadMembers(cluster)) {
                     is Outcome.Failure -> mutableState.update {

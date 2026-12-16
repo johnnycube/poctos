@@ -324,7 +324,7 @@ private fun LazyListScope.failureItem(failure: TalosFailure, actions: PartAction
 private fun <T> LazyListScope.areaItems(
     part: String,
     outcome: Outcome<Shown<T>>,
-    /** The title and the sentence of the empty state when the machine lists none (Q117). */
+    /** The title and the sentence of the empty state when the machine lists none. */
     none: Pair<StringResource, StringResource>,
     actions: PartActions,
     spacing: Dp,

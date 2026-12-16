@@ -37,7 +37,7 @@ class FailureTextTest {
         onNodeWithText(TLS_VERSION).assertExists()
     }
 
-    /** P2-11: says which name is missing, where to add it, that no reboot is needed, and which names the certificate has. */
+    /** Says which name is missing, where to add it, that no reboot is needed, and which names the certificate has. */
     @Test
     fun aNameMissingFromTheCertificateSaysWhereToAddIt() = runComposeUiTest(testTimeout = 5.minutes) {
         setContent {

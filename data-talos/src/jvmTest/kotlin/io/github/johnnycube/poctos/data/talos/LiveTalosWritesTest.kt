@@ -37,7 +37,7 @@ import kotlin.time.Clock
  * in docker. Prints the outcomes, never the talosconfig.
  *
  * Each write is planned (the node is asked who it is) and sent with the confirmation its friction asks for. A role that
- * allows it gets "not supported in container mode", unless etcd would not survive it (Q67): on a cluster of one
+ * allows it gets "not supported in container mode", unless etcd would not survive it: on a cluster of one
  * control plane node, as `talosctl cluster create docker` makes by default, that node's plan is refused as the only
  * control plane, and its send is not sent. A role that does not is refused by the gate before anything is
  * sent, and, sent once more as if the certificate were `os:admin`, refused by Talos with `PERMISSION_DENIED`: Talos
@@ -87,7 +87,7 @@ class LiveTalosWritesTest {
                             continue
                         }
                         if (planned is WritePlan.Refused) {
-                            // Q67: etcd would not survive it; on a cluster of one control plane node that is the only one.
+                            // etcd would not survive it; on a cluster of one control plane node that is the only one.
                             assertEquals(true, member.machineType.isControlPlane, label)
                             if (controlPlanes == 1) assertEquals(WritePlan.Refused(EtcdRisk.OnlyControlPlane), planned, label)
                             val notSent = send(cluster.id, shown, action, confirmationFor(WriteDecisions.friction(action.kind, shown)))

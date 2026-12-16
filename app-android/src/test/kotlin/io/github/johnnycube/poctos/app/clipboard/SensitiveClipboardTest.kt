@@ -133,7 +133,7 @@ class SensitiveClipboardTest {
     }
 
     /**
-     * Review of 0.5.1 (B1p), L2: the earlier copy is still known to be the app's after a refused one, so the screen going
+     * The earlier copy is still known to be the app's after a refused one, so the screen going
      * off still clears it, without the read Android refuses then. Planted: `knownOurs = false` on a refusal.
      */
     @Test
@@ -152,7 +152,7 @@ class SensitiveClipboardTest {
     }
 
     /**
-     * The same review: a refused copy replaced nothing, so a sensitive clip of an ended process is still looked for at the
+     * A refused copy replaced nothing, so a sensitive clip of an ended process is still looked for at the
      * next focus. Planted: `orphanChecked = true` before the refused put.
      */
     @Test
@@ -324,7 +324,7 @@ class SensitiveClipboardTest {
         assertNull(port.clip)
     }
 
-    /** S1 (iii): a lock while another window has focus is remembered, and the next focus clears, before the 60 seconds. */
+    /** A lock while another window has focus is remembered, and the next focus clears, before the 60 seconds. */
     @Test
     fun aClearRefusedAtTheLockRunsAtTheNextFocus() = runTest {
         val clipboard = clipboard()
@@ -340,7 +340,7 @@ class SensitiveClipboardTest {
         assertEquals(1, port.clears)
     }
 
-    /** S1 (ii): the mark passes while the app cannot read, and focus comes back while it is locked: cleared at that focus. */
+    /** The mark passes while the app cannot read, and focus comes back while it is locked: cleared at that focus. */
     @Test
     fun theMarkPassesWhileUnreadableAndFocusReturnsWhileLocked() = runTest {
         val clipboard = clipboard()
@@ -358,7 +358,7 @@ class SensitiveClipboardTest {
     }
 
     /**
-     * S1 (ii), pock8s's device walk: Android froze the app in the background, so its timer did not run at the mark. The
+     * Seen on a device: Android froze the app in the background, so its timer did not run at the mark. The
      * first focus after it clears at once, and the late timer clears nothing more.
      */
     @Test
@@ -391,7 +391,7 @@ class SensitiveClipboardTest {
     }
 
     /**
-     * pock8s's third device walk, S9, which poctos shares by the same lock and clipboard: a sensitive copy, another app
+     * Seen on a device in pock8s, which has the same lock and clipboard: a sensitive copy, another app
      * for more than 60 seconds, back. Android froze the app, its timer and its lock read nothing, and on the return the
      * unlock prompt took the focus before the activity's focus callback ran: the gain and the loss reached the main thread
      * together, as one loss, and no read happened. Here the read at the focus is refused (the focus already moved on); the
@@ -482,7 +482,7 @@ class SensitiveClipboardTest {
     }
 
     /**
-     * pock8s's S9, the same in poctos: "Copied…" stayed on screen after the lock had cleared the clipboard. The log follows
+     * A fault once seen: "Copied…" stayed on screen after the lock had cleared the clipboard. The log follows
      * [SensitiveClipboard.sensitiveCopyHeld]: true from a sensitive copy until it is cleared, replaced or the app locks.
      */
     @Test
@@ -532,7 +532,7 @@ class SensitiveClipboardTest {
         assertNull(port.clip, "still cleared when its time is up")
     }
 
-    /** S1 (iv): what another app copied while poctos was frozen stays, at the focus and when the late timer runs. */
+    /** What another app copied while poctos was frozen stays, at the focus and when the late timer runs. */
     @Test
     fun anotherAppsClipIsLeftAloneWhenTheMarkPassesWhileFrozen() = runTest {
         val clipboard = clipboard()
@@ -549,7 +549,7 @@ class SensitiveClipboardTest {
         assertEquals(0, port.clears)
     }
 
-    /** S1 (i): focus back before the mark clears nothing early; the mark clears in focus. */
+    /** Focus back before the mark clears nothing early; the mark clears in focus. */
     @Test
     fun focusReturnsBeforeTheMarkThenTheMarkClears() = runTest {
         val clipboard = clipboard()
@@ -593,7 +593,7 @@ class SensitiveClipboardTest {
     }
 
     /**
-     * Second device walk, S1: copy, power key. The app's window had focus until the device stopped being interactive,
+     * Copy, power key. The app's window had focus until the device stopped being interactive,
      * so the clip is still the app's: it is cleared at that focus loss without a read, not left until the next focus.
      */
     @Test
@@ -728,7 +728,7 @@ class SensitiveClipboardTest {
     }
 
     /**
-     * pock8s's review: the lock or the timer runs while the screen is still on and before the focus callback, as when
+     * The lock or the timer runs while the screen is still on and before the focus callback, as when
      * the system's prompt or another window took the focus a moment ago. The clip may not be the app's any more: no
      * clear without a read; the clear is due and runs at the next focus.
      */
@@ -791,7 +791,7 @@ class SensitiveClipboardTest {
     }
 
     /**
-     * pock8s's review: the focus loss never came (the window went away, the main thread was busy), only the stop.
+     * The focus loss never came (the window went away, the main thread was busy), only the stop.
      * Another app's copy after that, which the app is not told of, stays when the screen goes off.
      */
     @Test

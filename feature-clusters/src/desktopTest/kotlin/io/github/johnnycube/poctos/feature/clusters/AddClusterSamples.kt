@@ -28,15 +28,15 @@ internal object AddClusterSamples {
     val source = AddClusterState()
     val sourceFailed = AddClusterState(failure = TalosFailure.InvalidTalosconfig("expected a mapping at line 1"))
 
-    /** P2-24: what a lock left of an import of three. */
+    /** What a lock left of an import of three. */
     val importCutSome = AddClusterState(importCut = ImportCut(stored = listOf("homelab", "edge-admin"), notStored = listOf("basement")))
     val importCutNone = AddClusterState(importCut = ImportCut(stored = emptyList(), notStored = listOf("homelab")))
     val importCutAll = AddClusterState(importCut = ImportCut(stored = listOf("homelab"), notStored = emptyList()))
 
-    /** P2-4: each reason a scan gives no talosconfig. */
+    /** Each reason a scan gives no talosconfig. */
     fun scanRefused(notice: ScanNotice) = AddClusterState(scanNotice = notice)
 
-    /** P2-4: the contexts of a scanned talosconfig, with the reminder to close the QR code. */
+    /** The contexts of a scanned talosconfig, with the reminder to close the QR code. */
     val contextsScanned = AddClusterState(
         step = AddClusterStep.CONTEXTS,
         contexts = listOf(homelab),
@@ -48,14 +48,14 @@ internal object AddClusterSamples {
         contexts = listOf(admin, homelab, broken, operator),
         selected = setOf("homelab"),
     )
-    /** P2-11: an Omni talosconfig with a context that has a client certificate beside it. */
+    /** An Omni talosconfig with a context that has a client certificate beside it. */
     val contextsOmni = AddClusterState(
         step = AddClusterStep.CONTEXTS,
         contexts = listOf(Fixtures.omniContext(), homelab),
         selected = setOf("homelab"),
     )
     val reviewReader = AddClusterState(step = AddClusterStep.REVIEW, contexts = listOf(homelab), selected = setOf("homelab"))
-    /** P2-11, Q145: endpoints written as URLs, one without a port (443) and one with apid's, beside a plain one. */
+    /** Endpoints written as URLs, one without a port (443) and one with apid's, beside a plain one. */
     val reviewUrlEndpoint = Fixtures.context(
         "behind-proxy",
         endpoints = listOf("https://talos.example.invalid", "https://[2001:db8:20::11]:50000/", "192.168.10.11"),
@@ -79,7 +79,7 @@ internal object AddClusterSamples {
     )
 
     /**
-     * P2-32: a certificate made by hand: a role with a line break (refused), an admin role behind a blank beside names that
+     * A certificate made by hand: a role with a line break (refused), an admin role behind a blank beside names that
      * look like others, and a role that writes and reads nothing.
      */
     private val lineBreak = Fixtures.context(

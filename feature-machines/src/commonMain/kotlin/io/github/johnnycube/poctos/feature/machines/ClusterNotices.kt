@@ -85,8 +85,9 @@ private const val NOTICE_LINES = 6
 private const val FINDINGS_SHOWN = 3
 
 /**
- * What the member list says about the cluster above its machines: certificates that expire (P3-5), a version skew
- * (P3-6), the cluster's health (P3-4) and the way to the same cluster in pock8s (P2-8). Each by glyph and word; every text from the cluster through `UntrustedText`.
+ * What the member list says about the cluster above its machines: certificates that expire, a version skew,
+ *the cluster's health and the way to the same cluster in pock8s. Each by glyph and word; every text from the cluster
+ *through `UntrustedText`.
  */
 @Composable
 internal fun ClusterNotices(state: MembersState, modifier: Modifier = Modifier, onOpenPock8s: () -> Unit = {}) {

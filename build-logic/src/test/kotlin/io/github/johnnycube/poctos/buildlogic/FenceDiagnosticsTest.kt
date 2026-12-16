@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** How the write fence's canary reads its snippets and the compiler (M4-5). The same in pock8s and poctos. */
+/** How the write fence's canary reads its snippets and the compiler. The same in pock8s and poctos. */
 class FenceDiagnosticsTest {
     private val snippet = """
         import io.github.johnnycube.taloskmp.client.writer
@@ -74,7 +74,7 @@ class FenceDiagnosticsTest {
         assertEquals(1, FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 1, classFiles = 0).size)
         assertTrue("wrote no class file" in FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 0, classFiles = 0).single())
         assertTrue("exited with 0" in FenceDiagnostics.verdict("Direct.snippet", expected, errors, exitCode = 0, classFiles = 0).first())
-        // Review of M4-7 (L3): in a corpus that must fail, a snippet that names no error is no control, even if it
+        // In a corpus that must fail, a snippet that names no error is no control, even if it
         // fails; one that names its errors passes as before.
         val compiled = FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 0, classFiles = 2, mustFail = true)
         assertTrue("must fail" in compiled.single(), compiled.toString())

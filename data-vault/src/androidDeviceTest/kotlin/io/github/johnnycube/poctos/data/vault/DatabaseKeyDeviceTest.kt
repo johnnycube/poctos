@@ -12,7 +12,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
-/** The database key unwraps without a prompt (owner decision) but only with hardware-backed keys. */
+/** The database key unwraps without a prompt but only with hardware-backed keys. */
 @RunWith(AndroidJUnit4::class)
 class DatabaseKeyDeviceTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()

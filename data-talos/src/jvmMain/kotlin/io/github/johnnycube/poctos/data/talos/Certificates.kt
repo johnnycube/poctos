@@ -160,7 +160,7 @@ internal class ReadCertificate(
 
 /**
  * When a PEM text's certificates end, read with Bouncy Castle as at the import: the CA that the member list and Home
- * warn about before it expires (P3-5). A text that holds no readable certificate has no date.
+ * warn about before it expires. A text that holds no readable certificate has no date.
  *
  * A CA bundle holds more than one certificate while the CA is rotated: the old and the new one, and the nodes accept
  * both until the rotation is done. Its date is the latest end of all: the talosconfig works as long as one of them is

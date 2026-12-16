@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The return to the app through the platform's triggers, on the device's two clocks, after the process was frozen in the
- * background: neither the timer nor the screen-off broadcast ran, only the clocks moved (pock8s's freezer findings,
+ * background: neither the timer nor the screen-off broadcast ran, only the clocks moved (measured on an emulator,
  * 2026-12-10). The scheduler of the test stays put while the app is away, as the frozen main thread does.
  */
 @RunWith(RobolectricTestRunner::class)

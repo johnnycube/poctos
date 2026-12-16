@@ -228,7 +228,7 @@ class MachineKeysUiTest {
         }
     }
 
-    /** Review M1: with the write still going on the focus goes to the way back to its view, else to the window's button. */
+    /** With the write still going on the focus goes to the way back to its view, else to the window's button. */
     @Test
     fun afterTheProgressTheFocusIsOnNoWrite() {
         val goingOn = listOf(WriteSamples.sending, WriteSamples.leaving)

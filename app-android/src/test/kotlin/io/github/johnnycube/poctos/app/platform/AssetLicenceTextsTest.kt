@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * The licence texts that the build packages (P2-19, P2-20) are reachable through the app's own reader, from the merged
+ * The licence texts that the build packages are reachable through the app's own reader, from the merged
  * assets of this build: every file of both licence folders, byte for byte, and every text that the index names. The
  * release APK itself is checked by `verifyReleaseLicences`.
  */

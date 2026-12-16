@@ -17,7 +17,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
  * `Application.onCreate`.
  *
  * On Android 14 and newer a cached app is frozen about 10 seconds after it is cached, and its screen-off broadcast is
- * held until it returns; it then arrived a frame after the app's first draw (pock8s's freezer findings, 2026-12-10).
+ * held until it returns; it then arrived a frame after the app's first draw (measured on an Android 17 emulator).
  * So a return also locks when the device slept while the app was away ([SleepWatch]): a sleep means the screen was
  * off. Both checks run in `ProcessLifecycleOwner`'s ON_START, which comes in the first activity's `onStart`, before
  * its first frame.
@@ -28,7 +28,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
  * API closes it: `PowerManager.isInteractive` is true at both ends, the screen-off broadcast is not sticky, and the
  * screen's history needs `PACKAGE_USAGE_STATS`.
  *
- * The held broadcast arrives after the return, 100 to 390 ms later in the findings, with the screen on again. If the
+ * The held broadcast arrives after the return, 100 to 390 ms later as measured, with the screen on again. If the
  * return has locked already, it is stale: locking again would bump the lock's epoch and close the prompt that has just
  * opened. So a screen-off that arrives while the screen is on ([ScreenState]) and the app is not unlocked adds no lock.
  * An unlocked app always locks on a screen-off, whatever the screen says by then.

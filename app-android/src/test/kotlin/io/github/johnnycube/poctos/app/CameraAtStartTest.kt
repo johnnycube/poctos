@@ -12,7 +12,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertNull
 
-/** The camera is asked for when the user chooses the QR code, never because the app started (P2-4). */
+/** The camera is asked for when the user chooses the QR code, never because the app started. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA])
 class CameraAtStartTest {

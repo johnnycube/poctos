@@ -8,7 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * The tablet layouts follow pock8s (owner decision Q50): a table for the member list, two columns for the machine.
+ * The tablet layouts follow pock8s: a table for the member list, two columns for the machine.
  * Where poctos decides differently, the spec's sibling contract lists it ("Every number that differs"); these are its
  * numbers, so a change is read against that table.
  */

@@ -115,7 +115,7 @@ class MachinesScreenshotTest {
     ) { MembersScreen(MachineSamples.members.copy(autoRefresh = true), {}) }
 
     /**
-     * The way to the same cluster in pock8s (P2-8), in every state: with the cluster's endpoint, with an API server in its
+     * The way to the same cluster in pock8s, in every state: with the cluster's endpoint, with an API server in its
      * place, without an address, and with each pock8s the device can have.
      */
     @Test
@@ -162,7 +162,7 @@ class MachinesScreenshotTest {
         }
     }
 
-    /** P2-11: a name missing from apid's certificate, a setup to fix: failed glyph, the name, where to add it, the names it has. */
+    /** A name missing from apid's certificate, a setup to fix: failed glyph, the name, where to add it, the names it has. */
     @Test
     fun membersNameMismatch() = ScreenshotMatrix.capture("members-name-mismatch") { MembersScreen(MachineSamples.membersNameMismatch, {}) }
 
@@ -181,7 +181,7 @@ class MachinesScreenshotTest {
     }
 
     /**
-     * The list with no machine open beside it (Q117), at the shares the shell gives them: the placeholder says what
+     * The list with no machine open beside it, at the shares the shell gives them: the placeholder says what
      * opens there. And beside a list with no machine, it says there is none to open.
      */
     @Test

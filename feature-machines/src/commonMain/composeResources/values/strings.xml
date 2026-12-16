@@ -8,7 +8,7 @@
     <string name="members_empty">Discovery lists no machines. Cluster discovery may be turned off in the machine config; turn it on, then refresh.</string>
     <string name="members_denied_title">No permission to list the machines</string>
     <string name="members_denied">Nothing is shown because the node denied the list. Reading the machines needs the os:reader role, which reads everything poctos shows.</string>
-    <!-- The pane beside the member list while no machine is open (Q117). -->
+    <!-- The pane beside the member list while no machine is open. -->
     <string name="members_none_open_title">No machine open</string>
     <string name="members_none_open">Choose a machine in the list to see its status, services, etcd and logs here.</string>
     <string name="members_nothing_to_open_title">No machine to open</string>

@@ -21,7 +21,7 @@ class RoleNamesTest {
         assertEquals(listOf("x".repeat(64) + "…"), shown("x".repeat(5000)))
     }
 
-    /** P2-32: one name that reads as two, as the end of the list or as a mark of poctos's own stands in quotes. */
+    /** One name that reads as two, as the end of the list or as a mark of poctos's own stands in quotes. */
     @Test
     fun aNameWithACommaIsToldFromTwoNames() {
         assertEquals(listOf("“custom, os:admin”"), shown("custom, os:admin"))
@@ -31,7 +31,7 @@ class RoleNamesTest {
         assertEquals(listOf("“‹U+2039›U+202E‹U+203A›”"), shown("‹U+202E›"))
     }
 
-    /** P2-32: a blank that nobody sees is marked; one between two words is a blank. */
+    /** A blank that nobody sees is marked; one between two words is a blank. */
     @Test
     fun blanksAreMarked() {
         assertEquals(listOf("‹U+0020›os:admin", "os:admin‹U+0020›", "‹U+2800›"), shown(" os:admin", "os:admin ", "\u2800"))
@@ -39,7 +39,7 @@ class RoleNamesTest {
         assertEquals(listOf("a‹U+00A0›b", "a‹U+2800›b", "a‹U+FE0F›b", "a‹U+3000›b"), shown("a\u00A0b", "a\u2800b", "a\uFE0Fb", "a\u3000b"))
     }
 
-    /** Review L3: the role stands there however many blanks come before it; their number is said, not drawn. */
+    /** The role stands there however many blanks come before it; their number is said, not drawn. */
     @Test
     fun blanksNeverPushARoleOutOfItsName() {
         assertEquals(listOf("‹U+0020 ×70›os:admin"), shown(" ".repeat(70) + "os:admin"))
@@ -56,7 +56,7 @@ class RoleNamesTest {
         )
     }
 
-    /** Review L3: eight names of marks alone gave 4,090 characters. No certificate gets more than this. */
+    /** Eight names of marks alone gave 4,090 characters. No certificate gets more than this. */
     @Test
     fun theWholeTextHasACap() {
         val marks = List(8) { "\u2800".repeat(it + 1) + "a\u2800".repeat(1000) }
@@ -76,7 +76,7 @@ class RoleNamesTest {
         assertEquals(listOf("$long…", "$long… (2)", "$long… (3)", long), shown(long + "a", long + "b", long + "c", long))
     }
 
-    /** P2-32: thousands of names do not fill the screen, and never hide a role that gives rights, wherever it stands. */
+    /** Thousands of names do not fill the screen, and never hide a role that gives rights, wherever it stands. */
     @Test
     fun theListIsCappedAndNoRoleThatGivesRightsIsLeftOut() {
         val many = List(1000) { "name$it" } + listOf("os:future", "os:admin", " os:operator")

@@ -27,7 +27,7 @@ import kotlin.time.Duration.Companion.seconds
  * The one read of a talosconfig the user picked with the system's document picker: opened read-only through [open]
  * (the content resolver), read once into memory up to one byte past the caller's limit, so the caller can tell a file at
  * the limit from a longer one, and closed. No copy in app storage or a cache file, no persisted URI permission, no log
- * line. pock8s's `DocumentReader`, with what its re-review of S5b asked of both apps.
+ * line. The same design as pock8s's `DocumentReader`.
  *
  * The lock decides three times. The document is opened only once `unlocked` says so, so nothing of a file is read while
  * the app is locked, and a caller that is gone by then (its coroutine cancelled) reads nothing. A lock while the provider
@@ -54,7 +54,7 @@ import kotlin.time.Duration.Companion.seconds
  * would be cancelled by one failed read and start no read after it.
  *
  * The app has one reader: the import's `TalosconfigSources`, app-scoped in the graph, is its only caller, so the cap of
- * [READS_AT_ONCE] holds for the app (pock8s built one per picker until its U1 review).
+ * [READS_AT_ONCE] holds for the app; one reader per picker would give each its own cap.
  */
 class DocumentReader(
     private val timeout: Duration = TIMEOUT,
@@ -185,7 +185,7 @@ class DocumentReader(
 
         /**
          * Reads [opened] and closes it, without `use`: a close that throws after a full read would lose the array it read,
-         * unzeroed, so it is zeroed here before the failure goes on (U1 review). A read that fails zeroes its own.
+         * unzeroed, so it is zeroed here before the failure goes on. A read that fails zeroes its own.
          */
         private fun readAndClose(opened: InputStream): ByteArray {
             val read = try {

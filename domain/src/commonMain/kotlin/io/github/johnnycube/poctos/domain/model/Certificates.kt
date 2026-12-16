@@ -17,10 +17,10 @@ enum class CertificateKind {
 data class CertificateNotice(val kind: CertificateKind, val notAfter: Instant, val expired: Boolean)
 
 /**
- * When the app starts to warn about a certificate that expires, decided by the owner on 8 December 2026 (Q62): 30 days
+ * When the app starts to warn about a certificate that expires: 30 days
  * for the client certificate, 90 for the CA. `talosctl config new` and the admin talosconfig issue client certificates
  * for a year, and a month leaves time to issue a new one and import it before the old one is refused. Certificates of
- * the machines are not read: `os:reader` may not read them (Q57).
+ * the machines are not read: `os:reader` may not read them.
  */
 object CertificateExpiry {
     /** The client certificate's warning period. */

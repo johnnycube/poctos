@@ -12,7 +12,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 /**
- * The About text is one text in several places (owner, 15 December 2026): the app's screen, the website's About page, and
+ * The About text is one text in several places: the app's screen, the website's About page, and
  * its line on Sidero Labs also in the website's footer and the README. What the screen draws is compared with the files,
  * word for word and in order, so a change in one place alone fails. Gradle runs a test in its module's directory.
  */

@@ -19,13 +19,13 @@ import io.github.johnnycube.poctos.feature.shell.lock.LockScreenState
 
 /**
  * Shows [content] only while unlocked. While locked not even the composition of [content] exists, so nothing of a
- * cluster is drawn before unlock (pock8s security review, App lock 1), and a lock removes it at once.
+ * cluster is drawn before unlock, and a lock removes it at once.
  *
  * The look is the shell's [LockScreen]; the mechanism is [AppLock]. The gate adds what only Android has: the prompt
  * once the lock screen's window has the focus ([focused]), and taps refused while another app draws over the window.
  *
- * The prompt waits for the focus, not for the resume (pock8s's third device walk, S9, the same race in poctos's gate,
- * which asked at the resume). The activity's focus callback reads the clipboard first, so a sensitive copy whose clear
+ * The prompt waits for the focus, not for the resume (a gate that asked at the resume
+ * lost a race). The activity's focus callback reads the clipboard first, so a sensitive copy whose clear
  * fell due while the app was away goes before anything else. The prompt takes the focus from the window; asked for at the
  * resume, it took it about a second later, and a main thread just unfrozen and still busy got the window's gain and loss
  * of the focus as one loss: the read never ran and the copy stayed under the prompt. Compose sees the focus in the same

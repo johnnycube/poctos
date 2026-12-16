@@ -17,7 +17,7 @@ import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Release hygiene rules that only the merged manifest can answer (security review, finding 24): libraries add
+ * Release hygiene rules that only the merged manifest can answer: libraries add
  * components and attributes the app's own manifest never shows, so the source manifest is not enough.
  */
 object ReleaseManifestRules {

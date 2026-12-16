@@ -38,7 +38,7 @@ class ImportClusters(
 
     /**
      * [onStored] hears the name of each context as soon as it is stored, on the caller's dispatcher and also when the
-     * caller was cancelled meanwhile: after a lock it is the only answer there is (P2-24).
+     * caller was cancelled meanwhile: after a lock it is the only answer there is.
      */
     suspend operator fun invoke(contexts: List<ContextPreview>, onStored: (String) -> Unit = {}): Outcome<List<ClusterId>> {
         if (contexts.isEmpty()) return Outcome.Success(emptyList())

@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * The domain's reading of an endpoint is the library's (Q145): the screens show, and the write fence compares, the
+ * The domain's reading of an endpoint is the library's: the screens show, and the write fence compares, the
  * address talos-kmp dials. The domain keeps a copy because it has no library; this holds the copy to the parser, form by
  * form, the refused ones included.
  */

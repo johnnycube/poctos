@@ -9,7 +9,7 @@ import io.github.johnnycube.poctos.ui.input.KeyboardPrivacy
 import io.github.johnnycube.poctos.ui.input.LocalKeyboardPrivacy
 
 /**
- * A stand-in for the platform's keyboard privacy that marks what it wraps (pock8s's A4 security review L2): a test finds a field
+ * A stand-in for the platform's keyboard privacy that marks what it wraps: a test finds a field
  * below a node tagged [PRIVATE_KEYBOARD_TAG] only when the field asks for privacy, and [wrapped] counts the requests.
  * Without it, dropping `PrivateKeyboard` from a field would pass every desktop test, since the default draws as it is.
  */

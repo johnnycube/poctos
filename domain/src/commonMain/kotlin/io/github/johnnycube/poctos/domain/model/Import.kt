@@ -60,7 +60,7 @@ enum class ImportIssue(val blocks: Boolean) {
     BAD_CERTIFICATE(blocks = true),
     NO_KEY(blocks = true),
 
-    /** A role name of the certificate holds a line break or a null character, which poctos cannot keep (P2-32). */
+    /** A role name of the certificate holds a line break or a null character, which poctos cannot keep. */
     BAD_ROLE_NAME(blocks = true),
 
     /** The key is not Ed25519, ECDSA or RSA, or not an unencrypted PEM key. */
@@ -79,14 +79,14 @@ enum class ImportIssue(val blocks: Boolean) {
     ALREADY_IMPORTED(blocks = false),
 
     /**
-     * The context signs in through Omni (P2-11, Q144): a SideroV1 key that a browser login registered, and Omni's
+     * The context signs in through Omni: a SideroV1 key that a browser login registered, and Omni's
      * endpoint with the public web PKI. poctos connects to the machines with a client certificate and the context's CA
      * alone, so it cannot use it. Reported alone: the parts it lacks (CA, certificate, key) are not the reason.
      */
     SIGNS_IN_THROUGH_OMNI(blocks = true),
 
     /**
-     * The context signs in with no key of Omni's but names a `cluster` for Omni's proxy to route to (review L4). poctos
+     * The context signs in with no key of Omni's but names a `cluster` for Omni's proxy to route to. poctos
      * connects to the machines directly and routes nothing, so it cannot use it, even with a client certificate.
      * Reported alone.
      */

@@ -130,7 +130,7 @@ class MembersViewModelTest {
         assertEquals(before + 1, harness.homelab.calls.count { it.first == TalosCall.MEMBERS })
     }
 
-    /** L5: a list no longer on the stack asks nothing on an unlock; opened again, it loads what it missed. */
+    /** A list no longer on the stack asks nothing on an unlock; opened again, it loads what it missed. */
     @Test
     fun aClosedListDoesNotLoadOnAnUnlock() = runTest {
         viewModel()
@@ -224,7 +224,7 @@ class MembersViewModelTest {
         assertEquals("talos-worker-2", finding.hostname)
     }
 
-    /** M2, review V1: the rows of a failed refresh are the last answer, so no verdict is drawn from them. */
+    /** The rows of a failed refresh are the last answer, so no verdict is drawn from them. */
     @Test
     fun aFailedRefreshShowsNoHealth() = runTest {
         val members = viewModel()
@@ -239,7 +239,7 @@ class MembersViewModelTest {
         assertNotNull(members.state.value.health)
     }
 
-    /** M3, review V2: the first control plane node cannot list the members; the next one does, and etcd is counted. */
+    /** The first control plane node cannot list the members; the next one does, and etcd is counted. */
     @Test
     fun theMemberListComesFromTheFirstControlPlaneThatAnswersIt() = runTest {
         val machine = harness.homelab.machines.getValue("10.20.0.11")
@@ -254,7 +254,7 @@ class MembersViewModelTest {
         assertTrue(health.findings.none { it is HealthFinding.EtcdMembersNotAsked })
     }
 
-    /** Review R2: the first control plane node is down; it is one finding, and etcd is counted from the next. */
+    /** The first control plane node is down; it is one finding, and etcd is counted from the next. */
     @Test
     fun theFirstControlPlaneDownIsOneFindingAndEtcdIsStillCounted() = runTest {
         val machine = harness.homelab.machines.getValue("10.20.0.11")
@@ -277,7 +277,7 @@ class MembersViewModelTest {
 
     private val controlPlanes = listOf("10.20.0.11", "10.20.0.12", "10.20.0.13")
 
-    /** Leader [of] on [nodes]; without one, with the error a real etcd then reports (review G1). */
+    /** Leader [of] on [nodes]; without one, with the error a real etcd then reports. */
     private fun leader(of: ULong, nodes: List<String> = controlPlanes) = nodes.forEach { node ->
         val machine = harness.homelab.machines.getValue(node)
         val errors = if (of == 0UL) listOf(EtcdMemberStatus.NO_LEADER_ERROR) else emptyList()
@@ -289,7 +289,7 @@ class MembersViewModelTest {
     private fun MembersViewModel.quorumLost() = assertNotNull(state.value.health).findings.any { it is HealthFinding.EtcdQuorumLost }
 
     /**
-     * Review N3: one poll during an election, as a real etcd answers it, each member with its "no leader" error. That
+     * One poll during an election, as a real etcd answers it, each member with its "no leader" error. That
      * error is the missing leader, not an alarm: unknown, not a failure, and the quorum is not lost.
      */
     @Test
@@ -321,7 +321,7 @@ class MembersViewModelTest {
     }
 
     /**
-     * Review N2: no member gets a leader, poll after poll (the peers cannot reach each other). Once that lasts 10 s
+     * No member gets a leader, poll after poll (the peers cannot reach each other). Once that lasts 10 s
      * across fresh answers it is no election: a warning on each member, and the quorum is lost. A leader ends it.
      */
     @Test
@@ -344,7 +344,7 @@ class MembersViewModelTest {
     }
 
     /**
-     * Review G2: a poll counts only once every control plane answered in it. 11 s after a poll without a leader, one
+     * A poll counts only once every control plane answered in it. 11 s after a poll without a leader, one
      * node answers without a leader again while the others, which have one now, are still asked: with the answers of
      * the poll before that would be "no leader anywhere", and it is not.
      */
@@ -364,7 +364,7 @@ class MembersViewModelTest {
     }
 
     /**
-     * Review N4: cp-1 has no leader and an alarm, the others no leader, poll after poll for a minute. The alarm does not
+     * cp-1 has no leader and an alarm, the others no leader, poll after poll for a minute. The alarm does not
      * keep it from lasting: each member without one is a lasting warning, and the quorum is lost.
      */
     @Test
@@ -384,7 +384,7 @@ class MembersViewModelTest {
     }
 
     /**
-     * Review N8: cp-3 is a learner that still names an old leader, which a learner keeps since it never campaigns; the
+     * cp-3 is a learner that still names an old leader, which a learner keeps since it never campaigns; the
      * two voters have no leader for a minute. The learner's leader id ends nothing: lasting, and the quorum is lost.
      */
     @Test
@@ -403,7 +403,7 @@ class MembersViewModelTest {
     }
 
     /**
-     * The owner's rule: a control plane out of reach has no say. Two that answer without a leader for 10 s or more
+     * A control plane out of reach has no say. Two that answer without a leader for 10 s or more
      * have lost the quorum with it; two with a leader hold it.
      */
     @Test
@@ -426,7 +426,7 @@ class MembersViewModelTest {
     }
 
     /**
-     * Q70: the phone reaches one control plane node of three, which follows a leader; the other two cannot be reached.
+     * The phone reaches one control plane node of three, which follows a leader; the other two cannot be reached.
      * Poll after poll that shows the quorum, whatever is out of reach: the phone may be the one cut off.
      */
     @Test
@@ -445,7 +445,7 @@ class MembersViewModelTest {
         assertEquals(emptyList(), members.noLeader())
     }
 
-    /** Q70: only a learner answers, naming a leader it may keep long after it is gone: the quorum cannot be judged. */
+    /** Only a learner answers, naming a leader it may keep long after it is gone: the quorum cannot be judged. */
     @Test
     fun onlyALearnerReachableCannotJudgeTheQuorum() = runTest {
         controlPlanes.drop(1).forEach { node ->
@@ -463,7 +463,7 @@ class MembersViewModelTest {
     }
 
     /**
-     * Review N1: the answers of the poll before stay on screen until the new ones come, and never count as a second
+     * The answers of the poll before stay on screen until the new ones come, and never count as a second
      * poll. Late enough, a refresh whose etcd answers are still on their way is not lasting; their fresh answers decide.
      */
     @Test
@@ -592,7 +592,7 @@ class MembersViewModelTest {
         assertEquals(listOf(CertificateKind.CLIENT), state.certificates.map { it.kind })
     }
 
-    /** Q56: out of reach polls on; refused for the certificate or for TLS on every endpoint pauses. */
+    /** Out of reach polls on; refused for the certificate or for TLS on every endpoint pauses. */
     @Test
     fun theListPausesOnlyOnWhatRepeatsUntilFixed() = runTest {
         val members = viewModel()
@@ -666,7 +666,7 @@ class MembersViewModelTest {
         assertEquals(setOf("members.sort.column", "members.sort.descending", "members.autoRefresh"), savedState.keys())
     }
 
-    /** A restart (Q117): a new ViewModel with an empty saved state opens the list in the order stored for the cluster. */
+    /** A restart: a new ViewModel with an empty saved state opens the list in the order stored for the cluster. */
     @Test
     fun theSortChosenIsRestoredAfterARestart() = runTest {
         viewModel().apply {
@@ -692,7 +692,7 @@ class MembersViewModelTest {
         assertEquals(ListSort("HOSTNAME", descending = false), harness.sorts.stored[cluster to SortedList.MEMBERS])
     }
 
-    /** Refresh on an empty or a refused list says it is asking, as it does on a list with rows (review L3). */
+    /** Refresh on an empty or a refused list says it is asking, as it does on a list with rows. */
     @Test
     fun aRefreshOfAnEmptyOrRefusedListShowsThatItAsks() = runTest {
         harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.PermissionDenied("not authorized")
@@ -751,7 +751,7 @@ class MembersViewModelTest {
         assertEquals(listOf("node-2", "node-10"), listOf("node-10", "node-2").sortedWith(NaturalOrder))
     }
 
-    // The way to pock8s (P2-8).
+    // The way to pock8s.
 
     private val endpoint = KubernetesServer.of("k8s.homelab.invalid", 6443)!!
 
@@ -811,7 +811,7 @@ class MembersViewModelTest {
         assertEquals(endpoint, members.state.value.bridge?.api?.server)
     }
 
-    /** L3: what pock8s the device has comes with the rows, so the block takes its place at once; the address follows. */
+    /** What pock8s the device has comes with the rows, so the block takes its place at once; the address follows. */
     @Test
     fun pock8sIsKnownWithTheRowsAndTheAddressFollows() = runTest {
         harness.homelab.hold(TalosCall.KUBERNETES_ENDPOINT)

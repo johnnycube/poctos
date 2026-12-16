@@ -73,14 +73,14 @@ import io.github.johnnycube.taloskmp.client.ServiceHealth as TalosServiceHealth
  * TLS 1.3 alone, as apid speaks it, holds with talos-kmp `v0.2.0`, the tag in `.github/talos-kmp-ref` that poctos
  * 0.1.1 is built against: the client offers no other version and refuses a server that answers with an older one
  * ([TalosFailure.TlsVersionUnsupported]). talos-kmp `v0.1.1`, which poctos 0.1.0 was built against, still offered
- * TLS 1.2 as well and has no such type (P2-15).
+ * TLS 1.2 as well and has no such type.
  */
 class TalosSessionFactory internal constructor(
     private val ioContext: CoroutineContext,
     private val callTimeout: Duration,
     /**
      * The app's one write channel, from its graph, built with its one write window: every session's `MachineWrites`
-     * comes from it, so a ticket of any other window sends nothing (M4-5 step A2). Null only for [readOnly]: then no
+     * comes from it, so a ticket of any other window sends nothing. Null only for [readOnly]: then no
      * session sends a write at all.
      */
     private val channels: TalosWriteChannels?,
@@ -124,7 +124,7 @@ class TalosSessionFactory internal constructor(
             }
             val client = checkNotNull(built)
             // The channel checks every attempt against the cluster the ticket's user confirmed by what the library says it
-            // sends (M4-5 step A3): the endpoint of the attempt, from this client's own transports. Nothing reported here.
+            // sends: the endpoint of the attempt, from this client's own transports. Nothing reported here.
             val connection = TalosWriteConnection(client)
             Outcome.Success(TalosClusterSession(cluster.id, connection, ioContext, channels?.forCluster(cluster.id, connection)))
         } catch (e: CancellationException) {
@@ -161,7 +161,7 @@ private object NoWrites : MachineWrites {
 
 /**
  * A session's client as the write channel sees it, with the gateway's one mapping of the library's failures. [close]
- * marks it closed before it closes the client, so a write that fails because of the close finds it closed (A3 review M2).
+ * marks it closed before it closes the client, so a write that fails because of the close finds it closed.
  */
 internal class TalosWriteConnection(override val client: TalosClient) : WriteConnection {
     override val closed = MutableStateFlow(false)

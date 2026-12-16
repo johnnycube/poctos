@@ -69,7 +69,7 @@ class TalosIdentityTest {
     }
 
     /**
-     * Review R2-1: discovery publishes the hostname with its domain (Talos's `FQDN()`), so that is the name the node
+     * Discovery publishes the hostname with its domain (Talos's `FQDN()`), so that is the name the node
      * answers with too. The Hostname call would give the short kernel name and refuse every node with a DHCP domain.
      */
     @Test

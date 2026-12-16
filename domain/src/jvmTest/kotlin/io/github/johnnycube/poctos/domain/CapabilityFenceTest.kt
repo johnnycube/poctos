@@ -10,8 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The compile-time fence around the write authority, checked by the build's own Kotlin compiler (review of 9 December
- * 2026: a type alias called an internal constructor of a write ticket from another module without a diagnostic).
+ * The compile-time fence around the write authority, checked by the build's own Kotlin compiler (a type
+ * alias once called an internal constructor of a write ticket from another module without a diagnostic).
  *
  * Each folder under `src/jvmTest/fence` is one compilation against the domain and `domain-testing`, as another module
  * of the app would compile, with the flags of the root build file (`fence/args.txt`) and its own (`args.txt`). A line
@@ -20,15 +20,15 @@ import kotlin.test.assertTrue
  * expected. The snippets are no Kotlin sources of the build (`.kt.txt`), so neither the build nor the scans of
  * `WriteGateArchitectureTest` read them.
  *
- * - `forgeries`: the shapes of the review and their kin (alias, alias reference, import alias, scope function on the
+ * - `forgeries`: the shapes that once worked and their kin (alias, alias reference, import alias, scope function on the
  *   companion, copy, destructuring), a second authority, by constructor, by test entry or by opt-in, and a
- *   confirmation made outside `ui-kit`'s confirmation sheet (P2-30, pock8s M4-7).
+ *   confirmation made outside `ui-kit`'s confirmation sheet.
  * - `allowed` and `fixture`: positive controls. What code outside `domain` does today compiles; a test compilation
  *   with the root build file's flags builds an authority of its own through `domain-testing`, and only through it, and
  *   makes the confirmations its cases send.
  * - `unguarded`: what the compiler lets through (suppressions of Metro's deprecated factory and of the opt-in error,
- *   and a suppression of the visibility errors not spelled in upper case, which opens a write window: review of M4-7,
- *   H1), which is why the architecture test forbids them and why the identity of the one authority is the guarantee.
+ *   and a suppression of the visibility errors not spelled in upper case, which opens a write window),
+ *   which is why the architecture test forbids them and why the identity of the one authority is the guarantee.
  *
  * Runs in its own task (`capabilityFence`, part of `check`) with its own heap; the compiler is loaded in a class loader
  * of its own, so its dependencies never meet the test's.

@@ -40,8 +40,8 @@ sealed interface TalosFailure {
     data class TlsVersionUnsupported(val everyEndpoint: Boolean, val detail: String? = null) : TalosFailure
 
     /**
-     * The endpoint answered with a certificate of the cluster's CA that does not name [host], the host poctos dialled
-     * (P2-11). Talos puts the node's addresses and `machine.certSANs` into apid's certificate, so this is an endpoint at
+     * The endpoint answered with a certificate of the cluster's CA that does not name [host], the host poctos dialled.
+     *Talos puts the node's addresses and `machine.certSANs` into apid's certificate, so this is an endpoint at
      * another name or address, a load balancer, a port forward or a DNS name, that `certSANs` lacks; adding [host] there
      * fixes it without a reboot, asking again does not. Nothing was sent. [certificateNames] are the names the certificate
      * has, text of the server's certificate: untrusted, at most 16, each capped by the gateway.

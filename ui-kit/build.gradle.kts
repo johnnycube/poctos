@@ -9,7 +9,7 @@ plugins {
 }
 
 kotlin {
-    // Only the confirmation sheet makes a Confirmation (P2-30): its constructors are marked internally in the domain
+    // Only the confirmation sheet makes a Confirmation: its constructors are marked internally in the domain
     // (ConfirmationMaker), and only this flag opts in. checkCompileClasspaths refuses it in every other main
     // compilation, and WriteGateArchitectureTest keeps it here.
     compilerOptions.freeCompilerArgs.add("-opt-in=io.github.johnnycube.poctos.domain.write.ConfirmationMaker")

@@ -8,7 +8,7 @@ import io.github.johnnycube.poctos.domain.model.LogPhase
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.navigation.Route
 
-/** What the log viewer draws (backlog P2-2). Lines live in memory only; nothing of [rows] is ever saved. */
+/** What the log viewer draws. Lines live in memory only; nothing of [rows] is ever saved. */
 @Immutable
 data class LogsState(
     val route: Route.Logs,

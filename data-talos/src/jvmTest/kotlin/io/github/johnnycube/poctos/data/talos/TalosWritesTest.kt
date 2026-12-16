@@ -83,7 +83,7 @@ class TalosWritesTest {
 
     init {
         apid.writes(writes)
-        // The gate asks the node who it is right before the send (review R2-4): it is the machine confirmed.
+        // The gate asks the node who it is right before the send: it is the machine confirmed.
         apid.cosi(
             listOf(
                 FakeApid.cosiResource("network", "HostnameStatuses.net.talos.dev", "hostname", ByteArray(0))
@@ -246,7 +246,7 @@ class TalosWritesTest {
     }
 
     /**
-     * M4-5 steps A2 and A3 (Q13): a session of the ticket's cluster id whose client was built for other endpoints sends
+     * A session of the ticket's cluster id whose client was built for other endpoints sends
      * nothing, decided by the endpoint talos-kmp names for the attempt; the ticket names the cluster the user confirmed,
      * not only its id. A client of the confirmed endpoints that trusts another CA is refused by the channel too: talos-kmp
      * names the trust of every attempt (`OutgoingWrite.trust`), and the check compares it with the confirmed CA.
@@ -290,8 +290,8 @@ class TalosWritesTest {
     }
 
     /**
-     * A cluster stored with its endpoints as a talosconfig may write them, `https://host:port/` or `host:port/` (A2 review
-     * M1): the import and the gateway read them with talos-kmp's parser, and the confirmed server reads them the same, so
+     * A cluster stored with its endpoints as a talosconfig may write them, `https://host:port/` or `host:port/`:
+     * the import and the gateway read them with talos-kmp's parser, and the confirmed server reads them the same, so
      * the write goes out.
      */
     @Test
@@ -317,8 +317,8 @@ class TalosWritesTest {
     }
 
     /**
-     * Review of 9 December 2026: a second authority (a second window, built by a test fixture here, by Metro's generated
-     * factory under a suppression in the review's probe) mints genuine tickets of its own. The gateway's write channel is
+     * A second authority (a second window, built by a test fixture here, by Metro's generated
+     * factory under a suppression in another) mints genuine tickets of its own. The gateway's write channel is
      * built with the app's one window and sends none of them, and none without a role or a confirmation that the window minted directly.
      */
     @Test
@@ -342,7 +342,7 @@ class TalosWritesTest {
             assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), session.writes.send(minted))
             assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), session.writes.send(forger))
         }
-        // Not spent by the refusal (M4-5 step A2): the write channel asks the issuer before it takes the write, and a
+        // Not spent by the refusal: the write channel asks the issuer before it takes the write, and a
         // ticket of another window is no business of the app's channel.
         assertTrue(apid.requests.isEmpty())
         // The same shape from the gateway's own window, its window open, is sent: the refusals above are the authority's.
@@ -361,7 +361,7 @@ class TalosWritesTest {
     }
 
     /**
-     * A full lock while the write's attempt waits for its TLS handshake (seen in the A4 live test, 10 December 2026): the
+     * A full lock while the write's attempt waits for its TLS handshake (seen in the live test): the
      * session closes under it. talos-kmp ends the client's sockets at once, and the attempt, which never reached the point where
      * the request is written, is one that sent nothing: the channel answers NotSent(SESSION) within moments, well inside
      * the grace `SendMachineWrite` gives a closed session's sender, and long before the handshake would time out.

@@ -36,7 +36,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
-/** Followed logs through the gateway against a fake apid that keeps the stream open (backlog P2-2). */
+/** Followed logs through the gateway against a fake apid that keeps the stream open. */
 class TalosLogTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)

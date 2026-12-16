@@ -8,18 +8,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The ticket's half of "only through `SendMachineWrite`" (the repository guide, product rules), checked on every Kotlin
- * file of the repository outside the tests. Which code may write at all is no scan since M4-5 step A3: only this module
+ * The ticket's half of "only through `SendMachineWrite`" (CONTRIBUTING.md, "Writes and trust"), checked on every Kotlin
+ * file of the repository outside the tests. Which code may write at all needs no scan: only this module
  * compiles against talos-kmp's writes artifact (`checkCompileClasspaths`, with the canary `checkWriteFence`), and in it
  * only `writerFor` builds a writer, always with a [TicketCheck] ([WriterBytecodeTest]). The upgrade, force and the
- * power-cycle mode (Q66, Q68) are refused by the check before an attempt leaves ([TalosWriteChannelsTest]). The domain's
+ * power-cycle mode are refused by the check before an attempt leaves ([TalosWriteChannelsTest]). The domain's
  * `WriteGateArchitectureTest` shows that only the window makes the tickets the channel takes, and that only the app's
  * graph builds the channel ([TalosWriteChannels]).
  */
 class WritesArchitectureTest {
     private val repository = File("..").canonicalFile
 
-    /** Every Kotlin file outside the build output and the tests, wherever it lies (review R2-3). */
+    /** Every Kotlin file outside the build output and the tests, wherever it lies. */
     private val sources: Map<String, String> = ShippedSources.files(repository)
         .associate { it.relativeTo(repository).invariantSeparatorsPath to it.readText() }
 
@@ -47,12 +47,12 @@ class WritesArchitectureTest {
     private companion object {
         const val CHANNEL = "data-talos-writes/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/writes/"
 
-        /** A ticket taken or asked: what only the channel does. The same names as pock8s's (A2 review L8). */
+        /** A ticket taken or asked: what only the channel does. The same names as pock8s's. */
         val TICKET_USE = Regex(
             """(\.|::)\s*($TICKET_CALLS)\b|(?<![\w.:])($TICKET_CALLS)\s*\(|\bserver\s*(\.|::)\s*admits\b|(?<![\w.:])admits\s*\(""",
         )
 
-        /** What a ticket answers or hands out; as a call, a bare call in a scope function, or a reference (N3). */
+        /** What a ticket answers or hands out; as a call, a bare call in a scope function, or a reference. */
         const val TICKET_CALLS = "takeSend|claim|claimForTests|issuedBy|stillAllowed|sessionHolds"
 
         /** The code without comments and string text; the code inside a string's templates stays ([KotlinSource]). */

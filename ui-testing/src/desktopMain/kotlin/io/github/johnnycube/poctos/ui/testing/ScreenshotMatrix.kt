@@ -50,8 +50,8 @@ data class ScreenshotVariant(val size: ScreenshotSize, val theme: ScreenshotThem
 }
 
 /**
- * The screenshot matrix every UI task needs (CONTRIBUTING.md, "Testing rules"): compact, medium and expanded width, in dark
- * and light. Renders on the JVM desktop target with Roborazzi (decision 0001), so no emulator and no Robolectric.
+ * The screenshot matrix every screen needs (CONTRIBUTING.md, "Tests"): compact, medium and expanded width, in dark
+ * and light. Renders on the JVM desktop target with Roborazzi, so no emulator and no Robolectric.
  *
  * Golden images live next to the tests, in `<module>/screenshots/<name>/<size>-<theme>.png`, and are committed.
  * `./gradlew build` verifies them (`roborazzi.test.verify=true` in `gradle.properties`); record new ones with

@@ -6,7 +6,7 @@ import io.github.johnnycube.poctos.domain.model.ClusterMember
 data class VersionShare(val version: String, val members: Int)
 
 /**
- * Members on different Talos versions (P3-6), from what discovery already says about each member (its operating
+ * Members on different Talos versions, from what discovery already says about each member (its operating
  * system, `Talos (v1.14.7)`), so nothing more is asked. Every difference counts, a patch release too: Talos upgrades
  * one machine at a time, and a cluster left halfway is what the warning is for. A skew between Talos and Kubernetes is
  * not judged; poctos does not read Kubernetes.

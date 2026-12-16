@@ -154,7 +154,7 @@ private val FilterMaxWidth = 520.dp
 internal val WideLogMinWidth = 600.dp
 
 /**
- * The log of a service or the kernel log of one machine (backlog P2-2; spec, "Logs"). Stateless: [state] in, [onIntent]
+ * The log of a service or the kernel log of one machine (spec, "Logs"). Stateless: [state] in, [onIntent]
  * out. [onCopy] takes lines of the node: a line holds a token more often than it should, so the app copies them as
  * sensitive, flagged for the keyboard and cleared on lock. It answers false when the platform refused the text.
  *
@@ -222,7 +222,7 @@ fun LogsScreen(
                 AnnouncerHost(announcer)
                 when (state.content) {
                     LogsContent.LINES -> LogList(state, onIntent, wrap, listState)
-                    // Each empty log says why it is empty and what helps (Q117); the filtered one is never "no lines".
+                    // Each empty log says why it is empty and what helps; the filtered one is never "no lines".
                     LogsContent.FILTERED_EMPTY -> EmptyPane(
                         PoctosIcons.Search,
                         stringResource(Res.string.logs_filtered_empty_title),
@@ -428,7 +428,7 @@ private fun Toolbar(
 @Composable
 private fun FilterField(filter: String, setFilter: (String) -> Unit, clear: () -> Unit, focus: FocusRequester, modifier: Modifier) {
     // A filter is technical text that may name a host or a secret: the keyboard is asked not to learn it or correct it,
-    // as the typed hostname of a write is (review of 0.5.1, L4). The box keeps the row's weight for the field.
+    // as the typed hostname of a write is. The box keeps the row's weight for the field.
     Box(modifier) {
         PrivateKeyboard { FilterTextField(filter, setFilter, clear, focus) }
     }
@@ -477,8 +477,8 @@ private fun FilterTextField(filter: String, setFilter: (String) -> Unit, clear: 
 /**
  * What the last copy took, said once in a polite live region: the count, that the oldest lines stayed behind when not
  * all fit, and that the lock takes the copy off the clipboard. Gone after [COPIED_SHOWN_MILLIS], or as soon as the copy
- * left the clipboard (cleared, replaced, or the app locked): it would no longer say what the clipboard holds (pock8s's
- * third device walk, S9; the notice came back with the log after the unlock). A copy the platform refused says so in the
+ * left the clipboard (cleared, replaced, or the app locked): it would no longer say what the clipboard holds (and
+ * once came back with the log after the unlock). A copy the platform refused says so in the
  * same place and for the same time, and goes at a lock too, which the ViewModel sees. It says nothing of what the
  * clipboard holds: an earlier copy may be cleared while it shows.
  */

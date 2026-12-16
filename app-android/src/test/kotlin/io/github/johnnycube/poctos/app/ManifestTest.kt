@@ -40,7 +40,7 @@ class ManifestTest {
         assertTrue(ours.isEmpty(), "exported: ${ours.map { it.name }}")
     }
 
-    /** P2-4: started by the import only, out of the recents and out of other apps' tasks. */
+    /** Started by the import only, out of the recents and out of other apps' tasks. */
     @Test
     fun `the QR scanner is not exported, not in the recents and in no other task`() {
         val scanner = info.activities.orEmpty().single { it.name == QrScanActivity::class.java.name }

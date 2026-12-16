@@ -132,7 +132,7 @@ private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview, memory: Focus
 }
 
 /**
- * The pane beside a member list with no machine open (Q117). It reads the list's own ViewModel, the same one the list
+ * The pane beside a member list with no machine open. It reads the list's own ViewModel, the same one the list
  * pane has (same key), so it can say when there is no machine to open.
  */
 @Composable

@@ -18,7 +18,7 @@ class AddClusterScreenshotTest {
     @Test
     fun contexts() = ScreenshotMatrix.capture("add-contexts", height = 1100) { AddClusterScreen(AddClusterSamples.contexts, {}, {}, {}) }
 
-    /** P2-11: an Omni context refused with its one reason, beside a context that imports. */
+    /** An Omni context refused with its one reason, beside a context that imports. */
     @Test
     fun contextsOmni() = ScreenshotMatrix.capture("add-contexts-omni", height = 1000) {
         AddClusterScreen(AddClusterSamples.contextsOmni, {}, {}, {})
@@ -42,7 +42,7 @@ class AddClusterScreenshotTest {
         AddClusterScreen(AddClusterSamples.reviewReader, {}, {}, {})
     }
 
-    /** P2-11, Q145: the review says where an endpoint written as a URL goes, 443 when it names no port. */
+    /** The review says where an endpoint written as a URL goes, 443 when it names no port. */
     @Test
     fun reviewUrlEndpoint() = ScreenshotMatrix.capture("add-review-url-endpoint", height = 1100) {
         AddClusterScreen(AddClusterSamples.reviewUrlEndpoint, {}, {}, {})
@@ -102,7 +102,7 @@ class AddClusterScreenshotTest {
         AddClusterScreen(AddClusterSamples.reviewRoles, {}, {}, {})
     }
 
-    /** P2-4: each reason a scan gives no talosconfig, under the three sources; Open settings once Android stopped asking. */
+    /** Each reason a scan gives no talosconfig, under the three sources; Open settings once Android stopped asking. */
     @Test
     fun sourceCameraDenied() = ScreenshotMatrix.capture("add-source-camera-denied", height = 1100) {
         AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.CAMERA_DENIED), {}, {}, {})
@@ -128,11 +128,11 @@ class AddClusterScreenshotTest {
         AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.NOT_A_TALOSCONFIG), {}, {}, {})
     }
 
-    /** P2-4: after a scan the contexts step says first to close the QR code. */
+    /** After a scan the contexts step says first to close the QR code. */
     @Test
     fun contextsScanned() = ScreenshotMatrix.capture("add-contexts-scanned") { AddClusterScreen(AddClusterSamples.contextsScanned, {}, {}, {}) }
 
-    /** P2-24: after the unlock, what a lock left of the import. */
+    /** After the unlock, what a lock left of the import. */
     @Test
     fun sourceImportCut() = ScreenshotMatrix.capture("add-source-import-cut", height = 1200) {
         AddClusterScreen(AddClusterSamples.importCutSome, {}, {}, {})
@@ -147,7 +147,7 @@ class AddClusterScreenshotTest {
         fontScale = 2f,
     ) { AddClusterScreen(AddClusterSamples.importCutSome, {}, {}, {}) }
 
-    /** P2-32: certificates made by hand: a name poctos does not store, names in disguise, a role that cannot read. */
+    /** Certificates made by hand: a name poctos does not store, names in disguise, a role that cannot read. */
     @Test
     fun contextsHandMade() = ScreenshotMatrix.capture("add-contexts-hand-made", height = 900) {
         AddClusterScreen(AddClusterSamples.contextsHandMade, {}, {}, {})

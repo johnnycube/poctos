@@ -208,7 +208,7 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
 
 /**
  * [this] cluster with [caPem] as its CA and that CA's fingerprint, as the import stores it: the gateway reports the CA a
- * session's client trusts from its PEM (A2 review L5), so a write test needs the two to agree.
+ * session's client trusts from its PEM, so a write test needs the two to agree.
  */
 internal fun TalosCluster.trusting(caPem: String): TalosCluster =
     copy(caPem = caPem, caFingerprint = Certificates.fingerprint(Certificates.certificates(caPem).first()))

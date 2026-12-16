@@ -65,7 +65,7 @@ class PanesTest {
         assertEquals(Panes(text), PaneLayout.panesFor(DrillStack(Route.Home).push(text), LayoutClass.EXPANDED))
     }
 
-    /** A member list with no machine open keeps the pane beside it for a placeholder (Q117), where there is room for one. */
+    /** A member list with no machine open keeps the pane beside it for a placeholder, where there is room for one. */
     @Test
     fun aListWithNoMachineOpenHasAnEmptyPaneBesideItFromMediumOn() {
         val stack = DrillStack(Route.Home).push(members)

@@ -27,7 +27,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * says so ([NotSentReason.SERVER_CHANGED]); a write other than the confirmed one sends nothing either
  * ([NotSentReason.TICKET_REFUSED]), nor does a ticket that lapsed after the take ([NotSentReason.LAPSED]: a lock, the
  * window, its time). It sends exactly the write the ticket holds, once, with the
- * library's defaults: no force and no power cycle (Q68); the library has no upgrade (Q66), and the check
+ * library's defaults: no force and no power cycle; the library has no upgrade, and the check
  * refuses every action but the confirmed one. Nothing is repeated here or in the library.
  *
  * What the call ends with, in this order, as in pock8s: the check's refusal, certain and never retried; a cancellation,
@@ -37,7 +37,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * ([NotSentReason.SESSION]): talos-kmp gives it for a client closed before an attempt, with nothing sent; and
  * `TalosFenceRefusedException`, its path guard refusing the request, a fault of the library with nothing sent
  * ([LIBRARY_REFUSED_DETAIL] in the action log), never retried. On the JVM a cancellation is an `IllegalStateException`,
- * as that exception is, so its catch comes first (A3 review M1).
+ * as that exception is, so its catch comes first.
  */
 internal class TalosMachineWrites(
     private val clusterId: ClusterId,

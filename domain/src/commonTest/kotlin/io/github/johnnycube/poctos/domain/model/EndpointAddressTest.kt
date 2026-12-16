@@ -8,7 +8,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Where an endpoint is dialled (Q145): a URL without a port at 443, as `talosctl` and talos-kmp 0.4.0 dial it, anything
+ * Where an endpoint is dialled: a URL without a port at 443, as `talosctl` and talos-kmp 0.4.0 dial it, anything
  * else at its port or apid's. data-talos's `EndpointAddressTest` holds the same forms to the library's parser.
  */
 class EndpointAddressTest {

@@ -1,8 +1,8 @@
 // What the compiler does NOT stop, so `WriteGateArchitectureTest` forbids it in every source: a suppression of the
 // error-level deprecation on Metro's generated factory, which calls a private `@Inject` constructor, and of the
-// opt-in error on the test entries and on the constructors of a confirmation (P2-30). They compile; the identity of
+// opt-in error on the test entries and on the constructors of a confirmation. They compile; the identity of
 // the one write authority is what still holds for the first two, the suppression rule for the last. And any
-// suppression not spelled in upper case (review of M4-7, H1): the compiler matches a suppressed name ignoring case
+// suppression not spelled in upper case: the compiler matches a suppressed name ignoring case
 // but raises ERROR_SUPPRESSION only for the upper-case spelling, so a lower-case INVISIBLE_REFERENCE opens a write
 // window without a reauthentication. The suppression rule, which refuses any other spelling, is all that holds.
 package fence

@@ -21,7 +21,7 @@ import kotlin.test.Test
 import kotlin.time.Duration
 
 /**
- * M4: a node with 10,000 links (a host of many pods, each with its veth) opens and scrolls without work proportional
+ * A node with 10,000 links (a host of many pods, each with its veth) opens and scrolls without work proportional
  * to its length: the area keeps the first [AREA_ITEMS_SHOWN] and composes only the rows on screen.
  */
 @OptIn(ExperimentalTestApi::class)

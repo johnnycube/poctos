@@ -34,9 +34,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
- * Q67 beyond one write: a machine a sent write is taking away keeps answering as before while Talos drains it, so the
- * action log decides until it is seen back (review H1), and which etcd member a machine is comes from the member's
- * URLs before its name (review L1).
+ * Etcd's quorum beyond one write: a machine a sent write is taking away keeps answering as before while Talos drains it, so the
+ * action log decides until it is seen back, and which etcd member a machine is comes from the member's
+ * URLs before its name.
  */
 class EtcdRiskTest {
     private companion object {
@@ -49,7 +49,7 @@ class EtcdRiskTest {
     private val send = kit.send()
     private val cp2 = WriteTarget("10.20.0.12", "talos-cp-2", controlPlane = true)
 
-    /** The reviewer's probe, which both writes passed: cp-1 is in its shutdown sequence and still answers as a voter. */
+    /** Both writes once passed here: cp-1 is in its shutdown sequence and still answers as a voter. */
     @Test
     fun twoControlPlaneRebootsInARowAreNotBothSent() = runTest {
         kit.openWindow()
@@ -63,7 +63,7 @@ class EtcdRiskTest {
     }
 
     /**
-     * Review L-b: the restart as measured on Talos 1.14.7 in docker (9 December 2026), polled through the plan of the
+     * The restart as measured on Talos 1.14.7 in docker (9 December 2026), polled through the plan of the
      * next write. cp-1 counts as back only at the end: seen leaving, then running and ready with a healthy etcd whose
      * health changed after the write.
      */
@@ -150,7 +150,7 @@ class EtcdRiskTest {
         assertIs<WritePlan.Ready>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
     }
 
-    /** P2-34: the follower has not called the machine back yet, so neither does the judgement; once it did, or stopped, it may. */
+    /** The follower has not called the machine back yet, so neither does the judgement; once it did, or stopped, it may. */
     @Test
     fun aMachineTheFollowerStillWatchesIsNotBack() = runTest {
         for (stays in listOf(true, false)) {
@@ -181,7 +181,7 @@ class EtcdRiskTest {
         }
     }
 
-    /** Review of P2-34: a second follower that never saw the machine leave does not take the first one's mark away. */
+    /** A second follower that never saw the machine leave does not take the first one's mark away. */
     @Test
     fun oneFollowerThatStillWatchesIsEnough() = runTest {
         val node = WriteKit.worker.node
@@ -213,7 +213,7 @@ class EtcdRiskTest {
         assertEquals(WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)), plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
     }
 
-    /** Review L-a (the reviewer's probe, turned): a later refused attempt does not hide the accepted reboot before it. */
+    /** A later refused attempt does not hide the accepted reboot before it. */
     @Test
     fun aLaterRefusedAttemptDoesNotHideTheAcceptedOne() = runTest {
         kit.openWindow()
@@ -228,7 +228,7 @@ class EtcdRiskTest {
         assertEquals(WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)), plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
     }
 
-    /** Review L-c: a write through another entry of the same cluster, with its CA, is seen; one of another cluster is not. */
+    /** A write through another entry of the same cluster, with its CA, is seen; one of another cluster is not. */
     @Test
     fun aWriteThroughAnotherEntryOfTheSameClusterIsSeen() = runTest {
         kit.openWindow()
@@ -266,7 +266,7 @@ class EtcdRiskTest {
         assertIs<WritePlan.Refused>(plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT))
     }
 
-    // Which member the target is (review L1). Talos names a member by the short hostname; discovery shows the full one.
+    // Which member the target is. Talos names a member by the short hostname; discovery shows the full one.
 
     private fun member(i: Int, name: String = "cp-$i", learner: Boolean = false) =
         EtcdMember(i.toULong(), name, learner, listOf("https://10.0.0.$i:2380"), listOf("https://10.0.0.$i:2379"))

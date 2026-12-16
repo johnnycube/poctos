@@ -80,7 +80,7 @@ class ShellViewModelTest {
     }
 
     /**
-     * Q145: an endpoint stored as a URL is shown as the address poctos dials, `https://cp-1.lab` as `cp-1.lab:443`, so a
+     * An endpoint stored as a URL is shown as the address poctos dials, `https://cp-1.lab` as `cp-1.lab:443`, so a
      * cluster stored when poctos dialled it at 50000 shows the change; the others as stored.
      */
     @Test
@@ -121,7 +121,7 @@ class ShellViewModelTest {
         )
     }
 
-    /** P3-5 with a fixed clock: nothing before the warning period, a warning inside it, for the CA 90 days ahead (Q62). */
+    /** With a fixed clock: nothing before the warning period, a warning inside it, for the CA 90 days ahead. */
     @Test
     fun aCertificateOrCaThatExpiresSoonIsAWarning() = runTest {
         val caNotAfter = Instant.parse("2026-12-30T00:00:00Z")

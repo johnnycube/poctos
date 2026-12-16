@@ -32,7 +32,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 
 /**
- * pock8s's device walk S1, which poctos shares by the same code: a Secret's value copied, the app in the background over
+ * Seen on a device in pock8s, which has the same code: a Secret's value copied, the app in the background over
  * the 60-second mark, and back: the value was still on the clipboard 102 seconds after the copy and after a lock and an
  * unlock. A clear that waits must run when the activity's window gets focus, first, locked or not; a composition saw the
  * focus too late or not at all.
@@ -79,7 +79,7 @@ class ClipboardFocusWiringTest {
     }
 
     /**
-     * Second device walk, S1: copy, power key. The activity hands the focus it loses to the clipboard, and with the device
+     * Copy, power key. The activity hands the focus it loses to the clipboard, and with the device
      * no longer interactive the copy goes at once, not at the next focus.
      */
     @Test
@@ -96,7 +96,7 @@ class ClipboardFocusWiringTest {
     }
 
     /**
-     * pock8s's review: the activity ends (the user backs out of it) and no focus loss reaches the clipboard. The
+     * The activity ends (the user backs out of it) and no focus loss reaches the clipboard. The
      * process's stop, which androidx reports 700 ms after the last activity stopped, still ends the claim: the
      * application registers it, since a composition's observer is disposed with the activity, before then.
      *

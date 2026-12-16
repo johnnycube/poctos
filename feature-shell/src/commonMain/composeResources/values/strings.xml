@@ -23,7 +23,7 @@
 
     <string name="home_about">About</string>
 
-    <!-- About. The text was approved by the owner (15 December 2026) and is also the website's About page, the line on
+    <!-- About. The text is also the website's About page, the line on
          Sidero Labs also its footer and the README's: AboutTextTest holds them to the same words. -->
     <string name="about_title">About</string>
     <string name="about_name">poctos</string>

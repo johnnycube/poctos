@@ -57,8 +57,8 @@ class WriteConfirmationTest {
     }
 
     /**
-     * The typed hostname asks the keyboard not to learn it (pock8s's typed confirmations, A4 security review L1,
-     * for uniformity): a learning keyboard would offer the cluster's machine names in other apps.
+     * The typed hostname asks the keyboard not to learn it, as
+     * pock8s's typed confirmations do: a learning keyboard would offer the cluster's machine names in other apps.
      */
     @Test
     fun theTypedHostnameIsAPrivateField() = test(WriteFriction.TypedHostname("talos-worker-2")) {
@@ -82,7 +82,7 @@ class WriteConfirmationTest {
         assertEquals("attempt-7", confirmed.single().acknowledgedUnknown)
     }
 
-    /** The caller keeps the text: a field made again has what the caller gives it, and nothing from a saved state (review M2). */
+    /** The caller keeps the text: a field made again has what the caller gives it, and nothing from a saved state. */
     @Test
     fun theTypedTextIsTheCallersToKeep() = runDesktopComposeUiTest(width = 400, height = 900) {
         var kept = ""
@@ -101,7 +101,7 @@ class WriteConfirmationTest {
         actionButton().assertIsNotEnabled()
     }
 
-    /** Reboot and shutdown ask for the same name: what was typed for the one must not confirm the other (review of P2-35, L1). */
+    /** Reboot and shutdown ask for the same name: what was typed for the one must not confirm the other. */
     @Test
     fun aNameTypedForOneActionDoesNotConfirmTheOther() = runDesktopComposeUiTest(width = 400, height = 900) {
         var action by mutableStateOf("Shut down talos-worker-2")
@@ -116,13 +116,13 @@ class WriteConfirmationTest {
         actionButton().assertIsNotEnabled()
     }
 
-    /** Review L1: a machine without a name is confirmed by nothing, not by typing nothing. */
+    /** A machine without a name is confirmed by nothing, not by typing nothing. */
     @Test
     fun aBlankHostnameIsNeverConfirmed() = test(WriteFriction.TypedHostname(""), action = "Shut down") {
         onNode(hasText("Shut down") and hasClickAction()).assertIsNotEnabled()
     }
 
-    /** Review L2: the label carries a hostname from the cluster; a direction override is shown, and spoken, as its code point. */
+    /** The label carries a hostname from the cluster; a direction override is shown, and spoken, as its code point. */
     @Test
     fun theLabelShowsAndSpeaksAHostnameAsUntrustedText() =
         test(WriteFriction.TypedHostname("talos-\u202Erekrow"), action = "Shut down talos-\u202Erekrow") {

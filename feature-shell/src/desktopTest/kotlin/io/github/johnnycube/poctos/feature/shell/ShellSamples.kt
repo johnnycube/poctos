@@ -38,7 +38,7 @@ internal object ShellSamples {
     )
     val rows = listOf(basement, edge, homelab)
 
-    /** P2-11: endpoints written as URLs, shown as the addresses dialled, the port of each one added (Q145). */
+    /** Endpoints written as URLs, shown as the addresses dialled, the port of each one added. */
     val behindProxy = ClusterRow(
         ClusterBadge(ClusterId("behind-proxy"), "behind-proxy", RoleAdvice.READ_ONLY, listOf("os:reader")),
         endpoints = listOf("talos-api.example.invalid:443", "talos-vip.example.invalid:443", "10.20.0.11"),

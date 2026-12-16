@@ -17,7 +17,7 @@ import org.robolectric.shadows.ShadowViewRootImpl
 import kotlin.test.assertEquals
 
 /**
- * pock8s's third device walk, S9, whose lock gate poctos's copied: the lock screen asked for the prompt as the activity
+ * Seen on a device in pock8s, which has the same lock gate: the lock screen asked for the prompt as the activity
  * resumed, before its window had the focus. The prompt took the focus about a second later, and when the unfrozen main
  * thread was slow, the window's gain and loss of the focus reached it together as one loss: the activity's focus
  * callback, which clears a due sensitive copy first, never ran with the focus, and the copy stayed under the prompt. The

@@ -43,7 +43,7 @@ class LiveTalosTest {
                     println("  etcd members ${session.etcdMembers(member.node)}")
                     println("  etcd status ${session.etcdStatus(member.node)}")
                 }
-                // P3-1 to P3-3, each enough with os:reader: a refusal here means the reader role cannot show them.
+                // Each needs no more than os:reader: a refusal here means the reader role cannot show them.
                 val disks = session.disks(member.node)
                 println("  disks ${(disks as? Outcome.Success)?.value?.map { "${it.devPath} ${it.sizeBytes} ${it.transport}" } ?: disks}")
                 val links = session.networkLinks(member.node)
@@ -54,7 +54,7 @@ class LiveTalosTest {
                 println("  mounts ${(mounts as? Outcome.Success)?.value?.map { "${it.target}<-${it.source} ${it.filesystem}" } ?: mounts}")
                 for (answer in listOf(disks, links, addresses, mounts)) assertTrue(answer is Outcome.Success, "$answer")
                 assertTrue((links as Outcome.Success).value.isNotEmpty() && (addresses as Outcome.Success).value.isNotEmpty())
-                // P2-8: every control plane node names the cluster's Kubernetes endpoint; whether a worker does is printed only.
+                // Every control plane node names the cluster's Kubernetes endpoint; whether a worker does is printed only.
                 val kubernetes = session.kubernetesEndpoint(member.node)
                 val apiServerPort = session.apiServerPort(member.node, member.id)
                 println("  kubernetes $kubernetes, API server port $apiServerPort")
@@ -94,7 +94,7 @@ class LiveTalosTest {
         /**
          * Logs that have written more than three lines on every node by the time it answers: the kernel's from its boot,
          * machined's and apid's from their start. For them a tail of three is three lines, so a gateway that delivers
-         * fewer fails here, which the quiet services' "at least one" would let through (P2 review).
+         * fewer fails here, which the quiet services' "at least one" would let through.
          */
         val BUSY = setOf(LogSource.Kernel, LogSource.Service("machined"), LogSource.Service("apid"))
     }

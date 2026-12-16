@@ -24,7 +24,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** P2-32: no private key in the vault without a cluster, however the import ends. */
+/** No private key in the vault without a cluster, however the import ends. */
 class ClusterStoreTest {
     private val clusters = FakeClusterRepository()
     private val vault = FakeCredentialVault()

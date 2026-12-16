@@ -35,7 +35,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The empty states of the member list, the pane beside it and a machine's areas (Q117): each says why it is empty and
+ * The empty states of the member list, the pane beside it and a machine's areas: each says why it is empty and
  * what helps, and a screen reader reads the title and the sentence as one heading.
  */
 class EmptyStatesUiTest {
@@ -74,7 +74,7 @@ class EmptyStatesUiTest {
     }
 
     /**
-     * A Retry or Refresh that asks again shows that it asks (review L3) but stays enabled, so the keyboard focus on it
+     * A Retry or Refresh that asks again shows that it asks but stays enabled, so the keyboard focus on it
      * survives a refresh, an automatic one included; a tap while it asks sends nothing.
      */
     @Test

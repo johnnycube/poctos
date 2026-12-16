@@ -18,7 +18,7 @@ object MachinePlaceholderTags {
 }
 
 /**
- * The pane beside the member list while no machine is open, on medium and expanded windows (Q117), as pock8s's list
+ * The pane beside the member list while no machine is open, on medium and expanded windows, as pock8s's list
  * keeps its detail pane. It says what opens there, and while the list has no machine to choose, why not: the list's
  * own message beside it has the details. It never shows a machine of its own.
  */

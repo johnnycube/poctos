@@ -13,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The import and the sweep after an unlock share one store, so one lock (P2-32, the security review's M1). With a store
+ * The import and the sweep after an unlock share one store, so one lock. With a store
  * each, a sweep between an import's two halves would delete the key of a cluster whose row comes a moment later.
  */
 @RunWith(RobolectricTestRunner::class)

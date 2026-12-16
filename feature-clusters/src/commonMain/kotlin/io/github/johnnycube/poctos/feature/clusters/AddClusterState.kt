@@ -10,7 +10,7 @@ enum class AddClusterStep { SOURCE, CONTEXTS, REVIEW }
 
 /**
  * Where a talosconfig came from. Every source goes through the same reader, contexts and review; a scan only adds the
- * reminder to close the QR code, which is still on a screen somewhere (backlog P2-4).
+ * reminder to close the QR code, which is still on a screen somewhere.
  */
 enum class ImportSource { FILE, CLIPBOARD, QR }
 
@@ -48,7 +48,7 @@ enum class FileNotice {
 }
 
 /**
- * An import that a lock cut short (P2-24), by the names of its contexts: what is a cluster now and what is not. Names only,
+ * An import that a lock cut short, by the names of its contexts: what is a cluster now and what is not. Names only,
  * in memory only; the keys are gone with the preview.
  */
 @Immutable

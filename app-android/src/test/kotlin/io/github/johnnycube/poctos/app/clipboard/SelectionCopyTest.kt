@@ -161,7 +161,7 @@ class SelectionCopyTest {
         assertNull(port.clip)
     }
 
-    /** Owner decision Q59: Copy and Select all, and no other app the text could be handed to. */
+    /** Copy and Select all, and no other app the text could be handed to. */
     @Test
     fun theMenuOfASelectionOffersCopyAndSelectAllOnly() {
         installTextProcessor(compose.activity)

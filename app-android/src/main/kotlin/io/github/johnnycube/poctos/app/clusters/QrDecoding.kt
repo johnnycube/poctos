@@ -17,7 +17,7 @@ sealed interface QrDecoded {
         override fun toString(): String = "Text(${text.length} chars)"
     }
 
-    /** One code of a series (QR structured append): poctos reads a talosconfig from a single code only (Q140). */
+    /** One code of a series (QR structured append): poctos reads a talosconfig from a single code only. */
     data object PartOfSeries : QrDecoded
 
     /** More than a talosconfig in one code can be: only digits or capitals fit more, and a talosconfig is neither. */

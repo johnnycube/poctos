@@ -44,7 +44,7 @@ sealed interface WritePlan {
 
     /**
      * The write would take etcd below its quorum, or the only control plane node away, or poctos cannot tell
-     * ([EtcdRisk.refused]): refused, with nothing to confirm (Q67).
+     * ([EtcdRisk.refused]): refused, with nothing to confirm.
      */
     data class Refused(val risk: EtcdRisk) : WritePlan
 
@@ -73,7 +73,7 @@ sealed interface WritePlan {
 /**
  * Prepares the confirmation of a write (spec, "Before the write"): the role, the window, that the node is the machine
  * shown, the friction, what etcd keeps without a control plane node, and an earlier unknown outcome. A write that etcd's
- * quorum or the only control plane node would not survive is [WritePlan.Refused] (Q67). `SendMachineWrite` checks the
+ * quorum or the only control plane node would not survive is [WritePlan.Refused]. `SendMachineWrite` checks the
  * role, the friction, the window, the unknown outcome and etcd again; the caller sends to [WritePlan.Ready.target], the
  * machine as its node described itself.
  */

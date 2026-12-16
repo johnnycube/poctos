@@ -79,7 +79,7 @@ class PanesUiTest {
     }
 
     /**
-     * A member list with no machine open (Q117): medium and expanded windows draw the composition root's placeholder
+     * A member list with no machine open: medium and expanded windows draw the composition root's placeholder
      * beside it: on medium at the list's share beside a machine, so opening one moves nothing, and on expanded at pock8s's
      * 1.4 to 1, wide enough for the table on a tablet. A phone shows the list alone.
      */

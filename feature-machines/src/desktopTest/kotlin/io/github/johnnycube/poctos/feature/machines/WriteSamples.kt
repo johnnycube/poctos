@@ -66,17 +66,17 @@ object WriteSamples {
         access = open.access,
         sheet = WriteSheet(MachineActionKind.REBOOT, ready(MachineActionKind.REBOOT, controlPlaneTarget, EtcdRisk.Remaining(3, 2))),
     )
-    /** Q67: one of three members is down already, so a second one may not go. */
+    /** One of three members is down already, so a second one may not go. */
     val controlPlaneQuorum = controlPlaneReboot.copy(
         sheet = WriteSheet(MachineActionKind.SHUTDOWN, WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1))),
     )
     val onlyControlPlane = controlPlaneReboot.copy(sheet = WriteSheet(MachineActionKind.REBOOT, WritePlan.Refused(EtcdRisk.OnlyControlPlane)))
-    /** Q67: a member went down between the sheet and the send. */
+    /** A member went down between the sheet and the send. */
     val etcdNotSent = controlPlaneReboot.copy(
         sheet = null,
         progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.ETCD_QUORUM)),
     )
-    /** Review M1: the address now answers as another machine. */
+    /** The address now answers as another machine. */
     val otherMachine = open.copy(
         sheet = WriteSheet(MachineActionKind.SHUTDOWN, WritePlan.OtherMachine(worker.node, worker.hostname, "talos-cp-1")),
     )

@@ -17,8 +17,8 @@ import java.io.File
 import java.util.zip.ZipFile
 
 /**
- * The licence texts travel in the APK (P2-19, P2-20): every file of the folders in [SOURCES] is packaged unchanged as an
- * Android asset under `licenses/`, where the in-app licence screen reads them (Q49). `ui-kit/licenses` holds the texts of
+ * The licence texts travel in the APK: every file of the folders in [SOURCES] is packaged unchanged as an
+ * Android asset under `licenses/`, where the in-app licence screen reads them. `ui-kit/licenses` holds the texts of
  * the fonts and their glyph sets, `app-android/licenses` those of the libraries and the Talos protocol definitions, and
  * the index that the screen lists. The repository stays the source; the APK gets a byte-for-byte copy, and the release
  * APK is checked for it.

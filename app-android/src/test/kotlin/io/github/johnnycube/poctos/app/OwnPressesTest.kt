@@ -76,7 +76,7 @@ class OwnPressesTest {
         assertTrue(up(KeyEvent.KEYCODE_DPAD_DOWN, at = 2_100))
     }
 
-    /** Review L1: some remote keyboards stamp every repeat as a press of its own, which says nothing of when it began. */
+    /** Some remote keyboards stamp every repeat as a press of its own, which says nothing of when it began. */
     @Test
     fun `a repeat that claims to be its own press does not count by its time`() {
         focusAt(2_000)
@@ -87,7 +87,7 @@ class OwnPressesTest {
         assertTrue(up(ENTER, at = 2_250))
     }
 
-    /** Review L2. Android may hand a loss and a gain on as one gain; only a loss ends what began here. */
+    /** Android may hand a loss and a gain on as one gain; only a loss ends what began here. */
     @Test
     fun `a second gain of the focus ends no press`() {
         focusAt(2_000)

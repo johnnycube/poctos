@@ -290,7 +290,7 @@ class TalosconfigSources(
 }
 
 /**
- * A decoded QR code, held to the rules of a paste. A code of a series is refused as too large (Q140: one plain-text
+ * A decoded QR code, held to the rules of a paste. A code of a series is refused as too large (poctos reads one plain-text
  * code); text that a single code of a talosconfig cannot be, or that breaks the paste rules, is not a talosconfig.
  */
 internal fun talosconfigFromScan(decoded: QrDecoded): SourceResult = when (decoded) {

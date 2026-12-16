@@ -33,10 +33,10 @@ private const val LINE_LENGTH = 16 * 1024
 
 /**
  * One line in full, as pock8s's line sheet: a bottom sheet on compact windows, a centred popover on wider ones, since a
- * line is read rather than picked. The text is selectable for partial copies, as in pock8s (Q63, decided by the owner
- * on 8 December 2026). A selection's Copy goes through the app's clipboard as Copy line does: sensitive, taken off the
+ * line is read rather than picked. The text is selectable for partial copies, as in pock8s.
+ * A selection's Copy goes through the app's clipboard as Copy line does: sensitive, taken off the
  * clipboard after a minute and at a lock, without the marks `UntrustedText` draws and without terminal control
- * characters; its menu offers Copy and Select all only (Q59). `LineSheetCopyTest` in app-android holds it to that.
+ * characters; its menu offers Copy and Select all only. `LineSheetCopyTest` in app-android holds it to that.
  */
 @Composable
 internal fun LineSheet(row: LogRow.Line, onIntent: (LogsIntent) -> Unit, onCopy: (String) -> Boolean) {

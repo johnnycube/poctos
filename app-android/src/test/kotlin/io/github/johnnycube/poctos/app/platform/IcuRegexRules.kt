@@ -6,12 +6,12 @@ import java.io.File
 /**
  * What Android's regex engine refuses or reads otherwise than the JDK's. `java.util.regex.Pattern` on Android is ICU's
  * engine behind the JDK's API (`com.android.icu.util.regex.PatternNative`), and a pattern it refuses throws
- * `PatternSyntaxException` where the JVM tests compiled it without a word: the D1 crash of pock8s's device walk, a bare
+ * `PatternSyntaxException` where the JVM tests compiled it without a word: in pock8s a bare
  * `}` in its `SecretSealing.PLACEHOLDER`, failed the whole object's class initialisation. So every regex literal of the shipped
  * code is walked here by these rules, which are stricter than either engine where the two differ or where a construct
  * came to ICU only in some Android release:
  *
- * - a `}` or `]` outside a character class must be escaped (ICU refuses a bare `}`; the walk's crash points at it, past
+ * - a `}` or `]` outside a character class must be escaped (ICU refuses a bare `}`; its error points at it, past
  *   the `[^}]` before it, which ICU took);
  * - a `{` must open a quantifier, `{n}`, `{n,}` or `{n,m}`, after something it can repeat;
  * - no `\p{…}` or `\P{…}`: `\p{Alpha}` and the other POSIX names are ASCII in the JDK and Unicode in ICU, and the

@@ -5,7 +5,7 @@ package io.github.johnnycube.poctos.domain.model
  * `TalosEndpoint.parse` reads it, which the gateway connects with and the import checks with. The forms are `host`,
  * `host:port`, `[v6]`, `[v6]:port` and a bare IPv6 address, each also as a URL, `https://host[:port]` ([writtenAsUrl]);
  * a port that is not given is 443 in a URL and 50000, apid's, otherwise. That is how `talosctl` dials them, and how
- * talos-kmp does since 0.4.0 (owner, Q145); before, a URL without a port was dialled at 50000.
+ * talos-kmp does since 0.4.0; before, a URL without a port was dialled at 50000.
  *
  * The domain has no library, so it keeps this copy of the library's reading. The gateway's tests hold it to the parser
  * (`EndpointAddressTest` in data-talos), and the write channel's tests hold the write fence's reading to it

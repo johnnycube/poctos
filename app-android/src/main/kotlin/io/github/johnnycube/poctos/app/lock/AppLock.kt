@@ -103,7 +103,7 @@ class AppLock(
     private val canPrompt: () -> Boolean = { true },
     /**
      * Runs after every unlock, once the app shows; a lock cancels it. The vault then loses the keys an import that the end
-     * of the process cut off left without a cluster (`ClusterStore.removeLeftBehind`, P2-32).
+     * of the process cut off left without a cluster (`ClusterStore.removeLeftBehind`).
      */
     private val onUnlocked: suspend () -> Unit = {},
 ) : LockSignals {

@@ -281,7 +281,7 @@ class TalosSessionTest {
     }
 
     /**
-     * P2-11: an endpoint the certificate does not name, such as a load balancer whose name `machine.certSANs` lacks, is
+     * An endpoint the certificate does not name, such as a load balancer whose name `machine.certSANs` lacks, is
      * its own failure with the names the certificate has; nothing is sent, and asking again repeats it.
      */
     @Test

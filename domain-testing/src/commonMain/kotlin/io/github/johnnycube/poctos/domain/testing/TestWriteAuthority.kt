@@ -25,7 +25,7 @@ import kotlin.time.TimeSource
  * main code. The marker is internal: no source outside this module can name it, so an `@OptIn` of it does not compile
  * there. Only the compiler flag opts in, and the root build file sets it for test compilations alone;
  * `WriteGateArchitectureTest` keeps it out of every other build file. A plain suppression of the compiler's opt-in error
- * at the call does compile, as the design measured (section 2, E1): only the domain's suppression scan
+ * at the call does compile: only the domain's suppression scan
  * (`WriteGateArchitectureTest.noModuleSuppressesTheVisibilityChecks`) refuses it.
  */
 @RequiresOptIn(

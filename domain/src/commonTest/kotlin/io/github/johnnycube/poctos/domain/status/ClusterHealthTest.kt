@@ -80,7 +80,7 @@ class ClusterHealthTest {
     }
 
     /**
-     * Q70: the phone reaches one control plane node of three, whose member follows a leader. With CheckQuorum a leader
+     * The phone reaches one control plane node of three, whose member follows a leader. With CheckQuorum a leader
      * without a quorum steps down within an election timeout, so the quorum stands: the phone is the one cut off.
      */
     @Test
@@ -96,7 +96,7 @@ class ClusterHealthTest {
         }
     }
 
-    /** Q70: only a learner answers. It never campaigns, so the leader it names may be long gone: not judged. */
+    /** Only a learner answers. It never campaigns, so the leader it names may be long gone: not judged. */
     @Test
     fun onlyALearnerReachableCannotJudgeTheQuorum() {
         val down = Outcome.Failure(TalosFailure.Unreachable("no route to host"))
@@ -110,7 +110,7 @@ class ClusterHealthTest {
         }
     }
 
-    /** Q70: the phone reaches no control plane node at all. */
+    /** The phone reaches no control plane node at all. */
     @Test
     fun noControlPlaneNodeReachableCannotJudgeTheQuorum() {
         val down = Outcome.Failure(TalosFailure.Unreachable("no route to host"))
@@ -138,7 +138,7 @@ class ClusterHealthTest {
         assertEquals(5, health.asking)
     }
 
-    /** Review R3: without a control plane node etcd cannot be judged, so the cluster is not called healthy. */
+    /** Without a control plane node etcd cannot be judged, so the cluster is not called healthy. */
     @Test
     fun aClusterWithoutControlPlaneNodesAsksNoEtcdAndIsNotHealthy() {
         val workers = listOf(worker)
@@ -149,7 +149,7 @@ class ClusterHealthTest {
         assertEquals(null, health.etcdVoting)
     }
 
-    /** Review R6: no members, nothing to judge and nothing invented. */
+    /** No members, nothing to judge and nothing invented. */
     @Test
     fun noMembersHaveNoFindings() {
         val health = ClusterHealth.of(emptyList(), emptyMap(), emptyMap(), null)
@@ -157,7 +157,7 @@ class ClusterHealthTest {
         assertEquals(0, health.machines)
     }
 
-    /** Review R1: etcd lists a voting member that discovery does not show; its missing vote is a warning. */
+    /** etcd lists a voting member that discovery does not show; its missing vote is a warning. */
     @Test
     fun anEtcdMemberDiscoveryDoesNotShowIsAFinding() {
         val two = cps.take(2)
@@ -181,7 +181,7 @@ class ClusterHealthTest {
     }
 
     /**
-     * Review R2: the first control plane node is out of reach. Its etcd status and the member list it could not give
+     * The first control plane node is out of reach. Its etcd status and the member list it could not give
      * are folded into its one finding; the member list then comes from the next node that answers (the member list).
      */
     @Test
@@ -209,7 +209,7 @@ class ClusterHealthTest {
     }
 
     /**
-     * Review R4, Q70: a real outage of two of three. cp-2 and cp-3 answer, their etcd does not, and cp-1 knows no
+     * A real outage of two of three. cp-2 and cp-3 answer, their etcd does not, and cp-1 knows no
      * leader. For less than [NoLeaderWatch.Lasts] that may be an election: no alarm. Once it lasts, the quorum is lost.
      */
     @Test
@@ -228,7 +228,7 @@ class ClusterHealthTest {
     }
 
     /**
-     * Review R5, N3: no member has a leader in one answer, each with the error a real etcd adds then. An ordinary
+     * No member has a leader in one answer, each with the error a real etcd adds then. An ordinary
      * election looks so: unknown, not a lost quorum, and not a failure.
      */
     @Test
@@ -249,7 +249,7 @@ class ClusterHealthTest {
         assertEquals(HealthState.UNKNOWN, health.state)
     }
 
-    /** Review N2: no leader anywhere for longer than an election is a warning on each member, and a lost quorum. */
+    /** No leader anywhere for longer than an election is a warning on each member, and a lost quorum. */
     @Test
     fun noLeaderThatLastsLosesTheQuorum() {
         val etcd = cps.mapIndexed { index, cp -> cp.node to Outcome.Success(Fixtures.etcdNoLeader((index + 1).toULong())) }.toMap()
@@ -280,7 +280,7 @@ class ClusterHealthTest {
         assertEquals(HealthState.UNKNOWN, health.state)
     }
 
-    /** Review G1: the "no leader" error with an alarm beside it is the alarm's: not healthy, not an election. */
+    /** The "no leader" error with an alarm beside it is the alarm's: not healthy, not an election. */
     @Test
     fun anAlarmBesideNoLeaderIsNotAnElection() {
         val alarm = Fixtures.etcdStatus(3UL, 0UL, listOf(EtcdMemberStatus.NO_LEADER_ERROR, "NOSPACE"))
@@ -290,7 +290,7 @@ class ClusterHealthTest {
     }
 
     /**
-     * Review H1: etcd's alarms are the cluster's, and every member lists them. With a leader each member keeps its vote:
+     * etcd's alarms are the cluster's, and every member lists them. With a leader each member keeps its vote:
      * the alarm is a finding on each, not a lost quorum.
      */
     @Test
@@ -304,7 +304,7 @@ class ClusterHealthTest {
         assertEquals(HealthState.WARNING, health.state)
     }
 
-    /** Review H1: the same alarm during an election: each member is a "maybe", as without the alarm, not a lost vote. */
+    /** The same alarm during an election: each member is a "maybe", as without the alarm, not a lost vote. */
     @Test
     fun anAlarmDuringAnElectionIsNoLostQuorum() {
         val errors = listOf(EtcdMemberStatus.NO_LEADER_ERROR, "NOSPACE")
@@ -318,7 +318,7 @@ class ClusterHealthTest {
     }
 
     /**
-     * Review L1: Talos names an etcd member by the short hostname, discovery shows the full one, and a renamed machine's
+     * Talos names an etcd member by the short hostname, discovery shows the full one, and a renamed machine's
      * etcd keeps the old name until it restarts. A machine out of reach is paired with its member by the IP in the
      * member's URLs, so its missing vote is said once, as the machine's, not again as a member discovery does not show.
      */
@@ -346,7 +346,7 @@ class ClusterHealthTest {
     }
 
     /**
-     * Review H2, N4: one member without a leader has an alarm, two have none. The alarm does not give it a leader, so
+     * One member without a leader has an alarm, two have none. The alarm does not give it a leader, so
      * once no leader lasts, the quorum is lost.
      */
     @Test
@@ -373,7 +373,7 @@ class ClusterHealthTest {
         assertFalse(ClusterHealth.noMemberHasALeader(cps, cps.associate { it.node to down }))
     }
 
-    /** The owner's rule: one control plane out of reach and two without a leader for long: the quorum is lost. */
+    /** One control plane out of reach and two without a leader for long: the quorum is lost. */
     @Test
     fun oneOutOfReachAndTwoWithoutALeaderForLongLoseTheQuorum() {
         val down = Outcome.Failure(TalosFailure.Unreachable("connection refused"))
@@ -404,7 +404,7 @@ class ClusterHealthTest {
         assertEquals(2 to 3, health.etcdHealthy to health.etcdVoting)
     }
 
-    /** Review M1: a machine out of reach at one endpoint, whose other endpoint lacks its name, is out of reach. */
+    /** A machine out of reach at one endpoint, whose other endpoint lacks its name, is out of reach. */
     @Test
     fun aMachineOutOfReachBesideAnEndpointWithoutItsNameIsUnknownNotFailed() {
         val down = Outcome.Failure(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.3"), everyEndpoint = false))

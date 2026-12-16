@@ -334,7 +334,7 @@ class LogsViewModelTest {
     }
 
     /**
-     * Review of 0.5.1 (B1p), L1: the notice of a refused copy goes at a lock, as the other does when the lock clears the
+     * The notice of a refused copy goes at a lock, as the other does when the lock clears the
      * copy. The lock removes the screen and its ten seconds with it, so the notice came back with the log after the unlock.
      */
     @Test

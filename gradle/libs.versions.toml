@@ -18,7 +18,7 @@ bouncycastle = "1.87"
 okhttp = "5.5.1"
 # JetBrains multiplatform builds of androidx lifecycle (ViewModel, SavedStateHandle); on Android they resolve to androidx.
 jetbrains-lifecycle = "2.11.0"
-roborazzi = "1.81.0"             # screenshot tests on the JVM desktop target, decision 0001
+roborazzi = "1.81.0"             # screenshot tests on the JVM desktop target
 androidx-activity = "1.13.0"
 # The JetBrains ui-test-junit4 resolves to androidx Compose UI 1.13.x on Android. The test
 # manifest only declares ComponentActivity for Compose tests and has to come from androidx.
@@ -33,10 +33,10 @@ androidx-test-uiautomator = "2.4.1"
 androidx-biometric = "1.4.0"
 androidx-fragment = "1.9.1"
 androidx-lifecycle = "2.11.1"
-# SQLCipher for Android (docs/decisions/0003). Its androidx.sqlite meets the one of SQLDelight's android-driver.
+# SQLCipher for Android. Its androidx.sqlite meets the one of SQLDelight's android-driver.
 sqlcipher-android = "4.21.0"
 androidx-sqlite = "2.7.1"
-# QR import (backlog P2-4): CameraX with ZXing, the versions of pock8s's scanner. ZXing decodes on the device; no ML Kit,
+# QR import: CameraX with ZXing, the versions of pock8s's scanner. ZXing decodes on the device; no ML Kit,
 # which needs Google Play services.
 androidx-camera = "1.7.0"
 zxing = "3.5.4"
@@ -52,7 +52,7 @@ android-compile-sdk-major = "37"
 android-compile-sdk-minor = "2"
 android-build-tools = "37.0.0"
 android-target-sdk = "37"
-android-min-sdk = "30"           # owner decision, see docs/decisions/0001
+android-min-sdk = "30"           # Android 11
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -65,7 +65,7 @@ metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" 
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 talos-kmp-config = { module = "io.github.johnnycube:talos-kmp-config", version.ref = "talos-kmp" }
 talos-kmp-client = { module = "io.github.johnnycube:talos-kmp-client", version.ref = "talos-kmp" }
-# The write API (M4-5): declared by data-talos-writes alone (checkModuleDependencies, checkCompileClasspaths).
+# The write API: declared by data-talos-writes alone (checkModuleDependencies, checkCompileClasspaths).
 talos-kmp-writes = { module = "io.github.johnnycube:talos-kmp-writes", version.ref = "talos-kmp" }
 # The generated protocol types, outside talos-kmp's promise: only the fake apid of data-talos's tests answers with them.
 talos-kmp-protocol = { module = "io.github.johnnycube:talos-kmp-protocol", version.ref = "talos-kmp" }

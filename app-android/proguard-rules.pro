@@ -1,4 +1,4 @@
-# Release hygiene (as in pock8s, its security review finding 24): no android.util.Log call survives R8, so a stray
+# Release hygiene, as in pock8s: no android.util.Log call survives R8, so a stray
 # debug line cannot leak a host name, a token or an object into logcat on a user's device.
 # R8 drops a call only when its return value is unused, which is always the case for Log calls.
 # Argument expressions without side effects (string templates) are removed with the call.

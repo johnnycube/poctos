@@ -9,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The friction of a write is the strictest of every registration of the same server (Q96, backlog P9-6): which
+ * The friction of a write is the strictest of every registration of the same server: which
  * registrations count ([ConfirmedServer.sameServer]). There is one friction today, so that the strictest wins cannot be
  * seen here; [WriteDecisions.ofServer] is the rule's seam.
  */

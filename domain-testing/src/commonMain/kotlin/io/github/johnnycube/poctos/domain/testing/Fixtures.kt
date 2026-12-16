@@ -83,7 +83,7 @@ object Fixtures {
     )
 
     /**
-     * A context that signs in through Omni, as the reader previews it (P2-11): Omni's URL, no CA, certificate or key, and
+     * A context that signs in through Omni, as the reader previews it: Omni's URL, no CA, certificate or key, and
      * the one reason.
      */
     fun omniContext(name: String = "example-omni-cluster", endpoints: List<String> = listOf("https://example.omni.invalid")): ContextPreview =

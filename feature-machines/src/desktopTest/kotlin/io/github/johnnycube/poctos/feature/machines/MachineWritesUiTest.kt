@@ -102,7 +102,7 @@ class MachineWritesUiTest {
         MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
     }
 
-    /** Review M1: the view of a write that goes on was closed. The Actions say why they are off and open it again. */
+    /** The view of a write that goes on was closed. The Actions say why they are off and open it again. */
     @Test
     fun aWriteBehindItsClosedViewKeepsTheActionsOffAndCanBeOpened() = runDesktopComposeUiTest(width = 400, height = 900) {
         var state by mutableStateOf(WriteSamples.sendingHidden)
@@ -131,7 +131,7 @@ class MachineWritesUiTest {
         }
     }
 
-    /** P2-34: another screen, another registration or an earlier run of the app sent it. The Actions are off and say which. */
+    /** Another screen, another registration or an earlier run of the app sent it. The Actions are off and say which. */
     @Test
     fun aWriteSentElsewhereKeepsTheActionsOffAndIsNamed() = runDesktopComposeUiTest(width = 400, height = 900) {
         var state by mutableStateOf(WriteSamples.sentElsewhere)
@@ -148,7 +148,7 @@ class MachineWritesUiTest {
         assertEquals(listOf<WriteIntent>(WriteIntent.ShowProgress), intents)
     }
 
-    /** Review of P2-34: a screen reader hears of the hold once, not each minute; the minutes can still be read. */
+    /** A screen reader hears of the hold once, not each minute; the minutes can still be read. */
     @Test
     fun theHoldIsAnnouncedOnceWithoutItsMinutes() = runDesktopComposeUiTest(width = 400, height = 900) {
         var state by mutableStateOf(WriteSamples.acceptedElsewhere)
@@ -163,7 +163,7 @@ class MachineWritesUiTest {
         assertEquals(first, spoken(), "the same node with the same words: nothing to announce")
     }
 
-    /** Review of P2-34: no way to this screen's older view beside the words about another write. */
+    /** No way to this screen's older view beside the words about another write. */
     @Test
     fun theViewOfAnEarlierWriteIsNotOfferedForAnotherOnesHold() = runDesktopComposeUiTest(width = 400, height = 900) {
         setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(WriteSamples.sentElsewhereAfterOwn, { intents += it }) } }
@@ -171,7 +171,7 @@ class MachineWritesUiTest {
         onNodeWithTag(WriteTags.SHOW_PROGRESS).assertDoesNotExist()
     }
 
-    /** P2-34: until the log said whether a write holds the machine, the actions are off. */
+    /** Until the log said whether a write holds the machine, the actions are off. */
     @Test
     fun theActionsAreOffUntilTheHoldIsRead() = runDesktopComposeUiTest(width = 400, height = 900) {
         setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(WriteSamples.open.copy(checkingHold = true), { intents += it }) } }
@@ -194,7 +194,7 @@ class MachineWritesUiTest {
     }
 
     /**
-     * A2 confirmation pass N4: a write the channel did not send because the cluster's endpoints or CA changed says so in
+     * A write the channel did not send because the cluster's endpoints or CA changed says so in
      * a sentence of its own, not inside "Not sent: … Nothing was sent."; every other reason keeps that frame.
      */
     @Test
@@ -230,7 +230,7 @@ class MachineWritesUiTest {
     }
 
     /**
-     * Review L2: the names of a server's certificate reach these lines. They are drawn as untrusted text, a direction
+     * The names of a server's certificate reach these lines. They are drawn as untrusted text, a direction
      * override as its code point, and whole at twice the font size on a small phone.
      */
     @Test

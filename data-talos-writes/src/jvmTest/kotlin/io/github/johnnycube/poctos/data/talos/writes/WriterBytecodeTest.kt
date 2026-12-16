@@ -30,7 +30,7 @@ import kotlin.test.fail
  * Inside the write channel, the compile fence holds nothing: this module declares talos-kmp's writes artifact and opts in
  * to its marker, so any of its code could build a writer. This test reads the module's compiled classes, so it sees what
  * the compiler made of every shape of the source (a reference, a default argument, a lambda), and holds the module to
- * one way (M4-5 step A3, design 5 and 8.2):
+ * one way:
  *
  * - exactly one call builds a writer, talos-kmp's `TalosClient.writer` or a `TalosWriterProvider.writer`, in
  *   `TalosMachineWrites.writerFor`;
@@ -42,8 +42,7 @@ import kotlin.test.fail
  * - no class of the module is a `TalosWriter` or a `TalosWriterProvider`;
  * - no public declaration names a type of the writes artifact, so the gateway, which may not compile against it, never
  *   needs it. What is public is the module's committed ABI dump (`checkKotlinAbi` ties it to the code); the artifact's
- *   types are the classes of the jar that holds `TalosWriter`, which include `RebootMode` and `WriteAccepted`
- *   (A3 review L2).
+ *   types are the classes of the jar that holds `TalosWriter`, which include `RebootMode` and `WriteAccepted`.
  */
 class WriterBytecodeTest {
     private val classes: Map<String, ClassModel> = run {

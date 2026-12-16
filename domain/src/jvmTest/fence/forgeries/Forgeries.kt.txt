@@ -1,5 +1,5 @@
-// Shapes that built a write capability or a second write authority outside `domain` before the review of 9 December
-// 2026, or that a breach would try next. Each line that must not compile names the diagnostics it gets.
+// Shapes that built a write capability or a second write authority outside `domain` before the fence stood,
+// or that a breach would try next. Each line that must not compile names the diagnostics it gets.
 package fence
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
@@ -25,7 +25,7 @@ import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlin.time.Clock
 import kotlin.time.ComparableTimeMark
 
-// The forged ticket of the review: a type alias called an internal constructor without a diagnostic.
+// A forged ticket: a type alias called an internal constructor without a diagnostic.
 typealias Ticket = WriteTicket
 typealias Window = WriteWindow
 typealias Send = SendMachineWrite
@@ -69,15 +69,15 @@ fun refusal(t: WriteTicket) = t.refusal()  // expect: INVISIBLE_REFERENCE
 fun destructure(t: WriteTicket) { val (cluster, write) = t }  // expect: COMPONENT_FUNCTION_MISSING, COMPONENT_FUNCTION_MISSING
 fun copy(t: WriteTicket, w: WriteWindow) = t.copy(authority = w)  // expect: UNRESOLVED_REFERENCE
 
-// The server a ticket carries (M4-5 step A2): only the window reads it from its repository.
+// The server a ticket carries: only the window reads it from its repository.
 fun confirmedServer(c: TalosCluster) = ConfirmedServer.of(c)  // expect: INVISIBLE_REFERENCE
 fun confirmedServerCopy(s: ConfirmedServer) = s.copy(endpoints = null)  // expect: INVISIBLE_REFERENCE
 fun nowhere() = ConfirmedServer.NOWHERE  // expect: INVISIBLE_REFERENCE
 
-// The ticket's old way in for a gateway, which spent a ticket of another window (A2 review L7): gone.
+// The ticket's old way in for a gateway, which spent a ticket of another window: gone.
 fun claimed(t: WriteTicket, w: WriteWindow) = t.claim(w)  // expect: UNRESOLVED_REFERENCE
 
-// A confirmation is made by ui-kit's confirmation sheet alone (P2-30, pock8s M4-7): no constructor, no
+// A confirmation is made by ui-kit's confirmation sheet alone: no constructor, no
 // alias, no reference, no kind or subclass of its own, and no opt-in by annotation outside `domain`.
 typealias Firm = Confirmation.Typed
 fun confirmationTyped() = Confirmation.Typed("talos-worker-2")  // expect: OPT_IN_USAGE_ERROR

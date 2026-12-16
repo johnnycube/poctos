@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * The write fence of M4-5 ran in this build and passed, in every module. Build-logic's `checkCompileClasspaths` judges
+ * The write fence ran in this build and passed, in every module. Build-logic's `checkCompileClasspaths` judges
  * what each Kotlin compilation of a module really compiles against (the library's writes artifact and write marker only
  * in the write channel, no test output on a main classpath, no test fixtures' marker in a main compilation), and
  * `checkWriteFence` in each gateway runs the compiler canary. The root build file wires both and runs this test after
@@ -44,7 +44,7 @@ class WriteFenceReportsTest {
 
     /**
      * The canary compiled every snippet of its corpus, and the corpus is as large as this test says: deleting the
-     * corpus, or a snippet, fails here, not only in the canary that no longer sees it. Step A3 adds the snippets and
+     * corpus, or a snippet, fails here, not only in the canary that no longer sees it. A new snippet
      * raises [SNIPPETS].
      */
     @Test
@@ -57,7 +57,7 @@ class WriteFenceReportsTest {
     }
 
     /**
-     * The confirmation fence's canary (M4-7) ran in the feature, whose snippets make a confirmation and must not compile,
+     * The confirmation fence's canary ran in the feature, whose snippets make a confirmation and must not compile,
      * and in `ui-kit`, whose twins must; its corpus is as large as this test says.
      */
     @Test
@@ -97,19 +97,19 @@ class WriteFenceReportsTest {
         const val MIN_MODULES = 10
 
         /**
-         * How many snippets each gateway's corpus holds (M4-5 step A3): the gateway's negatives, each line with the errors
+         * How many snippets each gateway's corpus holds: the gateway's negatives, each line with the errors
          * it must get, and the write channel's positive controls, which must compile.
          */
         val SNIPPETS = mapOf("data-talos" to 9, "data-talos-writes" to 3)
 
         /**
-         * How many snippets each confirmation canary's corpus holds (M4-7): the feature's five shapes must not compile,
+         * How many snippets each confirmation canary's corpus holds: the feature's five shapes must not compile,
          * `ui-kit`'s two twins must.
          */
         val CONFIRMATION_SNIPPETS = mapOf("feature-machines" to 5, "ui-kit" to 2)
 
         /**
-         * The canaries whose every snippet must fail (review of M4-7, L3): the gateway's and the feature's. A snippet
+         * The canaries whose every snippet must fail: the gateway's and the feature's. A snippet
          * there without `// expect:` fails the canary instead of passing as a positive control.
          */
         val MUST_FAIL = setOf(GATEWAY, "feature-machines")

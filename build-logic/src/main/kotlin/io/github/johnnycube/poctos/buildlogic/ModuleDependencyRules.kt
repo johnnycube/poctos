@@ -3,7 +3,7 @@ package io.github.johnnycube.poctos.buildlogic
 import java.io.Serializable
 
 /**
- * The layer a module belongs to. The dependency rule of the app (CONTRIBUTING.md, "Architecture rules") is stated per
+ * The layer a module belongs to. The dependency rule of the app (CONTRIBUTING.md, "Modules") is stated per
  * layer, so every module must map to exactly one kind before its dependencies can be judged.
  */
 enum class ModuleKind {
@@ -20,7 +20,7 @@ enum class ModuleKind {
     DATA_TALOS,
 
     /**
-     * The write channel of the gateway (M4-5): the only module that may declare talos-kmp's writes artifact and opt in to
+     * The write channel of the gateway: the only module that may declare talos-kmp's writes artifact and opt in to
      * its writes. It depends on `domain` alone among the app's modules, and only [DATA_TALOS] and the app use it. It is
      * created by a later step; until then the rules hold with no such module.
      */
@@ -57,7 +57,7 @@ enum class ModuleKind {
         /**
          * The modules that hold the client library and the credentials: the gateway and its write channel. They build for
          * the JVM alone, which Android consumes, because the write fence is the compile classpath and Kotlin/Native does
-         * not keep a library's implementation dependencies off it (M4-5 design, E3).
+         * not keep a library's implementation dependencies off it.
          */
         val GATEWAYS: Set<ModuleKind> = setOf(DATA_TALOS, DATA_TALOS_WRITES)
     }
@@ -120,11 +120,11 @@ object ModuleDependencyRules {
         "dev.zacsweers.metro:runtime",
     )
 
-    /** Only the Talos gateway adapter knows the client library (CONTRIBUTING.md, "Architecture rules"). */
+    /** Only the Talos gateway adapter knows the client library (CONTRIBUTING.md, "Modules"). */
     private const val TALOS_KMP_PREFIX = "talos-kmp"
 
     /**
-     * The library's writes artifact (M4-5). Only the write channel declares it, in any configuration, tests included:
+     * The library's writes artifact. Only the write channel declares it, in any configuration, tests included:
      * a module without it on its compile classpath cannot call a write. `checkCompileClasspaths` judges what resolves.
      */
     const val WRITES_ARTIFACT = "talos-kmp-writes"

@@ -32,7 +32,7 @@ class AppKeyTest {
         assertEquals(AppKey.FILTER, of(Key.Slash, 0), "a keyboard without characters")
     }
 
-    /** Review L5: Android reports a dead key as its accent with the highest bit set, so as a negative number. */
+    /** Android reports a dead key as its accent with the highest bit set, so as a negative number. */
     @Test
     fun aDeadKeyInTheSlashsPlaceIsNoSlash() = assertNull(of(Key.Slash, Int.MIN_VALUE or '^'.code))
 

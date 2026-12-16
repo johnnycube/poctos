@@ -176,7 +176,7 @@ class AddClusterUiTest {
     }
 
     /**
-     * P2-11, Q144: an Omni context says why in one reason that asks for a talosconfig with a client certificate, never
+     * An Omni context says why in one reason that asks for a talosconfig with a client certificate, never
      * the parts it lacks, and cannot be chosen; at twice the font size on a 320 dp phone its name and Omni's URL are whole.
      */
     @Test
@@ -200,7 +200,7 @@ class AddClusterUiTest {
         }
     }
 
-    /** Review L4: a context that only names a cluster for Omni to route to says that, not that it signs in through Omni. */
+    /** A context that only names a cluster for Omni to route to says that, not that it signs in through Omni. */
     @Test
     fun aContextRoutedThroughOmniSaysSoInOneReason() {
         val reason = "This context names an Omni cluster to route through. poctos connects to the machines directly, so it cannot " +
@@ -213,7 +213,7 @@ class AddClusterUiTest {
         }
     }
 
-    /** P2-11, Q145: under each endpoint written as a URL, the address dialled, whole at any font size; under a plain endpoint, nothing. */
+    /** Under each endpoint written as a URL, the address dialled, whole at any font size; under a plain endpoint, nothing. */
     @Test
     fun theReviewSaysWhereAnEndpointWrittenAsAUrlGoes() {
         ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.reviewUrlEndpoint, {}, {}, {}) }) {
@@ -236,7 +236,7 @@ class AddClusterUiTest {
     /**
      * The review shows every endpoint and node whole, the longest a talosconfig can name included (a host of 253
      * characters, as a URL with a port), at twice the font size on a 320 dp phone and at the normal size on a tablet:
-     * no line limit, no ellipsis, no cut (pock8s's S5b UX finding, its scanned review ellipsized the server line).
+     * no line limit, no ellipsis, no cut (an ellipsis would hide part of what the user is to check).
      */
     @Test
     fun theReviewShowsTheLongestEndpointWholeAtEverySize() {
@@ -271,7 +271,7 @@ class AddClusterUiTest {
         }
         ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterState(fileNotice = FileNotice.BUSY), {}, {}, {}) }) {
             onNodeWithText("Two files opened earlier have not arrived yet", substring = true).assertExists()
-            // Closing the window ends no wait: only the end of the process frees the reads (P1 re-review, U1).
+            // Closing the window ends no wait: only the end of the process frees the reads.
             onNodeWithText(
                 "Paste the talosconfig, or close poctos completely (swipe poctos away from the recent apps) and open it again.",
                 substring = true,
@@ -328,7 +328,7 @@ class AddClusterUiTest {
         }
     }
 
-    /** P2-24: one sentence for each end, and the names under their word, as untrusted text. */
+    /** One sentence for each end, and the names under their word, as untrusted text. */
     @Test
     fun anImportALockCutShortSaysWhatWasStored() {
         ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.importCutSome, {}, {}, {}) }) {
@@ -379,7 +379,7 @@ class AddClusterUiTest {
         }
     }
 
-    /** P2-32: Talos reads " os:admin" as admin, so the review warns; poctos's writes stay out of the sentence, as of its reach. */
+    /** Talos reads " os:admin" as admin, so the review warns; poctos's writes stay out of the sentence, as of its reach. */
     @Test
     fun anAdminRoleBehindABlankWarnsAndPromisesNoWrite() {
         ScreenshotMatrix.render(compact, height = 2400, content = { AddClusterScreen(AddClusterSamples.reviewHandMade, {}, {}, {}) }) {
@@ -391,7 +391,7 @@ class AddClusterUiTest {
         }
     }
 
-    /** P2-32: a role that only writes: the review also says that poctos will show nothing with it. Not so with a reader. */
+    /** A role that only writes: the review also says that poctos will show nothing with it. Not so with a reader. */
     @Test
     fun aRoleThatOnlyWritesSaysThatReadsAreRefused() {
         val refused = "Talos will also refuse what poctos reads"
@@ -405,7 +405,7 @@ class AddClusterUiTest {
         }
     }
 
-    /** P2-32: the reason stands by the context, whose name cannot be chosen. */
+    /** The reason stands by the context, whose name cannot be chosen. */
     @Test
     fun aRoleWithALineBreakSaysWhyItIsRefused() {
         val intents = mutableListOf<AddClusterIntent>()
@@ -460,7 +460,7 @@ class AddClusterUiTest {
         onNodeWithTag(AddClusterTags.IMPORT).assertExists()
     }
 
-    /** P2-4: rotation keeps the scanned contexts and the reminder, and saves nothing of the talosconfig. */
+    /** Rotation keeps the scanned contexts and the reminder, and saves nothing of the talosconfig. */
     @Test
     fun recreationKeepsTheScannedContextsWithoutSavingTheTalosconfig() = runDesktopComposeUiTest(width = 400, height = 860) {
         val reader = FakeTalosconfigReader(Outcome.Success(TalosconfigPreview("homelab", AddClusterSamples.contextsScanned.contexts)))

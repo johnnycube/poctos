@@ -57,8 +57,8 @@ sealed interface ClipMarker {
 }
 
 /**
- * Every copy of the app (spec, "Security model"; security review, App lock 4; decision 0003, keyboard and clipboard
- * hygiene). A sensitive copy is flagged so the system hides its preview and keyboards that honour the flag keep it out of
+ * Every copy of the app (spec, "Security model"). A
+ *  sensitive copy is flagged so the system hides its preview and keyboards that honour the flag keep it out of
  * their history, and it is taken off the clipboard [clearAfter] later and on every lock ([onLock]), but only while the
  * clipboard still holds that very clip: a later copy, in this app or in another, is never cleared.
  *
@@ -207,7 +207,7 @@ class SensitiveClipboard(
      * Another readable moment the window's focus callback may not report: the unlock prompt closed, whatever its outcome.
      * Android hands a window's focus to the app's main thread as a message, and a gain followed quickly by a loss (the
      * prompt taking the focus while the main thread, just unfrozen, was busy) reaches it as the loss alone, so [onReadable]
-     * never ran (pock8s's third device walk, S9). A due clear is tried here again, also one whose time ran out while the
+     * never ran. A due clear is tried here again, also one whose time ran out while the
      * app was frozen and no timer said so: it reads first and clears only the app's own clip; a read Android still
      * refuses (the prompt was left with Home, another app is in front) keeps it due for the next focus. Never a clear
      * without a read.

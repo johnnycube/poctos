@@ -269,7 +269,7 @@ class KeysTest {
         }
     }
 
-    /** Review M2: the screens are still there for a frame after the lock, and their keys are not. */
+    /** The screens are still there for a frame after the lock, and their keys are not. */
     @Test
     fun theLockCountsBeforeTheScreensAreGone() {
         var unlocked = true
@@ -316,7 +316,7 @@ class KeysTest {
         override var isWindowFocused by mutableStateOf(focused)
     }
 
-    /** Review L2: a key let go while another window had the focus never says so here. The next press is a new one. */
+    /** A key let go while another window had the focus never says so here. The next press is a new one. */
     @Test
     fun aKeyLetGoInAnotherWindowWorksAgain() {
         val window = Window(focused = true)
@@ -360,7 +360,7 @@ class KeysTest {
     }
 
     /**
-     * Review L3: after a rotation with two panes the list and the pane its row opened are composed again together. The
+     * After a rotation with two panes the list and the pane its row opened are composed again together. The
      * focus belongs to the pane opened last; the row gets it when the list comes back alone.
      */
     @Test

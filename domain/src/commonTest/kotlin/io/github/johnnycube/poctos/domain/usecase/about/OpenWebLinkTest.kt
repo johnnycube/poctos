@@ -13,7 +13,7 @@ class OpenWebLinkTest {
     private val browser = FakeWebBrowser()
     private val open = OpenWebLink(browser, sessions)
 
-    /** The allow-list of the app's way to the web (owner, 15 December 2026). A new address needs a decision, not only a line. */
+    /** The allow-list of the app's way to the web. A new address needs a decision, not only a line. */
     @Test
     fun theAppCanOpenTheseFourAddressesAndNoOther() {
         assertEquals(

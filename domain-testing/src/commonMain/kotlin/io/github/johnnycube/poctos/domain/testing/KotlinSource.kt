@@ -23,7 +23,7 @@ object KotlinSource {
      * the scans that tell a type from a value. [code] drops the backticks, so an infix function named `` `as` ``,
      * `` `-as` `` or `` `is` `` would read as a cast or a type check. A plain backticked name stays itself
      * (`` `KubeGateway` ``), so backticks hide no name. Done here, where the literals are known: a backtick inside a
-     * string or a character literal is no name and starts none (A2 confirmation pass N1).
+     * string or a character literal is no name and starts none.
      */
     fun valueCode(source: String): String = Lexer(source, keepText = false, renameBackticked = true).run { code(inTemplate = false) }
 

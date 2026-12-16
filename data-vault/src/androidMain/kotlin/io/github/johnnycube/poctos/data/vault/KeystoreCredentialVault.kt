@@ -70,7 +70,7 @@ class KeystoreCredentialVault internal constructor(
 
     override val state: StateFlow<VaultState> = mutableState.asStateFlow()
 
-    /** Where the vault key lives, for the settings screen (security review, Vault 1). Null until the key exists. */
+    /** Where the vault key lives, for the settings screen. Null until the key exists. */
     val securityLevel: StateFlow<KeySecurityLevel?> = mutableSecurityLevel.asStateFlow()
 
     override suspend fun unlock(): Outcome<Unit> = mutex.withLock {

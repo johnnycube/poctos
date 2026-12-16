@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 and newer. Nothing leaves the device through cloud backup or device transfer,
-     including device-protected (direct boot) storage (pock8s security review, finding 18). -->
+     including device-protected (direct boot) storage. -->
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">
         <exclude domain="root" path="." />

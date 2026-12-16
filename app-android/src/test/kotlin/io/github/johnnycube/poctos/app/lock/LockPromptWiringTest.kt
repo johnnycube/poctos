@@ -34,7 +34,7 @@ import kotlin.time.toJavaDuration
 
 /**
  * The real wiring of the lock's prompt, from the window's focus: `MainActivity`'s focus callback, `PoctosApp`'s
- * [LockGate] and `AppLock.unlockOnResume` (pock8s's third device walk, S9, and its review, which poctos shares).
+ * [LockGate] and `AppLock.unlockOnResume`.
  * [LockGatePromptTest] hands the gate its focus; here the focus comes from the window's view root, as Android gives it:
  * the activity's callback first, then Compose's view.
  *
@@ -155,7 +155,7 @@ class LockPromptWiringTest {
     }
 
     /**
-     * Review of 0.5.1, M1, with pock8s's F3: the screen-off lock composes the lock screen while the window can still hold
+     * The screen-off lock composes the lock screen while the window can still hold
      * the focus, and the gate asks at once. With the screen off the lock asks nothing (`canPrompt`) and keeps the lock's
      * one prompt: no failure text, and the resume with the screen on asks, because the window has the focus, though the
      * focus key never changed. Here the gate is composed with the focus and the screen off at the launch, the one way to
@@ -200,7 +200,7 @@ class LockPromptWiringTest {
     }
 
     /**
-     * The other half of M1: a lock as the screen goes off asks nothing while the screen is off, not at the focus and
+     * The other half: a lock as the screen goes off asks nothing while the screen is off, not at the focus and
      * not at a resume, and the resume with the screen on asks. That a lock closes a prompt still open is
      * `AppLockTest`'s: Robolectric's keystore ends every prompt at once.
      */
@@ -236,7 +236,7 @@ class LockPromptWiringTest {
         assertTrue(Regex("""onPromptClosed\s*=\s*clipboard::retryDueClear\b""").containsMatchIn(lock), lock)
     }
 
-    /** P2-32: the graph hands the lock the sweep of keys without a cluster, on the store the import writes through. */
+    /** The graph hands the lock the sweep of keys without a cluster, on the store the import writes through. */
     @Test
     fun theGraphSweepsTheVaultAfterAnUnlock() {
         val graph = File("src/main/kotlin/io/github/johnnycube/poctos/app/AppGraph.kt").readText()

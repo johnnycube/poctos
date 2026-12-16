@@ -44,7 +44,7 @@ class FollowMachineWriteTest {
     }
 
     /**
-     * Review M1: endpoints [10.0.0.2, talos.lan] with talos.lan missing from the certificate. While 10.0.0.2 reboots,
+     * Endpoints [10.0.0.2, talos.lan] with talos.lan missing from the certificate. While 10.0.0.2 reboots,
      * talos-kmp reports talos.lan's missing name, not the endpoint out of reach; the follow reads it as out of reach,
      * and the booting stage is the departure that "back" needs.
      */
@@ -93,7 +93,7 @@ class FollowMachineWriteTest {
     }
 
     /**
-     * Second review of P2-34: the phone lost its network for a look, and the request with it; the machine never restarted.
+     * The phone lost its network for a look, and the request with it; the machine never restarted.
      * A failed look proves no departure, so nothing says "running and ready again". The etcd judgement still gets the look.
      */
     @Test
@@ -131,7 +131,7 @@ class FollowMachineWriteTest {
         }
     }
 
-    /** Second review of P2-34: whatever stage it names, a machine that answers is not off, and the follow does not end as if. */
+    /** Whatever stage it names, a machine that answers is not off, and the follow does not end as if. */
     @Test
     fun anyAnswerTakesOffAndOutOfReachBack() {
         val kit = WriteKit()
@@ -152,7 +152,7 @@ class FollowMachineWriteTest {
         assertFalse(late.done)
     }
 
-    /** P2-34: someone switched it on again while poctos still looked. */
+    /** Someone switched it on again while poctos still looked. */
     @Test
     fun aMachineSwitchedOnAfterItReadOffIsBack() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
@@ -166,7 +166,7 @@ class FollowMachineWriteTest {
         )
     }
 
-    /** Review of P2-34: a lock between two failed looks is no time out of reach, whatever the clock says. */
+    /** A lock between two failed looks is no time out of reach, whatever the clock says. */
     @Test
     fun twoFailedLooksAroundALockAreNotOff() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
@@ -276,7 +276,7 @@ class FollowMachineWriteTest {
         assertEquals(TalosFailure.PermissionDenied("no"), refused.failure)
     }
 
-    /** Review L5: a machine half shut down can fail TLS before its port closes; after it left, any failure counts. */
+    /** A machine half shut down can fail TLS before its port closes; after it left, any failure counts. */
     @Test
     fun aShutdownThatFailsOtherwiseAfterLeavingEndsOff() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
@@ -286,7 +286,7 @@ class FollowMachineWriteTest {
         assertEquals(FollowStep.OFF, follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList().last().step)
     }
 
-    /** Review L5: never seen leaving and never plainly out of reach: after the follow period it ends, and says it may be off. */
+    /** Never seen leaving and never plainly out of reach: after the follow period it ends, and says it may be off. */
     @Test
     fun aShutdownThatOnlyEverFailsEndsMaybeOffInsteadOfPollingForever() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
@@ -309,7 +309,7 @@ class FollowMachineWriteTest {
     }
 
     /**
-     * P2-34, as measured on Talos 1.14.8 on 16 December 2026: after 6 of 15 reboots the machine was running and ready, a
+     * As measured on Talos 1.14.8 on 16 December 2026: after 6 of 15 reboots the machine was running and ready, a
      * look later not ready for its static pods, and ready again 15 seconds after that. It is back only when it stays so.
      */
     @Test

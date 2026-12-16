@@ -319,7 +319,7 @@ class VmPairGuardTest {
         assertEquals(Triple(no, 0, 1), send(facts = good.copy(worker = workerFacts.copy(uuid = null))))
     }
 
-    /** The review's plant: the send names the worker, the ticket another machine. What counts is what the ticket holds. */
+    /** The send names the worker, the ticket another machine. What counts is what the ticket holds. */
     @Test
     fun aTicketForAnotherMachineThanTheConfirmedWorkerIsRefusedBeforeTheChannel() = runTest {
         val no = WriteResult.NotSent(NotSentReason.TICKET_REFUSED)

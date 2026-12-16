@@ -8,17 +8,17 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * The product decisions of the writes, each in one place (spec, "Writes"). One window per cluster (Q64) is the shape of
- * [WriteWindow]; no force, staged upgrade or power cycle (Q68) is that `MachineAction` has no such field; refusing a write
- * that etcd's quorum or the only control plane node would not survive (Q67) is `EtcdRisk.refused`.
+ * The product decisions of the writes, each in one place (spec, "Writes"). One window per cluster is the shape of
+ * [WriteWindow]; no force, staged upgrade or power cycle is that `MachineAction` has no such field; refusing a write
+ * that etcd's quorum or the only control plane node would not survive is `EtcdRisk.refused`.
  */
 object WriteDecisions {
-    /** Decided by the owner on 8 December 2026. */
+    /** How long a window stays open (spec, "The write window"). */
     val WINDOW_DURATION: Duration = 10.minutes
 
     /**
-     * Every write needs the hostname typed, in full with its domain, as the list shows it: the shutdown since Q65 (8 December
-     * 2026), the reboot since Q159 (16 December 2026), "for now". Until 0.5.1 a reboot was confirmed by holding its button.
+     * Every write needs the hostname typed, in full with its domain, as the list shows it. Until 0.5.1 a reboot was
+     * confirmed by holding its button.
      */
     fun friction(kind: MachineActionKind, target: WriteTarget): WriteFriction = when (kind) {
         MachineActionKind.REBOOT, MachineActionKind.SHUTDOWN -> WriteFriction.TypedHostname(target.hostname)
@@ -27,7 +27,7 @@ object WriteDecisions {
     /**
      * The friction of [kind] on [target] through [cluster], as the window and the plan decide it: the strictest of every
      * registration in [registrations] of the same server as [cluster] ([ConfirmedServer.sameServer]), so a second
-     * registration of a cluster cannot be a weaker way to write (owner decision Q96, 9 December 2026; spec, "Writes").
+     * registration of a cluster cannot be a weaker way to write (spec, "Writes").
      *
      * Every cluster counts as production today, and every write asks for the typed hostname, so each registration of a
      * server asks the same: the rule changes nothing until a registration can differ. [ofServer] takes each one's friction,
@@ -57,7 +57,7 @@ sealed interface WriteFriction {
 
 /**
  * Marks the constructors of every [Confirmation]: only the design system's confirmation sheet makes one, from the
- * name the user typed (pock8s backlog M4-7, here P2-30). A feature passes a confirmation on and never makes one; one that
+ * name the user typed. A feature passes a confirmation on and never makes one; one that
  * built a confirmation itself would skip the typing.
  *
  * The marker is internal: no source outside `domain` can name it, so `@OptIn` of it does not compile there, and the

@@ -16,7 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** A log without lines says which of three cases it is (Q117), each with what helps; a screen reader hears one heading. */
+/** A log without lines says which of three cases it is, each with what helps; a screen reader hears one heading. */
 class LogsEmptyUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.LIGHT)
 

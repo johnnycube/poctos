@@ -67,7 +67,7 @@ class RolesTest {
     }
 
     /**
-     * P2-32: Talos trims each organization with Go's `strings.TrimSpace` and gives the role, so the advice names it.
+     * Talos trims each organization with Go's `strings.TrimSpace` and gives the role, so the advice names it.
      * poctos's write check stays at the exact name, and so does what the database gives back.
      */
     @Test

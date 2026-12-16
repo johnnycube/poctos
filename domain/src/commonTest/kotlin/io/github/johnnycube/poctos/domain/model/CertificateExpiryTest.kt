@@ -46,7 +46,7 @@ class CertificateExpiryTest {
         assertEquals(false, CertificateExpiry.notices(now, null, now).single().expired)
     }
 
-    /** Q62: the CA warns from 90 days on, the client certificate from 30. */
+    /** The CA warns from 90 days on, the client certificate from 30. */
     @Test
     fun theCaWarnsFromNinetyDaysTheClientFromThirty() {
         assertEquals(30.days, CertificateExpiry.WarningPeriod)

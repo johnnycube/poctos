@@ -369,7 +369,7 @@ private fun FileNoticeLine(notice: FileNotice) {
     }
 }
 
-/** What a lock left of an import (P2-24): first what happened and what to do, then the names, as untrusted as ever. */
+/** What a lock left of an import: first what happened and what to do, then the names, as untrusted as ever. */
 @Composable
 private fun ImportCutNotice(cut: ImportCut) {
     val colors = PoctosTheme.colors
@@ -590,7 +590,7 @@ private fun ReviewCard(context: ContextPreview) {
 }
 
 /**
- * Where an endpoint written as a URL goes (P2-11, Q145): its port, or 443 when it names none, as `talosctl` dials it,
+ * Where an endpoint written as a URL goes: its port, or 443 when it names none, as `talosctl` dials it,
  * not apid's 50000. Said under the endpoint, so the review hides no port.
  */
 @Composable

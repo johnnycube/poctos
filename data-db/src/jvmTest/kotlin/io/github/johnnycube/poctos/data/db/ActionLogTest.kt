@@ -72,7 +72,7 @@ class ActionLogTest {
             assertEquals(listOf(ActionOutcome.STARTED, ActionOutcome.ACCEPTED), awaitItem().map { it.outcome })
             log.append(row("a3", ActionOutcome.NOT_SENT, cluster = ClusterId("edge"), ca = edgeCa))
             assertEquals("a1", awaitItem().first().attempt)
-            // Review L4: a write that was not sent left the machine alone.
+            // A write that was not sent left the machine alone.
             log.append(row("a4", ActionOutcome.NOT_SENT, detail = "WINDOW_CLOSED"))
             assertEquals(listOf("a1", "a1"), awaitItem().map { it.attempt })
             log.append(row("a5"))
@@ -80,7 +80,7 @@ class ActionLogTest {
         }
     }
 
-    /** Review L-a: every attempt sent since a time, a later refused one not hiding an earlier accepted one. */
+    /** Every attempt sent since a time, a later refused one not hiding an earlier accepted one. */
     @Test
     fun `every attempt sent since a time is read with its rows`() = runTest {
         val early = Instant.parse("2026-12-08T14:00:00Z")
@@ -100,7 +100,7 @@ class ActionLogTest {
         assertEquals(emptyList(), log.sentSince(machine(), at))
     }
 
-    /** Review of P2-34: the answer came long after the start, as when the phone slept. The answer's time counts. */
+    /** The answer came long after the start, as when the phone slept. The answer's time counts. */
     @Test
     fun `an attempt answered since a time is read however early it started`() = runTest {
         val early = Instant.parse("2026-12-08T14:00:00Z")
@@ -119,7 +119,7 @@ class ActionLogTest {
         assertEquals(emptyList(), log.all())
     }
 
-    /** P2-34: the SQL and [io.github.johnnycube.poctos.domain.model.SameMachine.isIn] name the same machine. */
+    /** The SQL and [io.github.johnnycube.poctos.domain.model.SameMachine.isIn] name the same machine. */
     @Test
     fun `one machine is named by its cluster's CA and its address or hostname`() = runTest {
         val again = ClusterId("lab-again")

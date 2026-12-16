@@ -69,7 +69,7 @@ sealed interface HealthFinding {
 
     /**
      * Every voting member that answered, [answered] of them, has had no leader for [NoLeaderWatch.Lasts] or longer, in
-     * complete polls of fresh answers: etcd cannot write, and Kubernetes stops with it (Q70, see [ClusterHealth.of]).
+     * complete polls of fresh answers: etcd cannot write, and Kubernetes stops with it (see [ClusterHealth.of]).
      * When [notAnswered] control plane nodes did not answer, that is what the members the phone can reach show: the
      * others may have a leader among themselves, and the phone may be the one cut off, so the text says so.
      */
@@ -125,7 +125,7 @@ data class ClusterHealthReport(
 }
 
 /**
- * Cluster health computed from what the member list already reads (P3-4): the machine status of every member, and the
+ * Cluster health computed from what the member list already reads: the machine status of every member, and the
  * etcd status of every control plane node with the member list of one of them. Not Talos's own health check
  * (`talosctl health`), which runs on a node for minutes and needs Kubernetes credentials; poctos asks each machine on
  * its own, so one machine out of reach never holds back the others.
@@ -237,7 +237,7 @@ object ClusterHealth {
     }
 
     /**
-     * The quorum as far as the voting members that answered show it (Q70, decided by the owner on 8 December 2026),
+     * The quorum as far as the voting members that answered show it,
      * judged once every control plane node has answered or failed, so a slow one is not taken for a lost member:
      *
      * - A voting member that reports a leader shows the quorum: etcd runs Raft with CheckQuorum, so a leader that loses

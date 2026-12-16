@@ -92,7 +92,7 @@ class MigrationTest {
         }
     }
 
-    /** P2-34: what 0.6.0 logged stays as it is, guarded, and still names its machine, by the registration that sent it. */
+    /** What 0.6.0 logged stays as it is, guarded, and still names its machine, by the registration that sent it. */
     @Test
     fun `the action log of schema 3 stays and new rows carry the CA`() = runTest {
         val dir = Files.createTempDirectory("poctos-migration").toFile()

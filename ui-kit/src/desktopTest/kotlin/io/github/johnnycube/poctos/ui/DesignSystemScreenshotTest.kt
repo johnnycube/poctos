@@ -371,7 +371,7 @@ class DesignSystemScreenshotTest {
         themes = listOf(ScreenshotTheme.TRUE_BLACK),
     ) { ActivitySample() }
 
-    /** The empty state (Q117): icon, title, sentence and one action, in every theme, the shape pock8s has too. */
+    /** The empty state: icon, title, sentence and one action, in every theme, the shape pock8s has too. */
     @Test
     fun emptyState() = ScreenshotMatrix.capture(
         "empty-state",
