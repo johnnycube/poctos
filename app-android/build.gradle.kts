@@ -84,6 +84,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // AGP otherwise writes the commit into META-INF/version-control-info.textproto, or an error when it finds no
+            // .git folder, as in a git worktree or a source archive: the same source gave two APKs (docs/RELEASING.md,
+            // "Reproduce a release"). The release's tag names the commit.
+            vcsInfo.include = false
         }
         // The release build on an emulator (docs/RELEASING.md, "The minified check"): the same code, R8 run and rules as
         // release, but an app of its own that is debuggable when installed, so the vault accepts the emulator's software
