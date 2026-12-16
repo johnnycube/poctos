@@ -82,6 +82,7 @@ Decided by the owner. None of these is part of 1.0, and some may never come:
 | P2-26, upgrade of a machine | After 1.0. Decided by the owner on 8 December 2026 (Q66): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function". Built in P2-3 and taken out before any release |
 | P2-27, force, staged upgrade, power cycle | After 1.0. Decided by the owner on 8 December 2026 (Q68) |
 | P2-28, a write that breaks etcd's quorum or takes the only control plane node, after a warning | After 1.0. Refused until then; decided by the owner on 8 December 2026 (Q67): "same as q66" |
+| P2-37, a changed boot id counts as a departure | After 1.0, decided on 16 December 2026. It shortens a hold that is safe but long, and only from Talos 1.14 on |
 | Signing in through Omni | After 1.0 or never. Decided by the owner on 11 December 2026 (Q144). It needs a SideroV1 key on the phone, a browser login to Omni and trust in Omni's web certificate, a second trust model. Until then an Omni context is refused with its reason |
 | Reset of a machine | If it ever comes: only with the typed hostname and a second confirmation, never one tap |
 | Applying or patching a machine config | |

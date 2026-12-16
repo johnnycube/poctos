@@ -1820,7 +1820,8 @@ Three outcomes, each shown as such, never mixed:
   alone is none, since a phone without network sees the same, and the request may have been lost with it. A node that is
   running and ready and was never seen leaving reads "No restart seen yet", never "nothing happened": a reboot by kexec can
   fall between two polls, and when every poll during the restart failed, or a lock covered all of it, poctos saw none either;
-  the write then holds its 10 minutes. Polling is a read: it runs through `WhileUnlocked`, goes on
+  the write then holds its 10 minutes. On a worker that is the likely cost of one missed look: it says "rebooting" for a second,
+  is ready again after about 10, and stays held for the rest of them (P2-37). Polling is a read: it runs through `WhileUnlocked`, goes on
   after the window closed, and goes on behind a closed view until its end or those 10 minutes; an open view polls on
   after them.
 - **Refused.** The node's reason in place, as for a refused read, and "Nothing happened."
@@ -1904,16 +1905,21 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   chain: window, plan, typed hostname, send, hold, write channel, the action log in a database file, the follower.
   `LiveCluster.vmWrite` is the one way there, and every ticket is judged anew right before the channel gets it
   (`VmPairGuard`, each condition planted in `VmPairGuardTest`): the endpoint is `127.0.0.1`, at the run's port or a relay of
-  the test; the one CA is the run's; both QEMU processes run as the script started them, with no network but the cut-off one
-  and the cable between them; the cluster's members, etcd, hostnames, hardware UUIDs and versions are those two machines'
-  and no other's; and the confirmed target is the run's worker. The answers are 3 seconds old at most. What is missing,
+  the test; the one CA is the run's; both QEMU processes run with the script's command line word for word, so with no network
+  but the cut-off one and the cable between them; the cluster's members, etcd, hostnames, hardware UUIDs and versions are those two machines'
+  and no other's; the confirmed target is the run's worker, and the write the ticket itself holds is the confirmed action on
+  that worker. The answers are 3 seconds old at most. What is missing,
   unreadable or different sends nothing. The guard for docker is unchanged. Run on 16 December 2026, Talos v1.14.8, times
   from the answer:
-  - Five reboots in a row, three rounds, each with a new boot id: leaving at the first look, out of reach after 3 s (seldom no
-    look falls into that time), booting after 6 to 9 s, back after 24 to 33 s in 13 of the 15. The other two took 48 s, with
-    a pod that stops slowly, and 51 s, when Kubernetes was late with the worker's network pod. The hold lasted as long. No
-    worker went from ready to not ready: it has no static pods, the reason the control plane node did. 15 seconds were
-    enough each time (watched for 45 s more).
+  - All nine tests passed in one run on a fresh pair, through the Gradle command in `CONTRIBUTING.md`, in 45 minutes without a
+    sleep of the computer (the wall clock and the monotonic one agree). Before, test b had failed once on its own
+    expectation, that a look finds the worker out of reach; that reboot fell between two looks. It was corrected and rerun
+    alone then.
+  - Five reboots in a row, four rounds, each with a new boot id: leaving at the first look, out of reach after 3 s, booting
+    after 6 to 9 s, back after 24 to 33 s in 17 of the 20. The other three took 51 and 81 s, the fifth of their round, when
+    Kubernetes was late with the worker's network pod, and once 48 s, with a pod that stops slowly. The hold lasted as long.
+    No worker went from ready to not ready: it has no static pods, the reason the control plane node did. 15 seconds
+    were enough each time (watched for 45 s more).
   - While a reboot runs, a second reboot and a shutdown are not sent (`EARLIER_WRITE`), from the same registration,
     from another one, and after a new start on the same database, and the hold names the first; one write arrived at apid.
   - A worker's "rebooting" lasts one second. A follow that gets no look at it, after a new start of the app in those seconds
@@ -1923,11 +1929,14 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   - The connection cut after the request arrived, and before it did: both "outcome unknown", nothing held, and the next
     confirmation names it. Cut before the TLS handshake of the write: refused as unreachable, which is right, as
     nothing was sent.
-  - A shutdown, twice: out of reach after 3 and 13 s, off after 33 and 45 s (the machine had ended after 1 s), still held;
-    powered on, back 27 and 30 s later, and free. A pod that takes 60 s to stop delays a shutdown for its 60 s (the
+  - A shutdown, three times: out of reach after 3 and 13 s, off after 33 to 51 s (the machine had ended after 1 s), still held;
+    powered on, back 27 to 30 s later, and free. A pod that takes 60 s to stop delays a shutdown for its 60 s (the
     drain) and a reboot for 20 s (the kubelet's grace period); poctos reads leaving meanwhile.
   - A pod whose disruption budget forbids its eviction delays a shutdown for 5 minutes: Talos gives its drain up then and
-    powers off all the same, after 321 s. poctos reads leaving all that time and off after 351 s, inside the hold's 10 minutes.
+    powers off all the same, after 321 s, twice. poctos reads leaving all that time and off after 351 and 371 s, inside the
+    hold's 10 minutes. A third run says nothing of the time, since the computer slept in it.
+  - The test asserts the times a pod must cost: 18 s of leaving for the reboot, 58 s for the drain, 5 minutes for the pod that
+    may not be evicted. What rests on one run each: the 48 s above, and the reboot that no look found out of reach.
   - The control plane node: both writes refused in the plan and in the send (`ETCD_QUORUM`), and nothing arrived.
 - Live, the write channel (`LiveWriteChannelTest`, M4-5 step A4), on the same guard and the same cluster: what the
   channel's check decides about attempts that really leave, every write to a worker. Reboot and shutdown leave once and
