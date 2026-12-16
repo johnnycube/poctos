@@ -1,0 +1,230 @@
+package io.github.johnnycube.poctos.app
+
+import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.core.view.children
+import androidx.test.core.app.ApplicationProvider
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.testing.DemoTalos
+import io.github.johnnycube.poctos.feature.clusters.AddClusterTags
+import io.github.johnnycube.poctos.feature.logs.LogsTags
+import io.github.johnnycube.poctos.feature.machines.MachineTags
+import io.github.johnnycube.poctos.feature.machines.MembersTags
+import io.github.johnnycube.poctos.feature.machines.WriteTags
+import io.github.johnnycube.poctos.feature.shell.home.HomeTags
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * The whole app as Android hands it to a screen reader: what the nodes say and where the focus goes while TalkBack's
+ * exploration by touch is on. What TalkBack makes of it only a device shows.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [Build.VERSION_CODES.BAKLAVA], application = DemoApplication::class, qualifiers = "w411dp-h2600dp")
+class WholeAppSpokenTest {
+    private val app = ApplicationProvider.getApplicationContext<DemoApplication>()
+    private val lock = app.graph.appLock
+
+    init {
+        shadowOf(app as Application).grantPermissions(Manifest.permission.HIDE_OVERLAY_WINDOWS)
+        shadowOf(app.getSystemService(AccessibilityManager::class.java)).run {
+            // Compose sends its events only to a service that is there.
+            setEnabledAccessibilityServiceList(listOf(AccessibilityServiceInfo()))
+            setEnabled(true)
+            setTouchExplorationEnabled(true)
+        }
+    }
+
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun settle() {
+        compose.waitForIdle()
+        // Longer than the wait until the reader knows the new controls.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    private fun unlock() {
+        compose.waitForIdle()
+        compose.runOnUiThread { lock.unlock() }
+        settle()
+        assertTrue(lock.unlocked)
+    }
+
+    private fun shown(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    private val composeView: View get() = views(compose.activity.window.decorView).first { it.accessibilityNodeProvider != null }
+
+    private fun views(view: View): Sequence<View> =
+        sequenceOf(view) + ((view as? ViewGroup)?.children?.flatMap(::views) ?: emptySequence())
+
+    private fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
+
+    private fun infoOf(node: SemanticsNode): AccessibilityNodeInfo? =
+        composeView.accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)
+
+    /** A double tap of TalkBack: it goes to the control, then presses it. */
+    private fun doubleTap(tag: String) {
+        readAt(tag)
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+    }
+
+    private fun readAt(tag: String) {
+        val id = compose.onNodeWithTag(tag).fetchSemanticsNode().id
+        compose.runOnUiThread {
+            composeView.accessibilityNodeProvider.performAction(id, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        }
+        settle()
+    }
+
+    private fun back() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        settle()
+    }
+
+    /** Everything that can be pressed has a name, its own or a text in it; what opens a screen is no toggle. */
+    private fun assertNamed(screen: String) {
+        val nodes = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().all().drop(1)
+        val pressed = nodes.filter { infoOf(it)?.isClickable == true }
+        assertTrue(pressed.isNotEmpty(), screen)
+        val unnamed = pressed.filter { node ->
+            // Of a control with controls or texts in it Compose hands the description on as a child of its own.
+            node.all().none { part ->
+                val texts = part.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
+                    part.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                texts.any(String::isNotBlank)
+            }
+        }
+        assertEquals(emptyList(), unnamed.map { it.config.toString() }, "$screen: unnamed")
+        val checkable = pressed.filter { infoOf(it)?.isCheckable == true }
+            .map { it.config.getOrNull(SemanticsProperties.TestTag).orEmpty() }
+        val opening = checkable.filter { tag -> listOf("member-", "service-", "machine-area", "machine-kernel").any(tag::startsWith) }
+        assertEquals(emptyList(), opening, "$screen: rows that open are toggles")
+    }
+
+    @Test
+    fun `everything that can be pressed has a name`() {
+        unlock()
+        assertNamed("Home")
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        assertNamed("the machines")
+        doubleTap(MembersTags.SORT)
+        assertNamed("the sort sheet")
+        back()
+        doubleTap(MembersTags.member(WORKER))
+        assertNamed("a machine")
+        doubleTap(WriteTags.OPEN_WINDOW)
+        doubleTap(WriteTags.action(MachineActionKind.REBOOT))
+        assertTrue(shown(WriteTags.SHEET))
+        assertNamed("the sheet of a write")
+    }
+
+    /** What opens gets the focus, Back returns it, and a lock or a rotation keeps it where it was. */
+    @Test
+    fun `the focus follows the screens for a screen reader`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        compose.onNode(TITLE_WITH_FOCUS).assertExists()
+        doubleTap(MembersTags.member(WORKER))
+        compose.onNode(TITLE_WITH_FOCUS).assertExists()
+        back()
+        compose.onNodeWithTag(MembersTags.member(WORKER)).assertIsFocused()
+        compose.runOnUiThread { lock.lockNow() }
+        settle()
+        unlock()
+        compose.onNodeWithTag(MembersTags.member(WORKER)).assertIsFocused()
+        // The reader went on to another control since, which gives that one no focus of Compose's.
+        readAt(MembersTags.SORT)
+        compose.activityRule.scenario.recreate()
+        settle()
+        compose.onNodeWithTag(MembersTags.SORT).assertIsFocused()
+        back()
+        compose.onNodeWithTag(HomeTags.cluster(DemoTalos.homelab.name)).assertIsFocused()
+    }
+
+    /** After the sheet of a write the focus is on the window's button, not on the write it came from. */
+    @Test
+    fun `a screen reader is never brought to a write`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        doubleTap(MembersTags.member(WORKER))
+        doubleTap(WriteTags.OPEN_WINDOW)
+        compose.onNodeWithTag(WriteTags.CLOSE_WINDOW).assertIsFocused()
+        doubleTap(WriteTags.action(MachineActionKind.REBOOT))
+        back()
+        assertFalse(shown(WriteTags.SHEET))
+        compose.onNodeWithTag(WriteTags.CLOSE_WINDOW).assertIsFocused()
+    }
+
+    /** A line the reader is on holds the followed log still. */
+    @Test
+    fun `a line being read pauses the log`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        doubleTap(MembersTags.member(WORKER))
+        doubleTap(MachineTags.KERNEL_LOG)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+            compose.onAllNodes(LOG_LINE).fetchSemanticsNodes().isNotEmpty()
+        }
+        fun following() = compose.onNodeWithTag(LogsTags.FOLLOW).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected)
+        assertEquals(true, following())
+        readAt(compose.onAllNodes(LOG_LINE).fetchSemanticsNodes().last().config[SemanticsProperties.TestTag])
+        assertEquals(false, following())
+    }
+
+    @Test
+    fun `a context says whether it is ticked`() {
+        unlock()
+        doubleTap(HomeTags.ADD)
+        app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "context: lab"))
+        doubleTap(AddClusterTags.PASTE)
+        val contexts = compose.onAllNodes(CONTEXT).fetchSemanticsNodes()
+        assertTrue(contexts.isNotEmpty())
+        contexts.forEach { assertTrue(infoOf(it)!!.isCheckable, "${it.config}") }
+    }
+
+    private companion object {
+        const val WORKER = "talos-worker-1"
+        val LOG_LINE = tagged("log:")
+        val CONTEXT = tagged("add-context-")
+        val TITLE_WITH_FOCUS = SemanticsMatcher("a heading with the focus") {
+            it.config.getOrNull(SemanticsProperties.Heading) != null && it.config.getOrNull(SemanticsProperties.Focused) == true
+        }
+
+        fun tagged(prefix: String) = SemanticsMatcher("tagged $prefix") {
+            it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+        }
+    }
+}

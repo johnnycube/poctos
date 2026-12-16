@@ -36,8 +36,13 @@
 
     <!-- Refresh. -->
     <string name="refresh">Refresh</string>
+    <!-- What a screen reader says for the Refresh of a machine or of a part of it: "Refresh talos-worker-1". -->
+    <string name="refresh_named">Refresh %1$s</string>
+    <string name="refresh_members">the machines</string>
+    <string name="refresh_done">Refreshed</string>
+    <string name="refresh_failed">The refresh got no answer</string>
     <string name="auto_refresh">Every 30 s</string>
-    <string name="auto_refresh_description">Refresh every 30 seconds while this screen is open</string>
+    <string name="auto_refresh_description">Refresh %1$s every 30 seconds while this screen is open</string>
     <string name="auto_refresh_paused_state">Paused</string>
     <string name="auto_refresh_paused">Every 30 s is paused until a refresh gets an answer.</string>
 
@@ -79,6 +84,8 @@
     <string name="notice_version_skew">The machines run more than one Talos version: %1$s.</string>
     <string name="notice_version_skew_item">%1$s on %2$s</string>
     <string name="health_title">Cluster health</string>
+    <!-- Said by a screen reader when the health changed: "Cluster health: Unknown, 2 of 3 machines ready". -->
+    <string name="health_changed">Cluster health: %1$s, %2$s</string>
     <string name="health_healthy">Every machine ready and etcd healthy</string>
     <string name="health_machines_ready">%1$s of %2$s machines ready</string>
     <string name="health_etcd_healthy">etcd %1$s of %2$s healthy</string>

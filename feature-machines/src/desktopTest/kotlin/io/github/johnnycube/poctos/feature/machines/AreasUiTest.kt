@@ -1,7 +1,9 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasStateDescription
@@ -39,9 +41,10 @@ class AreasUiTest {
     }
 
     @Test
-    fun theOpenAreaIsSelected() = runDesktopComposeUiTest(width = 400, height = 1600) {
+    fun theOpenAreaSaysSoAndIsNoToggle() = runDesktopComposeUiTest(width = 400, height = 1600) {
         setContent { PoctosTheme { MachineScreen(MachineSamples.troubledWorkerNetworkOpen, {}) } }
-        onNodeWithTag(MachineTags.area(MachineArea.NETWORK)).performScrollTo().assertIsSelected()
+        onNodeWithTag(MachineTags.area(MachineArea.NETWORK)).performScrollTo()
+            .assert(hasStateDescription("Open")).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
     }
 
     /** A link's state is said in words, never by colour alone. */

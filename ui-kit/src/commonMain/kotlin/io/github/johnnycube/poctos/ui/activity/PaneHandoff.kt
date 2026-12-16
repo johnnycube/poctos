@@ -8,7 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
  *
  * A namespace or kind switch replaces the list's route in place, and with it the list's ViewModel and composition: the
  * new list starts empty. Through the handoff it can read what the old one showed and keep it on screen as
- * [StaleContent] until its own first data arrives, instead of flashing a blank page (spec, "Loading and waiting").
+ * it is until its own first data arrives, instead of flashing a blank page (spec, "Loading and waiting").
  * Each feature decides what it stores and when it may reuse it, for example only rows of the same cluster and kind.
  *
  * The shell provides one handoff per pane slot through [LocalPaneHandoff]; it lives in memory only and goes with the

@@ -46,7 +46,6 @@ import io.github.johnnycube.poctos.ui.activity.ButtonProgress
 import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonBlock
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
-import io.github.johnnycube.poctos.ui.activity.StaleContent
 import io.github.johnnycube.poctos.ui.chips.ContextChip
 import io.github.johnnycube.poctos.ui.chips.DestructiveButton
 import io.github.johnnycube.poctos.ui.chips.IconAction
@@ -405,12 +404,6 @@ class DesignSystemScreenshotTest {
                             }
                         }
                     }
-                }
-            }
-            StaleContent(stale = true, description = "Refreshing machines of homelab") {
-                Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StatusBadge(HealthState.HEALTHY, reason = "Running")
-                    Text("talos-cp-1", Modifier.padding(start = 12.dp), style = PoctosTheme.type.mono)
                 }
             }
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

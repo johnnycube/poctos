@@ -4,11 +4,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.lifecycle.SavedStateHandle
@@ -18,10 +19,10 @@ import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /**
  * "Every 30 s" on a machine whose parts failed and on a member list that failed. A network failure may heal, so the
@@ -56,7 +57,7 @@ class AutoRefreshFailureUiTest {
         }
         waitForIdle()
         assertEquals(1, versionCalls())
-        onNodeWithContentDescription(TOGGLE).performClick()
+        onNodeWithContentDescription(TOGGLE, substring = true).performClick()
         mainClock.advanceTimeBy(AutoRefreshPeriod.inWholeMilliseconds + FRAMES)
         waitForIdle()
     }
@@ -66,7 +67,7 @@ class AutoRefreshFailureUiTest {
         machineFailingWith(TalosFailure.Unreachable("connection refused"))
         assertEquals(2, versionCalls())
         onNodeWithText(PAUSED).assertDoesNotExist()
-        onNodeWithContentDescription(TOGGLE).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        onNodeWithContentDescription(TOGGLE, substring = true).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
     }
 
     /** A pause is never silent: the toggle still says on, so the screen says that it waits for a refresh. */
@@ -74,7 +75,8 @@ class AutoRefreshFailureUiTest {
     fun aPausedMachineSaysSo() = runDesktopComposeUiTest(width = 400, height = 860) {
         machineFailingWith(TLS_ON_EVERY_ENDPOINT)
         onNodeWithText(PAUSED).assertExists()
-        onNodeWithContentDescription(TOGGLE).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
+        onNodeWithContentDescription(TOGGLE, substring = true)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
     }
 
     private fun memberCalls() = harness.homelab.calls.count { it.first == TalosCall.MEMBERS }
@@ -94,7 +96,7 @@ class AutoRefreshFailureUiTest {
         waitForIdle()
         assertEquals(1, memberCalls())
         onNodeWithText(PAUSED).assertDoesNotExist()
-        onNodeWithContentDescription(TOGGLE).performClick()
+        onNodeWithContentDescription(TOGGLE, substring = true).performClick()
         mainClock.advanceTimeBy(AutoRefreshPeriod.inWholeMilliseconds + FRAMES)
         waitForIdle()
     }
@@ -113,8 +115,9 @@ class AutoRefreshFailureUiTest {
         memberListFailingWith(TalosFailure.Unauthenticated)
         assertEquals(1, memberCalls(), "no poll")
         onNodeWithText(PAUSED).assertExists()
-        onNodeWithContentDescription(TOGGLE).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
-        onNodeWithContentDescription(REFRESH).performClick()
+        onNodeWithContentDescription(TOGGLE, substring = true)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
+        onNodeWithTag(MembersTags.REFRESH).performClick()
         waitForIdle()
         assertEquals(2, memberCalls(), "a refresh by hand")
     }
@@ -142,7 +145,7 @@ class AutoRefreshFailureUiTest {
         waitForIdle()
         assertEquals(1, versionCalls(), "no poll")
 
-        onNodeWithContentDescription(REFRESH).performClick()
+        onNodeWithTag(MachineTags.REFRESH).performClick()
         waitForIdle()
         assertEquals(2, versionCalls(), "a refresh by hand")
     }
@@ -163,9 +166,8 @@ class AutoRefreshFailureUiTest {
 
     private companion object {
         val TLS_ON_EVERY_ENDPOINT = TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "10.20.0.11:50000 does not speak TLS 1.3")
-        const val TOGGLE = "Refresh every 30 seconds while this screen is open"
+        const val TOGGLE = "every 30 seconds while this screen is open"
         const val PAUSED = "Every 30 s is paused until a refresh gets an answer."
-        const val REFRESH = "Refresh"
         const val FRAMES = 100L
     }
 }

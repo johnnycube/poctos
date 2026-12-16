@@ -9,8 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.Outcome
@@ -38,7 +36,7 @@ import kotlin.test.assertTrue
  * and in which order, where the focus is after a reload and a closed sheet, and what no key may do.
  */
 class MachineKeysUiTest {
-    private val keys = ScreenKeys()
+    private var keys = ScreenKeys()
     private val asked = mutableListOf<MembersIntent>()
     private val writes = mutableListOf<WriteIntent>()
 
@@ -46,11 +44,15 @@ class MachineKeysUiTest {
         size: ScreenshotSize = ScreenshotSize.COMPACT,
         content: @Composable () -> Unit,
         block: DesktopComposeUiTest.() -> Unit,
-    ) = ScreenshotMatrix.render(
-        ScreenshotVariant(size, ScreenshotTheme.DARK),
-        content = { KeyHost(keys) { KeyPane(0) { content() } } },
-        block = block,
-    )
+    ) {
+        // New ones for each window, or the focus of the last one would be brought back.
+        val own = ScreenKeys().also { keys = it }
+        ScreenshotMatrix.render(
+            ScreenshotVariant(size, ScreenshotTheme.DARK),
+            content = { KeyHost(own) { KeyPane(0) { content() } } },
+            block = block,
+        )
+    }
 
     private val hosts = MachineSamples.members.rows.map { MembersTags.member(it.member.hostname) }
 
@@ -64,7 +66,7 @@ class MachineKeysUiTest {
 
     @Test
     fun theMemberListIsWalkedInReadingOrderAtEveryWidth() {
-        val title = listOf(AUTO_REFRESH, MembersTags.REFRESH)
+        val title = listOf(MembersTags.AUTO_REFRESH, MembersTags.REFRESH)
         val header = { columns: List<MemberColumn> -> columns.map(MembersTags::header) }
         for (size in ScreenshotSize.entries) {
             val order = title + when (size) {
@@ -104,7 +106,7 @@ class MachineKeysUiTest {
         assertTrue("Show all" in walkByTab())
     }
 
-    /** A refresh dims the rows and brings new ones; the row with the focus keeps it, and the arrows go on from it. */
+    /** A refresh brings new ones; the row with the focus keeps it, and the arrows go on from it. */
     @Test
     fun aReloadKeepsTheFocusOnItsRow() {
         var state by mutableStateOf(MachineSamples.members)
@@ -130,7 +132,7 @@ class MachineKeysUiTest {
             waitForIdle()
             press(Key.R, ctrl = true)
             assertEquals(listOf<MembersIntent>(MembersIntent.Refresh), asked)
-            assertEquals(listOf(AUTO_REFRESH, MembersTags.REFRESH, "Retry"), walkByTab())
+            assertEquals(listOf(MembersTags.AUTO_REFRESH, MembersTags.REFRESH, "Retry"), walkByTab())
         }
     }
 
@@ -160,7 +162,7 @@ class MachineKeysUiTest {
         for (size in ScreenshotSize.entries) {
             host(size, { Machine(WriteSamples.open) }) {
                 val order = walkByTab()
-                val expected = listOf(AUTO_REFRESH, MachineTags.REFRESH) +
+                val expected = listOf(MachineTags.AUTO_REFRESH, MachineTags.REFRESH) +
                     MachineArea.entries.map(MachineTags::area) +
                     MachineTags.KERNEL_LOG + WriteTags.CLOSE_WINDOW + MachineActionKind.entries.map(WriteTags::action)
                 assertEquals(expected, order.take(expected.size), "$size")
@@ -180,7 +182,7 @@ class MachineKeysUiTest {
             press(Key.Tab)
             assertEquals(null, focusedControl())
             press(Key.Tab)
-            assertEquals(AUTO_REFRESH, focusedControl())
+            assertEquals(AreaTags.AUTO_REFRESH, focusedControl())
         }
     }
 
@@ -347,9 +349,5 @@ class MachineKeysUiTest {
             assertEquals(1, machine.size)
         }
         assertFalse(keys.covered)
-    }
-
-    private companion object {
-        const val AUTO_REFRESH = "Refresh every 30 seconds while this screen is open"
     }
 }

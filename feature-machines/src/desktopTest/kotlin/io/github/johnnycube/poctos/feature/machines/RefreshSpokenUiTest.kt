@@ -1,0 +1,82 @@
+package io.github.johnnycube.poctos.feature.machines
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/**
+ * What a refresh says to a screen reader that is elsewhere: a health that changed, once, whoever refreshed; that it is
+ * done, only to who asked; and nothing at a poll that finds the same.
+ */
+@OptIn(ExperimentalTestApi::class)
+class RefreshSpokenUiTest {
+    private val healthy = MachineSamples.membersHealthy
+    private val silent = healthy.copy(
+        rows = healthy.rows.dropLast(1) + healthy.rows.last().copy(status = NodeStatus.Failed(TalosFailure.Timeout)),
+    )
+    private var members by mutableStateOf(healthy)
+
+    private fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
+
+    /** Everything polite that is there now: what TalkBack would say when it came. */
+    private fun ComposeUiTest.polite(): List<String> = onRoot(useUnmergedTree = true).fetchSemanticsNode().all()
+        .filter { it.config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite }
+        .map { it.words() }
+
+    private fun SemanticsNode.words(): String = config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+        ?: config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+
+    private fun ComposeUiTest.said(): List<String> =
+        onAllNodesWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNodes().map { it.words() }
+
+    private fun ComposeUiTest.refreshTo(next: MembersState): List<String> {
+        members = members.copy(refreshing = true)
+        mainClock.advanceTimeBy(500)
+        val during = polite()
+        members = next
+        mainClock.advanceTimeBy(1_000)
+        return (during + said()).distinct()
+    }
+
+    private fun shown(block: ComposeUiTest.() -> Unit) = runDesktopComposeUiTest(width = 400, height = 900) {
+        mainClock.autoAdvance = false
+        setContent { PoctosTheme { MembersScreen(members, {}) } }
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(emptyList(), said(), "the first answer is read, not said")
+        block()
+    }
+
+    @Test
+    fun aPollSaysOnlyWhatChangedAndOnce() = shown {
+        assertEquals(emptyList(), refreshTo(healthy))
+        assertEquals(listOf("Cluster health: Unknown, 3 of 4 machines ready"), refreshTo(silent))
+        mainClock.advanceTimeBy(30_000)
+        assertEquals(emptyList(), refreshTo(silent))
+        assertEquals(listOf("Cluster health: Ready, 4 of 4 machines ready"), refreshTo(healthy))
+    }
+
+    @Test
+    fun aRefreshByHandSaysThatItIsDone() = shown {
+        onNodeWithTag(MembersTags.REFRESH).performClick()
+        assertEquals("Refreshed", refreshTo(healthy).last())
+        mainClock.advanceTimeBy(30_000)
+        onNodeWithTag(MembersTags.REFRESH).performClick()
+        assertEquals("The refresh got no answer", refreshTo(healthy.copy(failure = TalosFailure.Timeout)).last())
+    }
+}

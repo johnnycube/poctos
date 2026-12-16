@@ -14,9 +14,9 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -86,14 +86,14 @@ class MembersTableUiTest {
     fun besideTheMachineTheTableNeedsItsRoom() {
         ScreenshotMatrix.render(medium, width = 324, content = { MembersScreen(MachineSamples.membersSelected, {}) }) {
             onNodeWithTag(MembersTags.HEADER).assertDoesNotExist()
-            onNodeWithTag(MembersTags.member("talos-worker-2")).assertIsSelected()
+            onNodeWithTag(MembersTags.member("talos-worker-2")).assert(hasStateDescription("Open"))
         }
         ScreenshotMatrix.render(expanded, width = 453, content = { MembersScreen(MachineSamples.membersSelected, {}) }) {
             onNodeWithTag(MembersTags.HEADER).assertDoesNotExist()
         }
         ScreenshotMatrix.render(expanded, width = 600, content = { MembersScreen(MachineSamples.membersSelected, {}) }) {
             assertColumns(narrowColumns)
-            onNodeWithTag(MembersTags.member("talos-worker-2")).assertIsSelected()
+            onNodeWithTag(MembersTags.member("talos-worker-2")).assert(hasStateDescription("Open"))
         }
     }
 
@@ -107,7 +107,7 @@ class MembersTableUiTest {
             )
             assertEquals("talos-worker-1, Asking, worker, 10.20.0.21, Talos (v1.14.7)", description(MembersTags.member("talos-worker-1")))
             assertEquals(
-                "talos-cp-3, Unknown: The node cannot be reached, or its certificate is not from the cluster CA., " +
+                "talos-cp-3, Unknown: The node cannot be reached, or its certificate is not from the cluster CA, " +
                     "control plane, 10.20.0.13, Talos (v1.14.7)",
                 description(MembersTags.member("talos-cp-3")),
             )
@@ -178,9 +178,9 @@ class MembersTableUiTest {
         }
     }
 
-    /** A sheet left open on rows does not come back when a resize shows the table and then the rows again. */
+    /** A tablet turned while the sheet is open shows the table behind it: the sheet stays, and what is chosen counts. */
     @Test
-    fun aResizeThroughTheTableClosesTheSortSheet() = runDesktopComposeUiTest(width = 720, height = 900) {
+    fun theSortSheetStaysThroughATurnOfTheTablet() = runDesktopComposeUiTest(width = 720, height = 900) {
         var layout by mutableStateOf(LayoutClass.COMPACT)
         setContent { PoctosTheme { ProvideLayoutClass(layout) { MembersScreen(MachineSamples.members, {}) } } }
         onNodeWithTag(MembersTags.SORT).performClick()
@@ -188,6 +188,8 @@ class MembersTableUiTest {
         runOnIdle { layout = LayoutClass.MEDIUM }
         waitForIdle()
         onNodeWithTag(MembersTags.HEADER).assertExists()
+        onNodeWithTag(MembersTags.sortChoice(MemberColumn.ROLE)).performClick()
+        onNodeWithTag(MembersTags.sortChoice(MemberColumn.ROLE)).assertDoesNotExist()
         runOnIdle { layout = LayoutClass.COMPACT }
         waitForIdle()
         onNodeWithTag(MembersTags.sortChoice(MemberColumn.ROLE)).assertDoesNotExist()

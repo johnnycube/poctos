@@ -2,14 +2,11 @@ package io.github.johnnycube.poctos.ui.keys
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -129,57 +126,3 @@ private class KeptFocus {
     var working = false
     var due = false
 }
-
-/**
- * The row a screen was left by, saved with the screen: coming back, the keyboard focus is on that row again instead of
- * at the start of the list. Nothing is taken from a control that has the focus, such as a tile of the rail, and nothing
- * from the pane that the row opened beside its list: after a rotation both are there again, and the row is kept for when
- * the list comes back alone.
- */
-@Stable
-class ReturnFocus internal constructor(private val left: MutableState<String?>) {
-    internal var due by mutableStateOf(left.value)
-
-    init {
-        left.value = null
-    }
-
-    /** The user leaves this screen, or opens a pane beside it, through the row [key]. */
-    fun leavingBy(key: String) {
-        left.value = key
-    }
-}
-
-@Composable
-fun rememberReturnFocus(): ReturnFocus {
-    val left = rememberSaveable { mutableStateOf<String?>(null) }
-    val focus = remember(left) { ReturnFocus(left) }
-    // Only the first frames count: a row that is scrolled into view later must not pull the focus.
-    LaunchedEffect(focus) {
-        repeat(RETURN_FRAMES) { withFrameNanos {} }
-        focus.due = null
-    }
-    return focus
-}
-
-/** On the row [key] of a screen that remembers [focus]. */
-@Composable
-fun Modifier.returnsFocus(focus: ReturnFocus, key: String): Modifier {
-    val requester = remember { FocusRequester() }
-    val modes = LocalInputModeManager.current
-    val keys = LocalScreenKeys.current
-    val rank = LocalPaneRank.current
-    val due = focus.due == key
-    LaunchedEffect(due) {
-        if (!due) return@LaunchedEffect
-        focus.due = null
-        if (keys != null && keys.panes.any { it.rank > rank }) {
-            focus.leavingBy(key)
-            return@LaunchedEffect
-        }
-        if (modes.inputMode == InputMode.Keyboard && keys?.holdsFocus != true) requester.requestFocusIfThere()
-    }
-    return focusRequester(requester)
-}
-
-private const val RETURN_FRAMES = 3

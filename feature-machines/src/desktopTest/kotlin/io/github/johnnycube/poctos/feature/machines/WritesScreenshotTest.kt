@@ -3,9 +3,14 @@ package io.github.johnnycube.poctos.feature.machines
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
 import kotlin.test.Test
 
 /**
@@ -66,6 +71,27 @@ class WritesScreenshotTest {
 
     @Test
     fun rebootSheet() = over("write-sheet-reboot", WriteSamples.reboot)
+
+    /**
+     * A phone held sideways with the on-screen keyboard open, at the normal font size and at twice it: the machine's name,
+     * what is typed and the button stand above the keyboard.
+     */
+    @Test
+    fun rebootSheetAboveTheKeyboard() {
+        val typed = WriteSamples.reboot.copy(sheet = WriteSamples.reboot.sheet!!.copy(typed = WriteSamples.workerState.route.hostname))
+        for ((name, scale) in listOf("write-sheet-keyboard" to 1f, "write-sheet-keyboard-large-font" to 2f)) {
+            ScreenshotMatrix.capture(
+                name,
+                listOf(ScreenshotSize.EXPANDED),
+                height = 411,
+                width = 923,
+                fontScale = scale,
+                interact = { onNodeWithTag(TYPED_FIELD_TAG).performSemanticsAction(SemanticsActions.RequestFocus) },
+            ) {
+                FakeInsets(keyboard = 230) { MachineScreenWithWrites(WriteSamples.workerState.copy(route = typed.route), {}, typed, {}) }
+            }
+        }
+    }
 
     @Test
     fun shutdownSheet() = over("write-sheet-shutdown", WriteSamples.shutdown)

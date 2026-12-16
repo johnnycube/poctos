@@ -64,7 +64,7 @@ data class MemberRow(val member: ClusterMember, val status: NodeStatus)
 data class MembersState(
     /** No answer yet: the skeleton shows. */
     val loading: Boolean = true,
-    /** A refresh runs over a list already shown: the list stays and dims. */
+    /** A refresh runs over a list already shown: the list stays as it is. */
     val refreshing: Boolean = false,
     val rows: List<MemberRow> = emptyList(),
     /** The member list itself failed. Each machine's own status failure stays on its row. */

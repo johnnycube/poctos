@@ -19,9 +19,14 @@ import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_description
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_paused
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_paused_state
+import io.github.johnnycube.poctos.feature.machines.resources.refresh
+import io.github.johnnycube.poctos.feature.machines.resources.refresh_named
+import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.ToggleChip
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
@@ -54,16 +59,36 @@ fun AutoRefresh(enabled: Boolean, onRefresh: () -> Unit) {
 
 /**
  * The "Every 30 s" chip. [paused] says that the choice is on but the screen does not ask now ([AutoRefreshPaused]):
- * the chip stays selected, as the choice is kept, and says "Paused" to a screen reader.
+ * the chip stays selected, as the choice is kept, and says "Paused" to a screen reader. [of] is what it refreshes, as for
+ * [RefreshAction].
  */
 @Composable
-fun AutoRefreshToggle(enabled: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier, paused: Boolean = false) = ToggleChip(
+fun AutoRefreshToggle(
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    of: String,
+    modifier: Modifier = Modifier,
+    paused: Boolean = false,
+) = ToggleChip(
     selected = enabled,
     label = stringResource(Res.string.auto_refresh),
     onToggle = onToggle,
     modifier = modifier,
-    description = stringResource(Res.string.auto_refresh_description),
+    description = stringResource(Res.string.auto_refresh_description, of),
     state = if (paused) stringResource(Res.string.auto_refresh_paused_state) else null,
+)
+
+/**
+ * Refresh, by hand. A tablet shows it for the list and for the machine beside it, so a screen reader hears [of] what:
+ * "Refresh the machines", "Refresh talos-worker-1".
+ */
+@Composable
+internal fun RefreshAction(of: String, tag: String, onRefresh: () -> Unit) = IconAction(
+    PoctosIcons.Refresh,
+    stringResource(Res.string.refresh),
+    onRefresh,
+    Modifier.focusPlace(tag),
+    spoken = stringResource(Res.string.refresh_named, of),
 )
 
 /**

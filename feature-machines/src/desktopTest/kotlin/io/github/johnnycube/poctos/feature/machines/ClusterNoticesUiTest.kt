@@ -157,12 +157,20 @@ class ClusterNoticesUiTest {
         assertEquals(asking, onNodeWithTag(BridgeTags.BRIDGE).getUnclippedBoundsInRoot(), "nothing moves when no address comes")
     }
 
-    /** N3: what the tap found is announced; the sentence is a polite live region. */
+    /** N3: what the tap found is announced. On a visit or a refresh the same line is read in its turn, as the others. */
     @Test
-    fun theStateSentenceIsAnnounced() = runDesktopComposeUiTest(width = 400, height = 1600) {
-        val members = MachineSamples.membersBridge.copy(bridge = MachineSamples.bridge.copy(app = Pock8sState.FOREIGN_SIGNER))
+    fun theStateSentenceIsAnnouncedOnlyAfterATap() = runDesktopComposeUiTest(width = 400, height = 1600) {
+        val found = MachineSamples.membersBridge.copy(bridge = MachineSamples.bridge.copy(app = Pock8sState.FOREIGN_SIGNER))
+        var members by mutableStateOf(found)
         setContent { PoctosTheme { MembersScreen(members, {}) } }
-        onNodeWithTag(BridgeTags.STATE).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        onNodeWithTag(BridgeTags.STATE).assert(polite.not())
+        members = MachineSamples.membersBridge
+        waitForIdle()
+        onNodeWithTag(BridgeTags.OPEN).performClick()
+        members = found
+        waitForIdle()
+        onNodeWithTag(BridgeTags.STATE).assert(polite)
     }
 
     /** A list without machines says why, and nothing about another app; until the cluster is asked there is no row either. */

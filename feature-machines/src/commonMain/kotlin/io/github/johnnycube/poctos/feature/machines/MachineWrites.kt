@@ -20,11 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -127,7 +123,8 @@ import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.context.windowClock
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
-import io.github.johnnycube.poctos.ui.keys.requestFocusIfThere
+import io.github.johnnycube.poctos.ui.keys.focusPlace
+import io.github.johnnycube.poctos.ui.keys.rememberFocusGiver
 import io.github.johnnycube.poctos.ui.layout.ActionBesideOrBelow
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.overlay.Overlay
@@ -163,8 +160,10 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
     val access = state.access ?: return
     val colors = PoctosTheme.colors
     val covered = state.sheet != null || state.progress?.hidden == false
-    val window = rememberWindowFocus(open = access.windowLeft != null, covered = covered)
-    Column(modifier.fillMaxWidth().then(window.around), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier.fillMaxWidth().keepsFocusOffWrites(open = access.windowLeft != null, covered = covered),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (!access.any) {
             Text(roleLine(access.roles, null), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
             LastWriteLine(state.lastWrite)
@@ -177,7 +176,7 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
                 onClick = { onIntent(WriteIntent.OpenWindow) },
                 // Busy, not disabled: it keeps the keyboard focus for when the prompt was cancelled, and takes no press.
                 busy = state.requestingWindow,
-                modifier = Modifier.testTag(WriteTags.OPEN_WINDOW).focusRequester(window.button),
+                modifier = Modifier.focusPlace(WriteTags.OPEN_WINDOW, key = WINDOW_PLACE),
             ) {
                 Icon(PoctosIcons.Power, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(Res.string.write_window_open_action), Modifier.padding(start = 8.dp))
@@ -195,7 +194,7 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
                     TextAction(
                         stringResource(Res.string.write_window_close_action),
                         onClick = { onIntent(WriteIntent.CloseWindow) },
-                        modifier = Modifier.testTag(WriteTags.CLOSE_WINDOW).focusRequester(window.button),
+                        modifier = Modifier.focusPlace(WriteTags.CLOSE_WINDOW, key = WINDOW_PLACE),
                     )
                 },
             )
@@ -206,7 +205,7 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
                 RowAction(
                     onClick = { onIntent(WriteIntent.Start(kind)) },
                     enabled = left != null && !state.busy,
-                    modifier = Modifier.testTag(WriteTags.action(kind)),
+                    modifier = Modifier.focusPlace(WriteTags.action(kind), key = WINDOW_PLACE, takesBack = false),
                 ) { Text(actionWord(kind)) }
             }
         }
@@ -214,7 +213,7 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
             Text(roleLine(access.roles, kind), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
         if (state.progress?.hidden != false && (state.progress != null || state.hold != null)) {
-            UnseenWrite(state.viewable, state.hold, window.progress, onIntent)
+            UnseenWrite(state.viewable, state.hold, onIntent)
         } else if (state.underWay) {
             Text(stringResource(Res.string.write_busy), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
@@ -227,7 +226,7 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
  * to the view. A write without an answer that another screen sent has no view here.
  */
 @Composable
-private fun UnseenWrite(progress: WriteProgress?, hold: WriteHold?, focus: FocusRequester, onIntent: (WriteIntent) -> Unit) {
+private fun UnseenWrite(progress: WriteProgress?, hold: WriteHold?, onIntent: (WriteIntent) -> Unit) {
     val style = MaterialTheme.typography.bodyMedium
     val spoken = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     val text = @Composable {
@@ -254,7 +253,7 @@ private fun UnseenWrite(progress: WriteProgress?, hold: WriteHold?, focus: Focus
             TextAction(
                 stringResource(Res.string.write_show_progress),
                 onClick = { onIntent(WriteIntent.ShowProgress) },
-                modifier = Modifier.testTag(WriteTags.SHOW_PROGRESS).focusRequester(focus),
+                modifier = Modifier.focusPlace(WriteTags.SHOW_PROGRESS),
             )
         },
     )
@@ -270,16 +269,12 @@ private fun holdTime(hold: WriteHold): String {
     }
 }
 
-/** See [rememberWindowFocus]. */
-private class WindowFocus {
-    val button = FocusRequester()
-    val progress = FocusRequester()
-    var inside = false
-    val around = Modifier.onFocusChanged { inside = it.hasFocus }
-}
+/** The window's button and the writes, for the focus: one place, and only the button is ever given it. */
+private const val WINDOW_PLACE = "write-window"
 
 /**
- * Where the keyboard focus goes in the Actions when its control cannot have it: never to a write.
+ * Where the focus goes in the Actions when its control cannot have it, for a keyboard and a screen reader: never to a write.
+ * The modifier goes round them.
  *
  * The button that opens the write window goes when the window opens, and everything the window allowed is disabled when it
  * closes, also by itself after its time. The focus then goes to the window's other button, which stands in the same place.
@@ -287,26 +282,24 @@ private class WindowFocus {
  * progress again, and not back to the write it was opened by: one more Enter must not begin the next one.
  */
 @Composable
-private fun rememberWindowFocus(open: Boolean, covered: Boolean): WindowFocus {
-    val modes = LocalInputModeManager.current
-    val focus = remember { WindowFocus() }
+private fun Modifier.keepsFocusOffWrites(open: Boolean, covered: Boolean): Modifier {
+    val focus = rememberFocusGiver()
+    var inside by remember { mutableStateOf(false) }
     var before by remember { mutableStateOf(open) }
     var coveredBefore by remember { mutableStateOf(covered) }
     // Read while composing the change, before the button that leaves takes the focus with it.
-    val had = focus.inside
+    val had = inside || focus.readerIsOn(WINDOW_PLACE)
     LaunchedEffect(open) {
-        if (open != before && had && modes.inputMode == InputMode.Keyboard) focus.button.requestFocusIfThere()
+        val changed = open != before
         before = open
+        if (changed && had && !covered) focus.give(WINDOW_PLACE)
     }
     LaunchedEffect(covered) {
-        if (coveredBefore && !covered && modes.inputMode == InputMode.Keyboard) {
-            // Only one of the two is there, or both, and then the progress is asked last.
-            focus.button.requestFocusIfThere()
-            focus.progress.requestFocusIfThere()
-        }
+        val closed = coveredBefore && !covered
         coveredBefore = covered
+        if (closed && !focus.give(WriteTags.SHOW_PROGRESS)) focus.give(WINDOW_PLACE)
     }
-    return focus
+    return onFocusChanged { inside = it.hasFocus }
 }
 
 @Composable

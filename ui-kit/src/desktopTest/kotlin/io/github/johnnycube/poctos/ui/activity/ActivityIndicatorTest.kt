@@ -17,9 +17,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -27,11 +25,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.theme.PoctosColors
@@ -40,7 +35,6 @@ import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -185,29 +179,4 @@ class ActivityIndicatorTest {
         // The label is invisible but still the button's name.
         onNodeWithText("Test connection").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled))
     }
-
-    @Test
-    fun staleContentTakesNoTapsAndSpeaksOnlyAsLoading() = test {
-        var stale by mutableStateOf(true)
-        var clicked = false
-        setContent {
-            Themed(ActivityTiming.Still) {
-                StaleContent(stale, "Loading pods in kube-system") {
-                    Button(onClick = { clicked = true }) { Text("api-7d9f8") }
-                }
-            }
-        }
-        assertEquals(0, onRoot().fetchSemanticsNode().let { root -> countText(root, "api-7d9f8") })
-        onNodeWithContentDescription("Loading pods in kube-system").performClick()
-        assertFalse(clicked, "a stale row took a tap")
-
-        stale = false
-        waitForIdle()
-        onNodeWithText("api-7d9f8").performClick()
-        assertTrue(clicked)
-    }
-
-    private fun countText(node: SemanticsNode, text: String): Int =
-        (if (node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true) 1 else 0) +
-            node.children.sumOf { countText(it, text) }
 }

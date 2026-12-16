@@ -21,6 +21,8 @@ This is about poctos {{< version >}}.
   with the way the list is sorted, and each row is read as one sentence, hostname and status first.
 - **Keyboard.** In the member table Tab goes through the headers into the rows, and the arrow keys move from row to
   row and stop at the ends; Tab goes on from the list to the machine beside it.
+- **The place is kept.** A screen that opens gets the focus on its title, Back returns it to the row you came from, and
+  turning the device keeps it, with a keyboard and with a screen reader.
 - **Keyboard focus.** The focused control has a ring of 2 dp in the ink colour, 4 dp outside the control.
 - **Selection.** The open machine in the list on a tablet has a 3 dp ink bar at its start besides its tint, and the
   switched-on chip "Every 30 s" shows a check besides its fill.
@@ -43,7 +45,7 @@ These are known from reading the code. Repairs are planned; no version is set fo
 ### Checked, and not checked yet
 
 - A walk through the app with TalkBack, large fonts, split screen and rotation was done on emulators of a phone and a
-  tablet.
+  tablet. What it found is repaired; the repairs were checked by automated tests only.
 - TalkBack has not been tried on a real phone or tablet.
 - A signed release has run on one real phone. No real tablet has been tried.
 

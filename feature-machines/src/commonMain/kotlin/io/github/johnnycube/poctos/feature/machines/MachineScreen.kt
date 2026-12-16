@@ -21,14 +21,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +40,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -89,21 +87,22 @@ import io.github.johnnycube.poctos.feature.machines.resources.machine_unmet
 import io.github.johnnycube.poctos.feature.machines.resources.machine_version
 import io.github.johnnycube.poctos.feature.machines.resources.machine_version_line
 import io.github.johnnycube.poctos.feature.machines.resources.machine_worker
-import io.github.johnnycube.poctos.feature.machines.resources.refresh
 import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
-import io.github.johnnycube.poctos.ui.activity.StaleContent
-import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
+import io.github.johnnycube.poctos.ui.chips.opensBeside
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.AppKey
-import io.github.johnnycube.poctos.ui.keys.ReturnFocus
+import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.offersKeys
-import io.github.johnnycube.poctos.ui.keys.rememberReturnFocus
-import io.github.johnnycube.poctos.ui.keys.returnsFocus
+import io.github.johnnycube.poctos.ui.keys.rememberLeaving
+import io.github.johnnycube.poctos.ui.keys.screenTitle
+import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
+import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
@@ -135,6 +134,7 @@ private val TwoColumnsMaxWidth = 1200.dp
 object MachineTags {
     const val TITLE = "machine-title"
     const val REFRESH = "machine-refresh"
+    const val AUTO_REFRESH = "machine-auto-refresh"
     const val STATUS = "machine-status"
     const val RESOURCES = "machine-resources"
     const val SERVICES = "machine-services"
@@ -146,6 +146,9 @@ object MachineTags {
     fun area(area: MachineArea): String = "machine-area-${area.name.lowercase()}"
 
     fun service(id: String): String = "service-$id"
+
+    /** The row of a service that opens its log. */
+    fun serviceLog(id: String): String = "service-log-$id"
 }
 
 /**
@@ -156,7 +159,6 @@ object MachineTags {
  * With [TwoColumnsMinWidth] of its own, the machine reads in two columns that scroll on their own, as pock8s's detail
  * puts its summary beside its field trees: what the machine is beside what runs on it. Narrower, one column.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MachineScreen(
     state: MachineState,
@@ -165,62 +167,74 @@ fun MachineScreen(
     actions: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     AutoRefresh(state.polls) { onIntent(MachineIntent.Refresh) }
+    val asked = remember { AskedRefresh() }
+    val announcer = rememberAnnouncer()
+    val refresh = {
+        asked.ask()
+        onIntent(MachineIntent.Refresh)
+    }
+    val verdict = if (state.failure != null) failedVerdict() else Verdict("", null)
+    RefreshAnswer(asked, announcer, busy = state.loading || state.refreshing, verdict)
     val route = state.route
     // Both columns keep their scroll position; the first is also the one column's, so a resize keeps that place.
     val firstScroll = rememberScrollState()
     val secondScroll = rememberScrollState()
     val fontScale = LocalDensity.current.fontScale
-    val returnFocus = rememberReturnFocus()
-    BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.REFRESH to { onIntent(MachineIntent.Refresh) }))) {
+    val leaving = rememberLeaving()
+    BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.REFRESH to refresh))) {
         // The room grows with the font size, as the member table's: twice the size keeps one column on a medium window.
         val twoColumns = machineHasTwoColumns(maxWidth, fontScale)
         val contentWidth = if (twoColumns) TwoColumnsMaxWidth else ContentMaxWidth
-        Column(Modifier.fillMaxSize()) {
-            // The header keeps to the content's width, so on a wide window the actions end where the content ends.
-            Column(Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
-                TitleWithActions(
-                    title = {
-                        UntrustedText(
-                            route.hostname,
-                            style = MaterialTheme.typography.headlineSmall,
-                            maxLines = HOSTNAME_LINES,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag(MachineTags.TITLE).semantics { heading() },
-                        )
-                    },
-                    actions = {
-                        AutoRefreshToggle(state.autoRefresh, { onIntent(MachineIntent.AutoRefresh(it)) }, paused = state.autoRefreshPaused)
-                        IconAction(
-                            PoctosIcons.Refresh,
-                            stringResource(Res.string.refresh),
-                            { onIntent(MachineIntent.Refresh) },
-                            Modifier.testTag(MachineTags.REFRESH),
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-                // On its own line, so the node address is never cut off by the actions beside the hostname.
-                val kind = stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
-                UntrustedText(
-                    "$kind · ${route.node}",
-                    style = PoctosTheme.type.monoSmall,
-                    color = PoctosTheme.colors.textMuted,
-                    maxLines = detailLines(),
-                    modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
-                )
-                if (state.autoRefreshPaused) {
-                    AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))
+        ScrollAwayHeader(
+            onRefresh = refresh,
+            header = {
+                // The header keeps to the content's width, so on a wide window the actions end where the content ends.
+                Column(Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
+                    TitleWithActions(
+                        title = {
+                            UntrustedText(
+                                route.hostname,
+                                style = MaterialTheme.typography.headlineSmall,
+                                maxLines = HOSTNAME_LINES,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag(MachineTags.TITLE).screenTitle(),
+                            )
+                        },
+                        actions = {
+                            val of = UntrustedString.of(route.hostname).visibleText
+                            AutoRefreshToggle(
+                                state.autoRefresh,
+                                { onIntent(MachineIntent.AutoRefresh(it)) },
+                                of,
+                                Modifier.focusPlace(MachineTags.AUTO_REFRESH),
+                                paused = state.autoRefreshPaused,
+                            )
+                            RefreshAction(of, MachineTags.REFRESH, refresh)
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                    // On its own line, so the node address is never cut off by the actions beside the hostname.
+                    val kind = stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
+                    UntrustedText(
+                        "$kind · ${route.node}",
+                        style = PoctosTheme.type.monoSmall,
+                        color = PoctosTheme.colors.textMuted,
+                        maxLines = detailLines(),
+                        modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
+                    )
+                    if (state.autoRefreshPaused) {
+                        AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))
+                    }
                 }
-            }
-            ActivityBar(
-                active = state.loading || state.refreshing,
-                description = stringResource(if (state.loading) Res.string.machine_loading else Res.string.machine_refreshing),
-            )
-            PullToRefreshBox(
-                isRefreshing = false,
-                onRefresh = { onIntent(MachineIntent.Refresh) },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
+                ActivityBar(
+                    active = state.loading || state.refreshing,
+                    description = stringResource(if (state.loading) Res.string.machine_loading else Res.string.machine_refreshing),
+                    announced = state.loading || asked.pending,
+                )
+            },
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                AnnouncerHost(announcer)
                 val failure = state.failure
                 val detail = state.detail
                 when {
@@ -230,19 +244,19 @@ fun MachineScreen(
                     ) {
                         FailureBlock(
                             failure,
-                            onRetry = { onIntent(MachineIntent.Refresh) },
+                            onRetry = refresh,
                             onResolve = { onIntent(MachineIntent.Resolve) },
                         )
                     }
                     detail == null -> MachineSkeleton(twoColumns, Modifier.widthIn(max = contentWidth))
-                    else -> StaleContent(state.refreshing, stringResource(Res.string.machine_refreshing)) {
+                    else -> {
                         // A failure of the whole refresh leads the first column and scrolls with it, so a long one never
                         // takes the parts' room or is cut; the parts keep their last answers below it.
                         val refreshFailure: @Composable () -> Unit = {
                             failure?.let {
                                 FailureBlock(
                                     it,
-                                    onRetry = { onIntent(MachineIntent.Refresh) },
+                                    onRetry = refresh,
                                     onResolve = { onIntent(MachineIntent.Resolve) },
                                     modifier = Modifier.padding(Dimensions.ScreenInset),
                                 )
@@ -252,18 +266,18 @@ fun MachineScreen(
                             Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
                                 PartsColumn(firstScroll, Modifier.weight(1f)) {
                                     refreshFailure()
-                                    WhatItIs(detail, state, onIntent, returnFocus, actions)
+                                    WhatItIs(detail, state, onIntent, leaving, actions)
                                 }
                                 VerticalDivider(color = PoctosTheme.colors.line)
                                 PartsColumn(secondScroll, Modifier.weight(1f)) {
-                                    WhatRunsOnIt(detail, state.openLog, onIntent, returnFocus)
+                                    WhatRunsOnIt(detail, state.openLog, onIntent, leaving)
                                 }
                             }
                         } else {
                             PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
                                 refreshFailure()
-                                WhatItIs(detail, state, onIntent, returnFocus, actions)
-                                WhatRunsOnIt(detail, state.openLog, onIntent, returnFocus)
+                                WhatItIs(detail, state, onIntent, leaving, actions)
+                                WhatRunsOnIt(detail, state.openLog, onIntent, leaving)
                             }
                         }
                     }
@@ -290,7 +304,7 @@ private fun WhatItIs(
     detail: MachineDetail,
     state: MachineState,
     onIntent: (MachineIntent) -> Unit,
-    returnFocus: ReturnFocus,
+    leaving: (String) -> Unit,
     actions: (@Composable ColumnScope.() -> Unit)?,
 ) {
     Section(stringResource(Res.string.machine_status), Modifier.testTag(MachineTags.STATUS)) { StatusPart(detail.status) }
@@ -306,10 +320,10 @@ private fun WhatItIs(
             LogTarget(
                 selected = state.openArea == area,
                 onClick = {
-                    returnFocus.leavingBy(MachineTags.area(area))
+                    leaving(MachineTags.area(area))
                     onIntent(MachineIntent.OpenArea(area))
                 },
-                modifier = Modifier.testTag(MachineTags.area(area)).returnsFocus(returnFocus, MachineTags.area(area)),
+                modifier = Modifier.focusPlace(MachineTags.area(area)),
             ) {
                 Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(areaTitle(area), style = MaterialTheme.typography.bodyLarge)
@@ -322,10 +336,10 @@ private fun WhatItIs(
         LogTarget(
             selected = state.openLog == LogSource.Kernel,
             onClick = {
-                returnFocus.leavingBy(MachineTags.KERNEL_LOG)
+                leaving(MachineTags.KERNEL_LOG)
                 onIntent(MachineIntent.OpenLog(LogSource.Kernel))
             },
-            modifier = Modifier.testTag(MachineTags.KERNEL_LOG).returnsFocus(returnFocus, MachineTags.KERNEL_LOG),
+            modifier = Modifier.focusPlace(MachineTags.KERNEL_LOG),
         ) {
             Text(stringResource(Res.string.machine_kernel_log), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         }
@@ -340,9 +354,9 @@ private fun WhatItIs(
 
 /** What runs on the machine: its services and, on a control plane node, etcd. The second column on a wide window. */
 @Composable
-private fun WhatRunsOnIt(detail: MachineDetail, openLog: LogSource?, onIntent: (MachineIntent) -> Unit, returnFocus: ReturnFocus) {
+private fun WhatRunsOnIt(detail: MachineDetail, openLog: LogSource?, onIntent: (MachineIntent) -> Unit, leaving: (String) -> Unit) {
     Section(stringResource(Res.string.machine_services), Modifier.testTag(MachineTags.SERVICES)) {
-        ServicesPart(detail.services, openLog, returnFocus) { onIntent(MachineIntent.OpenLog(LogSource.Service(it))) }
+        ServicesPart(detail.services, openLog, leaving) { onIntent(MachineIntent.OpenLog(LogSource.Service(it))) }
     }
     detail.etcd?.let { etcd ->
         Section(stringResource(Res.string.machine_etcd), Modifier.testTag(MachineTags.ETCD)) { EtcdPart(etcd) }
@@ -447,7 +461,7 @@ private fun LoadPart(load: Outcome<LoadAverage>) = Part(load) { value ->
 private fun ServicesPart(
     services: Outcome<List<ServiceStatus>>,
     openLog: LogSource?,
-    returnFocus: ReturnFocus,
+    leaving: (String) -> Unit,
     onOpenLog: (String) -> Unit,
 ) = Part(services) { value ->
     if (value.isEmpty()) {
@@ -458,9 +472,9 @@ private fun ServicesPart(
         )
     }
     TalosHealth.sorted(value).forEach { service ->
-        val tag = MachineTags.service(service.id)
-        ServiceLine(service, selected = openLog == LogSource.Service(service.id), Modifier.returnsFocus(returnFocus, tag)) {
-            returnFocus.leavingBy(tag)
+        val tag = MachineTags.serviceLog(service.id)
+        ServiceLine(service, selected = openLog == LogSource.Service(service.id), Modifier.focusPlace(tag)) {
+            leaving(tag)
             onOpenLog(service.id)
         }
     }
@@ -497,8 +511,8 @@ private fun ServiceLine(service: ServiceStatus, selected: Boolean, target: Modif
 
 /**
  * A row that opens a log or an area, as a member row opens its machine: the whole width of the section, a chevron at
- * the end, and while what it opens is beside the machine, the selected tint with the accent bar and the selected state
- * for a screen reader. [label] is what a screen reader says the tap does.
+ * the end, and while what it opens is beside the machine, the selected tint with the accent bar, and "Open" for a screen
+ * reader. [label] is what a screen reader says the tap does.
  */
 @Composable
 private fun LogTarget(
@@ -514,7 +528,7 @@ private fun LogTarget(
             .bleed(Dimensions.ScreenInset)
             .background(if (selected) colors.selected else Color.Transparent)
             .drawBehind { if (selected) drawRect(colors.accent, size = Size(SelectedBarWidth.toPx(), size.height)) }
-            .semantics { this.selected = selected }
+            .opensBeside(selected)
             .focusRing(colors.accent, RectangleShape, outset = 0.dp)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
             .heightIn(min = Dimensions.MinTouchTarget)

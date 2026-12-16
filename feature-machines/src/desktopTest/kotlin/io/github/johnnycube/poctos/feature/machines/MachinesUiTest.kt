@@ -6,19 +6,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import io.github.johnnycube.poctos.domain.model.LogSource
-import androidx.compose.ui.test.onChildren
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.filterToOne
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -124,7 +126,8 @@ class MachinesUiTest {
         ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = {
             MembersScreen(MachineSamples.members, {})
         }) {
-            assertTrue(onAllNodesWithText("Show all").fetchSemanticsNodes().isNotEmpty(), "a long failure offers the rest")
+            val more = onAllNodesWithText("Show all", useUnmergedTree = true).fetchSemanticsNodes()
+            assertTrue(more.isNotEmpty(), "a long failure offers the rest")
         }
     }
 
@@ -183,10 +186,11 @@ class MachinesUiTest {
     @Test
     fun aNodeFailureIsOnItsRowAndTheOthersStillShowTheirStatus() {
         ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.members, {}) }) {
-            onNodeWithText("The node cannot be reached", substring = true).assertExists()
-            onNodeWithText("Asking").assertExists()
+            // One stop for a screen reader, its status with it.
+            onNodeWithContentDescription("The node cannot be reached", substring = true).assertExists()
+            onNodeWithContentDescription("Asking", substring = true).assertExists()
             // The row's own reason, besides the health's finding that names the machine.
-            onNode(hasText("nodeReady", substring = true) and !hasTestTag(NoticeTags.finding(0))).assertExists()
+            onNode(hasContentDescription("nodeReady", substring = true) and !hasTestTag(NoticeTags.finding(0))).assertExists()
         }
     }
 
@@ -198,17 +202,18 @@ class MachinesUiTest {
         ScreenshotMatrix.render(compact, height = 2000, content = { MachineScreen(state, intents::add) }) {
             onNodeWithTag(MachineTags.service("apid")).onChildren().filterToOne(hasClickAction()).performScrollTo().performClick()
             onNodeWithTag(MachineTags.KERNEL_LOG).performScrollTo().performClick()
-            onNodeWithTag(MachineTags.service("kubelet")).onChildren().filterToOne(hasClickAction()).assertIsSelected()
-            onNodeWithTag(MachineTags.KERNEL_LOG).assertIsNotSelected()
+            onNodeWithTag(MachineTags.service("kubelet")).onChildren().filterToOne(hasClickAction()).assert(hasStateDescription("Open"))
+            onNodeWithTag(MachineTags.KERNEL_LOG).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
         }
         val expected = listOf(MachineIntent.OpenLog(LogSource.Service("apid")), MachineIntent.OpenLog(LogSource.Kernel))
         assertEquals<List<MachineIntent>>(expected, intents)
     }
 
     @Test
-    fun theOpenMachineIsMarkedSelected() {
+    fun theOpenMachineSaysSoAndIsNoToggle() {
         ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.membersSelected, {}) }) {
-            onNodeWithTag(MembersTags.member("talos-worker-2")).performScrollTo().assertIsSelected()
+            onNodeWithTag(MembersTags.member("talos-worker-2")).performScrollTo()
+                .assert(hasStateDescription("Open")).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
         }
     }
 
@@ -282,7 +287,7 @@ class MachinesUiTest {
                 val title = place("the title", onNodeWithTag(MachineTags.TITLE, useUnmergedTree = true))
                 val autoRefresh = place(
                     "the auto refresh choice",
-                    onNodeWithContentDescription("Refresh every 30 seconds while this screen is open", useUnmergedTree = true),
+                    onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true, useUnmergedTree = true),
                 )
                 val refresh = place("refresh", onNodeWithTag(MachineTags.REFRESH, useUnmergedTree = true))
                 val address = place("the address", onNodeWithText(sample.route.node, substring = true, useUnmergedTree = true))
@@ -312,9 +317,9 @@ class MachinesUiTest {
                 }
             }
         }
-        onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").assertIsSelected().performClick()
+        onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true).assertIsSelected().performClick()
         machine = true
-        onNodeWithContentDescription("Refresh every 30 seconds while this screen is open").assertIsSelected().performClick()
+        onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true).assertIsSelected().performClick()
         assertEquals(listOf(MembersIntent.AutoRefresh(false), MachineIntent.AutoRefresh(false)), intents)
     }
 }

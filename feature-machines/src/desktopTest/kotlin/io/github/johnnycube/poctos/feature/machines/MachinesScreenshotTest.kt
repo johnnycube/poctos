@@ -8,20 +8,23 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import io.github.johnnycube.poctos.domain.model.KubernetesApi
 import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Pock8sState
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
-import io.github.johnnycube.poctos.ui.theme.PoctosTheme
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performSemanticsAction
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 
 class MachinesScreenshotTest {
@@ -34,6 +37,24 @@ class MachinesScreenshotTest {
     /** Sorted by status, worst first: the header's chevron on a table, the title's control on a phone. */
     @Test
     fun membersSorted() = ScreenshotMatrix.capture("members-sorted") { MembersScreen(MachineSamples.membersByStatus, {}) }
+
+    /**
+     * A phone held sideways at twice the font size: the header scrolls away with the list, the machine and the sort sheet
+     * keep the height there is.
+     */
+    @Test
+    fun sideways() {
+        ScreenshotMatrix.captureSideways("members") { MembersScreen(MachineSamples.members, {}) }
+        ScreenshotMatrix.captureSideways(
+            "members-scrolled",
+            interact = { onRoot().performTouchInput { swipeUp(startY = bottom - 10, endY = top + 10) } },
+        ) { MembersScreen(MachineSamples.members, {}) }
+        ScreenshotMatrix.captureSideways("machine-worker-trouble") { MachineScreen(MachineSamples.troubledWorker, {}) }
+        ScreenshotMatrix.captureSideways(
+            "members-sort-choice",
+            interact = { onNodeWithTag(MembersTags.SORT).performClick() },
+        ) { MembersScreen(MachineSamples.members, {}) }
+    }
 
     /** The sort choice on a phone, a sheet over the list. */
     @Test
@@ -88,7 +109,7 @@ class MachinesScreenshotTest {
         sizes = listOf(ScreenshotSize.COMPACT),
         themes = ScreenshotTheme.entries,
         interact = {
-            onNodeWithContentDescription("Refresh every 30 seconds while this screen is open")
+            onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true)
                 .performSemanticsAction(SemanticsActions.RequestFocus)
         },
     ) { MembersScreen(MachineSamples.members.copy(autoRefresh = true), {}) }

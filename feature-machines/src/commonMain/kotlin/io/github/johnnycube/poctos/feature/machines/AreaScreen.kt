@@ -18,13 +18,12 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -90,7 +89,6 @@ import io.github.johnnycube.poctos.feature.machines.resources.link_not_present
 import io.github.johnnycube.poctos.feature.machines.resources.link_testing
 import io.github.johnnycube.poctos.feature.machines.resources.link_unknown
 import io.github.johnnycube.poctos.feature.machines.resources.link_up
-import io.github.johnnycube.poctos.feature.machines.resources.refresh
 import io.github.johnnycube.poctos.feature.machines.resources.scope_global
 import io.github.johnnycube.poctos.feature.machines.resources.scope_host
 import io.github.johnnycube.poctos.feature.machines.resources.scope_link
@@ -101,14 +99,17 @@ import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
-import io.github.johnnycube.poctos.ui.activity.StaleContent
-import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.empty.EmptyState
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.offersKeys
 import io.github.johnnycube.poctos.ui.keys.readByKeys
+import io.github.johnnycube.poctos.ui.keys.screenTitle
+import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
+import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
@@ -121,6 +122,7 @@ import org.jetbrains.compose.resources.stringResource
 object AreaTags {
     const val TITLE = "area-title"
     const val REFRESH = "area-refresh"
+    const val AUTO_REFRESH = "area-auto-refresh"
     const val LINKS = "area-links"
     const val ADDRESSES = "area-addresses"
 
@@ -155,67 +157,78 @@ private val AreaTwoColumnsMaxWidth = 1200.dp
  * network's links and addresses fail apart. With the machine's two-column width of its own, the network puts its links
  * beside its addresses.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modifier = Modifier) {
     AutoRefresh(state.polls) { onIntent(AreaIntent.Refresh) }
+    val asked = remember { AskedRefresh() }
+    val announcer = rememberAnnouncer()
+    val refresh = {
+        asked.ask()
+        onIntent(AreaIntent.Refresh)
+    }
+    val verdict = if (state.failure != null) failedVerdict() else Verdict("", null)
+    RefreshAnswer(asked, announcer, busy = state.loading || state.refreshing, verdict)
     val route = state.route
     val firstList = rememberLazyListState()
     val secondList = rememberLazyListState()
     val fontScale = LocalDensity.current.fontScale
-    BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.REFRESH to { onIntent(AreaIntent.Refresh) }))) {
+    BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.REFRESH to refresh))) {
         val twoColumns = route.area == MachineArea.NETWORK && machineHasTwoColumns(maxWidth, fontScale)
         val contentWidth = if (twoColumns) AreaTwoColumnsMaxWidth else AreaMaxWidth
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
-                TitleWithActions(
-                    title = {
-                        Text(
-                            areaTitle(route.area),
-                            style = MaterialTheme.typography.headlineSmall,
-                            modifier = Modifier.testTag(AreaTags.TITLE).semantics { heading() },
-                        )
-                    },
-                    actions = {
-                        AutoRefreshToggle(state.autoRefresh, { onIntent(AreaIntent.AutoRefresh(it)) }, paused = state.autoRefreshPaused)
-                        IconAction(
-                            PoctosIcons.Refresh,
-                            stringResource(Res.string.refresh),
-                            { onIntent(AreaIntent.Refresh) },
-                            Modifier.testTag(AreaTags.REFRESH),
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-                UntrustedText(
-                    stringResource(Res.string.area_machine, route.hostname, route.node),
-                    style = PoctosTheme.type.monoSmall,
-                    color = PoctosTheme.colors.textMuted,
-                    maxLines = detailLines(),
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
-                )
-                if (state.autoRefreshPaused) {
-                    AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))
+        ScrollAwayHeader(
+            onRefresh = refresh,
+            header = {
+                Column(Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
+                    TitleWithActions(
+                        title = {
+                            Text(
+                                areaTitle(route.area),
+                                style = MaterialTheme.typography.headlineSmall,
+                                modifier = Modifier.testTag(AreaTags.TITLE).screenTitle(),
+                            )
+                        },
+                        actions = {
+                            val of = areaTitle(route.area)
+                            AutoRefreshToggle(
+                                state.autoRefresh,
+                                { onIntent(AreaIntent.AutoRefresh(it)) },
+                                of,
+                                Modifier.focusPlace(AreaTags.AUTO_REFRESH),
+                                paused = state.autoRefreshPaused,
+                            )
+                            RefreshAction(of, AreaTags.REFRESH, refresh)
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                    UntrustedText(
+                        stringResource(Res.string.area_machine, route.hostname, route.node),
+                        style = PoctosTheme.type.monoSmall,
+                        color = PoctosTheme.colors.textMuted,
+                        maxLines = detailLines(),
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
+                    )
+                    if (state.autoRefreshPaused) {
+                        AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))
+                    }
                 }
-            }
-            ActivityBar(
-                active = state.loading || state.refreshing,
-                description = stringResource(if (state.loading) Res.string.area_loading else Res.string.area_refreshing),
-            )
-            PullToRefreshBox(
-                isRefreshing = false,
-                onRefresh = { onIntent(AreaIntent.Refresh) },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            ) {
+                ActivityBar(
+                    active = state.loading || state.refreshing,
+                    description = stringResource(if (state.loading) Res.string.area_loading else Res.string.area_refreshing),
+                    announced = state.loading || asked.pending,
+                )
+            },
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                AnnouncerHost(announcer)
                 val content = state.content
                 val failure = state.failure
-                val actions = PartActions({ onIntent(AreaIntent.Refresh) }, { onIntent(AreaIntent.Resolve) })
+                val actions = PartActions(refresh, { onIntent(AreaIntent.Resolve) })
                 val oneColumn = Modifier.widthIn(max = contentWidth).fillMaxWidth()
                 when {
                     content == null && failure != null -> AreaList(firstList, oneColumn) { failureItem(failure, actions) }
                     content == null -> AreaSkeleton(Modifier.widthIn(max = contentWidth))
-                    else -> StaleContent(state.refreshing, stringResource(Res.string.area_refreshing)) {
+                    else -> {
                         when (content) {
                             is AreaContent.Network -> if (twoColumns) {
                                 Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {

@@ -161,4 +161,5 @@ and removed with it. It keeps only the column and the direction, nothing about t
 A screen reader announces each column header with the way the list is sorted, and reads a row as one sentence,
 hostname and status first: "talos-worker-2, Warning: nodeReady: kubelet is not healthy, worker, 10.20.0.22, Talos
 (v1.14.7)". With a keyboard, Tab goes from the buttons at the top through the headers into the rows, and the arrow
-keys move from row to row; they stop at the first and the last row. Enter opens the machine.
+keys move from row to row; they stop at the first and the last row. Enter opens the
+machine. The rows of a phone's list are read the same way.

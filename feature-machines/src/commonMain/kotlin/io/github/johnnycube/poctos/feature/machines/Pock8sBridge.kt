@@ -1,14 +1,18 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
@@ -35,6 +39,7 @@ import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.activity.rememberActivityShown
 import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
@@ -67,6 +72,7 @@ private val ActionInset = 12.dp
 @Composable
 internal fun Pock8sBridgeBlock(bridge: Pock8sBridge, onOpen: () -> Unit) {
     val colors = PoctosTheme.colors
+    var atTap by remember { mutableStateOf<Pock8sState?>(null) }
     Column(Modifier.fillMaxWidth().testTag(BridgeTags.BRIDGE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             stringResource(Res.string.bridge_title),
@@ -105,10 +111,12 @@ internal fun Pock8sBridgeBlock(bridge: Pock8sBridge, onOpen: () -> Unit) {
             Pock8sState.READY -> null
         }
         if (reason != null) {
-            // Polite: after a tap the device may turn out to have another pock8s, and a screen reader says so.
+            // Polite, and only as the answer to a tap: the device may turn out to have another pock8s than it had. On a visit
+            // or a refresh it is a line to be read like the others.
+            val answers = atTap != null && atTap != bridge.app
             Text(
                 stringResource(reason),
-                Modifier.testTag(BridgeTags.STATE).semantics { liveRegion = LiveRegionMode.Polite },
+                Modifier.testTag(BridgeTags.STATE).semantics { if (answers) liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textMuted,
             )
@@ -122,8 +130,11 @@ internal fun Pock8sBridgeBlock(bridge: Pock8sBridge, onOpen: () -> Unit) {
             // Until the address is known the action waits, in its place, so nothing moves when it comes.
             TextAction(
                 stringResource(action),
-                onOpen,
-                Modifier.offset(x = -ActionInset).testTag(BridgeTags.OPEN),
+                {
+                    atTap = bridge.app
+                    onOpen()
+                },
+                Modifier.offset(x = -ActionInset).focusPlace(BridgeTags.OPEN),
                 enabled = bridge.api != null || bridge.app != Pock8sState.READY,
                 reserve = listOf(stringResource(Res.string.bridge_open_app)),
             )

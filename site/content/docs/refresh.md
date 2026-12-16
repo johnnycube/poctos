@@ -23,7 +23,11 @@ screen asks when it opens, and again when you or the app want fresh answers:
   not need to retry. A member list, machine or area you open again refreshes at once, so what it showed before is
   never presented as current.
 
-During a refresh the screen keeps showing the previous answers, dimmed, until the new ones replace them. A short
+A screen reader hears when the health of the cluster changed or a refresh got no answer, once each. After a refresh you
+asked for it also hears that it is done; **Every 30 s** is silent as long as nothing changes.
+
+During a refresh the screen keeps showing the previous answers until the new ones replace them; you can read and open
+them meanwhile, and a line under the title moves while poctos asks. A short
 refresh does not flash a spinner: the activity indicator appears only when an answer takes longer than 400 ms.
 
 When a refresh of a machine fails, its failure stands at the top, with **Retry**, and the previous answers stay below

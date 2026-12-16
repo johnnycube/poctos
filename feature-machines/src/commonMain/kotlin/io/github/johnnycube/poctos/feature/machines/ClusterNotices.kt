@@ -27,6 +27,7 @@ import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.status.VersionShare
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.health_asking
+import io.github.johnnycube.poctos.feature.machines.resources.health_changed
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_healthy
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_learner
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_member_not_seen
@@ -129,6 +130,21 @@ private fun NoticeLine(state: HealthState, text: String, modifier: Modifier = Mo
 }
 
 @Composable
+private fun machinesReady(health: ClusterHealthReport): String =
+    stringResource(Res.string.health_machines_ready, health.ready.toString(), health.machines.toString())
+
+/**
+ * What the last answers say of the cluster, for a screen reader that is elsewhere on the screen ([RefreshAnswer]): its
+ * state and how many machines are ready. The findings with the machines' own words stay to be read.
+ */
+@Composable
+internal fun healthVerdict(state: MembersState): Verdict {
+    if (state.failure != null) return failedVerdict()
+    val health = state.health ?: return Verdict("", null)
+    return Verdict(health.state.name, stringResource(Res.string.health_changed, statusWord(health.state), machinesReady(health)))
+}
+
+@Composable
 private fun HealthBlock(health: ClusterHealthReport) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag(NoticeTags.HEALTH), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -142,10 +158,12 @@ private fun HealthBlock(health: ClusterHealthReport) {
             health.state,
             reason = if (health.state == HealthState.HEALTHY) stringResource(Res.string.health_healthy) else null,
             style = MaterialTheme.typography.bodyMedium,
+            // The app's own sentence, in a pane of any width: it wraps.
+            reasonLines = NOTICE_LINES,
         )
         Text(
             listOfNotNull(
-                stringResource(Res.string.health_machines_ready, health.ready.toString(), health.machines.toString()),
+                machinesReady(health),
                 if (health.etcdHealthy != null && health.etcdVoting != null) {
                     stringResource(Res.string.health_etcd_healthy, health.etcdHealthy.toString(), health.etcdVoting.toString())
                 } else {

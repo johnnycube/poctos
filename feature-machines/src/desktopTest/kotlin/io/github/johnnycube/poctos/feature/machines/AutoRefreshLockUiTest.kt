@@ -61,7 +61,7 @@ class AutoRefreshLockUiTest {
         mainClock.advanceTimeByFrame()
         waitForIdle()
         assertEquals(3, calls(call), "the unlock loads again")
-        onNodeWithContentDescription(TOGGLE).assertIsSelected()
+        onNodeWithContentDescription(TOGGLE, substring = true).assertIsSelected()
         onePeriod()
         waitForIdle()
         assertEquals(4, calls(call), "and the polling goes on")
@@ -82,7 +82,7 @@ class AutoRefreshLockUiTest {
         }
         waitForIdle()
         assertEquals(1, calls(TalosCall.MEMBERS))
-        onNodeWithContentDescription(TOGGLE).performClick()
+        onNodeWithContentDescription(TOGGLE, substring = true).performClick()
         lockAndUnlock(TalosCall.MEMBERS)
     }
 
@@ -108,12 +108,12 @@ class AutoRefreshLockUiTest {
         }
         waitForIdle()
         assertEquals(1, calls(TalosCall.VERSION))
-        onNodeWithContentDescription(TOGGLE).performClick()
+        onNodeWithContentDescription(TOGGLE, substring = true).performClick()
         lockAndUnlock(TalosCall.VERSION)
     }
 
     private companion object {
-        const val TOGGLE = "Refresh every 30 seconds while this screen is open"
+        const val TOGGLE = "every 30 seconds while this screen is open"
         const val FRAMES = 100L
     }
 }
