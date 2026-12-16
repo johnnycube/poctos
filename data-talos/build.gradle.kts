@@ -30,6 +30,8 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(project(":domain-testing"))
+            // The live test that really reboots a machine keeps its action log in the app's own database.
+            implementation(project(":data-db"))
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             // The fake apid answers with the protocol types of talos-kmp, as a real node would.
@@ -118,5 +120,7 @@ tasks.withType<Test>().configureEach {
     environment("POCTOS_IT_WRITE_TALOSCONFIG", System.getenv("POCTOS_IT_WRITE_TALOSCONFIG") ?: "")
     // The follower watches a throwaway machine that talos-kmp's test reboots, only when this names it (LiveVmFollowTest).
     environment("POCTOS_IT_VM", System.getenv("POCTOS_IT_VM") ?: "")
+    // poctos itself reboots and shuts down a throwaway machine, only when this names the two of them (LiveVmWriteTest).
+    environment("POCTOS_IT_VM_WRITE", System.getenv("POCTOS_IT_VM_WRITE") ?: "")
     // LiveWriteGuardTest reads every source of the repository: the root build file declares them (repositoryFiles).
 }

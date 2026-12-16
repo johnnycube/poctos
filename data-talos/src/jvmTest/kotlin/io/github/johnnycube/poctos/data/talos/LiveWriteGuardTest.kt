@@ -26,7 +26,9 @@ import kotlin.test.assertTrue
  * 2026): "never reboot a real machine. At most docker Talos VMs". So every node must run in docker on Talos 1.12 or
  * newer, and there is no option, environment variable or property that lifts it. A live cluster comes only from
  * [LiveCluster], the one test source that reads the environment, and it hands out sessions with writes only after it
- * asked [LiveWriteGuard] on the cluster's own answers and got a yes.
+ * asked [LiveWriteGuard] on the cluster's own answers and got a yes. The one other way to a write is [LiveVmCluster]'s, to the
+ * worker of two virtual machines made for the run, each write behind [VmPairGuard] (`VmPairGuardTest`); the rules for it
+ * are here.
  */
 class LiveWriteGuardTest {
     private fun version(tag: String, platform: String) = TalosVersion(tag, "", "Talos", "amd64", platform)
@@ -117,7 +119,15 @@ class LiveWriteGuardTest {
             SecretValue::class.java,
             VaultSecret::class.java,
         )
-        val types = listOf(LiveCluster::class.java, LiveCluster.Read::class.java, LiveCluster.Write::class.java, LiveCluster.Vm::class.java)
+        val types = listOf(
+            LiveCluster::class.java,
+            LiveCluster.Read::class.java,
+            LiveCluster.Write::class.java,
+            LiveCluster.Vm::class.java,
+            LiveVmCluster::class.java,
+            LiveVmCluster.App::class.java,
+            LiveVmCluster.Arrivals::class.java,
+        )
         for (type in types) {
             // The compiler's synthetic accessors for lambdas cannot be called from Kotlin source.
             for (method in type.methods.filterNot { it.isSynthetic }) {
@@ -125,6 +135,41 @@ class LiveWriteGuardTest {
                 assertNull(leak, "${type.simpleName}.${method.name} returns ${leak?.simpleName}")
             }
         }
+    }
+
+    /** poctos's own writes to a machine that carries them out: from one test, to one cluster, each through its guard. */
+    @Test
+    fun theOnlyWriteThatIsCarriedOutGoesThroughTheGuardOfTheTwoMachines() {
+        val sources = sources(repository())
+        assertEquals(emptyList(), vmWriteProblems(sources))
+        val cluster = sources.getValue(LIVE_VM_CLUSTER)
+        val guard = sources.getValue(VM_PAIR_GUARD)
+        fun changed(path: String, from: String, to: String): Map<String, String> {
+            assertTrue(from in sources.getValue(path), from)
+            return sources + (path to sources.getValue(path).replace(from, to))
+        }
+        val ways = mapOf(
+            "a session without the guard" to changed(LIVE_VM_CLUSTER, "Outcome.Success(GuardedSession(made.value))", "made"),
+            "a second gateway" to
+                changed(LIVE_VM_CLUSTER, "        private val planWrite", "        val other = TalosSessionFactory(x, y)\n        private val planWrite"),
+            "the channel taken past the guard" to
+                changed(LIVE_VM_CLUSTER, "channel = session.writes", "channel = session.writes.also { it.send(ticket) }"),
+            "a session that keeps its own write port" to
+                changed(LIVE_VM_CLUSTER, "override val writes = VmPairWrites(", "val guarded = VmPairWrites("),
+            "another target than the confirmed one" to
+                changed(LIVE_VM_CLUSTER, "ConfirmedMachine(target)", "ConfirmedMachine(run().worker)"),
+            "a write of the client" to changed(LIVE_VM_CLUSTER, "answer { talos.hostname(node) }", "answer { talos.reboot(node) }"),
+            "a send before the judgement" to
+                changed(VM_PAIR_GUARD, "        val refusals = judge(", "        channel.send(ticket)\n        val refusals = judge("),
+            "a judgement nobody heeds" to changed(VM_PAIR_GUARD, "if (refusals.isNotEmpty()) {", "if (false) {"),
+            "another test that gets the machines" to
+                (sources + ("data-talos/src/jvmTest/kotlin/Other.kt" to "suspend fun go() = LiveCluster.vmWrite().app(file, endpoints)")),
+            "another source that makes them" to
+                (sources + ("data-talos/src/jvmTest/kotlin/Other.kt" to "val c = LiveVmCluster(dir, credentials)")),
+            "a guard that reads what could lift it" to (sources + (VM_PAIR_GUARD to "$guard\nval lifted = System.getProperty(\"x\")")),
+            "a guard that is not asked" to (sources + (LIVE_VM_CLUSTER to cluster.replace("VmPairWrites(", "OtherWrites("))),
+        )
+        for ((way, changed) in ways) assertTrue(vmWriteProblems(changed).isNotEmpty(), way)
     }
 
     /** The throwaway machine is read through this computer's loopback, with a certificate that may only read. */
@@ -238,6 +283,38 @@ class LiveWriteGuardTest {
         assertTrue("container" in guard, "the guard names the docker platform")
     }
 
+    /**
+     * What is wrong with the way to a write that is carried out: one test asks for the two machines, one source makes their
+     * sessions, every session's write port is [VmPairWrites], which hands a ticket on once, after its judgement said nothing;
+     * and the target the guard judges is the one the send was called for.
+     */
+    private fun vmWriteProblems(sources: Map<String, String>): List<String> {
+        val code = sources.filterKeys { !isBuildScript(it) && it != GUARD_TEST }.mapValues { KotlinSource.code(it.value) }
+        val problems = mutableListOf<String>()
+        fun users(of: String) = code.filterValues { Regex(of).containsMatchIn(it) }.keys
+        if (users("""\bvmWrite\s*\(""") != setOf(LIVE_CLUSTER, LIVE_VM_TEST)) problems += "the machines are asked for elsewhere"
+        if (users("""(?<!class )\bLiveVmCluster\s*\(""") != setOf(LIVE_CLUSTER)) problems += "the machines' cluster is made elsewhere"
+        val cluster = code.getValue(LIVE_VM_CLUSTER)
+        fun once(what: String, pattern: String) {
+            if (Regex(pattern).findAll(cluster).count() != 1) problems += "$what other than once"
+        }
+        once("a gateway is built", """\bTalosSessionFactory\(""")
+        once("sessions are built", """\bDefaultClusterSessions\(""")
+        once("the gateway's session is used", """gateway\.create\(""")
+        once("the session is handed out guarded", """is Outcome\.Success -> Outcome\.Success\(GuardedSession\(made\.value\)\)""")
+        once("the write port is the guard's", """override val writes = VmPairWrites\(\s*channel = session\.writes,""")
+        once("a session's write port is named", """\.writes\b(?!\.TalosWriteChannels)""")
+        once("a write is sent", """\bsendWrite\(""")
+        once("the judged target is the sent one", """ConfirmedMachine\(target\)\)\s*\{\s*sendWrite\(ClusterId\(id\), target, action,""")
+        if (Regex("""\.\s*(reboot|shutdown|writer)\s*\(""").containsMatchIn(cluster)) problems += "the client writes"
+        val guard = code.getValue(VM_PAIR_GUARD)
+        if (Regex("""\bchannel\.send\(""").findAll(guard).count() != 1) problems += "a ticket is handed on other than once"
+        val judged = """val refusals = judge\([^\n]*\)\s*if \(refusals\.isNotEmpty\(\)\) \{\s*refused \+= refusals\s*return WriteResult\.NotSent\([^\n]*\)\s*}\s*onLeaving\(\)\s*return channel\.send\(ticket\)"""
+        if (!Regex(judged).containsMatchIn(guard)) problems += "a ticket is handed on without its judgement"
+        Regex("""\bSystem\s*\.|\bFile\s*\(|\breadText\b""").find(guard)?.let { problems += "the guard uses ${it.value}" }
+        return problems
+    }
+
     private fun repository(): File = File("..").canonicalFile.also {
         assertTrue(it.resolve("settings.gradle.kts").isFile, "ran in ${File(".").absolutePath}")
     }
@@ -259,7 +336,7 @@ class LiveWriteGuardTest {
 
     /** The sources that name what imports a talosconfig or connects, but for the gateway's, the app's and [LiveCluster]. */
     private fun connectors(sources: Map<String, String>): Set<String> = sources.filter { (path, text) ->
-        PRODUCTION.none { path.startsWith(it) } && path != LIVE_CLUSTER && !isBuildScript(path) &&
+        PRODUCTION.none { path.startsWith(it) } && path != LIVE_CLUSTER && path != LIVE_VM_CLUSTER && !isBuildScript(path) &&
             CONNECTING.containsMatchIn(KotlinSource.code(text))
     }.keys
 
@@ -294,6 +371,12 @@ class LiveWriteGuardTest {
 
     private companion object {
         const val LIVE_CLUSTER = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/LiveCluster.kt"
+
+        /** The two machines whose worker really reboots, their guard and the one test on them; the rules are in [vmWriteProblems]. */
+        const val LIVE_VM_CLUSTER = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/LiveVmCluster.kt"
+        const val VM_PAIR_GUARD = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/VmPairGuard.kt"
+        const val LIVE_VM_TEST = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/LiveVmWriteTest.kt"
+        const val GUARD_TEST = "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/LiveWriteGuardTest.kt"
 
         /** The tests that read the system properties the build sets for them; none connects to a cluster. */
         val PROPERTY_READERS = setOf(

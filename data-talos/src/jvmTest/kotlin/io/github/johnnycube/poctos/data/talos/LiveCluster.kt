@@ -34,7 +34,7 @@ import kotlin.time.TimeSource
 /**
  * The one place a test takes a live cluster from the environment. The owner's rule (Q71, 8 December 2026): "never
  * reboot a real machine. At most docker Talos VMs". `LiveWriteGuardTest` holds every other test source to reading no
- * environment at all, so a live cluster comes from here or from nowhere, and in three ways only:
+ * environment at all, so a live cluster comes from here or from nowhere, and in four ways only:
  *
  * - [read] (`POCTOS_IT_TALOSCONFIG`): any cluster, handed out as a [MachineApi], which has no writes.
  * - [write] (`POCTOS_IT_WRITE_TALOSCONFIG`): sessions with writes only through [Write.sessions], which asks every
@@ -44,6 +44,9 @@ import kotlin.time.TimeSource
  * - [vm] (`POCTOS_IT_VM`): the reads of the throwaway machine that talos-kmp's `compatibility/talos_vm.py` made and
  *   its `LiveVmWriteTest` really reboots and shuts down, and what that test says it sent. No writes: poctos sends nothing
  *   to it, and [LiveWriteGuard] would refuse it.
+ * - [vmWrite] (`POCTOS_IT_VM_WRITE`): poctos's own writes to the worker of the two throwaway machines the same script makes
+ *   with `--worker`, where they are carried out. [LiveVmCluster] hands out sessions whose writes [VmPairGuard] judges one by
+ *   one; it knows no other machine. The owner's permission for virtual machines a run made itself is of 15 December 2026.
  *
  * None hands out the talosconfig, the client key or anything that would connect to the cluster another way.
  */
@@ -51,6 +54,7 @@ internal object LiveCluster {
     private const val READ_VARIABLE = "POCTOS_IT_TALOSCONFIG"
     private const val WRITE_VARIABLE = "POCTOS_IT_WRITE_TALOSCONFIG"
     private const val VM_VARIABLE = "POCTOS_IT_VM"
+    private const val VM_WRITE_VARIABLE = "POCTOS_IT_VM_WRITE"
 
     /** What a read-only live test gets: the context's printable facts and the reads of one session. */
     class Read internal constructor(
@@ -160,6 +164,21 @@ internal object LiveCluster {
         nodes != listOf("127.0.0.1") -> "the nodes are $nodes"
         roles != TalosRoles(setOf(TalosRole.READER)) -> "the roles are $roles"
         else -> null
+    }
+
+    /**
+     * The two machines of `POCTOS_IT_VM_WRITE`, the directory `talos_vm.py create DIR --worker` made; skipped when it is not
+     * set. Its `operator` must be what the script writes there, see [LiveVmCluster.problem].
+     */
+    suspend fun vmWrite(): LiveVmCluster {
+        var made: File? = null
+        val context = context(VM_WRITE_VARIABLE) { directory ->
+            made = directory.absoluteFile
+            directory.resolve("operator")
+        }
+        val problem = LiveVmCluster.problem(context.endpoints, context.nodes, context.roles)
+        check(problem == null) { "not the operator of two throwaway machines: $problem" }
+        return LiveVmCluster(checkNotNull(made), checkNotNull(context.credentials))
     }
 
     private suspend fun read(context: ContextPreview): Read {
