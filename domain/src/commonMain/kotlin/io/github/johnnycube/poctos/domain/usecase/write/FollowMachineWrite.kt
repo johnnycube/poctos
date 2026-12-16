@@ -63,7 +63,10 @@ data class FollowState(
     val action: MachineActionKind,
     val startedAt: ComparableTimeMark,
     val step: FollowStep = FollowStep.WAITING,
-    /** Whether a poll saw the machine leave "running"; without it, running and ready proves nothing. */
+    /**
+     * Whether a poll got a stage other than "running" ([FollowMachineWrite.LEAVING_STAGES]); without it, running and ready
+     * proves nothing. A failed poll is none: the phone may have lost its network, and the write with it.
+     */
     val seenLeaving: Boolean = false,
     val status: MachineStatus? = null,
     /** The last poll's failure, when it failed. */
@@ -92,8 +95,8 @@ data class FollowState(
  * (measured on Talos 1.14.8: 6 of 15 reboots were ready, then not, then ready again about 15 seconds later), or, after a
  * shutdown, when the machine does not answer and [LATE_AFTER] has passed. Only "back" ends the write's hold on the machine
  * ([MachineHolds]): that a machine is off cannot be told from a phone that lost its network.
- * A poll that shows the machine leaving ([showsLeaving]) is recorded in [SeenLeaving], for the etcd judgement of the next
- * write.
+ * A poll that shows the machine leaving or out of reach ([showsLeaving]) is recorded in [SeenLeaving], for the etcd judgement
+ * of the next write, which asks for a second sign. The follow itself has none, so it takes only a stage for a departure.
  */
 @Inject
 class FollowMachineWrite(
@@ -144,13 +147,12 @@ class FollowMachineWrite(
         asked: ComparableTimeMark = timeSource.markNow(),
     ): FollowState {
         val late = state.startedAt.elapsedNow() >= LATE_AFTER
-        // A step that says nothing new keeps the last one; but an answer other than "ready" ends the time without a break.
-        val lastStep = if (state.step == FollowStep.SETTLING) FollowStep.BOOTING else state.step
         return when (answer) {
             is Outcome.Success -> {
                 val status = answer.value
+                val seenLeaving = state.seenLeaving || status.stage in LEAVING_STAGES
                 val now = timeSource.markNow()
-                val ready = status.stage == MachineStage.RUNNING && status.ready && state.seenLeaving
+                val ready = status.stage == MachineStage.RUNNING && status.ready && seenLeaving
                 // Two looks further apart than the time itself say nothing about what was between them.
                 val since = state.readySince?.takeIf { state.readyAt != null && now - state.readyAt < READY_FOR } ?: now
                 val step = when (status.stage) {
@@ -159,14 +161,18 @@ class FollowMachineWrite(
                     MachineStage.RUNNING -> when {
                         ready -> if (now - since >= READY_FOR) FollowStep.BACK else FollowStep.SETTLING
                         status.ready -> FollowStep.WAITING
-                        state.seenLeaving -> FollowStep.BOOTING
+                        seenLeaving -> FollowStep.BOOTING
                         else -> FollowStep.WAITING
                     }
-                    MachineStage.MAINTENANCE, MachineStage.UNKNOWN -> lastStep
+                    MachineStage.MAINTENANCE, MachineStage.UNKNOWN -> when (state.step) {
+                        FollowStep.LEAVING, FollowStep.BOOTING -> state.step
+                        // It answers, so it is neither off nor out of reach.
+                        else -> if (seenLeaving) FollowStep.BOOTING else FollowStep.WAITING
+                    }
                 }
                 state.copy(
                     step = step,
-                    seenLeaving = state.seenLeaving || step != FollowStep.WAITING,
+                    seenLeaving = seenLeaving,
                     status = status,
                     failure = null,
                     failed = null,
@@ -184,6 +190,8 @@ class FollowMachineWrite(
                 val silent = state.action == MachineActionKind.SHUTDOWN && failed.lasted >= OFF_AFTER
                 if (!gone) {
                     val maybeOff = silent && late
+                    // It says nothing new of the machine, so the last step stays; but it ends the time without a break.
+                    val lastStep = if (state.step == FollowStep.SETTLING) FollowStep.BOOTING else state.step
                     return state.copy(
                         step = if (maybeOff) FollowStep.MAYBE_OFF else lastStep,
                         failure = failure,
@@ -195,7 +203,6 @@ class FollowMachineWrite(
                 }
                 state.copy(
                     step = if (silent) FollowStep.OFF else FollowStep.OUT_OF_REACH,
-                    seenLeaving = true,
                     failure = failure,
                     failed = failed,
                     late = late,
@@ -219,14 +226,16 @@ class FollowMachineWrite(
     companion object {
         /**
          * Whether a poll of a machine's status shows it away from "running": a stage of leaving or coming back, or out
-         * of reach. What [SeenLeaving] records, and what the etcd judgement takes as the departure a return needs.
+         * of reach. What [SeenLeaving] records, and what the etcd judgement takes as the departure a return needs, beside
+         * etcd's own health change. For the follow a failed poll is no departure ([FollowState.seenLeaving]).
          */
         fun Outcome<MachineStatus>.showsLeaving(): Boolean = when (this) {
             is Outcome.Failure -> failure.isConnectivity
             is Outcome.Success -> value.stage in LEAVING_STAGES
         }
 
-        private val LEAVING_STAGES = setOf(
+        /** The stages that prove a departure: all but "running" and the unknown one, a stage poctos has no name for. */
+        internal val LEAVING_STAGES = setOf(
             MachineStage.REBOOTING,
             MachineStage.SHUTTING_DOWN,
             MachineStage.UPGRADING,

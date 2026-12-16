@@ -39,7 +39,7 @@ data class WriteHold(
     val action: MachineActionKind,
     val accepted: Boolean,
     val since: ComparableTimeMark,
-    /** A poll after the write saw the machine leave "running". */
+    /** A poll after the write got a stage of leaving or booting from the machine; a failed poll is none. */
     val seenLeaving: Boolean,
     val sentAgo: Duration,
     val left: Duration,
@@ -138,7 +138,7 @@ class MachineHolds(
     /** The write holds its machine no longer: the machine is back, or nothing was accepted. */
     internal fun ended(attempt: String) = change(attempt) { it.copy(phase = Phase.ENDED) }
 
-    /** A poll after the write saw its machine leave "running", for another follower that takes over. */
+    /** A poll after the write got a stage of leaving or booting from its machine, for another follower that takes over. */
     internal fun sawLeaving(attempt: String) = change(attempt) { it.copy(seenLeaving = true) }
 
     /** The accepted write to [node] through [registration] that still holds it: the one a screen just sent. */

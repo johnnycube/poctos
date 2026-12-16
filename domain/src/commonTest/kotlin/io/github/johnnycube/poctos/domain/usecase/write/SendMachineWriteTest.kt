@@ -26,11 +26,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -276,6 +280,35 @@ class SendMachineWriteTest {
         kit.log.failing = true
         assertEquals(WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE), reboot())
         assertTrue(writes.sent.isEmpty())
+    }
+
+    /**
+     * Second review of P2-34: the log writes the started row, but too late for the send. Nothing left, and the log says so:
+     * the next sheet asks about no unknown outcome.
+     */
+    @Test
+    fun aStartedRowThatLandsTooLateIsFollowedByNotSent() = runTest {
+        kit.openWindow()
+        kit.log.onAppend = { if (it.outcome == ActionOutcome.STARTED) withContext(NonCancellable) { delay(11.seconds) } }
+        assertEquals(WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE), reboot())
+        assertTrue(writes.sent.isEmpty())
+        assertEquals(
+            listOf(ActionOutcome.STARTED to null, ActionOutcome.NOT_SENT to "LOG_UNAVAILABLE"),
+            kit.log.all.map { it.outcome to it.detail },
+        )
+        kit.log.onAppend = {}
+        assertEquals(WriteResult.Accepted("actor-1"), reboot(), "with no unknown outcome to name")
+    }
+
+    /** The log hangs for the started row and for the one after it: the send still ends, with the same answer. */
+    @Test
+    fun aLogThatTakesNoRowStillEndsTheSend() = runTest {
+        kit.openWindow()
+        kit.log.onAppend = { awaitCancellation() }
+        assertEquals(WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE), reboot())
+        assertEquals(20.seconds.inWholeMilliseconds, testScheduler.currentTime)
+        assertTrue(writes.sent.isEmpty())
+        assertTrue(kit.log.all.isEmpty())
     }
 
     @Test

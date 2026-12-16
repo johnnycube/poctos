@@ -45,8 +45,8 @@ class FollowMachineWriteTest {
 
     /**
      * Review M1: endpoints [10.0.0.2, talos.lan] with talos.lan missing from the certificate. While 10.0.0.2 reboots,
-     * talos-kmp reports talos.lan's missing name, not the endpoint out of reach; the follow still sees it leave and
-     * come back.
+     * talos-kmp reports talos.lan's missing name, not the endpoint out of reach; the follow reads it as out of reach,
+     * and the booting stage is the departure that "back" needs.
      */
     @Test
     fun aRebootBehindAnEndpointWithoutItsNameIsFollowedUntilBack() = runTest {
@@ -92,6 +92,66 @@ class FollowMachineWriteTest {
         assertEquals(FollowMachineWrite.LATE_AFTER.inWholeMilliseconds, testScheduler.currentTime)
     }
 
+    /**
+     * Second review of P2-34: the phone lost its network for a look, and the request with it; the machine never restarted.
+     * A failed look proves no departure, so nothing says "running and ready again". The etcd judgement still gets the look.
+     */
+    @Test
+    fun failedLooksAloneAreNoDeparture() {
+        val mismatch = Outcome.Failure(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.2"), everyEndpoint = false))
+        for (action in listOf(MachineActionKind.REBOOT, MachineActionKind.SHUTDOWN)) {
+            for (failed in listOf(gone, Outcome.Failure(TalosFailure.Timeout), mismatch)) {
+                val kit = WriteKit()
+                val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
+                var state = follow.start(action)
+                fun look(answer: Outcome<MachineStatus>): FollowState {
+                    state = follow.next(state, answer)
+                    kit.time.advanceBy(FollowMachineWrite.POLL)
+                    return state
+                }
+                assertEquals(FollowStep.OUT_OF_REACH, look(failed).step)
+                repeat(10) { assertEquals(FollowStep.WAITING, look(running).step, "$action $failed") }
+                assertFalse(state.seenLeaving)
+                kit.time.advanceBy(FollowMachineWrite.LATE_AFTER)
+                assertTrue(look(running).noRestartSeen)
+            }
+        }
+    }
+
+    /** A stage poctos does not know proves no departure either, nor does "running" without "ready"; each other stage does. */
+    @Test
+    fun onlyAStageOtherThanRunningIsADeparture() {
+        for (stage in MachineStage.entries) {
+            val kit = WriteKit()
+            val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
+            val state = follow.next(follow.next(follow.start(MachineActionKind.REBOOT), gone), status(stage))
+            val departure = stage != MachineStage.RUNNING && stage != MachineStage.UNKNOWN
+            assertEquals(departure, state.seenLeaving, "$stage")
+            assertEquals(if (departure) FollowStep.SETTLING else FollowStep.WAITING, follow.next(state, running).step, "$stage")
+        }
+    }
+
+    /** Second review of P2-34: whatever stage it names, a machine that answers is not off, and the follow does not end as if. */
+    @Test
+    fun anyAnswerTakesOffAndOutOfReachBack() {
+        val kit = WriteKit()
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
+        val start = follow.start(MachineActionKind.SHUTDOWN)
+        val left = follow.next(start, status(MachineStage.SHUTTING_DOWN))
+        for (stage in listOf(MachineStage.UNKNOWN, MachineStage.MAINTENANCE)) {
+            for (step in listOf(FollowStep.OUT_OF_REACH, FollowStep.OFF, FollowStep.MAYBE_OFF)) {
+                assertEquals(FollowStep.BOOTING, follow.next(left.copy(step = step), status(stage)).step, "$stage after $step")
+            }
+        }
+        val neverLeft = start.copy(step = FollowStep.OFF)
+        assertEquals(FollowStep.WAITING, follow.next(neverLeft, status(MachineStage.UNKNOWN)).step, "never seen leaving")
+        assertEquals(FollowStep.LEAVING, follow.next(left, status(MachineStage.UNKNOWN)).step, "a step that can still be true is kept")
+        kit.time.advanceBy(FollowMachineWrite.LATE_AFTER)
+        val late = follow.next(left.copy(step = FollowStep.OFF), status(MachineStage.UNKNOWN))
+        assertTrue(late.late)
+        assertFalse(late.done)
+    }
+
     /** P2-34: someone switched it on again while poctos still looked. */
     @Test
     fun aMachineSwitchedOnAfterItReadOffIsBack() = runTest {
@@ -116,6 +176,19 @@ class FollowMachineWriteTest {
         advanceTimeBy(2.minutes)
         val after = follow(kit.cluster.id, node, before).take(12).toList().map { it.step }
         assertEquals(List(10) { FollowStep.OUT_OF_REACH } + List(2) { FollowStep.OFF }, after, "30 seconds of looks, from the unlock on")
+    }
+
+    /** However short the lock: 27 seconds of failed looks, 5 seconds locked, and the 30 seconds start again. */
+    @Test
+    fun aShortLockStartsTheThirtySecondsAgainToo() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        kit.session.statusScript[node] = ArrayDeque(listOf(status(MachineStage.SHUTTING_DOWN), gone))
+        val before = follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).take(11).toList().last()
+        assertEquals(27.seconds, before.failed?.lasted)
+        advanceTimeBy(5.seconds)
+        val after = follow(kit.cluster.id, node, before).take(11).toList().map { it.step }
+        assertEquals(List(10) { FollowStep.OUT_OF_REACH } + FollowStep.OFF, after)
     }
 
     /** The same without a lock: the process was frozen between two looks, or in the middle of one. */

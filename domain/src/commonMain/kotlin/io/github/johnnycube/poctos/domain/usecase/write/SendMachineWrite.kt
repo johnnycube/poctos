@@ -214,7 +214,11 @@ class SendMachineWrite private constructor(
                     return@withContext WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
                 }
                 // No row before the call, no call: a write must never go out without a trace.
-                if (!record.append(ActionOutcome.STARTED, null)) return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+                if (!record.append(ActionOutcome.STARTED, null)) {
+                    // The row may still have landed, too late; alone it would read as an unknown outcome.
+                    record.append(ActionOutcome.NOT_SENT, NotSentReason.LOG_UNAVAILABLE.name)
+                    return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+                }
                 turn.end()
                 val result = bounded(session, ticket)
                 if (result is WriteResult.Accepted) {

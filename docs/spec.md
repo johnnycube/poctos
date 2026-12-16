@@ -1025,7 +1025,7 @@ the host, says to add it to `machine.certSANs` without a reboot, and lists the n
 sent; the call moves on to the next endpoint first. On every endpoint it is not connectivity (failed glyph) and
 pauses "Every 30 s". Beside an endpoint out of reach (`everyEndpoint` false) it is connectivity: talos-kmp names the
 missing name over the endpoint that did not answer, and the machine is just as out of reach, so a reboot behind it is
-followed until back, the departure counts for etcd, and the health is unknown, not failed. A proxy that ends TLS cannot work; that stays `TlsVersionUnsupported` or `Unreachable`.
+followed as out of reach, the departure counts for etcd, and the health is unknown, not failed. A proxy that ends TLS cannot work; that stays `TlsVersionUnsupported` or `Unreachable`.
 
 **An endpoint written as a URL is dialled as `talosctl` dials it** (Q145): `https://host` at 443, `https://host:port`
 at its port, a plain `host` at 50000. talos-kmp 0.3.1, which poctos 0.3.0 and older are built on, dialled `https://host`
@@ -1430,7 +1430,8 @@ the rule.
   a confirmation that names it. That outcome is asked for the same machine as below, not only for this registration, and
   asked again after the claim, since another send may have ended unknown in between. A later write sent to the machine it
   went to, by address or hostname, resolves it, since that one was confirmed with the unknown outcome named. A later write
-  to another machine, one that has or had its address, does not; of several unresolved ones the newest is named.
+  to another machine, one that has or had its address, does not. Of several unresolved ones the newest is named, and a
+  later write resolves every one whose machine it shares the address or hostname with.
 - *"Off" frees nothing.* A phone that lost its own network sees what a machine that is off looks like. A machine switched
   on by hand is free once poctos saw it back, or after the 10 minutes.
 - *It always ends.* An accepted write holds for 10 minutes after its answer at most (`MachineHolds.AT_MOST`, the
@@ -1815,8 +1816,11 @@ Three outcomes, each shown as such, never mixed:
   was seen leaving, any failure to reach it counts as out of reach, since a machine half shut down can fail TLS or
   refuse before its port closes; and a shutdown that only ever failed to answer for another reason ends after those 10
   minutes and 30 seconds of such looks with "talos-worker-2 could not be reached; it may be off", instead of polling
-  for good. A node that is running and ready and was never seen leaving reads "No restart seen yet", never "nothing
-  happened": a reboot by kexec can fall between two polls. Polling is a read: it runs through `WhileUnlocked`, goes on
+  for good. Seen leaving means that a poll got an answer with a stage other than running that poctos knows. A failed poll
+  alone is none, since a phone without network sees the same, and the request may have been lost with it. A node that is
+  running and ready and was never seen leaving reads "No restart seen yet", never "nothing happened": a reboot by kexec can
+  fall between two polls, and when every poll during the restart failed, or a lock covered all of it, poctos saw none either;
+  the write then holds its 10 minutes. Polling is a read: it runs through `WhileUnlocked`, goes on
   after the window closed, and goes on behind a closed view until its end or those 10 minutes; an open view polls on
   after them.
 - **Refused.** The node's reason in place, as for a refused read, and "Nothing happened."

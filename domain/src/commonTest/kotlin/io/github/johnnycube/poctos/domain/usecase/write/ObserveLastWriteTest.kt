@@ -97,5 +97,7 @@ class ObserveLastWriteTest {
             assertEquals("u", LastWrite.unresolved(later + unknown)?.attempt, "before it")
         }
         assertEquals("s", LastWrite.ofMachine(sent("2", "b").toList())?.attempt)
+        val nameless = row("u", ActionOutcome.STARTED, node = "1", hostname = "")
+        assertEquals("u", LastWrite.unresolved(listOf(nameless) + sent("2", "").toList())?.attempt, "two rows without a name share none")
     }
 }

@@ -27,6 +27,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -622,6 +623,19 @@ class OneWriteAtATimeTest {
         assertEquals(1, sentBy())
     }
 
+    /** A turn is one cluster's: another cluster's control plane does not wait for it. */
+    @Test
+    fun aTurnHoldsUpNoOtherCluster() = runTest {
+        openWindow()
+        val other = register("other", otherCa)
+        val turn = kit.holds.etcdTurn(kit.cluster.caFingerprint)
+        turn.take()
+        val before = testScheduler.currentTime
+        assertIs<WriteResult.Accepted>(send.reboot(cp1, through = other.id))
+        assertEquals(before, testScheduler.currentTime)
+        turn.end()
+    }
+
     /** Waiting for a turn can be cancelled, and takes none. */
     @Test
     fun aCancelledWaitForATurnLeavesItFree() = runTest {
@@ -652,6 +666,21 @@ class OneWriteAtATimeTest {
         kit.session.statusScript[worker.node] = ArrayDeque(listOf(rebooting, running))
         assertEquals(FollowStep.BACK, follow(kit.cluster.id, worker.node, first).toList().last().step)
         assertEquals(earlier, reboot())
+    }
+
+    /** Second review of P2-34: one failed look and a machine that never restarted free nothing. */
+    @Test
+    fun aFailedLookAndAMachineThatRunsDoNotEndTheHold() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        kit.openWindow()
+        val send = kit.send()
+        suspend fun reboot() = send(kit.cluster.id, worker, MachineAction.Reboot, Confirmation.Typed(worker.hostname))
+        assertIs<WriteResult.Accepted>(reboot())
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(gone, running))
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        follow(kit.cluster.id, worker.node, follow.start(kit.cluster.id, worker.node, MachineActionKind.REBOOT)).take(20).toList()
+        assertEquals(earlier, reboot())
+        assertEquals(false, kit.holds.of(machine)?.seenLeaving)
     }
 
     /** After a restart the follow goes on from the write's own time and ends its hold; a screen that takes over knows of the departure. */
