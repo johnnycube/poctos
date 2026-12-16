@@ -7,12 +7,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.KeyHost
 import io.github.johnnycube.poctos.ui.keys.KeyPane
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -103,6 +105,49 @@ class LogKeysUiTest {
         press(Key.Escape)
         onNodeWithTag(LINE_SHEET_TAG).assertDoesNotExist()
         assertEquals(line, focusedControl())
+    }
+
+    /** `/` while the button that clears the filter has the focus: to the filter, and no character in it. */
+    @Test
+    fun slashOnTheClearButtonGoesToTheFilter() = render(ScreenshotSize.MEDIUM) {
+        press(Key.Slash)
+        onNodeWithTag(LogsTags.FILTER).performTextInput("kubelet")
+        press(Key.Tab)
+        assertEquals("Clear the filter", focusedControl())
+        press(Key.Slash)
+        assertEquals(LogsTags.FILTER, focusedControl())
+        assertEquals("kubelet", state.filter)
+    }
+
+    /** A line that a screen reader is on holds the log still, as one with the keyboard's focus does. */
+    @Test
+    fun aLineBeingReadHoldsTheLog() = render {
+        val line = state.rows.filterIsInstance<LogRow.Line>().last()
+        runOnIdle { keys.memory.readerAt(logRowTag(line.key)) }
+        waitForIdle()
+        assertEquals(listOf<LogsIntent>(LogsIntent.Pause), intents)
+        runOnIdle { keys.memory.readerAt(LogsTags.FOLLOW) }
+        waitForIdle()
+        assertEquals(1, intents.size)
+    }
+
+    /** What the filter left is said once the typing rested, not at each letter, and not when lines arrive. */
+    @Test
+    fun theFiltersResultIsSaidOnce() = render {
+        mainClock.autoAdvance = false
+        fun said() = onAllNodesWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNodes().size
+        onNodeWithTag(LogsTags.FILTER).performTextInput("ku")
+        mainClock.advanceTimeBy(600)
+        onNodeWithTag(LogsTags.FILTER).performTextInput("be")
+        mainClock.advanceTimeBy(600)
+        assertEquals(0, said())
+        mainClock.advanceTimeBy(700)
+        assertEquals(1, said())
+        mainClock.advanceTimeBy(10_000)
+        assertEquals(0, said())
+        runOnIdle { state = state.copy(rows = state.rows.dropLast(1)) }
+        mainClock.advanceTimeBy(3_000)
+        assertEquals(0, said())
     }
 
     /**

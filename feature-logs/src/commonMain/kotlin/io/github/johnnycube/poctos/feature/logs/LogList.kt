@@ -71,6 +71,7 @@ import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.QuietFocus
 import io.github.johnnycube.poctos.ui.keys.focusAfter
+import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.quietFocus
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
@@ -104,7 +105,8 @@ private const val END_KEY = "end"
  *
  * For a keyboard the log is one stop: Tab enters it at the first line on the screen and leaves it from any line, or a
  * log of 5,000 lines would stand between the toolbar and everything after it. Inside, the arrow keys go from line to
- * line. A line that has the focus pauses follow, as scrolling back does, or the next batch would carry it out of view.
+ * line. A line that has the focus pauses follow, as scrolling back does, or the next batch would carry it out of view;
+ * so does a line that a screen reader is on.
  */
 @Composable
 internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boolean, listState: LazyListState) {
@@ -147,12 +149,13 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
     }
     val scope = rememberCoroutineScope()
     val modes = LocalInputModeManager.current
-    val lineFocused = {
-        if (currentFollowing && modes.inputMode == InputMode.Keyboard) {
+    val pause = {
+        if (currentFollowing) {
             pausedHere = true
             currentIntent(LogsIntent.Pause)
         }
     }
+    val lineFocused = { if (modes.inputMode == InputMode.Keyboard) pause() }
     val before = remember { QuietFocus() }
     val after = remember { QuietFocus() }
     val focus = LocalFocusManager.current
@@ -189,7 +192,7 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
                         }
                     }
                     items(state.rows, key = { it.key }, contentType = { if (it is LogRow.Line) 0 else 1 }) { row ->
-                        val rowModifier = Modifier.widthIn(min = viewport).fillMaxWidth().testTag(logRowTag(row.key))
+                        val rowModifier = Modifier.widthIn(min = viewport).fillMaxWidth()
                         when (row) {
                             is LogRow.Line -> {
                                 val keys = Modifier.onPreviewKeyEvent { event ->
@@ -201,9 +204,15 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
                                 val focused = Modifier
                                     .onFocusChanged { if (it.isFocused) lineFocused() }
                                     .focusAfter(state.selected?.key == row.key)
-                                LineRow(row, wrap, highlight, onIntent, rowModifier.then(keys).then(focused))
+                                LineRow(
+                                    row,
+                                    wrap,
+                                    highlight,
+                                    onIntent,
+                                    rowModifier.focusPlace(logRowTag(row.key), onReader = pause).then(keys).then(focused),
+                                )
                             }
-                            is LogRow.Marker -> Note(markerText(row.marker), wrap, rowModifier)
+                            is LogRow.Marker -> Note(markerText(row.marker), wrap, rowModifier.testTag(logRowTag(row.key)))
                         }
                     }
                     item(key = END_KEY) { Spacer(Modifier.height(8.dp)) }
@@ -290,10 +299,11 @@ private fun FollowPill(newLines: Int, onClick: () -> Unit, modifier: Modifier) {
         color = colors.accent,
         contentColor = colors.onAccent,
         shadowElevation = 6.dp,
-        modifier = modifier.testTag(FOLLOW_PILL_TAG),
+        modifier = modifier,
     ) {
         Row(
             Modifier
+                .focusPlace(FOLLOW_PILL_TAG)
                 .focusRing(colors.text, shape)
                 .clip(shape)
                 .clickable(onClickLabel = description, role = Role.Button, onClick = onClick)

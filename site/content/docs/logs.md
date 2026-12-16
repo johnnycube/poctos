@@ -18,7 +18,8 @@ as the node writes them, and the newest line stays in view while **Follow** is o
 
 - **Scroll back** to read older lines: following pauses at once. A button at the bottom counts the lines that came
   since; tap it, or scroll to the very end, to follow again.
-- **Follow** in the toolbar does the same without a gesture, for a keyboard or a screen reader.
+- **Follow** in the toolbar does the same without a gesture, for a keyboard or a screen reader. A line that either of them is on
+  pauses the log too, so it stays in place while you read it.
 - **Wrap** breaks long lines where the log is narrow: on a phone, beside its machine on a foldable, and at a large
   font size. A wrapped line indents its continuation, so you can tell where the next line begins. Where the log is
   wide, a line keeps to one row and the log scrolls sideways as a whole; turn **Wrap** on to break them there too.
@@ -29,7 +30,8 @@ as the node writes them, and the newest line stays in view while **Follow** is o
 ## Filter
 
 Type in **Filter lines** to keep only the lines that contain the text, whatever their case; the matches are
-highlighted. The count under the title says how many of the lines kept match. The filter stays when you rotate or
+highlighted. The count under the title says how many of the lines kept match, and a screen reader hears it when
+you stop typing. The filter stays when you rotate or
 resize the window. When no line matches, the log says **No line matches**, with **Clear the filter**. A filter can
 name a host or a secret, so poctos asks the keyboard not to learn what you type there, and not to correct it. That
 is a request: what a keyboard does with it is its own choice, and it may still show suggestions while you type.

@@ -1,5 +1,8 @@
 package io.github.johnnycube.poctos.feature.logs
 
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import kotlin.test.Test
@@ -10,6 +13,16 @@ class LogsScreenshotTest {
     /** Following a service's log: wrapped on a phone, a line to a row with the toolbar in one row on wider windows. */
     @Test
     fun serviceLog() = ScreenshotMatrix.capture("logs") { LogsScreen(LogSamples.kubelet, {}, { true }) }
+
+    /** A phone held sideways at twice the font size: the log has the whole height once its header is scrolled away. */
+    @Test
+    fun sideways() {
+        ScreenshotMatrix.captureSideways("logs") { LogsScreen(LogSamples.kubelet, {}, { true }) }
+        ScreenshotMatrix.captureSideways(
+            "logs-scrolled",
+            interact = { onRoot().performTouchInput { swipeUp(startY = bottom - 10, endY = top + 10) } },
+        ) { LogsScreen(LogSamples.paused, {}, { true }) }
+    }
 
     @Test
     fun kernelLog() = ScreenshotMatrix.capture("logs-kernel") { LogsScreen(LogSamples.kernel, {}, { true }) }

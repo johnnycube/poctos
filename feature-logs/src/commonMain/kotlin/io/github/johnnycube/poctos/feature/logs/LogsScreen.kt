@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -33,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -43,7 +46,6 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -94,9 +96,15 @@ import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
 import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.offersKeys
 import io.github.johnnycube.poctos.ui.keys.requestFocusIfThere
+import io.github.johnnycube.poctos.ui.keys.screenTitle
+import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.spoken.Announcer
+import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
+import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.LARGE_FONT_SCALE
@@ -107,6 +115,7 @@ import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -183,6 +192,8 @@ fun LogsScreen(
             onIntent(LogsIntent.Copied(taken.lines, taken.of, refused = !copied))
         }
     }
+    val announcer = rememberAnnouncer()
+    FilterResult(state, filter, announcer)
     val fontScale = LocalDensity.current.fontScale
     val largeFont = fontScale >= LARGE_FONT_SCALE
     BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.FILTER to { filterFocus.requestFocusIfThere() }))) {
@@ -190,17 +201,25 @@ fun LogsScreen(
         val wrap = state.wrap ?: (!wide || largeFont)
         // A long failure at a large font must not push the log off a phone: the banner's text scrolls within a third of it.
         val bannerMax = maxHeight * BANNER_SHARE
-        Column(Modifier.fillMaxSize()) {
-            Header(state, copyInTitle = largeFont, copy = copy)
-            Toolbar(state, onIntent, filter, setFilter, clearFilter, filterFocus, wrap, stacked = !wide, withCopy = !largeFont, copy = copy)
-            CopiedNotice(state.copied, onIntent)
-            // Said, not drawn: the service id goes through the same escaping as the text on screen.
-            val opening = stringResource(Res.string.logs_opening, spoken(sourceName(state.route.source)), spoken(state.route.hostname))
-            val quiet = quietFor(state)
-            ActivityBar(state.opening && !quiet, opening)
-            HorizontalDivider(color = PoctosTheme.colors.line)
-            if (state.stoppedWithLines) StoppedBanner(state, onIntent, bannerMax)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+        val quiet = quietFor(state)
+        ScrollAwayHeader(
+            longContent = true,
+            header = {
+                Header(state, copyInTitle = largeFont, copy = copy)
+                Toolbar(
+                    state, onIntent, filter, setFilter, clearFilter, filterFocus, wrap,
+                    stacked = !wide, withCopy = !largeFont, copy = copy,
+                )
+                CopiedNotice(state.copied, onIntent)
+                // Said, not drawn: the service id goes through the same escaping as the text on screen.
+                val opening = stringResource(Res.string.logs_opening, spoken(sourceName(state.route.source)), spoken(state.route.hostname))
+                ActivityBar(state.opening && !quiet, opening)
+                HorizontalDivider(color = PoctosTheme.colors.line)
+                if (state.stoppedWithLines) StoppedBanner(state, onIntent, bannerMax)
+            },
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                AnnouncerHost(announcer)
                 when (state.content) {
                     LogsContent.LINES -> LogList(state, onIntent, wrap, listState)
                     // Each empty log says why it is empty and what helps (Q117); the filtered one is never "no lines".
@@ -237,6 +256,36 @@ fun LogsScreen(
         state.selected?.let { LineSheet(it, onIntent, onCopy) }
     }
 }
+
+/**
+ * Says what the filter left, once the typing rested for [FILTER_RESTED_MILLIS]: a screen reader stays in the field and
+ * hears nothing of the count above it. Only what the user typed is answered: lines that arrive, a cleared field and the
+ * filter a rotation brought back say nothing.
+ */
+@Composable
+private fun FilterResult(state: LogsState, filter: String, announcer: Announcer) {
+    val current by rememberUpdatedState(state)
+    val result by rememberUpdatedState(
+        if (state.content == LogsContent.FILTERED_EMPTY) {
+            stringResource(Res.string.logs_filtered_empty_title)
+        } else {
+            stringResource(Res.string.logs_lines_filtered, state.lineRows, state.bufferedLines)
+        },
+    )
+    var answered by remember { mutableStateOf(filter) }
+    LaunchedEffect(filter) {
+        if (filter == answered) return@LaunchedEffect
+        delay(FILTER_RESTED_MILLIS)
+        answered = filter
+        // The lines are sorted out in the background: the answer is for this text, not the one before.
+        snapshotFlow { current.filter }.first { it == filter }
+        withFrameNanos {}
+        if (filter.isNotBlank() && current.bufferedLines > 0) announcer.say(result)
+    }
+}
+
+/** Longer than the pause between two letters, with a screen reader's keyboard too. */
+private const val FILTER_RESTED_MILLIS = 1_000L
 
 /**
  * Whether the log has been waiting for its first line for [QUIET_AFTER_MILLIS]. Talos says nothing when a stream opens,
@@ -280,7 +329,7 @@ private fun Header(state: LogsState, copyInTitle: Boolean, copy: () -> Unit) {
                 style = MaterialTheme.typography.headlineSmall,
                 maxLines = detailLines(),
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag(LogsTags.TITLE).semantics { heading() },
+                modifier = Modifier.testTag(LogsTags.TITLE).screenTitle(),
             )
         },
         actions = {
@@ -289,7 +338,7 @@ private fun Header(state: LogsState, copyInTitle: Boolean, copy: () -> Unit) {
                     PoctosIcons.Paste,
                     stringResource(Res.string.logs_copy_description),
                     { if (state.lineRows > 0) copy() },
-                    Modifier.testTag(LogsTags.COPY),
+                    Modifier.focusPlace(LogsTags.COPY),
                 )
             }
         },
@@ -342,14 +391,14 @@ private fun Toolbar(
             label = stringResource(Res.string.logs_follow),
             onToggle = { on -> onIntent(if (on) LogsIntent.Follow else LogsIntent.Pause) },
             description = stringResource(Res.string.logs_follow_description),
-            modifier = Modifier.testTag(LogsTags.FOLLOW),
+            modifier = Modifier.focusPlace(LogsTags.FOLLOW),
         )
         ToggleChip(
             selected = wrap,
             label = stringResource(Res.string.logs_wrap),
             onToggle = { onIntent(LogsIntent.ToggleWrap(wrap)) },
             description = stringResource(Res.string.logs_wrap_description),
-            modifier = Modifier.testTag(LogsTags.WRAP),
+            modifier = Modifier.focusPlace(LogsTags.WRAP),
         )
         if (withCopy) {
             val description = stringResource(Res.string.logs_copy_description)
@@ -357,7 +406,7 @@ private fun Toolbar(
                 stringResource(Res.string.logs_copy),
                 onClick = copy,
                 enabled = state.lineRows > 0,
-                modifier = Modifier.testTag(LogsTags.COPY).semantics { contentDescription = description },
+                modifier = Modifier.focusPlace(LogsTags.COPY).semantics { contentDescription = description },
                 leading = { Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText())) },
             )
         }
@@ -385,29 +434,44 @@ private fun FilterField(filter: String, setFilter: (String) -> Unit, clear: () -
     }
 }
 
+/**
+ * The button that clears the filter stands over the field's end, not in its slot for one: there it would be a part of the
+ * field, and what is typed while the button has the focus, such as `/`, would go into the filter.
+ */
 @Composable
 private fun FilterTextField(filter: String, setFilter: (String) -> Unit, clear: () -> Unit, focus: FocusRequester) {
     val colors = PoctosTheme.colors
-    OutlinedTextField(
-        value = filter,
-        onValueChange = setFilter,
-        modifier = Modifier.fillMaxWidth().testTag(LogsTags.FILTER).focusRequester(focus),
-        singleLine = true,
-        textStyle = PoctosTheme.type.monoSmall,
-        placeholder = { Text(stringResource(Res.string.logs_filter_placeholder)) },
-        leadingIcon = { Icon(PoctosIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
-        trailingIcon = if (filter.isNotEmpty()) {
-            { IconAction(PoctosIcons.Close, stringResource(Res.string.logs_filter_clear), clear, tint = colors.textMuted) }
-        } else {
-            null
-        },
-        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = colors.accent,
-            unfocusedBorderColor = colors.outline,
-            cursorColor = colors.accent,
-        ),
-    )
+    Box {
+        OutlinedTextField(
+            value = filter,
+            onValueChange = setFilter,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).focusPlace(LogsTags.FILTER, field = true),
+            singleLine = true,
+            textStyle = PoctosTheme.type.monoSmall,
+            placeholder = { Text(stringResource(Res.string.logs_filter_placeholder)) },
+            leadingIcon = { Icon(PoctosIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
+            trailingIcon = if (filter.isNotEmpty()) {
+                { Spacer(Modifier.size(Dimensions.MinTouchTarget)) }
+            } else {
+                null
+            },
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = colors.accent,
+                unfocusedBorderColor = colors.outline,
+                cursorColor = colors.accent,
+            ),
+        )
+        if (filter.isNotEmpty()) {
+            IconAction(
+                PoctosIcons.Close,
+                stringResource(Res.string.logs_filter_clear),
+                clear,
+                Modifier.align(Alignment.CenterEnd),
+                tint = colors.textMuted,
+            )
+        }
+    }
 }
 
 /**
