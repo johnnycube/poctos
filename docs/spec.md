@@ -1316,11 +1316,16 @@ the user sees, and never sending a write twice.
   phone's: a machine whose clock runs behind looks away for longer, which refuses more, not less; one whose clock
   runs ahead is still held by the departure and the stage.
 
-  The check sees only the writes in this phone's action log, to the entries of this cluster: every entry imported
-  with the cluster's CA, which Talos makes per cluster, so a second import of the same cluster counts. It cannot see a
-  reboot from `talosctl`, from another phone, or from an entry removed since; after one of those, wait until the
-  machine is back before the next write. The 15 minutes are measured on the phone's wall clock, so a clock that jumps
-  forward ends them early.
+  The check sees only the writes in this phone's action log, to this cluster: through every entry imported with the
+  cluster's CA, which Talos makes per cluster, so a second import of the same cluster counts, and so does an entry
+  removed since (the log keeps the CA; only a row from before schema 4 is known by its entry alone). It cannot see a
+  reboot from `talosctl` or from another phone; after one of those, wait until the machine is back before the next
+  write. The 15 minutes are measured on the phone's wall clock, so a clock that jumps forward ends them early.
+
+  The follower's 15 seconds of "back" (see "After the write") count here too, but only while it counts them: a machine
+  it is still watching is not back for etcd either (`SeenLeaving.isSettling`). The judgement counts no 15 seconds of its
+  own. What flaps after a boot is Kubernetes' static pods, not etcd, whose service, leader and vote are asked directly, in
+  the sheet and again right before the send; and it answers once, so it would have to wait 15 seconds to count them.
 
   Which member is the node itself: the one its own etcd status names, and the one whose peer or client URLs carry
   one of its addresses, from discovery or the one dialled (`EtcdMember.of`). Talos names a member by the machine's
@@ -1369,8 +1374,9 @@ the user sees, and never sending a write twice.
 
 `SendMachineWrite` is the only way a write reaches a machine.
 
-1. It loads the cluster itself, checks the role and that the confirmation answers the action's friction. A
-   confirmation is made only by the ui-kit sheet (`Confirmation.Typed`).
+1. It loads the cluster itself, checks the role and that the confirmation answers the action's friction, and that no
+   earlier write holds the machine (see "One write at a time" below). A confirmation is made only by the ui-kit sheet
+   (`Confirmation.Typed`).
 2. It asks the window for a `WriteTicket`: single-use, for this cluster, node and action, valid 15 seconds, and bound
    to the lock epoch and to the window it was confirmed in. No window, no ticket: nothing is sent. The window, the
    app's one write authority, checks the role and the friction again from its own repository and spends the
@@ -1381,8 +1387,8 @@ the user sees, and never sending a write twice.
    say (`UNVERIFIED`): nothing was sent, so the outcome is "not sent", never unknown. A control plane node is judged
    again as the sheet judged it, since a member may have gone down, or been sent a write, in the meantime: a write that etcd's quorum or the only
    control plane node would not survive, or that poctos cannot judge, is not sent (`ETCD_QUORUM`). Then, without interruption
-   (`NonCancellable`): it checks the ticket, writes the "started" row of the action log, hands the ticket to the
-   session's `MachineWrites`, and writes the outcome row. The write channel first refuses a ticket another window
+   (`NonCancellable`): it checks the ticket, claims the machine, writes the "started" row of the action log, hands the
+   ticket to the session's `MachineWrites`, and writes the outcome row. The write channel first refuses a ticket another window
    issued (`issuedBy`), then takes the write with `takeSend()`, which refuses it after any lock or background since the
    confirmation, once its window closed, even if a new one is open, after 15 seconds, and the second time; then it
    refuses a ticket for another cluster. talos-kmp's writer then asks the channel's `TicketCheck` right before every
@@ -1401,7 +1407,9 @@ the user sees, and never sending a write twice.
    A sender with no answer by then, and the bound, end as an unknown outcome (`SESSION_CLOSED`, `TIMEOUT`), logged as such.
    So does anything the library throws,
    since the request may have left before it threw (`EXCEPTION`), and a cancellation from inside the library
-   (`SENDER_CANCELLED`): the "started" row always gets its outcome, and nothing escapes to the screen.
+   (`SENDER_CANCELLED`): the "started" row always gets its outcome, and nothing escapes to the screen. "Not sent" is said
+   only where `SendMachineWrite` knows that the send had not begun, also for a cancellation: one that comes out of the
+   action log after the send changes nothing in what the node answered. The screen decides none of this.
 
 A lock closes the confirmation sheet, or the sheet still being prepared, and what was typed in it: it closed the window the
 sheet was opened in, and behind the unlock nothing from before it may wait with a button to confirm. The progress view stays.
@@ -1411,17 +1419,41 @@ send says that the window closed and sends nothing.
 The typed hostname is in no saved state. It lives with its sheet, in `MachineWritesViewModel`: a rotation keeps it, and a
 closed sheet, a lock and the end of the process lose it, so the next sheet always asks for the whole name.
 
-One tap sends one write: the sheet closes into the progress view before the call starts. While a write to a node is
-under way or followed, that node's actions are disabled, however its progress view was closed (Esc, Back, the gesture,
-a tap beside it, its buttons): the rule is `MachineWritesViewModel`'s, not the view's (`WriteProgress.holds`). Behind a
-closed view the write and its following go on, and the Actions say that a write is under way and until when, with **Show
-progress**. It has an end, so nobody is locked out: the write's answer, which comes within the send's bound; then the
-machine back or off, or 10 minutes after the answer (`LATE_AFTER`), when the following behind a closed view stops. While
-the app is locked nothing is followed, and the 10 minutes go on. A refusal, a write not sent and an unknown outcome hold
-nothing once their view is closed: to send again after an unknown outcome is the user's decision, with a confirmation
-that names it. The hold has limits: it is that of one registration of the cluster and one run of the screen. The same
-cluster imported twice, a restarted app and a machine that discovery reports under another name start without it; a second
-write then still needs a window and its own whole confirmation (backlog P2-34).
+One tap sends one write: the sheet closes into the progress view before the call starts.
+
+**One write at a time** (P2-34). While an earlier write of this phone to a machine has no end, `SendMachineWrite` sends
+that machine nothing: the write ends as "not sent" (`EARLIER_WRITE`), with its row. `MachineHolds`, one for the app, owns
+the rule.
+
+- *What holds.* A write without an answer, and an accepted one until its machine was seen back or off. A refusal, a
+  write not sent and an unknown outcome hold nothing: to send again after an unknown outcome is the user's decision, with
+  a confirmation that names it. That outcome is asked for the same machine as below, not only for this registration, and
+  asked again after the claim, since another send may have ended unknown in between.
+- *It always ends.* An accepted write holds for 10 minutes after its answer at most (`MachineHolds.AT_MOST`, the
+  `LATE_AFTER` of the follower), one without an answer for 10 minutes after its start, though the send's bound answers
+  long before. There is no way past the hold but these.
+- *The same machine* (`SameMachine`) is one in the same cluster, by the CA as for etcd above, at the same address or with
+  the same hostname, the one the node itself gave. One of the two is enough: when they disagree, after a new DHCP lease
+  or a rename, poctos takes the careful side and holds. So an address that went to another machine of the cluster is held
+  for those minutes too. Two machines that share neither never hold each other, and a machine behind another CA is another
+  one at whatever address. Both changed at once is a new machine to poctos.
+- *Two at once.* The check and the claim are one step on one list in memory (compare and set), right before the "started"
+  row. Of two confirmed sends exactly one goes out.
+- *After a restart* the action log says what holds: an accepted write until its 10 minutes have passed, or the machine is
+  seen back; a "started" row without an outcome is unknown. A log that cannot be read sends nothing (`LOG_UNAVAILABLE`).
+  The log has no row for "back", so a machine seen back before the restart is held again until its 10 minutes are over or
+  it is seen leaving and back.
+- *The clock.* A write of this run is measured on a clock that counts deep sleep and cannot be set. One of an earlier run
+  has only its wall clock time: from the first look on it is measured like the others, and a time in the future, from a
+  clock set back, counts as now. So it holds 10 minutes from the first look of a run and not for good. A clock set
+  forward while the app was not running ends it early.
+
+The screen only shows that. While a write holds a machine, its actions are disabled, whichever screen, registration or run
+of the app sent it and however its progress view was closed, and the Actions say which write, how long ago and for how many
+minutes more at most. **Show progress** opens the view of an accepted write; a screen that did not send it follows the
+machine too, so it ends the hold when it sees it back. A write without an answer that another screen sent has no view
+here. While the app is locked nothing is followed, and the 10 minutes go on. The actions stay off for the moment it takes
+to read the log. A write from another phone or from `talosctl` is not seen.
 
 **One write authority.** The app has one write authority, built by its graph: one `WriteWindow`, whose
 re-authentication verifier is fixed when it is built, on the graph's `ClusterRepository`. The guarantee is identity,
@@ -1739,10 +1771,10 @@ read, which `checkCompileClasspaths` judges on what each compilation resolves.
 ### The action log
 
 A table of the database, never uploaded. A sent write has two rows under one attempt id: "started" before the call
-(time, cluster id and name, the certificate's roles, node, hostname, action), then its outcome:
+(time, cluster id and name, its CA's SHA-256, the certificate's roles, node, hostname, action), then its outcome:
 accepted with the actor id, refused with the reason, or unknown with what made it so (`TIMEOUT`, `SESSION_CLOSED`, a
 gRPC status). A confirmed write that was not sent gets one row, "not sent", with why (`WINDOW_CLOSED`, `LAPSED`, `TICKET_REFUSED`,
-a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`). A "started" row without an outcome, after the
+a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`, `EARLIER_WRITE`). A "started" row without an outcome, after the
 process died, reads as "outcome unknown". Never a server message beyond a short status, never a key. The table is
 append-only and keeps its newest 5,000 rows; triggers refuse an update and the deletion of a newer row. The rows
 outlive their cluster. The table has no column for an installer image and its check allows only the actions
@@ -1757,7 +1789,10 @@ Three outcomes, each shown as such, never mixed:
 
 - **Accepted.** "Reboot of talos-worker-2 started." The progress view then polls `machineStatus` of the node every 3
   seconds and shows each step it saw: leaving (rebooting, shutting down, upgrading), out of reach, booting, running
-  and ready. It ends when the node is running and ready again after it was seen leaving. A shutdown ends when the node has been
+  and ready. It ends when the node, after it was seen leaving, has been running and ready for 15 seconds without a break
+  (`READY_FOR`): Talos can say ready, a look later not ready for its static pods, and ready again 15 seconds after that.
+  Until then the view says that it answers again and that poctos watches. Not ready, another stage, a failure, a lock and
+  15 seconds without a look start them again; the hold on the machine ends with them, not before. A shutdown ends when the node has been
   out of reach for 30 seconds: "talos-worker-2 is off. Power it on to bring it back." After 10 minutes without the end
   it says "talos-worker-2 is not back yet" and keeps polling. After a shutdown, once the node was
   seen leaving, any failure to reach it counts as out of reach, since a machine half shut down can fail TLS or refuse
@@ -1795,7 +1830,11 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   through another entry with the cluster's CA counts, a machine not running does not count, and the node's own member is
   found by its address in the member's URLs, by its short name only without one, and refused when it is not known), the
   strictest friction of a server's registrations (Q96, `WriteDecisionsTest`, `ConfirmedServerTest`), the follower.
-  `WriteGateArchitectureTest` keeps the domain's side narrow.
+  `WriteGateArchitectureTest` keeps the domain's side narrow. `OneWriteAtATimeTest` is the hold: a second registration,
+  one removed and imported again, the address or the name alone, another machine, another CA, two sends at once (also on
+  many threads), a restart, a wall clock that jumps either way, the end after 10 minutes, the first ready that frees
+  nothing, an unknown outcome through another registration, a cancellation out of the log after the send.
+  `WriteAuthorityWiringTest` holds the app to one `MachineHolds`.
 - ViewModel: the window (opens only with a fresh authentication, closes on time, background and lock, checked at send
   time), one write per confirmation, no retry after an unknown outcome, the progress from a scripted `machineStatus`
   sequence.
@@ -1835,7 +1874,8 @@ Not sent (the window closed, the app locked, the session did not open) says why 
     those 30 seconds it reads booting and then back.
   - A reboot that never arrived, outcome unknown, reads "waiting" for as long as it was followed (33 s).
   - "Back" can come too early: after 6 of 15 reboots Talos said running and ready, a second or two later not ready
-    for its static pods, and ready again 15 s after that. After 5 of them the follow had ended at the first.
+    for its static pods, and ready again 15 s after that. After 5 of them the follow had ended at the first. Since P2-34
+    it ends after 15 s of ready without a break, so the times above are 15 s longer; not run again on the machine.
 - Live, the write channel (`LiveWriteChannelTest`, M4-5 step A4), on the same guard and the same cluster: what the
   channel's check decides about attempts that really leave, every write to a worker. Reboot and shutdown leave once and
   end as Talos refused them, two rows in the action log. The endpoint stored with `https://`, a trailing slash, an
@@ -1853,8 +1893,8 @@ Not sent (the window closed, the app locked, the session did not open) says why 
 
 ## Persistence
 
-SQLDelight schema v3 under SQLCipher with three tables. `cluster`: id, name, endpoints, nodes, CA PEM, CA SHA-256,
-roles, certificate expiry, key algorithm, added at. `action_log` (since 0.6, migration `1.sqm`): the writes, see "The
+SQLDelight schema v4 under SQLCipher with three tables. `cluster`: id, name, endpoints, nodes, CA PEM, CA SHA-256,
+roles, certificate expiry, key algorithm, added at. `action_log` (since 0.6, migration `1.sqm`; the cluster's CA since `3.sqm`, null in older rows): the writes, see "The
 action log". `list_sort` (since Q117, migration `2.sqm`): the sort of a list per cluster, its column's name and
 direction, removed with its cluster (`ON DELETE CASCADE`); a row for a cluster that is not stored is not written.
 Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per

@@ -19,7 +19,10 @@ CREATE TABLE action_log (
     action TEXT NOT NULL CHECK (action IN ('REBOOT', 'SHUTDOWN')),
     outcome TEXT NOT NULL CHECK (outcome IN ('STARTED', 'ACCEPTED', 'REFUSED', 'UNKNOWN', 'NOT_SENT')),
     -- A fixed word (TIMEOUT, PERMISSION_DENIED, ...) or Talos's actor id; never a server's message.
-    detail TEXT
+    detail TEXT,
+    -- The CA of the cluster it went to, as in the cluster table: two registrations with one CA are one cluster, also once
+    -- one was removed. Null in the rows from before schema 4, which know their cluster by its registration only.
+    ca_sha256 TEXT
 );
 
 CREATE INDEX action_log_machine ON action_log (cluster_id, node, seq);
@@ -38,22 +41,30 @@ BEGIN
 END;
 
 insert:
-INSERT INTO action_log (at, attempt, cluster_id, cluster_name, roles, node, hostname, action, outcome, detail)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO action_log (at, attempt, cluster_id, cluster_name, roles, node, hostname, action, outcome, detail, ca_sha256)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- Both queries below name one machine as SameMachine.isIn does: in the cluster with this CA (a row from before the CA was
+-- kept: sent through one of its registrations), at one of these addresses or under this hostname.
 
 -- Every row of the newest attempt on one machine that was sent: one with a started row.
 selectLatestSent:
 SELECT * FROM action_log
 WHERE attempt = (
-  SELECT attempt FROM action_log WHERE cluster_id = :cluster AND node = :node AND outcome = 'STARTED' ORDER BY seq DESC LIMIT 1
+  SELECT attempt FROM action_log
+  WHERE outcome = 'STARTED' AND ((ca_sha256 = :ca) OR (ca_sha256 IS NULL AND cluster_id IN :registrations))
+    AND (node IN :nodes OR (length(hostname) > 0 AND hostname = :hostname))
+  ORDER BY seq DESC LIMIT 1
 )
 ORDER BY seq;
 
 -- Every row of each attempt on one machine whose started row is later than :since, oldest first.
 selectSentSince:
 SELECT * FROM action_log
-WHERE cluster_id = :cluster AND node = :node AND attempt IN (
-  SELECT attempt FROM action_log WHERE cluster_id = :cluster AND node = :node AND outcome = 'STARTED' AND at > :since
+WHERE attempt IN (
+  SELECT attempt FROM action_log
+  WHERE outcome = 'STARTED' AND at > :since AND ((ca_sha256 = :ca) OR (ca_sha256 IS NULL AND cluster_id IN :registrations))
+    AND (node IN :nodes OR (length(hostname) > 0 AND hostname = :hostname))
 )
 ORDER BY seq;
 

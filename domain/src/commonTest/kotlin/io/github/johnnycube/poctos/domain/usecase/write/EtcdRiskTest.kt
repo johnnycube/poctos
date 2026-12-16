@@ -21,6 +21,8 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -136,7 +138,7 @@ class EtcdRiskTest {
         kit.openWindow()
         rebootFirst()
         kit.time.advanceBy(10.seconds)
-        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
         kit.session.statusScript[WriteKit.controlPlane.node] = ArrayDeque(listOf(Outcome.Success(MachineStatus(MachineStage.REBOOTING, false, emptyList()))))
         follow(kit.cluster.id, WriteKit.controlPlane.node, follow.start(MachineActionKind.REBOOT)).first()
         kit.session.statusScript.remove(WriteKit.controlPlane.node)
@@ -144,6 +146,37 @@ class EtcdRiskTest {
         kit.openWindow()
         firstIs(Step(MachineStage.RUNNING, ready = true, etcd = etcd("Running", ServiceHealth.HEALTHY, kit.time.now() - 30.seconds)))
         assertIs<WritePlan.Ready>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+    }
+
+    /** P2-34: the follower has not called the machine back yet, so neither does the judgement; once it did, or stopped, it may. */
+    @Test
+    fun aMachineTheFollowerStillWatchesIsNotBack() = runTest {
+        for (stays in listOf(true, false)) {
+            kit.openWindow()
+            kit.time.advanceBy(EtcdRisk.AWAY_FOR)
+            kit.openWindow()
+            rebootFirst()
+            val node = WriteKit.controlPlane.node
+            val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
+            val leaving = Outcome.Success(MachineStatus(MachineStage.REBOOTING, false, emptyList()))
+            kit.time.advanceBy(10.seconds)
+            kit.session.statusScript[node] = ArrayDeque(listOf(leaving, Outcome.Success(Fixtures.runningStatus())))
+            val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT))
+            val last = states.take(2).toList().last()
+            assertEquals(FollowStep.SETTLING, last.step)
+            firstIs(Step(MachineStage.RUNNING, ready = true, etcd = etcd("Running", ServiceHealth.HEALTHY, null)))
+            assertIs<WritePlan.Refused>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+            if (stays) {
+                repeat(5) {
+                    kit.time.advanceBy(FollowMachineWrite.POLL)
+                    follow(kit.cluster.id, node, last).first()
+                }
+                assertIs<WritePlan.Refused>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT), "each look after a pause starts again")
+            }
+            kit.time.advanceBy(FollowMachineWrite.READY_FOR)
+            assertIs<WritePlan.Ready>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
+            kit.session.statusScript.remove(node)
+        }
     }
 
     @Test

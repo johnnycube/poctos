@@ -91,9 +91,11 @@ import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
 import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteHold
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteWindows
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.RequestWriteWindow
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.feature.clusters.AddClusterTags
 import io.github.johnnycube.poctos.feature.logs.LINE_SHEET_TAG
@@ -729,6 +731,7 @@ class DemoGraph(app: AppGraph) : AppGraph by app {
     private val reauth = FakeReauth()
     private val marks = TestTimeSource()
     private val authority = TestWriteAuthority(marks, reauth, clusters)
+    private val holds = MachineHolds(log, time, marks)
     private val certificates = CheckCertificates(FakeCertificateDates(), time)
     private val store = ClusterStore(clusters, vault)
     val homelab: FakeClusterSession get() = sessions.session(DemoTalos.homelab.id)
@@ -778,10 +781,11 @@ class DemoGraph(app: AppGraph) : AppGraph by app {
         ObserveWriteAccess(clusters, authority.window),
         RequestWriteWindow(clusters, authority.window, reauth, authority.openWriteWindow),
         CloseWriteWindow(authority.window),
-        ObserveLastWrite(log),
+        ObserveLastWrite(clusters, log),
+        ObserveWriteHold(clusters, holds),
         PlanMachineWrite(clusters, sessions, authority.window, log, seen, time),
-        authority.sendMachineWrite(clusters, sessions, log, seen, time, SequentialIds("attempt-")),
-        FollowMachineWrite(sessions, marks, seen, time),
+        authority.sendMachineWrite(clusters, sessions, log, seen, time, SequentialIds("attempt-"), holds),
+        FollowMachineWrite(sessions, marks, seen, time, holds),
         ObserveReloads(sessions),
         whileUnlocked,
     )

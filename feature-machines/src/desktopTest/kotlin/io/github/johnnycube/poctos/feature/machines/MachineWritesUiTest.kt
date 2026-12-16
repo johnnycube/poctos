@@ -106,12 +106,16 @@ class MachineWritesUiTest {
         setContent {
             PoctosTheme(ThemeVariant.DARK) { MachineScreenWithWrites(WriteSamples.workerState, {}, state, { intents += it }) }
         }
-        for (hidden in listOf(WriteSamples.sendingHidden, WriteSamples.leavingHidden)) {
+        val words = mapOf(
+            WriteSamples.sendingHidden to "A reboot of this machine is under way. No other write until",
+            WriteSamples.leavingHidden to "A reboot was sent to this machine 3 min ago. No other write until poctos has seen how it ended, for 7 min more at most.",
+        )
+        for ((hidden, text) in words) {
             state = hidden
             waitForIdle()
             onNodeWithTag(WriteTags.PROGRESS).assertDoesNotExist()
             MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
-            onNodeWithText("A reboot of this machine is under way. No other write until", substring = true).assertExists()
+            onNodeWithText(text, substring = true).assertExists()
         }
         onNodeWithTag(WriteTags.SHOW_PROGRESS).performScrollTo().performClick()
         assertEquals(listOf<WriteIntent>(WriteIntent.ShowProgress), intents)
@@ -122,6 +126,29 @@ class MachineWritesUiTest {
             onNodeWithText("Show progress says what poctos saw of the last reboot.").assertExists()
             onNodeWithTag(WriteTags.SHOW_PROGRESS).assertExists()
         }
+    }
+
+    /** P2-34: another screen, another registration or an earlier run of the app sent it. The Actions are off and say which. */
+    @Test
+    fun aWriteSentElsewhereKeepsTheActionsOffAndIsNamed() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var state by mutableStateOf(WriteSamples.sentElsewhere)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(state, { intents += it }) } }
+        MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
+        onNodeWithText("A reboot of this machine is under way. No other write until", substring = true).assertExists()
+        onNodeWithTag(WriteTags.SHOW_PROGRESS).assertDoesNotExist()
+        state = WriteSamples.acceptedElsewhere
+        waitForIdle()
+        MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
+        onNodeWithText("A reboot was sent to this machine just now. No other write until poctos has seen how it ended, for 10 minutes at most.").assertExists()
+        onNodeWithTag(WriteTags.SHOW_PROGRESS).performClick()
+        assertEquals(listOf<WriteIntent>(WriteIntent.ShowProgress), intents)
+    }
+
+    /** P2-34: until the log said whether a write holds the machine, the actions are off. */
+    @Test
+    fun theActionsAreOffUntilTheHoldIsRead() = runDesktopComposeUiTest(width = 400, height = 900) {
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(WriteSamples.open.copy(checkingHold = true), { intents += it }) } }
+        MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
     }
 
     @Test

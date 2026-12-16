@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.MachineStage
@@ -33,11 +34,13 @@ import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteHold
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.RequestWriteWindow
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.navigation.Route
@@ -67,6 +70,8 @@ import kotlinx.coroutines.test.runTest
 class MachineWritesViewModelTest {
     private val worker = Route.Machine(DemoTalos.homelab.id, "10.20.0.21", "talos-worker-1", controlPlane = false)
     private val controlPlane = Route.Machine(DemoTalos.homelab.id, "10.20.0.12", "talos-cp-2", controlPlane = true)
+    /** [worker] through a second import of its cluster. */
+    private val workerAgain = worker.copy(cluster = ClusterId("homelab-again"))
     private val scopes = mutableListOf<CoroutineScope>()
 
     private inner class Kit(
@@ -74,8 +79,9 @@ class MachineWritesViewModelTest {
         role: TalosRole = TalosRole.ADMIN,
         ids: IdGenerator = SequentialIds("attempt-"),
     ) {
-        val clusters = FakeClusterRepository(listOf(DemoTalos.homelab.copy(identity = DemoTalos.homelab.identity.copy(roles = Fixtures.roles(role)))))
-        val sessions = FakeClusterSessions(script = DemoTalos::script)
+        private val homelab = DemoTalos.homelab.copy(identity = DemoTalos.homelab.identity.copy(roles = Fixtures.roles(role)))
+        val clusters = FakeClusterRepository(listOf(homelab, homelab.copy(id = workerAgain.cluster, name = "homelab again")))
+        val sessions = FakeClusterSessions { id, session -> DemoTalos.script(if (id == workerAgain.cluster) homelab.id else id, session) }
         val reauth = FakeReauth()
         val authority = TestWriteAuthority(scope.testScheduler.timeSource, verifier = reauth, clusters = clusters)
         val window = authority.window
@@ -83,19 +89,26 @@ class MachineWritesViewModelTest {
         val time = TestTime()
         val seen = SeenLeaving()
         val session get() = sessions.session(DemoTalos.homelab.id)
-        val useCases = MachineWritesUseCases(
+        val useCases = useCases(ids)
+
+        /** The use cases of one run of the app: what was held in memory is gone in the next one, the log is not. */
+        fun useCases(
+            ids: IdGenerator,
+            holds: MachineHolds = MachineHolds(log, time, scope.testScheduler.timeSource),
+        ) = MachineWritesUseCases(
             ObserveWriteAccess(clusters, window),
             RequestWriteWindow(clusters, window, reauth, authority.openWriteWindow),
             CloseWriteWindow(window),
-            ObserveLastWrite(log),
+            ObserveLastWrite(clusters, log),
+            ObserveWriteHold(clusters, holds),
             PlanMachineWrite(clusters, sessions, window, log, seen, time),
-            authority.sendMachineWrite(clusters, sessions, log, seen, time, ids),
-            FollowMachineWrite(sessions, scope.testScheduler.timeSource, seen, time),
+            authority.sendMachineWrite(clusters, sessions, log, seen, time, ids, holds),
+            FollowMachineWrite(sessions, scope.testScheduler.timeSource, seen, time, holds),
             ObserveReloads(sessions),
             WhileUnlocked(sessions),
         )
 
-        fun viewModel(route: Route.Machine = worker): MachineWritesViewModel {
+        fun viewModel(route: Route.Machine = worker, useCases: MachineWritesUseCases = this.useCases): MachineWritesViewModel {
             val vmScope = CoroutineScope(UnconfinedTestDispatcher(scope.testScheduler))
             scopes += vmScope
             return MachineWritesViewModel(route, useCases, vmScope)
@@ -248,6 +261,9 @@ class MachineWritesViewModelTest {
         assertIs<WriteResult.Accepted>(progress.result)
         assertTrue(vm.state.value.busy)
         advanceTimeBy(10.seconds)
+        assertEquals(FollowStep.SETTLING, vm.state.value.progress?.follow?.step)
+        assertTrue(vm.state.value.underWay, "ready for a moment is not back")
+        advanceTimeBy(FollowMachineWrite.READY_FOR)
         assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step)
         assertEquals(ActionOutcome.ACCEPTED, vm.state.value.lastWrite?.outcome)
         vm.onIntent(WriteIntent.DismissProgress)
@@ -281,6 +297,9 @@ class MachineWritesViewModelTest {
         assertIs<WriteResult.Accepted>(vm.state.value.progress?.result)
         assertTrue(vm.state.value.underWay)
         advanceTimeBy(10.seconds)
+        assertEquals(FollowStep.SETTLING, vm.state.value.progress?.follow?.step)
+        assertTrue(vm.state.value.underWay, "ready for a moment is not back")
+        advanceTimeBy(FollowMachineWrite.READY_FOR)
         assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step)
         assertFalse(vm.state.value.underWay)
         assertTrue(vm.state.value.busy)
@@ -325,6 +344,9 @@ class MachineWritesViewModelTest {
         kit.assertNoOtherWrite(vm, "accepted, and followed behind the closed view")
 
         advanceTimeBy(10.seconds)
+        assertEquals(FollowStep.SETTLING, vm.state.value.progress?.follow?.step)
+        assertTrue(vm.state.value.underWay, "ready for a moment is not back")
+        advanceTimeBy(FollowMachineWrite.READY_FOR)
         assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step, "the follow goes on behind the closed view")
         assertFalse(vm.state.value.busy)
         assertFalse(vm.state.value.underWay)
@@ -375,6 +397,8 @@ class MachineWritesViewModelTest {
         assertTrue(vm.state.value.busy)
         // The session after the unlock is a new one, whose machine runs.
         kit.sessions.resume()
+        assertTrue(vm.state.value.busy)
+        advanceTimeBy(FollowMachineWrite.READY_FOR + 1.seconds)
         assertEquals(FollowStep.BACK, vm.state.value.progress?.follow?.step)
         assertEquals(true, vm.state.value.progress?.hidden)
         assertFalse(vm.state.value.busy)
@@ -602,5 +626,138 @@ class MachineWritesViewModelTest {
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
         assertNull(vm.state.value.sheet)
         runCurrent()
+    }
+
+    // P2-34: the hold is the domain's; a write that this screen did not send is shown and followed here too.
+
+    private fun assertFrozen(vm: MachineWritesViewModel, why: String) {
+        assertTrue(vm.state.value.busy, why)
+        assertTrue(vm.state.value.underWay, why)
+        MachineActionKind.entries.forEach { vm.onIntent(WriteIntent.Start(it)) }
+        assertNull(vm.state.value.sheet, why)
+    }
+
+    @Test
+    fun aWriteSentThroughAnotherRegistrationHoldsTheActionsHereToo() = runWrites {
+        val kit = Kit(this)
+        val there = kit.viewModel()
+        val here = kit.viewModel(workerAgain)
+        kit.sessions.session(workerAgain.cluster).statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING), running()))
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        kit.session.writes.hold = CompletableDeferred()
+        there.onIntent(WriteIntent.OpenWindow)
+        here.onIntent(WriteIntent.OpenWindow)
+        assertFalse(here.state.value.busy)
+        there.reboot()
+        assertFrozen(here, "no answer yet")
+        assertEquals(false, here.state.value.hold?.accepted)
+        assertNull(here.state.value.progress, "there is nothing to follow yet")
+
+        kit.session.writes.release()
+        assertFrozen(here, "accepted")
+        assertEquals(MachineActionKind.REBOOT, here.state.value.hold?.action)
+        assertEquals(true, here.state.value.progress?.hidden, "followed, and no view opens by itself")
+        here.onIntent(WriteIntent.ShowProgress)
+        assertEquals(FollowStep.LEAVING, here.state.value.progress?.follow?.step)
+        here.onIntent(WriteIntent.DismissProgress)
+        assertFrozen(here, "its view closed again")
+
+        // This screen sees it back, and that frees the other one, whose own polls still see it leaving.
+        there.onIntent(WriteIntent.DismissProgress)
+        assertTrue(there.state.value.busy)
+        advanceTimeBy(FollowMachineWrite.READY_FOR + 10.seconds)
+        assertEquals(FollowStep.BACK, here.state.value.progress?.follow?.step)
+        assertFalse(here.state.value.busy)
+        assertFalse(there.state.value.busy)
+        assertEquals(0, kit.sessions.session(workerAgain.cluster).writes.sent.size)
+    }
+
+    @Test
+    fun aWriteFromBeforeTheRestartHoldsTheActionsUntilTheMachineIsBack() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        val before = kit.viewModel()
+        before.onIntent(WriteIntent.OpenWindow)
+        before.reboot()
+        scopes.forEach { it.cancel() }
+
+        kit.time.advanceBy(3.minutes)
+        val after = kit.viewModel(useCases = kit.useCases(SequentialIds("later-")))
+        assertFrozen(after, "accepted before the restart")
+        assertEquals(listOf(3.minutes, 7.minutes), after.state.value.hold?.let { listOf(it.sentAgo, it.left) })
+        after.onIntent(WriteIntent.ShowProgress)
+        assertIs<WriteResult.Accepted>(after.state.value.progress?.result)
+        assertEquals(FollowStep.LEAVING, after.state.value.progress?.follow?.step)
+        after.onIntent(WriteIntent.DismissProgress)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(running()))
+        advanceTimeBy(FollowMachineWrite.READY_FOR + 5.seconds)
+        assertFalse(after.state.value.busy)
+        after.reboot()
+        assertEquals(2, kit.session.writes.sent.size)
+    }
+
+    /** A machine that was back before poctos looked again: nothing proves it, so the 10 minutes are the end. */
+    @Test
+    fun aWriteFromBeforeTheRestartEndsWithItsTenMinutes() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(running()))
+        val before = kit.viewModel()
+        before.onIntent(WriteIntent.OpenWindow)
+        before.reboot()
+        scopes.forEach { it.cancel() }
+        kit.time.advanceBy(3.minutes)
+        val after = kit.viewModel(useCases = kit.useCases(SequentialIds("later-")))
+        advanceTimeBy(7.minutes - 1.seconds)
+        assertFrozen(after, "never seen leaving")
+        advanceTimeBy(10.seconds)
+        assertFalse(after.state.value.busy)
+        assertFalse(after.state.value.underWay)
+    }
+
+    /** Whatever the screen let through: the domain refuses, the view says so, and then the Actions show the earlier write. */
+    @Test
+    fun aSheetThatWasOpenWhenAnotherWriteWentOutSendsNothing() = runWrites {
+        val kit = Kit(this)
+        kit.sessions.session(workerAgain.cluster).statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        val there = kit.viewModel()
+        val here = kit.viewModel(workerAgain)
+        there.onIntent(WriteIntent.OpenWindow)
+        here.onIntent(WriteIntent.OpenWindow)
+        here.onIntent(WriteIntent.Start(MachineActionKind.SHUTDOWN))
+        assertIs<WritePlan.Ready>(here.state.value.sheet?.plan)
+        there.reboot()
+        here.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        assertEquals(WriteResult.NotSent(NotSentReason.EARLIER_WRITE), here.state.value.progress?.result)
+        here.onIntent(WriteIntent.DismissProgress)
+        assertFrozen(here, "the earlier write goes on")
+        assertEquals(MachineActionKind.REBOOT, here.state.value.progress?.action, "the view is the earlier write's")
+        assertIs<WriteResult.Accepted>(here.state.value.progress?.result)
+    }
+
+    @Test
+    fun theActionsWaitUntilItIsKnownWhetherAWriteHoldsTheMachine() = runWrites {
+        val kit = Kit(this)
+        val read = CompletableDeferred<Unit>()
+        kit.log.onRead = { read.await() }
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        assertTrue(vm.state.value.busy)
+        assertFalse(vm.state.value.underWay, "nothing is said to be under way")
+        read.complete(Unit)
+        assertFalse(vm.state.value.busy)
+    }
+
+    /** Decision 8: the write went out, and only then something was cancelled. "Not sent" would invite a second one. */
+    @Test
+    fun aCancellationAfterTheSendIsNeverCalledNotSent() = runWrites {
+        val kit = Kit(this)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        kit.log.onAppend = { if (it.outcome == ActionOutcome.ACCEPTED) throw CancellationException("the database closed") }
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.reboot()
+        assertIs<WriteResult.Accepted>(vm.state.value.progress?.result)
+        vm.onIntent(WriteIntent.DismissProgress)
+        kit.assertNoOtherWrite(vm, "followed")
     }
 }

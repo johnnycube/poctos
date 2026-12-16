@@ -15,13 +15,19 @@ class ObserveLastWriteTest {
     private val kit = WriteKit()
     private val at = Instant.parse("2026-12-08T14:02:00Z")
 
-    private fun row(attempt: String, outcome: ActionOutcome, detail: String? = null, node: String = WriteKit.worker.node) = ActionLogEntry(
-        at, attempt, kit.cluster.id, "homelab", listOf("os:admin"), node, "talos-worker-1", MachineActionKind.REBOOT, outcome, detail,
+    private fun row(
+        attempt: String,
+        outcome: ActionOutcome,
+        detail: String? = null,
+        node: String = WriteKit.worker.node,
+        hostname: String = WriteKit.worker.hostname,
+    ) = ActionLogEntry(
+        at, attempt, kit.cluster.id, "homelab", listOf("os:admin"), node, hostname, MachineActionKind.REBOOT, outcome, detail,
     )
 
     @Test
     fun aStartedRowWithoutItsOutcomeReadsAsUnknown() = runTest {
-        ObserveLastWrite(kit.log)(kit.cluster.id, WriteKit.worker.node).test {
+        ObserveLastWrite(kit.clusters, kit.log)(kit.cluster.id, WriteKit.worker).test {
             assertNull(awaitItem())
             kit.log.append(row("a1", ActionOutcome.STARTED))
             assertEquals(LastWrite("a1", at, MachineActionKind.REBOOT, ActionOutcome.UNKNOWN, LastWrite.NO_OUTCOME), awaitItem())
@@ -38,15 +44,15 @@ class ObserveLastWriteTest {
         kit.log.append(row("a1", ActionOutcome.STARTED))
         kit.log.append(row("a1", ActionOutcome.UNKNOWN, "TIMEOUT"))
         kit.log.append(row("a2", ActionOutcome.NOT_SENT, "WINDOW_CLOSED"))
-        ObserveLastWrite(kit.log)(kit.cluster.id, WriteKit.worker.node).test {
+        ObserveLastWrite(kit.clusters, kit.log)(kit.cluster.id, WriteKit.worker).test {
             assertEquals(LastWrite("a1", at, MachineActionKind.REBOOT, ActionOutcome.UNKNOWN, "TIMEOUT"), awaitItem())
         }
     }
 
     @Test
     fun anotherMachinesWriteIsNotThisOnes() = runTest {
-        kit.log.append(row("a1", ActionOutcome.UNKNOWN, "TIMEOUT", node = "10.20.0.22"))
-        ObserveLastWrite(kit.log)(kit.cluster.id, WriteKit.worker.node).test {
+        kit.log.append(row("a1", ActionOutcome.UNKNOWN, "TIMEOUT", node = "10.20.0.22", hostname = "talos-worker-2"))
+        ObserveLastWrite(kit.clusters, kit.log)(kit.cluster.id, WriteKit.worker).test {
             assertNull(awaitItem())
         }
     }

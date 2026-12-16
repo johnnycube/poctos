@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class FollowMachineWriteTest {
     private val node = WriteKit.worker.node
@@ -29,14 +30,15 @@ class FollowMachineWriteTest {
         kit.session.statusScript[node] = ArrayDeque(
             listOf(running, status(MachineStage.REBOOTING), gone, gone, status(MachineStage.BOOTING), status(MachineStage.RUNNING), running),
         )
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).toList()
         assertEquals(
-            listOf(FollowStep.WAITING, FollowStep.LEAVING, FollowStep.OUT_OF_REACH, FollowStep.OUT_OF_REACH, FollowStep.BOOTING, FollowStep.BOOTING, FollowStep.BACK),
+            listOf(FollowStep.WAITING, FollowStep.LEAVING, FollowStep.OUT_OF_REACH, FollowStep.OUT_OF_REACH, FollowStep.BOOTING, FollowStep.BOOTING) +
+                List(5) { FollowStep.SETTLING } + FollowStep.BACK,
             states.map { it.step },
         )
         assertTrue(states.last().done)
-        assertEquals((FollowMachineWrite.POLL * 6).inWholeMilliseconds, testScheduler.currentTime)
+        assertEquals((FollowMachineWrite.POLL * 6 + FollowMachineWrite.READY_FOR).inWholeMilliseconds, testScheduler.currentTime)
     }
 
     /**
@@ -49,10 +51,10 @@ class FollowMachineWriteTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         val mismatch = Outcome.Failure(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.2"), everyEndpoint = false))
         kit.session.statusScript[node] = ArrayDeque(listOf(running, mismatch, mismatch, status(MachineStage.BOOTING), running))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).toList()
         assertEquals(
-            listOf(FollowStep.WAITING, FollowStep.OUT_OF_REACH, FollowStep.OUT_OF_REACH, FollowStep.BOOTING, FollowStep.BACK),
+            listOf(FollowStep.WAITING, FollowStep.OUT_OF_REACH, FollowStep.OUT_OF_REACH, FollowStep.BOOTING) + List(5) { FollowStep.SETTLING } + FollowStep.BACK,
             states.map { it.step },
         )
         assertTrue(states.last().done)
@@ -67,7 +69,7 @@ class FollowMachineWriteTest {
     @Test
     fun aNameMissingOnEveryEndpointIsNoDeparture() {
         val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
         val mismatch = Outcome.Failure(TalosFailure.ServerNameMismatch("talos.lan", listOf("10.0.0.2"), everyEndpoint = true))
         val state = follow.next(follow.start(MachineActionKind.REBOOT), mismatch)
         assertEquals(FollowStep.WAITING, state.step)
@@ -79,7 +81,7 @@ class FollowMachineWriteTest {
     fun aShutdownEndsWhenTheMachineStaysOutOfReach() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.session.statusScript[node] = ArrayDeque(listOf(status(MachineStage.SHUTTING_DOWN), gone))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList()
         assertEquals(FollowStep.OFF, states.last().step)
         // Out of reach from the second poll, off once 30 seconds passed since.
@@ -89,7 +91,7 @@ class FollowMachineWriteTest {
     @Test
     fun aRebootOutOfReachIsNeverOff() {
         val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
         var state = follow.start(MachineActionKind.REBOOT)
         repeat(30) {
             state = follow.next(state, gone)
@@ -101,7 +103,7 @@ class FollowMachineWriteTest {
     @Test
     fun aMachineNeverSeenLeavingIsNoRestartSeenOnceLate() {
         val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
         var state = follow.next(follow.start(MachineActionKind.REBOOT), running)
         assertEquals(FollowStep.WAITING, state.step)
         assertFalse(state.noRestartSeen)
@@ -115,7 +117,7 @@ class FollowMachineWriteTest {
     @Test
     fun aMachineNotBackAfterTenMinutesIsLateAndStillFollowed() {
         val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
         var state = follow.next(follow.start(MachineActionKind.REBOOT), status(MachineStage.REBOOTING))
         kit.time.advanceBy(10.minutes)
         state = follow.next(state, gone)
@@ -128,7 +130,7 @@ class FollowMachineWriteTest {
     @Test
     fun aRefusedPollKeepsTheStepAndSaysWhy() {
         val kit = WriteKit()
-        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
         val leaving = follow.next(follow.start(MachineActionKind.REBOOT), status(MachineStage.REBOOTING))
         val refused = follow.next(leaving, Outcome.Failure(TalosFailure.PermissionDenied("no")))
         assertEquals(FollowStep.LEAVING, refused.step)
@@ -141,7 +143,7 @@ class FollowMachineWriteTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         val tls = Outcome.Failure(TalosFailure.TlsVersionUnsupported(everyEndpoint = true))
         kit.session.statusScript[node] = ArrayDeque(listOf(status(MachineStage.SHUTTING_DOWN), tls))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         assertEquals(FollowStep.OFF, follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList().last().step)
     }
 
@@ -150,7 +152,7 @@ class FollowMachineWriteTest {
     fun aShutdownThatOnlyEverFailsEndsMaybeOffInsteadOfPollingForever() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.session.statusScript[node] = ArrayDeque(listOf(Outcome.Failure(TalosFailure.Unauthenticated)))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val last = follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList().last()
         assertEquals(FollowStep.MAYBE_OFF, last.step)
         assertTrue(last.done)
@@ -161,9 +163,76 @@ class FollowMachineWriteTest {
     fun aRebootThatOnlyEverFailsKeepsLooking() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.session.statusScript[node] = ArrayDeque(listOf(Outcome.Failure(TalosFailure.Unauthenticated)))
-        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val seen = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).take(400).toList()
         assertTrue(seen.none { it.done })
         assertTrue(seen.last().late)
+    }
+
+    /**
+     * P2-34, as measured on Talos 1.14.8 on 16 December 2026: after 6 of 15 reboots the machine was running and ready, a
+     * look later not ready for its static pods, and ready again 15 seconds after that. It is back only when it stays so.
+     */
+    @Test
+    fun aMachineThatIsReadyAndThenNotIsNotBack() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        val notReady = status(MachineStage.RUNNING)
+        kit.session.statusScript[node] = ArrayDeque(listOf(status(MachineStage.REBOOTING), running) + List(5) { notReady } + running)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        val steps = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).toList().map { it.step }
+        assertEquals(
+            listOf(FollowStep.LEAVING, FollowStep.SETTLING) + List(5) { FollowStep.BOOTING } + List(5) { FollowStep.SETTLING } + FollowStep.BACK,
+            steps,
+        )
+    }
+
+    /** Whatever is not "running and ready" starts the 15 seconds again: another stage, out of reach, a look that failed. */
+    @Test
+    fun anyBreakStartsTheFifteenSecondsAgain() {
+        val breaks = listOf(
+            status(MachineStage.RUNNING), status(MachineStage.REBOOTING), status(MachineStage.BOOTING), status(MachineStage.MAINTENANCE),
+            status(MachineStage.UNKNOWN, ready = true), gone, Outcome.Failure(TalosFailure.PermissionDenied("no")),
+        )
+        for (between in breaks) {
+            val kit = WriteKit()
+            val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
+            var state = follow.next(follow.start(MachineActionKind.REBOOT), status(MachineStage.REBOOTING))
+            fun look(answer: Outcome<MachineStatus>) {
+                kit.time.advanceBy(FollowMachineWrite.POLL)
+                state = follow.next(state, answer)
+            }
+            repeat(5) { look(running) }
+            look(between)
+            assertTrue(state.step != FollowStep.SETTLING && !state.done, "$between: ${state.step}")
+            repeat(5) {
+                look(running)
+                assertEquals(FollowStep.SETTLING, state.step, "$between")
+            }
+            look(running)
+            assertEquals(FollowStep.BACK, state.step, "$between")
+        }
+    }
+
+    /** Nobody looked for a while (a lock, a phone that slept): that is no time without a break. */
+    @Test
+    fun aGapBetweenTwoLooksStartsTheFifteenSecondsAgain() = runTest {
+        val kit = WriteKit()
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
+        val leaving = follow.next(follow.start(MachineActionKind.REBOOT), status(MachineStage.REBOOTING))
+        val settling = follow.next(leaving, running)
+        kit.time.advanceBy(1.minutes)
+        assertEquals(FollowStep.SETTLING, follow.next(settling, running).step)
+
+        // Taken up again after a lock, however short: the same.
+        val again = WriteKit(timeSource = testScheduler.timeSource)
+        again.session.statusScript[node] = ArrayDeque(listOf(running))
+        val resumed = FollowMachineWrite(again.sessions, testScheduler.timeSource, again.seen, again.time, again.holds)
+        val before = resumed.start(MachineActionKind.REBOOT).copy(
+            seenLeaving = true,
+            step = FollowStep.SETTLING,
+            readySince = testScheduler.timeSource.markNow() - 14.seconds,
+            readyAt = testScheduler.timeSource.markNow(),
+        )
+        assertEquals(6, resumed(again.cluster.id, node, before).toList().size)
     }
 }

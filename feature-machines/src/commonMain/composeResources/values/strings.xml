@@ -188,6 +188,8 @@
     <string name="write_role_not_shutdown">This certificate's role, %1$s, may not shut down.</string>
     <string name="write_busy">A write to this machine is under way.</string>
     <string name="write_busy_hidden">A %1$s of this machine is under way. No other write until poctos has seen how it ended, or for about 10 minutes.</string>
+    <string name="write_hold_now">A %1$s was sent to this machine just now. No other write until poctos has seen how it ended, for %2$d minutes at most.</string>
+    <string name="write_hold">A %1$s was sent to this machine %2$d min ago. No other write until poctos has seen how it ended, for %3$d min more at most.</string>
     <string name="write_ended_hidden">Show progress says what poctos saw of the last %1$s.</string>
     <string name="write_show_progress">Show progress</string>
     <string name="write_last">Last write to this machine: %1$s, %2$s.</string>
@@ -231,11 +233,13 @@
     <string name="write_not_sent_other_machine">right before the send, the node at this address said it is another machine. Refresh the machines and open the right one.</string>
     <string name="write_not_sent_unverified">right before the send, the node could not say which machine it is.</string>
     <string name="write_not_sent_etcd">right before the send, etcd could no longer be shown to keep its quorum without this machine.</string>
+    <string name="write_not_sent_earlier">an earlier write to this machine has not ended yet. It holds the machine until poctos has seen how it ended, for 10 minutes at most.</string>
     <string name="write_not_sent_server_changed">The write would have gone to another server than the one you confirmed. Open the cluster and confirm again.</string>
     <string name="write_step_waiting">Waiting for the machine to leave running</string>
     <string name="write_step_leaving">Leaving: %1$s</string>
     <string name="write_step_out_of_reach">Out of reach</string>
     <string name="write_step_booting">Booting</string>
+    <string name="write_step_settling">%1$s answers again. poctos watches until it has been ready for 15 seconds.</string>
     <string name="write_step_back">%1$s is running and ready again.</string>
     <string name="write_step_off">%1$s is off. Power it on to bring it back.</string>
     <string name="write_step_maybe_off">%1$s could not be reached; it may be off. poctos stopped asking.</string>

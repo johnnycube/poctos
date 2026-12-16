@@ -13,6 +13,7 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlin.time.TimeSource
@@ -33,10 +34,11 @@ class WriteKit(roles: TalosRole = TalosRole.ADMIN, timeSource: TimeSource.WithCo
     val ids = SequentialIds("attempt-")
     val authority = TestWriteAuthority(timeSource ?: time, verifier = reauth, clusters = clusters)
     val window: WriteWindow = authority.window
+    val holds = MachineHolds(log, time, timeSource ?: time)
 
     /** The send use case on the kit's authority; [clusters] and [sessions] are its own, as the app's are. */
     fun send(clusters: ClusterRepository = this.clusters, sessions: ClusterSessions = this.sessions): SendMachineWrite =
-        authority.sendMachineWrite(clusters, sessions, log, seen, time, ids)
+        authority.sendMachineWrite(clusters, sessions, log, seen, time, ids, holds)
 
     fun openWindow() {
         checkNotNull(window.open(cluster.id, window.lockEpoch))

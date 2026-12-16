@@ -42,4 +42,12 @@ class WriteAuthorityWiringTest {
         assertTrue("the send use case confirms in the graph's window", graph.sendMachineWrite.confirmsWith(window))
         assertFalse(graph.sendMachineWrite.confirmsWith(TestWriteAuthority().window))
     }
+
+    /** P2-34: one hold for one machine in the whole app needs one holder: two would each let a write pass. */
+    @Test
+    fun everySendClaimsItsMachineInTheOneHolder() {
+        assertSame(graph.machineHolds, graph.machineHolds)
+        assertTrue(graph.sendMachineWrite.claimsIn(graph.machineHolds))
+        assertTrue("another use case of the graph too", graph.machineWritesUseCases.sendMachineWrite.claimsIn(graph.machineHolds))
+    }
 }

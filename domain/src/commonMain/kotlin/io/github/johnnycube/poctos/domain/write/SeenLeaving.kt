@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.domain.write
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlin.time.ComparableTimeMark
 import kotlin.time.Instant
 
 /**
@@ -15,9 +16,24 @@ import kotlin.time.Instant
  * Kept in memory for the life of the process, which is enough: a departure not seen in this run keeps the machine
  * away until `EtcdRisk.AWAY_FOR` has passed, the cautious side. The times are the phone's wall clock, as the action
  * log's are. Any thread may call it.
+ *
+ * It also keeps which machines a follower watches through their first seconds of "running and ready" ([settling]): the
+ * follower does not call such a machine back yet, so the judgement does not either.
  */
 class SeenLeaving {
     private val seen = MutableStateFlow<Map<Pair<ClusterId, String>, Instant>>(emptyMap())
+    private val settling = MutableStateFlow<Map<Pair<ClusterId, String>, ComparableTimeMark>>(emptyMap())
+
+    /** The machine answers again but may go once more: not back before [until]. Null ends that. */
+    fun settling(cluster: ClusterId, node: String, until: ComparableTimeMark?) {
+        settling.update { all -> if (until == null) all - (cluster to node) else all + ((cluster to node) to until) }
+    }
+
+    /** Whether a follower still waits for a machine at one of [nodes], under one of [clusters], to stay ready. */
+    fun isSettling(clusters: Collection<ClusterId>, nodes: Collection<String>): Boolean {
+        val all = settling.value
+        return clusters.any { cluster -> nodes.any { node -> all[cluster to node]?.hasPassedNow() == false } }
+    }
 
     fun record(cluster: ClusterId, node: String, at: Instant) {
         seen.update { all -> all + ((cluster to node) to maxOf(at, all[cluster to node] ?: at)) }

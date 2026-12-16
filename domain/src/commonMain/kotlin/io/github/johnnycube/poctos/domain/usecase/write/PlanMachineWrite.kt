@@ -107,8 +107,9 @@ class PlanMachineWrite(
             return WritePlan.OtherMachine(shown.node, shown.hostname, identity.hostname)
         }
         val target = WriteTarget(shown.node, identity.hostname, controlPlane = identity.machineType != MachineType.WORKER)
-        val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())?.takeIf { it.unknown }
-        val etcd = if (target.controlPlane) EtcdRisk.of(session, target, log, seen, EtcdRisk.entriesOf(clusters, config), clock.now()) else null
+        val same = EtcdRisk.entriesOf(clusters, config)
+        val previous = LastWrite.of(log.observeLatestSent(same.machine(target)).first())?.takeIf { it.unknown }
+        val etcd = if (target.controlPlane) EtcdRisk.of(session, target, log, seen, same, clock.now()) else null
         currentCoroutineContext().ensureActive()
         val remaining = when (etcd) {
             null -> null

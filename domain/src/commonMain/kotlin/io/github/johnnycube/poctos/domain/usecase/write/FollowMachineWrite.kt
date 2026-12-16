@@ -8,14 +8,15 @@ import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
+import io.github.johnnycube.poctos.domain.write.WriteHold
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlin.time.Clock
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -29,7 +30,12 @@ enum class FollowStep {
     OUT_OF_REACH,
     BOOTING,
 
-    /** Running and ready again after it was seen leaving. The end. */
+    /**
+     * Running and ready again after it was seen leaving, for less than [FollowMachineWrite.READY_FOR]: it may go once more.
+     */
+    SETTLING,
+
+    /** Running and ready without a break for [FollowMachineWrite.READY_FOR] after it was seen leaving. The end. */
     BACK,
 
     /** Out of reach for [FollowMachineWrite.OFF_AFTER] after a shutdown. The end. */
@@ -56,6 +62,11 @@ data class FollowState(
     val outOfReachSince: ComparableTimeMark? = null,
     /** Past [FollowMachineWrite.LATE_AFTER] without the end: "not back yet", still polling. */
     val late: Boolean = false,
+    /** The write whose hold on the machine ends with this follow; null when none does, as after an unknown outcome. */
+    val attempt: String? = null,
+    /** Since when, and last when, the polls saw it running and ready without a break. */
+    val readySince: ComparableTimeMark? = null,
+    val readyAt: ComparableTimeMark? = null,
 ) {
     val done: Boolean get() = step == FollowStep.BACK || step == FollowStep.OFF || step == FollowStep.MAYBE_OFF
 
@@ -66,9 +77,11 @@ data class FollowState(
 /**
  * Follows a machine after a write (spec, "After the write") by polling its `machineStatus` every [POLL], as talos-kmp
  * offers no progress stream. A read: the caller runs it through `WhileUnlocked`, and after a lock starts it again from
- * the last state it got. It ends when the machine is back, or, after a shutdown, when it stayed out of reach for
- * [OFF_AFTER]. A poll that shows the machine leaving ([showsLeaving]) is recorded in [SeenLeaving], for the etcd
- * judgement of the next write.
+ * the last state it got. It ends when the machine is back, which takes [READY_FOR] of running and ready without a break
+ * (measured on Talos 1.14.8: 6 of 15 reboots were ready, then not, then ready again about 15 seconds later), or, after a
+ * shutdown, when it stayed out of reach for [OFF_AFTER]. Its end ends the write's hold on the machine ([MachineHolds]).
+ * A poll that shows the machine leaving ([showsLeaving]) is recorded in [SeenLeaving], for the etcd judgement of the next
+ * write.
  */
 @Inject
 class FollowMachineWrite(
@@ -76,12 +89,22 @@ class FollowMachineWrite(
     private val timeSource: TimeSource.WithComparableMarks,
     private val seen: SeenLeaving,
     private val clock: Clock,
+    private val holds: MachineHolds,
 ) {
-    /** The state right after the answer, to start from. */
+    /** The state right after an answer that holds nothing (an unknown outcome), to start from. */
     fun start(action: MachineActionKind): FollowState = FollowState(action, timeSource.markNow())
 
+    /** The state right after [node] accepted a write sent through [cluster]. */
+    fun start(cluster: ClusterId, node: String, action: MachineActionKind): FollowState =
+        holds.acceptedOn(cluster, node)?.let(::start) ?: start(action)
+
+    /** The state to take over the follow of an accepted write from, one that another screen or an earlier run of the app sent. */
+    fun start(hold: WriteHold): FollowState =
+        FollowState(hold.action, hold.since, seenLeaving = hold.seenLeaving, attempt = hold.attempt)
+
     operator fun invoke(cluster: ClusterId, node: String, from: FollowState): Flow<FollowState> = flow {
-        var state = from
+        // What happened while nobody looked (a lock, a closed screen) is no time without a break.
+        var state = from.copy(readySince = null, readyAt = null)
         while (!state.done) {
             val status = when (val opened = sessions.open(cluster)) {
                 is Outcome.Failure -> opened
@@ -89,6 +112,11 @@ class FollowMachineWrite(
             }
             if (status.showsLeaving()) seen.record(cluster, node, clock.now())
             state = next(state, status)
+            seen.settling(cluster, node, state.readySince?.takeIf { !state.done }?.let { it + READY_FOR })
+            state.attempt?.let { attempt ->
+                if (state.seenLeaving) holds.sawLeaving(attempt)
+                if (state.done) holds.ended(attempt)
+            }
             emit(state)
             if (!state.done) delay(POLL)
         }
@@ -96,19 +124,25 @@ class FollowMachineWrite(
 
     internal fun next(state: FollowState, answer: Outcome<MachineStatus>): FollowState {
         val late = state.startedAt.elapsedNow() >= LATE_AFTER
+        // A step that says nothing new keeps the last one; but an answer other than "ready" ends the time without a break.
+        val lastStep = if (state.step == FollowStep.SETTLING) FollowStep.BOOTING else state.step
         return when (answer) {
             is Outcome.Success -> {
                 val status = answer.value
+                val now = timeSource.markNow()
+                val ready = status.stage == MachineStage.RUNNING && status.ready && state.seenLeaving
+                // Two looks further apart than the time itself say nothing about what was between them.
+                val since = state.readySince?.takeIf { state.readyAt != null && now - state.readyAt < READY_FOR } ?: now
                 val step = when (status.stage) {
                     MachineStage.REBOOTING, MachineStage.SHUTTING_DOWN, MachineStage.UPGRADING, MachineStage.RESETTING -> FollowStep.LEAVING
                     MachineStage.BOOTING, MachineStage.INSTALLING -> FollowStep.BOOTING
                     MachineStage.RUNNING -> when {
-                        status.ready && state.seenLeaving -> FollowStep.BACK
+                        ready -> if (now - since >= READY_FOR) FollowStep.BACK else FollowStep.SETTLING
                         status.ready -> FollowStep.WAITING
                         state.seenLeaving -> FollowStep.BOOTING
                         else -> FollowStep.WAITING
                     }
-                    MachineStage.MAINTENANCE, MachineStage.UNKNOWN -> state.step
+                    MachineStage.MAINTENANCE, MachineStage.UNKNOWN -> lastStep
                 }
                 state.copy(
                     step = step,
@@ -117,6 +151,8 @@ class FollowMachineWrite(
                     failure = null,
                     outOfReachSince = null,
                     late = late,
+                    readySince = since.takeIf { ready },
+                    readyAt = now.takeIf { ready },
                 )
             }
             is Outcome.Failure -> {
@@ -126,7 +162,13 @@ class FollowMachineWrite(
                 val gone = failure.isConnectivity || (state.action == MachineActionKind.SHUTDOWN && state.seenLeaving)
                 if (!gone) {
                     val maybeOff = state.action == MachineActionKind.SHUTDOWN && late
-                    return state.copy(step = if (maybeOff) FollowStep.MAYBE_OFF else state.step, failure = failure, late = late)
+                    return state.copy(
+                        step = if (maybeOff) FollowStep.MAYBE_OFF else lastStep,
+                        failure = failure,
+                        late = late,
+                        readySince = null,
+                        readyAt = null,
+                    )
                 }
                 val since = state.outOfReachSince ?: timeSource.markNow()
                 val off = state.action == MachineActionKind.SHUTDOWN && since.elapsedNow() >= OFF_AFTER
@@ -136,6 +178,8 @@ class FollowMachineWrite(
                     failure = failure,
                     outOfReachSince = since,
                     late = late,
+                    readySince = null,
+                    readyAt = null,
                 )
             }
         }
@@ -166,7 +210,10 @@ class FollowMachineWrite(
         /** A shut-down machine stays out of reach; a rebooting one comes back well within this. */
         val OFF_AFTER: Duration = 30.seconds
 
-        /** A reboot is back within minutes; past this the view says "not back yet" and keeps polling. */
-        val LATE_AFTER: Duration = 10.minutes
+        /** How long a machine must stay running and ready, look after look, to be back. */
+        val READY_FOR: Duration = 15.seconds
+
+        /** A reboot is back within minutes; past this the view says "not back yet" and keeps polling, and nothing is held. */
+        val LATE_AFTER: Duration = MachineHolds.AT_MOST
     }
 }

@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import io.github.johnnycube.poctos.domain.model.LastWrite
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
-import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
@@ -16,6 +15,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.FollowState
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteHold
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.RequestWriteWindow
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
@@ -23,14 +23,13 @@ import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WriteAccess
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.navigation.Route
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +45,7 @@ class MachineWritesUseCases(
     val requestWriteWindow: RequestWriteWindow,
     val closeWriteWindow: CloseWriteWindow,
     val observeLastWrite: ObserveLastWrite,
+    val observeWriteHold: ObserveWriteHold,
     val planMachineWrite: PlanMachineWrite,
     val sendMachineWrite: SendMachineWrite,
     val followMachineWrite: FollowMachineWrite,
@@ -62,7 +62,8 @@ data class WriteSheet(val action: MachineActionKind, val plan: WritePlan? = null
 
 /**
  * A write on its way and after: [result] is null while it is sent, [follow] runs once the node accepted it. [hidden]:
- * the user closed the view of a write that goes on, or has not looked at its result since.
+ * the user closed the view of a write that goes on, or has not looked at its result since; or another screen or an earlier
+ * run of the app sent the write, and this one only follows it.
  */
 @Immutable
 data class WriteProgress(
@@ -70,16 +71,7 @@ data class WriteProgress(
     val result: WriteResult? = null,
     val follow: FollowState? = null,
     val hidden: Boolean = false,
-) {
-    /**
-     * No other write to this machine yet, whether the view is open or not: this one has no answer, or the node took it
-     * and poctos has not seen how it ended. That has an end: the machine is back or off, or the follow runs late
-     * ([FollowMachineWrite.LATE_AFTER]). An unknown outcome does not hold the actions once its view was closed: sending
-     * again is the user's decision then, with a confirmation that names it.
-     */
-    val holds: Boolean
-        get() = result == null || (result is WriteResult.Accepted && follow != null && !follow.done && !follow.late)
-}
+)
 
 @Immutable
 data class MachineWritesState(
@@ -94,16 +86,25 @@ data class MachineWritesState(
     val windowNotice: WindowRequest? = null,
     val sheet: WriteSheet? = null,
     val progress: WriteProgress? = null,
+    /**
+     * The earlier write that holds this machine, whichever screen, registration or run of the app sent it: the domain sends
+     * nothing while there is one (`MachineHolds`), and the screen only shows that.
+     */
+    val hold: WriteHold? = null,
+    /** Whether a write holds this machine is not read yet, so the actions wait for it. */
+    val checkingHold: Boolean = false,
 ) {
-    /** The machine's actions are disabled: a write's view is open, or a write goes on behind its closed view. */
-    val busy: Boolean get() = progress != null && (!progress.hidden || progress.holds)
+    /** A write goes on: it holds the machine, or it is still being checked before it does. */
+    val goesOn: Boolean get() = hold != null || (progress != null && progress.result == null)
+
+    /** The machine's actions are disabled: a write's view is open, or a write goes on behind its closed view or elsewhere. */
+    val busy: Boolean get() = checkingHold || goesOn || progress?.hidden == false
 
     /**
      * The write is still on its way, or the machine is still followed after it. Not after a refusal, a write that was
      * not sent, or a machine that is back or off: their result is final, and the Actions must not call it under way.
      */
-    val underWay: Boolean
-        get() = progress != null && (progress.holds || (!progress.hidden && progress.follow?.done == false))
+    val underWay: Boolean get() = goesOn || (progress?.hidden == false && progress.follow?.done == false)
 }
 
 sealed interface WriteIntent {
@@ -123,7 +124,7 @@ sealed interface WriteIntent {
 
     data object DismissSheet : WriteIntent
 
-    /** Closes the view. A write that still holds the actions goes on behind it ([WriteProgress.holds]). */
+    /** Closes the view. A write that still holds the machine goes on behind it ([MachineWritesState.goesOn]). */
     data object DismissProgress : WriteIntent
 
     /** Opens the view of the write that goes on, or went on, behind it. */
@@ -138,15 +139,17 @@ sealed interface WriteIntent {
  * end: the lock closed the window it was opened in, and a question from before it must not wait with its button behind the
  * unlock. A window that ends by its time leaves the sheet to the user who is reading it. The send runs in the ViewModel's scope
  * and not in `WhileUnlocked`: `SendMachineWrite` finishes what it started however it is cancelled, and a lock voids a
- * ticket that was not sent yet. The progress polls inside `WhileUnlocked`,
- * since it reads, and starts again from where it was after an unlock. Nothing here repeats a write.
+ * ticket that was not sent yet. It always says how the write ended, so nothing here decides what was sent. The progress
+ * polls inside `WhileUnlocked`, since it reads, and starts again from where it was after an unlock. A write that holds the
+ * machine and that this screen did not send is followed the same way, behind a closed view ([adopt]). Nothing here repeats
+ * a write.
  */
 class MachineWritesViewModel(
     private val route: Route.Machine,
     private val useCases: MachineWritesUseCases,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) : ViewModel(scope) {
-    private val mutableState = MutableStateFlow(MachineWritesState(route))
+    private val mutableState = MutableStateFlow(MachineWritesState(route, checkingHold = true))
     val state: StateFlow<MachineWritesState> = mutableState.asStateFlow()
     /** The machine as the screen shows it, from discovery. The plan asks the node whether it is this machine. */
     private val shown = WriteTarget(route.node, route.hostname, route.controlPlane)
@@ -156,7 +159,13 @@ class MachineWritesViewModel(
     init {
         viewModelScope.launch { useCases.observeWriteAccess(route.cluster).collect { access -> mutableState.update { it.copy(access = access) } } }
         viewModelScope.launch {
-            useCases.observeLastWrite(route.cluster, route.node).collect { last -> mutableState.update { it.copy(lastWrite = last) } }
+            useCases.observeLastWrite(route.cluster, shown).collect { last -> mutableState.update { it.copy(lastWrite = last) } }
+        }
+        viewModelScope.launch {
+            useCases.observeWriteHold(route.cluster, shown).collect { hold ->
+                mutableState.update { it.copy(hold = hold, checkingHold = false) }
+                adopt()
+            }
         }
         // After an unlock the progress goes on from where the lock stopped it. Why a window did not open before the lock is
         // old by then: the screen that goes off can fail the prompt a moment before the lock closes it (P2-31).
@@ -183,11 +192,14 @@ class MachineWritesViewModel(
             WriteIntent.DismissProgress -> {
                 // Only the view closes, however it was closed: a write that was sent is not undone, its rows are in the
                 // log, and while it has no end no other may follow it (spec, "Confirm and send").
-                if (mutableState.value.progress?.holds == true) {
+                val state = mutableState.value
+                val result = state.progress?.result
+                if (state.goesOn && (result == null || result is WriteResult.Accepted)) {
                     mutableState.update { it.copy(progress = it.progress?.copy(hidden = true)) }
                 } else {
                     followJob?.cancel()
                     mutableState.update { it.copy(progress = null) }
+                    adopt()
                 }
             }
             WriteIntent.ShowProgress -> {
@@ -241,20 +253,31 @@ class MachineWritesViewModel(
         val progress = WriteProgress(sheet.action)
         mutableState.update { it.copy(sheet = null, progress = progress) }
         viewModelScope.launch {
-            val result = try {
-                useCases.sendMachineWrite(route.cluster, target, action, confirmation)
-            } catch (cancelled: CancellationException) {
-                // `SendMachineWrite` lets a cancellation out only before its send began, and logs it as not sent. Without
-                // an answer the machine's actions would stay disabled for good.
-                ensureActive()
-                WriteResult.NotSent(NotSentReason.CANCELLED)
+            val result = useCases.sendMachineWrite(route.cluster, target, action, confirmation)
+            val follow = when (result) {
+                is WriteResult.Accepted -> useCases.followMachineWrite.start(route.cluster, target.node, sheet.action)
+                // Too: the user sees what the node does, which is the only way to find out.
+                is WriteResult.Unknown -> useCases.followMachineWrite.start(sheet.action)
+                is WriteResult.Refused, is WriteResult.NotSent -> null
             }
-            // After an unknown outcome too: the user sees what the node does, which is the only way to find out.
-            val sent = result is WriteResult.Accepted || result is WriteResult.Unknown
-            val follow = if (sent) useCases.followMachineWrite.start(sheet.action) else null
             mutableState.update { it.copy(progress = it.progress?.copy(result = result, follow = follow)) }
             follow()
         }
+    }
+
+    /**
+     * Follows the accepted write that holds this machine when this screen does not yet: another screen sent it, perhaps
+     * through another registration, or the app before it was closed. So the hold ends once the machine is seen back, and
+     * the Actions offer the view of it. Its view stays closed until the user opens it.
+     */
+    private fun adopt() {
+        val state = mutableState.value
+        val hold = state.hold?.takeIf { it.accepted } ?: return
+        val mine = state.progress
+        if (mine != null && (!mine.hidden || mine.result == null || mine.follow?.attempt == hold.attempt)) return
+        val progress = WriteProgress(hold.action, WriteResult.Accepted(""), useCases.followMachineWrite.start(hold), hidden = true)
+        mutableState.update { it.copy(progress = progress) }
+        follow()
     }
 
     /**

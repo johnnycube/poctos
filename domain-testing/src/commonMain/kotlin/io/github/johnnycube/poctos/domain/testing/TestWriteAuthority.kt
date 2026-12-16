@@ -7,6 +7,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
@@ -42,11 +43,12 @@ internal annotation class WriteAuthorityFixture
  * other one, so a ticket of one is refused by a gateway bound to another ([WriteTicket.claim]).
  *
  * The send use case takes a repository of its own, as the app's does; a test passes [clusters], or another one to show
- * that the use case's repository changes nothing about what the window allows.
+ * that the use case's repository changes nothing about what the window allows. Its holds are its own unless a test shares
+ * them between two.
  */
 @WriteAuthorityFixture
 class TestWriteAuthority(
-    time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    private val time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     val verifier: ReauthProofVerifier = FakeReauth(),
     val clusters: ClusterRepository = FakeClusterRepository(),
     duration: Duration = WriteDecisions.WINDOW_DURATION,
@@ -62,7 +64,8 @@ class TestWriteAuthority(
         seen: SeenLeaving,
         clock: Clock,
         ids: IdGenerator,
-    ): SendMachineWrite = SendMachineWrite.forTests(clusters, sessions, window, log, seen, clock, ids)
+        holds: MachineHolds = MachineHolds(log, clock, time),
+    ): SendMachineWrite = SendMachineWrite.forTests(clusters, sessions, window, log, seen, clock, ids, holds)
 
     /**
      * A ticket straight from [window], without a role, a confirmation or an open window: the shape of a forged ticket. A

@@ -1,7 +1,6 @@
 package io.github.johnnycube.poctos.domain.usecase.write
 
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
-import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.EtcdMember
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
@@ -9,6 +8,7 @@ import io.github.johnnycube.poctos.domain.model.LastWrite
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.SameCluster
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -84,7 +84,7 @@ sealed interface EtcdRisk {
         /**
          * Asks [api] what etcd keeps without [target], a control plane node, at [now]: discovery for the control plane
          * nodes; the etcd status of each of them at once, and of the others their machine status and the writes [log]
-         * holds for each of their addresses under any of [clusters], the entries of this cluster (its CA); and the
+         * holds for each of them, by address or hostname, under any entry of [cluster] (its CA); and the
          * member list of the target, else of the first other node that answers it. A member counts as remaining only on
          * its own fresh answer ([judge]).
          */
@@ -93,7 +93,7 @@ sealed interface EtcdRisk {
             target: WriteTarget,
             log: ActionLog,
             seen: SeenLeaving,
-            clusters: Set<ClusterId>,
+            cluster: SameCluster,
             now: Instant,
         ): EtcdRisk = coroutineScope {
             val discovered = when (val answer = api.members(target.node)) {
@@ -103,7 +103,7 @@ sealed interface EtcdRisk {
             val itself = discovered.firstOrNull { target.node in it.addresses }
             val others = discovered.filter { it.machineType.isControlPlane && it != itself && target.node !in it.addresses }
             val own = async { api.etcdStatus(target.node) }
-            val asked = others.map { member -> async { other(api, member, log, seen, clusters, now) } }
+            val asked = others.map { member -> async { other(api, member, log, seen, cluster, now) } }
             val members = when (val list = memberList(api, listOf(target.node) + others.map(ClusterMember::node))) {
                 is Outcome.Failure -> return@coroutineScope Unreadable(list.failure)
                 is Outcome.Success -> list.value
@@ -150,35 +150,32 @@ sealed interface EtcdRisk {
             member: ClusterMember,
             log: ActionLog,
             seen: SeenLeaving,
-            clusters: Set<ClusterId>,
+            cluster: SameCluster,
             now: Instant,
         ): Other = coroutineScope {
             val node = member.node
             val etcd = async { api.etcdStatus(node) }
             val machine = api.machineStatus(node)
-            if (machine.showsLeaving()) clusters.forEach { seen.record(it, node, now) }
+            if (machine.showsLeaving()) cluster.registrations.forEach { seen.record(it, node, now) }
             val status = machine.getOrNull()
-            val sent = sentWithin(member, log, clusters, now)
-            val away = sent != null && !backSince(api, member, status, seen, clusters, sent)
+            val sent = sentWithin(member, log, cluster, now)
+            val away = sent != null && !backSince(api, member, status, seen, cluster, sent)
             Other(node, etcd.await(), running = status?.stage == MachineStage.RUNNING, away = away)
         }
 
         /**
          * When the newest write that went out to [member] (accepted, or its outcome unknown, a started row alone
-         * included) started, of every write sent under any of its addresses and [clusters] less than [AWAY_FOR] before
-         * [now]. Every attempt counts, not only the newest: an accepted reboot followed by a refused one is still under
-         * way. A refused write or one not sent left the machine alone.
+         * included) started, of every write sent to it (`SameMachine`) less than [AWAY_FOR] before [now]. Every attempt
+         * counts, not only the newest: an accepted reboot followed by a refused one is still under way. A refused write or
+         * one not sent left the machine alone.
          */
-        private suspend fun sentWithin(member: ClusterMember, log: ActionLog, clusters: Set<ClusterId>, now: Instant): Instant? {
-            val since = now - AWAY_FOR
-            return clusters.flatMap { cluster -> member.addresses.ifEmpty { listOf(member.node) }.map { cluster to it } }
-                .flatMap { (cluster, address) -> log.sentSince(cluster, address, since) }
-                .groupBy { it.cluster to it.attempt }
+        private suspend fun sentWithin(member: ClusterMember, log: ActionLog, cluster: SameCluster, now: Instant): Instant? =
+            log.sentSince(cluster.machine(member.addresses.ifEmpty { listOf(member.node) }, member.hostname), now - AWAY_FOR)
+                .groupBy { it.attempt }
                 .values
                 .filter { rows -> LastWrite.of(rows)?.outcome.let { it == ActionOutcome.ACCEPTED || it == ActionOutcome.UNKNOWN } }
                 .map { rows -> rows.first().at }
                 .maxOrNull()
-        }
 
         /**
          * Whether [member] came back after a write that started at [since]. All of these must hold:
@@ -191,29 +188,30 @@ sealed interface EtcdRisk {
          * - Its etcd service runs, is healthy, and changed its health after [since], a time after the epoch: Talos
          *   reports Go's zero time (year 1) while a service has not started, which is no change at all.
          * - Its stage is running and it is ready ([status], the poll of this judgement).
+         * - No follower still waits for it to stay ready ([SeenLeaving.isSettling]). Without a follower this judgement does
+         *   not wait itself: what flaps after a reboot is Kubernetes' static pods, while etcd is asked for its own state
+         *   here, for its vote in [judge], and for both again right before the send.
          */
         private suspend fun backSince(
             api: MachineApi,
             member: ClusterMember,
             status: MachineStatus?,
             seen: SeenLeaving,
-            clusters: Set<ClusterId>,
+            cluster: SameCluster,
             since: Instant,
         ): Boolean {
             if (status == null || status.stage != MachineStage.RUNNING || !status.ready) return false
-            if (!seen.after(clusters, member.addresses.ifEmpty { listOf(member.node) }, since)) return false
+            val nodes = member.addresses.ifEmpty { listOf(member.node) }
+            if (!seen.after(cluster.registrations, nodes, since)) return false
+            if (seen.isSettling(cluster.registrations, nodes)) return false
             val etcd = api.services(member.node).getOrNull()?.firstOrNull { it.id == "etcd" } ?: return false
             val changed = etcd.lastHealthChange?.takeIf { it > Instant.fromEpochSeconds(0) } ?: return false
             return etcd.state == "Running" && etcd.health == ServiceHealth.HEALTHY && changed > since
         }
 
-        /**
-         * The entries of [cluster]'s cluster: every one imported with its CA, which Talos makes per cluster, so a write
-         * through a second entry of the same cluster is seen. The rows of an entry removed since are not: no entry has
-         * its id any more.
-         */
-        suspend fun entriesOf(clusters: ClusterRepository, cluster: TalosCluster): Set<ClusterId> =
-            clusters.observeAll().first().filter { it.caFingerprint == cluster.caFingerprint }.map(TalosCluster::id).toSet() + cluster.id
+        /** [cluster] with every entry imported with its CA, so a write through a second entry of it is seen. */
+        suspend fun entriesOf(clusters: ClusterRepository, cluster: TalosCluster): SameCluster =
+            SameCluster.of(cluster, clusters.observeAll().first())
 
         private suspend fun memberList(api: MachineApi, nodes: List<String>): Outcome<List<EtcdMember>> {
             var failed: Outcome.Failure? = null

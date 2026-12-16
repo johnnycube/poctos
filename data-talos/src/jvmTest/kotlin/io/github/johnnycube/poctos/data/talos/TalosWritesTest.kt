@@ -217,8 +217,8 @@ class TalosWritesTest {
         // The demo homelab's machines, so the gate finds the target the node says it is.
         val fakes = FakeClusterSessions { _, session -> DemoTalos.homelabMachines().forEach { session.machines[it.member.node] = it } }
         fakes.session(cluster.id).writes.keepTickets = true
-        // A kept ticket is logged as unknown; the next one names that attempt, as the sheet would.
-        val unknown = log.all.lastOrNull { it.cluster == cluster.id && it.node == target.node && it.outcome == ActionOutcome.UNKNOWN }
+        // A kept ticket is logged as unknown; the next one names that attempt, as the sheet would, through any registration.
+        val unknown = log.all.lastOrNull { it.ca == cluster.caFingerprint && it.node == target.node && it.outcome == ActionOutcome.UNKNOWN }
         val confirmation = Confirmation.Typed(target.hostname, acknowledgedUnknown = unknown?.attempt)
         clusters.save(cluster)
         authority.sendMachineWrite(clusters, fakes, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, MachineAction.Reboot, confirmation)

@@ -94,8 +94,8 @@ progress view after the write or when it checked etcd for the next one; if it di
 can be rebooted even while etcd has lost its quorum.
 
 poctos knows only the writes it sent itself, from this phone, to this cluster (also through a second import of the
-same cluster). It does not see a reboot from `talosctl`, from another phone or app, or from a cluster entry you
-removed: after one of those, wait until the machine is back yourself. It counts the 15 minutes on the phone's clock,
+same cluster, or one you removed since). It does not see a reboot from `talosctl` or from another phone or app: after one
+of those, wait until the machine is back yourself. It counts the 15 minutes on the phone's clock,
 so a clock that jumps forward ends them early.
 
 poctos refuses, with the reason and nothing to confirm:
@@ -115,16 +115,24 @@ and sends nothing if a member went down, or was sent a write, in the meantime.
 
 ## After the write
 
-The sheet closes into a progress view before the call starts, so one confirmation sends one write. While it is on its
-way and while poctos follows it, the machine's actions are disabled, also after you closed the progress view: the write
-goes on, the Actions say so, and **Show progress** opens the view again. They are free once the machine is back or off,
-and at the latest 10 minutes after the machine took the write. poctos does not know this for the same machine in a cluster
-you imported a second time, or after poctos was closed: look at the machine before you send another write there.
+The sheet closes into a progress view before the call starts, so one confirmation sends one write.
+
+poctos sends a machine one write at a time. Until it has seen how the last one ended, the machine's actions are
+disabled and say which write was sent, how long ago, and for how many minutes more at most. That holds after you closed
+the progress view, in a second import of the same cluster, and after poctos was closed and started again.
+**Show progress** opens the view of that write. The actions are free once the machine is back or off, and at the latest 10
+minutes after the machine took the write. There is no way to send sooner.
+
+poctos knows a machine by its address or its hostname within the cluster; either is enough. If an address goes to another
+machine in those minutes, that machine waits too. After a restart of poctos, a machine that was already back may stay held
+until the 10 minutes are over. A write from `talosctl` or another phone is not seen. If the phone's clock is set forward
+while poctos is closed, the wait ends early.
 
 A write ends in one of these ways, each shown as such:
 
 - **Started.** The machine accepted it. poctos then looks at the machine's status every 3 seconds and shows each step
-  it saw: leaving, out of reach, booting, and running and ready again. A machine that was shut down is off once it has
+  it saw: leaving, out of reach, booting, and running and ready again. It counts as back once it has been ready for 15
+  seconds without a break, since a machine that just started can be ready for a moment and then not. A machine that was shut down is off once it has
   been out of reach for 30 seconds. After 10 minutes without the end, poctos says the machine is not back yet and keeps
   looking while the progress view is open. A shutdown that never got an answer from the machine stops there instead, with "talos-worker-2 could not
   be reached; it may be off". "No restart seen yet" means poctos never saw the machine leave: a quick reboot can fall between two looks.
@@ -132,7 +140,7 @@ A write ends in one of these ways, each shown as such:
 - **Outcome unknown.** The answer never came, or the connection closed while the write was on its way. poctos cannot
   tell whether the machine received it, says so with its own symbol, a question mark in a broken circle, and keeps
   looking at the machine so you can see what it does. There is no retry button.
-- **Not sent.** The window closed, the app locked, the connection could not be opened, the machine at the address
+- **Not sent.** An earlier write to this machine has not ended, the window closed, the app locked, the connection could not be opened, the machine at the address
   answered as another machine or not at all right before the write left, or etcd could no longer be shown to keep
   its quorum, and poctos says that nothing was sent. poctos checks right before each endpoint is tried that the write
   goes to an endpoint of the cluster you confirmed, over a connection that trusts exactly that cluster's certificate
@@ -158,7 +166,7 @@ counts as unknown.
 
 The machine's Actions show the last write sent to it; a write that was not sent does not count. When its outcome is unknown, the next sheet for that machine says so
 first, "poctos does not know whether the last reboot reached talos-worker-2. Check the machine before you send
-another.", and confirming it acknowledges that. There is no export yet.
+another.", and confirming it acknowledges that. The same goes for a write sent through another import of the cluster. There is no export yet.
 
 ## Not in poctos
 

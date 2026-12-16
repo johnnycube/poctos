@@ -29,6 +29,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
@@ -140,7 +141,8 @@ class LiveVmFollowTest {
         LiveCluster.vm().use { vm ->
             val node = vm.read.api.onlyMember().node
             val cluster = Fixtures.cluster()
-            val follow = FollowMachineWrite(Reading(cluster.id, vm.read.api), TimeSource.Monotonic, SeenLeaving(), Clock.System)
+            val holds = MachineHolds(FakeActionLog(), Clock.System, TimeSource.Monotonic)
+            val follow = FollowMachineWrite(Reading(cluster.id, vm.read.api), TimeSource.Monotonic, SeenLeaving(), Clock.System, holds)
             var followed = vm.writes().size
             do {
                 val write = withTimeout(20.minutes) {

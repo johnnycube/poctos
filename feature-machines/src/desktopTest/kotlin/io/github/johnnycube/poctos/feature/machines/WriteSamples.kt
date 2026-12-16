@@ -17,6 +17,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WriteAccess
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.WriteFriction
+import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.navigation.Route
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -108,6 +109,7 @@ object WriteSamples {
     val sending = open.copy(progress = WriteProgress(MachineActionKind.REBOOT))
     val leaving = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = accepted, follow = following(MachineActionKind.REBOOT, FollowStep.LEAVING, MachineStage.REBOOTING)))
     val outOfReach = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = accepted, follow = following(MachineActionKind.REBOOT, FollowStep.OUT_OF_REACH, failure = away)))
+    val settling = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = accepted, follow = following(MachineActionKind.REBOOT, FollowStep.SETTLING, MachineStage.RUNNING)))
     val back = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = accepted, follow = following(MachineActionKind.REBOOT, FollowStep.BACK, MachineStage.RUNNING)))
     val off = open.copy(progress = WriteProgress(MachineActionKind.SHUTDOWN, result = accepted, follow = following(MachineActionKind.SHUTDOWN, FollowStep.OFF, failure = away)))
     val maybeOff = open.copy(
@@ -127,8 +129,25 @@ object WriteSamples {
 
     /** The view of the write was closed: it goes on, or it ended meanwhile. */
     private fun hidden(state: MachineWritesState) = state.copy(progress = state.progress!!.copy(hidden = true))
-    val sendingHidden = hidden(sending)
-    val leavingHidden = hidden(leaving)
+    private fun hold(sentAgo: Int, accepted: Boolean = true) = WriteHold(
+        attempt = "attempt-1",
+        action = MachineActionKind.REBOOT,
+        accepted = accepted,
+        since = mark,
+        seenLeaving = false,
+        sentAgo = sentAgo.minutes,
+        left = (10 - sentAgo).minutes,
+    )
+    val sendingHidden = hidden(sending).copy(hold = hold(0, accepted = false))
+    val leavingHidden = hidden(leaving).copy(hold = hold(3))
+
+    /** Another screen's write, or one from before the app was closed: without an answer yet, and accepted a moment ago. */
+    val sentElsewhere = open.copy(hold = hold(0, accepted = false))
+    val acceptedElsewhere = hidden(leaving).copy(hold = hold(0))
+    val earlierNotSent = open.copy(
+        progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.EARLIER_WRITE)),
+        hold = hold(3),
+    )
     val backHidden = hidden(back)
     val lateHidden = hidden(noRestartSeen)
     val refused = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.Refused(TalosFailure.PermissionDenied("not authorized"))))

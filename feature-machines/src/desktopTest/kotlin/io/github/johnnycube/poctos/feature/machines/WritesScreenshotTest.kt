@@ -107,6 +107,12 @@ class WritesScreenshotTest {
     fun progressOutOfReach() = over("write-progress-out-of-reach", WriteSamples.outOfReach, phone)
 
     @Test
+    fun progressSettling() = over("write-progress-settling", WriteSamples.settling, phone)
+
+    @Test
+    fun progressNotSentForAnEarlierWrite() = over("write-progress-not-sent-earlier", WriteSamples.earlierNotSent, phone)
+
+    @Test
     fun progressBack() = over("write-progress-back", WriteSamples.back, phone)
 
     @Test

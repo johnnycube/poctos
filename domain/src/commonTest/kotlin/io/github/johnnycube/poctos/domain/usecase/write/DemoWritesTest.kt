@@ -3,8 +3,10 @@ package io.github.johnnycube.poctos.domain.usecase.write
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineWrite
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
+import io.github.johnnycube.poctos.domain.testing.FakeActionLog
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
@@ -21,7 +23,8 @@ class DemoWritesTest {
 
     private suspend fun TestScope.followed(action: MachineAction): List<FollowState> {
         session.writes.onAccepted(MachineWrite(node, action))
-        val follow = FollowMachineWrite(sessions, testScheduler.timeSource, SeenLeaving(), TestTime())
+        val holds = MachineHolds(FakeActionLog(), TestTime(), testScheduler.timeSource)
+        val follow = FollowMachineWrite(sessions, testScheduler.timeSource, SeenLeaving(), TestTime(), holds)
         return follow(DemoTalos.edge.id, node, follow.start(action.kind)).toList()
     }
 
@@ -29,7 +32,7 @@ class DemoWritesTest {
     fun aRebootLeavesIsAwayBootsAndIsBack() = runTest {
         val states = followed(MachineAction.Reboot)
         assertEquals(
-            listOf(FollowStep.LEAVING, FollowStep.OUT_OF_REACH, FollowStep.BOOTING, FollowStep.BACK),
+            listOf(FollowStep.LEAVING, FollowStep.OUT_OF_REACH, FollowStep.BOOTING, FollowStep.SETTLING, FollowStep.BACK),
             states.map { it.step }.distinct(),
         )
         assertTrue(states.last().seenLeaving)

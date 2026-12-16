@@ -83,10 +83,12 @@ import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
 import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteAccess
+import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteHold
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteWindows
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.RequestWriteWindow
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.ReauthPrompt
 import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
@@ -132,6 +134,7 @@ interface AppGraph {
     val talosSessionFactory: TalosSessionFactory
     val talosWriteChannels: TalosWriteChannels
     val sendMachineWrite: SendMachineWrite
+    val machineHolds: MachineHolds
     val licencesUseCases: LicencesUseCases
     val aboutUseCases: AboutUseCases
 
@@ -193,6 +196,7 @@ interface AppGraph {
         requestWriteWindow: RequestWriteWindow,
         closeWriteWindow: CloseWriteWindow,
         observeLastWrite: ObserveLastWrite,
+        observeWriteHold: ObserveWriteHold,
         planMachineWrite: PlanMachineWrite,
         sendMachineWrite: SendMachineWrite,
         followMachineWrite: FollowMachineWrite,
@@ -203,6 +207,7 @@ interface AppGraph {
         requestWriteWindow,
         closeWriteWindow,
         observeLastWrite,
+        observeWriteHold,
         planMachineWrite,
         sendMachineWrite,
         followMachineWrite,
@@ -302,6 +307,8 @@ interface AppGraph {
     // Writes (spec, "Writes"). The write authority (WriteWindow, OpenWriteWindow, SendMachineWrite) comes from the
     // domain's `@Inject` constructors, which are private: one window for the process, on the time source above, which
     // counts deep sleep, with the re-authentication verifier bound below, fixed for its life, and the cluster repository.
+
+    // So does `MachineHolds`, one for the process: what a write holds, whichever screen or registration sent it.
 
     /** What the polls saw of machines leaving, for the etcd judgement of the next write: one for the process. */
     @Provides

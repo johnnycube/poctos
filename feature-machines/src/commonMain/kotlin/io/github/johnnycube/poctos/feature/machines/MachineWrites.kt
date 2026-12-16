@@ -41,16 +41,20 @@ import io.github.johnnycube.poctos.domain.usecase.write.FollowState
 import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
+import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy_hidden
 import io.github.johnnycube.poctos.feature.machines.resources.write_ended_hidden
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_remaining
+import io.github.johnnycube.poctos.feature.machines.resources.write_hold
+import io.github.johnnycube.poctos.feature.machines.resources.write_hold_now
 import io.github.johnnycube.poctos.feature.machines.resources.write_keep_running
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_last
 import io.github.johnnycube.poctos.feature.machines.resources.write_last_unknown
+import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_earlier
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_etcd
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_lapsed
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_locked
@@ -107,6 +111,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_step_leaving
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_maybe_off
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_off
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_out_of_reach
+import io.github.johnnycube.poctos.feature.machines.resources.write_step_settling
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_waiting
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_close_action
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_closed
@@ -149,8 +154,8 @@ object WriteTags {
 /**
  * The machine's Actions (spec, "Before the write"): the write window, the two writes and the last write to this
  * machine. Without the role, one line says so and there is no window to open. Outside the window the writes are shown
- * disabled with the reason; while a write to this machine is under way, too, and when its view was closed meanwhile, a
- * button opens it again.
+ * disabled with the reason; while a write to this machine is under way, too, whichever screen, registration or run of the
+ * app sent it, and when its view is closed, a button opens it.
  */
 @Composable
 fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, modifier: Modifier = Modifier) {
@@ -207,9 +212,8 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
         MachineActionKind.entries.filter { it !in access.allowed }.forEach { kind ->
             Text(roleLine(access.roles, kind), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
-        val hidden = state.progress?.takeIf { it.hidden }
-        if (hidden != null) {
-            HiddenProgress(hidden, window.progress, onIntent)
+        if (state.progress?.hidden != false && (state.progress != null || state.hold != null)) {
+            UnseenWrite(state.progress, state.hold, window.progress, onIntent)
         } else if (state.underWay) {
             Text(stringResource(Res.string.write_busy), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
@@ -217,18 +221,31 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
     }
 }
 
-/** A write whose view was closed: why the actions are off and until when, or that it ended, and the way back to the view. */
+/**
+ * A write whose view is not open: why the actions are off, since when and until when at most, or that it ended, and the way
+ * to the view. A write without an answer that another screen sent has no view here.
+ */
 @Composable
-private fun HiddenProgress(progress: WriteProgress, focus: FocusRequester, onIntent: (WriteIntent) -> Unit) {
-    val words = if (progress.holds) Res.string.write_busy_hidden else Res.string.write_ended_hidden
+private fun UnseenWrite(progress: WriteProgress?, hold: WriteHold?, focus: FocusRequester, onIntent: (WriteIntent) -> Unit) {
+    val style = MaterialTheme.typography.bodyMedium
+    val spoken = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    val text = @Composable {
+        when {
+            // Not spoken by itself: its minutes change.
+            hold?.accepted == true -> Text(holdText(hold), style = style)
+            hold != null -> Text(stringResource(Res.string.write_busy_hidden, kindWord(hold.action)), spoken, style = style)
+            progress != null -> {
+                val words = if (progress.result == null) Res.string.write_busy_hidden else Res.string.write_ended_hidden
+                Text(stringResource(words, kindWord(progress.action)), spoken, style = style)
+            }
+        }
+    }
+    if (progress == null) {
+        text()
+        return
+    }
     ActionBesideOrBelow(
-        text = {
-            Text(
-                stringResource(words, kindWord(progress.action)),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        },
+        text = text,
         action = {
             TextAction(
                 stringResource(Res.string.write_show_progress),
@@ -237,6 +254,16 @@ private fun HiddenProgress(progress: WriteProgress, focus: FocusRequester, onInt
             )
         },
     )
+}
+
+/** Which write holds the machine, when it was sent and how long it holds at most. Minutes, so no time of day or locale. */
+@Composable
+private fun holdText(hold: WriteHold): String {
+    val left = hold.left.inWholeMinutes
+    return when (val ago = hold.sentAgo.inWholeMinutes) {
+        0L -> stringResource(Res.string.write_hold_now, kindWord(hold.action), left)
+        else -> stringResource(Res.string.write_hold, kindWord(hold.action), ago, left)
+    }
 }
 
 /** See [rememberWindowFocus]. */
@@ -533,6 +560,7 @@ private fun FollowSteps(host: String, follow: FollowState) {
         )
         FollowStep.OUT_OF_REACH -> HealthState.UNKNOWN to stringResource(Res.string.write_step_out_of_reach)
         FollowStep.BOOTING -> HealthState.PROGRESSING to stringResource(Res.string.write_step_booting)
+        FollowStep.SETTLING -> HealthState.PROGRESSING to stringResource(Res.string.write_step_settling, host)
         FollowStep.BACK -> HealthState.HEALTHY to stringResource(Res.string.write_step_back, host)
         FollowStep.OFF -> HealthState.SUSPENDED to stringResource(Res.string.write_step_off, host)
         FollowStep.MAYBE_OFF -> HealthState.UNKNOWN to stringResource(Res.string.write_step_maybe_off, host)
@@ -574,6 +602,7 @@ internal fun notSentWording(reason: NotSentReason): NotSentWording = when (reaso
     NotSentReason.OTHER_MACHINE -> NotSentWording(Res.string.write_not_sent_other_machine, wrapped = true)
     NotSentReason.UNVERIFIED -> NotSentWording(Res.string.write_not_sent_unverified, wrapped = true)
     NotSentReason.ETCD_QUORUM -> NotSentWording(Res.string.write_not_sent_etcd, wrapped = true)
+    NotSentReason.EARLIER_WRITE -> NotSentWording(Res.string.write_not_sent_earlier, wrapped = true)
     NotSentReason.NOT_ALLOWED, NotSentReason.NOT_CONFIRMED, NotSentReason.TICKET_REFUSED ->
         NotSentWording(Res.string.write_not_sent_other, wrapped = true)
     NotSentReason.SERVER_CHANGED -> NotSentWording(Res.string.write_not_sent_server_changed, wrapped = false)

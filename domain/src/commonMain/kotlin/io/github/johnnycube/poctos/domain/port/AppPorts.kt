@@ -4,6 +4,7 @@ import io.github.johnnycube.poctos.domain.model.ActionLogEntry
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.SameMachine
 import io.github.johnnycube.poctos.domain.model.SortedList
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
@@ -89,18 +90,18 @@ interface ActionLog {
     suspend fun append(entry: ActionLogEntry)
 
     /**
-     * The rows of the newest attempt on [node] of [cluster] that was sent, the one with a started row, oldest first;
-     * empty when there is none. A confirmed write that was not sent left the machine alone, so it neither hides an
+     * The rows of the newest attempt on [machine] that was sent, the one with a started row, through any registration of
+     * its cluster, oldest first; empty when there is none. A confirmed write that was not sent left the machine alone, so it neither hides an
      * earlier unknown outcome nor stands for the machine's last write. Emits on change.
      */
-    fun observeLatestSent(cluster: ClusterId, node: String): Flow<List<ActionLogEntry>>
+    fun observeLatestSent(machine: SameMachine): Flow<List<ActionLogEntry>>
 
     /**
-     * The rows of every attempt on [node] of [cluster] whose started row is later than [since], oldest first: the
+     * The rows of every attempt on [machine] whose started row is later than [since], oldest first: the
      * writes sent there since then, each with its outcome row if it has one. A later attempt never hides an earlier
-     * one here (`EtcdRisk`: an accepted reboot followed by a refused one still takes the machine away).
+     * one here (an accepted reboot followed by a refused one still takes the machine away).
      */
-    suspend fun sentSince(cluster: ClusterId, node: String, since: Instant): List<ActionLogEntry>
+    suspend fun sentSince(machine: SameMachine, since: Instant): List<ActionLogEntry>
 }
 
 /**

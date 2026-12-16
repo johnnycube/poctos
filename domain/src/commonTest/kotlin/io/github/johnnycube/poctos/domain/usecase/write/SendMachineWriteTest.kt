@@ -80,6 +80,7 @@ class SendMachineWriteTest {
                 action = MachineActionKind.REBOOT,
                 outcome = ActionOutcome.STARTED,
                 detail = null,
+                ca = kit.cluster.caFingerprint,
             ),
             started,
         )

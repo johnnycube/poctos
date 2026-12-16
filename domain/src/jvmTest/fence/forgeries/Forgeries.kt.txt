@@ -17,6 +17,7 @@ import io.github.johnnycube.poctos.domain.write.ConfirmedServer
 import io.github.johnnycube.poctos.domain.write.OpenWindow
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteTicket as Pass
@@ -44,13 +45,13 @@ typealias Factory = WriteTicket.Companion  // expect: EXPOSED_TYPEALIAS_EXPANDED
 fun secondWindow(v: ReauthProofVerifier, c: ClusterRepository) = Window(v, c)  // expect: INVISIBLE_REFERENCE
 fun secondWindowDirect(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow(v, c)  // expect: INVISIBLE_REFERENCE
 fun secondOpener(w: WriteWindow) = OpenWriteWindow(w)  // expect: INVISIBLE_REFERENCE
-fun secondSend(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator) = Send(c, s, w, l, n, k, i)  // expect: INVISIBLE_REFERENCE
-fun secondSendDirect(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator) = SendMachineWrite(c, s, w, l, n, k, i)  // expect: INVISIBLE_REFERENCE
+fun secondSend(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator, h: MachineHolds) = Send(c, s, w, l, n, k, i, h)  // expect: INVISIBLE_REFERENCE
+fun secondSendDirect(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator, h: MachineHolds) = SendMachineWrite(c, s, w, l, n, k, i, h)  // expect: INVISIBLE_REFERENCE
 
 // Their test entries, behind the internal marker: no opt-in outside `domain`.
 fun testWindow(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.forTests(v, c)  // expect: OPT_IN_USAGE_ERROR
 fun testOpener(w: WriteWindow) = OpenWriteWindow.forTests(w)  // expect: OPT_IN_USAGE_ERROR
-fun testSend(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator) = SendMachineWrite.forTests(c, s, w, l, n, k, i)  // expect: OPT_IN_USAGE_ERROR
+fun testSend(c: ClusterRepository, s: ClusterSessions, w: WriteWindow, l: ActionLog, n: SeenLeaving, k: Clock, i: IdGenerator, h: MachineHolds) = SendMachineWrite.forTests(c, s, w, l, n, k, i, h)  // expect: OPT_IN_USAGE_ERROR
 suspend fun testTicket(w: WriteWindow, c: ClusterId, m: MachineWrite) = w.ticketForTests(c, m)  // expect: OPT_IN_USAGE_ERROR
 fun testClaim(t: WriteTicket) = t.claimForTests()  // expect: OPT_IN_USAGE_ERROR
 @OptIn(io.github.johnnycube.poctos.domain.write.SecondWriteAuthority::class)  // expect: INVISIBLE_REFERENCE

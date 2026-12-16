@@ -6,6 +6,7 @@ import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineWrite
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.SameMachine
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.port.ActionLog
@@ -71,6 +72,12 @@ class FakeActionLog : ActionLog {
     private val rows = MutableStateFlow<List<ActionLogEntry>>(emptyList())
     var failing: Boolean = false
 
+    /** Makes every read throw, as a database that cannot be read. */
+    var unreadable: Boolean = false
+
+    /** Runs before each [sentSince]: for what another send does while this one reads. */
+    var onRead: suspend () -> Unit = {}
+
     /** Runs before each row is taken: for a lock that lands while a row is written. */
     var onAppend: suspend (ActionLogEntry) -> Unit = {}
 
@@ -82,16 +89,18 @@ class FakeActionLog : ActionLog {
         rows.value = rows.value + entry
     }
 
-    override fun observeLatestSent(cluster: ClusterId, node: String): Flow<List<ActionLogEntry>> = rows.map { all ->
-        val mine = all.filter { it.cluster == cluster && it.node == node }
-        val latest = mine.lastOrNull { it.outcome == ActionOutcome.STARTED }?.attempt ?: return@map emptyList()
-        mine.filter { it.attempt == latest }
+    override fun observeLatestSent(machine: SameMachine): Flow<List<ActionLogEntry>> = rows.map { all ->
+        check(!unreadable) { "the log cannot be read" }
+        val latest = all.lastOrNull { it.outcome == ActionOutcome.STARTED && machine.isIn(it) }?.attempt
+        all.filter { it.attempt == latest }
     }
 
-    override suspend fun sentSince(cluster: ClusterId, node: String, since: Instant): List<ActionLogEntry> {
-        val mine = rows.value.filter { it.cluster == cluster && it.node == node }
-        val attempts = mine.filter { it.outcome == ActionOutcome.STARTED && it.at > since }.map { it.attempt }.toSet()
-        return mine.filter { it.attempt in attempts }
+    override suspend fun sentSince(machine: SameMachine, since: Instant): List<ActionLogEntry> {
+        onRead()
+        check(!unreadable) { "the log cannot be read" }
+        val started = rows.value.filter { it.outcome == ActionOutcome.STARTED && it.at > since && machine.isIn(it) }
+        val attempts = started.map { it.attempt }.toSet()
+        return rows.value.filter { it.attempt in attempts }
     }
 }
 

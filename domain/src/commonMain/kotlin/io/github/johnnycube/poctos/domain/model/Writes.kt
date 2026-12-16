@@ -116,6 +116,12 @@ enum class NotSentReason {
      * could not tell (Q67).
      */
     ETCD_QUORUM,
+
+    /**
+     * An earlier write of this phone to the same machine has no end yet (`MachineHolds`): no answer, or accepted and the
+     * machine not seen back or off. There is no way around it: it ends by itself, 10 minutes after that write at the latest.
+     */
+    EARLIER_WRITE,
 }
 
 /** One row of the action log. Rows are appended, never changed. */
@@ -145,6 +151,11 @@ data class ActionLogEntry(
     val action: MachineActionKind,
     val outcome: ActionOutcome,
     val detail: String?,
+    /**
+     * The CA of the cluster it went to, which says that two registrations are one cluster, also once one was removed. Null
+     * only in a row from before the log kept it.
+     */
+    val ca: CaFingerprint? = null,
 )
 
 /** The last write to one machine, as the action log tells it. */

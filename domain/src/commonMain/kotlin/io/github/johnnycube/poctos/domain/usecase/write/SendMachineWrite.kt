@@ -10,6 +10,7 @@ import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.SameMachine
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.WriteResult
@@ -21,11 +22,13 @@ import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.Minted
 import io.github.johnnycube.poctos.domain.write.SecondWriteAuthority
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.TicketRefusal
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
+import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.CancellationException
@@ -33,6 +36,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
@@ -47,7 +52,9 @@ import kotlin.time.Duration.Companion.seconds
  * The one way a write reaches a machine (spec, "Sending").
  *
  * 1. Loads the cluster itself: a screen names it, never hands in its roles. Checks the role, that [Confirmation] answers
- *    the action's friction, and that it names the attempt of a previous write to this machine whose outcome is unknown.
+ *    the action's friction, that no earlier write to this machine is without its end ([MachineHolds]), through whichever
+ *    registration, screen or run of the app, and that it names the attempt of a previous write to this machine whose
+ *    outcome is unknown.
  * 2. Asks the window for a [WriteTicket], bound to the lock epoch and to the window open now. No window, no ticket. The
  *    window, the app's one write authority, checks the role and the friction again from its own repository and spends
  *    the confirmation, so a second copy of this use case on another repository gets nothing weaker.
@@ -56,12 +63,18 @@ import kotlin.time.Duration.Companion.seconds
  *    nothing. A control plane node is judged again as the plan judged it ([EtcdRisk]): a member may have gone down
  *    since, and a write that etcd's quorum or the only control plane node would not survive is not sent (Q67). A
  *    cancel up to here sends nothing and logs it.
- * 4. Without interruption: checks the ticket, writes the started row, hands the ticket to the session's `MachineWrites`,
- *    which claims it and sends, and writes the outcome row. The send is bounded by [SEND_BOUND], longer than the
- *    library's own wait, and ends when its session closes, as at a lock: either is [WriteResult.Unknown], logged. So the step
- *    always ends, and a cancel or a lock cannot leave a sent write without its outcome row.
+ * 4. Without interruption: checks the ticket, claims the machine in one step with the check that nothing else holds it, so
+ *    of two sends at once one goes out, looks again for an unknown outcome, which the other one may have had meanwhile,
+ *    writes the started row, hands the ticket to the session's `MachineWrites`, which claims it and sends, and writes the
+ *    outcome row. The send is bounded by [SEND_BOUND], longer than the library's own wait, and ends when its session closes,
+ *    as at a lock: either is [WriteResult.Unknown], logged. So the step always ends, and a cancel or a lock cannot leave a
+ *    sent write without its outcome row.
  *
  * Nothing is repeated, whatever the result. A confirmation that does not match is not an action and is not logged.
+ *
+ * Only its caller's own cancellation comes out of it as one. A cancellation from elsewhere (a closed session, a database
+ * that went away) is [NotSentReason.CANCELLED] before the send began and never after it: only this class knows which it
+ * was, so no caller has to guess.
  */
 @Inject
 class SendMachineWrite private constructor(
@@ -72,6 +85,7 @@ class SendMachineWrite private constructor(
     private val seen: SeenLeaving,
     private val clock: Clock,
     private val ids: IdGenerator,
+    private val holds: MachineHolds,
 ) {
     /**
      * Whether this use case confirms in [window], by identity: for the app's graph test, which asks it of the graph's one
@@ -79,13 +93,37 @@ class SendMachineWrite private constructor(
      */
     fun confirmsWith(window: WriteWindow): Boolean = this.window === window
 
-    suspend operator fun invoke(cluster: ClusterId, target: WriteTarget, action: MachineAction, confirmation: Confirmation): WriteResult {
+    /** Whether this use case claims its machines in [holds], by identity: for the app's graph test. */
+    fun claimsIn(holds: MachineHolds): Boolean = this.holds === holds
+
+    suspend operator fun invoke(
+        cluster: ClusterId,
+        target: WriteTarget,
+        action: MachineAction,
+        confirmation: Confirmation,
+    ): WriteResult = try {
+        sendOnce(cluster, target, action, confirmation)
+    } catch (_: CancellationException) {
+        // [sendOnce] lets one out only before the send began. The caller's own goes on to the caller.
+        currentCoroutineContext().ensureActive()
+        WriteResult.NotSent(NotSentReason.CANCELLED)
+    }
+
+    private suspend fun sendOnce(cluster: ClusterId, target: WriteTarget, action: MachineAction, confirmation: Confirmation): WriteResult {
         val config = clusters.find(cluster) ?: return WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.UnknownCluster(cluster))
         if (!config.identity.roles.allows(action.kind)) return WriteResult.NotSent(NotSentReason.NOT_ALLOWED)
         val friction = WriteDecisions.friction(action.kind, target, config, clusters.observeAll().first())
         if (!confirmation.answers(friction)) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
-        val previous = LastWrite.of(log.observeLatestSent(cluster, target.node).first())
-        if (previous?.unknown == true && confirmation.acknowledgedUnknown != previous.attempt) {
+        val machine = EtcdRisk.entriesOf(clusters, config).machine(target)
+        val record = Record(config, target, action, ids.newId())
+        // Asked here for the right words, before anything else is judged; the claim below is what holds.
+        val held = reading { Claim(holds.of(machine)) } ?: return WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+        if (held.heldBy != null) {
+            if (!confirmation.spend()) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+            return record.earlierWrite()
+        }
+        val named = reading { acknowledges(confirmation, machine) } ?: return WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+        if (!named) {
             confirmation.spend()
             return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
         }
@@ -93,7 +131,6 @@ class SendMachineWrite private constructor(
             is Minted.Issued -> minted.ticket
             is Minted.Denied -> return WriteResult.NotSent(minted.reason, minted.failure)
         }
-        val record = Record(config, target, action, ids.newId())
 
         val session = try {
             val session = when (val opened = sessions.open(cluster)) {
@@ -115,7 +152,7 @@ class SendMachineWrite private constructor(
                     }
                 }
             }
-            if (target.controlPlane && EtcdRisk.of(session, target, log, seen, EtcdRisk.entriesOf(clusters, config), clock.now()).refused) {
+            if (target.controlPlane && EtcdRisk.of(session, target, log, seen, machine.cluster, clock.now()).refused) {
                 return withContext(NonCancellable) {
                     record.append(ActionOutcome.NOT_SENT, NotSentReason.ETCD_QUORUM.name)
                     WriteResult.NotSent(NotSentReason.ETCD_QUORUM)
@@ -136,12 +173,61 @@ class SendMachineWrite private constructor(
                 record.append(ActionOutcome.NOT_SENT, SESSION_CLOSED)
                 return@withContext WriteResult.NotSent(NotSentReason.SESSION)
             }
-            // No row before the call, no call: a write must never go out without a trace.
-            if (!record.append(ActionOutcome.STARTED, null)) return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
-            val result = withTimeoutOrNull(SEND_BOUND) { sendWhileOpen(session, ticket) } ?: WriteResult.Unknown(TIMEOUT)
-            record.append(result)
-            result
+            // A log that cannot say whether an earlier write is under way sends none.
+            val claim = reading { Claim(holds.claim(machine, record.entry(ActionOutcome.STARTED, null))) }
+            if (claim == null) {
+                // The time may have run out right after the claim.
+                holds.ended(record.attempt)
+                return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+            }
+            if (claim.heldBy != null) return@withContext record.earlierWrite()
+            var accepted = false
+            try {
+                val acknowledged = reading { acknowledges(confirmation, machine) }
+                    ?: return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+                if (!acknowledged) {
+                    record.append(ActionOutcome.NOT_SENT, NotSentReason.NOT_CONFIRMED.name)
+                    return@withContext WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+                }
+                // No row before the call, no call: a write must never go out without a trace.
+                if (!record.append(ActionOutcome.STARTED, null)) return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+                val result = bounded(session, ticket)
+                if (result is WriteResult.Accepted) {
+                    accepted = true
+                    holds.accepted(record.attempt)
+                }
+                record.append(result)
+                result
+            } finally {
+                // After the outcome row: whoever claims the machine next finds an unknown outcome in the log.
+                if (!accepted) holds.ended(record.attempt)
+            }
         }
+    }
+
+    /** From here the request may have left: whatever ends the send without the sender's answer is an unknown outcome. */
+    private suspend fun bounded(session: ClusterSession, ticket: WriteTicket): WriteResult = try {
+        withTimeoutOrNull(SEND_BOUND) { sendWhileOpen(session, ticket) } ?: WriteResult.Unknown(TIMEOUT)
+    } catch (_: Throwable) {
+        WriteResult.Unknown(EXCEPTION)
+    }
+
+    private class Claim(val heldBy: WriteHold?)
+
+    /** Whether [confirmation] names the last write to [machine] when nobody knows how that one ended. */
+    private suspend fun acknowledges(confirmation: Confirmation, machine: SameMachine): Boolean {
+        val previous = LastWrite.of(log.observeLatestSent(machine).first())
+        return previous?.unknown != true || confirmation.acknowledgedUnknown == previous.attempt
+    }
+
+    /** What the log answers, or null when it cannot: it must neither hold the write up for good nor let it pass unread. */
+    private suspend fun <T : Any> reading(read: suspend () -> T): T? = try {
+        withTimeoutOrNull(LOG_TIMEOUT) { read() }
+    } catch (_: CancellationException) {
+        currentCoroutineContext().ensureActive()
+        null
+    } catch (_: Exception) {
+        null
     }
 
     /**
@@ -202,31 +288,39 @@ class SendMachineWrite private constructor(
         private val cluster: TalosCluster,
         private val target: WriteTarget,
         private val action: MachineAction,
-        private val attempt: String,
+        val attempt: String,
     ) {
         /** False when the log did not take the row in time. A log that hangs must not hold the write up for good. */
         suspend fun append(outcome: ActionOutcome, detail: String?): Boolean = try {
             withTimeoutOrNull(LOG_TIMEOUT) {
-                log.append(
-                    ActionLogEntry(
-                        at = clock.now(),
-                        attempt = attempt,
-                        cluster = cluster.id,
-                        clusterName = cluster.name,
-                        roles = cluster.identity.roles.names,
-                        node = target.node,
-                        hostname = target.hostname,
-                        action = action.kind,
-                        outcome = outcome,
-                        detail = detail,
-                    ),
-                )
+                log.append(entry(outcome, detail))
             } != null
-        } catch (e: CancellationException) {
-            throw e
+        } catch (_: CancellationException) {
+            // The log's own cancellation is a row it did not take. After the send it must not read as "not sent".
+            currentCoroutineContext().ensureActive()
+            false
         } catch (_: Exception) {
             false
         }
+
+        suspend fun earlierWrite(): WriteResult {
+            append(ActionOutcome.NOT_SENT, NotSentReason.EARLIER_WRITE.name)
+            return WriteResult.NotSent(NotSentReason.EARLIER_WRITE)
+        }
+
+        fun entry(outcome: ActionOutcome, detail: String?) = ActionLogEntry(
+            at = clock.now(),
+            attempt = attempt,
+            cluster = cluster.id,
+            clusterName = cluster.name,
+            roles = cluster.identity.roles.names,
+            node = target.node,
+            hostname = target.hostname,
+            action = action.kind,
+            outcome = outcome,
+            detail = detail,
+            ca = cluster.caFingerprint,
+        )
 
         suspend fun append(result: WriteResult) {
             when (result) {
@@ -252,7 +346,8 @@ class SendMachineWrite private constructor(
             seen: SeenLeaving,
             clock: Clock,
             ids: IdGenerator,
-        ): SendMachineWrite = SendMachineWrite(clusters, sessions, window, log, seen, clock, ids)
+            holds: MachineHolds,
+        ): SendMachineWrite = SendMachineWrite(clusters, sessions, window, log, seen, clock, ids, holds)
 
         /** A reboot's or a shutdown's call ends in the library after its call timeout (10 s) per endpoint. */
         val SEND_BOUND: Duration = 1.minutes

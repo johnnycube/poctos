@@ -4,8 +4,10 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import io.github.johnnycube.poctos.domain.model.ActionLogEntry
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
+import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.SameMachine
 import io.github.johnnycube.poctos.domain.port.ActionLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -37,17 +39,23 @@ class SqlActionLog(
                 action = entry.action.name,
                 outcome = entry.outcome.name,
                 detail = entry.detail,
+                ca_sha256 = entry.ca?.sha256Hex,
             )
             queries.trim(RETENTION.toLong())
         }
     }
 
-    override fun observeLatestSent(cluster: ClusterId, node: String): Flow<List<ActionLogEntry>> =
-        queries.selectLatestSent(cluster.value, node).asFlow().mapToList(context).map { rows -> rows.mapNotNull(::entry) }
+    /** The queries say in SQL what [SameMachine.isIn] says of a row. */
+    override fun observeLatestSent(machine: SameMachine): Flow<List<ActionLogEntry>> =
+        queries.selectLatestSent(machine.cluster.ca.sha256Hex, machine.registrations(), machine.nodes, machine.hostname)
+            .asFlow().mapToList(context).map { rows -> rows.mapNotNull(::entry) }
 
-    override suspend fun sentSince(cluster: ClusterId, node: String, since: Instant): List<ActionLogEntry> = withContext(context) {
-        queries.selectSentSince(cluster.value, node, Codecs.nanos(since)).executeAsList().mapNotNull(::entry)
+    override suspend fun sentSince(machine: SameMachine, since: Instant): List<ActionLogEntry> = withContext(context) {
+        queries.selectSentSince(Codecs.nanos(since), machine.cluster.ca.sha256Hex, machine.registrations(), machine.nodes, machine.hostname)
+            .executeAsList().mapNotNull(::entry)
     }
+
+    private fun SameMachine.registrations(): List<String> = cluster.registrations.map(ClusterId::value)
 
     /** Every row, oldest first: for tests and a later export. */
     suspend fun all(): List<ActionLogEntry> = withContext(context) { queries.selectAll().executeAsList().mapNotNull(::entry) }
@@ -67,6 +75,7 @@ class SqlActionLog(
         action = MachineActionKind.entries.firstOrNull { it.name == row.action } ?: return null,
         outcome = Codecs.enumOr(row.outcome, ActionOutcome.UNKNOWN),
         detail = row.detail,
+        ca = row.ca_sha256?.let(::CaFingerprint),
     )
 
     companion object {

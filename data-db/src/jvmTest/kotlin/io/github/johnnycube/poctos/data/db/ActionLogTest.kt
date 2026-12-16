@@ -3,8 +3,11 @@ package io.github.johnnycube.poctos.data.db
 import app.cash.turbine.test
 import io.github.johnnycube.poctos.domain.model.ActionLogEntry
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
+import io.github.johnnycube.poctos.domain.model.CaFingerprint
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.SameCluster
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
@@ -16,6 +19,8 @@ class ActionLogTest {
     private val db = TestDatabase(EmptyCoroutineContext)
     private val log = SqlActionLog(db.database, EmptyCoroutineContext)
     private val lab = ClusterId("lab")
+    private val labCa = CaFingerprint("ab".repeat(32))
+    private val edgeCa = CaFingerprint("cd".repeat(32))
 
     private fun row(
         attempt: String = "a1",
@@ -24,6 +29,8 @@ class ActionLogTest {
         cluster: ClusterId = lab,
         action: MachineActionKind = MachineActionKind.REBOOT,
         detail: String? = null,
+        hostname: String = "talos-worker-1",
+        ca: CaFingerprint? = labCa,
     ) = ActionLogEntry(
         at = Instant.parse("2026-12-08T14:02:03.123456789Z"),
         attempt = attempt,
@@ -31,11 +38,15 @@ class ActionLogTest {
         clusterName = "homelab",
         roles = listOf("os:admin"),
         node = node,
-        hostname = "talos-worker-1",
+        hostname = hostname,
         action = action,
         outcome = outcome,
         detail = detail,
+        ca = ca,
     )
+
+    private fun machine(node: String = "10.20.0.21", hostname: String = "talos-worker-1", registrations: Set<ClusterId> = setOf(lab)) =
+        SameCluster(labCa, registrations).machine(listOf(node), hostname)
 
     @Test
     fun `every field survives a round trip`() = runTest {
@@ -51,15 +62,15 @@ class ActionLogTest {
 
     @Test
     fun `the latest sent attempt on a machine is read with all its rows`() = runTest {
-        log.observeLatestSent(lab, "10.20.0.21").test {
+        log.observeLatestSent(machine()).test {
             assertEquals(emptyList(), awaitItem())
             log.append(row("a1"))
             assertEquals(listOf("a1" to ActionOutcome.STARTED), awaitItem().map { it.attempt to it.outcome })
             log.append(row("a1", ActionOutcome.ACCEPTED))
             assertEquals(listOf(ActionOutcome.STARTED, ActionOutcome.ACCEPTED), awaitItem().map { it.outcome })
-            log.append(row("a2", node = "10.20.0.22"))
+            log.append(row("a2", node = "10.20.0.22", hostname = "talos-worker-2"))
             assertEquals(listOf(ActionOutcome.STARTED, ActionOutcome.ACCEPTED), awaitItem().map { it.outcome })
-            log.append(row("a3", ActionOutcome.NOT_SENT, cluster = ClusterId("edge")))
+            log.append(row("a3", ActionOutcome.NOT_SENT, cluster = ClusterId("edge"), ca = edgeCa))
             assertEquals("a1", awaitItem().first().attempt)
             // Review L4: a write that was not sent left the machine alone and does not hide the one before.
             log.append(row("a4", ActionOutcome.NOT_SENT, detail = "WINDOW_CLOSED"))
@@ -80,13 +91,46 @@ class ActionLogTest {
         log.append(row("a2"))
         log.append(row("a2", ActionOutcome.REFUSED, detail = "PERMISSION_DENIED"))
         log.append(row("a3", ActionOutcome.NOT_SENT, detail = "WINDOW_CLOSED"))
-        log.append(row("a4", node = "10.20.0.22"))
-        log.append(row("a5", cluster = ClusterId("edge")))
+        log.append(row("a4", node = "10.20.0.22", hostname = "talos-worker-2"))
+        log.append(row("a5", cluster = ClusterId("edge"), ca = edgeCa))
         assertEquals(
             listOf("a1" to ActionOutcome.STARTED, "a1" to ActionOutcome.ACCEPTED, "a2" to ActionOutcome.STARTED, "a2" to ActionOutcome.REFUSED),
-            log.sentSince(lab, "10.20.0.21", early).map { it.attempt to it.outcome },
+            log.sentSince(machine(), early).map { it.attempt to it.outcome },
         )
-        assertEquals(emptyList(), log.sentSince(lab, "10.20.0.21", at))
+        assertEquals(emptyList(), log.sentSince(machine(), at))
+    }
+
+    /** P2-34: the SQL and [io.github.johnnycube.poctos.domain.model.SameMachine.isIn] name the same machine. */
+    @Test
+    fun `one machine is named by its cluster's CA and its address or hostname`() = runTest {
+        val again = ClusterId("lab-again")
+        val edge = ClusterId("edge")
+        val rows = listOf(
+            row("same"),
+            row("again", cluster = again),
+            row("removed", cluster = ClusterId("removed")),
+            row("moved", node = "10.20.0.99"),
+            row("renamed", hostname = "renamed"),
+            row("neighbour", node = "10.20.0.22", hostname = "talos-worker-2"),
+            row("edge", cluster = edge, ca = edgeCa),
+            row("another CA now", ca = edgeCa),
+            row("old", ca = null),
+            row("old edge", cluster = edge, ca = null),
+            row("nameless", node = "10.20.0.23", hostname = ""),
+        )
+        rows.forEach { log.append(it) }
+        val early = Instant.parse("2026-12-08T14:00:00Z")
+        val machines = listOf(machine(registrations = setOf(lab, again)), machine(hostname = ""), machine("10.20.0.50", ""))
+        val expected = listOf(
+            listOf("same", "again", "removed", "moved", "renamed", "old"),
+            listOf("same", "again", "removed", "renamed", "old"),
+            emptyList(),
+        )
+        for ((machine, attempts) in machines.zip(expected)) {
+            assertEquals(attempts, log.sentSince(machine, early).map { it.attempt }, "$machine")
+            assertEquals(attempts, rows.filter(machine::isIn).map { it.attempt }, "$machine")
+            assertEquals(listOfNotNull(attempts.lastOrNull()), log.observeLatestSent(machine).first().map { it.attempt }, "$machine")
+        }
     }
 
     @Test
