@@ -228,7 +228,20 @@ adb shell rm /sdcard/Download/reader-talosconfig.yaml
 
 The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
-Last run: 15 December 2026, for 0.5.1, built against talos-kmp `v0.4.1` (a12e792), on poctos `main` edc7c76.
+Last run: 15 and 16 December 2026, for 0.6.0, built against talos-kmp `v0.4.2` (a7c12b0), on poctos `rel-0.6.0`
+ba56d5b9. `verifyMinifiedIsRelease` passed, executed, not restored from the cache. API 37 emulator, Talos v1.14.8 and
+v1.15.0-rc.0 in docker, each with one control plane and one worker. The build was installed over 0.5.1 with two
+clusters: both were still there and loaded. Members with the cluster health, the control plane machine with etcd, and
+the kernel log loaded, also after a lock with the log open. The QR import read the talosconfig of the v1.15.0-rc.0
+cluster from the emulator's camera, which was given a picture, and its machines loaded. A reboot and a shutdown were
+confirmed by typing the hostname, by touch, by Enter and by Space, the reboot also with TalkBack: one write each,
+counted in the node's log and refused, as Talos does in docker. A wrong, partial or longer name, Enter in the field, a press that
+Android took away and every way to close the sheet sent nothing. Unlocked with the PIN; the fingerprint, the copy and
+the camera after the power key were checked on the earlier commit e2fac68: copy gone after 1.6 to 2.4 seconds, camera
+released 1.2 to 1.6 seconds after the screen-off began, 3 of 3 each. The `grep` printed nothing. The second one
+printed three of Bouncy Castle's `internal_error(80)` alerts with `SocketException: Software caused connection abort`.
+
+The run before it: 15 December 2026, for 0.5.1, built against talos-kmp `v0.4.1` (a12e792), on poctos `main` edc7c76.
 `verifyMinifiedIsRelease` passed, executed, not restored from the cache. API 37 emulator, Talos v1.14.7 in docker with
 one control plane and one worker. The review showed `os:reader`, `Ed25519` and the CA fingerprint computed from the
 talosconfig. After **Grant access** the members with the cluster health and the control plane machine with its status,
@@ -245,7 +258,7 @@ seconds, 3 of 3. The `grep` printed nothing. The second one, for `StrictMode`, `
 Bouncy Castle's `internal_error(80)` alert with `SocketException: Software caused connection abort`, each about 5
 seconds after another app came in front of an open log, as Android destroyed the app's sockets; none at a lock.
 
-The run before it: 13 December 2026, for 0.5.0, built against talos-kmp `v0.4.0` (ea561c1), on poctos `rel-0.5.0` 7a713a6;
+Before that: 13 December 2026, for 0.5.0, built against talos-kmp `v0.4.0` (ea561c1), on poctos `rel-0.5.0` 7a713a6;
 the later commits of the release change documents only. `verifyMinifiedIsRelease` passed, executed, not restored
 from the cache. API 37 emulator, Talos v1.14.7 in docker with one control plane and one worker. The review showed
 `os:reader`, `Ed25519` and the CA fingerprint computed from the talosconfig. Android 17 asked for the local network;
