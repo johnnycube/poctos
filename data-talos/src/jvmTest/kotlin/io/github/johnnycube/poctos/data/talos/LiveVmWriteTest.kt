@@ -213,8 +213,8 @@ class LiveVmWriteTest {
         assertIs<WriteResult.Accepted>(first.sent(first.ready(worker, MachineActionKind.REBOOT)))
         first.refusedBothWrites(TWO, "right after the answer")
         first.refusedBothWrites(ONE, "right after the answer")
-        first.followed(worker, first.start(ONE, worker.node, MachineActionKind.REBOOT)) { it.step == FollowStep.OUT_OF_REACH }
-        first.refusedBothWrites(TWO, "out of reach")
+        first.followed(worker, first.start(ONE, worker.node, MachineActionKind.REBOOT)) { it.step != FollowStep.LEAVING }
+        first.refusedBothWrites(TWO, "gone or booting")
         first.stop()
 
         // A new process on the same database: the window is closed, the hold comes from the log.
@@ -224,11 +224,15 @@ class LiveVmWriteTest {
             second.refusedBothWrites(ONE, "after a new start")
             second.refusedBothWrites(TWO, "after a new start")
             val taken = assertNotNull(second.hold(TWO, worker))
-            // The worker is running again within seconds. Who did not see it leave cannot tell, and poctos holds on.
+            // The worker runs again within seconds, so the new run may not see it boot; then it cannot tell, and holds on.
             val running = second.followed(worker, second.start(taken), id = TWO) { it.status?.ready == true }
-            assertEquals(FollowStep.WAITING to false, running.step to running.seenLeaving)
-            second.refusedBothWrites(ONE, "back, but not seen leaving since the new start")
-            second.followLate(worker, running, id = TWO)
+            second.refusedBothWrites(ONE, "ready again, seen leaving since the new start: ${running.seenLeaving}")
+            if (running.seenLeaving) {
+                second.followed(worker, running, id = TWO) { it.step == FollowStep.BACK }
+            } else {
+                assertEquals(FollowStep.WAITING, running.step)
+                second.followLate(worker, running, id = TWO)
+            }
             assertNull(second.hold(ONE, worker), "free for every registration")
             assertEquals(emptyList(), second.refused.toList())
         }
