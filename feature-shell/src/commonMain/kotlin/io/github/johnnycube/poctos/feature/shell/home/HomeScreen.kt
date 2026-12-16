@@ -81,6 +81,7 @@ import io.github.johnnycube.poctos.ui.chips.DestructiveButton
 import io.github.johnnycube.poctos.ui.chips.PrimaryButton
 import io.github.johnnycube.poctos.ui.chips.RowAction
 import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.chips.WayOutAndAct
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
@@ -516,22 +517,20 @@ fun RemovalQuestion(
             color = colors.textMuted,
             modifier = Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 8.dp),
         )
-        // Remove goes below Cancel, still at the end, when the two do not fit side by side.
-        FlowRow(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextAction(stringResource(Res.string.home_remove_cancel), onClick = { onIntent(ShellIntent.CancelRemoval) })
-            DestructiveButton(
-                onClick = {
-                    // Answered with the focus in here, the cluster's Remove goes away: Home then moves the focus to Manage.
-                    removeFocus.askedFor = row.badge.id.takeIf { focusInside.value }
-                    onIntent(ShellIntent.ConfirmRemoval)
-                },
-                modifier = Modifier.testTag(HomeTags.CONFIRM_REMOVAL),
-            ) { Text(stringResource(Res.string.home_remove)) }
-        }
+        WayOutAndAct(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            out = { TextAction(stringResource(Res.string.home_remove_cancel), onClick = { onIntent(ShellIntent.CancelRemoval) }) },
+            act = {
+                DestructiveButton(
+                    onClick = {
+                        // Answered with the focus in here, the cluster's Remove goes away: Home then moves the focus to Manage.
+                        removeFocus.askedFor = row.badge.id.takeIf { focusInside.value }
+                        onIntent(ShellIntent.ConfirmRemoval)
+                    },
+                    modifier = Modifier.testTag(HomeTags.CONFIRM_REMOVAL),
+                ) { Text(stringResource(Res.string.home_remove)) }
+            },
+        )
     }
 }
 

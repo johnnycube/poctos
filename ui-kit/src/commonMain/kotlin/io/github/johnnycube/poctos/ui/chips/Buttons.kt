@@ -161,7 +161,8 @@ fun TextAction(
  * Confirms an act that cannot be undone, inside the question that asks for it.
  *
  * A key press that Android took away (the window lost the focus under it) confirms nothing. Its canceled release is taken
- * here, before the button, as Compose clicks on it like on any other; the next whole press confirms.
+ * here, before the button, as Compose clicks on it like on any other; the next whole press confirms. A finger presses it
+ * only once it stood in its place for a moment ([pressedOnlyWhereItStood]).
  */
 @Composable
 fun DestructiveButton(
@@ -174,7 +175,11 @@ fun DestructiveButton(
     val keys = LocalScreenKeys.current
     Button(
         onClick = onClick,
-        modifier = modifier.onPreviewKeyEvent { keys?.takenAway(it) == true }.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
+        modifier = modifier
+            .onPreviewKeyEvent { keys?.takenAway(it) == true }
+            .pressedOnlyWhereItStood()
+            .focusRing(colors.accent, PoctosShapes.control)
+            .heightIn(min = Dimensions.MinTouchTarget),
         enabled = enabled,
         shape = PoctosShapes.control,
         colors = ButtonDefaults.buttonColors(

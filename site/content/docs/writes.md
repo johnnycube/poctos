@@ -69,7 +69,9 @@ and what the write does. The confirming button names the outcome, for example **
 one is **Keep running**.
 
 To confirm, type the hostname exactly as the sheet and the machine list show it, with its domain if it has one
-(`talos-worker-2.lan`). Until then the button does nothing.
+(`talos-worker-2.lan`). Until then the button does nothing. **Keep running** is always on the left and the confirming
+button on the right. The confirming button takes a tap only once it has stood still for a moment, so a tap that lands while the
+on-screen keyboard moves the sheet does nothing.
 
 - **Reboot**: the machine's pods stop and it restarts; it is usually back in a few minutes.
 - **Shut down**: the machine stays off until someone powers it on, at the machine, its BMC or its hypervisor.

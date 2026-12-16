@@ -93,6 +93,22 @@ class WritesScreenshotTest {
         }
     }
 
+    /** A phone held upright at twice the font size: the button has no room beside the field, and names the whole machine below it. */
+    @Test
+    fun rebootSheetAboveTheKeyboardUpright() {
+        val typed = WriteSamples.reboot.copy(sheet = WriteSamples.reboot.sheet!!.copy(typed = WriteSamples.workerState.route.hostname))
+        ScreenshotMatrix.capture(
+            "write-sheet-keyboard-upright-large-font",
+            phone,
+            height = 860,
+            width = 411,
+            fontScale = 2f,
+            interact = { onNodeWithTag(TYPED_FIELD_TAG).performSemanticsAction(SemanticsActions.RequestFocus) },
+        ) {
+            FakeInsets(keyboard = 300) { MachineScreenWithWrites(WriteSamples.workerState.copy(route = typed.route), {}, typed, {}) }
+        }
+    }
+
     @Test
     fun shutdownSheet() = over("write-sheet-shutdown", WriteSamples.shutdown)
 

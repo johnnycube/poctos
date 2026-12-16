@@ -45,6 +45,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.lock_title
 import io.github.johnnycube.poctos.feature.shell.resources.lock_unlock
 import io.github.johnnycube.poctos.feature.shell.resources.lock_unlocking
 import io.github.johnnycube.poctos.ui.chips.PrimaryButton
+import io.github.johnnycube.poctos.ui.chips.pressedOnlyWhereItStood
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusBackAfter
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
@@ -163,7 +164,12 @@ fun LockScreen(
                 PrimaryButton(
                     onClick = { onIntent(LockIntent.ResetVault) },
                     enabled = !state.unlocking,
-                    modifier = actionModifier.fillMaxWidth().heightIn(min = Dimensions.MinTouchTarget + 4.dp).testTag(LockTags.RESET_VAULT),
+                    // It comes where Unlock was, after a tap on that: the second tap of a quick pair must not reset.
+                    modifier = actionModifier
+                        .pressedOnlyWhereItStood()
+                        .fillMaxWidth()
+                        .heightIn(min = Dimensions.MinTouchTarget + 4.dp)
+                        .testTag(LockTags.RESET_VAULT),
                 ) {
                     Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
                     Text(stringResource(Res.string.lock_reset_vault), modifier = Modifier.padding(start = 10.dp))

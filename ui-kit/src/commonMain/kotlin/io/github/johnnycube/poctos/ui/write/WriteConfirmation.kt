@@ -18,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
@@ -28,9 +27,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.WriteFriction
+import io.github.johnnycube.poctos.ui.chips.AnswerColumns
+import io.github.johnnycube.poctos.ui.chips.AnswerGap
 import io.github.johnnycube.poctos.ui.chips.DestructiveButton
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
@@ -69,7 +72,7 @@ fun WriteConfirmation(
     typed: String = "",
     onTyped: (String) -> Unit = {},
 ) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NameGap)) {
         when (friction) {
             is WriteFriction.TypedHostname -> {
                 // Never in saved state: after the process died the name would stand there again, and the button be ready.
@@ -77,7 +80,7 @@ fun WriteConfirmation(
                 var text by remember(friction.hostname, action) { mutableStateOf(typed) }
                 var typing by remember { mutableStateOf(false) }
                 var nameHeight by remember { mutableIntStateOf(0) }
-                var lineHeight by remember { mutableIntStateOf(0) }
+                var answerHeight by remember { mutableIntStateOf(0) }
                 val room = LocalSheetRoom.current
                 val density = LocalDensity.current
                 Text(stringResource(Res.string.write_type_hostname), style = MaterialTheme.typography.bodyMedium)
@@ -90,17 +93,21 @@ fun WriteConfirmation(
                     modifier = Modifier.onSizeChanged { nameHeight = it.height },
                 )
                 val inView = remember { BringIntoViewRequester() }
-                // The name and what is typed are compared: with the keyboard open both are in view, and the button.
-                LaunchedEffect(typing, room, nameHeight) {
-                    if (!typing || !room.low) return@LaunchedEffect
+                // The name and what is typed are compared: with the keyboard open both are in view, and the button; where
+                // that is more than there is room for, the field and the button.
+                LaunchedEffect(typing, room, nameHeight, answerHeight) {
+                    if (!typing) return@LaunchedEffect
                     // After the field brought itself into view, which would leave the name above the edge.
                     withFrameNanos {}
                     withFrameNanos {}
-                    inView.bringIntoView(Rect(0f, -(nameHeight + with(density) { Gap.toPx() }), 1f, lineHeight.toFloat()))
+                    val name = nameHeight + with(density) { NameGap.toPx() }
+                    val above = if (name + answerHeight <= with(density) { room.height.toPx() }) name else 0f
+                    inView.bringIntoView(Rect(0f, -above, 1f, answerHeight.toFloat()))
                 }
                 FieldAndButtons(
                     modifier = Modifier.bringIntoViewRequester(inView).onFocusChanged { typing = it.hasFocus },
-                    onLineHeight = { lineHeight = it },
+                    onAnswerHeight = { answerHeight = it },
+                    fieldNeeds = fieldWidthFor(friction.hostname),
                     cancel = { TextAction(cancel, onClick = onCancel) },
                     confirm = {
                         DestructiveButton(
@@ -135,23 +142,25 @@ fun WriteConfirmation(
 /** The action names a hostname from the cluster: drawn, and spoken, as untrusted text. */
 @Composable
 private fun ActionLabel(action: String) {
-    UntrustedText(action, maxLength = MAX_ACTION_LABEL, maxLines = 2)
+    UntrustedText(action, maxLength = MAX_ACTION_LABEL, maxLines = MAX_ACTION_LINES)
 }
 
 /**
- * The typed field with its two buttons. Above each other, the buttons at the end of the line and below each other where
- * they do not fit one. Where an on-screen keyboard leaves little height, on a phone held sideways ([LocalSheetRoom]), the
- * button that confirms stands beside the field and the way out below.
+ * The typed field with its two buttons below it, which keep their columns at every height ([AnswerColumns]). Where an
+ * on-screen keyboard leaves little height, on a phone held sideways ([LocalSheetRoom]), the button that confirms stands
+ * beside the field, still in its column, and the way out below: but only if the button then shows its whole label and the
+ * field at least [fieldNeeds].
  *
- * One layout for both, not two: the keyboard changes the room while the user types, and a field that moved into another
- * place of the composition would lose the focus and close the keyboard again. [onLineHeight]: the height of the field
- * and its button beside each other.
+ * One layout for all, not two: the keyboard changes the room while the user types, and a field that moved into another
+ * place of the composition would lose the focus and close the keyboard again. [onAnswerHeight]: the height down to the
+ * end of the button that confirms.
  */
 @Composable
 private fun FieldAndButtons(
     cancel: @Composable () -> Unit,
     confirm: @Composable () -> Unit,
-    onLineHeight: (Int) -> Unit,
+    fieldNeeds: Dp,
+    onAnswerHeight: (Int) -> Unit,
     modifier: Modifier = Modifier,
     field: @Composable () -> Unit,
 ) {
@@ -160,51 +169,58 @@ private fun FieldAndButtons(
         content = {
             // The keyboard is asked not to learn the machine's name (as pock8s's typed confirmations).
             Box(propagateMinConstraints = true) { PrivateKeyboard(field) }
-            Box { cancel() }
-            Box { confirm() }
+            Box(propagateMinConstraints = true) { cancel() }
+            Box(propagateMinConstraints = true) { confirm() }
         },
         modifier = modifier.fillMaxWidth(),
-    ) { (fieldPart, cancelPart, confirmPart), constraints ->
-        val gap = Gap.roundToPx()
+    ) { (fieldPart, outPart, actPart), constraints ->
+        val gap = AnswerGap.roundToPx()
         val width = constraints.maxWidth
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val out = cancelPart.measure(loose)
-        if (low) {
-            // The button names the machine and wraps: it leaves the field at least half.
-            val act = confirmPart.measure(loose.copy(maxWidth = (width - gap) / 2))
-            val typed = fieldPart.measure(loose.copy(minWidth = width - gap - act.width, maxWidth = width - gap - act.width))
+        val columns = AnswerColumns.of(width, gap, outPart, actPart)
+        val out = outPart.measure(Constraints.fixedWidth(columns.out))
+        // Never wider than its column: the way out below stands beside it.
+        val besideWidth = (width - gap - fieldNeeds.roundToPx()).coerceAtMost(columns.act)
+        if (low && besideWidth >= actPart.minIntrinsicWidth(Constraints.Infinity)) {
+            val act = actPart.measure(Constraints.fixedWidth(besideWidth))
+            val typed = fieldPart.measure(Constraints.fixedWidth(width - gap - besideWidth))
             val line = maxOf(typed.height, act.height)
-            onLineHeight(line)
+            onAnswerHeight(line)
             layout(width, line + gap + out.height) {
                 typed.placeRelative(0, (line - typed.height) / 2)
-                out.placeRelative(width - out.width, line + gap)
+                out.placeRelative(columns.outX, line + gap)
                 act.placeRelative(width - act.width, (line - act.height) / 2)
             }
         } else {
-            val typed = fieldPart.measure(loose.copy(minWidth = width))
-            val act = confirmPart.measure(loose)
-            val oneLine = out.width + gap + act.width <= width
+            val act = actPart.measure(Constraints.fixedWidth(columns.act))
+            val typed = fieldPart.measure(Constraints.fixedWidth(width))
             val top = typed.height + gap
             val line = maxOf(out.height, act.height)
-            layout(width, top + if (oneLine) line else out.height + gap + act.height) {
+            onAnswerHeight(top + line)
+            layout(width, top + line) {
                 typed.placeRelative(0, 0)
-                if (oneLine) {
-                    val centre = Alignment.CenterVertically
-                    out.placeRelative(width - act.width - gap - out.width, top + centre.align(out.height, line))
-                    act.placeRelative(width - act.width, top + centre.align(act.height, line))
-                } else {
-                    out.placeRelative(width - out.width, top)
-                    act.placeRelative(width - act.width, top + out.height + gap)
-                }
+                out.placeRelative(columns.outX, top + (line - out.height) / 2)
+                act.placeRelative(columns.actX, top + (line - act.height) / 2)
             }
         }
     }
 }
 
-private val Gap = 8.dp
+/**
+ * The width in which the field shows the name that is typed, or the end of a long one: the mono face is 0.6 em wide, and the
+ * field has 16 dp at each side.
+ */
+@Composable
+private fun fieldWidthFor(hostname: String): Dp = with(LocalDensity.current) {
+    PoctosTheme.type.code.fontSize.toDp() * 0.6f * hostname.length.coerceIn(8, 16) + 36.dp
+}
 
-/** A button's label stays a label: an action and a hostname, with the count of what was cut beyond this. */
-private const val MAX_ACTION_LABEL = 72
+private val NameGap = 8.dp
+
+/** An action and a hostname of Talos's 63 characters, with the count of what was cut beyond this. */
+private const val MAX_ACTION_LABEL = 80
+
+/** The whole name, however narrow the button: it says which machine, and an ellipsis would hide the part that differs. */
+private const val MAX_ACTION_LINES = 10
 
 /** The hostname field, for tests that type into it. */
 const val TYPED_FIELD_TAG: String = "write-typed-hostname"

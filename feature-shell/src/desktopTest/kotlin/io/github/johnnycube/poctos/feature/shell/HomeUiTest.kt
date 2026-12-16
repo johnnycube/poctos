@@ -406,6 +406,8 @@ class HomeUiTest {
         }
         ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.removal, intents::add) }) {
             onNodeWithText("Remove homelab?").assertExists()
+            // A finger presses it only once it stood there for a moment.
+            mainClock.advanceTimeBy(400)
             onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performClick()
         }
         assertEquals(listOf(ShellIntent.RequestRemoval(ClusterId("edge")), ShellIntent.ConfirmRemoval), intents)
@@ -513,7 +515,10 @@ class HomeUiTest {
     fun atTwiceTheFontSizeTheRemovalSheetReachesItsButtons() {
         val intents = mutableListOf<ShellIntent>()
         ScreenshotMatrix.render(compact, height = 640, width = 320, fontScale = 2f, content = { ShellScreen(ShellSamples.removal, intents::add) }) {
-            onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performScrollTo().assertIsDisplayed().performClick()
+            onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performScrollTo().assertIsDisplayed()
+            // A finger presses it only once it stood there for a moment.
+            mainClock.advanceTimeBy(400)
+            onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performClick()
         }
         assertEquals(listOf<ShellIntent>(ShellIntent.ConfirmRemoval), intents)
     }

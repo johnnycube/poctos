@@ -730,8 +730,17 @@ poctos's own (next section).
 A window with less height than 320 dp times the font scale is short (`LocalShortWindow`): a phone held sideways with
 large text. It shows one pane, has the rail instead of the dock, the title and the controls of a screen scroll away with its
 content (`ScrollAwayHeader`; in a log a button brings them back), and a sheet takes the whole height. The chrome and the
-panes keep clear of the camera hole. A sheet stands above the on-screen keyboard; where little height is left, the button
-of a write stands beside the field, so the machine's name, what is typed and the button are in sight together.
+panes keep clear of the camera hole. A sheet stands above the on-screen keyboard. The button of a write is below the
+field; only where little height is left and the width holds its whole label and a useful field does it stand beside it. While
+one types, the sheet scrolls so that the machine's name, what is typed and the button are in sight together, the last two
+first.
+
+The button that acts and the way out of a question ("Keep running", "Cancel") have a column each, the way out at the
+start and the act at the end, at every height of the window and while the on-screen keyboard moves (`WayOutAndAct`,
+`AnswerPlacesTest`): a finger on its way to one never finds the other. The close button of a sheet and the area beside it
+are ways out too, and the moving sheet can bring the act there. So a button that destroys or stops something, **Reset vault**
+included, takes a touch only once it has stood at its place for 300 ms (`pressedOnlyWhereItStood`). A key, a switch and
+a screen reader press what they are on, at once.
 
 The app follows the system's light or dark setting and offers true black.
 
