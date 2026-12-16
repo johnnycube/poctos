@@ -1,8 +1,8 @@
 # poctos specification
 
-poctos is an admin browser for Talos Linux clusters on a phone, read-only but for two writes behind a write window.
-It is the sibling of pock8s and inherits its security model, its design language and its engineering rules; where this
-spec is silent, pock8s's spec applies. This document describes milestone 1 as built and the decisions behind it.
+poctos is an admin browser for Talos Linux clusters on a phone, read-only but for two writes behind a write window. It
+is the sibling of pock8s and inherits its security model, its design language and its engineering rules. What poctos
+takes over from there is written down here. This document describes the app as built and the decisions behind it.
 `docs/ROADMAP.md` says what comes in which version on the way to 1.0.
 
 ## Summary and decision log
@@ -45,8 +45,7 @@ spec is silent, pock8s's spec applies. This document describes milestone 1 as bu
 
 In: talosconfig import from file or clipboard, contexts, review with role advice; app lock and vault as in pock8s;
 Home with the clusters, member list, machine screen; refresh; dock, rail and breadcrumb; light and dark; debug demo
-clusters. Released as 0.1.0: a signed APK on GitHub Releases, built by the release workflow as in pock8s
-(`docs/RELEASING.md`). 0.1.1 adds what was done since: the tablet layouts, Home's Manage mode, the lock that cancels
+clusters. Released as 0.1.0: a signed APK on GitHub Releases (`docs/RELEASING.md`). 0.1.1 adds what was done since: the tablet layouts, Home's Manage mode, the lock that cancels
 the requests in flight, the narrower keep rules, the licence texts in the APK, and TLS 1.3 alone through talos-kmp
 v0.2.0. 0.2.0 adds, early, the logs of 0.3, the reading of 0.4, the reboot and shutdown of 0.6 and the licence
 screen of 1.0, built against talos-kmp v0.3.1. 0.3.0 adds the empty states and the member list's sort kept across a
@@ -369,17 +368,16 @@ reading them needs the `os:reader` role, the server's words and **Retry**. Any o
 
 Above the rows, scrolling with them, the list says what it found about the cluster as a whole (since 0.4):
 
-- **Certificates.** The client certificate of the talosconfig and its CA: a warning with the date from 30 days
-  before the end for the client certificate and from 90 days for the CA, a failure with the date once it has ended (`CertificateExpiry`, the clock through `CheckCertificates`).
-  Only these two count: `os:reader` may not read the machines' certificates. The client certificate's date is
-  the one stored at the import; the CA's is read from the stored CA through the port `CertificateDates`, the latest
-  end of the bundle: during a CA rotation it holds the old CA and the new one, and the talosconfig works while one of
-  them is valid. The periods: `WarningPeriod`, 30 days for the
-  client certificate, and `CaWarningPeriod`, 90 days for the CA, since a new CA means new certificates for every
-  machine and every talosconfig. Home shows the same
-  notices on the cluster's row, worked out off the main thread, and no certificate line until they are known; one
-  `CertificateDates` for the app parses each CA text once, off the main thread. Below a list that failed
-  the notices stay, since an expired certificate is often why.
+- **Certificates.** The client certificate of the talosconfig and its CA: a warning with the date from 30 days before
+  the end for the client certificate and from 90 days for the CA, a failure with the date once it has ended
+  (`CertificateExpiry`, the clock through `CheckCertificates`). Only these two count: `os:reader` may not read the
+  machines' certificates. The client certificate's date is the one stored at the import; the CA's is read from the
+  stored CA through the port `CertificateDates`, the latest end of the bundle: during a CA rotation it holds the old CA
+  and the new one, and the talosconfig works while one of them is valid. The periods: `WarningPeriod`, 30 days for the
+  client certificate, and `CaWarningPeriod`, 90 days for the CA, since a new CA means new certificates for every machine
+  and every talosconfig. Home shows the same notices on the cluster's row, worked out off the main thread, and no
+  certificate line until they are known; one `CertificateDates` for the app parses each CA text once, off the main
+  thread. Below a list that failed the notices stay, since an expired certificate is often why.
 - **Version skew.** One warning when the members' Talos versions differ, from what discovery reports, naming
   each version, oldest first, with the count of its machines. Every difference counts, a patch release too. A skew
   between Talos and Kubernetes is not counted.
@@ -470,12 +468,11 @@ last. Rows and table share one scroll position, so a resize that switches betwee
 
 ### Open in pock8s
 
-poctos hands pock8s the address of the cluster's
-Kubernetes API, and nothing else; pock8s finds its own cluster by it, after its own unlock. **Both sides are built**:
-poctos's sender, released in poctos 0.5.0, and pock8s's receiver, released in pock8s 0.4.0
-together with it. The two were tried together on an emulator with debug builds (13 December 2026), not yet as
-release builds on a phone. poctos does not fetch a kubeconfig for pock8s: Talos gives one only to `os:admin`, each one is a new cluster-admin
-certificate, and a credential would cross between two apps.
+poctos hands pock8s the address of the cluster's Kubernetes API, and nothing else; pock8s finds its own cluster by it,
+after its own unlock. **Both sides are built**: poctos's sender, released in poctos 0.5.0, and pock8s's receiver,
+released in pock8s 0.4.0 together with it. The two were tried together on an emulator with debug builds (13 December
+2026), not yet as release builds on a phone. poctos does not fetch a kubeconfig for pock8s: Talos gives one only to
+`os:admin`, each one is a new cluster-admin certificate, and a credential would cross between two apps.
 
 **The address.** `talosctl kubeconfig` writes the cluster endpoint of the machine config, so that is the address pock8s
 most likely holds. `os:reader` may not read the machine config, but Talos names the endpoint first in the list of its
@@ -539,16 +536,15 @@ Android refuses the start (an entry behind a permission, or a package replaced s
 | No extra, or no valid entry | pock8s only opens |
 | Result | None is ever set, on any path, and poctos asks for none: the sender never learns whether a cluster matched |
 | Flags | `FLAG_ACTIVITY_NEW_TASK` |
-| In pock8s | One pending request in memory, never in saved state or a log, replaced by a newer one. It is handed out only while pock8s is unlocked and within 60 seconds of its arrival (elapsed realtime), and only while pock8s's shell is on the screen. A lock that begins after it arrived drops it; a lock its own return finds overdue (the background timeout fell due, or the device slept, while pock8s was away), or one that already held, keeps it, and the request waits for the unlock. One match opens without a question only when the request brought a locked pock8s to the front and the user unlocked for it, and pock8s did not go to the background between the request's arrival and that unlock: the trip marks the request for good, so the lock that follows it (Immediately, the timer, the return's check after a sleep), which keeps the request, cannot make it open unasked; a newer request that arrives while pock8s is away carries no mark, since it brought pock8s back itself. Then a bar says that another app asked. Every other request asks first, naming the cluster, its environment and server: one that came while pock8s was unlocked and in front, or unlocked in the background with no lock fallen due yet (no unlock was given for it: a request that finds the background timeout overdue, or the device slept while pock8s was away, brings pock8s back to the lock that was due and is the first case above), or locked with pock8s on the screen, and every request while a screen that holds input is open (an edit, a manifest, a shell, a port-forward, a cluster's settings, its sign-in, its server trust, the add flow with the QR scanner over it; pock8s's spec names the few typed characters it does not count, such as a filter). Several matches give a chooser; none gives a notice over the current screen that names the address. Nothing is opened or added then: no import starts from a request |
+| In pock8s | One pending request in memory, never in saved state or a log, replaced by a newer one. It is handed out only while pock8s is unlocked and within 60 seconds of its arrival (elapsed realtime), and only while pock8s's shell is on the screen. A lock that begins after it arrived drops it; a lock its own return finds overdue (the background timeout fell due, or the device slept, while pock8s was away), or one that already held, keeps it, and the request waits for the unlock. One match opens without a question only when the request brought a locked pock8s to the front and the user unlocked for it, and pock8s did not go to the background between the request's arrival and that unlock: the trip marks the request for good, so the lock that follows it (Immediately, the timer, the return's check after a sleep), which keeps the request, cannot make it open unasked; a newer request that arrives while pock8s is away carries no mark, since it brought pock8s back itself. Then a bar says that another app asked. Every other request asks first, naming the cluster, its environment and server: one that came while pock8s was unlocked and in front, or unlocked in the background with no lock fallen due yet (no unlock was given for it: a request that finds the background timeout overdue, or the device slept while pock8s was away, brings pock8s back to the lock that was due and is the first case above), or locked with pock8s on the screen, and every request while a screen that holds input is open (an edit, a manifest, a shell, a port-forward, a cluster's settings, its sign-in, its server trust, the add flow with the QR scanner over it; a few typed characters, such as a filter, do not count). Several matches give a chooser; none gives a notice over the current screen that names the address. Nothing is opened or added then: no import starts from a request |
 | Comparing | Origins only, both sides by the same host rules: https, the host lowered without a trailing dot, a missing port 443 (so `https://host` and `https://host:443` are one, never 6443), IPv6 by its canonical form. A registered `http://` cluster, or one whose host the rules refuse (a zone id), never matches; a registered cluster with a base path matches by its origin but opens only through the chooser; the phone itself is refused on both sides |
 
 The pending request and a lock: the request arrives while pock8s may be locked, and waits for that unlock. Only a lock
-that begins after it arrived drops it. pock8s's spec ("Open from another app") has the residues of its timing: a device
-that slept after the request arrived while pock8s was away keeps it; a request that came while pock8s was locked keeps
-that lock's earlier time when pock8s goes away after it and returns to a lock again, so it waits for the unlock and,
-since the trip to the background, asks first; and on Android 14 and newer a frozen app whose held screen-off arrives on
-its return drops it, so the user sends it again. The receiver itself needs no permission of the sender, and poctos holds
-none for it.
+that begins after it arrived drops it. What its timing leaves: a device that slept after the request arrived while
+pock8s was away keeps it; a request that came while pock8s was locked keeps that lock's earlier time when pock8s goes
+away after it and returns to a lock again, so it waits for the unlock and, since the trip to the background, asks first;
+and on Android 14 and newer a frozen app whose held screen-off arrives on its return drops it, so the user sends it
+again. The receiver itself needs no permission of the sender, and poctos holds none for it.
 
 **Who gets it.** The manifest's `<queries>` names pock8s's package alone; without it Android 11 and newer hide whether
 pock8s is installed. Any app can take pock8s's package name where pock8s is not installed, so before every send
@@ -1258,16 +1254,16 @@ Each of these decisions lives in one place in the code:
 Typing the hostname is the only way to confirm a reboot too. Until 0.5.1 its
 button was held for a second, and a hold let go just before its second could still send the reboot.
 
-A write gets the strictest friction of every registration
-of the same server, so a second registration of a cluster, say a read-only one beside an admin one, can never be a
-weaker way to write. Two registrations are the same server when they share the CA fingerprint, the trust anchor of a
-Talos cluster, or an endpoint's host read as talos-kmp reads it, in any case, without a trailing dot and whatever the
-port (`ConfirmedServer.sameServer`; the port does not count, erring strict, so `https://host`
-at 443 and `host` at 50000 still pair when their CA bundles differ, such as the same CAs in another order). The sheet, the window and the
-send all take it from `WriteDecisions.friction(kind, target, cluster, registrations)`, with every registration of the
-repository; the sheet still names the registration the user opened, and the window is that registration's own. Every
-cluster counts as production today and every write asks for the typed hostname, so every registration asks the same and
-the rule changes nothing yet; it holds the moment a registration can ask less.
+A write gets the strictest friction of every registration of the same server, so a second registration of a cluster, say
+a read-only one beside an admin one, can never be a weaker way to write. Two registrations are the same server when they
+share the CA fingerprint, the trust anchor of a Talos cluster, or an endpoint's host read as talos-kmp reads it, in any
+case, without a trailing dot and whatever the port (`ConfirmedServer.sameServer`; the port does not count, erring
+strict, so `https://host` at 443 and `host` at 50000 still pair when their CA bundles differ, such as the same CAs in
+another order). The sheet, the window and the send all take it from `WriteDecisions.friction(kind, target, cluster,
+registrations)`, with every registration of the repository; the sheet still names the registration the user opened, and
+the window is that registration's own. Every cluster counts as production today and every write asks for the typed
+hostname, so every registration asks the same and the rule changes nothing yet; it holds the moment a registration can
+ask less.
 
 What an upgrade needs when it comes: talos-kmp's `upgrade` with the library's answer timeout of 5 minutes; the
 installer image typed or pasted, never guessed, because a machine built from an Image Factory schematic needs its own
@@ -1307,9 +1303,8 @@ the user sees, and never sending a write twice.
 - A fresh authentication opens it: the system's prompt (a strong biometric or the device credential), shown for this
   purpose at that moment, with the vault key as its `CryptoObject` (`KeystoreReauthVerifier`). It is work of the
   unlocked app, so a lock closes it at once, an answer that came in the same moment uses no key, and nothing about it
-  shows after the unlock. The Keystore makes the
-  key usable once per authentication, so an unlock a minute ago does not count. The prompt's proof is good once, for
-  this cluster, for 30 seconds.
+  shows after the unlock. The Keystore makes the key usable once per authentication, so an unlock a minute ago does not
+  count. The prompt's proof is good once, for this cluster, for 30 seconds.
 - It lasts 10 minutes on the monotonic clock that counts deep sleep. The cluster chip shows the time left in place of
   its role marker, and the machine's **Actions** say it in words with **Close write window**. It closes when the time
   is up, when the app goes to the background, when the app locks, and by hand. It lives in memory only, so a new
@@ -1405,11 +1400,10 @@ the user sees, and never sending a write twice.
   - Discovery or the member list cannot be read, or the node's own member is not known for certain: refused, since
     what remains cannot be counted.
 
-  The refusal is the sheet that sends nothing, as for a node that answers as another machine. It also refuses the
-  reboot that would bring back a cluster that has lost its quorum already; `talosctl` can do that. A worker is not
-  judged at all: etcd runs on control plane nodes only, so a worker may be rebooted or shut down while etcd's quorum
-  is lost, as at any other time. Allowing these
-  writes after a warning waits for after 1.0.
+  The refusal is the sheet that sends nothing, as for a node that answers as another machine. It also refuses the reboot
+  that would bring back a cluster that has lost its quorum already; `talosctl` can do that. A worker is not judged at
+  all: etcd runs on control plane nodes only, so a worker may be rebooted or shut down while etcd's quorum is lost, as
+  at any other time. Allowing these writes after a warning waits for after 1.0.
 - **Friction by action**:
 
   | Action | Confirmation |
@@ -1638,59 +1632,62 @@ cluster's CA, so poctos has no insecure or plain-HTTP trust to refuse; pock8s do
 A write here has no body: the check compares the action, node, endpoint and flags that talos-kmp names, not a request
 body. The write channel's module is JVM only, so its ABI dump is a JVM dump, without a klib dump.
 
-Only the identity of the cluster is bound, not the certificate (one identity per registration).
-The CA is compared at send again, attempt by attempt, from what the library reports and not from the gateway's
-word: a client of the confirmed
-endpoints that trusts another CA sends nothing (`TalosWritesTest.aClientOfAnotherServerSendsNothing`).
-The friction of a write is
-the strictest of every registration of the same server ("Writes"). `TalosWriteChannelsTest` shows a
-ticket of a second window, a client of another endpoint, a write that is not the confirmed one, a ticket that lapses
-between two endpoint attempts, a ticket that lapses while the client opens (no writer is built), a ticket for another
-cluster, the library's own refusal, a client closed before an attempt, another CA (`anotherCaIsAnotherServer`), one
-certificate more or fewer or reordered (`anAddedCertificateIsAnotherServer`) and a trust the library cannot name
+Only the identity of the cluster is bound, not the certificate (one identity per registration). The CA is compared at
+send again, attempt by attempt, from what the library reports and not from the gateway's word: a client of the confirmed
+endpoints that trusts another CA sends nothing (`TalosWritesTest.aClientOfAnotherServerSendsNothing`). The friction of a
+write is the strictest of every registration of the same server ("Writes"). `TalosWriteChannelsTest` shows a ticket of a
+second window, a client of another endpoint, a write that is not the confirmed one, a ticket that lapses between two
+endpoint attempts, a ticket that lapses while the client opens (no writer is built), a ticket for another cluster, the
+library's own refusal, a client closed before an attempt, another CA (`anotherCaIsAnotherServer`), one certificate more
+or fewer or reordered (`anAddedCertificateIsAnotherServer`) and a trust the library cannot name
 (`anUnknownTrustIsAnotherServer`), each sending nothing; a cancellation out of the call rethrown, another
 `IllegalStateException` not taken for "nothing sent", and a write the session's close cut short an unknown outcome
 (`SESSION_CLOSED`).
 
-**The write fence.** Only the write channel, `data-talos-writes`, may compile against talos-kmp's
-writes artifact; a module without it cannot call a write, and no `@Suppress` changes that, because the root build file
-raises a suppressed error to an error in every compilation (for the upper-case spelling; the compiler matches a name
-ignoring case, and the suppression rule refuses any other spelling: a lower-case `missing_dependency_class` lets such a
-module hold a ticket as `Any`, though the compiler's back end still cannot call a missing class); `checkCompileClasspaths` requires that flag in every
-compilation's arguments and refuses any argument it does not know, so a module that sets its arguments instead of
+**The write fence.** Only the write channel, `data-talos-writes`, may compile against talos-kmp's writes artifact; a
+module without it cannot call a write, and no `@Suppress` changes that, because the root build file raises a suppressed
+error to an error in every compilation (for the upper-case spelling; the compiler matches a name ignoring case, and the
+suppression rule refuses any other spelling: a lower-case `missing_dependency_class` lets such a module hold a ticket as
+`Any`, though the compiler's back end still cannot call a missing class); `checkCompileClasspaths` requires that flag in
+every compilation's arguments and refuses any argument it does not know, so a module that sets its arguments instead of
 adding to them, or adds one that lowers warnings, fails. `ModuleDependencyRules` knows the kind (it may depend on
 `domain` alone, and only `data-talos` and the app may depend on it) and lets no other module declare the artifact.
 `checkCompileClasspaths` (build-logic, wired by the root build file in every module, part of `check`) judges what each
 Kotlin compilation, main and test, really resolves and hands the compiler: the writes artifact by module identity, also
 when an included build substitutes it, by what the dependents requested (a renamed project that substitutes it) and by
 content (any jar, klib or class folder holding the library's writes package, whatever its name), and talos-kmp's write
-marker only in the write channel; the test fixtures'
-marker in no main compilation (the root build file gives it to the test compilations by their own names, `test`,
-`hostTest`, `debugUnitTest`, not by a task's name); and in a main compilation, every file, wherever it lies, is explained: a resolved artifact of a module, or of a project from one of the build's main variants (the api and runtime elements of its targets that are not tests) and with the project's own capability (`group:name`), or what Gradle's transforms made of one, the main output (class
-folders of the compilations that are not tests, and the Android library jars of a variant not named like a test) of
-the module or of a project it depends on, and the jar its main targets' own artifact task packs; a project of this build explains nothing by being resolved, so test output added to its main variant as an extra artifact fails), the module's own Kotlin metadata transforms or a variant's R classes, or a platform's library: of this Kotlin's Kotlin/Native distribution only the platform libraries, their commonized form and the standard library, of the Android SDK only a platform's `android.jar` and the build tools' lambda stubs; Gradle's caches explain nothing by themselves, so a `files(…)` dependency placed there fails, and a custom variant or another capability of a project fails; a `files(…)` dependency, a jar packed from test output or a folder outside the build is
-not. The gateways build for the JVM alone, which Android
-consumes: the classpath fence does not hold on Kotlin/Native, so another target fails the build. `checkWriteFence`, a
-task of its own with its own heap in each gateway, compiles the snippets of `build-logic/src/main/resources/writeFence/<module>`
-with the catalog's Kotlin compiler, which must be the plugin's, against the module's own classpath and arguments,
-with the module's name, language and API version (the gateway applies no compiler plugin; the write channel applies
-Metro, which only generates the channel's factory, so its snippets compile the same without it), each snippet on its
-own, and requires exactly the errors each snippet expects, a non-zero exit for a snippet that expects errors, a zero
-exit and class files for a positive control, and no crash or internal error in the output; in a corpus that must fail
-(the gateway's, and the confirmation fence's feature), a snippet that names no error fails the canary instead of passing
-as a control. The gateway's nine snippets
-are the shapes to refuse, each line with the exact errors it must get: a write on the writer and on
-the client as talos-kmp 0.2.0 had it, the adapter's upgrade as it once was, a check as a lambda or an object, the
-writer as a reference carried out as a value, a `TalosWriterProvider` of its own (only talos-kmp implements it, and
-no writer can be handed out or asked for), the
-artifact's types under a type alias and an import alias, the marker opted into in source, a suppression around a write
-and around a mint, and a ticket or the channel's check minted by hand. Two of the write channel's three snippets are
-their twins and must compile, so a fence that holds for another reason fails as a control; the third says that the library
-has no upgrade, and fails when it has one again. `WriteFenceReportsTest` pins each
-corpus's size (`SNIPPETS`), so deleting a snippet fails, and whether it must fail (`MUST_FAIL`). Every report
-carries the build's id, and the domain's `WriteFenceReportsTest`, in the task `checkWriteFenceReports` that runs after
-all of them, fails unless each module's reports are of this build, judged the compilations the root build file found
-and say `OK`. The same in pock8s (`data-kube-writes`, `KubeWriteApi`).
+marker only in the write channel; the test fixtures' marker in no main compilation (the root build file gives it to the
+test compilations by their own names, `test`, `hostTest`, `debugUnitTest`, not by a task's name); and in a main
+compilation, every file, wherever it lies, is explained: a resolved artifact of a module, or of a project from one of
+the build's main variants (the api and runtime elements of its targets that are not tests) and with the project's own
+capability (`group:name`), or what Gradle's transforms made of one, the main output (class folders of the compilations
+that are not tests, and the Android library jars of a variant not named like a test) of the module or of a project it
+depends on, and the jar its main targets' own artifact task packs; a project of this build explains nothing by being
+resolved, so test output added to its main variant as an extra artifact fails), the module's own Kotlin metadata
+transforms or a variant's R classes, or a platform's library: of this Kotlin's Kotlin/Native distribution only the
+platform libraries, their commonized form and the standard library, of the Android SDK only a platform's `android.jar`
+and the build tools' lambda stubs; Gradle's caches explain nothing by themselves, so a `files(…)` dependency placed
+there fails, and a custom variant or another capability of a project fails; a `files(…)` dependency, a jar packed from
+test output or a folder outside the build is not. The gateways build for the JVM alone, which Android consumes: the
+classpath fence does not hold on Kotlin/Native, so another target fails the build. `checkWriteFence`, a task of its own
+with its own heap in each gateway, compiles the snippets of `build-logic/src/main/resources/writeFence/<module>` with
+the catalog's Kotlin compiler, which must be the plugin's, against the module's own classpath and arguments, with the
+module's name, language and API version (the gateway applies no compiler plugin; the write channel applies Metro, which
+only generates the channel's factory, so its snippets compile the same without it), each snippet on its own, and
+requires exactly the errors each snippet expects, a non-zero exit for a snippet that expects errors, a zero exit and
+class files for a positive control, and no crash or internal error in the output; in a corpus that must fail (the
+gateway's, and the confirmation fence's feature), a snippet that names no error fails the canary instead of passing as a
+control. The gateway's nine snippets are the shapes to refuse, each line with the exact errors it must get: a write on
+the writer and on the client as talos-kmp 0.2.0 had it, the adapter's upgrade as it once was, a check as a lambda or an
+object, the writer as a reference carried out as a value, a `TalosWriterProvider` of its own (only talos-kmp implements
+it, and no writer can be handed out or asked for), the artifact's types under a type alias and an import alias, the
+marker opted into in source, a suppression around a write and around a mint, and a ticket or the channel's check minted
+by hand. Two of the write channel's three snippets are their twins and must compile, so a fence that holds for another
+reason fails as a control; the third says that the library has no upgrade, and fails when it has one again.
+`WriteFenceReportsTest` pins each corpus's size (`SNIPPETS`), so deleting a snippet fails, and whether it must fail
+(`MUST_FAIL`). Every report carries the build's id, and the domain's `WriteFenceReportsTest`, in the task
+`checkWriteFenceReports` that runs after all of them, fails unless each module's reports are of this build, judged the
+compilations the root build file found and say `OK`. The same in pock8s (`data-kube-writes`, `KubeWriteApi`).
 
 **What still rests on a scan.** Outside the identity and the compiler: who in `domain` mints, asks the window for a
 ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERROR`, `OPT_IN_*`, friend paths, no
@@ -1843,17 +1840,16 @@ read, which `checkCompileClasspaths` judges on what each compilation resolves.
 A table of the database, never uploaded. A sent write has two rows under one attempt id: "started" before the call
 (time, cluster id and name, its CA's SHA-256, kept also after the cluster was removed, the certificate's roles, node,
 hostname, action), then its outcome: accepted with the actor id, refused with the reason, or unknown with what made it
-so (`TIMEOUT`, `SESSION_CLOSED`, a gRPC status). A confirmed write that was not sent gets one row, "not sent", with
-why (`WINDOW_CLOSED`, `LAPSED`, `TICKET_REFUSED`, a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`,
-`EARLIER_WRITE`). A "started" row without an outcome, after the process died, reads as "outcome unknown". Never a
-server message beyond a short status, never a key. The table is append-only and keeps its newest 5,000 rows; triggers
-refuse an update and the deletion of a newer row. The rows outlive their cluster. The table has no column for an
-installer image and its check allows only the actions
-`REBOOT` and `SHUTDOWN`, as no release ever sent another. poctos shows a
-machine's last write in its **Actions**; there is no export in 0.6. "Last write"
-is an earlier one whose outcome is unknown and unresolved (see "One write at a time"), else the latest attempt that was
-sent, the one with a "started" row: a confirmed write that was not sent left the
-machine alone, so it neither stands for the last write nor hides an unknown outcome before it.
+so (`TIMEOUT`, `SESSION_CLOSED`, a gRPC status). A confirmed write that was not sent gets one row, "not sent", with why
+(`WINDOW_CLOSED`, `LAPSED`, `TICKET_REFUSED`, a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`,
+`EARLIER_WRITE`). A "started" row without an outcome, after the process died, reads as "outcome unknown". Never a server
+message beyond a short status, never a key. The table is append-only and keeps its newest 5,000 rows; triggers refuse an
+update and the deletion of a newer row. The rows outlive their cluster. The table has no column for an installer image
+and its check allows only the actions `REBOOT` and `SHUTDOWN`, as no release ever sent another. poctos shows a machine's
+last write in its **Actions**; there is no export in 0.6. "Last write" is an earlier one whose outcome is unknown and
+unresolved (see "One write at a time"), else the latest attempt that was sent, the one with a "started" row: a confirmed
+write that was not sent left the machine alone, so it neither stands for the last write nor hides an unknown outcome
+before it.
 
 ### After the write
 
