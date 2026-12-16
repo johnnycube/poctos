@@ -117,13 +117,42 @@ class LiveWriteGuardTest {
             SecretValue::class.java,
             VaultSecret::class.java,
         )
-        for (type in listOf(LiveCluster::class.java, LiveCluster.Read::class.java, LiveCluster.Write::class.java)) {
+        val types = listOf(LiveCluster::class.java, LiveCluster.Read::class.java, LiveCluster.Write::class.java, LiveCluster.Vm::class.java)
+        for (type in types) {
             // The compiler's synthetic accessors for lambdas cannot be called from Kotlin source.
             for (method in type.methods.filterNot { it.isSynthetic }) {
                 val leak = forbidden.firstOrNull { it.isAssignableFrom(method.returnType) }
                 assertNull(leak, "${type.simpleName}.${method.name} returns ${leak?.simpleName}")
             }
         }
+    }
+
+    /** The throwaway machine is read through this computer's loopback, with a certificate that may only read. */
+    @Test
+    fun theMachineOfTheVmScriptIsReadWithItsReaderAlone() {
+        val endpoint = listOf("127.0.0.1:36059")
+        val node = listOf("127.0.0.1")
+        val reader = TalosRoles(setOf(TalosRole.READER))
+        assertNull(LiveCluster.vmProblem(endpoint, node, reader))
+        for (wrong in listOf(
+            emptyList(),
+            listOf("192.168.10.10:50000"),
+            listOf("localhost:36059"),
+            listOf("127.0.0.1.example.org:50000"),
+            endpoint + "10.5.0.2:50000",
+        )) {
+            assertNotNull(LiveCluster.vmProblem(wrong, node, reader), "$wrong")
+        }
+        for (wrong in listOf(emptyList(), listOf("10.0.2.15"), node + "192.168.10.10")) assertNotNull(LiveCluster.vmProblem(endpoint, wrong, reader), "$wrong")
+        for (wrong in listOf(emptySet(), setOf(TalosRole.OPERATOR), setOf(TalosRole.READER, TalosRole.ADMIN))) {
+            assertNotNull(LiveCluster.vmProblem(endpoint, node, TalosRoles(wrong)), "$wrong")
+        }
+        // It is asked before anything is read from the machine.
+        val code = KotlinSource.code(File("..").canonicalFile.resolve(LIVE_CLUSTER).readText())
+        assertTrue(
+            Regex("""val problem = vmProblem\(context\.endpoints, context\.nodes, context\.roles\)\s*check\(problem == null\)[^}]*}\s*return Vm\(""")
+                .containsMatchIn(code),
+        )
     }
 
     /** The scans above, on the shapes the review found past the earlier scan, and on ways to name the environment. */

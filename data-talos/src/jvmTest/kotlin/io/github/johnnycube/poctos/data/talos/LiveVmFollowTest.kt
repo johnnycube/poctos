@@ -65,7 +65,7 @@ import kotlin.time.TimeSource
  *   be powered on again (`talos_vm.py start`, only once this test says OFF: that takes 30 seconds out of reach).
  *
  * ```
- * POCTOS_IT_VM=/tmp/w1 ./gradlew :data-talos:jvmTest --rerun --tests '*LiveVmFollowTest*' -i
+ * POCTOS_IT_VM=/tmp/w1 ./gradlew --no-build-cache :data-talos:jvmTest --rerun --tests '*LiveVmFollowTest*' -i
  * ```
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)

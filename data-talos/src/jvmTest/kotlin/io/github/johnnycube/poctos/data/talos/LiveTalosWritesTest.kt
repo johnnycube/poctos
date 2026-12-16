@@ -45,7 +45,7 @@ import kotlin.time.Clock
  *
  * ```
  * HOME=$D talosctl --talosconfig $D/talosconfig -e 10.57.0.2 -n 10.57.0.2 config new $D/reader --roles os:reader
- * POCTOS_IT_WRITE_TALOSCONFIG=$D/reader ./gradlew :data-talos:jvmTest --tests '*LiveTalosWritesTest*' --rerun
+ * POCTOS_IT_WRITE_TALOSCONFIG=$D/reader ./gradlew --no-build-cache :data-talos:jvmTest --tests '*LiveTalosWritesTest*' --rerun
  * ```
  */
 class LiveTalosWritesTest {

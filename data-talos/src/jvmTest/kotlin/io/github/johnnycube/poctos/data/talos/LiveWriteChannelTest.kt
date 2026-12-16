@@ -64,7 +64,7 @@ import kotlin.time.Clock
  *
  * ```
  * talosctl --talosconfig $D/talosconfig -n 10.57.0.2 patch mc --mode no-reboot --patch '{"machine":{"certSANs":["::1"]}}'
- * POCTOS_IT_WRITE_TALOSCONFIG=$D/operator ./gradlew :data-talos:jvmTest --tests '*LiveWriteChannelTest*' --rerun
+ * POCTOS_IT_WRITE_TALOSCONFIG=$D/operator ./gradlew --no-build-cache :data-talos:jvmTest --tests '*LiveWriteChannelTest*' --rerun
  * ```
  */
 class LiveWriteChannelTest {

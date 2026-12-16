@@ -8,6 +8,7 @@ import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.TalosCluster
+import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.TalosRoles
 import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.model.TalosconfigText
@@ -135,14 +136,30 @@ internal object LiveCluster {
         fun writes(): List<String> = log()
     }
 
-    /** The machine of `POCTOS_IT_VM`, the directory `talos_vm.py create` made; skipped when it is not set. */
+    /**
+     * The machine of `POCTOS_IT_VM`, the directory `talos_vm.py create` made; skipped when it is not set. Its `reader`
+     * must be what the script writes there, see [vmProblem].
+     */
     suspend fun vm(): Vm {
         var writes: File? = null
         val context = context(VM_VARIABLE) { directory ->
             writes = directory.resolve("writes.log")
             directory.resolve("reader")
         }
+        val problem = vmProblem(context.endpoints, context.nodes, context.roles)
+        check(problem == null) { "not the reader of a throwaway machine: $problem" }
         return Vm(read(context)) { writes?.takeIf(File::isFile)?.readLines().orEmpty() }
+    }
+
+    /**
+     * Why a talosconfig is not the one for reading the throwaway machine; null when it is: one port of this computer's
+     * loopback as the only endpoint, the machine's own loopback as the only node, and `os:reader` as the only role.
+     */
+    internal fun vmProblem(endpoints: List<String>, nodes: List<String>, roles: TalosRoles): String? = when {
+        endpoints.singleOrNull()?.let(Regex("""127\.0\.0\.1:\d{1,5}""")::matches) != true -> "the endpoints are $endpoints"
+        nodes != listOf("127.0.0.1") -> "the nodes are $nodes"
+        roles != TalosRoles(setOf(TalosRole.READER)) -> "the roles are $roles"
+        else -> null
     }
 
     private suspend fun read(context: ContextPreview): Read {
