@@ -797,7 +797,8 @@ returns it to the row one came from, and a rotation, another layout or a lock in
   into the screen. Each step of the import does the same.
 - A row that leaves its screen says so (`rememberLeaving`), and Back goes to it.
 - A control is found again in another layout by its key (`focusPlace`). What is saved are keys and routes, never a text; a
-  context of a talosconfig is remembered by its number. A text field that is typed into keeps the focus for a touch too.
+  context of a talosconfig is remembered by its number. A text field that is typed into keeps the focus for a touch too, also
+  when the device is turned and its on-screen keyboard comes back later than the window.
 - A sheet takes the focus without giving it to a button, keeps Tab inside, also the first one after a click, and gives
   the focus back to what opened it (`focusAfter`).
 - Never to a write: after the sheet or the progress view of a write it goes to **Show progress** while the write goes on,
@@ -811,7 +812,7 @@ before the next, then the rail, the dock or the breadcrumb. A log is one stop of
 list with nothing to press (`Modifier.readByKeys`). Who only touches the screen sees no focus move; the ring shows once a key
 moves the focus, also the first one after a click. A screen reader's own focus is read from the events the app sends to it
 (`ProvideScreenReader`), and of the control only its test tag. With a screen reader the focus moves 300 ms after a screen
-opened: Android tells it only of controls it knew before.
+opened, came back or was unlocked: Android tells it only of controls it knew before.
 
 The pointer. Hover is a tint and never the only sign of anything; a link shows the hand. The tooltip of an icon-only
 button is its content description, after half a second under the pointer or with the keyboard's focus, until the

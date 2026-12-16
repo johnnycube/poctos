@@ -186,9 +186,8 @@ private fun actionsOf(state: ShellState, onIntent: (ShellIntent) -> Unit, memory
 
 /**
  * One or two panes from the drill stack. Each route keeps its saveable state (scroll position) while it is off screen,
- * so popping back or resizing restores it, until the route is closed: opened again it starts at
- * its top. Each pane slot has its own [PaneHandoff], so a new machine beside the list
- * can keep showing the old one until its first answer arrives.
+ * so popping back or resizing restores it, until the route is closed: opened again it starts at its top. Each pane slot
+ * has its own [PaneHandoff], so a new machine beside the list can keep showing the old one until its first answer arrives.
  */
 @Composable
 private fun PaneArea(

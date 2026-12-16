@@ -4,12 +4,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.WebLink
 import io.github.johnnycube.poctos.feature.shell.about.AboutScreen
 import io.github.johnnycube.poctos.feature.shell.about.AboutState
@@ -25,6 +27,10 @@ import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
+import io.github.johnnycube.poctos.ui.layout.LayoutClass
+import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
+import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -32,8 +38,11 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.focusedControl
 import io.github.johnnycube.poctos.ui.testing.press
 import io.github.johnnycube.poctos.ui.testing.walkByTab
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** The shell, Home, About and the lock screen by keyboard alone. */
 class ShellKeysUiTest {
@@ -182,6 +191,51 @@ class ShellKeysUiTest {
         }
         phone({ LockScreen(LockScreenState(failure = LockFailure.KEY_INVALIDATED), {}) }) {
             assertEquals(LockTags.RESET_VAULT, walkByTab().first())
+        }
+    }
+
+    /** Home asked for by name is no way back: it starts at its title, not at the row it was left by. */
+    @Test
+    fun homeOpenedByItsButtonStartsAnew() {
+        var state by mutableStateOf(ShellSamples.home)
+        val onIntent: (ShellIntent) -> Unit = { intent ->
+            when (intent) {
+                is ShellIntent.OpenCluster -> state = state.copy(stack = DrillStack(Route.Members(intent.id)))
+                ShellIntent.GoHome -> state = state.copy(stack = DrillStack(Route.Home))
+                else -> Unit
+            }
+        }
+        ScreenshotMatrix.render(variant(ScreenshotSize.EXPANDED), content = { ShellScreen(state, onIntent) { Text("list") } }) {
+            while (focusedControl() != HomeTags.cluster(rows[1])) press(Key.Tab)
+            press(Key.Enter)
+            while (focusedControl() != ContextTags.HOME) press(Key.Tab)
+            press(Key.Enter)
+            onNodeWithTag(HomeTags.cluster(rows[1])).assertExists()
+            assertEquals("Clusters", focusedControl(), "the title")
+        }
+    }
+
+    /** What is saved of the focus names a cluster by its id, in Home's rows and in the rail. */
+    @Test
+    fun noNameOfAClusterIsSavedWithTheFocus() {
+        val name = "edge-admin"
+        for (place in listOf(HomeTags.cluster(name), HomeTags.remove(name), ContextTags.railCluster(name))) {
+            val state = if (place == HomeTags.remove(name)) ShellSamples.managing else ShellSamples.home
+            runDesktopComposeUiTest(width = 1280, height = 800) {
+                val tester = RecreationTester(this)
+                tester.setContent {
+                    val memory = rememberFocusMemory()
+                    PoctosTheme {
+                        ProvideLayoutClass(LayoutClass.EXPANDED) {
+                            ShellScreen(state, {}, keys = remember(memory) { ScreenKeys(memory = memory) }) { Text("list") }
+                        }
+                    }
+                }
+                while (focusedControl() != place) press(Key.Tab)
+                val saved = tester.savedText()
+                assertTrue("edge" in saved, "the place is not saved at all: $saved")
+                assertFalse(name in saved, "$place: $saved")
+            }
         }
     }
 }

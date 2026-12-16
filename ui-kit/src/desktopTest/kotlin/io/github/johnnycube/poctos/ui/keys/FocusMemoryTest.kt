@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.ui.keys
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,9 +26,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /**
  * The one rule for the focus (spec, "Keys and pointer"): what opens gets it, Back returns it to the row one came from,
@@ -37,6 +40,9 @@ import kotlin.test.Test
 class FocusMemoryTest {
     private var open by mutableStateOf(listOf("list"))
     private var table by mutableStateOf(false)
+
+    /** False while the lock has the window. */
+    private var present by mutableStateOf(true)
 
     /** Touch mode, as under a screen reader or a finger. */
     private object Touch : InputModeManager {
@@ -50,6 +56,7 @@ class FocusMemoryTest {
         val modes = if (touch) Touch else LocalInputModeManager.current
         CompositionLocalProvider(LocalScreenReader provides reader, LocalInputModeManager provides modes) {
             val memory = rememberFocusMemory()
+            if (!present) return@CompositionLocalProvider
             val keys = remember(memory) { ScreenKeys(memory = memory) }
             PoctosTheme {
                 KeyHost(keys, screens = open) {
@@ -174,5 +181,69 @@ class FocusMemoryTest {
         press(Key.Enter)
         settle()
         onNodeWithTag("title").assertIsFocused()
+    }
+
+    /** How long after now [tag] gets the focus, in milliseconds of the app's clock; null if not within a second. */
+    private fun ComposeUiTest.focusAfter(tag: String): Int? = (0..1_000 step 16).firstOrNull {
+        mainClock.advanceTimeBy(16)
+        runCatching { onNodeWithTag(tag).assertIsFocused() }.isSuccess
+    }
+
+    /** Android tells a screen reader only of controls it knew before: the wait holds on every way to a screen. */
+    @Test
+    fun theFocusWaitsForTheScreenReaderOnEveryWay() = app(reader = true) { tester ->
+        mainClock.autoAdvance = false
+        fun assertWaited(way: String, tag: String) {
+            val after = focusAfter(tag)
+            assertTrue(after != null && after >= 250, "$way: $after ms")
+        }
+        onNodeWithTag("second").performClick()
+        assertWaited("opening", "title")
+        open = listOf("list")
+        assertWaited("Back", "second")
+        // A lock removes the screens and an unlock brings them back, as a rotation does.
+        present = false
+        mainClock.advanceTimeBy(1_000)
+        present = true
+        assertWaited("unlock", "second")
+        mainClock.autoAdvance = true
+        tester.recreate()
+        settle()
+        onNodeWithTag("second").assertIsFocused()
+    }
+
+    /** A finger types in a field and turns the device: the new window has no on-screen keyboard at first. */
+    @Test
+    fun aFieldThatIsTypedIntoKeepsTheFocusThroughATurn() = runDesktopComposeUiTest(width = 800, height = 600) {
+        val tester = RecreationTester(this)
+        var keyboard by mutableStateOf(0)
+        tester.setContent {
+            CompositionLocalProvider(LocalInputModeManager provides Touch) {
+                val memory = rememberFocusMemory()
+                val keys = remember(memory) { ScreenKeys(memory = memory) }
+                PoctosTheme {
+                    FakeInsets(keyboard = keyboard) {
+                        KeyHost(keys, screens = listOf("log")) {
+                            KeyPane(0, screen = "log") { BasicTextField("x", {}, Modifier.focusPlace("filter", field = true)) }
+                        }
+                    }
+                }
+            }
+        }
+        onNodeWithTag("filter").performClick()
+        keyboard = 300
+        settle()
+        tester.recreate { keyboard = 0 }
+        settle()
+        onNodeWithTag("filter").assertIsFocused()
+        keyboard = 300
+        settle()
+        onNodeWithTag("filter").assertIsFocused()
+        // Closed by the user: nothing is typed any more, and the next turn opens no keyboard.
+        keyboard = 0
+        settle()
+        tester.recreate()
+        settle()
+        onNodeWithTag("filter").assertIsNotFocused()
     }
 }

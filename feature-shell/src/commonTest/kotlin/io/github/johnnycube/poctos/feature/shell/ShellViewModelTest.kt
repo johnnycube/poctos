@@ -214,9 +214,14 @@ class ShellViewModelTest {
     fun aSavedStackOfAClusterThatIsGoneStartsAtHome() = runTest {
         val saved = SavedStateHandle()
         viewModel(saved).onIntent(ShellIntent.OpenCluster(lab.id))
+        // As the process left it: the shell of that process no longer follows what is removed.
+        val kept = saved.copied()
+        assertEquals(Route.Members(lab.id), viewModel(kept.copied()).state.value.stack.top)
         clusters.remove(lab.id)
-        assertEquals(DrillStack(Route.Home), viewModel(saved).state.value.stack)
+        assertEquals(DrillStack(Route.Home), viewModel(kept).state.value.stack)
     }
+
+    private fun SavedStateHandle.copied() = SavedStateHandle(keys().associateWith { get<Any?>(it) })
 
     @Test
     fun manageShowsRemovalUntilDoneOrBack() = runTest {

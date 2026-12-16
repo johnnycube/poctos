@@ -39,7 +39,8 @@ fun ProvideScreenReader(memory: FocusMemory, content: @Composable () -> Unit) {
         // The parent of the view Compose draws into: every event of the app's controls passes it.
         val parent = compose.parent as? ViewGroup
         if (on) parent?.accessibilityDelegate = ReaderFocus(compose, memory)
-        onDispose { if (on) parent?.accessibilityDelegate = null }
+        // Without asking [on], which is false already when this runs because the screen reader went.
+        onDispose { parent?.accessibilityDelegate = null }
     }
     CompositionLocalProvider(LocalScreenReader provides on, content = content)
 }

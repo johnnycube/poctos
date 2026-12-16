@@ -3,17 +3,21 @@ package io.github.johnnycube.poctos.feature.clusters
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.KeyHost
 import io.github.johnnycube.poctos.ui.keys.KeyPane
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
+import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -21,9 +25,11 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.focusedControl
 import io.github.johnnycube.poctos.ui.testing.press
 import io.github.johnnycube.poctos.ui.testing.walkByTab
+import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** The import by keyboard alone, inside the shell's [KeyHost]. */
 class AddClusterKeysUiTest {
@@ -124,5 +130,25 @@ class AddClusterKeysUiTest {
             press(Key.Tab, shift = true)
             assertEquals(AddClusterTags.BACK, focusedControl())
         }
+    }
+
+    /** Before the import nothing of a talosconfig is saved, a context's name neither. */
+    @Test
+    fun noNameOfAContextIsSavedWithTheFocus() = runDesktopComposeUiTest(width = 411, height = 900) {
+        val tester = RecreationTester(this)
+        val names = AddClusterSamples.contexts.contexts.map { it.name }
+        tester.setContent {
+            val memory = rememberFocusMemory()
+            PoctosTheme {
+                KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("import")) {
+                    KeyPane(0, screen = "import") { AddClusterScreen(AddClusterSamples.contexts, {}, {}, {}, {}) }
+                }
+            }
+        }
+        val context = AddClusterTags.context(AddClusterSamples.contexts.contexts.first { it.importable }.name)
+        while (focusedControl() != context) press(Key.Tab)
+        val saved = tester.savedText()
+        assertTrue("add-context-" in saved, "the place is not saved at all: $saved")
+        names.forEach { assertFalse(it in saved, "$it: $saved") }
     }
 }

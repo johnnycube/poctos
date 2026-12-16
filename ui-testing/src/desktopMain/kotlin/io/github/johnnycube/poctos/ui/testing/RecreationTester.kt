@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.ui.testing
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
@@ -41,14 +42,30 @@ class RecreationTester(private val test: ComposeUiTest) {
         }
     }
 
-    /** Saves, disposes and recomposes the content. Returns after the new composition is idle. */
-    fun recreate() {
+    /** What would be written to the saved state now, as text: for a test that says what must never be in it. */
+    fun savedText(): String = test.runOnIdle { text(checkNotNull(registry) { "setContent first" }.performSave()) }
+
+    private fun text(value: Any?): String = when (value) {
+        is Map<*, *> -> value.entries.joinToString { "${it.key}=${text(it.value)}" }
+        is Iterable<*> -> value.joinToString(prefix = "[", postfix = "]") { text(it) }
+        is State<*> -> text(value.value)
+        else -> value.toString()
+    }
+
+    /**
+     * Saves, disposes and recomposes the content. Returns after the new composition is idle. [between] changes what the new
+     * window finds, after everything was saved.
+     */
+    fun recreate(between: () -> Unit = {}) {
         test.runOnIdle {
             saved = checkNotNull(registry) { "setContent first" }.performSave()
             shown = false
         }
         test.waitForIdle()
-        test.runOnIdle { shown = true }
+        test.runOnIdle {
+            between()
+            shown = true
+        }
         test.waitForIdle()
     }
 

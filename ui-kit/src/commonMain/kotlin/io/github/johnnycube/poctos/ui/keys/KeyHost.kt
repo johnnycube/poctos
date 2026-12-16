@@ -54,12 +54,14 @@ fun KeyHost(
     val rule = rememberFocusRule()
     val ime = WindowInsets.ime
     val density = LocalDensity.current
-    LaunchedEffect(ime, density) { snapshotFlow { ime.getBottom(density) > 0 }.collect { keys.memory.typing = it } }
+    LaunchedEffect(ime, density) { snapshotFlow { ime.getBottom(density) > 0 }.collect(keys.memory::keyboard) }
+    DisposableEffect(keys) { onDispose { keys.memory.windowGoes() } }
     LaunchedEffect(screens.lastOrNull()) { keys.memory.settle(screens, rule, keys::covered) }
     LaunchedEffect(keys.hasFocus) {
         if (keys.hasFocus) return@LaunchedEffect
         // Whoever knows better where the focus belongs asks first.
         repeat(FRAMES_FOR_OTHERS) { withFrameNanos {} }
+        rule.waitUntilKnown()
         if (keys.hasFocus) return@LaunchedEffect
         if (!keys.covered && keys.memory.lastPlace(rule)?.focus?.request(rule.inTouch) == true) return@LaunchedEffect
         (keys.panes.maxByOrNull { it.rank }?.start ?: keys.start).request()

@@ -33,8 +33,8 @@ import kotlinx.coroutines.delay
  *
  * A place is known by a key, as a rule its test tag, so the same control is found again in another layout: Home in the
  * dock and in the rail, a machine as a row and in the table. The keys and the routes are all that is saved, and they
- * name what the saved stack names already, ids and hostnames; never a text from a screen. The
- * memory belongs above the app lock, whose own screen has no places.
+ * name what the saved stack names already, ids and hostnames; never a text from a screen. The memory belongs above the app
+ * lock, whose own screen has no places.
  *
  * Who only touches the screen sees no focus move: without a keyboard or a screen reader nothing is asked for, except for
  * a text field that was being typed into.
@@ -46,17 +46,33 @@ class FocusMemory private constructor(
     /** The place that has the focus, or had it last. */
     private var at: String?,
     left: Map<String, String>,
+    typing: Boolean,
 ) {
-    constructor() : this(null, null, emptyMap())
+    constructor() : this(null, null, emptyMap(), typing = false)
 
     /** The row each open screen was left by. */
     private val left = left.toMutableMap()
 
+    /** The on-screen keyboard is open: the field with the focus is being typed into. */
+    internal var typing = typing
+        private set
+
+    /** A turned device or an unlock starts without the keyboard, which comes back with the focus of the field. */
+    private var keyboardDue = typing
+
+    internal fun keyboard(open: Boolean) {
+        if (!open && keyboardDue) return
+        keyboardDue = false
+        typing = open
+    }
+
+    /** The window's content goes, as at a lock, and its keyboard with it: what was typed into then counts. */
+    internal fun windowGoes() {
+        keyboardDue = typing
+    }
+
     private val places = mutableListOf<FocusPlace>()
     private val titles = mutableListOf<ScreenTitle>()
-
-    /** The on-screen keyboard is open: the field with the focus is being typed into. */
-    internal var typing = false
 
     internal fun leavingBy(screen: String?, key: String) {
         if (screen != null) left[screen] = key
@@ -115,6 +131,11 @@ class FocusMemory private constructor(
             at = left.remove(now)
             // A screen that is closed is opened anew the next time.
             left.keys.retainAll(screens.toSet())
+            // The keyboard that is still due belonged to the field of the screen that was left.
+            if (keyboardDue) {
+                keyboardDue = false
+                typing = false
+            }
         }
         if (!rule.moves && !(before == now && typing)) return
         val wanted = at
@@ -133,15 +154,19 @@ class FocusMemory private constructor(
     }
 
     companion object {
+        private const val TYPING = "typing"
+
         internal val Saver = listSaver<FocusMemory, String>(
             save = { memory ->
-                listOf(memory.top.orEmpty(), memory.at.orEmpty()) + memory.left.flatMap { (screen, key) -> listOf(screen, key) }
+                listOf(memory.top.orEmpty(), memory.at.orEmpty(), if (memory.typing) TYPING else "") +
+                    memory.left.flatMap { (screen, key) -> listOf(screen, key) }
             },
             restore = { saved ->
                 FocusMemory(
                     top = saved[0].ifEmpty { null },
                     at = saved[1].ifEmpty { null },
-                    left = saved.drop(2).chunked(2).associate { (screen, tag) -> screen to tag },
+                    left = saved.drop(3).chunked(2).associate { (screen, key) -> screen to key },
+                    typing = saved[2] == TYPING,
                 )
             },
         )
@@ -194,8 +219,9 @@ internal val LocalPaneScreen = staticCompositionLocalOf<String?> { null }
 
 /**
  * A control the focus can be brought back to ([FocusMemory]), and its test tag, under which it is remembered. In front of
- * the control's own focus target. [key] where the tag holds a name that is saved nowhere else, as a
- * cluster's. [field]: a text field, which keeps the focus also for who only touches the screen, while it is being typed into. [onReader]: a screen reader came to it, which gives it no focus of its own.
+ * the control's own focus target. [key] where the tag holds a name that is saved nowhere else, as a cluster's. [field]: a
+ * text field, which keeps the focus also for who only touches the screen, while it is being typed into. [onReader]: a
+ * screen reader came to it, which gives it no focus of its own.
  * [takesBack] false: it is never given the focus, another control with the same [key] gets it instead, as for a button that
  * begins a write.
  */

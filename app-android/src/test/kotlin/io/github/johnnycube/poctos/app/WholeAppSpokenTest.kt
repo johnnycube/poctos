@@ -35,6 +35,8 @@ import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,6 +44,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The whole app as Android hands it to a screen reader: what the nodes say and where the focus goes while TalkBack's
@@ -49,6 +52,8 @@ import org.robolectric.annotation.Config
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.BAKLAVA], application = DemoApplication::class, qualifiers = "w411dp-h2600dp")
+// With real regions: Compose subtracts what lies in front from what is behind, and Robolectric's stand-in subtracts nothing.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WholeAppSpokenTest {
     private val app = ApplicationProvider.getApplicationContext<DemoApplication>()
     private val lock = app.graph.appLock
@@ -90,6 +95,7 @@ class WholeAppSpokenTest {
 
     private fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
 
+    /** Null for what a screen reader cannot reach. */
     private fun infoOf(node: SemanticsNode): AccessibilityNodeInfo? =
         composeView.accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)
 
@@ -213,6 +219,50 @@ class WholeAppSpokenTest {
         val contexts = compose.onAllNodes(CONTEXT).fetchSemanticsNodes()
         assertTrue(contexts.isNotEmpty())
         contexts.forEach { assertTrue(infoOf(it)!!.isCheckable, "${it.config}") }
+    }
+
+    /** What a screen reader can reach: the nodes Android gets, without those that something in front covers whole. */
+    private fun reached(): Set<String> = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().all()
+        .filter { infoOf(it) != null }
+        .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+        .toSet()
+
+    /** Nothing under a sheet or a question can be read or pressed: above all not the writes under the sheet of a write. */
+    @Test
+    fun `what lies under a sheet is out of reach`() {
+        unlock()
+        doubleTap(HomeTags.MANAGE)
+        val manage = reached()
+        doubleTap(HomeTags.remove(DemoTalos.homelab.name))
+        assertTrue(HomeTags.CONFIRM_REMOVAL in reached())
+        assertEquals(emptySet(), manage.filter { it.startsWith("home-") }.toSet() intersect reached(), "under the question")
+        back()
+        doubleTap(HomeTags.MANAGE)
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        doubleTap(MembersTags.member(WORKER))
+        doubleTap(WriteTags.OPEN_WINDOW)
+        val controls = setOf(
+            MachineTags.REFRESH,
+            MachineTags.KERNEL_LOG,
+            WriteTags.CLOSE_WINDOW,
+            WriteTags.action(MachineActionKind.REBOOT),
+            WriteTags.action(MachineActionKind.SHUTDOWN),
+        )
+        assertEquals(controls, controls intersect reached())
+        doubleTap(WriteTags.action(MachineActionKind.REBOOT))
+        assertTrue(WriteTags.SHEET in reached())
+        assertEquals(emptySet(), controls intersect reached(), "under the sheet")
+    }
+
+    /** Nothing of the app listens any more once the screen reader is off. */
+    @Test
+    fun `the listener goes with the screen reader`() {
+        unlock()
+        val parent = composeView.parent as ViewGroup
+        assertNotNull(parent.accessibilityDelegate)
+        compose.runOnUiThread { shadowOf(app.getSystemService(AccessibilityManager::class.java)).setTouchExplorationEnabled(false) }
+        settle()
+        assertNull(parent.accessibilityDelegate)
     }
 
     private companion object {

@@ -1,13 +1,23 @@
 package io.github.johnnycube.poctos.ui
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
@@ -17,14 +27,18 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.ui.chips.IconAction
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.chips.opensBeside
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
@@ -148,6 +162,31 @@ class SpokenTest {
                 } else {
                     assertEquals(660, content)
                 }
+            }
+        }
+    }
+
+    /** A screen reader draws its own mark: the ring is for who moves the focus with keys. */
+    @Test
+    fun theRingShowsOnlyInKeyboardMode() {
+        val touch = object : InputModeManager {
+            override val inputMode: InputMode = InputMode.Touch
+
+            override fun requestInputMode(inputMode: InputMode): Boolean = false
+        }
+        for (keyboard in listOf(true, false)) {
+            render(height = 200, content = {
+                val modes = if (keyboard) LocalInputModeManager.current else touch
+                CompositionLocalProvider(LocalInputModeManager provides modes) {
+                    Box(Modifier.padding(20.dp).testTag("place").size(60.dp).focusRing(Color.Red, RectangleShape).focusable())
+                }
+            }) {
+                fun pixels() = onRoot().captureToImage().toPixelMap().buffer
+                val before = pixels()
+                onNodeWithTag("place").performSemanticsAction(SemanticsActions.RequestFocus)
+                waitForIdle()
+                onNodeWithTag("place").assertIsFocused()
+                assertEquals(keyboard, !before.contentEquals(pixels()), "keyboard: $keyboard")
             }
         }
     }
