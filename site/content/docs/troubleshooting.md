@@ -2,7 +2,7 @@
 title: Troubleshooting and FAQ
 description: "What the messages of poctos mean and what to do: a node that cannot be reached, a missing TLS 1.3, a refused certificate, no machines found."
 linkTitle: Troubleshooting
-weight: 13
+weight: 14
 ---
 
 ## "The node cannot be reached, or its certificate is not from the cluster CA."
@@ -12,10 +12,8 @@ presented a certificate that the CA of your talosconfig did not sign, and poctos
 
 - Check that the phone reaches the endpoint on its port, 50000 unless the talosconfig names another, and 443 for an
   endpoint written as `https://talos.example`: the same Wi-Fi, or the VPN that carries the cluster's network, turned on.
-- A cluster imported with poctos 0.3.0 or older whose endpoint is written as `https://talos.example` now connects to
-  port 443, as `talosctl` does; those versions used 50000. Home shows the address it connects to. To keep 50000,
-  import the talosconfig again with the endpoint written as `https://talos.example:50000` or as `talos.example`, and
-  remove the old cluster.
+- Home shows the address poctos connects to. If it ends in `:443` but your machines answer on 50000, write the endpoint in
+  the talosconfig as `talos.example`, import it again, and remove the old cluster.
 - On Android 17, check [local network access](../local-network/).
 - Check that the talosconfig belongs to this cluster. A cluster that was recreated has a new CA, and a talosconfig
   of the old one cannot connect. Import a talosconfig of the new cluster.
@@ -160,7 +158,7 @@ talosconfigs again. See [Lock and vault](../app-lock/#when-the-screen-lock-is-re
 ## Can I reboot or upgrade a machine?
 
 Reboot and shut down, yes, with an `os:operator` or `os:admin` certificate, inside a write window: see
-[Reboot, shut down](../writes/). Upgrades are not in poctos; they come after 1.0 at the earliest, so use
+[Reboot, shut down](../writes/). Upgrades are not in poctos; use
 `talosctl upgrade`. Reset, configuration changes and anything else are not in {{< version >}}; see
 [What poctos does not do yet](../not-yet/).
 

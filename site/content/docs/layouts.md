@@ -1,7 +1,7 @@
 ---
 title: Phones and tablets
 description: "How poctos lays out clusters and machines on a phone, a foldable and a tablet: the dock, the rail with its breadcrumb, two panes, and large text."
-weight: 10
+weight: 9
 ---
 
 poctos keeps two values in view: the **cluster** and the **machine**. The layout follows the window size, not the

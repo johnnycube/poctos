@@ -12,9 +12,9 @@ tablet.
 
 ## Create a read-only talosconfig
 
-For everything but its two writes poctos only reads, so a certificate with the `os:reader` role is all it needs,
-and the safest one to keep on a phone; with it, poctos offers no writes at all. A lost phone with an `os:reader` key can read machine state, but cannot reboot, reset or reconfigure
-anything, and cannot read secrets.
+To look at your machines, poctos needs only a certificate with the `os:reader` role. It is also the safest one to keep on a
+phone: whoever finds the phone can at most read the state of the machines. The key cannot reboot, reset or reconfigure
+anything, and cannot read secrets. With it, poctos offers no writes.
 
 With your admin talosconfig on your computer, let the cluster issue a reader certificate into a new file:
 
@@ -51,15 +51,17 @@ If the text is not a talosconfig, the screen says so and names the line where re
 
 ## Open a file
 
-While the file picker is open, poctos is in the background and locks as usual, after a minute or at once when the
-screen goes off. A file you pick then waits for your unlock; poctos reads it after the unlock, once, and shows
-**Reading the talosconfig** until it has it. If poctos locks while it reads, it stops, drops what it had read and says
-so after the next unlock: open the file again. A file that has not arrived after 30 seconds, from an app that fetches
-it over the network for example, is given up with its own sentence: try again, or save the file on the phone first.
-An app that never answers at all still keeps one of poctos's two reads after that, until it answers or poctos ends.
-With two such files, **Open file** says that two files opened earlier have not arrived yet. Paste the talosconfig
-instead, or close poctos completely: swipe it away from the recent apps, and open it again. Back or Home is not
-enough, as Android keeps poctos running in the background.
+Choose the file in Android's file picker. If poctos locks meanwhile, after a minute or when the screen goes off, the file
+waits for your unlock. poctos then reads it once and shows **Reading the talosconfig** until it has it.
+
+When it does not work:
+
+- **poctos locked while it was reading.** It drops what it had read and says so after the unlock. Open the file again.
+- **The file has not arrived after 30 seconds,** for example from an app that fetches it over the network. poctos gives
+  up and says so. Save the file on the phone first, then open it.
+- **poctos says that two files opened earlier have not arrived yet.** The apps they come from never answered, and poctos
+  reads two files at most. Paste the talosconfig instead, or swipe poctos away from the recent apps and open it again.
+  Back or Home is not enough, as Android keeps poctos running.
 
 ## Scan a QR code
 
@@ -122,7 +124,8 @@ A context that cannot work says why and cannot be chosen:
 - it has no client certificate, or one that cannot be read,
 - it has no private key, or one that is not an unencrypted Ed25519, ECDSA or RSA key,
 - the private key does not belong to the certificate,
-- the certificate was not issued by the context's CA, so Talos would refuse it.
+- the certificate was not issued by the context's CA, so Talos would refuse it,
+- a role name in its certificate has a line break,
 - it signs in through Omni, names a cluster for Omni to route to, or signs in another way than with a client
   certificate: see [Omni](#omni).
 
@@ -166,8 +169,7 @@ review then also says that Talos will refuse what poctos reads. Add `os:reader` 
 A role name is free text in a certificate, so poctos shows an odd one with care. A name with a comma or a blank in it
 stands in quotes, a blank you would not see shows as its code (`‹U+0020›`), and a long list ends with "and 36 more", never
 hiding a role of Talos. Talos ignores blanks around a role, so poctos warns about ` os:admin` as it does about
-`os:admin`, but does not reboot or shut down a machine with it. A certificate with a line break in a role name is
-refused.
+`os:admin`, but does not reboot or shut down a machine with it.
 
 {{< screenshot src="feature-clusters/add-review-mixed/compact-dark.png" alt="Review of three contexts: an admin certificate with a warning, an operator certificate that has expired and duplicates a cluster already in the app, and a certificate without a Talos role" caption="The review warns before an admin or operator key is stored" >}}
 
@@ -190,7 +192,7 @@ for Omni to route to is refused with its own reason, as poctos routes nothing th
 
 A context that signs in with a user name and password, or in a way poctos does not know, has a reason of its own too:
 "This context signs in without a client certificate. poctos needs a talosconfig with a CA, a client certificate and
-its key." Signing in through Omni comes after 1.0 or never; see the [Roadmap](../roadmap/#not-planned).
+its key." Signing in through Omni is not planned; see the [Roadmap](../roadmap/#not-planned).
 
 {{< screenshot src="feature-clusters/add-contexts-omni/compact-dark.png" alt="Choose contexts: example-omni-cluster with its Omni URL cannot be chosen and says that it signs in through Omni and that poctos needs a talosconfig with a client certificate; homelab beside it is chosen" caption="An Omni context says why it cannot be imported" >}}
 
@@ -213,11 +215,6 @@ An endpoint written as a URL goes where `talosctl` sends it: `https://talos.exam
 review says under such an endpoint which address poctos connects to, and Home shows that address for it.
 
 {{< screenshot src="feature-clusters/add-review-url-endpoint/compact-dark.png" alt="Review of the context behind-proxy: under the endpoint https://talos.example.invalid it says that poctos connects to talos.example.invalid:443 because a URL without a port goes to 443, as with talosctl, not to apid's 50000; under https://[2001:db8:20::11]:50000/ that poctos connects to [2001:db8:20::11]:50000" caption="The review says where an endpoint written as a URL goes" >}}
-
-**After an update from poctos 0.3.0 or older:** these versions connected to `https://talos.example` on port 50000. A
-cluster imported then with such an endpoint now connects to port 443, and Home shows it as `talos.example:443`. If apid
-answers on 50000 there, as it does unless something in front of it listens on 443, import the talosconfig again with the
-endpoint written as `https://talos.example:50000` or as `talos.example`, then remove the old cluster.
 
 poctos also follows the phone's proxy, if your network or you set one (a Wi-Fi proxy or a proxy configuration
 file): see [Security](/security/#server-trust).

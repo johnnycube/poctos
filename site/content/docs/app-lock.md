@@ -1,7 +1,7 @@
 ---
 title: Lock and vault
 description: How poctos stores the Talos client key in an encrypted vault, when the app locks, what a lock stops, and what happens to the clipboard.
-weight: 8
+weight: 11
 ---
 
 poctos keeps every client key in a vault and locks itself whenever you might not be the one holding the phone. The
@@ -60,40 +60,40 @@ takes full (root) access to the phone or a debugger, and release builds of pocto
 
 ## What a lock does
 
-Locking first closes every [write window](../writes/#the-write-window), so a write you confirmed but that has not
-left yet is not sent; a write already on its way goes on, and poctos records its outcome. A write whose secure
-connection to the machine is still being set up when the app locks is not sent either, and poctos says so. If the
-machine has not even answered the connection yet, poctos may not learn that in time: it then shows the outcome as
-unknown, the careful answer, though nothing was sent. Going to the background
-closes the write windows as well, at once, even though the app itself locks only after 60 seconds. Then locking
-cancels every request that is running: what it would have answered is never shown, and neither is a
-failure, so nothing flashes when you come back. Then it closes the client of every cluster, which lets go of the
-decrypted client keys, and wipes the vault's key material from memory. Android frees the memory of those keys later,
-without overwriting it. No request starts until you unlock, and the connections that are idle are closed at once. In
-0.1.0 a request that was running at that moment still finished, within 10 seconds, and its connection could then stay
-open until it timed out, five minutes at most. An import in progress forgets the talosconfig. After you unlock, the
-screens you had open come back and load again by themselves, and **Every 30 s** goes on where it was on.
+When poctos locks:
+
+1. Every [write window](../writes/#the-write-window) closes. A write you confirmed but that has not left yet is not sent. A
+   write already on its way goes on, and poctos records its outcome. If the machine had not even answered the connection
+   yet, poctos may show the outcome as unknown, though nothing was sent.
+2. Every request that is running is cancelled. Its answer is never shown, and neither is a failure.
+3. The connections to every cluster close, and poctos lets go of the decrypted client keys. Android frees their memory later,
+   without overwriting it.
+4. The vault's key material is wiped from memory.
+5. An import in progress forgets the talosconfig.
+
+No request starts until you unlock. Then the screens you had open come back and load again by themselves, and
+**Every 30 s** goes on where it was on.
+
+Going to the background closes the write windows at once, though the app itself locks only after 60 seconds.
 
 ## The clipboard
 
-poctos copies in two ways: **Copy** and **Copy line** in a [log](../logs/#copy), and text you select and copy
-yourself, such as the `talosctl` command and the CA fingerprint when you [add a cluster](../add-cluster/), part of a
-log line in its sheet, or the text in a log's filter field. All of it is copied as sensitive: on Android 13 and newer the clipboard preview hides it, and
-keyboards that honour the flag keep it out of their clipboard history. poctos takes the copy off the clipboard after
-60 seconds and when it locks, but only while the clipboard still holds it: what you copied since, in poctos or in
-another app, stays. Android lets poctos look at the clipboard only while poctos is in front, and poctos clears only its
-own copy. If you turn the screen off while poctos's window has the focus, with no screen saver over it, it clears the
-copy right then without looking: until that moment Android told it of every change of the clipboard. Otherwise, as
-when another app, the notification shade or the system's unlock prompt was in front, or the screen went off while you
-were elsewhere, poctos clears the copy the moment you are back in it, before anything else, also while poctos is still
-locked: the unlock prompt comes only after that, and when the prompt closes, poctos tries once more. So in split
-screen or a freeform window, a locked poctos shows its unlock prompt only once you tap its window. Until then the copy
-stays on the clipboard; on Android 13 and newer it stays hidden from previews. poctos cannot promise more than that: if
-another window takes the front before poctos could look, for example the notification shade pulled down the moment you
-return, and you leave poctos again without coming back to it, the copy stays until you next open poctos. A keyboard that
-keeps its own clipboard history is outside its reach. If Android ends poctos in the meantime, or you swipe it away, the
-next start clears the copy, or lets the rest of its 60 seconds run out. The notice a log shows after a copy goes once
-the copy is off the clipboard, cleared or replaced, and when poctos locks.
+You can copy a log with **Copy** and one line with **Copy line** ([Logs](../logs/#copy)). You can also select and copy text,
+such as the `talosctl` command or the CA fingerprint when you [add a cluster](../add-cluster/).
+
+poctos marks every copy as sensitive. On Android 13 and newer the clipboard preview then hides it, and keyboards that
+honour the mark keep it out of their history. A keyboard that keeps its own history anyway is outside poctos's reach.
+
+poctos takes its copy off the clipboard after 60 seconds and when it locks. What you copied since, in poctos or in another
+app, stays. Android lets poctos look at the clipboard only while poctos is in front, so there are limits:
+
+- If poctos was not in front at that moment, it clears the copy as soon as you are back in it, also while it is still
+  locked. In split screen, tap poctos's window first.
+- If you leave poctos again before it could look, for example because you pulled down the notification shade, the copy stays
+  until you next open poctos.
+- If Android ended poctos, or you swiped it away, the next start clears the copy or lets the rest of its 60 seconds run out.
+
+The notice a log shows after a copy goes once the copy is off the clipboard, and when poctos locks.
 
 A log line can carry terminal control codes, such as the escape sequences that colour or hide text. poctos leaves
 them out of every copy: tabs and line breaks stay, a Windows line end becomes a line break, and a carriage return on

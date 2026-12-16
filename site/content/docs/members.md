@@ -54,44 +54,47 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   machines run it, for example "The machines run more than one Talos version: v1.14.6 on 1, v1.14.7 on 4." Every
   difference counts, a patch release too: it is normal during an upgrade and worth seeing when it lasts. The versions
   are those discovery reports.
-- **Cluster health.** One state for the cluster, by glyph and word, with how many machines are ready and how many etcd
-  members are healthy, then a finding for each thing that is not right: a machine that is not ready, with its first
-  reason; a machine that cannot be reached, as unknown; an etcd member that is not healthy, with its alarm (an alarm,
-  such as `NOSPACE`, is etcd's for the whole cluster, so every member shows it; it does not mean the quorum is lost,
-  but `NOSPACE` means etcd refuses writes across the cluster, so Kubernetes stops changing until space is freed);
-  an etcd member that has no leader at the moment, as unknown, since an ordinary leader election looks the same for a
-  second or two, even though etcd reports it as the error "etcdserver: no leader"; when no voting member that answers
-  has had a leader for 10 seconds or more, a warning on each, and etcd has lost its quorum (when some control plane
-  nodes did not answer, poctos says that the members it can reach have no leader, and that etcd has most likely lost
-  its quorum); a voting etcd member that
-  discovery does not show, such as a machine that was wiped without leaving etcd (poctos pairs a machine with its etcd
-  member by the address in the member's URLs, since etcd names a member by the short hostname, and keeps an old name
-  after a rename until it restarts); when no voting member answers at
-  all, that the quorum cannot be judged; a cluster whose discovery shows no control plane node, so etcd could not be
-  judged; and a part that could not be asked, for example because the certificate's roles do not allow it. None of
-  these counts as healthy, and neither do fewer healthy etcd members than voting ones. The worst come first; after
-  three, **Show all** shows the rest.
-
-  poctos judges etcd's quorum from the members it can reach, since your phone may be the one cut off. One voting
-  member that reports a leader is enough: etcd's leader steps down within about a second once it loses its quorum,
-  and a member cut off from its leader drops it as quickly. A learner does not count, since it can keep naming a
-  leader that is long gone. Members out of reach say nothing either way. The 10 seconds assume etcd's default
-  timing, which Talos keeps; if your machine configuration changes etcd's election timeout
-  (`cluster.etcd.extraArgs`), an ordinary election can take longer.
-
-  While machines are still being asked, the health says how many and shows as progressing; a machine that does not
-  answer holds nothing back. When the list itself cannot be loaded, the rows stay as they last answered and the health is not
-  shown, since it would only repeat the last answer. poctos computes the health from the answers it already reads
-  (each machine's status, the etcd status of every control plane node and the etcd member list of the first control
-  plane node that answers it); it does not run the checks of `talosctl health`, which need more rights than
-  `os:reader`.
-
+- **Cluster health.** One state for the whole cluster, how many machines are ready and how many etcd members are healthy.
+  Below it is a line for each thing that is not right, the worst first; after three, **Show all** shows the rest. See
+  [Cluster health](#cluster-health).
 - **Kubernetes API.** Where the cluster's Kubernetes API is, and the way to it in pock8s: see
   [Open in pock8s](#open-in-pock8s).
 
 {{< screenshot src="feature-machines/members-notices/compact-dark.png" alt="The member list of a cluster with a certificate that expires soon, two Talos versions and a health warning, above its machines" caption="What the list says about the cluster" >}}
 
 {{< screenshot src="feature-machines/members/compact-dark.png" alt="Machines of a cluster: talos-cp-1 and talos-cp-2 Ready, talos-cp-3 cannot be reached, talos-worker-1 Asking, talos-worker-2 with the warning nodeReady: kubelet is not healthy" caption="Each row has its own answer" >}}
+
+## Cluster health
+
+These are the lines you may see:
+
+- **A machine is not ready,** with its first reason, or it cannot be reached.
+- **An etcd member is not healthy,** with its alarm. An alarm is etcd's for the whole cluster, so every member shows it. It
+  does not mean that the quorum is lost. `NOSPACE` means that etcd refuses writes, so Kubernetes stops changing until space is
+  freed.
+- **An etcd member has no leader at the moment.** An ordinary election looks like this for a second or two, so it shows as
+  unknown.
+- **etcd has lost its quorum:** for 10 seconds or more no voting member that answers has had a leader. When some control
+  plane nodes did not answer, poctos says that the quorum is most likely lost.
+- **The quorum cannot be judged,** because no voting member answers.
+- **An etcd member that discovery does not show,** such as a machine that was wiped without leaving etcd.
+- **No control plane node in discovery,** so etcd could not be judged.
+- **A part could not be asked,** for example because the certificate's roles do not allow it.
+
+With any of these the cluster does not count as healthy. While machines are still being asked, the health shows as
+progressing and says how many are left. When the list itself cannot be loaded, the rows stay as they last answered and the
+health is not shown.
+
+How poctos judges it:
+
+- It uses only the answers it reads anyway: each machine's status, the etcd status of every control plane node, and the
+  etcd member list from the first control plane node that answers. It does not run the checks of `talosctl health`, which
+  need more rights than `os:reader`.
+- Your phone may be the one that is cut off, so poctos judges the quorum from the members it can reach. One voting member
+  that reports a leader is enough. A learner does not count.
+- The 10 seconds fit etcd's default timing, which Talos keeps. If you changed the election timeout
+  (`cluster.etcd.extraArgs`), an ordinary election can take longer.
+- It pairs a machine with its etcd member by address, as etcd can keep an old name after a rename.
 
 ## Open in pock8s
 

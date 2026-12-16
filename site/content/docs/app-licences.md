@@ -2,7 +2,7 @@
 title: About and licences in the app
 description: "The About screen of the poctos app: its version, its links and what a tap on one sends, and the licences of the fonts, glyph sets and libraries inside."
 linkTitle: About and licences
-weight: 12
+weight: 13
 ---
 
 ## The About screen
