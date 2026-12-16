@@ -560,7 +560,7 @@ class AddClusterViewModelTest {
     }
 
     /**
-     * The pickers' own gate let a text through to a locked app (the breach the review planted): the second gate, this
+     * The pickers' own gate let a text through to a locked app (the planted breach): the second gate, this
      * ViewModel's [WhileUnlocked], still reads nothing and shows nothing.
      */
     @Test
@@ -576,7 +576,7 @@ class AddClusterViewModelTest {
 
     /**
      * The same second gate for every answer that is no text: one that arrives while locked writes nothing into the state,
-     * not a failure, a notice or the end of "Reading" (the breach the review planted removed this ViewModel's
+     * not a failure, a notice or the end of "Reading" (the planted breach removed this ViewModel's
      * [WhileUnlocked] around the answer; the text kept its own gate in the load, the other answers had none).
      */
     @Test

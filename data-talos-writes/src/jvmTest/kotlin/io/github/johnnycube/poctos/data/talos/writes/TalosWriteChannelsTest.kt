@@ -122,8 +122,8 @@ class TalosWriteChannelsTest {
     }
 
     /**
-     * The design's breach H2 in poctos: the gateway pairs the ticket's cluster id with a client of another cluster. The
-     * library names the endpoint of each attempt, so the client's own endpoint is what is compared, not a report.
+     * A breach to refuse: the gateway pairs the ticket's cluster id with a client of another cluster. The library names
+     * the endpoint of each attempt, so the client's own endpoint is what is compared, not a report.
      */
     @Test
     fun aClientOfAnotherClusterSendsNothing() = runTest {

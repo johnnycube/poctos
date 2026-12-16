@@ -237,8 +237,8 @@ object ClusterHealth {
     }
 
     /**
-     * The quorum as far as the voting members that answered show it,
-     * judged once every control plane node has answered or failed, so a slow one is not taken for a lost member:
+     * The quorum as far as the voting members that answered show it, judged once every control plane node has answered
+     * or failed, so a slow one is not taken for a lost member:
      *
      * - A voting member that reports a leader shows the quorum: etcd runs Raft with CheckQuorum, so a leader that loses
      *   touch with a quorum steps down within an election timeout (1 s by default), and a follower that loses its

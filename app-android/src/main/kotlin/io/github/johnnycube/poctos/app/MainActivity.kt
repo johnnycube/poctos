@@ -46,13 +46,13 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * The window has focus: only now does Android let the app read the clipboard and see whether a sensitive copy is still
-     * its own, so a clear that had to wait (its 60 seconds ran out or the app locked while another window had focus, or
-     * while Android froze the app in the background) runs here, first, locked or not. Not `onResume` or `onStart`: the
-     * app may be resumed behind the system's prompt or another window that holds the focus. The lock screen asks for its
-     * prompt only after this ran (`LockGate`): Android delivers a gain of the focus quickly followed by its loss as the
-     * loss alone, so a prompt asked for at the resume could take the focus before this read. The prompt's
-     *  close tries a due clear again (`SensitiveClipboard.retryDueClear`).
+     * The window has focus: only now does Android let the app read the clipboard and see whether a sensitive copy is
+     * still its own, so a clear that had to wait (its 60 seconds ran out or the app locked while another window had
+     * focus, or while Android froze the app in the background) runs here, first, locked or not. Not `onResume` or
+     * `onStart`: the app may be resumed behind the system's prompt or another window that holds the focus. The lock
+     * screen asks for its prompt only after this ran (`LockGate`): Android delivers a gain of the focus quickly
+     * followed by its loss as the loss alone, so a prompt asked for at the resume could take the focus before this
+     * read. The prompt's close tries a due clear again (`SensitiveClipboard.retryDueClear`).
      *
      * A focus lost goes to the clipboard too: with the screen going off, it is the last moment the app knows its copy is
      * still on the clipboard, and the copy goes now (`SensitiveClipboard.onFocusLost`). The callback arrives at once:

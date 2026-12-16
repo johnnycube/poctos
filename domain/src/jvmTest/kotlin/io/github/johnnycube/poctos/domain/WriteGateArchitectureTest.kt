@@ -561,11 +561,11 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * What Kotlin imports by default from `java.lang` needs no import, so the Java class list does not see it: a process
-     *  (`ProcessBuilder`, `Runtime`), a thread of its own, the stack walker that hands out classes, a
-     * module layer, or native code loaded by name. Kotlin's own `thread {}`, `timer` and `fixedRateTimer` start a thread
-     * too, and the allowed `kotlin.` package does not tell them apart, so `kotlin.concurrent`'s are named here.
-     * No main code names them, but the uses listed in [JAVA_LANG_USES].
+     * What Kotlin imports by default from `java.lang` needs no import, so the Java class list does not see it: a
+     * process (`ProcessBuilder`, `Runtime`), a thread of its own, the stack walker that hands out classes, a module
+     * layer, or native code loaded by name. Kotlin's own `thread {}`, `timer` and `fixedRateTimer` start a thread too,
+     * and the allowed `kotlin.` package does not tell them apart, so `kotlin.concurrent`'s are named here. No main code
+     * names them, but the uses listed in [JAVA_LANG_USES].
      */
     @Test
     fun noMainCodeStartsAProcessAThreadOrNativeCode() {
@@ -1807,10 +1807,10 @@ class WriteGateArchitectureTest {
 
         /**
          * One warning's name as a plain literal, spelled as the compiler names it: upper-case ASCII letters, digits and
-         * underscores, no concatenation, no constant, no template; or one of [OTHER_TOOLS_NAMES]. 
-         * Kotlin 2.5 matches a suppressed name ignoring case (`"invisible_reference"`, `"Opt_In_Usage_Error"`, even
-         * with a dotless `ı`) but raises `ERROR_SUPPRESSION` only for the upper-case spelling, so any other spelling
-         * slipped past both the compiler and a case-sensitive deny-list.
+         * underscores, no concatenation, no constant, no template; or one of [OTHER_TOOLS_NAMES]. Kotlin 2.5 matches a
+         * suppressed name ignoring case (`"invisible_reference"`, `"Opt_In_Usage_Error"`, even with a dotless `ı`) but
+         * raises `ERROR_SUPPRESSION` only for the upper-case spelling, so any other spelling slipped past both the
+         * compiler and a case-sensitive deny-list.
          */
         private val PLAIN_NAME = Regex("""\s*"[A-Z][A-Z0-9_]*"\s*""")
 

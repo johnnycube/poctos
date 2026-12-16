@@ -27,9 +27,9 @@ import kotlinx.coroutines.Dispatchers
 /**
  * "Every 30 s" on a machine whose parts failed and on a member list that failed. A network failure may heal, so the
  * screen asks again. When everything failed because every endpoint refused for the TLS version or the node refused the
- * certificate, asking again repeats it until something changes, so the screen stops asking; a refresh by hand
- * still asks. Anything less keeps the polling: another endpoint
- * out of reach, such as a node that reboots behind a load balancer that ends TLS, may answer again soon.
+ * certificate, asking again repeats it until something changes, so the screen stops asking; a refresh by hand still
+ * asks. Anything less keeps the polling: another endpoint out of reach, such as a node that reboots behind a load
+ * balancer that ends TLS, may answer again soon.
  */
 @OptIn(ExperimentalTestApi::class)
 class AutoRefreshFailureUiTest {

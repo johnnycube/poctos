@@ -57,10 +57,10 @@ sealed interface ClipMarker {
 }
 
 /**
- * Every copy of the app (spec, "Security model"). A
- *  sensitive copy is flagged so the system hides its preview and keyboards that honour the flag keep it out of
- * their history, and it is taken off the clipboard [clearAfter] later and on every lock ([onLock]), but only while the
- * clipboard still holds that very clip: a later copy, in this app or in another, is never cleared.
+ * Every copy of the app (spec, "Security model"). A sensitive copy is flagged so the system hides its preview and
+ * keyboards that honour the flag keep it out of their history, and it is taken off the clipboard [clearAfter] later and
+ * on every lock ([onLock]), but only while the clipboard still holds that very clip: a later copy, in this app or in
+ * another, is never cleared.
  *
  * The app knows its clip by a random marker in the clip's description, kept in memory only; reading the description
  * does not count as reading the clipboard, so Android shows no "pasted" notice for it. Android lets only the app whose

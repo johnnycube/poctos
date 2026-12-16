@@ -104,7 +104,7 @@ class ScanHoldTest {
         assertFalse(sources.holdsScan)
     }
 
-    /** Decoded in the instant of the lock: posted before it, run on the main thread after it (the breach planted). */
+    /** Decoded in the instant of the lock: posted before it, run on the main thread after it (the planted breach). */
     @Test
     fun `a code delivered at the lock is dropped`() {
         val result = scan()

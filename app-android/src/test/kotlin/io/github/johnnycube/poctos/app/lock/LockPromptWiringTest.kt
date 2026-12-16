@@ -34,9 +34,8 @@ import kotlin.time.toJavaDuration
 
 /**
  * The real wiring of the lock's prompt, from the window's focus: `MainActivity`'s focus callback, `PoctosApp`'s
- * [LockGate] and `AppLock.unlockOnResume`.
- * [LockGatePromptTest] hands the gate its focus; here the focus comes from the window's view root, as Android gives it:
- * the activity's callback first, then Compose's view.
+ * [LockGate] and `AppLock.unlockOnResume`. [LockGatePromptTest] hands the gate its focus; here the focus comes from the
+ * window's view root, as Android gives it: the activity's callback first, then Compose's view.
  *
  * Robolectric gives the window the focus as the activity becomes visible, through the same view root: the first prompt
  * of each test comes from that focus, a later one from the test's.

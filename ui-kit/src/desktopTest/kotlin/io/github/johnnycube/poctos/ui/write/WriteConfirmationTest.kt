@@ -57,8 +57,8 @@ class WriteConfirmationTest {
     }
 
     /**
-     * The typed hostname asks the keyboard not to learn it, as
-     * pock8s's typed confirmations do: a learning keyboard would offer the cluster's machine names in other apps.
+     * The typed hostname asks the keyboard not to learn it, as pock8s's typed confirmations do: a learning keyboard
+     * would offer the cluster's machine names in other apps.
      */
     @Test
     fun theTypedHostnameIsAPrivateField() = test(WriteFriction.TypedHostname("talos-worker-2")) {
