@@ -19,8 +19,9 @@ import kotlinx.coroutines.flow.map
 
 /**
  * The last write sent to a machine, through any registration of its cluster, from the action log, or an earlier one whose
- * outcome is still unknown: a started row alone, after the app stopped, reads as unknown. A confirmed write that was not sent does not count, so it cannot hide an earlier
- * unknown outcome. The machine is the same one as for the send, which asks for the acknowledgement of an unknown outcome.
+ * outcome is still unknown: a started row alone, after the app stopped, reads as unknown. A confirmed write that was
+ * not sent does not count, so it cannot hide an earlier unknown outcome. The machine is the same one as for the send,
+ * which asks for the acknowledgement of an unknown outcome.
  */
 @Inject
 class ObserveLastWrite(private val clusters: ClusterRepository, private val log: ActionLog) {

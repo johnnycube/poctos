@@ -56,7 +56,10 @@ sealed interface WritePlan {
         val friction: WriteFriction,
         /** Control plane nodes only: what remains of etcd, a quorum still. */
         val etcd: EtcdRisk.Remaining?,
-        /** A write to this machine whose outcome is unknown and that nothing resolved ([LastWrite.unresolved]): the sheet names it, the confirmation carries it. */
+        /**
+         * A write to this machine whose outcome is unknown and that nothing resolved ([LastWrite.unresolved]): the sheet names
+         * it, the confirmation carries it.
+         */
         val previousUnknown: LastWrite?,
     ) : WritePlan {
         /**
