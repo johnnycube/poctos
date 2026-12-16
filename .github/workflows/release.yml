@@ -1,6 +1,7 @@
 name: Release
 
-# Builds, signs, verifies and publishes the APK of a version tag as a GitHub Release, the source Obtainium follows.
+# Builds, signs, verifies and publishes the APK of a version tag as a GitHub Release, the source Obtainium follows. It runs
+# for a tag or by hand only, never for a pull request, so no change from a fork reaches its secrets.
 # docs/RELEASING.md has the steps and the secrets.
 on:
   push:
@@ -157,7 +158,7 @@ jobs:
           cache-disabled: true
           validate-wrappers: true
 
-      # A standard runner for a private repository has 2 cores, about 7 GB of memory and a small disk, and a cold build
+      # The smallest standard runner has 2 cores, about 7 GB of memory and a small disk, and a cold build
       # downloads several GB (Gradle home, Kotlin/Native) while the Gradle daemon and test JVMs run side by side.
       # Unbounded, they took the whole machine in pock8s's CI: runners stopped answering and logs were lost. Kotlin
       # compiles inside the Gradle daemon: separate Kotlin daemons sat idle with about 2.3 GB after compiling and the

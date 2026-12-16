@@ -30,8 +30,8 @@ defaults:
 # resolve the new release tag to its commit, dereference an annotated tag, and run actionlint and zizmor on this file.
 #
 # The app includes the client library as a composite build from ../talos-kmp, so the library is checked out beside the
-# app. talos-kmp is private: the checkout uses the read-only deploy key in the secret TALOS_KMP_DEPLOY_KEY. The owner
-# adds it: a deploy key with read access on johnnycube/talos-kmp, its private half as this repository's Actions secret.
+# app. While talos-kmp is private the checkout uses the read-only deploy key in the secret TALOS_KMP_DEPLOY_KEY, which a
+# pull request from a fork does not get. Once talos-kmp is public no secret is needed (docs/RELEASING.md, "CI").
 # CI builds against talos-kmp's main; a release builds against the talos-kmp tag in .github/talos-kmp-ref (release.yml).
 # Linux only: the app ships for Android.
 
@@ -41,12 +41,19 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
-      - name: Check that the talos-kmp deploy key is set
+      # With the key, or with a library that anyone can read, the build goes on. Otherwise it stops here and says why,
+      # rather than at a checkout that finds no repository.
+      - name: Check whether talos-kmp can be read
         env:
           HAS_DEPLOY_KEY: ${{ secrets.TALOS_KMP_DEPLOY_KEY != '' }}
+          GIT_TERMINAL_PROMPT: '0'
         run: |
-          if [[ "$HAS_DEPLOY_KEY" != "true" ]]; then
-            echo "::error::Secret TALOS_KMP_DEPLOY_KEY is missing; it is needed to check out the private talos-kmp. See CONTRIBUTING.md, section Build, CI and supply chain."
+          if [[ "$HAS_DEPLOY_KEY" == "true" ]]; then
+            echo "talos-kmp is checked out with the deploy key."
+          elif git ls-remote --exit-code https://github.com/johnnycube/talos-kmp HEAD > /dev/null 2>&1; then
+            echo "talos-kmp is public; no key is needed."
+          else
+            echo "::error title=This is not a fault of your change::poctos builds with the library talos-kmp, which is still private, and a pull request from a fork or from Dependabot gets no key for it. The maintainer builds the change instead. See docs/RELEASING.md, CI."
             exit 1
           fi
 
@@ -62,6 +69,7 @@ jobs:
           repository: johnnycube/talos-kmp
           ref: ${{ inputs.talos-kmp-ref || 'main' }}
           path: talos-kmp
+          # Empty without the secret: then the checkout uses the workflow's own token, which can read a public repository.
           ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
           persist-credentials: false
 
@@ -96,7 +104,7 @@ jobs:
           cache-provider: basic
           validate-wrappers: true
 
-      # A standard runner for a private repository has 2 cores, about 7 GB of memory and a small disk, and a cold build
+      # The smallest standard runner has 2 cores, about 7 GB of memory and a small disk, and a cold build
       # downloads several GB (Gradle home, Kotlin/Native) while the Gradle daemon and test JVMs run side by side.
       # Unbounded, they took the whole machine in pock8s's CI: runners stopped answering and logs were lost. Kotlin
       # compiles inside the Gradle daemon: separate Kotlin daemons sat idle with about 2.3 GB after compiling and the

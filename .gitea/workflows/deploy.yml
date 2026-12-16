@@ -11,14 +11,12 @@
 # versions.py labels, because no version is released. So the host keeps what it has until the tag v1.0.0.
 # A prerelease tag, such as v1.1.0-rc1 (a tag with a hyphen), is checked and never deployed: the site shows releases only.
 # versions.py labels stops a run by hand on such a tag, too.
-# See docs/RELEASING.md, "The website", and site/shared/README.md. The deploy job is imported from johnny/build and
-# receives the built site as an artifact - it never sees this repo's source.
+# See docs/RELEASING.md, "The website", and site/shared/README.md. The deploy job is a shared workflow of the same server: it
+# receives the built site as an artifact and never sees this repository's source.
 #
-# Secrets: the called workflow reads real stored secrets by these exact names
-# (Gitea does not deliver values mapped in the caller's `secrets:` block):
-#   DEPLOY_SSH_HOST, DEPLOY_SSH_USER, DEPLOY_SSH_PRIVATE_KEY, DEPLOY_SSH_HOST_KEY and
-#   DEPLOY_REMOTE_PATH (absolute remote directory to rsync into, with a
-#   trailing slash)
+# The secrets DEPLOY_SSH_HOST, DEPLOY_SSH_USER, DEPLOY_SSH_PRIVATE_KEY, DEPLOY_SSH_HOST_KEY and DEPLOY_REMOTE_PATH (the
+# remote directory, with a trailing slash) are stored on that server under these exact names: Gitea does not hand over
+# values that the caller's `secrets:` block maps.
 
 name: Check and deploy
 
@@ -88,7 +86,7 @@ jobs:
     # Deploy on v* release tags from 1.0.0 on, and on a manual run (for example to correct a page of a released version) -
     # never on a v0.* or a prerelease tag, from a branch push or a PR.
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/v0.') && !contains(github.ref, '-'))
-    uses: johnny/build/.gitea/workflows/deploy-static-page.yaml@v11 # zizmor: ignore[unpinned-uses] own workflow on this Gitea, tag under our control
+    uses: johnny/build/.gitea/workflows/deploy-static-page.yaml@v11 # zizmor: ignore[unpinned-uses] own workflow on the same server, its tag under our control
     with:
       artifact-name: site
     secrets:
