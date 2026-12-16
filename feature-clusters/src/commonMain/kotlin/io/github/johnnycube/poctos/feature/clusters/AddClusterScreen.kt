@@ -1,7 +1,6 @@
 package io.github.johnnycube.poctos.feature.clusters
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,7 +35,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -135,7 +135,9 @@ import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.focusBackAfter
+import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.offersKeys
+import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
@@ -191,15 +193,18 @@ fun AddClusterScreen(
         if (state.step == AddClusterStep.SOURCE) emptyMap() else mapOf(AppKey.BACK to { onIntent(AddClusterIntent.StepBack) })
     Column(modifier.fillMaxSize().offersKeys(keys)) {
         ActivityBar(active = state.reading || state.importing, description = stringResource(Res.string.add_reading))
+        // Each step starts at its top, whichever way one came to it.
+        val scroll = key(state.step) { rememberScrollState() }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
                     .widthIn(max = Dimensions.ProseMaxWidth + 120.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(horizontal = Dimensions.ScreenInset, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                StepTitle(state.step) { onIntent(AddClusterIntent.StepBack) }
                 when (state.step) {
                     AddClusterStep.SOURCE -> SourceStep(state, onOpenFile, onPaste, onScanQr, onOpenCameraSettings)
                     AddClusterStep.CONTEXTS -> ContextsStep(state, onIntent)
@@ -226,13 +231,21 @@ private fun FailureText(failure: TalosFailure) {
     )
 }
 
+/** One title for all steps, so that the focus comes back to it with each. */
 @Composable
-private fun Title(text: String, onBack: (() -> Unit)? = null) {
+private fun StepTitle(step: AddClusterStep, onBack: () -> Unit) {
+    val text = stringResource(
+        when (step) {
+            AddClusterStep.SOURCE -> Res.string.add_title
+            AddClusterStep.CONTEXTS -> Res.string.add_contexts_title
+            AddClusterStep.REVIEW -> Res.string.add_review_title
+        },
+    )
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            IconAction(PoctosIcons.Back, stringResource(Res.string.add_back), onBack, Modifier.testTag(AddClusterTags.BACK))
+        if (step != AddClusterStep.SOURCE) {
+            IconAction(PoctosIcons.Back, stringResource(Res.string.add_back), onBack, Modifier.focusPlace(AddClusterTags.BACK))
         }
-        Text(text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Text(text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.screenTitle(part = step))
     }
 }
 
@@ -245,7 +258,6 @@ private fun ColumnScope.SourceStep(
     onOpenCameraSettings: () -> Unit,
 ) {
     val colors = PoctosTheme.colors
-    Title(stringResource(Res.string.add_title))
     state.importCut?.let { ImportCutNotice(it) }
     Text(stringResource(Res.string.add_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
     Surface(
@@ -269,7 +281,7 @@ private fun ColumnScope.SourceStep(
         onClick = onOpenFile,
         enabled = !state.reading,
         busy = state.reading,
-        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.OPEN_FILE).focusBackAfter(state.reading),
+        modifier = Modifier.fillMaxWidth().focusPlace(AddClusterTags.OPEN_FILE).focusBackAfter(state.reading),
     ) {
         Icon(PoctosIcons.File, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
         Text(stringResource(Res.string.add_open_file), modifier = Modifier.padding(start = 8.dp))
@@ -278,7 +290,7 @@ private fun ColumnScope.SourceStep(
     SecondaryButton(
         onClick = onPaste,
         enabled = !state.reading,
-        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.PASTE).focusBackAfter(state.reading),
+        modifier = Modifier.fillMaxWidth().focusPlace(AddClusterTags.PASTE).focusBackAfter(state.reading),
     ) {
         Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
         Text(stringResource(Res.string.add_paste), modifier = Modifier.padding(start = 8.dp))
@@ -296,7 +308,7 @@ private fun ColumnScope.SourceStep(
     SecondaryButton(
         onClick = onScanQr,
         enabled = !state.reading,
-        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.SCAN).focusBackAfter(state.reading),
+        modifier = Modifier.fillMaxWidth().focusPlace(AddClusterTags.SCAN).focusBackAfter(state.reading),
     ) {
         Icon(PoctosIcons.QrCode, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
         Text(stringResource(Res.string.add_scan), modifier = Modifier.padding(start = 8.dp))
@@ -331,7 +343,7 @@ private fun ScanNoticeLine(notice: ScanNotice, onOpenCameraSettings: () -> Unit)
                     stringResource(Res.string.scan_open_settings),
                     onClick = onOpenCameraSettings,
                     // The label starts under the notice's text, not at the button's padding.
-                    modifier = Modifier.offset(x = -TEXT_ACTION_INSET).testTag(AddClusterTags.CAMERA_SETTINGS),
+                    modifier = Modifier.offset(x = -TEXT_ACTION_INSET).focusPlace(AddClusterTags.CAMERA_SETTINGS),
                 )
             }
         }
@@ -401,20 +413,19 @@ private val TEXT_ACTION_INSET = 12.dp
 @Composable
 private fun ColumnScope.ContextsStep(state: AddClusterState, onIntent: (AddClusterIntent) -> Unit) {
     val colors = PoctosTheme.colors
-    Title(stringResource(Res.string.add_contexts_title)) { onIntent(AddClusterIntent.StepBack) }
     Text(
         pluralStringResource(Res.plurals.add_contexts_count, state.contexts.size, state.contexts.size),
         style = MaterialTheme.typography.bodyMedium,
         color = colors.textMuted,
     )
     if (state.scanned) ScannedLine()
-    state.contexts.forEach { context -> ContextChoice(context, context.name in state.selected, onIntent) }
+    state.contexts.forEachIndexed { index, context -> ContextChoice(context, index, context.name in state.selected, onIntent) }
     // Start over goes below Review when the two do not fit, instead of breaking its label.
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         PrimaryButton(
             onClick = { onIntent(AddClusterIntent.Continue) },
             enabled = state.canContinue,
-            modifier = Modifier.testTag(AddClusterTags.REVIEW),
+            modifier = Modifier.focusPlace(AddClusterTags.REVIEW),
         ) { Text(stringResource(Res.string.add_review)) }
         TextAction(stringResource(Res.string.add_start_over), onClick = { onIntent(AddClusterIntent.StartOver) })
     }
@@ -443,7 +454,7 @@ private fun ScannedLine() {
 }
 
 @Composable
-private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: (AddClusterIntent) -> Unit) {
+private fun ContextChoice(context: ContextPreview, index: Int, selected: Boolean, onIntent: (AddClusterIntent) -> Unit) {
     val colors = PoctosTheme.colors
     val enabled = context.importable
     // A container, not a control: it holds the checkbox, the name and the context's lines, like a card.
@@ -454,9 +465,10 @@ private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: 
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .testTag(AddClusterTags.context(context.name))
+            // By its number: the name is in no saved state before it is imported.
+            .focusPlace(AddClusterTags.context(context.name), key = "add-context-$index")
             .focusRing(colors.accent, PoctosShapes.container)
-            .clickable(enabled = enabled, role = Role.Checkbox) { onIntent(AddClusterIntent.Toggle(context.name)) },
+            .toggleable(selected, enabled = enabled, role = Role.Checkbox) { onIntent(AddClusterIntent.Toggle(context.name)) },
     ) {
         Row(Modifier.padding(end = 12.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
             Checkbox(
@@ -471,7 +483,8 @@ private fun ContextChoice(context: ContextPreview, selected: Boolean, onIntent: 
                     context.name,
                     style = MaterialTheme.typography.titleMedium,
                     color = if (enabled) colors.text else colors.textMuted,
-                    maxLines = NAME_LINES,
+                    // Whole, up to the length every name has: this is where one is told from another.
+                    maxLines = Int.MAX_VALUE,
                 )
                 if (context.certificate != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -505,7 +518,6 @@ private fun IssueLine(issue: ImportIssue) {
 @Composable
 private fun ColumnScope.ReviewStep(state: AddClusterState, onIntent: (AddClusterIntent) -> Unit) {
     val colors = PoctosTheme.colors
-    Title(stringResource(Res.string.add_review_title)) { onIntent(AddClusterIntent.StepBack) }
     Text(stringResource(Res.string.add_review_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
     state.chosen.forEach { ReviewCard(it) }
     val count = state.chosen.size
@@ -513,7 +525,7 @@ private fun ColumnScope.ReviewStep(state: AddClusterState, onIntent: (AddCluster
         onClick = { onIntent(AddClusterIntent.Import) },
         enabled = !state.importing,
         busy = state.importing,
-        modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.IMPORT).focusBackAfter(state.importing),
+        modifier = Modifier.fillMaxWidth().focusPlace(AddClusterTags.IMPORT).focusBackAfter(state.importing),
     ) { ButtonProgress(state.importing) { Text(pluralStringResource(Res.plurals.add_import, count, count)) } }
 }
 
@@ -529,6 +541,10 @@ private fun ReviewCard(context: ContextPreview) {
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             UntrustedText(context.name, style = MaterialTheme.typography.titleMedium, maxLines = NAME_LINES)
+            // First: it is what the user is asked to compare, and it must be in sight when the step opens.
+            context.caFingerprint?.let { fingerprint ->
+                Field(stringResource(Res.string.add_field_ca)) { Fingerprint(fingerprint.display) }
+            }
             RoleAdvice(context)
             Field(stringResource(Res.string.add_field_roles)) {
                 Text(roleNamesText(context.roles.names).ifEmpty { "–" }, style = PoctosTheme.type.mono)
@@ -549,9 +565,6 @@ private fun ReviewCard(context: ContextPreview) {
                     )
                 }
                 context.nodes.forEach { WholeUntrustedText(it, style = PoctosTheme.type.mono) }
-            }
-            context.caFingerprint?.let { fingerprint ->
-                Field(stringResource(Res.string.add_field_ca)) { Fingerprint(fingerprint.display) }
             }
             if (certificate != null) {
                 certificate.commonName?.let { name ->
@@ -630,7 +643,8 @@ private fun RoleAdvice(context: ContextPreview) {
 
 @Composable
 private fun Field(label: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    // One stop for a screen reader: "Roles, os:reader".
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
         content()
     }

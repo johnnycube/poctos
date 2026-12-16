@@ -37,6 +37,11 @@ class AddClusterScreenshotTest {
     @Test
     fun reviewReader() = ScreenshotMatrix.capture("add-review-reader") { AddClusterScreen(AddClusterSamples.reviewReader, {}, {}, {}) }
 
+    @Test
+    fun reviewSideways() = ScreenshotMatrix.captureSideways("add-review-reader") {
+        AddClusterScreen(AddClusterSamples.reviewReader, {}, {}, {})
+    }
+
     /** P2-11, Q145: the review says where an endpoint written as a URL goes, 443 when it names no port. */
     @Test
     fun reviewUrlEndpoint() = ScreenshotMatrix.capture("add-review-url-endpoint", height = 1100) {

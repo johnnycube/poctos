@@ -2,8 +2,13 @@ package io.github.johnnycube.poctos.feature.clusters
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -38,11 +43,11 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.assertWhole
 import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
-import kotlinx.coroutines.Dispatchers
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
 
 class AddClusterUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
@@ -216,7 +221,7 @@ class AddClusterUiTest {
                 "poctos connects to talos.example.invalid:443: a URL without a port goes to 443, as with talosctl, not to apid's 50000.",
             ).assertExists()
             onNodeWithText("poctos connects to [2001:db8:20::11]:50000.").assertExists()
-            onAllNodesWithTag(AddClusterTags.DIALLED).assertCountEquals(2)
+            onAllNodesWithTag(AddClusterTags.DIALLED, useUnmergedTree = true).assertCountEquals(2)
         }
         ScreenshotMatrix.render(compact, height = 6000, width = 320, fontScale = 2f, content = {
             AddClusterScreen(AddClusterSamples.reviewUrlEndpoint, {}, {}, {})
@@ -328,13 +333,13 @@ class AddClusterUiTest {
     fun anImportALockCutShortSaysWhatWasStored() {
         ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.importCutSome, {}, {}, {}) }) {
             onNodeWithText("stored only some of the clusters. For the others, import the talosconfig again", substring = true).assertExists()
-            val stored = onNodeWithText("Stored").getUnclippedBoundsInRoot()
-            val notStored = onNodeWithText("Not stored").getUnclippedBoundsInRoot()
+            val stored = onNodeWithText("Stored", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val notStored = onNodeWithText("Not stored", useUnmergedTree = true).getUnclippedBoundsInRoot()
             listOf("homelab", "edge-admin").forEach {
-                val name = onNodeWithText(it).getUnclippedBoundsInRoot()
+                val name = onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot()
                 assertTrue(name.top >= stored.bottom && name.bottom <= notStored.top, it)
             }
-            assertTrue(onNodeWithText("basement").getUnclippedBoundsInRoot().top >= notStored.bottom)
+            assertTrue(onNodeWithText("basement", useUnmergedTree = true).getUnclippedBoundsInRoot().top >= notStored.bottom)
         }
         ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.importCutNone, {}, {}, {}) }) {
             onNodeWithText("before it stored a cluster", substring = true).assertExists()
@@ -346,6 +351,31 @@ class AddClusterUiTest {
         }
         ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.source, {}, {}, {}) }) {
             onAllNodesWithTag(AddClusterTags.IMPORT_CUT).assertCountEquals(0)
+        }
+    }
+
+    /** A tick is said: the whole card is one checkbox with its state. */
+    @Test
+    fun aContextSaysWhetherItIsTicked() {
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.contexts, {}, {}, {}) }) {
+            AddClusterSamples.contexts.contexts.filter { it.importable }.forEach {
+                val ticked = it.name in AddClusterSamples.contexts.selected
+                onNodeWithTag(AddClusterTags.context(it.name)).apply { if (ticked) assertIsOn() else assertIsOff() }
+            }
+        }
+    }
+
+    /** The fingerprint is what the review asks to compare: in sight when the step opens, also after a scroll in the last one. */
+    @Test
+    fun theReviewOpensWithTheFingerprintInSight() {
+        var state by mutableStateOf(AddClusterSamples.reviewReader.copy(step = AddClusterStep.CONTEXTS))
+        ScreenshotMatrix.render(compact, height = 500, content = { AddClusterScreen(state, {}, {}, {}) }) {
+            onNodeWithTag(AddClusterTags.REVIEW).performScrollTo()
+            state = AddClusterSamples.reviewReader
+            waitForIdle()
+            onNodeWithTag(AddClusterTags.BACK).assertIsDisplayed()
+            val fingerprint = AddClusterSamples.reviewReader.chosen.first().caFingerprint!!.display
+            onNodeWithText(fingerprint, useUnmergedTree = true).assertIsDisplayed()
         }
     }
 

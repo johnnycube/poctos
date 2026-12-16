@@ -27,7 +27,7 @@ import kotlin.test.assertFalse
 
 /** The import by keyboard alone, inside the shell's [KeyHost]. */
 class AddClusterKeysUiTest {
-    private val keys = ScreenKeys()
+    private var keys = ScreenKeys()
     private val intents = mutableListOf<AddClusterIntent>()
 
     @Composable
@@ -35,8 +35,15 @@ class AddClusterKeysUiTest {
         KeyPane(0) { AddClusterScreen(state, intents::add, {}, {}, {}) }
     }
 
-    private fun render(state: () -> AddClusterState, size: ScreenshotSize = ScreenshotSize.COMPACT, block: DesktopComposeUiTest.() -> Unit) =
+    private fun render(
+        state: () -> AddClusterState,
+        size: ScreenshotSize = ScreenshotSize.COMPACT,
+        block: DesktopComposeUiTest.() -> Unit,
+    ) {
+        // New ones for each window, or the focus of the last one would be brought back.
+        keys = ScreenKeys()
         ScreenshotMatrix.render(ScreenshotVariant(size, ScreenshotTheme.DARK), content = { Import(state()) }, block = block)
+    }
 
     private val source = listOf(AddClusterTags.OPEN_FILE, AddClusterTags.PASTE, AddClusterTags.SCAN)
 
@@ -111,7 +118,10 @@ class AddClusterKeysUiTest {
             waitForIdle()
             press(Key.Enter)
             assertEquals(1, intents.size)
+            // On the title: Tab goes on into the step, to the fingerprint that can be selected, and back to the arrow.
             press(Key.Tab)
+            assertEquals(null, focusedControl())
+            press(Key.Tab, shift = true)
             assertEquals(AddClusterTags.BACK, focusedControl())
         }
     }
