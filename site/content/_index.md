@@ -71,12 +71,12 @@ rows:
     link: docs/refresh/
     linkText: Refresh
   - state: notyet
-    name: Proven on a phone
+    name: Tried on many devices
     text: >-
-      The release build of 0.1.0 has run on a real phone against a real Talos cluster. The check of a
-      release on a phone, step by step, has not been run yet.
-    link: docs/roadmap/
-    linkText: Planned for 0.2
+      A signed release ran on one phone with Android 17; most other checks ran on emulators. Not tried yet: a reboot
+      sent from a phone to a real machine, and a real tablet.
+    link: docs/not-yet/#what-was-tested-and-how
+    linkText: What was tested, and how
   - state: works
     name: Logs and dmesg
     text: >-
@@ -176,8 +176,7 @@ security:
     text: >-
       poctos starts locked and locks again after 60 seconds in the background, when the screen turns off and when the
       device locks. Locking cancels every request that is running, closes the client of every cluster, and no
-      request starts until you unlock. In 0.1.0 a request that was running at that moment still finished, within 10
-      seconds, and its connection could then stay open for up to five minutes.
+      request starts until you unlock.
   - term: On the screen
     text: >-
       Every window sets `FLAG_SECURE`: screenshots, screen recording and the preview in the recent apps are blocked.
@@ -193,8 +192,8 @@ install:
     - title: Download the APK
       text: >-
         Get `poctos-{version}.apk` from [GitHub Releases](https://github.com/johnnycube/poctos/releases).
-        [Obtainium](https://github.com/ImranR98/Obtainium) can follow that page, but this has not been set up or
-        tried with poctos yet.
+        [Obtainium](https://github.com/ImranR98/Obtainium) can follow such a page, but this has not been tried with
+        poctos yet.
     - title: Check the signature
       text: >-
         Every release is signed with the same key, poctos's own. Run

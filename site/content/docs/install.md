@@ -4,7 +4,7 @@ description: Install poctos on Android 11 or newer from GitHub Releases, check t
 weight: 1
 ---
 
-poctos is not in the Play Store or on F-Droid yet. Each release is one signed APK on the project's GitHub Releases page.
+poctos is not in the Play Store or on F-Droid. Each release is one signed APK on the project's GitHub Releases page.
 
 ## Requirements
 
@@ -15,19 +15,21 @@ poctos is not in the Play Store or on F-Droid yet. Each release is one signed AP
 - Network access from the phone to the Talos API of your machines (apid, port 50000 unless your talosconfig names
   another), directly or through a VPN.
 
-## Download from GitHub Releases
+## Download and install
 
-Open [github.com/johnnycube/poctos/releases](https://github.com/johnnycube/poctos/releases) and download
-`poctos-<version>.apk` from the latest release. Each release also has `poctos-<version>.apk.sha256`, the
-checksum of the file.
+1. On the phone, open [github.com/johnnycube/poctos/releases](https://github.com/johnnycube/poctos/releases) in the
+   browser and download `poctos-<version>.apk` from the latest release.
+2. Check its signature, as described in [Verify the APK](#verify-the-apk). That needs a computer.
+3. Open the downloaded file. Android asks whether the browser, or the files app, may install apps: allow it, and go back.
+4. Tap **Install**.
 
-A new version installs over the old one and keeps your clusters.
+A new version installs over the old one and keeps your clusters. If Android refuses an update, do not uninstall poctos to
+get around it: uninstalling deletes your clusters, and an APK with another signature is not from this project.
 
 ## Obtainium
 
 [Obtainium](https://github.com/ImranR98/Obtainium) installs apps from their release pages and keeps them up to date.
-This has not been set up or tried with poctos yet; it is planned for 0.2 (see the [Roadmap](../roadmap/)). The
-source URL would be:
+This has not been tried with poctos yet. Add this address as the source:
 
 ```
 https://github.com/johnnycube/poctos
@@ -54,7 +56,8 @@ With colons, as some tools print it:
 2E:5B:D2:5F:AF:2C:3E:41:10:6E:89:E5:0C:AA:96:C3:EC:D9:F5:B3:4A:A7:BF:05:6C:F3:2D:9B:82:D4:E3:57
 ```
 
-`apksigner` is part of the Android SDK build tools. Run:
+Download the APK and its checksum file `poctos-<version>.apk.sha256` to a computer. `apksigner` is part of the Android SDK
+build tools. Run:
 
 ```
 apksigner verify --print-certs poctos-{{< version >}}.apk
@@ -72,6 +75,5 @@ sha256sum -c poctos-{{< version >}}.apk.sha256
 
 ## After the install
 
-Open poctos. It starts locked: unlock it with your fingerprint, with face unlock where the phone rates it as
-strong, or with the device credential. Then
-[add a cluster](../add-cluster/).
+Open poctos. It starts locked: unlock it with your fingerprint or with the PIN, pattern or password of the phone. Face
+unlock works where the phone rates it as strong. Then [add a cluster](../add-cluster/).
