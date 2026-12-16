@@ -105,6 +105,12 @@ object ModuleDependencyRules {
     private val testOnlyKinds = setOf(ModuleKind.DOMAIN_TESTING, ModuleKind.UI_TESTING)
 
     /**
+     * Modules a kind may use in its tests beside [testOnlyKinds]. The gateway's live test that really reboots a machine keeps
+     * its action log in the app's own database, since a hold on a machine after a restart rests on it.
+     */
+    private val testOnlyModules = mapOf(ModuleKind.DATA_TALOS to setOf("data-db"))
+
+    /**
      * External libraries `domain` may use in production code. The domain stays pure Kotlin: coroutines and the
      * Metro annotations, nothing with JSON, IO or a platform.
      */
@@ -184,6 +190,7 @@ object ModuleDependencyRules {
             ?: return "$modulePath: ${dependency.configuration} uses ${dependency.target}, which has no layer."
         val allowed = allowedProjectKinds.getValue(kind).toMutableSet()
         if (isTestConfiguration(dependency.configuration)) {
+            if (targetName in testOnlyModules[kind].orEmpty()) return null
             allowed += testOnlyKinds - kind
         }
         if (kind == ModuleKind.APP && isDebugConfiguration(dependency.configuration)) {

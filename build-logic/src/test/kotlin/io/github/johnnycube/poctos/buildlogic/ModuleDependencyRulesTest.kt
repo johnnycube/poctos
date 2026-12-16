@@ -81,6 +81,15 @@ class ModuleDependencyRulesTest {
     }
 
     @Test
+    fun `the gateway's tests may use the database, its production code and other modules may not`() {
+        assertEquals(emptyList(), ModuleDependencyRules.violations(":data-talos", listOf(project("jvmTestImplementation", ":data-db"))))
+        assertEquals(1, ModuleDependencyRules.violations(":data-talos", listOf(project("jvmMainImplementation", ":data-db"))).size)
+        assertEquals(1, ModuleDependencyRules.violations(":data-talos", listOf(project("jvmTestImplementation", ":data-vault"))).size)
+        assertEquals(1, ModuleDependencyRules.violations(":data-talos-writes", listOf(project("jvmTestImplementation", ":data-db"))).size)
+        assertEquals(1, ModuleDependencyRules.violations(":feature-machines", listOf(project("commonTestImplementation", ":data-db"))).size)
+    }
+
+    @Test
     fun `ui-testing is a test-only module like domain-testing`() {
         assertEquals(ModuleKind.UI_TESTING, ModuleKind.of("ui-testing"))
         val production = listOf(":domain", ":navigation", ":ui-kit").map { project("desktopMainApi", it) }
