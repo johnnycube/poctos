@@ -40,4 +40,6 @@
 - On a phone held sideways the sheet of a write stands above the on-screen keyboard with the name, the field and the button.
 - **Keep running** and the button of a write never change places, and neither do the two buttons of the question before a
   cluster is removed. A button that stops or removes something takes a tap only once it has stood still for a moment.
+- TalkBack says when a machine stopped answering although the cluster had a warning already, and the state of a service that
+  is not healthy.
 - The lock screen no longer keeps a processor busy while Android's prompt is open.

@@ -95,6 +95,8 @@ data class AreaState(
     val route: Route.Area,
     val loading: Boolean = true,
     val refreshing: Boolean = false,
+    /** How many refreshes ended, with an answer or a failure: which one the screen shows. */
+    val answers: Int = 0,
     /** The last answer; null until the first one. */
     val content: AreaContent? = null,
     /** The network's session could not be opened at all; the single calls of disks and mounts fail in [content]. */
@@ -176,7 +178,9 @@ class AreaViewModel(
                         is Outcome.Failure -> mutableState.value.content to network.failure
                     }
                 }
-                mutableState.update { it.copy(loading = false, refreshing = false, content = content, failure = failure) }
+                mutableState.update {
+                    it.copy(loading = false, refreshing = false, answers = it.answers + 1, content = content, failure = failure)
+                }
             }
         }
     }

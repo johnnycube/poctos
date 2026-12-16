@@ -175,12 +175,12 @@ fun MembersScreen(
     val asked = remember { AskedRefresh() }
     val announcer = rememberAnnouncer()
     val refresh = {
-        asked.ask()
+        asked.ask(state.answers)
         onIntent(MembersIntent.Refresh)
     }
     // Until every machine answered the health is of some of them only.
     val asking = (state.health?.asking ?: 0) > 0
-    RefreshAnswer(asked, announcer, busy = state.loading || state.refreshing || asking, healthVerdict(state))
+    RefreshAnswer(asked, announcer, state.loading || state.refreshing || asking, state.answers, healthVerdict(state))
     val layout = LocalLayoutClass.current
     val fontScale = LocalDensity.current.fontScale
     val leaving = rememberLeaving()

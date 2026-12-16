@@ -18,7 +18,9 @@ This is about poctos {{< version >}}.
 - **Font size.** All text follows the font size you set in Android. Some parts around it do not grow yet; see below.
 - **Screen readers.** A status badge announces the word of its state, also when it shows what the machine reports.
   Loading indicators have a description. On a tablet, the headers of the member table are announced as headings
-  with the way the list is sorted, and each row is read as one sentence, hostname and status first.
+  with the way the list is sorted, and each row is read as one sentence, hostname and status first. A service that
+  is not healthy is read with the word for its state. While a sheet or a question is open, what lies behind it is
+  not read.
 - **Keyboard.** In the member table Tab goes through the headers into the rows, and the arrow keys move from row to
   row and stop at the ends; Tab goes on from the list to the machine beside it.
 - **The place is kept.** A screen that opens gets the focus on its title, Back returns it to the row you came from, and
@@ -33,14 +35,10 @@ This is about poctos {{< version >}}.
 
 ### Known not to work yet
 
-These are known from reading the code. Repairs are planned; no version is set for them.
+This is known from reading the code. A repair is planned; no version is set for it.
 
-- **The question before a cluster is removed is not closed off for a screen reader.** It is drawn over Home, but
-  TalkBack can still reach what lies behind it.
 - **Fixed heights.** The dock at the bottom, the breadcrumb and, on a tablet, the cluster tiles of the
   rail (56 dp) have a fixed height. They do not grow with the font size, so large text can be cut off.
-- **Services of a machine.** The glyph of a service has no text for a screen reader. The row reads the state that
-  Talos reports, for example `Running`, and not the word of the app's own verdict.
 
 ### Checked, and not checked yet
 

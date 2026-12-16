@@ -29,6 +29,8 @@ data class MachineState(
     val route: Route.Machine,
     val loading: Boolean = true,
     val refreshing: Boolean = false,
+    /** How many refreshes ended, with an answer or a failure: which one the screen shows. */
+    val answers: Int = 0,
     /** Every part with its own outcome; null until the first answer. */
     val detail: MachineDetail? = null,
     /** The session could not be opened at all (local network, unknown cluster). */
@@ -130,9 +132,11 @@ class MachineViewModel(
             useCases.whileUnlocked {
                 mutableState.update { it.copy(refreshing = it.detail != null) }
                 when (val detail = useCases.loadMachine(route.cluster, route.node, route.controlPlane)) {
-                    is Outcome.Failure -> mutableState.update { it.copy(loading = false, refreshing = false, failure = detail.failure) }
+                    is Outcome.Failure -> mutableState.update {
+                        it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = detail.failure)
+                    }
                     is Outcome.Success -> mutableState.update {
-                        it.copy(loading = false, refreshing = false, failure = null, detail = detail.value)
+                        it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = null, detail = detail.value)
                     }
                 }
             }

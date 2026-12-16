@@ -66,6 +66,8 @@ data class MembersState(
     val loading: Boolean = true,
     /** A refresh runs over a list already shown: the list stays as it is. */
     val refreshing: Boolean = false,
+    /** How many refreshes ended, with an answer or a failure: which one the screen shows. */
+    val answers: Int = 0,
     val rows: List<MemberRow> = emptyList(),
     /** The member list itself failed. Each machine's own status failure stays on its row. */
     val failure: TalosFailure? = null,
@@ -282,7 +284,7 @@ class MembersViewModel(
                 mutableState.update { it.copy(refreshing = !it.loading, certificates = certificates) }
                 when (val members = useCases.loadMembers(cluster)) {
                     is Outcome.Failure -> mutableState.update {
-                        it.copy(loading = false, refreshing = false, failure = members.failure)
+                        it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = members.failure)
                     }
                     is Outcome.Success -> {
                         // A refresh keeps each machine's last status until its new one arrives, so rows do not flicker.
@@ -308,7 +310,7 @@ class MembersViewModel(
                             if (controlPlanes.isNotEmpty()) launch { etcdMembers(controlPlanes) }
                             if (app != null && (addressDue || mutableState.value.bridge?.api == null)) launch { address(members.value) }
                         }
-                        mutableState.update { it.copy(refreshing = false) }
+                        mutableState.update { it.copy(refreshing = false, answers = it.answers + 1) }
                     }
                 }
             }

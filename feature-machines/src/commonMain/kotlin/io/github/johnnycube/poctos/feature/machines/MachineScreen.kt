@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,6 +106,7 @@ import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
 import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
+import io.github.johnnycube.poctos.ui.status.statusWord
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedString
@@ -170,11 +172,11 @@ fun MachineScreen(
     val asked = remember { AskedRefresh() }
     val announcer = rememberAnnouncer()
     val refresh = {
-        asked.ask()
+        asked.ask(state.answers)
         onIntent(MachineIntent.Refresh)
     }
     val verdict = if (state.failure != null) failedVerdict() else Verdict("", null)
-    RefreshAnswer(asked, announcer, busy = state.loading || state.refreshing, verdict)
+    RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict)
     val route = state.route
     // Both columns keep their scroll position; the first is also the one column's, so a resize keeps that place.
     val firstScroll = rememberScrollState()
@@ -486,8 +488,11 @@ private fun ServiceLine(service: ServiceStatus, selected: Boolean, target: Modif
     val verdict = TalosHealth.of(service)
     Column(Modifier.fillMaxWidth().testTag(MachineTags.service(service.id)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val label = stringResource(Res.string.machine_service_open_log, UntrustedString.of(service.id).visibleText)
+        val word = statusWord(verdict.state)
         LogTarget(selected, onOpenLog, target, label = label) {
-            StatusGlyph(verdict.state)
+            // Talos's own word, as "Running", says what is well; what is not is said as the glyph shows it.
+            val spoken = if (verdict.state == HealthState.HEALTHY) Modifier else Modifier.semantics { contentDescription = word }
+            StatusGlyph(verdict.state, spoken)
             // The state goes below a name that leaves it no room, rather than cut the name.
             FlowRow(
                 Modifier.weight(1f),

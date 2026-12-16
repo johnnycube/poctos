@@ -19,6 +19,8 @@ import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * What a refresh says to a screen reader that is elsewhere: a health that changed, once, whoever refreshed; that it is
@@ -49,7 +51,7 @@ class RefreshSpokenUiTest {
         members = members.copy(refreshing = true)
         mainClock.advanceTimeBy(500)
         val during = polite()
-        members = next
+        members = next.copy(answers = members.answers + 1)
         mainClock.advanceTimeBy(1_000)
         return (during + said()).distinct()
     }
@@ -78,5 +80,48 @@ class RefreshSpokenUiTest {
         mainClock.advanceTimeBy(30_000)
         onNodeWithTag(MembersTags.REFRESH).performClick()
         assertEquals("The refresh got no answer", refreshTo(healthy.copy(failure = TalosFailure.Timeout)).last())
+    }
+
+    /** Asking begins after the vault was read, which can take longer than any wait: done is said of an answer alone. */
+    @Test
+    fun doneIsSaidOfAnAnswerAndNotBeforeItBegan() = shown {
+        onNodeWithTag(MembersTags.REFRESH).performClick()
+        mainClock.advanceTimeBy(5_000)
+        assertEquals(emptyList(), said())
+        assertEquals("Refreshed", refreshTo(healthy).last())
+    }
+
+    /** A cluster that warns already has news too: the machine that went silent, and the next one. */
+    @Test
+    fun eachMachineThatGoesSilentIsSaid() {
+        val warned = healthy.copy(
+            rows = healthy.rows.dropLast(1) + healthy.rows.last().copy(
+                status = MachineSamples.members.rows.first { it.member.hostname == "talos-worker-2" }.status,
+            ),
+        )
+        members = warned
+        shown {
+            fun silent(count: Int) = warned.copy(
+                rows = warned.rows.take(count).map { it.copy(status = NodeStatus.Failed(TalosFailure.Timeout)) } + warned.rows.drop(count),
+            )
+            assertEquals(1, refreshTo(silent(1)).size)
+            mainClock.advanceTimeBy(30_000)
+            assertEquals(emptyList(), refreshTo(silent(1)))
+            assertEquals(1, refreshTo(silent(2)).size)
+            mainClock.advanceTimeBy(30_000)
+            assertEquals(emptyList(), refreshTo(silent(2)))
+        }
+    }
+
+    /** What lasts is always said; what comes and goes is said twice in ten answers, five minutes of "Every 30 s". */
+    @Test
+    fun aMachineThatFlapsDoesNotTalkAllTheTime() {
+        val news = News()
+        assertFalse(news.isNews("ready"))
+        val flapping = (1..40).map { if (it % 2 == 1) "silent" else "ready" }.count(news::isNews)
+        assertTrue(flapping in 2..8, "$flapping of 40")
+        val lasting = News()
+        listOf("ready", "silent", "ready").forEach(lasting::isNews)
+        assertEquals(listOf(false, false, true, false), List(4) { lasting.isNews("silent") })
     }
 }

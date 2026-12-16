@@ -703,15 +703,21 @@ answer of a visit, which the user came to read, and nothing with a name from a m
 
 | When | What | How often |
 | --- | --- | --- |
-| A refresh, also one of "Every 30 s", finds another health of the cluster than before | "Cluster health: Unknown, 2 of 3 machines ready" | once per change, when every machine answered or failed |
+| A refresh, also one of "Every 30 s", finds another health of the cluster than before, or other machines that do not answer | "Cluster health: Unknown, 2 of 3 machines ready" | once per change, when every machine answered or failed; see below for one that comes and goes |
 | A refresh gets no answer where the one before got one | "The refresh got no answer" | once, not at the polls after it |
 | A refresh by hand runs longer than 400 ms | "Refreshing the machines" | once per tap |
-| A refresh by hand ends | "Refreshed", unless one of the first two is said | once per tap |
+| A refresh by hand ends | "Refreshed", unless one of the first two is said; never before its answer, however long it took to begin | once per tap |
 | A poll that finds the same | nothing | - |
 | The log's filter changed and the typing rested for a second | "12 of 500 lines" or "No line matches" | once |
 | A tap on **Open in pock8s** finds another pock8s than was there | the sentence of "Open in pock8s" | once |
 
 ### Context chrome and layout
+
+A machine that goes silent is said also when the cluster warns already, and so is the next one. One that comes and goes must
+not talk all the time (`News`): of ten answers, five minutes of "Every 30 s", two changes are said as they come; after these
+a change is said once it has stood for three answers. So what lasts is always said, at the latest with its third answer.
+
+The state of a service that is not healthy is said in the app's word before what Talos reports ("Failed").
 
 As in pock8s, with the cluster and the node as the two context values: a dock with a home button, the cluster chip
 (with its role marker) and the node chip on compact and medium windows; a rail with the clusters and a breadcrumb on

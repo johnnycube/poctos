@@ -322,6 +322,22 @@ class MachinesUiTest {
         onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true).assertIsSelected().performClick()
         assertEquals(listOf(MembersIntent.AutoRefresh(false), MachineIntent.AutoRefresh(false)), intents)
     }
+
+    /** What is not well with a service is said in the app's word, not only drawn as its glyph; "Running" is enough for the others. */
+    @Test
+    fun aServiceThatIsNotHealthySaysSo() {
+        val state = MachineSamples.troubledWorker
+        ScreenshotMatrix.render(
+            ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK),
+            height = 2600,
+            content = { MachineScreen(state, {}) },
+        ) {
+            fun said(service: String) = onNodeWithTag(MachineTags.serviceLog(service)).fetchSemanticsNode().config
+                .getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+            assertEquals(listOf("Failed"), said("kubelet"))
+            assertEquals(emptyList(), said("apid"))
+        }
+    }
 }
 
 /**

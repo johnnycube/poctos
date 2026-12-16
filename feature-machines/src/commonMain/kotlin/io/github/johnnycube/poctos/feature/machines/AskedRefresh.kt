@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -13,26 +13,29 @@ import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_done
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_failed
 import io.github.johnnycube.poctos.ui.spoken.Announcer
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
 import org.jetbrains.compose.resources.stringResource
 
 /** The refreshes of a screen that the user asked for; those of "Every 30 s" are not among them and say nothing. */
 @Stable
 internal class AskedRefresh {
-    private var asked by mutableIntStateOf(0)
-    private var answered by mutableIntStateOf(0)
+    private var after by mutableStateOf<Int?>(null)
 
     /** One runs, or is about to: its progress may be said. */
-    val pending: Boolean get() = asked != answered
+    val pending: Boolean get() = after != null
 
-    fun ask() {
-        asked++
+    /** Asked when the screen had [answers]: the next one is this refresh's, however long it takes to begin. */
+    fun ask(answers: Int) {
+        after = answers
     }
 
-    fun answer() {
-        answered = asked
+    /** Whether the answer number [answers] is what the user waited for; asked once. */
+    fun answeredBy(answers: Int): Boolean {
+        val asked = after ?: return false
+        if (answers <= asked) return false
+        after = null
+        return true
     }
 }
 
@@ -40,27 +43,61 @@ internal class AskedRefresh {
 internal data class Verdict(val key: String, val sentence: String?)
 
 /**
- * Says what a refresh brought, in one sentence at most: a [verdict] that differs from the one before, whoever refreshed, as
- * a machine that stopped answering; else, only when the user asked, that it is done. The first answer of a visit is what
- * the user came to read, so it is not said; a poll that finds nothing new is silent.
+ * Which changes are news: each one once, but a cluster in which something comes and goes must not talk at every poll. Two
+ * changes within [WINDOW] answers are said as they come, as a machine that restarts makes them; after these only what
+ * stayed the same for [STEADY] answers. So what lasts is always said, and what flaps is said twice in five minutes.
+ */
+internal class News {
+    private var known: String? = null
+    private var candidate: String? = null
+    private var stayed = 0
+    private var count = 0
+    private val saidAt = ArrayDeque<Int>()
+
+    /** Takes the next answer. The first one is what the user came to read, and no news. */
+    fun isNews(key: String): Boolean {
+        count++
+        val before = known
+        if (before == null || key == before) {
+            known = key
+            candidate = null
+            return false
+        }
+        stayed = if (key == candidate) stayed + 1 else 1
+        candidate = key
+        while (saidAt.isNotEmpty() && count - saidAt.first() >= WINDOW) saidAt.removeFirst()
+        if (saidAt.size >= 2 && stayed < STEADY) return false
+        known = key
+        candidate = null
+        saidAt += count
+        return true
+    }
+
+    private companion object {
+        const val WINDOW = 10
+        const val STEADY = 3
+    }
+}
+
+/**
+ * Says what a refresh brought, in one sentence at most: a [verdict] that differs from the one before ([News]), whoever
+ * refreshed, as a machine that stopped answering; else, only when the user asked, that it is done. The first answer of a
+ * visit is what the user came to read, so it is not said; a poll that finds nothing new is silent. [answers] counts the
+ * refreshes that ended, so a refresh is never called done before it began.
  */
 @Composable
-internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Boolean, verdict: Verdict) {
+internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Boolean, answers: Int, verdict: Verdict) {
     val done by rememberUpdatedState(stringResource(Res.string.refresh_done))
-    val now by rememberUpdatedState(busy to verdict)
+    val now by rememberUpdatedState(Triple(busy, answers, verdict))
     LaunchedEffect(refresh, announcer) {
-        var known: String? = null
-        snapshotFlow { Triple(now.first, now.second, refresh.pending) }.collectLatest { (runs, last, pending) ->
-            if (runs) return@collectLatest
-            // A refresh just asked for may not have begun; it ends this wait when it does.
-            if (pending) delay(BEGINS_WITHIN)
-            val changed = known != null && known != last.key
-            known = last.key
+        val news = News()
+        snapshotFlow { now }.filter { (runs) -> !runs }.distinctUntilChangedBy { (_, number) -> number }.collect { (_, number, last) ->
+            val changed = news.isNews(last.key)
+            val asked = refresh.answeredBy(number)
             when {
                 changed && last.sentence != null -> announcer.say(last.sentence)
-                pending -> announcer.say(last.sentence.takeIf { last.key == FAILED } ?: done)
+                asked -> announcer.say(last.sentence.takeIf { last.key == FAILED } ?: done)
             }
-            if (pending) refresh.answer()
         }
     }
 }
@@ -70,4 +107,3 @@ internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Bo
 internal fun failedVerdict(): Verdict = Verdict(FAILED, stringResource(Res.string.refresh_failed))
 
 private const val FAILED = "failed"
-private val BEGINS_WITHIN = 300.milliseconds

@@ -163,11 +163,11 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
     val asked = remember { AskedRefresh() }
     val announcer = rememberAnnouncer()
     val refresh = {
-        asked.ask()
+        asked.ask(state.answers)
         onIntent(AreaIntent.Refresh)
     }
     val verdict = if (state.failure != null) failedVerdict() else Verdict("", null)
-    RefreshAnswer(asked, announcer, busy = state.loading || state.refreshing, verdict)
+    RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict)
     val route = state.route
     val firstList = rememberLazyListState()
     val secondList = rememberLazyListState()
