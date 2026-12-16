@@ -28,15 +28,35 @@ What you send is under the Apache License 2.0 like the rest, as section 5 of the
 
 ## Building and testing
 
-You need Linux on x86-64, JDK 27 and the Android SDK, and [talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API
-client library, checked out beside this repository: the app builds it from `../talos-kmp`. CI builds against the library's
-`main`; a release against the tag in `.github/talos-kmp-ref`. Other systems are not set up: the sums of the dependency
-verification are those of a Linux host.
+You need Linux on x86-64, JDK 27, Python 3 and the Android SDK. Other systems are not set up: the sums of the dependency
+verification are those of a Linux host. The Gradle wrapper fetches the rest.
+
+### The first build
+
+poctos builds the Talos API client library, talos-kmp, from the folder beside it, so check both out side by side (from your
+fork, once you have one). CI builds against the library's `main`; a release against the tag in `.github/talos-kmp-ref`.
+
+```
+git clone https://github.com/johnnycube/talos-kmp
+git clone https://github.com/johnnycube/poctos
+cd poctos
+export JAVA_HOME=<JDK 27>
+export ANDROID_HOME=<Android SDK>            # or a file local.properties here with the line sdk.dir=<Android SDK>
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0"
+./gradlew :app-android:assembleDebug
+```
+
+The numbers of the two packages are those in `gradle/libs.versions.toml`. `sdkmanager` comes with the SDK's command line
+tools, and asks you to accept their licences once. The debug APK in `app-android/build/outputs/apk/debug` shows three demo
+clusters, so you need no cluster to try it.
+
+### Every day
 
 ```
 export JAVA_HOME=<JDK 27>
 ./gradlew build                              everything: tests, screenshots, lint, the fences, debug and release APKs
 ./gradlew :domain:jvmTest                    the fast loop for the domain
+./gradlew :domain:jvmTest --tests '*WriteDecisionsTest'   one test class
 ./gradlew :data-talos:jvmTest                the gateway against a fake apid, also shrunk by R8
 ./gradlew :data-talos-writes:jvmTest         the write channel: its refusals, WriterBytecodeTest, WritesArchitectureTest
 ./gradlew :feature-machines:desktopTest      the UI tests and screenshots of one module
@@ -45,9 +65,10 @@ export JAVA_HOME=<JDK 27>
 ./gradlew checkModuleDependencies            the module rule only
 ./gradlew checkCompileClasspaths checkWriteFence checkConfirmationFence   the write and confirmation fences only
 ./gradlew -p build-logic test                the tests of the build's own checks
-./gradlew recordRoborazziDesktop             new golden screenshots, see "Screenshots"
+./gradlew :feature-machines:recordRoborazziDesktop   new golden screenshots of that module, see "Screenshots"
 ./gradlew :data-db:generateCommonMainPoctosDatabaseSchema   after a schema change; run it on its own
 ./gradlew :data-talos-writes:updateKotlinAbi after a deliberate change of the write channel's public API
+tools/check-release.py v1.0.0                 whether HEAD can become that release (docs/RELEASING.md)
 tools/compare-apks.py A B                    two APKs or built checkouts, byte for byte but the signature
 site/check-offline.sh                        builds the website without network and checks it, see "The website"
 ```
@@ -60,7 +81,8 @@ has the steps.
 
 Screenshots render on the desktop JVM with Roborazzi, no emulator. The goldens are in
 `<module>/screenshots/<name>/<size>-<theme>.png`, and every test run compares with them, so `build` fails on a visual change.
-After an intended change, record, look at every changed image, and commit them with the code. Every screen has goldens at
+After an intended change, record the goldens of the module (`./gradlew :feature-machines:recordRoborazziDesktop`, or
+`recordRoborazziDesktop` for all), look at every changed image, and commit them with the code. Every screen has goldens at
 compact, medium and expanded width, in light and dark (`ScreenshotMatrix`). A dialog makes a second compose root and cannot
 be captured: use the `Overlay` of `ui-kit`.
 
@@ -273,7 +295,7 @@ proofs; a list is widened only with a case that shows the gap. The spec has the 
   https address and nothing else; a change of that changes both apps. `KubernetesSpecs.kt` reads one shape of YAML and gives no
   answer for any other: a guess there is an address the app shows and sends.
 - **The web** ("About and its links"). `WebLink` lists the only addresses the app can open, and `AndroidWebBrowser` is the only
-  code that opens one, with nothing but the address. A new address needs a decision first. The text of About stands in the app's
+  code that opens one, with nothing but the address. A new address, or a new way to the web, needs a decision first. The text of About stands in the app's
   strings, in `site/content/about.md`, in the website's footer and in the README; `AboutTextTest` compares them.
 - The launcher is the only exported component, and `<queries>` names pock8s alone (`verifyReleaseManifest`).
 
