@@ -138,7 +138,9 @@ cluster settings, so its Manage is a mode of Home with the same entry and the sa
    type, and the non-blocking issues. Endpoints, nodes and the address dialled are drawn whole at every size, through
    `WholeUntrustedText` (no line limit, no ellipsis, up to 1,024 characters, so a host of 253 characters written as a
    URL with a port fits): the user checks them before trusting the key. The user compares the fingerprint if they know
-   it, then imports. Each step starts at its top, so the name and the fingerprint are in sight when the review opens.
+   it, then imports. Each step starts at its top. In a short window ("Context chrome and layout") the sentence that asks for
+   the comparison comes after the cards, so the name and the fingerprint of the first one come right below the title; how
+   much of the fingerprint is in sight there depends on the window and the font size.
 
 Issues found by the reader (`ImportIssue`):
 
@@ -711,13 +713,13 @@ answer of a visit, which the user came to read, and nothing with a name from a m
 | The log's filter changed and the typing rested for a second | "12 of 500 lines" or "No line matches" | once |
 | A tap on **Open in pock8s** finds another pock8s than was there | the sentence of "Open in pock8s" | once |
 
-### Context chrome and layout
-
 A machine that goes silent is said also when the cluster warns already, and so is the next one. One that comes and goes must
 not talk all the time (`News`): of ten answers, five minutes of "Every 30 s", two changes are said as they come; after these
 a change is said once it has stood for three answers. So what lasts is always said, at the latest with its third answer.
 
 The state of a service that is not healthy is said in the app's word before what Talos reports ("Failed").
+
+### Context chrome and layout
 
 As in pock8s, with the cluster and the node as the two context values: a dock with a home button, the cluster chip
 (with its role marker) and the node chip on compact and medium windows; a rail with the clusters and a breadcrumb on

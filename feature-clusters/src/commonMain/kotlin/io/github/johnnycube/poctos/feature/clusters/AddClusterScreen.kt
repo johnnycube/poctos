@@ -138,6 +138,7 @@ import io.github.johnnycube.poctos.ui.keys.focusBackAfter
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.offersKeys
 import io.github.johnnycube.poctos.ui.keys.screenTitle
+import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
@@ -518,8 +519,14 @@ private fun IssueLine(issue: ImportIssue) {
 @Composable
 private fun ColumnScope.ReviewStep(state: AddClusterState, onIntent: (AddClusterIntent) -> Unit) {
     val colors = PoctosTheme.colors
-    Text(stringResource(Res.string.add_review_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+    val body = @Composable {
+        Text(stringResource(Res.string.add_review_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+    }
+    // In a short window the fingerprint itself comes first: the sentence would take the room it needs.
+    val short = LocalShortWindow.current
+    if (!short) body()
     state.chosen.forEach { ReviewCard(it) }
+    if (short) body()
     val count = state.chosen.size
     PrimaryButton(
         onClick = { onIntent(AddClusterIntent.Import) },

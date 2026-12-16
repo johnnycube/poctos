@@ -142,7 +142,8 @@ Before anything is stored, the review shows each chosen context:
   whole, on as many lines as it takes, at any font size,
 - the certificate's subject, the date it is valid until, and the key type.
 
-poctos trusts only this CA for the cluster's connections. If you know its fingerprint, compare it now. Then tap
+poctos trusts only this CA for the cluster's connections. If you know its fingerprint, compare it now. (On a
+phone held sideways with large text this reminder comes after the clusters.) Then tap
 the import button, for example **Import 1 cluster**.
 
 The review also shows what does not block the import: a certificate that has expired or is not valid yet (check the
