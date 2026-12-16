@@ -1,3 +1,10 @@
 -- After 0.6.0: the action log keeps the CA of the cluster a write went to (ActionLog.sq, P2-34), so a write through a
 -- registration that was removed since still holds its machine. Adds one column and changes no existing row.
 ALTER TABLE action_log ADD COLUMN ca_sha256 TEXT;
+
+CREATE TRIGGER action_log_ca_is_a_fingerprint
+BEFORE INSERT ON action_log
+WHEN new.ca_sha256 IS NOT NULL AND (length(new.ca_sha256) != 64 OR new.ca_sha256 GLOB '*[^0-9a-f]*')
+BEGIN
+    SELECT RAISE(ABORT, 'ca_sha256 is no SHA-256');
+END;

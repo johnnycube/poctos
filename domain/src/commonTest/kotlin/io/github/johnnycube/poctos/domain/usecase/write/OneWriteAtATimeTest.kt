@@ -15,21 +15,25 @@ import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.WriteTarget
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,10 +42,12 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * P2-34 (spec, "One write at a time"): nothing is sent to a machine while an earlier write to it has no end, whichever
@@ -53,6 +59,7 @@ class OneWriteAtATimeTest {
     private val send = kit.send()
     private val earlier = WriteResult.NotSent(NotSentReason.EARLIER_WRITE)
     private val worker = WriteKit.worker
+    private val machine = SameCluster.of(kit.cluster, emptyList()).machine(worker)
     private val otherCa = CaFingerprint("ff".repeat(32))
 
     /** Another registration, with its window open: the same cluster imported again unless [ca] says otherwise. */
@@ -156,7 +163,6 @@ class OneWriteAtATimeTest {
     /** Even a write whose answer never comes, and that nothing ends, holds its machine no longer than that. */
     @Test
     fun aClaimThatNobodyEndsEndsByItself() = runTest {
-        val machine = SameCluster.of(kit.cluster, emptyList()).machine(worker)
         openWindow()
         send.reboot()
         val row = kit.log.all.first()
@@ -197,28 +203,57 @@ class OneWriteAtATimeTest {
         assertEquals(1, sentBy() + sentBy(again.id))
     }
 
-    /** The same on many threads: the check and the claim are one step, not two that a thread can come between. */
+    /** The second claim runs whole between the first one's check and its taking: the clock is read there, so it is certain. */
     @Test
-    fun claimsFromManyThreadsNeverBothSucceed() = runTest {
+    fun aClaimThatComesBetweenAnothersCheckAndItsTakingWins() = runTest {
         openWindow()
         send.reboot()
         val row = kit.log.all.first()
-        val machine = SameCluster.of(kit.cluster, emptyList()).machine(worker)
-        kit.time.advanceBy(MachineHolds.AT_MOST)
-        withContext(Dispatchers.Default) {
-            repeat(300) { round ->
-                val holds = MachineHolds(kit.log, kit.time, kit.time)
-                val start = CompletableDeferred<Unit>()
-                val claims = List(8) { n ->
-                    async {
-                        start.await()
-                        holds.claim(machine, row.copy(attempt = "$round-$n"))
-                    }
+        var between: (() -> Unit)? = null
+        val clock = object : TimeSource.WithComparableMarks {
+            override fun markNow(): ComparableTimeMark {
+                between?.let { act ->
+                    between = null
+                    act()
                 }
-                start.complete(Unit)
-                assertEquals(1, claims.awaitAll().count { it == null }, "round $round")
+                return kit.time.markNow()
             }
         }
+        val holds = MachineHolds(kit.log, kit.time, clock)
+        between = { assertNull(holds.claim(machine, row.copy(attempt = "inner"))) }
+        assertEquals("inner", holds.claim(machine, row.copy(attempt = "outer"))?.attempt)
+        assertNull(between)
+    }
+
+    /** The result of [second], which is past its first checks before [meanwhile] begins and goes on when that is over. */
+    private suspend fun TestScope.pastItsFirstChecks(
+        second: suspend (SendMachineWrite) -> WriteResult,
+        meanwhile: suspend () -> Unit,
+    ): WriteResult {
+        val entered = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : ClusterSessions by kit.sessions {
+            override suspend fun open(id: ClusterId) = kit.sessions.open(id).also {
+                entered.complete(Unit)
+                gate.await()
+            }
+        }
+        val result = async { second(kit.send(sessions = slow)) }
+        entered.await()
+        meanwhile()
+        gate.complete(Unit)
+        return result.await()
+    }
+
+    /** The second send asked before the first one was there, so only the claim can refuse it. */
+    @Test
+    fun aWriteThatWentOutMeanwhileIsFoundByTheClaim() = runTest {
+        openWindow()
+        val again = register("lab-again")
+        val second = pastItsFirstChecks({ it.reboot(through = again.id) }) { assertIs<WriteResult.Accepted>(send.reboot()) }
+        assertEquals(earlier, second)
+        assertEquals(1, sentBy() + sentBy(again.id))
+        assertEquals(ActionOutcome.NOT_SENT to "EARLIER_WRITE", kit.log.all.last().let { it.outcome to it.detail })
     }
 
     /** The other send ended unknown while this one was being checked: its confirmation does not name that one. */
@@ -226,25 +261,11 @@ class OneWriteAtATimeTest {
     fun anUnknownOutcomeThatCameMeanwhileMustBeNamedToo() = runTest {
         openWindow()
         val again = register("lab-again")
-        kit.session.writes.hold = CompletableDeferred()
         kit.session.writes.answer = { WriteResult.Unknown("TIMEOUT") }
-        // The second send is past its first checks when the first one is sent, and claims after that one ended.
-        val entered = CompletableDeferred<Unit>()
-        val gate = CompletableDeferred<Unit>()
-        val slow = object : io.github.johnnycube.poctos.domain.port.ClusterSessions by kit.sessions {
-            override suspend fun open(id: ClusterId) = kit.sessions.open(id).also {
-                entered.complete(Unit)
-                gate.await()
-            }
+        val second = pastItsFirstChecks({ it.reboot(through = again.id) }) {
+            assertEquals(WriteResult.Unknown("TIMEOUT"), send.reboot())
         }
-        val second = async { kit.send(sessions = slow).reboot(through = again.id) }
-        entered.await()
-        val first = async { send.reboot() }
-        runCurrent()
-        kit.session.writes.release()
-        assertEquals(WriteResult.Unknown("TIMEOUT"), first.await())
-        gate.complete(Unit)
-        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), second.await())
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), second)
         assertEquals(0, sentBy(again.id))
         assertEquals(ActionOutcome.NOT_SENT to "NOT_CONFIRMED", kit.log.all.last().let { it.outcome to it.detail })
     }
@@ -372,11 +393,12 @@ class OneWriteAtATimeTest {
         kit.log.unreadable = true
         assertEquals(WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE), send.reboot())
         kit.log.unreadable = false
-        // Readable at first, and gone by the claim.
-        var reads = 0
-        kit.log.onRead = { check(++reads < 2) { "gone" } }
-        assertEquals(WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE), send.reboot())
-        kit.log.onRead = {}
+        // Readable at first, and gone by the last look, after the claim.
+        val gone = object : ClusterSessions by kit.sessions {
+            override suspend fun open(id: ClusterId) = kit.sessions.open(id).also { kit.log.unreadable = true }
+        }
+        assertEquals(WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE), kit.send(sessions = gone).reboot())
+        kit.log.unreadable = false
         assertEquals(0, sentBy())
         assertIs<WriteResult.Accepted>(send.reboot(), "and nothing is held by it")
     }
@@ -458,7 +480,10 @@ class OneWriteAtATimeTest {
     }
 
     private val running = Outcome.Success(Fixtures.runningStatus())
-    private val rebooting = Outcome.Success(MachineStatus(MachineStage.REBOOTING, ready = false, unmetConditions = emptyList()))
+    private val rebooting = status(MachineStage.REBOOTING)
+    private val gone = Outcome.Failure(TalosFailure.Unreachable("no route to host"))
+
+    private fun status(stage: MachineStage) = Outcome.Success(MachineStatus(stage, ready = false, unmetConditions = emptyList()))
 
     /** Decision 7: the first ready frees nothing; the machine that stayed ready for 15 seconds does, on every screen. */
     @Test
@@ -476,6 +501,139 @@ class OneWriteAtATimeTest {
         advanceTimeBy(2.seconds)
         assertTrue(followed.isCompleted)
         assertIs<WriteResult.Accepted>(reboot())
+    }
+
+    private suspend fun TestScope.shutDown(kit: WriteKit, vararg looks: Outcome<MachineStatus>): FollowState {
+        kit.openWindow()
+        assertIs<WriteResult.Accepted>(kit.send()(kit.cluster.id, worker, MachineAction.Shutdown, Confirmation.Typed(worker.hostname)))
+        kit.session.statusScript[worker.node] = ArrayDeque(looks.toList())
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        return follow(kit.cluster.id, worker.node, follow.start(kit.cluster.id, worker.node, MachineActionKind.SHUTDOWN))
+            .first { it.step == FollowStep.OFF || it.step == FollowStep.BACK }
+    }
+
+    /** A phone without its network sees what a machine that is off looks like. So "off" frees nothing; the 10 minutes do. */
+    @Test
+    fun aMachineThatReadsOffIsStillHeld() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        suspend fun reboot() = kit.send()(kit.cluster.id, worker, MachineAction.Reboot, Confirmation.Typed(worker.hostname))
+        val off = shutDown(kit, status(MachineStage.SHUTTING_DOWN), gone)
+        assertEquals(FollowStep.OFF, off.step)
+        kit.openWindow()
+        assertEquals(earlier, reboot())
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        assertTrue(follow(kit.cluster.id, worker.node, off).toList().last().done)
+        assertEquals(MachineHolds.AT_MOST.inWholeMilliseconds, testScheduler.currentTime, "nothing is looked at for good")
+        kit.openWindow()
+        assertIs<WriteResult.Accepted>(reboot())
+    }
+
+    /** Switched on by hand while poctos still looks: free once it was ready for 15 seconds. */
+    @Test
+    fun aMachineSwitchedOnAgainIsFreeOnceItIsBack() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        val looks = listOf(status(MachineStage.SHUTTING_DOWN)) + List(5) { gone } + running
+        assertEquals(FollowStep.BACK, shutDown(kit, *looks.toTypedArray()).step)
+        assertTrue(testScheduler.currentTime < 1.minutes.inWholeMilliseconds)
+        assertNull(kit.holds.of(machine))
+    }
+
+    /**
+     * The phone slept between the start and the answer. The 10 minutes are the answer's, in the run that sent the write and,
+     * by the time of its accepted row, in the next one.
+     */
+    @Test
+    fun theTenMinutesCountFromALateAnswerAlsoAfterARestart() = runTest {
+        openWindow()
+        kit.session.writes.hold = CompletableDeferred()
+        val first = async { send.reboot() }
+        runCurrent()
+        kit.time.advanceBy(5.minutes)
+        kit.session.writes.release()
+        assertIs<WriteResult.Accepted>(first.await())
+        kit.time.advanceBy(MachineHolds.AT_MOST - 1.seconds)
+        val restarted = MachineHolds(kit.log, kit.time, kit.time)
+        for (holds in listOf(kit.holds, restarted)) assertEquals("attempt-1", holds.of(machine)?.attempt)
+        kit.time.advanceBy(1.seconds)
+        for (holds in listOf(kit.holds, restarted, MachineHolds(kit.log, kit.time, kit.time))) assertNull(holds.of(machine))
+    }
+
+    // Two control plane nodes of one cluster: each judgement counts on the other node.
+
+    private val cp1 = WriteKit.controlPlane
+    private val cp2 = WriteTarget("10.20.0.12", "talos-cp-2", controlPlane = true)
+    private val noQuorum = WriteResult.NotSent(NotSentReason.ETCD_QUORUM)
+
+    /** Both are judged before either has its started row, unless the second waits for it. */
+    @Test
+    fun ofTwoControlPlaneNodesAtOnceOneIsSent() = runTest {
+        openWindow()
+        val again = register("lab-again")
+        val both = CompletableDeferred<Unit>()
+        var started = 0
+        kit.log.onAppend = {
+            if (it.outcome == ActionOutcome.STARTED) {
+                if (++started == 1) withTimeoutOrNull(5.seconds) { both.await() } else both.complete(Unit)
+            }
+        }
+        val results = listOf(async { send.reboot(cp1) }, async { send.reboot(cp2, through = again.id) }).awaitAll()
+        assertEquals(1, results.count { it is WriteResult.Accepted }, "$results")
+        assertEquals(1, results.count { it == noQuorum }, "$results")
+        assertEquals(1, sentBy() + sentBy(again.id))
+    }
+
+    /** The turn ends with the started row: the next one is judged, and refused, while the node has not answered yet. */
+    @Test
+    fun theNextControlPlaneNodeDoesNotWaitForTheAnswer() = runTest {
+        openWindow()
+        kit.session.writes.hold = CompletableDeferred()
+        val first = async { send.reboot(cp1) }
+        runCurrent()
+        val before = testScheduler.currentTime
+        assertEquals(noQuorum, send.reboot(cp2))
+        assertEquals(before, testScheduler.currentTime)
+        kit.session.writes.release()
+        assertIs<WriteResult.Accepted>(first.await())
+    }
+
+    /** A log that hangs, and a screen that goes away, at the judgement: the turn ends, and the next one is judged. */
+    @Test
+    fun aTurnEndsWhenTheLogHangsOrItsWriteIsCancelled() = runTest {
+        openWindow()
+        // The judgement reads the log once for each other node; the hold is asked before it.
+        fun hangInTheJudgement() {
+            var reads = 0
+            kit.log.onRead = { if (++reads > 1) awaitCancellation() }
+        }
+        hangInTheJudgement()
+        val before = testScheduler.currentTime
+        assertEquals(noQuorum, send.reboot(cp1))
+        assertEquals(SendMachineWrite.JUDGE_BOUND.inWholeMilliseconds, testScheduler.currentTime - before)
+
+        hangInTheJudgement()
+        val cancelled = launch { send.reboot(cp1) }
+        runCurrent()
+        kit.log.onRead = {}
+        val waiting = async { send.reboot(cp2) }
+        runCurrent()
+        assertTrue(waiting.isActive, "its turn comes after the first one's")
+        cancelled.cancel()
+        assertIs<WriteResult.Accepted>(waiting.await())
+        assertEquals(1, sentBy())
+    }
+
+    /** Waiting for a turn can be cancelled, and takes none. */
+    @Test
+    fun aCancelledWaitForATurnLeavesItFree() = runTest {
+        openWindow()
+        val first = kit.holds.etcdTurn(kit.cluster.caFingerprint)
+        first.take()
+        val waiting = launch { send.reboot(cp1) }
+        runCurrent()
+        waiting.cancelAndJoin()
+        assertEquals("CANCELLED", kit.log.all.single().detail)
+        first.end()
+        assertIs<WriteResult.Accepted>(send.reboot(cp1))
     }
 
     /** The late follow of the first write sees the machine back; that ends nothing of the second one. */
@@ -502,7 +660,6 @@ class OneWriteAtATimeTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.openWindow()
         assertIs<WriteResult.Accepted>(kit.send()(kit.cluster.id, worker, MachineAction.Reboot, Confirmation.Typed(worker.hostname)))
-        val machine = SameCluster.of(kit.cluster, emptyList()).machine(worker)
         val holds = MachineHolds(kit.log, kit.time, testScheduler.timeSource)
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, holds)
         val hold = assertNotNull(holds.of(machine))

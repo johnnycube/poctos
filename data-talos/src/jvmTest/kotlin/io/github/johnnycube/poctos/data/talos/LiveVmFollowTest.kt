@@ -153,8 +153,9 @@ class LiveVmFollowTest {
                 say("follows: $write")
                 val start = follow.start(action)
                 var last: FollowState = start
-                // Until its end, or until another write went out: the app then follows that one.
-                follow(cluster.id, node, start).takeWhile { vm.writes().size == followed + 1 }.collect { state ->
+                // Until its end, or until another write went out: the app then follows that one. "Off" is this test's end; the
+                // app looks on until 10 minutes have passed.
+                follow(cluster.id, node, start).takeWhile { vm.writes().size == followed + 1 && last.step != FollowStep.OFF }.collect { state ->
                     say(
                         "  +${start.startedAt.elapsedNow().inWholeMilliseconds} ms ${state.step} stage=${state.status?.stage} " +
                             "ready=${state.status?.ready} unmet=${state.status?.unmetConditions?.map { it.name }} " +

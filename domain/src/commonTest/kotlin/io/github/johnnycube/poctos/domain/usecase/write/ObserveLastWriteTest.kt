@@ -4,12 +4,17 @@ import app.cash.turbine.test
 import io.github.johnnycube.poctos.domain.model.ActionLogEntry
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
 import io.github.johnnycube.poctos.domain.model.LastWrite
+import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
-import kotlinx.coroutines.test.runTest
+import io.github.johnnycube.poctos.domain.model.NotSentReason
+import io.github.johnnycube.poctos.domain.model.WriteResult
+import io.github.johnnycube.poctos.domain.write.Confirmation
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.time.Instant
+import kotlinx.coroutines.test.runTest
 
 class ObserveLastWriteTest {
     private val kit = WriteKit()
@@ -55,5 +60,42 @@ class ObserveLastWriteTest {
         ObserveLastWrite(kit.clusters, kit.log)(kit.cluster.id, WriteKit.worker).test {
             assertNull(awaitItem())
         }
+    }
+
+    /**
+     * Review of P2-34: `h1` got a write nobody knows the end of; another machine, `h2`, got one at the address `h1` has now.
+     * Nobody was asked about the first for the second, so the first is still asked for.
+     */
+    @Test
+    fun anUnknownOutcomeIsNotHiddenByAWriteToTheMachineThatHadTheAddress() = runTest {
+        val unknown = listOf(row("unknown", ActionOutcome.STARTED, node = "10.20.0.50", hostname = WriteKit.worker.hostname))
+        val other = listOf(ActionOutcome.STARTED, ActionOutcome.REFUSED).map { row("other", it, hostname = "h2") }
+        (unknown + other).forEach { kit.log.append(it) }
+        ObserveLastWrite(kit.clusters, kit.log)(kit.cluster.id, WriteKit.worker).test {
+            assertEquals("unknown", awaitItem()?.attempt)
+        }
+        kit.openWindow()
+        val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.seen, kit.time)
+        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
+        assertEquals("unknown", ready.previousUnknown?.attempt)
+        suspend fun reboot(acknowledged: String?) =
+            kit.send()(kit.cluster.id, WriteKit.worker, MachineAction.Reboot, Confirmation.Typed(WriteKit.worker.hostname, acknowledged))
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(null))
+        assertIs<WriteResult.Accepted>(reboot("unknown"))
+        assertNull(LastWrite.unresolved(kit.log.all), "named once, and done")
+    }
+
+    /** What resolves an unknown outcome: a later write sent to its machine, by address or name. Nothing before it, and no other. */
+    @Test
+    fun onlyALaterWriteToTheSameMachineResolvesAnUnknownOutcome() {
+        val unknown = row("u", ActionOutcome.STARTED, node = "1", hostname = "a")
+        fun sent(node: String, hostname: String) = row("s", ActionOutcome.STARTED, node = node, hostname = hostname) to
+            row("s", ActionOutcome.ACCEPTED, node = node, hostname = hostname)
+        for ((node, hostname, resolves) in listOf(Triple("1", "b", true), Triple("2", "a", true), Triple("2", "b", false))) {
+            val later = sent(node, hostname).toList()
+            assertEquals(if (resolves) null else "u", LastWrite.unresolved(listOf(unknown) + later)?.attempt, "$node $hostname")
+            assertEquals("u", LastWrite.unresolved(later + unknown)?.attempt, "before it")
+        }
+        assertEquals("s", LastWrite.ofMachine(sent("2", "b").toList())?.attempt)
     }
 }

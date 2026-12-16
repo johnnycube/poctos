@@ -116,6 +116,7 @@ class MigrationTest {
             val new = old.copy(attempt = "a2", cluster = ClusterId("imported-again"), ca = ca)
             log.append(new)
             assertEquals(listOf(old, new), log.sentSince(machine, Instant.fromEpochSeconds(0)))
+            assertFailsWith<Exception> { log.append(new.copy(attempt = "a3", ca = CaFingerprint("ab"))) }
             assertFailsWith<Exception> { driver.execute(null, "UPDATE action_log SET ca_sha256 = NULL", 0) }
             assertFailsWith<Exception> { driver.execute(null, "DELETE FROM action_log", 0) }
         } finally {

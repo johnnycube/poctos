@@ -8,11 +8,13 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -78,14 +80,78 @@ class FollowMachineWriteTest {
     }
 
     @Test
-    fun aShutdownEndsWhenTheMachineStaysOutOfReach() = runTest {
+    fun aShutdownReadsOffWhenTheMachineStaysOutOfReachAndIsLookedAtUntilLate() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.session.statusScript[node] = ArrayDeque(listOf(status(MachineStage.SHUTTING_DOWN), gone))
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList()
-        assertEquals(FollowStep.OFF, states.last().step)
-        // Out of reach from the second poll, off once 30 seconds passed since.
-        assertEquals(1 + 1 + 10, states.size)
+        // Out of reach from the second poll, off once 30 seconds passed since; and looked at until the follow runs late.
+        assertEquals(1 + 10, states.indexOfFirst { it.step == FollowStep.OFF })
+        assertTrue(states.drop(1 + 10).all { it.step == FollowStep.OFF })
+        assertTrue(states.dropLast(1).none { it.done })
+        assertEquals(FollowMachineWrite.LATE_AFTER.inWholeMilliseconds, testScheduler.currentTime)
+    }
+
+    /** P2-34: someone switched it on again while poctos still looked. */
+    @Test
+    fun aMachineSwitchedOnAfterItReadOffIsBack() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        kit.session.statusScript[node] =
+            ArrayDeque(listOf(status(MachineStage.SHUTTING_DOWN)) + List(20) { gone } + status(MachineStage.BOOTING) + running)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        val steps = follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).toList().map { it.step }.distinct()
+        assertEquals(
+            listOf(FollowStep.LEAVING, FollowStep.OUT_OF_REACH, FollowStep.OFF, FollowStep.BOOTING, FollowStep.SETTLING, FollowStep.BACK),
+            steps,
+        )
+    }
+
+    /** Review of P2-34: a lock between two failed looks is no time out of reach, whatever the clock says. */
+    @Test
+    fun twoFailedLooksAroundALockAreNotOff() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        kit.session.statusScript[node] = ArrayDeque(listOf(status(MachineStage.SHUTTING_DOWN), gone))
+        val before = follow(kit.cluster.id, node, follow.start(MachineActionKind.SHUTDOWN)).take(2).toList().last()
+        advanceTimeBy(2.minutes)
+        val after = follow(kit.cluster.id, node, before).take(12).toList().map { it.step }
+        assertEquals(List(10) { FollowStep.OUT_OF_REACH } + List(2) { FollowStep.OFF }, after, "30 seconds of looks, from the unlock on")
+    }
+
+    /** The same without a lock: the process was frozen between two looks, or in the middle of one. */
+    @Test
+    fun timeInWhichNobodyLookedIsNotOutOfReach() {
+        val kit = WriteKit()
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
+        val leaving = follow.next(follow.start(MachineActionKind.SHUTDOWN), status(MachineStage.SHUTTING_DOWN))
+        fun FollowState.look(pause: Duration, takes: Duration): FollowState {
+            kit.time.advanceBy(pause)
+            val asked = kit.time.markNow()
+            kit.time.advanceBy(takes)
+            return follow.next(this, gone, asked)
+        }
+        fun away() = leaving.look(3.seconds, 0.seconds)
+        assertEquals(FollowStep.OUT_OF_REACH, away().look(2.minutes, 0.seconds).step, "frozen between two looks")
+        // A phone that dozes and wakes for one look at a time.
+        assertEquals(FollowStep.OUT_OF_REACH, away().look(2.minutes, 0.seconds).look(2.minutes, 0.seconds).look(2.minutes, 0.seconds).step)
+        assertEquals(FollowStep.OUT_OF_REACH, away().look(3.seconds, 2.minutes).step, "frozen in a look")
+        // Looks that each wait 12 seconds for their endpoints follow each other without a pause.
+        val slow = away().look(3.seconds, 12.seconds)
+        assertEquals(FollowStep.OUT_OF_REACH, slow.step)
+        assertEquals(FollowStep.OFF, slow.look(3.seconds, 12.seconds).step)
+    }
+
+    /** "May be off" needs looks too: one failed look after a lock that outlasted the 10 minutes proves nothing. */
+    @Test
+    fun oneFailedLookAfterALongLockIsNotMaybeOff() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        val start = follow.start(MachineActionKind.SHUTDOWN)
+        advanceTimeBy(20.minutes)
+        kit.session.statusScript[node] = ArrayDeque(listOf(Outcome.Failure(TalosFailure.Unauthenticated)))
+        val states = follow(kit.cluster.id, node, start).toList()
+        assertEquals(List(10) { FollowStep.WAITING } + FollowStep.MAYBE_OFF, states.map { it.step })
+        assertTrue(states.first().late)
     }
 
     @Test

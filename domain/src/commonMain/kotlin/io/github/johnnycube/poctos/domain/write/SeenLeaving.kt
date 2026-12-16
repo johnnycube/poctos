@@ -18,22 +18,27 @@ import kotlin.time.Instant
  * log's are. Any thread may call it.
  *
  * It also keeps which machines a follower watches through their first seconds of "running and ready" ([settling]): the
- * follower does not call such a machine back yet, so the judgement does not either.
+ * follower does not call such a machine back yet, so the judgement does not either. Each follower has its own mark; one is
+ * enough.
  */
 class SeenLeaving {
     private val seen = MutableStateFlow<Map<Pair<ClusterId, String>, Instant>>(emptyMap())
-    private val settling = MutableStateFlow<Map<Pair<ClusterId, String>, ComparableTimeMark>>(emptyMap())
 
-    /** The machine answers again but may go once more: not back before [until]. Null ends that. */
-    fun settling(cluster: ClusterId, node: String, until: ComparableTimeMark?) {
-        settling.update { all -> if (until == null) all - (cluster to node) else all + ((cluster to node) to until) }
+    private data class Settling(val cluster: ClusterId, val node: String, val until: ComparableTimeMark)
+
+    private val settling = MutableStateFlow<Map<Any, Settling>>(emptyMap())
+
+    /** [follower] sees the machine answer again, but it may go once more: not back before [until]. Null ends that. */
+    fun settling(follower: Any, cluster: ClusterId, node: String, until: ComparableTimeMark?) {
+        settling.update { all ->
+            val others = all.filter { (key, mark) -> key !== follower && !mark.until.hasPassedNow() }
+            if (until == null) others else others + (follower to Settling(cluster, node, until))
+        }
     }
 
     /** Whether a follower still waits for a machine at one of [nodes], under one of [clusters], to stay ready. */
-    fun isSettling(clusters: Collection<ClusterId>, nodes: Collection<String>): Boolean {
-        val all = settling.value
-        return clusters.any { cluster -> nodes.any { node -> all[cluster to node]?.hasPassedNow() == false } }
-    }
+    fun isSettling(clusters: Collection<ClusterId>, nodes: Collection<String>): Boolean =
+        settling.value.values.any { it.cluster in clusters && it.node in nodes && !it.until.hasPassedNow() }
 
     fun record(cluster: ClusterId, node: String, at: Instant) {
         seen.update { all -> all + ((cluster to node) to maxOf(at, all[cluster to node] ?: at)) }

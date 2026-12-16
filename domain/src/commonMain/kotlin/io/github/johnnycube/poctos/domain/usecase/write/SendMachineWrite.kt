@@ -22,13 +22,13 @@ import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.EtcdTurn
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.Minted
 import io.github.johnnycube.poctos.domain.write.SecondWriteAuthority
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.TicketRefusal
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
-import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.CancellationException
@@ -61,8 +61,10 @@ import kotlin.time.Duration.Companion.seconds
  * 3. Opens the session and asks the node again what it is, as [PlanMachineWrite] did: minutes may have passed since,
  *    and the address may belong to another machine now. A node that names another machine, or cannot say, gets
  *    nothing. A control plane node is judged again as the plan judged it ([EtcdRisk]): a member may have gone down
- *    since, and a write that etcd's quorum or the only control plane node would not survive is not sent (Q67). A
- *    cancel up to here sends nothing and logs it.
+ *    since, and a write that etcd's quorum or the only control plane node would not survive is not sent (Q67). That
+ *    judgement, the claim and the started row of step 4 are one turn per cluster ([MachineHolds.etcdTurn]), so of two
+ *    control plane nodes at the same moment the second is judged with the first one away. A cancel up to here sends
+ *    nothing and logs it.
  * 4. Without interruption: checks the ticket, claims the machine in one step with the check that nothing else holds it, so
  *    of two sends at once one goes out, looks again for an unknown outcome, which the other one may have had meanwhile,
  *    writes the started row, hands the ticket to the session's `MachineWrites`, which claims it and sends, and writes the
@@ -117,8 +119,9 @@ class SendMachineWrite private constructor(
         val machine = EtcdRisk.entriesOf(clusters, config).machine(target)
         val record = Record(config, target, action, ids.newId())
         // Asked here for the right words, before anything else is judged; the claim below is what holds.
-        val held = reading { Claim(holds.of(machine)) } ?: return WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
-        if (held.heldBy != null) {
+        // A log that cannot say whether an earlier run's write is under way sends none.
+        val held = reading { holds.of(machine) != null } ?: return WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+        if (held) {
             if (!confirmation.spend()) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
             return record.earlierWrite()
         }
@@ -132,8 +135,25 @@ class SendMachineWrite private constructor(
             is Minted.Denied -> return WriteResult.NotSent(minted.reason, minted.failure)
         }
 
+        val turn = holds.etcdTurn(machine.cluster.ca)
+        return try {
+            sendTo(target, ticket, machine, confirmation, record, turn)
+        } finally {
+            turn.end()
+        }
+    }
+
+    /** Steps 3 and 4 of the class's description. Takes [turn] for a control plane node and ends it before the request leaves. */
+    private suspend fun sendTo(
+        target: WriteTarget,
+        ticket: WriteTicket,
+        machine: SameMachine,
+        confirmation: Confirmation,
+        record: Record,
+        turn: EtcdTurn,
+    ): WriteResult {
         val session = try {
-            val session = when (val opened = sessions.open(cluster)) {
+            val session = when (val opened = sessions.open(record.cluster.id)) {
                 is Outcome.Success -> opened.value
                 is Outcome.Failure -> return withContext(NonCancellable) {
                     record.append(ActionOutcome.NOT_SENT, "SESSION_${detailOf(opened.failure)}")
@@ -152,8 +172,19 @@ class SendMachineWrite private constructor(
                     }
                 }
             }
-            if (target.controlPlane && EtcdRisk.of(session, target, log, seen, machine.cluster, clock.now()).refused) {
+            // In time or not at all: another write's turn, a log that hangs and slow nodes together outlast no ticket.
+            val risk = if (!target.controlPlane) null else withTimeoutOrNull(JUDGE_BOUND) {
+                turn.take()
+                EtcdRisk.of(session, target, log, seen, machine.cluster, clock.now())
+            }
+            if (target.controlPlane && risk?.refused != false) {
                 return withContext(NonCancellable) {
+                    if (risk == null) {
+                        ticket.refusal()?.let { refusal ->
+                            record.append(ActionOutcome.NOT_SENT, refusal.name)
+                            return@withContext WriteResult.NotSent(refusal.reason())
+                        }
+                    }
                     record.append(ActionOutcome.NOT_SENT, NotSentReason.ETCD_QUORUM.name)
                     WriteResult.NotSent(NotSentReason.ETCD_QUORUM)
                 }
@@ -173,14 +204,7 @@ class SendMachineWrite private constructor(
                 record.append(ActionOutcome.NOT_SENT, SESSION_CLOSED)
                 return@withContext WriteResult.NotSent(NotSentReason.SESSION)
             }
-            // A log that cannot say whether an earlier write is under way sends none.
-            val claim = reading { Claim(holds.claim(machine, record.entry(ActionOutcome.STARTED, null))) }
-            if (claim == null) {
-                // The time may have run out right after the claim.
-                holds.ended(record.attempt)
-                return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
-            }
-            if (claim.heldBy != null) return@withContext record.earlierWrite()
+            if (holds.claim(machine, record.entry(ActionOutcome.STARTED, null)) != null) return@withContext record.earlierWrite()
             var accepted = false
             try {
                 val acknowledged = reading { acknowledges(confirmation, machine) }
@@ -191,6 +215,7 @@ class SendMachineWrite private constructor(
                 }
                 // No row before the call, no call: a write must never go out without a trace.
                 if (!record.append(ActionOutcome.STARTED, null)) return@withContext WriteResult.NotSent(NotSentReason.LOG_UNAVAILABLE)
+                turn.end()
                 val result = bounded(session, ticket)
                 if (result is WriteResult.Accepted) {
                     accepted = true
@@ -212,12 +237,10 @@ class SendMachineWrite private constructor(
         WriteResult.Unknown(EXCEPTION)
     }
 
-    private class Claim(val heldBy: WriteHold?)
-
-    /** Whether [confirmation] names the last write to [machine] when nobody knows how that one ended. */
+    /** Whether [confirmation] names the write to [machine] that nobody knows the end of, if there is one. */
     private suspend fun acknowledges(confirmation: Confirmation, machine: SameMachine): Boolean {
-        val previous = LastWrite.of(log.observeLatestSent(machine).first())
-        return previous?.unknown != true || confirmation.acknowledgedUnknown == previous.attempt
+        val unresolved = LastWrite.unresolved(log.observeSent(machine).first()) ?: return true
+        return confirmation.acknowledgedUnknown == unresolved.attempt
     }
 
     /** What the log answers, or null when it cannot: it must neither hold the write up for good nor let it pass unread. */
@@ -285,7 +308,7 @@ class SendMachineWrite private constructor(
 
     /** One write on its way to the log: the rows of one attempt differ only in time, outcome and detail. */
     private inner class Record(
-        private val cluster: TalosCluster,
+        val cluster: TalosCluster,
         private val target: WriteTarget,
         private val action: MachineAction,
         val attempt: String,
@@ -356,6 +379,9 @@ class SendMachineWrite private constructor(
         val CLOSED_ANSWER_GRACE: Duration = 5.seconds
 
         val LOG_TIMEOUT: Duration = 10.seconds
+
+        /** For the turn and the judgement of etcd together: as long as a ticket lives, so nothing waits that could not go. */
+        val JUDGE_BOUND: Duration = 15.seconds
 
         const val TIMEOUT: String = "TIMEOUT"
         const val SESSION_CLOSED: String = "SESSION_CLOSED"

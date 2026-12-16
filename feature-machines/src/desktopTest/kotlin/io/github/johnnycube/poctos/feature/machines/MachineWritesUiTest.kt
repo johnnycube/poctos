@@ -3,7 +3,10 @@ package io.github.johnnycube.poctos.feature.machines
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -108,7 +111,7 @@ class MachineWritesUiTest {
         }
         val words = mapOf(
             WriteSamples.sendingHidden to "A reboot of this machine is under way. No other write until",
-            WriteSamples.leavingHidden to "A reboot was sent to this machine 3 min ago. No other write until poctos has seen how it ended, for 7 min more at most.",
+            WriteSamples.leavingHidden to "A reboot was sent to this machine. No other write until poctos has seen the machine back.",
         )
         for ((hidden, text) in words) {
             state = hidden
@@ -139,9 +142,33 @@ class MachineWritesUiTest {
         state = WriteSamples.acceptedElsewhere
         waitForIdle()
         MachineActionKind.entries.forEach { onNodeWithTag(WriteTags.action(it)).assertIsNotEnabled() }
-        onNodeWithText("A reboot was sent to this machine just now. No other write until poctos has seen how it ended, for 10 minutes at most.").assertExists()
+        onNodeWithText("A reboot was sent to this machine. No other write until poctos has seen the machine back.").assertExists()
+        onNodeWithText("Sent just now. This lasts 10 minutes at most.").assertExists()
         onNodeWithTag(WriteTags.SHOW_PROGRESS).performClick()
         assertEquals(listOf<WriteIntent>(WriteIntent.ShowProgress), intents)
+    }
+
+    /** Review of P2-34: a screen reader hears of the hold once, not each minute; the minutes can still be read. */
+    @Test
+    fun theHoldIsAnnouncedOnceWithoutItsMinutes() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var state by mutableStateOf(WriteSamples.acceptedElsewhere)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(state, { intents += it }) } }
+        val live = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        fun spoken() = onAllNodes(live).fetchSemanticsNodes().map { it.id to it.config.getOrNull(SemanticsProperties.Text)?.joinToString() }
+        val first = spoken()
+        assertEquals(listOf("A reboot was sent to this machine. No other write until poctos has seen the machine back."), first.map { it.second })
+        state = WriteSamples.leavingHidden
+        waitForIdle()
+        onNodeWithText("Sent 3 min ago. This lasts 7 min more at most.").assertExists()
+        assertEquals(first, spoken(), "the same node with the same words: nothing to announce")
+    }
+
+    /** Review of P2-34: no way to this screen's older view beside the words about another write. */
+    @Test
+    fun theViewOfAnEarlierWriteIsNotOfferedForAnotherOnesHold() = runDesktopComposeUiTest(width = 400, height = 900) {
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(WriteSamples.sentElsewhereAfterOwn, { intents += it }) } }
+        onNodeWithText("A reboot of this machine is under way. No other write until", substring = true).assertExists()
+        onNodeWithTag(WriteTags.SHOW_PROGRESS).assertDoesNotExist()
     }
 
     /** P2-34: until the log said whether a write holds the machine, the actions are off. */

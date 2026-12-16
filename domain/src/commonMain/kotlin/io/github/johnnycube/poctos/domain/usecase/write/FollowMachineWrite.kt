@@ -38,18 +38,27 @@ enum class FollowStep {
     /** Running and ready without a break for [FollowMachineWrite.READY_FOR] after it was seen leaving. The end. */
     BACK,
 
-    /** Out of reach for [FollowMachineWrite.OFF_AFTER] after a shutdown. The end. */
+    /**
+     * No answer in any look for [FollowMachineWrite.OFF_AFTER] after a shutdown: probably off. A phone without its network
+     * sees the same, so it frees nothing and is looked at again until [FollowState.late]: then it is the end.
+     */
     OFF,
 
     /**
-     * After a shutdown, still failing to answer when the follow ran late, for a reason that is not plainly "out of
-     * reach" (a TLS failure, a refusal): poctos cannot tell, and says it may be off. The end, so it never polls a
-     * machine that is off forever.
+     * After a shutdown, failing for [FollowMachineWrite.OFF_AFTER] when the follow ran late, for a reason that is not
+     * plainly "out of reach" (a TLS failure, a refusal): poctos cannot tell, and says it may be off. The end, so it never
+     * polls a machine that is off forever.
      */
     MAYBE_OFF,
 }
 
-/** What the progress view shows. [startedAt] and [outOfReachSince] are monotonic marks. */
+/**
+ * Looks in a row that failed alike, [gone] being out of reach: for how long poctos [lasted] looking at it, and when the last
+ * one ended. Time in which nobody looked is not in it.
+ */
+data class FailedLooks(val gone: Boolean, val lasted: Duration, val at: ComparableTimeMark)
+
+/** What the progress view shows. [startedAt] is a monotonic mark: 10 minutes after it are late, whoever looked meanwhile. */
 data class FollowState(
     val action: MachineActionKind,
     val startedAt: ComparableTimeMark,
@@ -59,7 +68,8 @@ data class FollowState(
     val status: MachineStatus? = null,
     /** The last poll's failure, when it failed. */
     val failure: TalosFailure? = null,
-    val outOfReachSince: ComparableTimeMark? = null,
+    /** The looks that failed since the last one that did not. */
+    val failed: FailedLooks? = null,
     /** Past [FollowMachineWrite.LATE_AFTER] without the end: "not back yet", still polling. */
     val late: Boolean = false,
     /** The write whose hold on the machine ends with this follow; null when none does, as after an unknown outcome. */
@@ -68,7 +78,8 @@ data class FollowState(
     val readySince: ComparableTimeMark? = null,
     val readyAt: ComparableTimeMark? = null,
 ) {
-    val done: Boolean get() = step == FollowStep.BACK || step == FollowStep.OFF || step == FollowStep.MAYBE_OFF
+    /** Nothing more is looked at. A machine that is probably off is, until late: someone may switch it on. */
+    val done: Boolean get() = step == FollowStep.BACK || (late && (step == FollowStep.OFF || step == FollowStep.MAYBE_OFF))
 
     /** Running and ready, never seen leaving, and late: "no restart seen", never "nothing happened". */
     val noRestartSeen: Boolean get() = late && !seenLeaving && step == FollowStep.WAITING
@@ -79,7 +90,8 @@ data class FollowState(
  * offers no progress stream. A read: the caller runs it through `WhileUnlocked`, and after a lock starts it again from
  * the last state it got. It ends when the machine is back, which takes [READY_FOR] of running and ready without a break
  * (measured on Talos 1.14.8: 6 of 15 reboots were ready, then not, then ready again about 15 seconds later), or, after a
- * shutdown, when it stayed out of reach for [OFF_AFTER]. Its end ends the write's hold on the machine ([MachineHolds]).
+ * shutdown, when the machine does not answer and [LATE_AFTER] has passed. Only "back" ends the write's hold on the machine
+ * ([MachineHolds]): that a machine is off cannot be told from a phone that lost its network.
  * A poll that shows the machine leaving ([showsLeaving]) is recorded in [SeenLeaving], for the etcd judgement of the next
  * write.
  */
@@ -103,26 +115,34 @@ class FollowMachineWrite(
         FollowState(hold.action, hold.since, seenLeaving = hold.seenLeaving, attempt = hold.attempt)
 
     operator fun invoke(cluster: ClusterId, node: String, from: FollowState): Flow<FollowState> = flow {
-        // What happened while nobody looked (a lock, a closed screen) is no time without a break.
-        var state = from.copy(readySince = null, readyAt = null)
+        // What happened while nobody looked (a lock, a closed screen) is no time without a break, nor one out of reach.
+        var state = from.copy(readySince = null, readyAt = null, failed = null)
+        // This follower's own mark: another one of the same machine, that saw less of it, must not take it away.
+        val follower = Any()
         while (!state.done) {
+            val asked = timeSource.markNow()
             val status = when (val opened = sessions.open(cluster)) {
                 is Outcome.Failure -> opened
                 is Outcome.Success -> opened.value.machineStatus(node)
             }
             if (status.showsLeaving()) seen.record(cluster, node, clock.now())
-            state = next(state, status)
-            seen.settling(cluster, node, state.readySince?.takeIf { !state.done }?.let { it + READY_FOR })
+            state = next(state, status, asked)
+            seen.settling(follower, cluster, node, state.readySince?.takeIf { !state.done }?.let { it + READY_FOR })
             state.attempt?.let { attempt ->
                 if (state.seenLeaving) holds.sawLeaving(attempt)
-                if (state.done) holds.ended(attempt)
+                if (state.step == FollowStep.BACK) holds.ended(attempt)
             }
             emit(state)
             if (!state.done) delay(POLL)
         }
     }
 
-    internal fun next(state: FollowState, answer: Outcome<MachineStatus>): FollowState {
+    /** [state] after the look that was begun at [asked] and got [answer] just now. */
+    internal fun next(
+        state: FollowState,
+        answer: Outcome<MachineStatus>,
+        asked: ComparableTimeMark = timeSource.markNow(),
+    ): FollowState {
         val late = state.startedAt.elapsedNow() >= LATE_AFTER
         // A step that says nothing new keeps the last one; but an answer other than "ready" ends the time without a break.
         val lastStep = if (state.step == FollowStep.SETTLING) FollowStep.BOOTING else state.step
@@ -149,7 +169,7 @@ class FollowMachineWrite(
                     seenLeaving = state.seenLeaving || step != FollowStep.WAITING,
                     status = status,
                     failure = null,
-                    outOfReachSince = null,
+                    failed = null,
                     late = late,
                     readySince = since.takeIf { ready },
                     readyAt = now.takeIf { ready },
@@ -160,29 +180,40 @@ class FollowMachineWrite(
                 // After a shutdown, a machine that left "running" and no longer answers is going away, whatever the
                 // failure says: a machine half shut down can fail TLS or refuse before its port closes.
                 val gone = failure.isConnectivity || (state.action == MachineActionKind.SHUTDOWN && state.seenLeaving)
+                val failed = state.failedAgain(gone, asked)
+                val silent = state.action == MachineActionKind.SHUTDOWN && failed.lasted >= OFF_AFTER
                 if (!gone) {
-                    val maybeOff = state.action == MachineActionKind.SHUTDOWN && late
+                    val maybeOff = silent && late
                     return state.copy(
                         step = if (maybeOff) FollowStep.MAYBE_OFF else lastStep,
                         failure = failure,
+                        failed = failed,
                         late = late,
                         readySince = null,
                         readyAt = null,
                     )
                 }
-                val since = state.outOfReachSince ?: timeSource.markNow()
-                val off = state.action == MachineActionKind.SHUTDOWN && since.elapsedNow() >= OFF_AFTER
                 state.copy(
-                    step = if (off) FollowStep.OFF else FollowStep.OUT_OF_REACH,
+                    step = if (silent) FollowStep.OFF else FollowStep.OUT_OF_REACH,
                     seenLeaving = true,
                     failure = failure,
-                    outOfReachSince = since,
+                    failed = failed,
                     late = late,
                     readySince = null,
                     readyAt = null,
                 )
             }
         }
+    }
+
+    /**
+     * The failed looks with one more, begun at [asked]. A pause before it begins them anew: nobody looked. A look itself
+     * counts for [LONGEST_LOOK] at most, since the process may have been frozen in the middle of it.
+     */
+    private fun FollowState.failedAgain(gone: Boolean, asked: ComparableTimeMark): FailedLooks {
+        val now = timeSource.markNow()
+        val before = failed?.takeIf { it.gone == gone && asked - it.at < LONGEST_PAUSE }
+        return FailedLooks(gone, before?.let { it.lasted + (now - it.at).coerceAtMost(LONGEST_LOOK) } ?: Duration.ZERO, now)
     }
 
     companion object {
@@ -206,6 +237,12 @@ class FollowMachineWrite(
         )
 
         val POLL: Duration = 3.seconds
+
+        /** Well over the [POLL] between two looks: with a longer one, nobody looked. */
+        private val LONGEST_PAUSE: Duration = 10.seconds
+
+        /** A look that fails can wait for several endpoints, each with its timeout. */
+        private val LONGEST_LOOK: Duration = 15.seconds
 
         /** A shut-down machine stays out of reach; a rebooting one comes back well within this. */
         val OFF_AFTER: Duration = 30.seconds

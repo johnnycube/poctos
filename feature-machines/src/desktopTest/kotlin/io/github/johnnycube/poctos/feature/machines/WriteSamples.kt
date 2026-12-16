@@ -101,6 +101,7 @@ object WriteSamples {
         seenLeaving = step != FollowStep.WAITING,
         status = stage?.let { MachineStatus(it, ready = it == MachineStage.RUNNING, unmetConditions = emptyList()) },
         failure = failure,
+        attempt = "attempt-1",
     )
 
     private val accepted = WriteResult.Accepted("actor-1")
@@ -144,6 +145,9 @@ object WriteSamples {
     /** Another screen's write, or one from before the app was closed: without an answer yet, and accepted a moment ago. */
     val sentElsewhere = open.copy(hold = hold(0, accepted = false))
     val acceptedElsewhere = hidden(leaving).copy(hold = hold(0))
+
+    /** This screen's last write is back, its view closed; another screen's has no answer yet. */
+    val sentElsewhereAfterOwn = hidden(back).copy(hold = hold(0, accepted = false).copy(attempt = "attempt-2"))
     val earlierNotSent = open.copy(
         progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.EARLIER_WRITE)),
         hold = hold(3),

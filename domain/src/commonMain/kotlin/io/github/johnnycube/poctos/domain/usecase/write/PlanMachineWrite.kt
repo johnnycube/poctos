@@ -56,7 +56,7 @@ sealed interface WritePlan {
         val friction: WriteFriction,
         /** Control plane nodes only: what remains of etcd, a quorum still. */
         val etcd: EtcdRisk.Remaining?,
-        /** The last write to this machine, when its outcome is unknown: the sheet names it, the confirmation carries it. */
+        /** A write to this machine whose outcome is unknown and that nothing resolved ([LastWrite.unresolved]): the sheet names it, the confirmation carries it. */
         val previousUnknown: LastWrite?,
     ) : WritePlan {
         /**
@@ -108,7 +108,7 @@ class PlanMachineWrite(
         }
         val target = WriteTarget(shown.node, identity.hostname, controlPlane = identity.machineType != MachineType.WORKER)
         val same = EtcdRisk.entriesOf(clusters, config)
-        val previous = LastWrite.of(log.observeLatestSent(same.machine(target)).first())?.takeIf { it.unknown }
+        val previous = LastWrite.unresolved(log.observeSent(same.machine(target)).first())
         val etcd = if (target.controlPlane) EtcdRisk.of(session, target, log, seen, same, clock.now()) else null
         currentCoroutineContext().ensureActive()
         val remaining = when (etcd) {

@@ -90,16 +90,16 @@ interface ActionLog {
     suspend fun append(entry: ActionLogEntry)
 
     /**
-     * The rows of the newest attempt on [machine] that was sent, the one with a started row, through any registration of
-     * its cluster, oldest first; empty when there is none. A confirmed write that was not sent left the machine alone, so it neither hides an
-     * earlier unknown outcome nor stands for the machine's last write. Emits on change.
+     * The rows of every attempt on [machine] that was sent, the ones with a started row, through any registration of its
+     * cluster, oldest first. A confirmed write that was not sent left the machine alone, so it is not here. `LastWrite` reads
+     * them. Emits on change.
      */
-    fun observeLatestSent(machine: SameMachine): Flow<List<ActionLogEntry>>
+    fun observeSent(machine: SameMachine): Flow<List<ActionLogEntry>>
 
     /**
-     * The rows of every attempt on [machine] whose started row is later than [since], oldest first: the
-     * writes sent there since then, each with its outcome row if it has one. A later attempt never hides an earlier
-     * one here (an accepted reboot followed by a refused one still takes the machine away).
+     * The rows of every attempt on [machine] that was sent or answered later than [since], oldest first, each attempt with
+     * all its rows: an answer can come long after the start, when the phone slept. A later attempt never hides an earlier one
+     * here (an accepted reboot followed by a refused one still takes the machine away).
      */
     suspend fun sentSince(machine: SameMachine, since: Instant): List<ActionLogEntry>
 }

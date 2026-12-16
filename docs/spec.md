@@ -1425,18 +1425,22 @@ One tap sends one write: the sheet closes into the progress view before the call
 that machine nothing: the write ends as "not sent" (`EARLIER_WRITE`), with its row. `MachineHolds`, one for the app, owns
 the rule.
 
-- *What holds.* A write without an answer, and an accepted one until its machine was seen back or off. A refusal, a
+- *What holds.* A write without an answer, and an accepted one until its machine was seen back. A refusal, a
   write not sent and an unknown outcome hold nothing: to send again after an unknown outcome is the user's decision, with
   a confirmation that names it. That outcome is asked for the same machine as below, not only for this registration, and
-  asked again after the claim, since another send may have ended unknown in between.
+  asked again after the claim, since another send may have ended unknown in between. A later write sent to the machine it
+  went to, by address or hostname, resolves it, since that one was confirmed with the unknown outcome named. A later write
+  to another machine, one that has or had its address, does not; of several unresolved ones the newest is named.
+- *"Off" frees nothing.* A phone that lost its own network sees what a machine that is off looks like. A machine switched
+  on by hand is free once poctos saw it back, or after the 10 minutes.
 - *It always ends.* An accepted write holds for 10 minutes after its answer at most (`MachineHolds.AT_MOST`, the
   `LATE_AFTER` of the follower), one without an answer for 10 minutes after its start, though the send's bound answers
   long before. There is no way past the hold but these.
 - *The same machine* (`SameMachine`) is one in the same cluster, by the CA as for etcd above, at the same address or with
   the same hostname, the one the node itself gave. One of the two is enough: when they disagree, after a new DHCP lease
   or a rename, poctos takes the careful side and holds. So an address that went to another machine of the cluster is held
-  for those minutes too. Two machines that share neither never hold each other, and a machine behind another CA is another
-  one at whatever address. Both changed at once is a new machine to poctos.
+  for those minutes too, and two nodes with one hostname hold each other. Two machines that share neither never do,
+  and a machine behind another CA is another one at whatever address. Both changed at once is a new machine to poctos.
 - *Two at once.* The check and the claim are one step on one list in memory (compare and set), right before the "started"
   row. Of two confirmed sends exactly one goes out.
 - *After a restart* the action log says what holds: an accepted write until its 10 minutes have passed, or the machine is
@@ -1445,15 +1449,23 @@ the rule.
   it is seen leaving and back.
 - *The clock.* A write of this run is measured on a clock that counts deep sleep and cannot be set. One of an earlier run
   has only its wall clock time: from the first look on it is measured like the others, and a time in the future, from a
-  clock set back, counts as now. So it holds 10 minutes from the first look of a run and not for good. A clock set
-  forward while the app was not running ends it early.
+  clock set back, counts as now. So it holds 10 minutes from the first look of a run: not for good, but again after
+  each start of the app until the clock has caught up. A clock set forward while the app was not running ends it early.
+  The time of the accepted row counts, not that of the start: the answer can come minutes later when the phone slept.
+- *Two control plane nodes at once.* Each one's judgement of etcd counts on the other, so the judgement, the claim and the
+  "started" row of a control plane node are one turn per CA (`EtcdTurn`): the next one is judged with the first one's row
+  in the log, so with that node away, and is refused if the quorum needs it. The turn is not held while the node answers
+  the write. Waiting for it and judging take 15 seconds at most together (`JUDGE_BOUND`, a ticket's life), also when the
+  log hangs, and a cancel ends both; nothing is sent then. It covers the writes of this phone only, in one run of the app.
 
 The screen only shows that. While a write holds a machine, its actions are disabled, whichever screen, registration or run
 of the app sent it and however its progress view was closed, and the Actions say which write, how long ago and for how many
 minutes more at most. **Show progress** opens the view of an accepted write; a screen that did not send it follows the
-machine too, so it ends the hold when it sees it back. A write without an answer that another screen sent has no view
-here. While the app is locked nothing is followed, and the 10 minutes go on. The actions stay off for the moment it takes
-to read the log. A write from another phone or from `talosctl` is not seen.
+machine too, so it ends the hold when it sees it back. It offers no view of its own earlier write beside another one's
+hold. A screen reader hears the sentence once; the minutes stand apart and are not announced. A write without an
+answer that another screen sent has no view here. While the app is locked nothing is followed, and the 10 minutes go
+on. The actions stay off for the moment it takes to read the log. A write from another phone or from `talosctl` is not
+seen.
 
 **One write authority.** The app has one write authority, built by its graph: one `WriteWindow`, whose
 re-authentication verifier is fixed when it is built, on the graph's `ClusterRepository`. The guarantee is identity,
@@ -1771,16 +1783,18 @@ read, which `checkCompileClasspaths` judges on what each compilation resolves.
 ### The action log
 
 A table of the database, never uploaded. A sent write has two rows under one attempt id: "started" before the call
-(time, cluster id and name, its CA's SHA-256, the certificate's roles, node, hostname, action), then its outcome:
-accepted with the actor id, refused with the reason, or unknown with what made it so (`TIMEOUT`, `SESSION_CLOSED`, a
-gRPC status). A confirmed write that was not sent gets one row, "not sent", with why (`WINDOW_CLOSED`, `LAPSED`, `TICKET_REFUSED`,
-a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`, `EARLIER_WRITE`). A "started" row without an outcome, after the
-process died, reads as "outcome unknown". Never a server message beyond a short status, never a key. The table is
-append-only and keeps its newest 5,000 rows; triggers refuse an update and the deletion of a newer row. The rows
-outlive their cluster. The table has no column for an installer image and its check allows only the actions
+(time, cluster id and name, its CA's SHA-256, kept also after the cluster was removed, the certificate's roles, node,
+hostname, action), then its outcome: accepted with the actor id, refused with the reason, or unknown with what made it
+so (`TIMEOUT`, `SESSION_CLOSED`, a gRPC status). A confirmed write that was not sent gets one row, "not sent", with
+why (`WINDOW_CLOSED`, `LAPSED`, `TICKET_REFUSED`, a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`,
+`EARLIER_WRITE`). A "started" row without an outcome, after the process died, reads as "outcome unknown". Never a
+server message beyond a short status, never a key. The table is append-only and keeps its newest 5,000 rows; triggers
+refuse an update and the deletion of a newer row. The rows outlive their cluster. The table has no column for an
+installer image and its check allows only the actions
 `REBOOT` and `SHUTDOWN` (Q88: the upgrade left 0.6's first schema before any release held it). poctos shows a
 machine's last write in its **Actions**; there is no export in 0.6. "Last write"
-is the latest attempt that was sent, the one with a "started" row: a confirmed write that was not sent left the
+is an earlier one whose outcome is unknown and unresolved (see "One write at a time"), else the latest attempt that was
+sent, the one with a "started" row: a confirmed write that was not sent left the
 machine alone, so it neither stands for the last write nor hides an unknown outcome before it.
 
 ### After the write
@@ -1792,15 +1806,19 @@ Three outcomes, each shown as such, never mixed:
   and ready. It ends when the node, after it was seen leaving, has been running and ready for 15 seconds without a break
   (`READY_FOR`): Talos can say ready, a look later not ready for its static pods, and ready again 15 seconds after that.
   Until then the view says that it answers again and that poctos watches. Not ready, another stage, a failure, a lock and
-  15 seconds without a look start them again; the hold on the machine ends with them, not before. A shutdown ends when the node has been
-  out of reach for 30 seconds: "talos-worker-2 is off. Power it on to bring it back." After 10 minutes without the end
-  it says "talos-worker-2 is not back yet" and keeps polling. After a shutdown, once the node was
-  seen leaving, any failure to reach it counts as out of reach, since a machine half shut down can fail TLS or refuse
-  before its port closes; and a shutdown that only ever failed to answer for another reason ends after those 10
-  minutes with "talos-worker-2 could not be reached; it may be off", instead of polling for good. A node that is
-  running and ready and was never seen leaving reads "No restart seen yet", never "nothing happened": a reboot by
-  kexec can fall between two polls. Polling is a read: it runs through `WhileUnlocked`, goes on after the window
-  closed, and goes on behind a closed view until its end or those 10 minutes; an open view polls on after them.
+  15 seconds without a look start them again; the hold on the machine ends with them, not before. After a shutdown, a node
+  that no look reached for 30 seconds reads "No answer from talos-worker-2 for 30 seconds, so it is probably off. Power it
+  on to bring it back." poctos looks on until 10 minutes have passed since the answer, so a node switched on by then
+  reads booting and back. Only time in which poctos looked counts: a lock or more than 10 seconds between two looks starts
+  the 30 seconds again, and one look counts for 15 seconds at most, since the app may have been frozen in it. After 10
+  minutes without the end it says "talos-worker-2 is not back yet" and keeps polling. After a shutdown, once the node
+  was seen leaving, any failure to reach it counts as out of reach, since a machine half shut down can fail TLS or
+  refuse before its port closes; and a shutdown that only ever failed to answer for another reason ends after those 10
+  minutes and 30 seconds of such looks with "talos-worker-2 could not be reached; it may be off", instead of polling
+  for good. A node that is running and ready and was never seen leaving reads "No restart seen yet", never "nothing
+  happened": a reboot by kexec can fall between two polls. Polling is a read: it runs through `WhileUnlocked`, goes on
+  after the window closed, and goes on behind a closed view until its end or those 10 minutes; an open view polls on
+  after them.
 - **Refused.** The node's reason in place, as for a refused read, and "Nothing happened."
 - **Outcome unknown.** A state of its own, with its own glyph (a question mark in a broken circle) and words,
   neither success nor failure: "poctos cannot tell whether talos-worker-2 received the reboot. Check it before you
@@ -1831,10 +1849,11 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   found by its address in the member's URLs, by its short name only without one, and refused when it is not known), the
   strictest friction of a server's registrations (Q96, `WriteDecisionsTest`, `ConfirmedServerTest`), the follower.
   `WriteGateArchitectureTest` keeps the domain's side narrow. `OneWriteAtATimeTest` is the hold: a second registration,
-  one removed and imported again, the address or the name alone, another machine, another CA, two sends at once (also on
-  many threads), a restart, a wall clock that jumps either way, the end after 10 minutes, the first ready that frees
-  nothing, an unknown outcome through another registration, a cancellation out of the log after the send.
-  `WriteAuthorityWiringTest` holds the app to one `MachineHolds`.
+  one removed and imported again, the address or the name alone, another machine, another CA, two sends at once (also
+  one that comes between another's check and its taking), two control plane nodes at once, a restart, a late answer, a
+  wall clock that jumps either way, the end after 10 minutes, the first ready and "off" that free nothing, an unknown
+  outcome through another registration, a cancellation out of the log after the send. `WriteAuthorityWiringTest` holds
+  the app to one `MachineHolds`.
 - ViewModel: the window (opens only with a fresh authentication, closes on time, background and lock, checked at send
   time), one write per confirmation, no retry after an unknown outcome, the progress from a scripted `machineStatus`
   sequence.

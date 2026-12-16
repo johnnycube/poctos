@@ -97,6 +97,13 @@ data class MachineWritesState(
     /** A write goes on: it holds the machine, or it is still being checked before it does. */
     val goesOn: Boolean get() = hold != null || (progress != null && progress.result == null)
 
+    /**
+     * The write whose view can be opened. Not an earlier one while another holds the machine: "Show progress" beside the
+     * words about that one would show the wrong write.
+     */
+    val viewable: WriteProgress?
+        get() = progress?.takeIf { hold == null || it.result == null || it.follow?.attempt == hold.attempt }
+
     /** The machine's actions are disabled: a write's view is open, or a write goes on behind its closed view or elsewhere. */
     val busy: Boolean get() = checkingHold || goesOn || progress?.hidden == false
 
@@ -193,8 +200,8 @@ class MachineWritesViewModel(
                 // Only the view closes, however it was closed: a write that was sent is not undone, its rows are in the
                 // log, and while it has no end no other may follow it (spec, "Confirm and send").
                 val state = mutableState.value
-                val result = state.progress?.result
-                if (state.goesOn && (result == null || result is WriteResult.Accepted)) {
+                val mine = state.progress ?: return
+                if (mine.result == null || (state.hold != null && mine.follow?.attempt == state.hold.attempt)) {
                     mutableState.update { it.copy(progress = it.progress?.copy(hidden = true)) }
                 } else {
                     followJob?.cancel()
@@ -203,6 +210,7 @@ class MachineWritesViewModel(
                 }
             }
             WriteIntent.ShowProgress -> {
+                if (mutableState.value.viewable == null) return
                 mutableState.update { it.copy(progress = it.progress?.copy(hidden = false)) }
                 if (followJob?.isActive != true) follow()
             }
@@ -262,6 +270,8 @@ class MachineWritesViewModel(
             }
             mutableState.update { it.copy(progress = it.progress?.copy(result = result, follow = follow)) }
             follow()
+            // Its view closed meanwhile, and nothing came of it: what holds the machine is another write.
+            adopt()
         }
     }
 

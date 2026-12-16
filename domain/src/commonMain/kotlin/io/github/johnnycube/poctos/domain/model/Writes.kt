@@ -173,6 +173,29 @@ data class LastWrite(
         /** Detail of a started row whose outcome never came: the app stopped while the request was out. */
         const val NO_OUTCOME: String = "NO_OUTCOME"
 
+        /**
+         * What [sent], the rows of every write sent to a machine, oldest first, says of the last one: one whose outcome is
+         * unknown and that nobody resolved before any other ([unresolved]), else the newest.
+         */
+        fun ofMachine(sent: List<ActionLogEntry>): LastWrite? =
+            unresolved(sent) ?: of(sent.groupBy { it.attempt }.values.lastOrNull().orEmpty())
+
+        /**
+         * The newest write of [sent] whose outcome is unknown and that no later one resolved. What resolves it is a later
+         * write sent to the same machine, at its address or under its hostname: that one was confirmed with the unknown
+         * outcome named. A write in [sent] that shares neither with it went to another machine, whose address or name this
+         * machine has now, and nobody was asked about the unknown one for it.
+         */
+        fun unresolved(sent: List<ActionLogEntry>): LastWrite? {
+            val attempts = sent.groupBy { it.attempt }.values.toList()
+            return attempts.withIndex().lastOrNull { (index, rows) ->
+                of(rows)?.unknown == true && attempts.drop(index + 1).none { it.first().isToTheMachineOf(rows.first()) }
+            }?.let { of(it.value) }
+        }
+
+        private fun ActionLogEntry.isToTheMachineOf(other: ActionLogEntry): Boolean =
+            node == other.node || (hostname.isNotEmpty() && hostname == other.hostname)
+
         /** The rows of one attempt, oldest first, folded: the outcome row if there is one. */
         fun of(rows: List<ActionLogEntry>): LastWrite? {
             val first = rows.firstOrNull() ?: return null

@@ -89,17 +89,17 @@ class FakeActionLog : ActionLog {
         rows.value = rows.value + entry
     }
 
-    override fun observeLatestSent(machine: SameMachine): Flow<List<ActionLogEntry>> = rows.map { all ->
+    override fun observeSent(machine: SameMachine): Flow<List<ActionLogEntry>> = rows.map { all ->
         check(!unreadable) { "the log cannot be read" }
-        val latest = all.lastOrNull { it.outcome == ActionOutcome.STARTED && machine.isIn(it) }?.attempt
-        all.filter { it.attempt == latest }
+        val attempts = all.filter { it.outcome == ActionOutcome.STARTED && machine.isIn(it) }.map { it.attempt }.toSet()
+        all.filter { it.attempt in attempts }
     }
 
     override suspend fun sentSince(machine: SameMachine, since: Instant): List<ActionLogEntry> {
         onRead()
         check(!unreadable) { "the log cannot be read" }
-        val started = rows.value.filter { it.outcome == ActionOutcome.STARTED && it.at > since && machine.isIn(it) }
-        val attempts = started.map { it.attempt }.toSet()
+        val recent = rows.value.filter { it.outcome != ActionOutcome.NOT_SENT && it.at > since && machine.isIn(it) }
+        val attempts = recent.map { it.attempt }.toSet()
         return rows.value.filter { it.attempt in attempts }
     }
 }

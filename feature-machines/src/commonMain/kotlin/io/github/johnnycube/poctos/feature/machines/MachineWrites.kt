@@ -49,6 +49,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_ended_hidden
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_remaining
 import io.github.johnnycube.poctos.feature.machines.resources.write_hold
 import io.github.johnnycube.poctos.feature.machines.resources.write_hold_now
+import io.github.johnnycube.poctos.feature.machines.resources.write_hold_time
 import io.github.johnnycube.poctos.feature.machines.resources.write_keep_running
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_shutdown
@@ -213,7 +214,7 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
             Text(roleLine(access.roles, kind), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
         if (state.progress?.hidden != false && (state.progress != null || state.hold != null)) {
-            UnseenWrite(state.progress, state.hold, window.progress, onIntent)
+            UnseenWrite(state.viewable, state.hold, window.progress, onIntent)
         } else if (state.underWay) {
             Text(stringResource(Res.string.write_busy), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
@@ -231,8 +232,11 @@ private fun UnseenWrite(progress: WriteProgress?, hold: WriteHold?, focus: Focus
     val spoken = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     val text = @Composable {
         when {
-            // Not spoken by itself: its minutes change.
-            hold?.accepted == true -> Text(holdText(hold), style = style)
+            hold?.accepted == true -> Column {
+                // Spoken once, when it comes: the minutes are apart, or they would be read out each time they change.
+                Text(stringResource(Res.string.write_hold, kindWord(hold.action)), spoken, style = style)
+                Text(holdTime(hold), style = MaterialTheme.typography.bodySmall, color = PoctosTheme.colors.textMuted)
+            }
             hold != null -> Text(stringResource(Res.string.write_busy_hidden, kindWord(hold.action)), spoken, style = style)
             progress != null -> {
                 val words = if (progress.result == null) Res.string.write_busy_hidden else Res.string.write_ended_hidden
@@ -256,13 +260,13 @@ private fun UnseenWrite(progress: WriteProgress?, hold: WriteHold?, focus: Focus
     )
 }
 
-/** Which write holds the machine, when it was sent and how long it holds at most. Minutes, so no time of day or locale. */
+/** When the write was sent and how long it holds the machine at most. Minutes, so no time of day or locale. */
 @Composable
-private fun holdText(hold: WriteHold): String {
+private fun holdTime(hold: WriteHold): String {
     val left = hold.left.inWholeMinutes
     return when (val ago = hold.sentAgo.inWholeMinutes) {
-        0L -> stringResource(Res.string.write_hold_now, kindWord(hold.action), left)
-        else -> stringResource(Res.string.write_hold, kindWord(hold.action), ago, left)
+        0L -> stringResource(Res.string.write_hold_now, left)
+        else -> stringResource(Res.string.write_hold_time, ago, left)
     }
 }
 

@@ -61,8 +61,8 @@ class ActionLogTest {
     }
 
     @Test
-    fun `the latest sent attempt on a machine is read with all its rows`() = runTest {
-        log.observeLatestSent(machine()).test {
+    fun `every sent attempt on a machine is read with all its rows`() = runTest {
+        log.observeSent(machine()).test {
             assertEquals(emptyList(), awaitItem())
             log.append(row("a1"))
             assertEquals(listOf("a1" to ActionOutcome.STARTED), awaitItem().map { it.attempt to it.outcome })
@@ -72,11 +72,11 @@ class ActionLogTest {
             assertEquals(listOf(ActionOutcome.STARTED, ActionOutcome.ACCEPTED), awaitItem().map { it.outcome })
             log.append(row("a3", ActionOutcome.NOT_SENT, cluster = ClusterId("edge"), ca = edgeCa))
             assertEquals("a1", awaitItem().first().attempt)
-            // Review L4: a write that was not sent left the machine alone and does not hide the one before.
+            // Review L4: a write that was not sent left the machine alone.
             log.append(row("a4", ActionOutcome.NOT_SENT, detail = "WINDOW_CLOSED"))
             assertEquals(listOf("a1", "a1"), awaitItem().map { it.attempt })
             log.append(row("a5"))
-            assertEquals(listOf("a5"), awaitItem().map { it.attempt })
+            assertEquals(listOf("a1", "a1", "a5"), awaitItem().map { it.attempt })
         }
     }
 
@@ -98,6 +98,25 @@ class ActionLogTest {
             log.sentSince(machine(), early).map { it.attempt to it.outcome },
         )
         assertEquals(emptyList(), log.sentSince(machine(), at))
+    }
+
+    /** Review of P2-34: the answer came long after the start, as when the phone slept. The answer's time counts. */
+    @Test
+    fun `an attempt answered since a time is read however early it started`() = runTest {
+        val early = Instant.parse("2026-12-08T14:00:00Z")
+        log.append(row("a1").copy(at = early))
+        log.append(row("a1", ActionOutcome.ACCEPTED))
+        log.append(row("a2").copy(at = early))
+        log.append(row("a2", ActionOutcome.NOT_SENT))
+        assertEquals(listOf(ActionOutcome.STARTED, ActionOutcome.ACCEPTED), log.sentSince(machine(), early).map { it.outcome })
+    }
+
+    @Test
+    fun `a CA that is no fingerprint is refused`() = runTest {
+        for (ca in listOf("ab", "AB".repeat(32), "xy".repeat(32))) {
+            assertFailsWith<Exception>(ca) { log.append(row(ca = CaFingerprint(ca))) }
+        }
+        assertEquals(emptyList(), log.all())
     }
 
     /** P2-34: the SQL and [io.github.johnnycube.poctos.domain.model.SameMachine.isIn] name the same machine. */
@@ -129,7 +148,7 @@ class ActionLogTest {
         for ((machine, attempts) in machines.zip(expected)) {
             assertEquals(attempts, log.sentSince(machine, early).map { it.attempt }, "$machine")
             assertEquals(attempts, rows.filter(machine::isIn).map { it.attempt }, "$machine")
-            assertEquals(listOfNotNull(attempts.lastOrNull()), log.observeLatestSent(machine).first().map { it.attempt }, "$machine")
+            assertEquals(attempts, log.observeSent(machine).first().map { it.attempt }, "$machine")
         }
     }
 

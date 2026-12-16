@@ -165,9 +165,9 @@ sealed interface EtcdRisk {
 
         /**
          * When the newest write that went out to [member] (accepted, or its outcome unknown, a started row alone
-         * included) started, of every write sent to it (`SameMachine`) less than [AWAY_FOR] before [now]. Every attempt
-         * counts, not only the newest: an accepted reboot followed by a refused one is still under way. A refused write or
-         * one not sent left the machine alone.
+         * included) started, of every write to it (`SameMachine`) sent or answered less than [AWAY_FOR] before [now]. Every
+         * attempt counts, not only the newest: an accepted reboot followed by a refused one is still under way. A refused
+         * write or one not sent left the machine alone.
          */
         private suspend fun sentWithin(member: ClusterMember, log: ActionLog, cluster: SameCluster, now: Instant): Instant? =
             log.sentSince(cluster.machine(member.addresses.ifEmpty { listOf(member.node) }, member.hostname), now - AWAY_FOR)

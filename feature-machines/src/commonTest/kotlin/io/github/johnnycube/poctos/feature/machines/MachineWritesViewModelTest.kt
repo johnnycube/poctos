@@ -760,4 +760,48 @@ class MachineWritesViewModelTest {
         vm.onIntent(WriteIntent.DismissProgress)
         kit.assertNoOtherWrite(vm, "followed")
     }
+
+    /** Review of P2-34: this screen's own write ended, and its view is open; another screen's write holds the machine. */
+    @Test
+    fun showProgressOpensTheViewOfTheWriteThatHoldsTheMachine() = runWrites {
+        val kit = Kit(this)
+        val here = kit.viewModel()
+        val there = kit.viewModel(workerAgain)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING), running()))
+        kit.sessions.session(workerAgain.cluster).statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        here.onIntent(WriteIntent.OpenWindow)
+        there.onIntent(WriteIntent.OpenWindow)
+        here.reboot()
+        advanceTimeBy(FollowMachineWrite.READY_FOR + 10.seconds)
+        assertEquals(FollowStep.BACK, here.state.value.progress?.follow?.step)
+        there.onIntent(WriteIntent.DismissProgress)
+        there.reboot()
+        assertIs<WriteResult.Accepted>(there.state.value.progress?.result)
+        assertNull(here.state.value.viewable, "the open view is not the one the hold is about")
+        here.onIntent(WriteIntent.DismissProgress)
+        here.onIntent(WriteIntent.ShowProgress)
+        val state = here.state.value
+        assertEquals(there.state.value.progress?.follow?.attempt, state.hold?.attempt)
+        assertEquals(state.hold?.attempt, state.progress?.follow?.attempt)
+        assertEquals(false, state.progress?.hidden)
+    }
+
+    /** "Probably off" may be the phone's own lost network: nothing else is sent until it is back or the 10 minutes passed. */
+    @Test
+    fun aMachineThatReadsOffKeepsTheActionsOffUntilTheTenMinutesPassed() = runWrites {
+        val kit = Kit(this)
+        val gone = Outcome.Failure(TalosFailure.Unreachable("no route to host"))
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.SHUTTING_DOWN), gone))
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        vm.onIntent(WriteIntent.Start(MachineActionKind.SHUTDOWN))
+        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        advanceTimeBy(1.minutes)
+        assertEquals(FollowStep.OFF, vm.state.value.progress?.follow?.step)
+        vm.onIntent(WriteIntent.DismissProgress)
+        assertFrozen(vm, "off frees nothing")
+        advanceTimeBy(9.minutes + 10.seconds)
+        assertFalse(vm.state.value.busy)
+        assertFalse(vm.state.value.underWay)
+    }
 }

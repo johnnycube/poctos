@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
 import kotlin.time.Clock
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
@@ -29,8 +30,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
- * An earlier write that still holds its machine. [accepted]: the node took it, and poctos has not seen the machine back or
- * off; without it the write has no answer yet. [since] is the answer, or the start while there is none. [sentAgo] and [left]
+ * An earlier write that still holds its machine. [accepted]: the node took it, and poctos has not seen the machine back;
+ * without it the write has no answer yet. [since] is the answer, or the start while there is none. [sentAgo] and [left]
  * are whole minutes, for the screen: [left], rounded up, is how long it holds at most.
  */
 data class WriteHold(
@@ -47,7 +48,7 @@ data class WriteHold(
 /**
  * One write at a time for one machine, in the whole app (spec, "One write at a time"): the one owner of the rule. Nothing is
  * sent to a machine while an earlier write of this phone to it has no end: while it has no answer, or while the node
- * accepted it and poctos has not seen the machine back or off. Whatever happens, that ends [AT_MOST] after the answer. A
+ * accepted it and poctos has not seen the machine back. Whatever happens, that ends [AT_MOST] after the answer. A
  * write that was refused, not sent or whose outcome is unknown holds nothing; an unknown one has to be named in the next
  * confirmation.
  *
@@ -120,11 +121,10 @@ class MachineHolds(
     /**
      * Takes [machine] for the write [started] describes, its started row, or returns the write that holds it. One step: the
      * check and the claim are one compare-and-set, so two claims of one machine never both succeed. From here the machine is
-     * held until [accepted] and [ended], or [AT_MOST].
+     * held until [accepted] and [ended], or [AT_MOST]. It reads no log: the caller asked [of] before, which took over an
+     * earlier run's writes, and those never become more.
      */
-    internal suspend fun claim(machine: SameMachine, started: ActionLogEntry): WriteHold? {
-        // Writes of an earlier run never become more, so reading them first leaves no gap: this run's are in [entries].
-        readLog(machine)
+    internal fun claim(machine: SameMachine, started: ActionLogEntry): WriteHold? {
         while (true) {
             val all = entries.value
             all.holding(machine)?.let { return it }
@@ -135,7 +135,7 @@ class MachineHolds(
     /** The node took the write: it holds its machine from now on, until [ended] or for [AT_MOST]. */
     internal fun accepted(attempt: String) = change(attempt) { it.copy(phase = Phase.ACCEPTED, since = timeSource.markNow()) }
 
-    /** The write holds its machine no longer: the machine is back or off, or nothing was accepted. */
+    /** The write holds its machine no longer: the machine is back, or nothing was accepted. */
     internal fun ended(attempt: String) = change(attempt) { it.copy(phase = Phase.ENDED) }
 
     /** A poll after the write saw its machine leave "running", for another follower that takes over. */
@@ -146,6 +146,14 @@ class MachineHolds(
         .filter { it.registration == registration && it.node == node && it.phase == Phase.ACCEPTED && it.holds }
         .maxByOrNull { it.since }?.hold()
 
+    private val turns = MutableStateFlow<Map<CaFingerprint, Mutex>>(emptyMap())
+
+    /** A turn to take in the cluster with this [ca], for one write to a control plane node ([EtcdTurn]). */
+    internal fun etcdTurn(ca: CaFingerprint): EtcdTurn {
+        turns.update { all -> if (ca in all) all else all + (ca to Mutex()) }
+        return EtcdTurn(turns.value.getValue(ca))
+    }
+
     private fun change(attempt: String, to: (Entry) -> Entry) =
         entries.update { all -> all[attempt]?.let { all + (attempt to to(it)) } ?: all }
 
@@ -154,7 +162,7 @@ class MachineHolds(
 
     /** Takes over what the log says of an earlier run's writes to [machine]. A started row alone is an unknown outcome, no hold. */
     private suspend fun readLog(machine: SameMachine) {
-        val sent = log.sentSince(machine, clock.now() - AT_MOST - LONGEST_ANSWER)
+        val sent = log.sentSince(machine, clock.now() - AT_MOST)
         for (rows in sent.groupBy { it.attempt }.values) {
             val write = LastWrite.of(rows)?.takeIf { it.outcome == ActionOutcome.ACCEPTED } ?: continue
             val age = (clock.now() - write.at).coerceAtLeast(Duration.ZERO)
@@ -171,9 +179,19 @@ class MachineHolds(
         /** The end of every hold: a machine not seen back by then locks nobody out. */
         val AT_MOST: Duration = 10.minutes
 
-        /** More than a write's answer can take after its started row: the log is asked by the time of that row. */
-        private val LONGEST_ANSWER: Duration = 2.minutes
-
         private val LONGEST_STEP: Duration = 5.seconds
+    }
+}
+
+/**
+ * One write to a control plane node at a time in a cluster, from the judgement of etcd to its started row: the judgement of
+ * the next one reads that row and counts the node as away. Without it, two nodes judged at the same moment would each count
+ * on the other. Not held while the node answers the write. [take] ends when it is cancelled, and [end] may be called twice.
+ */
+internal class EtcdTurn(private val mutex: Mutex) {
+    suspend fun take() = mutex.lock(this)
+
+    fun end() {
+        if (mutex.holdsLock(this)) mutex.unlock(this)
     }
 }

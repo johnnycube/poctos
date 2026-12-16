@@ -26,7 +26,9 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -177,6 +179,20 @@ class EtcdRiskTest {
             assertIs<WritePlan.Ready>(plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
             kit.session.statusScript.remove(node)
         }
+    }
+
+    /** Review of P2-34: a second follower that never saw the machine leave does not take the first one's mark away. */
+    @Test
+    fun oneFollowerThatStillWatchesIsEnough() = runTest {
+        val node = WriteKit.worker.node
+        val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
+        val leaving = Outcome.Success(MachineStatus(MachineStage.REBOOTING, false, emptyList()))
+        kit.session.statusScript[node] = ArrayDeque(listOf(leaving, Outcome.Success(Fixtures.runningStatus())))
+        follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).take(2).toList()
+        follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).take(1).toList()
+        assertTrue(kit.seen.isSettling(setOf(kit.cluster.id), setOf(node)))
+        kit.time.advanceBy(FollowMachineWrite.READY_FOR)
+        assertFalse(kit.seen.isSettling(setOf(kit.cluster.id), setOf(node)))
     }
 
     @Test

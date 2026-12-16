@@ -40,6 +40,14 @@ BEGIN
     WHERE old.seq >= coalesce((SELECT seq FROM action_log ORDER BY seq DESC LIMIT 1 OFFSET 4999), 0);
 END;
 
+-- Its CHECK, as a trigger: SQLDelight reads no CHECK on a column that a migration adds.
+CREATE TRIGGER action_log_ca_is_a_fingerprint
+BEFORE INSERT ON action_log
+WHEN new.ca_sha256 IS NOT NULL AND (length(new.ca_sha256) != 64 OR new.ca_sha256 GLOB '*[^0-9a-f]*')
+BEGIN
+    SELECT RAISE(ABORT, 'ca_sha256 is no SHA-256');
+END;
+
 insert:
 INSERT INTO action_log (at, attempt, cluster_id, cluster_name, roles, node, hostname, action, outcome, detail, ca_sha256)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
@@ -47,23 +55,22 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- Both queries below name one machine as SameMachine.isIn does: in the cluster with this CA (a row from before the CA was
 -- kept: sent through one of its registrations), at one of these addresses or under this hostname.
 
--- Every row of the newest attempt on one machine that was sent: one with a started row.
-selectLatestSent:
+-- Every row of each attempt on one machine that was sent: one with a started row. Oldest first.
+selectSent:
 SELECT * FROM action_log
-WHERE attempt = (
+WHERE attempt IN (
   SELECT attempt FROM action_log
   WHERE outcome = 'STARTED' AND ((ca_sha256 = :ca) OR (ca_sha256 IS NULL AND cluster_id IN :registrations))
     AND (node IN :nodes OR (length(hostname) > 0 AND hostname = :hostname))
-  ORDER BY seq DESC LIMIT 1
 )
 ORDER BY seq;
 
--- Every row of each attempt on one machine whose started row is later than :since, oldest first.
+-- Every row of each attempt on one machine that was sent or answered later than :since, oldest first.
 selectSentSince:
 SELECT * FROM action_log
 WHERE attempt IN (
   SELECT attempt FROM action_log
-  WHERE outcome = 'STARTED' AND at > :since AND ((ca_sha256 = :ca) OR (ca_sha256 IS NULL AND cluster_id IN :registrations))
+  WHERE outcome != 'NOT_SENT' AND at > :since AND ((ca_sha256 = :ca) OR (ca_sha256 IS NULL AND cluster_id IN :registrations))
     AND (node IN :nodes OR (length(hostname) > 0 AND hostname = :hostname))
 )
 ORDER BY seq;

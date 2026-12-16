@@ -46,8 +46,8 @@ class SqlActionLog(
     }
 
     /** The queries say in SQL what [SameMachine.isIn] says of a row. */
-    override fun observeLatestSent(machine: SameMachine): Flow<List<ActionLogEntry>> =
-        queries.selectLatestSent(machine.cluster.ca.sha256Hex, machine.registrations(), machine.nodes, machine.hostname)
+    override fun observeSent(machine: SameMachine): Flow<List<ActionLogEntry>> =
+        queries.selectSent(machine.cluster.ca.sha256Hex, machine.registrations(), machine.nodes, machine.hostname)
             .asFlow().mapToList(context).map { rows -> rows.mapNotNull(::entry) }
 
     override suspend fun sentSince(machine: SameMachine, since: Instant): List<ActionLogEntry> = withContext(context) {
