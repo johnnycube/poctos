@@ -3,8 +3,11 @@
   hugo.yaml mounts ../docs/releases to assets/releases; this adapter makes one page per file, so the notes have a
   single source. Newer versions get lower weights and come first.
 
+  The website starts with 1.0.0: the notes of 0.x stay in the repository and get no page, and neither do those of a
+  prerelease (v1.1.0-rc1.md). Until there is a v1.0.0.md the section has no page but its list.
+
   The description of a page, for search results, is the start of its notes, 160 characters at most:
-  "poctos 0.2.0 release notes: it is the first release that changes a cluster. …"
+  "poctos 1.2.0 release notes: it shows the time of each etcd snapshot. …"
 */ -}}
 {{- range resources.Match "releases/v*.md" -}}
   {{- $file := path.Base .Name -}}
@@ -14,6 +17,7 @@
   {{- if ne (len $parts) 3 -}}
     {{- errorf "release notes %q: expected v<major>.<minor>.<patch>.md" .Name -}}
   {{- end -}}
+  {{- if or (in $version "-") (eq (index $parts 0) "0") -}}{{- continue -}}{{- end -}}
   {{- $rank := add (mul (int (index $parts 0)) 1000000) (mul (int (index $parts 1)) 1000) (int (index $parts 2)) -}}
   {{- $name := printf "poctos %s" $version -}}
   {{- $start := index (split (strings.TrimSpace .Content) "\n\n") 0 -}}

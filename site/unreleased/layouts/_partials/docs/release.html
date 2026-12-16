@@ -1,13 +1,5 @@
 {{- /*
-  Before the first released version of the guide there is none to name: the newest release of the app, from its notes in
-  docs/releases, so that the preview can name one and link to its notes. Mounted until `shared/versions.py cut 1.0.0`.
+  Before the first released version of the guide: the release the preview describes. Its notes, docs/releases/v1.0.0.md,
+  are written last, so until then the preview's link to them leads nowhere. Mounted until `shared/versions.py cut 1.0.0`.
 */ -}}
-{{- $newest := "" -}}
-{{- $rank := -1 -}}
-{{- range resources.Match "releases/v*.md" -}}
-  {{- $version := strings.TrimPrefix "v" (strings.TrimSuffix ".md" (path.Base .Name)) -}}
-  {{- $parts := split $version "." -}}
-  {{- $this := add (mul (int (index $parts 0)) 1000000) (mul (int (index $parts 1)) 1000) (int (index $parts 2)) -}}
-  {{- if gt $this $rank }}{{ $rank = $this }}{{ $newest = $version }}{{ end -}}
-{{- end -}}
-{{- return $newest -}}
+{{- return "1.0.0" -}}
