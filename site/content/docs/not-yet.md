@@ -26,11 +26,12 @@ What may come later, and what is not planned, is on the [Roadmap](../roadmap/).
 
 Automated tests run before every release. Beside them, this was tried by hand up to December 2026:
 
-| Where | What |
-| --- | --- |
-| A phone with Android 17, with a signed release | An update kept the clusters. Unlock by fingerprint and by PIN. The links of the About screen. The QR code of a cluster made with Talos 1.15, read by the camera. The first screen after a cold start came in half a second (the median of 20 starts) |
-| Throwaway virtual machines with Talos 1.14.8 | 20 reboots and several shutdowns of a worker, sent and followed by poctos's own code, but not from the app on a phone |
-| Android emulators | The import, reading, the lock, TalkBack, large fonts and the tablet layout |
+- **On a phone with Android 17, with a signed release:** an update kept the clusters. Unlock by fingerprint and by PIN. The
+  links of the About screen. The QR code of a cluster made with Talos 1.15, read by the camera. The first screen after a
+  cold start came in half a second (the median of 20 starts).
+- **On throwaway virtual machines with Talos 1.14.8:** 20 reboots and several shutdowns of a worker, sent and followed by
+  poctos's own code, but not from the app on a phone.
+- **On Android emulators:** the import, reading, the lock, TalkBack, large fonts and the tablet layout.
 
 Release builds refuse to keep the vault's key in software. So the unlock on the phone also shows that its key sits in
 secure hardware. Which kind of hardware was not checked.

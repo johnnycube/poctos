@@ -36,7 +36,7 @@ apart by the role under it.
 | Writes | The machine refuses every one, and poctos offers none | Allowed by the machine, and still behind poctos's [write window](../writes/) |
 | Lost phone | Read access only; no secrets | The key can change the machines |
 
-The machine enforces the first row of that table, not the app. Talos reads the role from the certificate on every
+The machine enforces the **Writes** row of that table, not the app. Talos reads the role from the certificate on every
 call to its API and refuses what the role does not allow, whatever poctos does. An `os:reader` certificate cannot
 reboot or shut down a machine, and a bug in the app or a tap by mistake cannot change that. poctos does not even
 offer the writes for it: the machine's Actions say "This certificate's role, os:reader, may not reboot or shut

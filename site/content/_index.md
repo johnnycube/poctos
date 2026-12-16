@@ -70,13 +70,6 @@ rows:
       you turn it on.
     link: docs/refresh/
     linkText: Refresh
-  - state: notyet
-    name: Tried on many devices
-    text: >-
-      A signed release ran on one phone with Android 17; most other checks ran on emulators. Not tried yet: a reboot
-      sent from a phone to a real machine, and a real tablet.
-    link: docs/not-yet/#what-was-tested-and-how
-    linkText: What was tested, and how
   - state: works
     name: Logs and dmesg
     text: >-
@@ -105,6 +98,13 @@ rows:
       fingerprint or screen lock opens, after a confirmation that names the machine. No upgrade or reset.
     link: docs/writes/
     linkText: Writes
+  - state: notyet
+    name: Tried on many devices
+    text: >-
+      A signed release ran on one phone with Android 17; most other checks ran on emulators. Not tried yet: a reboot
+      sent from a phone to a real machine, and a real tablet.
+    link: docs/not-yet/#what-was-tested-and-how
+    linkText: What was tested, and how
   - state: notyet
     name: Kubernetes view
     text: None. That is what [pock8s](https://pock8s.johanneskueber.com) is for; the member list opens it there.
