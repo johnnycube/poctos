@@ -104,9 +104,9 @@ builds strip the app's log calls. See [Privacy](/privacy/).
 
 ## Releases and supply chain
 
-- The maintainer builds, signs and publishes every release by hand, on their own computer, from a signed tag.
-  Every release is signed with the same key, which is not pock8s's;
-  [check its fingerprint](/docs/install/#verify-the-apk) before you install.
+- The maintainer builds, signs and publishes every release by hand, on their own computer, from a signed tag. Every
+  release is signed with the same key, which is not pock8s's; [check its fingerprint](/docs/install/#verify-the-apk)
+  before you install.
 - Every dependency of the build, the Talos API client library included, is checked against pinned SHA-256 sums, and
   the CI actions are pinned by commit.
 - The app's only exported component is its launcher activity. The QR scanner is an activity of its own that no other
@@ -147,9 +147,8 @@ A useful report contains:
   access to an unlocked or locked device,
 - the impact, and steps or a test that reproduce it.
 
-I answer as soon as I can. Fixes are developed in private
-and published once a fixed release is available. Reporters are credited unless they prefer
-otherwise.
+I answer as soon as I can. Fixes are developed in private and published once a fixed release is available. Reporters are
+credited unless they prefer otherwise.
 
 Problems in the Talos API client library, talos-kmp, belong to its own security policy{{% source-public %}}
 ([talos-kmp](https://github.com/johnnycube/talos-kmp)){{% /source-public %}}. If you are unsure where a problem lives, report it to poctos.

@@ -1,6 +1,6 @@
 <!--
-  Draft for the next release. Rename to v<version>.md when the release is cut; the site and the release workflow read
-  only v*.md.
+  Draft for the next release. Rename to v<version>.md when the release is cut; the site and
+  tools/check-release.py read only v*.md.
 -->
 
 ## Changed

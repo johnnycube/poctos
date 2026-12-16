@@ -28,14 +28,14 @@ security policy. If you are unsure where a problem lives, report it here.
 
 ## Supported versions
 
-Only the latest release receives security fixes. The app is at 0.x: there are no long-term support branches.
+Only the latest release receives security fixes. There are no long-term support branches.
 
 ## Verifying a release
 
 Release APKs are attached to the GitHub Releases of this repository with their SHA-256. The maintainer builds, signs and
-publishes them by hand, on their own computer, from a tag signed with their SSH key; no workflow does it today, and only
-0.1.0 came from one. So what you trust is the maintainer's key and computer, and there are two ways to check them: the
-certificate, and a build of your own. Every release is signed with the same key, which is not pock8s's; its certificate's SHA-256
+publishes them by hand, on their own computer, from a tag signed with their SSH key. No workflow holds the signing key.
+So what you trust is the maintainer's key and computer, and there are two ways to check them: the certificate, and a
+build of your own. Every release is signed with the same key, which is not pock8s's; its certificate's SHA-256
 fingerprint is
 
 ```
@@ -47,13 +47,14 @@ another key is not from this project.
 
 To see that an APK was built from the published source, build the tag yourself and compare the two with
 `tools/compare-apks.py`, which names every file that differs but for the signature. `docs/RELEASING.md`, "Reproduce a
-release", has the steps and what is known to differ.
+release", has the steps and what is known to differ. The workflow `verify-release.yml` does the same on GitHub when the
+maintainer starts it for a tag.
 
 ## Scope
 
 In scope: everything in this repository, including the vault and app lock, the import of talosconfig files and
 pasted text, the CA pinning and mutual TLS through talos-kmp, the handling of untrusted text from machines, the
-release signing and the build's supply chain (Gradle wrapper, dependency verification, CI and release workflows).
+release signing and the build's supply chain (Gradle wrapper, dependency verification, the workflows).
 
 Out of scope: vulnerabilities in Android, Talos Linux or third-party dependencies themselves. Report those upstream,
 but do tell us if poctos uses a dependency in a way that makes it exploitable. Attacks that need root access to the

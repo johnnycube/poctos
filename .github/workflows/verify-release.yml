@@ -1,0 +1,175 @@
+name: Verify a release
+
+# Builds the unsigned APK of a release tag and compares it with the APK of the GitHub Release, byte for byte but the
+# signature (docs/RELEASING.md, "Reproduce a release"). It signs and publishes nothing, and knows no signing key: the
+# maintainer does both on their own computer. Started by hand only.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build and compare, for example v1.0.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.tag }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+# Actions are pinned by commit, with the release in a comment, as in ci.yml.
+
+jobs:
+  verify:
+    name: Build the tag and compare
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      # The certificate of the release key (docs/RELEASING.md). The comparison leaves the signature out, so who signed is
+      # checked by itself.
+      EXPECTED_SIGNER_SHA256: '2E:5B:D2:5F:AF:2C:3E:41:10:6E:89:E5:0C:AA:96:C3:EC:D9:F5:B3:4A:A7:BF:05:6C:F3:2D:9B:82:D4:E3:57'
+      BUILD_TOOLS: '37.0.0'
+    steps:
+      - name: Check the tag's name
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tags look like v1.2.3, got '$TAG'."
+            exit 1
+          fi
+
+      # The comparison itself comes from the commit the run started on: an old tag may have none.
+      - name: Check out the comparison
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tool
+          sparse-checkout: tools
+          persist-credentials: false
+
+      - name: Check out poctos at the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: poctos
+          persist-credentials: false
+
+      # The release was built against the talos-kmp tag named in .github/talos-kmp-ref of the tagged commit.
+      - name: Read the talos-kmp tag
+        id: talos
+        run: |
+          file=poctos/.github/talos-kmp-ref
+          mapfile -t lines < "$file"
+          if [[ "${#lines[@]}" != 1 || ! "${lines[0]}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$file must hold one talos-kmp release tag like v1.2.3 and nothing else."
+            exit 1
+          fi
+          echo "ref=${lines[0]}" >> "$GITHUB_OUTPUT"
+
+      # refs/tags/ makes the checkout fail if the name is not a tag of talos-kmp.
+      - name: Check out talos-kmp at its tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: johnnycube/talos-kmp
+          ref: refs/tags/${{ steps.talos.outputs.ref }}
+          path: talos-kmp
+          # Needed while talos-kmp is private. Empty without the secret: then the workflow's own token reads the public one.
+          ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
+          persist-credentials: false
+
+      # The distribution matters: the JDK's zlib shows in the APK.
+      - name: Set up JDK 27
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '27'
+          verify-signature: true
+
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;$BUILD_TOOLS" | tail -n 5
+
+      # No Gradle cache: nothing that another run wrote can reach the APK.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+          validate-wrappers: true
+
+      # As in ci.yml, which says why.
+      - name: Fit the build into the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_home"
+          {
+            echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8'
+            echo 'kotlin.compiler.execution.strategy=in-process'
+            echo 'org.gradle.workers.max=2'
+          } >> "$gradle_home/gradle.properties"
+
+      - name: Build the unsigned APK
+        working-directory: poctos
+        timeout-minutes: 40
+        run: ./gradlew --no-build-cache :app-android:assembleRelease --stacktrace
+
+      - name: Compare with the published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          TALOS_KMP_REF: ${{ steps.talos.outputs.ref }}
+        run: |
+          {
+            echo "## $TAG"
+            echo
+            echo "poctos at $(git -C poctos rev-parse HEAD), talos-kmp $TALOS_KMP_REF at $(git -C talos-kmp rev-parse HEAD)"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Only a plain 404 means that there is no release; any other failure ends the run.
+          if ! gh api "repos/$GH_REPO/releases/tags/$TAG" > /dev/null 2> "$RUNNER_TEMP/release.txt"; then
+            if grep -q 'HTTP 404' "$RUNNER_TEMP/release.txt"; then
+              echo "There is no release for $TAG yet: the APK was built and compared with nothing." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/release.txt"
+            echo "::error::GitHub did not say whether there is a release for $TAG."
+            exit 1
+          fi
+
+          apk="poctos-${TAG#v}.apk"
+          mkdir published
+          gh release download "$TAG" --dir published --pattern "$apk" --pattern "$apk.sha256"
+          (cd published && sha256sum -c "$apk.sha256")
+
+          failed=0
+          expected="$(tr -d ':' <<< "$EXPECTED_SIGNER_SHA256" | tr 'A-F' 'a-f')"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose --print-certs "published/$apk" > "$RUNNER_TEMP/apksigner.txt"
+          # Every signer of every scheme must be the release key.
+          mapfile -t signers < <(grep -E '^(Signer #[0-9]+|V[0-9.]+ Signer): certificate SHA-256 digest: ' "$RUNNER_TEMP/apksigner.txt" | sed 's/.*digest: //' | sort -u)
+          if [[ "${#signers[@]}" == 1 && "${signers[0]}" == "$expected" ]]; then
+            echo "The published APK is signed by the release key alone." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::The published APK is not signed by the release key $EXPECTED_SIGNER_SHA256 alone."
+            echo "**The published APK is not signed by the release key alone.**" >> "$GITHUB_STEP_SUMMARY"
+            failed=1
+          fi
+
+          if ! python3 tool/tools/compare-apks.py "published/$apk" poctos > "$RUNNER_TEMP/compare.txt" 2>&1; then
+            echo "::error::The published APK is not the one this build gives, or could not be compared."
+            failed=1
+          fi
+          cat "$RUNNER_TEMP/compare.txt"
+          {
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/compare.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"

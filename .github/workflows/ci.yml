@@ -12,7 +12,8 @@ on:
         required: false
         default: main
 
-# The job only reads, and it never signs: its release APK is unsigned. release.yml signs and publishes a tag.
+# The job only reads, and it never signs: its release APK is unsigned. No workflow signs or publishes: the
+# maintainer does, on their own computer (docs/RELEASING.md).
 permissions:
   contents: read
 
@@ -32,7 +33,7 @@ defaults:
 # The app includes the client library as a composite build from ../talos-kmp, so the library is checked out beside the
 # app. While talos-kmp is private the checkout uses the read-only deploy key in the secret TALOS_KMP_DEPLOY_KEY, which a
 # pull request from a fork does not get. Once talos-kmp is public no secret is needed (docs/RELEASING.md, "CI").
-# CI builds against talos-kmp's main; a release builds against the talos-kmp tag in .github/talos-kmp-ref (release.yml).
+# CI builds against talos-kmp's main; a release builds against the talos-kmp tag in .github/talos-kmp-ref.
 # Linux only: the app ships for Android.
 
 jobs:
@@ -77,10 +78,13 @@ jobs:
         working-directory: talos-kmp
         run: echo "talos-kmp at $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # The comparison of two APKs behind "Reproduce a release" (docs/RELEASING.md); it is no part of the Gradle build.
-      - name: Test the APK comparison
+      # The comparison of two APKs behind "Reproduce a release" and the check before a tag (docs/RELEASING.md). They are
+      # no part of the Gradle build.
+      - name: Test the release tools
         working-directory: poctos
-        run: python3 tools/compare_apks_test.py
+        run: |
+          python3 tools/compare_apks_test.py
+          python3 tools/check_release_test.py
 
       - name: Set up JDK 27
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0

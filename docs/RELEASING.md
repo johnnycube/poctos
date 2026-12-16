@@ -1,17 +1,17 @@
 # Releasing poctos
 
 A release is a signed `v<version>` tag in this repository and a GitHub Release with the signed APK, which Obtainium can
-follow. The APK is built, signed and published on the maintainer's own computer ("Build and publish"). The workflow
-`.github/workflows/release.yml` can do the same from the tag; it published 0.1.0 only, because none of its later runs
-started. Nothing is published to a store.
+follow. The maintainer builds, signs and publishes the APK on their own computer ("Build and publish"). No workflow signs or
+publishes one, and the signing key is not on GitHub. `.github/workflows/verify-release.yml`, started by hand, builds a tag
+again and compares the result with the published APK. Nothing is published to a store.
 
 F-Droid is not part of 1.0: it follows once the repository is public, and then carries the same signature as the GitHub
 releases, through reproducible builds (`docs/ROADMAP.md`, "Distribution and signing"). Google Play is not part of 1.0. If
 it follows later, it gets its own key, Play App Signing with a key that Google generates plus a separate upload key; the
 release key below is never uploaded to Google.
 
-A fork signs with a key of its own and has to change the application id, the certificate in `release.yml` and in this
-document, and the name.
+A fork signs with a key of its own and has to change the application id, the certificate in
+`verify-release.yml`, `SECURITY.md` and this document, and the name.
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
 (for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`, for
@@ -68,52 +68,37 @@ cache under `.gradle/configuration-cache`. Keystores and password files are git-
 ### Backup
 
 Losing the key means no update can ever be installed over an existing installation: every user would have to
-uninstall, which deletes the vault and all imported clusters. A leaked key lets anyone ship an "update". The copy in
-the GitHub secrets cannot be read back, so it is no backup.
+uninstall, which deletes the vault and all imported clusters. A leaked key lets anyone ship an "update".
 
 - The maintainer keeps a backup of the keystore and its password apart from the working copy. Never put either into a
-  cloud drive, a repository or a chat; the repository secrets are the only other online copy.
+  cloud drive, a repository, a chat or a secret of a workflow.
 - After restoring or copying the key, check it: `keytool -list -v -storetype PKCS12 -keystore <keystore>
   -storepass:file <password file>` must show the alias `poctos` and the certificate SHA-256 above.
-- If the key is ever leaked, stop releasing with it, delete the secrets and rotate it with `apksigner rotate`: the
+- If the key is ever leaked, stop releasing with it and rotate it with `apksigner rotate`: the
   signing lineage that the v3 scheme carries lets installed apps accept updates signed with the new key. A lost key
   cannot be recovered or rotated.
 
-## Secrets
+## The one secret
 
-The workflows know three secrets (Settings, Secrets and variables, Actions). No workflow creates or prints them, and a
-pull request from a fork gets none of them.
-
-| Secret | Content | Used by |
-| --- | --- | --- |
-| `TALOS_KMP_DEPLOY_KEY` | private half of a read-only deploy key of johnnycube/talos-kmp, only while that repository is private | `ci.yml`, `release.yml` |
-| `RELEASE_KEYSTORE_BASE64` | the keystore, base64 | `release.yml` |
-| `RELEASE_KEYSTORE_PASSWORD` | the store and key password | `release.yml` |
+The workflows know one secret (Settings, Secrets and variables, Actions), and only while talos-kmp is private:
+`TALOS_KMP_DEPLOY_KEY`, the private half of a read-only deploy key of johnnycube/talos-kmp. `ci.yml` and
+`verify-release.yml` check the library out with it. A pull request from a fork does not get it ("CI").
 
 ```
 ssh-keygen -t ed25519 -N "" -C "poctos CI, read-only" -f talos-kmp-deploy
 gh repo deploy-key add talos-kmp-deploy.pub --repo johnnycube/talos-kmp --title "poctos CI (read-only)"
 gh secret set TALOS_KMP_DEPLOY_KEY --repo johnnycube/poctos < talos-kmp-deploy
 shred -u talos-kmp-deploy talos-kmp-deploy.pub
-
-base64 -w0 "$POCTOS_RELEASE_KEYSTORE" | gh secret set RELEASE_KEYSTORE_BASE64 --repo johnnycube/poctos
-gh secret set RELEASE_KEYSTORE_PASSWORD --repo johnnycube/poctos < "$POCTOS_RELEASE_KEYSTORE_PASSWORD_FILE"
 ```
 
-`gh repo deploy-key add` creates a read-only key unless `--allow-write` is given; do not give it. The workflow writes
-the password into a file, and the build drops a trailing line break of a password file, so the line break that the
-password file may end with does no harm.
-
-Anyone who can push a workflow to this repository can read its repository secrets. With more than one person who can push,
-the two signing secrets belong into an environment `release` that only `v*` tags may deploy to, with
-`environment: release` at the build job of `release.yml`.
+`gh repo deploy-key add` creates a read-only key unless `--allow-write` is given; do not give it.
 
 ## Release steps
 
 1. **Prepare.** On `main`: `versionName` and `versionCode` in `app-android/build.gradle.kts` are the new version
-   (see "Versions"), `docs/releases/v<version>.md` holds the release notes, `README.md` and the maintainer's task list say
-   what the release contains, and `.github/talos-kmp-ref` names the talos-kmp tag the app was tested against. The
-   workflow refuses a tag whose notes are missing or whose `versionName` differs.
+   (see "Versions"), `docs/releases/v<version>.md` holds the release notes, `README.md` (and the backlog, where
+   there is one) says what the release contains, and `.github/talos-kmp-ref` names the talos-kmp tag the app was tested
+   against.
 
    From 1.0.0 on, a new minor or major version also needs its guide on the website, in the same commit: see "The
    website" below. A 0.x release needs nothing there.
@@ -128,19 +113,23 @@ the two signing secrets belong into an environment `release` that only `v*` tags
 
 4. **Push `main`** and wait until CI is green on the release commit (`gh run watch`).
 
-5. **Tag the app,** signed, at that commit, and push the tag:
+5. **Check the commit, then tag it,** signed, and push the tag. `tools/check-release.py` reads the commit, not the working
+   tree. It refuses a tag that exists, missing notes, a `versionName` that is not the tag's, a `versionCode` that is not
+   higher than that of every earlier tag, and a `../talos-kmp` that does not stand at the tag in `.github/talos-kmp-ref`.
+   It compares with the tags of this clone, so fetch them first:
 
    ```
+   git fetch --tags && tools/check-release.py v0.1.0 &&
    git tag -s v0.1.0 -m "poctos 0.1.0"
    git tag -v v0.1.0
    git push origin v0.1.0
    ```
 
-6. **Build and publish** on your own computer, see below. If a run of `release.yml` starts for the tag, let it finish and
-   publish nothing by hand: it does the same, and only one of the two can create the release.
+6. **Build and publish** on your own computer, see below.
 
 7. **Check the published release:** download the APK, run the commands of "Verify" below, and check it on a phone
-   ("Check a release on a phone").
+   ("Check a release on a phone"). Then let GitHub build it once more: `gh workflow run verify-release.yml -f tag=v0.1.0`,
+   see "What the workflow compares".
 
 A fix in the code needs a new version; a tag is never moved.
 
@@ -158,25 +147,18 @@ gh release create v0.1.0 --repo johnnycube/poctos --title "poctos 0.1.0" --verif
   --notes-file ../../../../docs/releases/v0.1.0.md poctos-0.1.0.apk poctos-0.1.0.apk.sha256
 ```
 
-`releaseApk` fails without the key. The `build` of this command signs too, because the command names `releaseApk`;
+The release is neither a draft nor a prerelease, because Obtainium skips prereleases by default, and its APK is the only
+`.apk` in it. `releaseApk` fails without the key. The `build` of this command signs too, because the command names `releaseApk`;
 `./gradlew build` alone would not.
 
-### What the workflow does
+### What the workflow compares
 
-The build job of `release.yml` checks that the secrets exist and that the tag looks like `v1.2.3`, checks out the app at
-the tag, reads `.github/talos-kmp-ref` (one line, a tag like `v1.2.3`, anything else fails the run), checks out talos-kmp
-at `refs/tags/<that tag>` and checks that its `build.gradle.kts` has the same version. Then it checks the release notes and
-`versionName`, and runs `./gradlew build` without the key, so tests, screenshots and lint gate the release. Then it writes
-the keystore and password into `$RUNNER_TEMP` (mode 0600), runs `:app-android:releaseApk`, and removes both files and stops
-the Gradle daemon, also when a step failed. Before anything is published it verifies that there is exactly one APK named
-`poctos-<version>.apk`, its checksum, that the only signer is the certificate above (hard-coded in the workflow), that v2
-and v3 signatures are present, and that the package is `io.github.johnnycube.poctos` with the tag's `versionName`. The job
-summary records the poctos and talos-kmp commits. It uses no Gradle cache. The publish job, the only one with
-`contents: write`, gets the APK as an artifact and runs `gh release create --verify-tag` with the notes file: not a draft
-and not a prerelease, because Obtainium skips prereleases by default, and with the APK as the only `.apk` asset.
-
-A run that failed for a reason outside the code (a missing secret, a network error) can be repeated with
-`gh workflow run release.yml -f tag=v0.1.0`, as long as no release exists for the tag.
+`.github/workflows/verify-release.yml` is started by hand with the name of a tag. It checks out poctos at the tag and talos-kmp
+at the tag named in `.github/talos-kmp-ref`, and builds the unsigned APK with Temurin 27 and without any cache. If there is a
+GitHub Release for the tag, it downloads its APK, checks the checksum and that the release key alone signed it, and compares
+the two with `tools/compare-apks.py`; the run fails if they differ, and the result stands in its summary. If there is none yet,
+the summary says so. It has read permission only, signs nothing and publishes nothing. It runs no test: that is `ci.yml`.
+It has not run on GitHub yet. A release that was not built with Temurin, such as 0.6.0, will differ ("Reproduce a release").
 
 ### Verify
 
@@ -206,7 +188,7 @@ signature. The build needs no key. What it needs:
 
 | What | Version | Pinned in |
 | --- | --- | --- |
-| JDK | Eclipse Temurin 27 | `release.yml` ("Set up JDK 27"), the major version only |
+| JDK | Eclipse Temurin 27 | `verify-release.yml` ("Set up JDK 27"), the major version only |
 | Android SDK | platform `android-37.2`, build tools `37.0.0` | `gradle/libs.versions.toml` |
 | Gradle, plugins, libraries | as the source says | the wrapper's checksum and `gradle/verification-metadata.xml` |
 | talos-kmp | the tag in `.github/talos-kmp-ref`, checked out beside poctos | the tagged commit of poctos |
@@ -253,7 +235,8 @@ Pacific/Kiritimati, the language Turkish, umask 077, two processors instead of t
 build with Temurin 25 differed in the 58 files and the two profiles above, only in how they are compressed. A
 fourth with a strip tool in the place of the NDK's (LLVM 22, not the NDK's own) was the same bit for bit. The tag
 v0.6.0, rebuilt the second way with Homebrew's JDK and a `.git` file as in a worktree, is identical to the published
-0.6.0 apart from the signature. Not done yet: Temurin 27, another machine, and an APK of the release workflow.
+0.6.0 apart from the signature. Not done yet: Temurin 27, another machine, and a run of
+`verify-release.yml`.
 
 ### The minified check
 
@@ -426,8 +409,8 @@ GitHub release; the website gives the notes of 0.x no page.
 
 **A prerelease tag changes nothing either.** On a tag with a hyphen, such as `v1.0.0-rc1` or `v1.1.0-rc1`, the workflow
 checks and deploys nothing, and started by hand on such a tag it stops in `versions.py labels`. A prerelease is never cut,
-never the version the website shows, and its notes get no page. `release.yml` refuses such a tag, so there is no GitHub
-release for it.
+never the version the website shows, and its notes get no page. `tools/check-release.py` refuses such a tag, so there
+is no GitHub release for it.
 
 **1.0.0 starts it.** Everything here belongs into the release commit, before the tag, in this order. `cut` publishes
 `site/content` as it is, and after it a correction must be made twice, in `site/content` and in `site/versions/v1.0/content`:
@@ -482,13 +465,18 @@ grep -rnEi 'private (repo|for now)|(is|are|stay) private|private until|still pri
 | `site/content/accessibility.md`, `security.md` | `source-public` blocks | Nothing: they show by themselves |
 | `licences_intro` in `feature-shell`'s `strings.xml` | "The source is published with poctos 1.0." | True from that day; say it without the version if you like. Its goldens change with it |
 | `README.md`, "What it does not do yet", "Build", "License" | F-Droid; "Both repositories are private until 1.0."; "The source will be published with poctos 1.0." | Change all three |
-| This document | F-Droid at the top; talos-kmp's deploy key in "Secrets" and "CI"; "Both repositories must be open to you" in "Reproduce a release"; this section | Change them; the deploy key goes when talos-kmp is public |
-| `docs/ROADMAP.md`, "Distribution and signing"; the maintainer's task list, the rows on F-Droid and on the public repository and the notes on them; `docs/spec.md`, "Decided for later versions" and "Open in pock8s" (the repositories are private) | Until when the repository is private | Change them. "The repositories stay private" at the releases of the backlog is history and stays |
-| `.github/workflows/ci.yml`, `release.yml` | talos-kmp's deploy key: the `ssh-key` line in both, the step "Check whether talos-kmp can be read" in `ci.yml`, the key in `release.yml`'s check of the secrets | Remove them once talos-kmp is public, with the secret and the deploy key. Public first: without the key the checkout needs a public library |
+| This document | F-Droid at the top; talos-kmp's deploy key in "The one secret" and "CI"; "Both repositories must be open to you" in "Reproduce a release"; this section | Change them; the deploy key goes when talos-kmp is public |
+| `docs/ROADMAP.md`, "Distribution and signing"; the backlog, where there is one, the rows on F-Droid and on the public repository; `docs/spec.md`, "Decided for later versions" and "Open in pock8s" (the repositories are private) | Until when the repository is private | Change them. "The repositories stay private" at the releases of the backlog is history and stays |
+| `.github/workflows/ci.yml`, `verify-release.yml` | talos-kmp's deploy key: the `ssh-key` line in both, and the step "Check whether talos-kmp can be read" in `ci.yml` | Remove them once talos-kmp is public, with the secret and the deploy key. Public first: without the key the checkout needs a public library |
 | `.github/ISSUE_TEMPLATE/`, `CONTRIBUTING.md` | Nothing of a private repository; their links work from that day | Nothing |
 
 `SECURITY.md` is written for a public repository already: GitHub's private vulnerability reporting has to be turned on in
 the repository's settings for it to be true.
+
+**When the tags are pushed to a new repository,** switch Actions off there before the first push, and on again only when all
+tags are there. GitHub takes a workflow from the commit that was pushed, and the tags up to v0.6.0 hold an older workflow that
+builds, signs and publishes at every `v*` tag. For the same reason a ruleset should keep `v*` tags to the maintainer: whoever
+may push a tag also chooses the workflows that run for it.
 
 **After 1.0.0,** every new minor or major version is cut the same way (`cut 1.1.0`, the check, `git add site`), with its notes
 in `docs/releases/`, and the guides of the older minors stay under `/vX.Y/`. A patch release needs no cut: the website reads
@@ -508,8 +496,8 @@ can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 
 `.github/workflows/ci.yml` runs `./gradlew build` on Linux for every push to `main`, every pull request and on
 demand. It never signs: the release APK it builds is unsigned. It checks out this repository and johnnycube/talos-kmp
 side by side, because the app includes the library from `../talos-kmp`. The library ref is `main` unless the manual
-run's `talos-kmp-ref` input names a branch, tag or commit; the job summary records the library commit. The release
-workflow ignores that input and builds against `.github/talos-kmp-ref` only.
+run's `talos-kmp-ref` input names a branch, tag or commit; the job summary records the library commit. `verify-release.yml` builds
+against the tag in `.github/talos-kmp-ref` only.
 
 A pull request from a fork gets no secret, so the build needs none. While talos-kmp is private, though, a workflow's own
 token cannot read it, and both workflows check it out with the read-only deploy key `TALOS_KMP_DEPLOY_KEY`. Without that
@@ -517,8 +505,7 @@ secret `ci.yml` looks whether the library can be read without a key: if so it bu
 says why, and that the change is not at fault. Once talos-kmp is public, delete the secret, the deploy key and the `ssh-key`
 lines. If Dependabot is enabled before that, add the deploy key as a Dependabot secret of the same name.
 
-Both workflows run on Linux only. Their permissions are `contents: read` (the release's publish job alone gets
-`contents: write`), every action is pinned to a commit with its release in a comment, the same pins as pock8s,
+Both workflows run on Linux only. Their permissions are `contents: read`, every action is pinned to a commit with its release in a comment, the same pins as pock8s,
 checkouts do not persist credentials, and `setup-gradle` validates the wrapper jars. Gradle checks every dependency
 against `gradle/verification-metadata.xml` (see `CONTRIBUTING.md`, "Dependencies"). On failure, test reports, lint reports and the
 screenshot differences are uploaded as the `reports` artifact.
