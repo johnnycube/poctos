@@ -20,8 +20,8 @@ plugins {
 
 // Release signing, see docs/RELEASING.md. Only an invocation that names the task releaseApk signs: build, check and
 // assembleRelease build the unsigned APK and read no key file, with or without a keystore on the machine. For releaseApk
-// the key is read from outside the repository (default ~/keys/poctos); each setting can be overridden by a Gradle
-// property or an environment variable of the same name. Without a keystore releaseApk refuses to run.
+// the key is read from outside the repository: POCTOS_RELEASE_KEYSTORE names it, as a Gradle property or an environment
+// variable. Without it releaseApk refuses to run.
 val releaseSigning = ReleaseSigning.resolve(
     requested = ReleaseSigning.requested(gradle.startParameter.taskNames),
     setting = { name -> providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull },
@@ -64,7 +64,7 @@ android {
             create("release") {
                 storeFile = releaseKey.keystore
                 storeType = "pkcs12"
-                // One password for store and key (owner decision, docs/RELEASING.md).
+                // One password for store and key (docs/RELEASING.md).
                 storePassword = releaseKey.password
                 keyAlias = releaseKey.alias
                 keyPassword = releaseKey.password
@@ -131,7 +131,7 @@ android {
 }
 
 androidComponents {
-    // Release hygiene (security review, finding 24). A debuggable release must not even configure, so the check sits
+    // Release hygiene. A debuggable release must not even configure, so the check sits
     // on the finalized DSL; the merged manifest check below catches what libraries or manifest edits add.
     finalizeDsl { extension ->
         val release = extension.buildTypes.getByName("release")
@@ -146,9 +146,9 @@ androidComponents {
         }
     }
 
-    // The licence texts travel in every APK (P2-19, P2-20): ui-kit/licenses (fonts and glyph sets) and app-android/licenses
+    // The licence texts travel in every APK: ui-kit/licenses (fonts and glyph sets) and app-android/licenses
     // (libraries, the Talos protocol definitions and the index of the licence screen), unchanged, as the assets under
-    // licenses/, where the in-app screen shows them (Q49). The repository keeps the one source.
+    // licenses/, where the in-app screen shows them. The repository keeps the one source.
     val licenceSource = files(ApkLicences.SOURCES.map { rootProject.layout.projectDirectory.dir(it) })
     onVariants { variant ->
         val copy = tasks.register<LicenceAssets>("${variant.name}LicenceAssets") { licences.from(licenceSource) }
@@ -223,7 +223,7 @@ androidComponents {
             allowedExported.set(setOf("io.github.johnnycube.poctos.app.MainActivity"))
             // Only the system and the shell hold DUMP; the profile installer receiver of androidx uses it.
             allowedGuardPermissions.set(setOf("android.permission.DUMP"))
-            // pock8s, for "Open in pock8s" (P2-8); no other app can be seen.
+            // pock8s, for "Open in pock8s"; no other app can be seen.
             allowedQueries.set(setOf("io.github.johnnycube.pock8s"))
             report.set(layout.buildDirectory.file("reports/release-manifest/${variant.name}.txt"))
         }
@@ -329,7 +329,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
-    // The QR scanner (P2-4): CameraX for the picture and the frames, ZXing to decode them on the device.
+    // The QR scanner: CameraX for the picture and the frames, ZXing to decode them on the device.
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)

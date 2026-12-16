@@ -14,7 +14,7 @@ import kotlin.test.assertTrue
 class ReleaseSigningTest {
     private val home: File = Files.createTempDirectory("home").toFile()
     private val project: File = Files.createTempDirectory("project").toFile()
-    private val defaultKeystore = File(home, "keys/poctos/release.jks")
+    private val keystore = File(home, "keys/release.jks")
 
     private fun resolve(vararg settings: Pair<String, String>) =
         ReleaseSigning.resolve(requested = true, setting = settings.toMap()::get, userHome = home, baseDir = project)
@@ -35,8 +35,8 @@ class ReleaseSigningTest {
 
     @Test
     fun `an invocation that does not ask for the key reads no setting and no file`() {
-        defaultKeystore.create()
-        File(defaultKeystore.path + ".password").create("s3cret\n")
+        keystore.create()
+        File(keystore.path + ".password").create("s3cret\n")
 
         val signing = ReleaseSigning.resolve(
             requested = false,
@@ -71,32 +71,32 @@ class ReleaseSigningTest {
         val signing = resolve()
 
         assertIs<ReleaseSigning.Unsigned>(signing)
-        assertTrue(signing.reason.contains(defaultKeystore.path))
+        assertTrue(signing.reason.contains(ReleaseSigning.KEYSTORE))
     }
 
     @Test
-    fun `the default keystore signs with the password file beside it and the default alias`() {
-        defaultKeystore.create()
-        File(defaultKeystore.path + ".password").create("s3cret\n")
+    fun `a keystore signs with the password file beside it and the default alias`() {
+        keystore.create()
+        File(keystore.path + ".password").create("s3cret\n")
 
-        val key = assertIs<ReleaseSigning.Key>(resolve())
+        val key = assertIs<ReleaseSigning.Key>(resolve(ReleaseSigning.KEYSTORE to keystore.path))
 
-        assertEquals(defaultKeystore, key.keystore)
+        assertEquals(keystore, key.keystore)
         assertEquals("s3cret", key.password)
         assertEquals("poctos", key.alias)
     }
 
     @Test
     fun `only the trailing line break of a password file is dropped`() {
-        defaultKeystore.create()
-        File(defaultKeystore.path + ".password").create(" pass word \r\n")
+        keystore.create()
+        File(keystore.path + ".password").create(" pass word \r\n")
 
-        assertEquals(" pass word ", assertIs<ReleaseSigning.Key>(resolve()).password)
+        assertEquals(" pass word ", assertIs<ReleaseSigning.Key>(resolve(ReleaseSigning.KEYSTORE to keystore.path)).password)
     }
 
     @Test
     fun `settings override keystore, password file and alias`() {
-        val keystore = File(project, "keys/other.p12").create()
+        val other = File(project, "keys/other.p12").create()
         File(home, "pw.txt").create("from-file")
 
         val key = assertIs<ReleaseSigning.Key>(
@@ -107,17 +107,17 @@ class ReleaseSigningTest {
             ),
         )
 
-        assertEquals(keystore, key.keystore)
+        assertEquals(other, key.keystore)
         assertEquals("from-file", key.password)
         assertEquals("other", key.alias)
     }
 
     @Test
     fun `a password setting wins over every password file`() {
-        defaultKeystore.create()
-        File(defaultKeystore.path + ".password").create("from-file")
+        keystore.create()
+        File(keystore.path + ".password").create("from-file")
 
-        val key = assertIs<ReleaseSigning.Key>(resolve(ReleaseSigning.PASSWORD to "from-setting"))
+        val key = assertIs<ReleaseSigning.Key>(resolve(ReleaseSigning.KEYSTORE to keystore.path, ReleaseSigning.PASSWORD to "from-setting"))
 
         assertEquals("from-setting", key.password)
     }
@@ -137,27 +137,27 @@ class ReleaseSigningTest {
 
     @Test
     fun `a keystore without a password is a misconfiguration`() {
-        defaultKeystore.create()
+        keystore.create()
 
-        assertIs<ReleaseSigning.Misconfigured>(resolve())
+        assertIs<ReleaseSigning.Misconfigured>(resolve(ReleaseSigning.KEYSTORE to keystore.path))
     }
 
     @Test
     fun `an empty password file is a misconfiguration`() {
-        defaultKeystore.create()
-        File(defaultKeystore.path + ".password").create("\n")
+        keystore.create()
+        File(keystore.path + ".password").create("\n")
 
-        assertIs<ReleaseSigning.Misconfigured>(resolve())
+        assertIs<ReleaseSigning.Misconfigured>(resolve(ReleaseSigning.KEYSTORE to keystore.path))
     }
 
     @Test
     fun `a password file that cannot be read is a misconfiguration that names the file and nothing else`() {
-        defaultKeystore.create()
-        val passwordFile = File(defaultKeystore.path + ".password").create("s3cret")
+        keystore.create()
+        val passwordFile = File(keystore.path + ".password").create("s3cret")
 
         val signing = ReleaseSigning.resolve(
             requested = true,
-            setting = { null },
+            setting = mapOf(ReleaseSigning.KEYSTORE to keystore.path)::get,
             userHome = home,
             baseDir = project,
             readText = { file -> throw FileNotFoundException("$file (Permission denied)") },
@@ -169,7 +169,7 @@ class ReleaseSigningTest {
     /** The command line is words: `help --task releaseApk` names the task and does not run it. */
     @Test
     fun `a key that was read stops a build that does not run releaseApk`() {
-        val key = ReleaseSigning.Key(defaultKeystore, "s3cret", "poctos")
+        val key = ReleaseSigning.Key(keystore, "s3cret", "poctos")
         val task = ":app-android:releaseApk"
 
         assertNull(ReleaseSigning.refusal(key, listOf(":app-android:packageRelease", ":app-android:requireReleaseKey", task), task))
@@ -203,10 +203,10 @@ class ReleaseSigningTest {
 
     @Test
     fun `no message names the password`() {
-        defaultKeystore.create()
-        File(defaultKeystore.path + ".password").create("s3cret")
+        keystore.create()
+        File(keystore.path + ".password").create("s3cret")
 
-        val key = resolve()
+        val key = assertIs<ReleaseSigning.Key>(resolve(ReleaseSigning.KEYSTORE to keystore.path))
 
         assertFalse(key.toString().contains("s3cret"))
         assertFalse(resolve(ReleaseSigning.KEYSTORE to "/nowhere", ReleaseSigning.PASSWORD to "s3cret").toString().contains("s3cret"))

@@ -5,8 +5,8 @@ import java.io.IOException
 
 /**
  * Where the release key comes from (docs/RELEASING.md). The keystore and its password never live in the repository:
- * by default they sit in `~/keys/poctos` of the person who releases, and each setting can be overridden by a Gradle
- * property or an environment variable of the same name.
+ * whoever releases names the keystore in [KEYSTORE]. Each setting is a Gradle property or an environment variable of the
+ * same name.
  *
  * Only an invocation that names the task `releaseApk` signs. Every other one (`build`, `check`, `assembleRelease`)
  * builds the unsigned release APK and reads neither the settings nor a key file, on the machine that holds the key as
@@ -14,13 +14,13 @@ import java.io.IOException
  * `releaseApk`, settings that are present but incomplete never fall back to an unsigned APK silently.
  */
 sealed interface ReleaseSigning {
-    /** Store and key share one password (owner decision, docs/RELEASING.md). */
+    /** Store and key share one password (docs/RELEASING.md). */
     class Key(val keystore: File, val password: String, val alias: String) : ReleaseSigning {
         // Build logs and exception messages may print this object; the password must never appear there.
         override fun toString(): String = "Key(keystore=$keystore, alias=$alias)"
     }
 
-    /** The invocation does not ask for the key, or nothing is configured and the default keystore does not exist. */
+    /** The invocation does not ask for the key, or nothing is configured. */
     data class Unsigned(val reason: String) : ReleaseSigning
 
     /** Something is configured, but it cannot sign. Only the tasks that need the key fail, with [problem]. */
@@ -32,9 +32,6 @@ sealed interface ReleaseSigning {
         const val PASSWORD = "POCTOS_RELEASE_KEYSTORE_PASSWORD"
         const val KEY_ALIAS = "POCTOS_RELEASE_KEY_ALIAS"
         const val DEFAULT_ALIAS = "poctos"
-
-        /** The default keystore, relative to the user's home directory. Its password file sits beside it. */
-        const val DEFAULT_KEYSTORE = "keys/poctos/release.jks"
 
         /** The one task that signs (app-android/build.gradle.kts). */
         const val SIGNING_TASK = "releaseApk"
@@ -83,14 +80,10 @@ sealed interface ReleaseSigning {
             }
 
             val explicit = listOf(KEYSTORE, PASSWORD_FILE, PASSWORD, KEY_ALIAS).filter { value(it) != null }
-            val keystore = value(KEYSTORE)?.let(::path) ?: File(userHome, DEFAULT_KEYSTORE)
-            if (!keystore.isFile) {
-                return if (explicit.isEmpty()) {
-                    Unsigned("No release keystore at $keystore.")
-                } else {
-                    Misconfigured("${explicit.joinToString()} set, but the release keystore $keystore is not a file.")
-                }
-            }
+            if (explicit.isEmpty()) return Unsigned("$KEYSTORE is not set, so there is no release keystore.")
+            val keystore = value(KEYSTORE)?.let(::path)
+                ?: return Misconfigured("${explicit.joinToString()} set, but $KEYSTORE is not.")
+            if (!keystore.isFile) return Misconfigured("${explicit.joinToString()} set, but the release keystore $keystore is not a file.")
 
             val password = value(PASSWORD) ?: run {
                 val file = value(PASSWORD_FILE)?.let(::path) ?: File(keystore.path + ".password")
