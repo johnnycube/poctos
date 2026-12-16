@@ -4,7 +4,7 @@ description: What poctos and this website are built for, what is known not to wo
 ---
 
 This page says what the app and this website are built for, what is known not to work, what has not been checked,
-and where to report a problem. It claims no conformance level: the full accessibility pass of the app is still open.
+and where to report a problem. It claims no conformance level.
 
 ## The app
 
@@ -31,27 +31,21 @@ This is about poctos {{< version >}}.
 
 ### Known not to work yet
 
-These are known from reading the code and from measuring the colours. Contrast is given as measured; the target is
-3:1 for the parts of a control. Repairs are planned. No version is set for them; the [Roadmap](/docs/roadmap/)
-lists the full accessibility pass for 1.0.
+These are known from reading the code. Repairs are planned; no version is set for them.
 
 - **The question before a cluster is removed is not closed off for a screen reader.** It is drawn over Home, but
   TalkBack can still reach what lies behind it.
-- **Fixed heights.** The chips, the dock at the bottom, the breadcrumb and, on a tablet, the cluster tiles of the
+- **Fixed heights.** The dock at the bottom, the breadcrumb and, on a tablet, the cluster tiles of the
   rail (56 dp) have a fixed height. They do not grow with the font size, so large text can be cut off.
 - **Services of a machine.** The glyph of a service has no text for a screen reader. The row reads the state that
   Talos reports, for example `Running`, and not the word of the app's own verdict.
-- **Borders.** The border of chips and outlined buttons has 1.3:1 to 1.7:1 against its background.
 
-### Not checked yet
+### Checked, and not checked yet
 
-- No walk-through with TalkBack has been done yet, neither on a phone nor on a tablet.
-- Large font sizes, split screen and rotation have not been checked through all core flows.
-- The release build of 0.1.0 has only been used on one phone; the check of a release on a phone,
-  step by step, has not been run yet.
-
-The first two are part of the accessibility, large font and tablet pass that is planned for 1.0; see the
-[Roadmap](/docs/roadmap/).
+- A walk through the app with TalkBack, large fonts, split screen and rotation was done on emulators of a phone and a
+  tablet.
+- TalkBack has not been tried on a real phone or tablet.
+- A signed release has run on one real phone. No real tablet has been tried.
 
 ## This website
 

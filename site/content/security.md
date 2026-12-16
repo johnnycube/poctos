@@ -16,8 +16,7 @@ pock8s's, minus what does not apply to a Talos browser.
   that names the machine ([Writes](/docs/writes/)). With an `os:reader` certificate poctos cannot change anything.
 - The import recommends a certificate with the `os:reader` role, which is all poctos needs: it can read machine
   state, but not change anything or read secrets. Certificates with more rights (such as `os:operator` or `os:admin`),
-  or with a role poctos does not know, are imported only after a visible warning, and their role stays visible on Home
-  and
+  or with a role poctos does not know, are imported only after a visible warning, and their role stays visible on Home and
   in the cluster chip. See [Create a read-only talosconfig](/docs/add-cluster/#create-a-read-only-talosconfig).
 
 ## Server trust
@@ -74,8 +73,7 @@ poctos starts locked and locks again after 60 seconds in the background, when th
 device locks. On Android 14 and newer Android may pause poctos in the background; a lock that falls due then takes
 effect when you return, before anything is shown if the phone slept or the 60 seconds passed. Locking cancels every request that is running, so nothing it answers is shown, then closes the client
 of every cluster, which lets go of the decrypted client keys, and wipes the vault's key material. No request starts
-until you unlock. In 0.1.0 a request that was running at that moment still finished, within 10 seconds, and its
-connection could then stay open for up to five minutes.
+until you unlock.
 Details: [Lock and vault](/docs/app-lock/).
 
 ## On the screen
@@ -158,7 +156,7 @@ Problems in the Talos API client library, talos-kmp, belong to its own security 
 
 ### Supported versions
 
-Only the latest release receives security fixes. poctos is at 0.x: there are no long-term support branches.
+Only the latest release receives security fixes. There are no long-term support branches.
 
 ### Scope
 
