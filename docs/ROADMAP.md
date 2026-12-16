@@ -110,7 +110,7 @@ Decided by the owner on 7 December 2026.
 | Channel | When | Signed with |
 | --- | --- | --- |
 | GitHub Releases, followed by Obtainium | Today; Obtainium is tried in 0.2 (P2-10) | The owner's release key for poctos (`docs/RELEASING.md`). It is not pock8s's key |
-| F-Droid | After the repositories go public (P9-5). Not part of 1.0 | The same release key. With a reproducible build (P9-3, not checked yet) F-Droid can build the app from source and ship the APK that carries the owner's signature |
+| F-Droid | After the repositories go public (P9-5). Not part of 1.0 | The same release key. With a reproducible build (P9-3; `docs/RELEASING.md`, "Reproduce a release") F-Droid can build the app from source and ship the APK that carries the owner's signature |
 | Google Play | Not part of 1.0. It can follow later | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
 
 GitHub Releases with Obtainium are the first-class channel today, and F-Droid joins it once the repository is public.

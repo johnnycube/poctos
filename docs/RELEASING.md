@@ -177,6 +177,62 @@ aapt2 dump badging poctos-0.1.0.apk | head -1
   at the lock screen there. "The minified check" runs the same code on an emulator; "Check a release on a phone" is
   the part only a real device can answer.
 
+### Reproduce a release
+
+Anyone can build the APK of a release from its source and compare it with the published one, byte for byte, all but the
+signature. The build needs no key. What it needs is the toolchain of the release workflow:
+
+| What | Version | Pinned in |
+| --- | --- | --- |
+| JDK | Eclipse Temurin 27 | `release.yml` ("Set up JDK 27"), the major version only |
+| Android SDK | platform `android-37.2`, build tools `37.0.0` | `gradle/libs.versions.toml` |
+| Gradle, plugins, libraries | as the source says | the wrapper's checksum and `gradle/verification-metadata.xml` |
+| talos-kmp | the tag in `.github/talos-kmp-ref`, checked out beside poctos | the tagged commit of poctos |
+
+```
+V=1.0.0
+git clone --branch "v$V" https://github.com/johnnycube/poctos
+git clone --branch "$(cat poctos/.github/talos-kmp-ref)" https://github.com/johnnycube/talos-kmp
+cd poctos
+./gradlew --no-build-cache :app-android:assembleRelease
+tools/compare-apks.py "<the downloaded>/poctos-$V.apk" .
+```
+
+Both repositories must be open to you; until they are public only their owner can do this. The last line must print
+`IDENTICAL apart from the signature`. `tools/compare-apks.py` (Python 3, nothing else) takes two APKs, or a checkout
+with one release APK built in it, and otherwise names each file that differs: in content, compression, time, mode,
+order or alignment. It leaves out the signing block, the zeros that align it and the offset it moves, and refuses a
+signing block that holds anything but signatures. It does not check who signed: that is `apksigner verify` under
+"Verify". Compare the unsigned APK as the build wrote it: `apksigner sign` aligns every file anew.
+
+**0.6.0** holds a file that a build from a clone does not match, `META-INF/version-control-info.textproto`. The Android
+Gradle plugin wrote the commit into it, or one of two errors when it found no `.git` folder: 0.6.0 was built in a git
+worktree. Later releases leave it out. The releases before 0.6.0 were not compared.
+
+**What depends on the machine:**
+
+- **The JDK's zlib.** The Android Gradle plugin compresses with the zlib of the JDK that runs Gradle: 58 files
+  (the app's assets, Java resources) and the two baseline profiles, which hold compressed data. Temurin has the classic
+  zlib; Homebrew's JDK uses zlib-ng, which packs the same bytes differently. An APK built with the one is not
+  identical to an APK built with the other, though every file unpacks to the same content. So build a release with
+  Temurin, also by hand ("Fallback" below). 0.6.0 is not: it was matched with Homebrew's 27.0.1.1.
+- **The Android SDK packages:** Gradle checks `aapt2` and R8, which come from Maven, but not the platform and the build
+  tools.
+- **An installed NDK.** With one, the plugin strips the native libraries; without one it packs them as they are. The
+  libraries come stripped, so LLVM's strip changed none of them.
+
+The folder, the user, the home, the time zone, the language, the umask, the number of processors and the time of the
+build made no difference in the run below.
+
+Last run: 16 December 2026, on the code after 0.6.0 with talos-kmp `v0.5.0`. Two builds of `assembleRelease` without
+the build cache, each from empty outputs, on one Linux machine with Homebrew's JDK 27.0.1.1, gave the same unsigned APK,
+bit for bit. The second one had another folder and path length, user, home, Gradle home and SDK path, the time zone
+Pacific/Kiritimati, the language Turkish, umask 077, two processors instead of three and no parallel projects. A third
+build with Temurin 25 differed in the 58 files and the two profiles above, only in how they are compressed. A
+fourth with a strip tool in the place of the NDK's (LLVM 22, not the NDK's own) was the same bit for bit. The tag
+v0.6.0, rebuilt the second way with Homebrew's JDK and a `.git` file as in a worktree, is identical to the published
+0.6.0 apart from the signature. Not done yet: Temurin 27, another machine, and an APK of the release workflow.
+
 ### The minified check
 
 R8 removes what the code does not call, and Bouncy Castle finds its algorithms by class name, which R8 cannot see.
@@ -362,8 +418,9 @@ the phone on USB debugging and `$ANDROID_HOME/build-tools/37.0.0/` on the path:
 
 ### Fallback: build and publish locally
 
-If CI cannot release, the owner's machine can, with both repositories checked out side by side, JDK 27 and the
-Android SDK (platform 37.2, build tools 37.0.0):
+If CI cannot release, the owner's machine can, with both repositories checked out side by side, Temurin 27 (another
+JDK may give an APK nobody else can match, see "Reproduce a release") and the Android SDK (platform 37.2, build tools
+37.0.0):
 
 ```
 git checkout --detach v0.1.0
