@@ -96,8 +96,7 @@ shred -u talos-kmp-deploy talos-kmp-deploy.pub
 ## Release steps
 
 1. **Prepare.** On `main`: `versionName` and `versionCode` in `app-android/build.gradle.kts` are the new version
-   (see "Versions"), `docs/releases/v<version>.md` holds the release notes, `README.md` (and the backlog, where
-   there is one) says what the release contains, and `.github/talos-kmp-ref` names the talos-kmp tag the app was tested
+   (see "Versions"), `docs/releases/v<version>.md` holds the release notes, `README.md` says what the release contains, and `.github/talos-kmp-ref` names the talos-kmp tag the app was tested
    against.
 
    From 1.0.0 on, a new minor or major version also needs its guide on the website, in the same commit: see "The
@@ -466,7 +465,7 @@ grep -rnEi 'private (repo|for now)|(is|are|stay) private|private until|still pri
 | `licences_intro` in `feature-shell`'s `strings.xml` | "The source is published with poctos 1.0." | True from that day; say it without the version if you like. Its goldens change with it |
 | `README.md`, "What it does not do yet", "Build", "License" | F-Droid; "Both repositories are private until 1.0."; "The source will be published with poctos 1.0." | Change all three |
 | This document | F-Droid at the top; talos-kmp's deploy key in "The one secret" and "CI"; "Both repositories must be open to you" in "Reproduce a release"; this section | Change them; the deploy key goes when talos-kmp is public |
-| `docs/ROADMAP.md`, "Distribution and signing"; the backlog, where there is one, the rows on F-Droid and on the public repository; `docs/spec.md`, "Decided for later versions" and "Open in pock8s" (the repositories are private) | Until when the repository is private | Change them. "The repositories stay private" at the releases of the backlog is history and stays |
+| `docs/ROADMAP.md`, "Distribution and signing"; `docs/spec.md`, "Decided for later versions" and "Open in pock8s" (the repositories are private) | Until when the repository is private | Change them. |
 | `.github/workflows/ci.yml`, `verify-release.yml` | talos-kmp's deploy key: the `ssh-key` line in both, and the step "Check whether talos-kmp can be read" in `ci.yml` | Remove them once talos-kmp is public, with the secret and the deploy key. Public first: without the key the checkout needs a public library |
 | `.github/ISSUE_TEMPLATE/`, `CONTRIBUTING.md` | Nothing of a private repository; their links work from that day | Nothing |
 
