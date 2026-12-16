@@ -21,6 +21,7 @@ import io.github.johnnycube.poctos.app.clipboard.ProvideClipboard
 import io.github.johnnycube.poctos.app.clipboard.pasteTalosconfig
 import io.github.johnnycube.poctos.app.lock.LockGate
 import io.github.johnnycube.poctos.app.platform.ProvideKeyboardPrivacy
+import io.github.johnnycube.poctos.app.platform.ProvideScreenReader
 import io.github.johnnycube.poctos.data.vault.KeySecurityLevel
 import io.github.johnnycube.poctos.feature.clusters.AddClusterIntent
 import io.github.johnnycube.poctos.feature.clusters.AddClusterScreen
@@ -45,7 +46,9 @@ import io.github.johnnycube.poctos.feature.shell.licences.LicenceTextRoute
 import io.github.johnnycube.poctos.feature.shell.licences.LicencesRoute
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.clipboard.rememberCopySensitiveText
+import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
 import io.github.johnnycube.poctos.ui.layout.AdaptiveLayout
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
@@ -65,36 +68,40 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { ShortcutOverview() }) {
+    // Above the lock, whose screen replaces all others: an unlock finds the focus where it was.
+    val memory = rememberFocusMemory()
     PoctosTheme(if (isSystemInDarkTheme()) ThemeVariant.DARK else ThemeVariant.LIGHT) {
         ProvideClipboard(graph.sensitiveClipboard) {
             ProvideKeyboardPrivacy {
-                AdaptiveLayout {
-                    val lock = graph.appLock
-                    val state by lock.state.collectAsStateWithLifecycle()
-                    val keyLevel by graph.credentialVault.securityLevel.collectAsStateWithLifecycle()
-                    val scope = rememberCoroutineScope()
-                    // The canvas and the content colour every screen expects at the root (`Themed` in ui-testing does the same).
-                    // Test tags double as resource ids so the instrumented tests can tell the lock screen from the shell.
-                    Surface(
-                        modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
-                        color = PoctosTheme.colors.canvas,
-                        contentColor = PoctosTheme.colors.text,
-                    ) {
-                        LockGate(
-                            state = state,
-                            softwareKeys = keyLevel == KeySecurityLevel.SOFTWARE,
-                            onUnlock = lock::unlock,
-                            onFocused = lock::unlockOnResume,
-                            onResetVault = {
-                                scope.launch {
-                                    // A cluster without its key in the vault cannot connect, so the reset removes the clusters too.
-                                    graph.credentialVault.reset()
-                                    graph.clusterRepository.observeAll().first().forEach { graph.clusterRepository.remove(it.id) }
-                                    lock.unlock()
-                                }
-                            },
+                ProvideScreenReader(memory) {
+                    AdaptiveLayout {
+                        val lock = graph.appLock
+                        val state by lock.state.collectAsStateWithLifecycle()
+                        val keyLevel by graph.credentialVault.securityLevel.collectAsStateWithLifecycle()
+                        val scope = rememberCoroutineScope()
+                        // The canvas and the content colour every screen expects at the root (`Themed` in ui-testing does the same).
+                        // Test tags double as resource ids so the instrumented tests can tell the lock screen from the shell.
+                        Surface(
+                            modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
+                            color = PoctosTheme.colors.canvas,
+                            contentColor = PoctosTheme.colors.text,
                         ) {
-                            Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) { Unlocked(graph, shortcuts) }
+                            LockGate(
+                                state = state,
+                                softwareKeys = keyLevel == KeySecurityLevel.SOFTWARE,
+                                onUnlock = lock::unlock,
+                                onFocused = lock::unlockOnResume,
+                                onResetVault = {
+                                    scope.launch {
+                                        // A cluster without its key in the vault cannot connect, so the reset removes the clusters too.
+                                        graph.credentialVault.reset()
+                                        graph.clusterRepository.observeAll().first().forEach { graph.clusterRepository.remove(it.id) }
+                                        lock.unlock()
+                                    }
+                                },
+                            ) {
+                                Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) { Unlocked(graph, shortcuts, memory) }
+                            }
                         }
                     }
                 }
@@ -104,8 +111,10 @@ fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { Shortcut
 }
 
 @Composable
-private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview) {
-    val keys = remember { ScreenKeys(unlocked = { graph.appLock.unlocked }, canceled = { it.nativeKeyEvent.isCanceled }) }
+private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview, memory: FocusMemory) {
+    val keys = remember(memory) {
+        ScreenKeys(unlocked = { graph.appLock.unlocked }, canceled = { it.nativeKeyEvent.isCanceled }, memory = memory)
+    }
     val shell = viewModel { ShellViewModel(createSavedStateHandle(), graph.shellUseCases) }
     val state by shell.state.collectAsStateWithLifecycle()
     BackHandler(enabled = state.consumesBack) { shell.back() }

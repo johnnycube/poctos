@@ -103,7 +103,7 @@ class LicencesInShellUiTest {
         onNodeWithTag(LicencesTags.row("bouncycastle")).assertIsDisplayed()
         open("jetbrains-mono")
         onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey("file-NerdFonts-LICENSE.txt")
-        onNodeWithTag(LicencesTags.TEXT_BACK).assertDoesNotExist()
+        onNodeWithTag(LicencesTags.TEXT_BACK).assertIsNotDisplayed()
         onRoot().performKeyInput { pressKey(Key.Escape) }
         // Not scrolled back to the top: the row far down the list is still where it was.
         onNodeWithTag(LicencesTags.row("bouncycastle")).assertIsDisplayed()

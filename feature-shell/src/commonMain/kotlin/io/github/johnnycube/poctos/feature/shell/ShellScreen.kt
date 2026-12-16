@@ -4,20 +4,35 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.feature.shell.home.HomeScreen
 import io.github.johnnycube.poctos.feature.shell.home.RemovalQuestion
 import io.github.johnnycube.poctos.feature.shell.home.RemoveFocus
+import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.activity.LocalPaneHandoff
 import io.github.johnnycube.poctos.ui.activity.PaneHandoff
@@ -26,13 +41,16 @@ import io.github.johnnycube.poctos.ui.context.ContextBreadcrumb
 import io.github.johnnycube.poctos.ui.context.ContextDock
 import io.github.johnnycube.poctos.ui.context.ContextRail
 import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import io.github.johnnycube.poctos.ui.keys.KeyHost
 import io.github.johnnycube.poctos.ui.keys.KeyPane
 import io.github.johnnycube.poctos.ui.keys.SHELL_RANK
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
 import io.github.johnnycube.poctos.ui.keys.offersKeys
+import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
+import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 
 object ShellTags {
@@ -59,13 +77,15 @@ fun ShellScreen(
     state: ShellState,
     onIntent: (ShellIntent) -> Unit,
     modifier: Modifier = Modifier,
-    keys: ScreenKeys = remember { ScreenKeys() },
+    keys: ScreenKeys = rememberFocusMemory().let { memory -> remember { ScreenKeys(memory = memory) } },
     emptyDetail: @Composable (Route) -> Unit = {},
     routeContent: @Composable (Route) -> Unit = {},
 ) {
     val layoutClass = LocalLayoutClass.current
+    val short = LocalShortWindow.current
+    val screens = remember(state.stack) { screensOf(state.stack) }
     val removeFocus = remember { RemoveFocus() }
-    val actions = remember(onIntent, state.bar.cluster?.id) { actionsOf(state, onIntent) }
+    val actions = remember(onIntent, state.bar.cluster?.id) { actionsOf(state, onIntent, keys.memory) }
     val content: @Composable (Route) -> Unit = { route ->
         if (route == Route.Home) {
             HomeScreen(
@@ -86,19 +106,37 @@ fun ShellScreen(
             .fillMaxSize()
             .background(PoctosTheme.colors.canvas)
             .testTag(ShellTags.ROOT),
+        screens = screens,
     ) {
         Box(Modifier.offersKeys(shellKeys(state, onIntent), SHELL_RANK))
-        if (layoutClass == LayoutClass.EXPANDED) {
+        // The bars, and on a phone held sideways the camera, which would stand in the middle of a line.
+        val clear = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        if (usesRail(layoutClass, short)) {
+            val typing = rememberTypingInLittleHeight()
             Row(Modifier.fillMaxSize()) {
                 ContextRail(state.bar, state.rail, actions)
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    ContextBreadcrumb(state.bar, actions, Modifier.statusBarsPadding())
-                    PaneArea(state, layoutClass, content, emptyDetail, Modifier.weight(1f))
+                Column(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(clear.only(WindowInsetsSides.Top))) {
+                    if (!typing) ContextBreadcrumb(state.bar, actions)
+                    PaneArea(
+                        state,
+                        screens,
+                        layoutClass,
+                        content,
+                        emptyDetail,
+                        Modifier.weight(1f).windowInsetsPadding(clear.only(WindowInsetsSides.End)),
+                    )
                 }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                PaneArea(state, layoutClass, content, emptyDetail, Modifier.weight(1f).statusBarsPadding())
+                PaneArea(
+                    state,
+                    screens,
+                    layoutClass,
+                    content,
+                    emptyDetail,
+                    Modifier.weight(1f).windowInsetsPadding(clear.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
+                )
                 ContextDock(state.bar, actions)
             }
         }
@@ -106,14 +144,41 @@ fun ShellScreen(
     }
 }
 
+/** The rail where the window is wide; also in a short one that is wide enough, where a dock would take a row of the list. */
+private fun usesRail(layoutClass: LayoutClass, short: Boolean): Boolean =
+    layoutClass == LayoutClass.EXPANDED || (short && layoutClass == LayoutClass.MEDIUM)
+
+/** The on-screen keyboard is open in a window so low that it leaves a few lines: the breadcrumb gives its place to them. */
+@Composable
+private fun rememberTypingInLittleHeight(): Boolean {
+    val density = LocalDensity.current
+    val low = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < LowWindow
+    val ime = WindowInsets.ime
+    val open by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
+    return low && open
+}
+
+/** Every phone held sideways, no tablet. */
+private val LowWindow = 480.dp
+
+/**
+ * The open screens by name, the top one last. Home is always the first: every other root goes back to it, so it keeps
+ * the row it was left by.
+ */
+private fun screensOf(stack: DrillStack): List<String> =
+    (if (stack.root == Route.Home) stack.routes else listOf(Route.Home) + stack.routes).map { it.toString() }
+
 /** What the shell's own keys do now. A cluster that is not there has no key, and on Home there is nothing to go back to. */
 private fun shellKeys(state: ShellState, onIntent: (ShellIntent) -> Unit): Map<AppKey, () -> Unit> = buildMap {
     AppKey.clusters.zip(state.rail.clusters).forEach { (key, cluster) -> put(key) { onIntent(ShellIntent.OpenCluster(cluster.id)) } }
     if (state.consumesBack) put(AppKey.BACK) { onIntent(ShellIntent.Back) }
 }
 
-private fun actionsOf(state: ShellState, onIntent: (ShellIntent) -> Unit) = ContextBarActions(
-    onHome = { onIntent(ShellIntent.GoHome) },
+private fun actionsOf(state: ShellState, onIntent: (ShellIntent) -> Unit, memory: FocusMemory) = ContextBarActions(
+    onHome = {
+        memory.startsAnew(Route.Home.toString())
+        onIntent(ShellIntent.GoHome)
+    },
     onCluster = { state.bar.cluster?.let { onIntent(ShellIntent.OpenCluster(it.id)) } },
     onSelectCluster = { onIntent(ShellIntent.OpenCluster(it)) },
     onAddCluster = { onIntent(ShellIntent.AddCluster) },
@@ -121,19 +186,26 @@ private fun actionsOf(state: ShellState, onIntent: (ShellIntent) -> Unit) = Cont
 
 /**
  * One or two panes from the drill stack. Each route keeps its saveable state (scroll position) while it is off screen,
- * so popping back or resizing restores it. Each pane slot has its own [PaneHandoff], so a new machine beside the list
+ * so popping back or resizing restores it, until the route is closed: opened again it starts at
+ * its top. Each pane slot has its own [PaneHandoff], so a new machine beside the list
  * can keep showing the old one until its first answer arrives.
  */
 @Composable
 private fun PaneArea(
     state: ShellState,
+    screens: List<String>,
     layoutClass: LayoutClass,
     routeContent: @Composable (Route) -> Unit,
     emptyDetail: @Composable (Route) -> Unit,
     modifier: Modifier,
 ) {
-    val panes = PaneLayout.panesFor(state.stack, layoutClass)
+    val panes = PaneLayout.panesFor(state.stack, layoutClass, LocalShortWindow.current)
     val holder = rememberSaveableStateHolder()
+    val before = remember { mutableStateOf(screens) }
+    LaunchedEffect(screens) {
+        (before.value - screens.toSet()).forEach(holder::removeState)
+        before.value = screens
+    }
     val primaryHandoff = remember { PaneHandoff() }
     val secondaryHandoff = remember { PaneHandoff() }
     val pane: @Composable (Route, PaneHandoff) -> Unit = { route, handoff ->
@@ -143,19 +215,23 @@ private fun PaneArea(
     }
     val secondary = panes.secondary
     if (secondary == null && !panes.emptyDetail) {
-        KeyPane(0, modifier.fillMaxWidth().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
+        KeyPane(0, modifier.fillMaxWidth().testTag(ShellTags.PRIMARY_PANE), panes.primary.toString()) {
+            pane(panes.primary, primaryHandoff)
+        }
     } else {
         // The list keeps the narrower share beside a machine, which has the long values. On medium the empty pane gets the
         // same share, so opening a machine moves nothing; on expanded the list has pock8s's 1.4 to 1 beside the empty
         // pane, so a tablet shows the table, and goes to its rows when a machine opens.
         val listShare = PaneShares.list(layoutClass, machineOpen = secondary != null)
         Row(modifier.fillMaxWidth()) {
-            KeyPane(0, Modifier.weight(listShare).fillMaxHeight().testTag(ShellTags.PRIMARY_PANE)) { pane(panes.primary, primaryHandoff) }
+            KeyPane(0, Modifier.weight(listShare).fillMaxHeight().testTag(ShellTags.PRIMARY_PANE), panes.primary.toString()) {
+                pane(panes.primary, primaryHandoff)
+            }
             VerticalDivider(color = PoctosTheme.colors.line)
             val beside = Modifier.weight(1f - listShare).fillMaxHeight().testTag(ShellTags.SECONDARY_PANE)
             // The empty pane has nothing to press, so it is no place for the focus.
             if (secondary != null) {
-                KeyPane(1, beside) { pane(secondary, secondaryHandoff) }
+                KeyPane(1, beside, secondary.toString()) { pane(secondary, secondaryHandoff) }
             } else {
                 Box(beside) { emptyDetail(panes.primary) }
             }

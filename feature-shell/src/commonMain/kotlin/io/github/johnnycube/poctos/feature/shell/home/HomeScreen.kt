@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -86,11 +85,11 @@ import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
-import io.github.johnnycube.poctos.ui.keys.ReturnFocus
 import io.github.johnnycube.poctos.ui.keys.focusAfter
-import io.github.johnnycube.poctos.ui.keys.rememberReturnFocus
+import io.github.johnnycube.poctos.ui.keys.focusPlace
+import io.github.johnnycube.poctos.ui.keys.rememberLeaving
 import io.github.johnnycube.poctos.ui.keys.requestFocusIfThere
-import io.github.johnnycube.poctos.ui.keys.returnsFocus
+import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.ActionBesideOrBelow
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
@@ -145,7 +144,7 @@ fun HomeScreen(
     val manageFocus = remember { FocusRequester() }
     val importFocus = remember { FocusRequester() }
     val switch = remember { ManageSwitch() }
-    val returnFocus = rememberReturnFocus()
+    val leaving = rememberLeaving()
     FocusAfterRemove(managing, clusters, removeFocus, listState, manageFocus, importFocus)
     // Home can leave while a Remove has the focus; what it knew of that focus leaves with it.
     DisposableEffect(removeFocus) {
@@ -156,9 +155,9 @@ fun HomeScreen(
     }
     Box(modifier.fillMaxSize()) {
         if (ready && clusters.isEmpty()) {
-            EmptyHome(onIntent, importFocus, returnFocus)
+            EmptyHome(onIntent, importFocus, leaving)
         } else {
-            ClusterList(clusters, managing, onIntent, listState, manageFocus, switch, removeFocus, returnFocus, asking)
+            ClusterList(clusters, managing, onIntent, listState, manageFocus, switch, removeFocus, leaving, asking)
         }
         ModeAnnouncement(managing, switch)
     }
@@ -267,7 +266,7 @@ private fun ClusterList(
     manageFocus: FocusRequester,
     switch: ManageSwitch,
     removeFocus: RemoveFocus,
-    returnFocus: ReturnFocus,
+    leaving: (String) -> Unit,
     asking: ClusterId?,
 ) {
     val wide = LocalLayoutClass.current != LayoutClass.COMPACT
@@ -278,7 +277,7 @@ private fun ClusterList(
                     Text(
                         stringResource(Res.string.home_title),
                         style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.semantics { heading() },
+                        modifier = Modifier.screenTitle(),
                     )
                 },
                 actions = {
@@ -293,10 +292,10 @@ private fun ClusterList(
                         TextAction(
                             stringResource(Res.string.home_add_cluster),
                             onClick = {
-                                returnFocus.leavingBy(ADD_KEY)
+                                leaving(ADD_KEY)
                                 onIntent(ShellIntent.AddCluster)
                             },
-                            modifier = Modifier.testTag(HomeTags.ADD).returnsFocus(returnFocus, ADD_KEY),
+                            modifier = Modifier.focusPlace(HomeTags.ADD, key = ADD_KEY),
                             leading = {
                                 val size = 18.dp.scaledLikeText()
                                 Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(size))
@@ -309,23 +308,23 @@ private fun ClusterList(
             )
         }
         items(clusters, key = { it.badge.id.value }) { row ->
-            ClusterLine(row, wide, managing, onIntent, removeFocus, returnFocus, asking == row.badge.id)
+            ClusterLine(row, wide, managing, onIntent, removeFocus, leaving, asking == row.badge.id)
             HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
         }
-        item(key = ABOUT_KEY) { AboutAction(onIntent, returnFocus, Modifier.padding(start = 8.dp, top = 8.dp)) }
+        item(key = ABOUT_KEY) { AboutAction(onIntent, leaving, Modifier.padding(start = 8.dp, top = 8.dp)) }
     }
 }
 
 /** The way to About, at the foot of Home: out of the way of the clusters, always there, also with none imported. */
 @Composable
-private fun AboutAction(onIntent: (ShellIntent) -> Unit, returnFocus: ReturnFocus, modifier: Modifier = Modifier) {
+private fun AboutAction(onIntent: (ShellIntent) -> Unit, leaving: (String) -> Unit, modifier: Modifier = Modifier) {
     TextAction(
         stringResource(Res.string.home_about),
         onClick = {
-            returnFocus.leavingBy(ABOUT_KEY)
+            leaving(HomeTags.ABOUT)
             onIntent(ShellIntent.OpenAbout)
         },
-        modifier = modifier.testTag(HomeTags.ABOUT).returnsFocus(returnFocus, ABOUT_KEY),
+        modifier = modifier.focusPlace(HomeTags.ABOUT),
     )
 }
 
@@ -345,7 +344,7 @@ private fun ManageAction(managing: Boolean, onIntent: (ShellIntent) -> Unit, foc
             switch.asked = !managing
             onIntent(if (managing) ShellIntent.StopManaging else ShellIntent.StartManaging)
         },
-        modifier = Modifier.testTag(HomeTags.MANAGE).focusRequester(focus).semantics {
+        modifier = Modifier.focusPlace(HomeTags.MANAGE).focusRequester(focus).semantics {
             if (managing) stateDescription = state
         },
         reserve = listOf(manage, done),
@@ -359,20 +358,20 @@ private fun ClusterLine(
     managing: Boolean,
     onIntent: (ShellIntent) -> Unit,
     removeFocus: RemoveFocus,
-    returnFocus: ReturnFocus,
+    leaving: (String) -> Unit,
     asking: Boolean,
 ) {
     val colors = PoctosTheme.colors
     val badge = row.badge
     // A row opens its cluster; while managing it is text with Remove beside it, read as one before its Remove.
     val target = if (managing) {
-        Modifier.semantics(mergeDescendants = true) {}
+        Modifier.testTag(HomeTags.cluster(badge.name)).semantics(mergeDescendants = true) {}
     } else {
         Modifier
-            .returnsFocus(returnFocus, badge.id.value)
+            .focusPlace(HomeTags.cluster(badge.name), key = badge.id.value)
             .focusRing(colors.accent, RectangleShape, outset = 0.dp)
             .clickable(role = Role.Button) {
-                returnFocus.leavingBy(badge.id.value)
+                leaving(badge.id.value)
                 onIntent(ShellIntent.OpenCluster(badge.id))
             }
     }
@@ -380,7 +379,6 @@ private fun ClusterLine(
         Modifier
             .fillMaxWidth()
             .heightIn(min = Dimensions.ListRowMinHeight)
-            .testTag(HomeTags.cluster(badge.name))
             .then(target)
             // Remove brings its own margin inside its touch target; text alone keeps the screen inset.
             .padding(start = Dimensions.ScreenInset, end = if (managing) 4.dp else Dimensions.ScreenInset, top = 10.dp, bottom = 10.dp),
@@ -396,7 +394,7 @@ private fun ClusterLine(
                 onClick = { onIntent(ShellIntent.RequestRemoval(badge.id)) },
                 label = colors.textMuted,
                 modifier = Modifier
-                    .testTag(HomeTags.remove(badge.name))
+                    .focusPlace(HomeTags.remove(badge.name), key = "remove-${badge.id.value}")
                     .semantics { contentDescription = description }
                     .onFocusChanged { removeFocus.onRemove = it.hasFocus }
                     .focusAfter(asking),
@@ -507,7 +505,7 @@ fun RemovalQuestion(
     // Read only when Remove is pressed, so a question left by Cancel, the scrim, Esc or Back is never recorded.
     val focusInside = remember { mutableStateOf(false) }
     Overlay(
-        title = stringResource(Res.string.home_remove_title, row.badge.name),
+        title = stringResource(Res.string.home_remove_title, UntrustedString.of(row.badge.name).visibleText),
         placement = OverlayPlacement.forPalette(layoutClass),
         onDismiss = { onIntent(ShellIntent.CancelRemoval) },
         modifier = Modifier.onFocusChanged { focusInside.value = it.hasFocus },
@@ -538,7 +536,7 @@ fun RemovalQuestion(
 }
 
 @Composable
-private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequester, returnFocus: ReturnFocus) {
+private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequester, leaving: (String) -> Unit) {
     // Centred while it fits; scrolls at a large font size, so the import button can always be reached.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
@@ -553,7 +551,7 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
                 Text(
                     stringResource(Res.string.home_empty_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.semantics { heading() },
+                    modifier = Modifier.screenTitle(),
                 )
                 Text(
                     stringResource(Res.string.home_empty_body),
@@ -563,15 +561,15 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
                 Spacer(Modifier.size(4.dp))
                 PrimaryButton(
                     onClick = {
-                        returnFocus.leavingBy(ADD_KEY)
+                        leaving(ADD_KEY)
                         onIntent(ShellIntent.AddCluster)
                     },
-                    modifier = Modifier.testTag(HomeTags.IMPORT).focusRequester(importFocus).returnsFocus(returnFocus, ADD_KEY),
+                    modifier = Modifier.focusRequester(importFocus).focusPlace(HomeTags.IMPORT, key = ADD_KEY),
                 ) {
                     Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
                     Text(stringResource(Res.string.home_import), modifier = Modifier.padding(start = 8.dp))
                 }
-                AboutAction(onIntent, returnFocus, Modifier.align(Alignment.CenterHorizontally))
+                AboutAction(onIntent, leaving, Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
@@ -580,7 +578,8 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
 private const val DATE_LENGTH = 10
 private const val TITLE_KEY = "title"
 private const val ABOUT_KEY = "about"
-private const val ADD_KEY = "add"
+/** Add cluster, and the import of an empty Home: the same way out, whichever is there on the way back. */
+private const val ADD_KEY = "home-add"
 
 /** How long the announcement of a switch holds its text: long enough to be said, short enough to leave no stop. */
 private const val ANNOUNCED_FOR_MILLIS = 1_000L

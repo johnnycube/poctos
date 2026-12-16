@@ -20,7 +20,8 @@ the member list.
 
 ## Medium windows
 
-On a foldable or a phone in landscape the dock stays. The member list takes a little under half of the screen and
+On a foldable or a phone in landscape the dock stays. (A phone in landscape with large text is different, see
+[Large text](#large-text).) The member list takes a little under half of the screen and
 shows its rows; the rest says what opens there until you choose a machine. The machine then opens in its place, so the
 list does not move, and the open machine is marked. To sort, tap **Sort** above the rows; see [Members](../members/).
 
@@ -58,6 +59,9 @@ moves below the text. Hostnames, addresses and service
 names wrap onto more lines instead of being cut, and a dialog's text scrolls so its buttons can always be reached. A
 long failure in a row shows its first lines and **Show all**. Tables and the machine's two columns need more room as
 the text grows: at twice the size a foldable shows the member list as rows and the machine in one column.
+
+A phone held sideways with large text has little height. poctos then shows one screen at a time with the rail at the side,
+and the title and the buttons scroll away with the content. In a log a button at the top right brings them back.
 
 ## Light and dark
 

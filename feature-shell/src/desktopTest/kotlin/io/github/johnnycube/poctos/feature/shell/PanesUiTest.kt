@@ -1,5 +1,8 @@
 package io.github.johnnycube.poctos.feature.shell
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -10,11 +13,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -24,6 +32,7 @@ import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The member list and the machine beside it, as the shell lays them out. The routes are stand-ins with one control
@@ -103,6 +112,52 @@ class PanesUiTest {
         runOnIdle { layout = LayoutClass.MEDIUM }
         onNodeWithTag(PLACEHOLDER).assertExists()
         assertShare(PaneShares.MEDIUM)
+    }
+
+    /** A machine opened from the list starts at its top; coming back to it from what it opened finds the place it was left at. */
+    @Test
+    fun aMachineOpenedAnewStartsAtItsTopAndBackKeepsItsPlace() = runDesktopComposeUiTest(width = 400, height = 400) {
+        var state by mutableStateOf(withMachine)
+        val log = Route.Logs(machine.cluster, machine.node, machine.hostname, controlPlane = false)
+        setContent {
+            PoctosTheme {
+                ProvideLayoutClass(LayoutClass.COMPACT) {
+                    ShellScreen(state, onIntent = {}, routeContent = { route ->
+                        if (route is Route.Machine) {
+                            Column(Modifier.testTag(MACHINE).verticalScroll(rememberScrollState())) {
+                                repeat(50) { Text("line $it") }
+                            }
+                        }
+                    })
+                }
+            }
+        }
+        onNodeWithText("line 49").performScrollTo()
+        state = withMachine.copy(stack = withMachine.stack.push(log))
+        waitForIdle()
+        state = withMachine
+        waitForIdle()
+        onNodeWithText("line 49").assertIsDisplayed()
+        state = ShellSamples.members
+        waitForIdle()
+        state = withMachine
+        waitForIdle()
+        onNodeWithText("line 0").assertIsDisplayed()
+    }
+
+    /** A screen reader reads a pane to its end before the next, and both before the rail and the breadcrumb. */
+    @Test
+    fun eachPaneIsReadAsAWhole() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        setContent {
+            PoctosTheme {
+                ProvideLayoutClass(LayoutClass.EXPANDED) { ShellScreen(withMachine, onIntent = {}, routeContent = routeContent) }
+            }
+        }
+        fun group(tag: String) = generateSequence(onNodeWithTag(tag).fetchSemanticsNode()) { it.parent }
+            .first { it.config.getOrNull(SemanticsProperties.IsTraversalGroup) == true }
+            .config[SemanticsProperties.TraversalIndex]
+        assertTrue(group(LIST) < group(MACHINE))
+        assertTrue(group(MACHINE) < 0f, "before everything without an index")
     }
 
     private fun SemanticsNodeInteractionsProvider.assertShare(expected: Float) {

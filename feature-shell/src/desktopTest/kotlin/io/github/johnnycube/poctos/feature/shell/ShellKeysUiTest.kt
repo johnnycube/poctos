@@ -38,7 +38,7 @@ import kotlin.test.assertEquals
 /** The shell, Home, About and the lock screen by keyboard alone. */
 class ShellKeysUiTest {
     private val intents = mutableListOf<ShellIntent>()
-    private val keys = ScreenKeys()
+    private var keys = ScreenKeys()
 
     private fun variant(size: ScreenshotSize) = ScreenshotVariant(size, ScreenshotTheme.DARK)
 
@@ -59,6 +59,8 @@ class ShellKeysUiTest {
                 val state = if (managing) ShellSamples.managing else ShellSamples.home
                 val list = rows.map { if (managing) HomeTags.remove(it) else HomeTags.cluster(it) }
                 val home = listOf(HomeTags.MANAGE, HomeTags.ADD) + list + HomeTags.ABOUT
+                // A window of its own, or the focus of the last one would be brought back.
+                keys = ScreenKeys()
                 ScreenshotMatrix.render(variant(size), content = { Shell(state) }) {
                     // At the start the focus waits at the pane, so on a wide window the rail comes round at the end.
                     val expected = home + if (size == ScreenshotSize.EXPANDED) rail else dock

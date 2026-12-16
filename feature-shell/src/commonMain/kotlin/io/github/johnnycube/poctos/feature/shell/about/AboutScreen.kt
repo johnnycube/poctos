@@ -66,8 +66,8 @@ import io.github.johnnycube.poctos.feature.shell.resources.licences_title
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.hoverTint
-import io.github.johnnycube.poctos.ui.keys.rememberReturnFocus
-import io.github.johnnycube.poctos.ui.keys.returnsFocus
+import io.github.johnnycube.poctos.ui.keys.focusPlace
+import io.github.johnnycube.poctos.ui.keys.rememberLeaving
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -97,7 +97,7 @@ fun AboutRoute(viewModel: AboutViewModel, modifier: Modifier = Modifier) {
  */
 @Composable
 fun AboutScreen(state: AboutState, onIntent: (AboutIntent) -> Unit, modifier: Modifier = Modifier) {
-    val returnFocus = rememberReturnFocus()
+    val leaving = rememberLeaving()
     Box(modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -139,8 +139,8 @@ fun AboutScreen(state: AboutState, onIntent: (AboutIntent) -> Unit, modifier: Mo
                 if (state.notOpened == link) NotOpened()
             }
             HorizontalDivider(Modifier.padding(start = Dimensions.ScreenInset, top = 12.dp), color = PoctosTheme.colors.line)
-            LicencesRow(Modifier.returnsFocus(returnFocus, AboutTags.LICENCES)) {
-                returnFocus.leavingBy(AboutTags.LICENCES)
+            LicencesRow {
+                leaving(AboutTags.LICENCES)
                 onIntent(AboutIntent.OpenLicences)
             }
         }
@@ -225,12 +225,12 @@ private fun NotOpened() {
 }
 
 @Composable
-private fun LicencesRow(modifier: Modifier, onOpen: () -> Unit) {
+private fun LicencesRow(onOpen: () -> Unit) {
     val colors = PoctosTheme.colors
     Row(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .testTag(AboutTags.LICENCES)
+            .focusPlace(AboutTags.LICENCES)
             .focusRing(colors.accent, RectangleShape, outset = 0.dp)
             .clickable(role = Role.Button, onClick = onOpen)
             .heightIn(min = 56.dp)

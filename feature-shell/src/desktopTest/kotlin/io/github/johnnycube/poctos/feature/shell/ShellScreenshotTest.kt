@@ -11,6 +11,7 @@ import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.feature.shell.lock.LockFailure
 import io.github.johnnycube.poctos.feature.shell.lock.LockScreen
 import io.github.johnnycube.poctos.feature.shell.lock.LockScreenState
+import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -38,6 +39,22 @@ class ShellScreenshotTest {
             routeContent = { route -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(route.toString()) } },
             emptyDetail = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("empty detail") } },
         )
+    }
+
+    /** A phone held sideways at twice the font size, with its camera hole at the left: one pane, and nothing under the hole. */
+    @Test
+    fun sideways() {
+        ScreenshotMatrix.captureSideways("home") { FakeInsets(cutoutLeft = 52) { ShellScreen(ShellSamples.home, onIntent = {}) } }
+        ScreenshotMatrix.captureSideways("cluster-chrome") {
+            FakeInsets(cutoutLeft = 52) {
+                ShellScreen(
+                    ShellSamples.members,
+                    onIntent = {},
+                    routeContent = { route -> Text(route.toString()) },
+                    emptyDetail = { Text("empty detail") },
+                )
+            }
+        }
     }
 
     @Test

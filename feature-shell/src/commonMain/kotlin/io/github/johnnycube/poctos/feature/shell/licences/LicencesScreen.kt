@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -52,10 +51,12 @@ import io.github.johnnycube.poctos.feature.shell.resources.licences_unavailable
 import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
+import io.github.johnnycube.poctos.ui.chips.opensBeside
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.readByKeys
-import io.github.johnnycube.poctos.ui.keys.rememberReturnFocus
-import io.github.johnnycube.poctos.ui.keys.returnsFocus
+import io.github.johnnycube.poctos.ui.keys.rememberLeaving
+import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -88,7 +89,7 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
     // Read before the lazy list composes its items: a heading far down is composed while the list scrolls, and a string
     // that is first read there would block the thread that has to deliver it.
     val groupTitles = LicenceGroup.entries.associateWith { stringResource(it.title()) }
-    val returnFocus = rememberReturnFocus()
+    val leaving = rememberLeaving()
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.LIST),
@@ -121,8 +122,8 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
                             )
                         }
                         items(section.entries, key = { "entry-${it.id}" }) { entry ->
-                            EntryRow(entry, selected = entry.id == state.selected, Modifier.returnsFocus(returnFocus, entry.id)) {
-                                returnFocus.leavingBy(entry.id)
+                            EntryRow(entry, open = entry.id == state.selected) {
+                                leaving(LicencesTags.row(entry.id))
                                 onIntent(LicencesIntent.Open(entry.id))
                             }
                             HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
@@ -143,16 +144,16 @@ private fun LicenceGroup.title(): StringResource = when (this) {
 }
 
 @Composable
-private fun EntryRow(entry: LicenceEntry, selected: Boolean, modifier: Modifier, onOpen: () -> Unit) {
+private fun EntryRow(entry: LicenceEntry, open: Boolean, onOpen: () -> Unit) {
     val colors = PoctosTheme.colors
     Row(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .background(if (selected) colors.selected else Color.Transparent)
-            // Selected is also a bar at the leading edge and a state for a screen reader, never the tint alone.
-            .drawBehind { if (selected) drawRect(colors.accent, size = Size(3.dp.toPx(), size.height)) }
-            .semantics { this.selected = selected }
-            .testTag(LicencesTags.row(entry.id))
+            .background(if (open) colors.selected else Color.Transparent)
+            // Open is also a bar at the leading edge and a state for a screen reader, never the tint alone.
+            .drawBehind { if (open) drawRect(colors.accent, size = Size(3.dp.toPx(), size.height)) }
+            .opensBeside(open)
+            .focusPlace(LicencesTags.row(entry.id))
             .focusRing(colors.accent, RectangleShape, outset = 0.dp)
             .clickable(role = Role.Button, onClick = onOpen)
             .heightIn(min = Dimensions.ListRowMinHeight)
@@ -176,8 +177,8 @@ private fun EntryRow(entry: LicenceEntry, selected: Boolean, modifier: Modifier,
 @Composable
 internal fun Title(text: String, onBack: () -> Unit, backTag: String) {
     Row(Modifier.padding(top = 4.dp, end = Dimensions.ScreenInset), verticalAlignment = Alignment.CenterVertically) {
-        IconAction(PoctosIcons.Back, stringResource(Res.string.licences_back), onBack, Modifier.testTag(backTag))
-        Text(text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).semantics { heading() })
+        IconAction(PoctosIcons.Back, stringResource(Res.string.licences_back), onBack, Modifier.focusPlace(backTag))
+        Text(text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).screenTitle())
     }
 }
 

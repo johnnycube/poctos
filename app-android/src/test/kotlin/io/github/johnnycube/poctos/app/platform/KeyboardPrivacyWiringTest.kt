@@ -116,7 +116,8 @@ class KeyboardPrivacyWiringTest {
     fun theAppsRootProvidesTheAndroidKeyboardPrivacy() {
         val app = File("src/main/kotlin/io/github/johnnycube/poctos/app/PoctosApp.kt").readText()
         val root = app.substringAfter("fun PoctosApp(").substringBefore("fun Unlocked(")
-        assertTrue(Regex("""ProvideClipboard\([^)]*\)\s*\{\s*ProvideKeyboardPrivacy\s*\{\s*AdaptiveLayout""").containsMatchIn(root), root)
+        val around = """ProvideClipboard\([^)]*\)\s*\{\s*ProvideKeyboardPrivacy\s*\{\s*ProvideScreenReader\(memory\)\s*\{\s*AdaptiveLayout"""
+        assertTrue(Regex(around).containsMatchIn(root), root)
     }
 
     private companion object {

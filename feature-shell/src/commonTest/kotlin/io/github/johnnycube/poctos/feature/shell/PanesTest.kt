@@ -22,6 +22,14 @@ class PanesTest {
         assertEquals(Panes(members, machine), PaneLayout.panesFor(stack, LayoutClass.EXPANDED))
     }
 
+    /** A phone held sideways at a large font size is wide, and has no height for two panes with a head each. */
+    @Test
+    fun aShortWindowShowsOnePane() {
+        val stack = DrillStack(members).push(machine)
+        for (layout in LayoutClass.entries) assertEquals(Panes(machine), PaneLayout.panesFor(stack, layout, short = true))
+        assertEquals(Panes(members), PaneLayout.panesFor(DrillStack(members), LayoutClass.MEDIUM, short = true))
+    }
+
     /** A log sits beside its machine, as the machine beside its list: the services on the left, the log on the right. */
     @Test
     fun aLogSitsBesideItsMachineFromMediumOn() {
