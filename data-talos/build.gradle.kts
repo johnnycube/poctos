@@ -116,5 +116,7 @@ tasks.withType<Test>().configureEach {
     environment("POCTOS_IT_TALOSCONFIG", System.getenv("POCTOS_IT_TALOSCONFIG") ?: "")
     // The live write test sends writes that Talos refuses in docker, only when this names a talosconfig (LiveTalosWritesTest).
     environment("POCTOS_IT_WRITE_TALOSCONFIG", System.getenv("POCTOS_IT_WRITE_TALOSCONFIG") ?: "")
+    // The follower watches a throwaway machine that talos-kmp's test reboots, only when this names it (LiveVmFollowTest).
+    environment("POCTOS_IT_VM", System.getenv("POCTOS_IT_VM") ?: "")
     // LiveWriteGuardTest reads every source of the repository: the root build file declares them (repositoryFiles).
 }

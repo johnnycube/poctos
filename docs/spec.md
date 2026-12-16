@@ -1821,7 +1821,21 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   it, the node answers `FAILED_PRECONDITION` ("not supported in container mode"); with one that does not, the gate
   refuses, and sent as if the certificate were `os:admin`, Talos refuses with `PERMISSION_DENIED`. On a cluster of
   one control plane node, that node's plan is refused as the only control plane, and its send is not sent (Q67). A
-  real reboot cannot run in docker, and there is no live test of one.
+  real reboot cannot run in docker.
+- Live, after a real write (`LiveVmFollowTest`), on one throwaway Talos machine in QEMU that talos-kmp's
+  `compatibility/talos_vm.py` makes; skipped unless `POCTOS_IT_VM` names its directory. poctos only reads there:
+  `LiveCluster.vm` hands out the reads, and talos-kmp's `LiveVmWriteTest`, behind its own guard, reboots the machine and
+  shuts it down at the same time, in another process. Run on 16 December 2026, Talos v1.14.8:
+  - The machine is the only control plane node, so poctos itself refuses both writes: the plan is refused as the only
+    control plane, the send is not sent (`ETCD_QUORUM`) with its row, and no ticket reaches the write port. A reboot sent
+    by poctos and accepted needs a second machine, a worker, and has not been run.
+  - A reboot reads leaving from the first poll, out of reach after 17 s, booting after 20 s, back after 59 to 80 s; when
+    Talos took longer to stop the pods, back after 116 s. Every accepted reboot was seen leaving.
+  - A shutdown reads leaving, out of reach after 18 s and off after 48 s, 30 s after the machine's end. Powered on within
+    those 30 seconds it reads booting and then back.
+  - A reboot that never arrived, outcome unknown, reads "waiting" for as long as it was followed (33 s).
+  - "Back" can come too early: after 2 of 10 reboots Talos said running and ready, a second later not ready for its
+    static pods, and ready again 15 s after that. The follow had ended at the first.
 - Live, the write channel (`LiveWriteChannelTest`, M4-5 step A4), on the same guard and the same cluster: what the
   channel's check decides about attempts that really leave, every write to a worker. Reboot and shutdown leave once and
   end as Talos refused them, two rows in the action log. The endpoint stored with `https://`, a trailing slash, an

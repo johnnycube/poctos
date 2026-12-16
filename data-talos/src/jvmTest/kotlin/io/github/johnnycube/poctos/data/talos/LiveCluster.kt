@@ -33,18 +33,23 @@ import kotlin.time.TimeSource
 /**
  * The one place a test takes a live cluster from the environment. The owner's rule (Q71, 8 December 2026): "never
  * reboot a real machine. At most docker Talos VMs". `LiveWriteGuardTest` holds every other test source to reading no
- * environment at all, so a live cluster comes from here or from nowhere, and in two ways only:
+ * environment at all, so a live cluster comes from here or from nowhere, and in three ways only:
  *
  * - [read] (`POCTOS_IT_TALOSCONFIG`): any cluster, handed out as a [MachineApi], which has no writes.
  * - [write] (`POCTOS_IT_WRITE_TALOSCONFIG`): sessions with writes only through [Write.sessions], which asks every
  *   member for its `Version` through the very sessions it hands out and asks [LiveWriteGuard]; the test is skipped
  *   unless the guard says yes. The guard's input is what the cluster says, never what a test passes in.
  *
- * Neither hands out the talosconfig, the client key or anything that would connect to the cluster another way.
+ * - [vm] (`POCTOS_IT_VM`): the reads of the throwaway machine that talos-kmp's `compatibility/talos_vm.py` made and
+ *   its `LiveVmWriteTest` really reboots and shuts down, and what that test says it sent. No writes: poctos sends nothing
+ *   to it, and [LiveWriteGuard] would refuse it.
+ *
+ * None hands out the talosconfig, the client key or anything that would connect to the cluster another way.
  */
 internal object LiveCluster {
     private const val READ_VARIABLE = "POCTOS_IT_TALOSCONFIG"
     private const val WRITE_VARIABLE = "POCTOS_IT_WRITE_TALOSCONFIG"
+    private const val VM_VARIABLE = "POCTOS_IT_VM"
 
     /** What a read-only live test gets: the context's printable facts and the reads of one session. */
     class Read internal constructor(
@@ -122,8 +127,25 @@ internal object LiveCluster {
     )
 
     /** The cluster named by `POCTOS_IT_TALOSCONFIG`; skipped when it is not set. */
-    suspend fun read(): Read {
-        val context = context(READ_VARIABLE)
+    suspend fun read(): Read = read(context(READ_VARIABLE))
+
+    /** What follows the throwaway machine gets: its reads, with `os:reader`, and the lines of its `writes.log`. */
+    class Vm internal constructor(val read: Read, private val log: () -> List<String>) : AutoCloseable by read {
+        /** One line for each write talos-kmp's test sent: action, when it left, when it was answered, the outcome. */
+        fun writes(): List<String> = log()
+    }
+
+    /** The machine of `POCTOS_IT_VM`, the directory `talos_vm.py create` made; skipped when it is not set. */
+    suspend fun vm(): Vm {
+        var writes: File? = null
+        val context = context(VM_VARIABLE) { directory ->
+            writes = directory.resolve("writes.log")
+            directory.resolve("reader")
+        }
+        return Vm(read(context)) { writes?.takeIf(File::isFile)?.readLines().orEmpty() }
+    }
+
+    private suspend fun read(context: ContextPreview): Read {
         assertTrue(context.importable, "issues: ${context.issues}")
         val credentials = checkNotNull(context.credentials)
         val cluster = Fixtures.cluster(endpoints = context.endpoints, nodes = context.nodes).copy(caPem = credentials.caPem)
@@ -141,12 +163,11 @@ internal object LiveCluster {
         return Write(context.name, context.roles, context.endpoints, context.nodes, checkNotNull(context.credentials))
     }
 
-    private suspend fun context(variable: String): ContextPreview {
+    private suspend fun context(variable: String, talosconfig: (File) -> File = { it }): ContextPreview {
         val path = System.getenv(variable).orEmpty()
         assumeTrue("$variable is not set", path.isNotEmpty())
-        val preview = (
-            TalosconfigImport(Clock.System, Dispatchers.IO).read(TalosconfigText(SecretValue(File(path).readText()))) as Outcome.Success
-            ).value
+        val text = TalosconfigText(SecretValue(talosconfig(File(path)).readText()))
+        val preview = (TalosconfigImport(Clock.System, Dispatchers.IO).read(text) as Outcome.Success).value
         return preview.contexts.first { it.name == preview.currentContext }
     }
 }
