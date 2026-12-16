@@ -112,6 +112,7 @@ blocks written by hand; `shared/versions.py` stops on an empty list.
 - `check-offline.sh` builds that state, makes sure that the built site has no page, then copies the site with what it mounts
   into a temporary directory, cuts 1.0.0 there and runs all the checks on that copy. So `content/` is checked as 1.0.0
   would publish it. `public/` is not built.
+- `docs/releases/v0.*.md` get no page, and `/next/` speaks of 1.0.0 as the release it describes.
 - The workflow checks a `v0.*` tag and deploys nothing. Started by hand it stops in `versions.py labels`. The host keeps what
   was deployed last.
 
@@ -141,7 +142,8 @@ same, push it to `main` and run the workflow `.gitea/workflows/deploy.yml` by ha
 only the pages are kept per version, not `hugo.yaml`, `layouts/`, `assets/` and the release notes. Look at
 `git log v<newest release>.. -- site docs/releases` first.
 
-The workflow deploys on every `v*` tag but `v0.*`, and stops with a message when the docs and the tags do not fit:
+The workflow deploys on every `v*` tag but `v0.*` and prereleases (`v1.1.0-rc1`: a tag with a hyphen is checked and never
+deployed, and notes with a hyphen in their name get no page). It stops with a message when the docs and the tags do not fit:
 
 - the tag is of a minor that has no `versions/vX.Y/`: run `cut`, push to `main` and start the workflow by hand; a tag is
   never moved;
