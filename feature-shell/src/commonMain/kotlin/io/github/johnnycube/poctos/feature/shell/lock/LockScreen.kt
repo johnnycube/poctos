@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -189,7 +190,14 @@ private fun UnlockButton(unlocking: Boolean, onIntent: (LockIntent) -> Unit, act
             .focusBackAfter(unlocking),
     ) {
         if (unlocking) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.textMuted)
+            // Still: behind the system's prompt nobody looks at it, and turning kept half a core busy for as long as that is open.
+            CircularProgressIndicator(
+                progress = { STILL_RING },
+                modifier = Modifier.size(18.dp).clearAndSetSemantics {},
+                color = colors.textMuted,
+                strokeWidth = 2.dp,
+                trackColor = colors.line,
+            )
             Text(stringResource(Res.string.lock_unlocking), modifier = Modifier.padding(start = 10.dp))
         } else {
             Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
@@ -197,6 +205,9 @@ private fun UnlockButton(unlocking: Boolean, onIntent: (LockIntent) -> Unit, act
         }
     }
 }
+
+/** Three quarters: a ring that is open says "not done", a whole one would look like a button. */
+private const val STILL_RING = 0.75f
 
 /** Debug builds on an emulator only: release builds refuse software keys, so they never show this. */
 @Composable
