@@ -19,7 +19,7 @@ A useful report contains:
   access to an unlocked or locked device),
 - the impact, and steps or a test that reproduce it.
 
-You will get an acknowledgement within seven days. Fixes are developed in a private fork of the advisory and
+I answer as soon as I can. Fixes are developed in a private fork of the advisory and
 published together with the advisory once a fixed release is available. Reporters are credited unless they
 prefer otherwise.
 
@@ -32,9 +32,10 @@ Only the latest release receives security fixes. The app is at 0.x: there are no
 
 ## Verifying a release
 
-Release APKs are attached to the GitHub Releases of this repository with their SHA-256. The release workflow
-(`.github/workflows/release.yml`) builds each one from its tag and publishes it only after checking that it is signed
-by the release key. Every release is signed with the same key, which is not pock8s's; its certificate's SHA-256
+Release APKs are attached to the GitHub Releases of this repository with their SHA-256. The maintainer builds, signs and
+publishes them by hand, on their own computer, from a tag signed with their SSH key; no workflow does it today, and only
+0.1.0 came from one. So what you trust is the maintainer's key and computer, and there are two ways to check them: the
+certificate, and a build of your own. Every release is signed with the same key, which is not pock8s's; its certificate's SHA-256
 fingerprint is
 
 ```
@@ -43,6 +44,10 @@ fingerprint is
 
 Check it with `apksigner verify --print-certs poctos-<version>.apk` before installing. An APK signed with
 another key is not from this project.
+
+To see that an APK was built from the published source, build the tag yourself and compare the two with
+`tools/compare-apks.py`, which names every file that differs but for the signature. `docs/RELEASING.md`, "Reproduce a
+release", has the steps and what is known to differ.
 
 ## Scope
 

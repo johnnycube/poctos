@@ -19,7 +19,7 @@
 #    break, a backslash, a character reference, http: or https: without //, or whitespace, a quote, a backtick, < >
 #    or @ in its authority fails outright, and so do a javascript: or vbscript: URL, a scheme other than data: of an
 #    image or a font where a page loads, a meta Link header, a quote in an unquoted attribute value and a url()
-#    whose quote does not close. A fallback pass runs the loader patterns of the script before F2 over the raw text
+#    whose quote does not close. A fallback pass runs the script's older loader patterns over the raw text
 #    (fallback_refs()), so nothing they refused passes. Every http:// and https:// URL anywhere in the text, in any
 #    case, must be on our host, name a host reserved for documentation, or be on the allow-list: plain links and
 #    identifiers that a browser never fetches by itself. Each judges a URL's whole authority (own(), reserved(),
@@ -127,7 +127,7 @@ allowed() {
 
 # Every absolute URL in the text on stdin, as the scan below takes it, the scheme in any case: the authority up to
 # / ? #, a backslash, whitespace, a quote, a closing tag's "</" or a comment's "*/", so no comma, semicolon,
-# parenthesis, lone "<" or "*" cuts it short of an "@" (S3 re-review), then the path up to the characters that end a
+# parenthesis, lone "<" or "*" cuts it short of an "@", then the path up to the characters that end a
 # link in prose or markup. The same as pock8s's.
 PLAIN_URL='(?i)https?://(?:[^/?#\\\s"'"'"'<*]|<(?!/)|\*(?!/))*[^\s"'"'"'<>()\\`,;*]*'
 plain_urls() { grep -oP "$PLAIN_URL" || true; }
@@ -264,7 +264,7 @@ if ($ARGV =~ /\.webmanifest$/) {
 PERL
 refs() { perl -0777 -ne "$REFS_PL" "$@"; }
 
-# The fallback pass: main's loader patterns before F2, unchanged, over the raw text, so that a tag the page scan cannot
+# The fallback pass: the script's older loader patterns, unchanged, over the raw text, so that a tag the page scan cannot
 # tokenize (a quote that does not close) is still read, and the scan is never weaker than the one it replaced. Each URL
 # found is a "load" for judge_refs().
 q="[\"']?"

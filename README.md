@@ -8,7 +8,7 @@
 # poctos
 
 An admin browser for [Talos Linux](https://www.talos.dev) clusters on a phone, read-only but for reboot and shutdown
-behind a write window. The sibling of [pock8s](https://github.com/johnnycube/pock8s), with the same security model,
+behind a write window. The sibling of [pock8s](https://pock8s.johanneskueber.com/), with the same security model,
 the same design and the same quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath.
 Android first. Kotlin Multiplatform, Compose Multiplatform.
 
@@ -88,8 +88,8 @@ What it does not do yet:
 - No iOS, desktop or web app; the shared modules are multiplatform, the gateway is JVM only for now.
 - No store listing. The APK is attached to each GitHub Release; F-Droid follows once the repository is public.
 
-The road to 1.0, version by version, is in [docs/ROADMAP.md](docs/ROADMAP.md); `docs/spec.md` and the maintainer's task list
-hold the design and the tasks.
+The road to 1.0, version by version, is in [docs/ROADMAP.md](docs/ROADMAP.md), and the design in
+[docs/spec.md](docs/spec.md).
 
 The user guide is on the website, <https://poctos.johanneskueber.com>.
 
@@ -102,18 +102,21 @@ three demo clusters until you import your own.
 
 ## Build
 
-For people with access to the repositories, which stay private until 1.0: check out this repository and
-[talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library, side by side; the app builds the
-library from `../talos-kmp`. With JDK 27 and the Android SDK:
+Check out this repository and [talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library, side by
+side; the app builds the library from `../talos-kmp`. Both repositories are private until 1.0. On Linux, with JDK 27 and the
+Android SDK:
 
 ```
 ./gradlew build                          tests, screenshot comparison, lint, debug and release APKs
 ./gradlew :app-android:assembleDebug     debug APK with demo clusters
 ```
 
-Releases are built against the talos-kmp tag in `.github/talos-kmp-ref`; `docs/RELEASING.md` has the steps.
+Releases are built against the talos-kmp tag in `.github/talos-kmp-ref`; [docs/RELEASING.md](docs/RELEASING.md) has the steps,
+and says how to check that a published APK was built from this source.
 
-`CONTRIBUTING.md` describes the modules and the rules of the code base.
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to build and test the app, how to send a change and which rules the code follows.
 
 ## Security
 
@@ -123,3 +126,8 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 
 Copyright 2026 Johannes Küber. Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 The source will be published with poctos 1.0.
+
+## Trademarks
+
+Talos, Talos Linux and Sidero are trademarks of Sidero Labs, Inc. Kubernetes® is a registered trademark of The Linux
+Foundation in the United States and/or other countries. They are used here only to say what poctos works with.

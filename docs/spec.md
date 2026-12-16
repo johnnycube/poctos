@@ -3,7 +3,7 @@
 poctos is an admin browser for Talos Linux clusters on a phone, read-only but for two writes behind a write window.
 It is the sibling of pock8s and inherits its security model, its design language and its engineering rules; where this
 spec is silent, pock8s's spec applies. This document describes milestone 1 as built and the decisions behind it.
-The maintainer's task list tracks the tasks, and `docs/ROADMAP.md` says what comes in which version on the way to 1.0.
+`docs/ROADMAP.md` says what comes in which version on the way to 1.0.
 
 ## Summary and decision log
 
@@ -16,18 +16,18 @@ The maintainer's task list tracks the tasks, and `docs/ROADMAP.md` says what com
 | Pull, not watch | apid answers single requests. Screens ask when they open, on refresh, every 30 s if the user wants, and after an unlock or a granted permission |
 | One call per part of a screen | With `os:reader` some calls may be refused while others work; a refused etcd call must not blank the services |
 | Gateway on the JVM target | talos-kmp's TLS uses Bouncy Castle JSSE on the JVM; Android consumes the JVM target, like pock8s's `data-kube` |
-| Same modules, same rules as pock8s | Two apps, one way of working: the owner moves between them without relearning |
-| Writes come in 0.6, and only two: reboot, shutdown | Decided by the owner on 7 December 2026 with the upgrade as a third; every cluster counts as production and the window lasts 10 minutes (8 December 2026). The owner took the upgrade out again on 8 December 2026 (Q66): "this is a potential for disaster", it waits for after 1.0. See "Writes" and `docs/ROADMAP.md` |
-| One write window per cluster; reboot and shutdown each confirmed by the typed full hostname; no force, staged upgrade or power cycle | Decided by the owner on 8 December 2026 (Q64, Q65, Q68), as P2-3 built them, and on 16 December 2026 for the reboot (Q159), which was held for a second until 0.5.1. Force, the staged upgrade and the power cycle wait for after 1.0. See "Writes" |
-| Sibling look: shared structure, own ink accent and squared forms | Decided by the owner on 7 December 2026. The apps read as one developer's through the mark, type, status vocabulary and structure; no accent hue, warm graphite and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
-| Removing a cluster is behind Manage on Home, as in pock8s | Decided by the owner on 7 December 2026 (Q47): poctos follows pock8s, which has no Remove on Home's rows. Both apps reach removal through **Manage** in Home's title. See "Routes" |
-| Tablet layouts as in pock8s: a table for lists, a detail in two columns | Decided by the owner on 7 December 2026 (Q50). A stretched phone layout is a defect in both apps. See "Member list", "Machine screen" and "Look: the sibling contract" |
-| "Every 30 s" pauses only on what asking again repeats | Decided by the owner on 8 December 2026 (Q56). A node that reboots comes back, so failures of the connection keep the polling; every endpoint refused for TLS 1.3, or the client certificate refused, pause it. See "Refresh" |
-| Certificate warnings for the talosconfig's client certificate and CA only | Decided by the owner on 8 December 2026 (Q57). `os:reader` may not read the machines' certificates. See "Member list" |
-| Mounts are the mount statuses | Decided by the owner on 8 December 2026 (Q58): `talosctl get mountstatus`, what talos-kmp's `mounts()` reads. See "Machine areas" |
+| Same modules, same rules as pock8s | Two apps, one way of working: who knows one, as a user or in the code, knows the other |
+| Writes come in 0.6, and only two: reboot, shutdown | Every cluster counts as production and the window lasts 10 minutes. The upgrade waits for after 1.0: done wrong it can cost the cluster, so it needs more experience with writes first. See "Writes" and `docs/ROADMAP.md` |
+| One write window per cluster; reboot and shutdown each confirmed by the typed full hostname; no force, staged upgrade or power cycle | Opening one cluster says nothing about another; a typed name cannot be given by accident. Force, the staged upgrade and the power cycle wait for after 1.0. See "Writes" |
+| Sibling look: shared structure, own ink accent and squared forms | The apps read as one developer's through the mark, type, status vocabulary and structure; no accent hue, warm graphite and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
+| Removing a cluster is behind Manage on Home, as in pock8s | poctos follows pock8s, which has no Remove on Home's rows. Both apps reach removal through **Manage** in Home's title. See "Routes" |
+| Tablet layouts as in pock8s: a table for lists, a detail in two columns | A stretched phone layout is a defect in both apps. See "Member list", "Machine screen" and "Look: the sibling contract" |
+| "Every 30 s" pauses only on what asking again repeats | A node that reboots comes back, so failures of the connection keep the polling; every endpoint refused for TLS 1.3, or the client certificate refused, pause it. See "Refresh" |
+| Certificate warnings for the talosconfig's client certificate and CA only | `os:reader` may not read the machines' certificates. See "Member list" |
+| Mounts are the mount statuses | As `talosctl get mountstatus`, what talos-kmp's `mounts()` reads. See "Machine areas" |
 | A machine's disks, mounts and network each on a route of its own | A node lists a link and addresses per pod and a mount per volume; inline they would make the phone's machine screen endless, and on their own they are asked only when opened. See "Machine areas" |
-| The member list's sort is kept across a restart; an empty list or pane says why it is empty | Decided by the owner on 10 December 2026 (Q117): "sort order across restart should be stored, placeholder should be shown (not dummy data but maybe like a 404 data not found icon with text? - do something useful here)". The sort is stored per cluster in the encrypted database; the empty states are one shared component in both apps. See "Member list" and "Empty states" |
-| QR import: one plain-text code, an admin key as from a file | Decided by the owner on 11 December 2026 (Q140, Q141). One Ed25519 read-only context fits one code; more is a file. Refusing an admin key at the scan protects nothing, the key was on a screen already, and the guide says to put only a read-only key in a code. See "QR import" |
+| The member list's sort is kept across a restart; an empty list or pane says why it is empty | The order a user chose is still the one they want tomorrow, and a blank pane looks like a fault. The sort is stored per cluster in the encrypted database; the empty states are one shared component in both apps. See "Member list" and "Empty states" |
+| QR import: one plain-text code, an admin key as from a file | One Ed25519 read-only context fits one code; more is a file. Refusing an admin key at the scan protects nothing, the key was on a screen already, and the guide says to put only a read-only key in a code. See "QR import" |
 | Cluster health from the answers poctos already reads | `talosctl health` runs checks that need more than `os:reader`. See "Member list" |
 
 ## Product scope
@@ -55,8 +55,8 @@ the same talos-kmp v0.3.1. 0.5.0 adds the bridges of 0.5: the QR import, "Open i
 endpoints, with the clipboard's clear on return and at screen-off, built against talos-kmp v0.4.0. There was no
 0.4.0. 0.5.1 adds no feature: it fixes the unlock prompt that could come before the clipboard's clear, the scanner's late
 release of the camera and the log's copy notice, and asks the keyboard not to learn two fields, built against talos-kmp
-v0.4.1. 0.6.0 adds, from 1.0, the About page, the hardware keyboard and the pointer, and the import's and lock's fixes of
-P2-24, P2-31 and P2-32, with the scanner's second pass and the role advice for newer Talos roles, built against talos-kmp
+v0.4.1. 0.6.0 adds, from 1.0, the About page, the hardware keyboard and the pointer, and the fixes of the import and
+the lock, with the scanner's second pass and the role advice for newer Talos roles, built against talos-kmp
 v0.4.2.
 
 Not in milestone 1: logs and dmesg, any write (reboot, shutdown, reset, apply config), Kubernetes integration, QR
@@ -76,8 +76,8 @@ The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStat
 | `Machine(cluster, node, hostname, controlPlane)` | One machine |
 | `Logs(cluster, node, hostname, controlPlane, service)` | A service's log of one machine, or its kernel log when `service` is absent (since 0.3) |
 | `Area(cluster, node, hostname, controlPlane, area)` | The disks, mounts or network of one machine (since 0.4) |
-| `About` | What poctos is, its version, the library, who makes it, the links and the way to `Licences` (P9-9, Q150) |
-| `Licences` | The licences of everything in the app (P2-20, Q49): fonts, glyph sets, libraries, the Talos protocol definitions |
+| `About` | What poctos is, its version, the library, who makes it, the links and the way to `Licences` |
+| `Licences` | The licences of everything in the app: fonts, glyph sets, libraries, the Talos protocol definitions |
 | `LicenceText(entry)` | The full texts of one entry, by its id in the index |
 
 **About** is a text action at the foot of Home, with clusters and without (poctos has no settings screen; pock8s's About
@@ -109,7 +109,7 @@ returns to the list. A log or an area drills from its machine the same way, and 
 replaces it, so Back returns to the machine; both are a `MachineChild`, shown beside their machine on medium and
 expanded windows, with the machine's node in the chrome. A route never carries a line of a log. A single imported cluster opens its members; several go to Home.
 
-Home's rows carry no Remove, as in pock8s (decided by the owner, Q47): **Manage** in the title, beside **Add
+Home's rows carry no Remove, as in pock8s: **Manage** in the title, beside **Add
 cluster**, turns Home into its Manage mode, where every row shows **Remove** and opens nothing, and the action reads
 **Done**. Done, Back and Esc leave the mode; Back and Esc first close an open removal question. Removing asks first,
 as before, and the mode stays on for the next cluster until the last one is gone, however it went (a vault reset
@@ -165,7 +165,7 @@ the two of the content library with 1.15. Until 0.5.1 poctos knew only the five 
 (`TalosRoles.allows`) stays `os:operator` and `os:admin`, and an unknown role never allows one.
 
 Talos trims each organization (Go's `strings.TrimSpace`) and then compares it exactly, so `" os:admin"` is admin to it.
-The advice reads a name the same way (`TalosRole.asTalosReads`; P2-32). The write check does not: a role with blanks
+The advice reads a name the same way (`TalosRole.asTalosReads`). The write check does not: a role with blanks
 around it warns and never opens poctos's own writes, and the review says so. poctos reads the organizations as they
 stand in the certificate, without the escaping of a printed name and one attribute at a time, as Go does: a common
 name in the same part of the subject is no role. A text is read by the rules of Go's `crypto/x509` (`SubjectNames`):
@@ -177,7 +177,7 @@ Reading needs `os:reader`, `os:operator` or `os:admin` (`machined.go`). A certif
 impersonates, gets a second sentence in its warning: Talos will refuse what poctos reads, too.
 
 An organization is free text from the certificate, so its name is cleaned as untrusted text wherever it is shown, also
-inside the sentences that warn about it (`roleNamesText`, P2-32):
+inside the sentences that warn about it (`roleNamesText`):
 
 - Talos's roles come first and are never left out; then names that start with `os:`, then the rest, at most eight of these
   two kinds, and "and N more".
@@ -198,12 +198,12 @@ A name with a line break or a null character is refused at the import: the datab
 The talosconfig text and the preview with its keys live only in the import ViewModel's memory, never in a
 `SavedStateHandle`. The ViewModel forgets them when the app locks or the import leaves the stack.
 
-**An import cut short by a lock** (P2-24) says so on the first step after the unlock, with the names of the contexts that
+**An import cut short by a lock** says so on the first step after the unlock, with the names of the contexts that
 are stored and of those that are not (`ImportCut`). It holds names only, in memory only: the end of the process takes it
 away, and so do the next source, the next lock after it could be read, and leaving the import. Leaving while the import
 runs is the user's own end and shows nothing. The lock screen shows nothing of it.
 
-**Picked files.** The same rules as pock8s's add flow and its `DocumentReader` (pock8s S5b and its re-review), so both
+**Picked files.** The same rules as pock8s's add flow and its `DocumentReader`, so both
 apps read a picked credential one way. The picker is another app; while it is in front poctos is in the background and
 locks after 60 s, or at once when the screen goes off. Only the picked document's address waits across a lock
 (`TalosconfigSources`, app-scoped, so a rotation keeps the wait):
@@ -229,7 +229,7 @@ locks after 60 s, or at once when the screen goes off. Only the picked document'
   recent apps) and open it again.", without a name), and the slots stay held until those providers answer or the process
   ends. Back or Home ends no process: Android keeps it cached. poctos starts no service (the one CameraX declares is
   disabled), so nothing holds the process in the foreground, and removing its task from the recent apps ends it on
-  Android as Google ships it (a device maker's Android may differ; to be confirmed on a phone, S7). No thread pool of
+  Android as Google ships it (a device maker's Android may differ; not confirmed on a phone). No thread pool of
   its own: the domain's `WriteGateArchitectureTest` refuses a `Thread` in main code and allows of `java.util.concurrent`
   only the scanner's `Executors` and `ExecutorService`, not the `ThreadPoolExecutor` a refusing cap would need. A
   provider that throws (a `RuntimeException` across Binder) gives an unreadable file: it is caught in the read, where it
@@ -244,11 +244,10 @@ locks after 60 s, or at once when the screen goes off. Only the picked document'
 
 ### QR import
 
-Backlog P2-4, owner decisions Q140 and Q141 (11 December 2026). A port of pock8s's scanner with the fixes of the 0.5
-design, which pock8s takes over in its own step so the two scanners stay one design.
+The same design as pock8s's scanner.
 
 - **What a code holds.** One QR code with the talosconfig as plain text, as `qrencode -t ansiutf8 -r
-  poctos-talosconfig` shows it (Q140). A code holds at most 2,953 bytes; one Ed25519 context with an `os:reader`
+  poctos-talosconfig` shows it. A code holds at most 2,953 bytes; one Ed25519 context with an `os:reader`
   certificate is 1.6 to 1.9 KB, version 29 to 32 at level L; one of a cluster made with Talos 1.15, ECDSA on P-384, is
   2.3 KB, version 36. Several contexts or an RSA key do not fit and stay
   file-only. No gzip, no series of codes: a code of a series (QR structured append) is refused as too large, text
@@ -257,7 +256,7 @@ design, which pock8s takes over in its own step so the two scanners stay one des
   and so is text the reader cannot read. Neither reason quotes what was scanned; for a scan the reader's message,
   which may quote the text, is not shown.
 - **Same path as a file.** The scanned text goes through the same reader, contexts, role advice, Omni refusal and
-  review as a file or a paste. An `os:operator` or `os:admin` key is imported after the same warning (Q141). The
+  review as a file or a paste. An `os:operator` or `os:admin` key is imported after the same warning. The
   contexts step starts with "Scanned. Close the QR code now." after a scan, and only then.
 - **Camera permission.** `CAMERA`, a runtime permission, asked over the import screen when the user taps "Scan a QR
   code" and at no other time. The manifest declares `android.hardware.camera`, its autofocus and `camera.any` as not
@@ -328,9 +327,10 @@ design, which pock8s takes over in its own step so the two scanners stay one des
 
   With twice the tilt and more noise neither pass reads any. On the development laptop the second pass takes a frame
   from about 4 to 13 ms, and from 12 to 34 ms with noise. So the hint and the guide say to fill the picture and to
-  move slowly closer, which passes through many distances. No phone has tried a version 36 code. A phone's camera read
-  the code of an `os:reader` talosconfig on 15 December 2026 (the owner's check); the code's version and the seconds
-  it took were not noted. Should a phone fail on a version 30 to 36 code, Q140's option B (gzip) comes back.
+  move slowly closer, which passes through many distances. A phone's camera read
+  the code of an `os:reader` talosconfig on 15 December 2026; the code's version and the seconds it took
+  were not noted. On 16 December 2026 0.6.0 read the code of a cluster made with Talos 1.15 on a current flagship with
+  Android 17. Should a phone fail on a version 30 to 36 code, a compressed code (gzip) is the next thing to try.
 
 ### Member list
 
@@ -339,9 +339,9 @@ control plane first, then by hostname. Each row shows hostname, role, address an
 own status, asked of every machine at once: an answer, "Asking" with a spinner, or the node's failure. The open
 machine is marked on wide windows.
 
-Where the list has the room it is a table, as pock8s's resource list (Q50): columns Status, Hostname, Role and
+Where the list has the room it is a table, as pock8s's resource list: columns Status, Hostname, Role and
 Addresses, and Version from 840 dp; the table needs 520 dp. Both widths are those of the list itself, not of the
-window, and grow with the font size. Since Q117 a pane stands beside the list on medium and expanded windows even
+window, and grow with the font size. A pane stands beside the list on medium and expanded windows even
 before a machine is open (see "Context chrome and layout"), so a medium window shows the rows, the list having 45 % of
 it; an expanded window shows the table beside that pane, about 700 dp on a 1280 dp tablet, without Version, and the
 rows beside a machine, where the list has about 450 dp. The status column
@@ -355,13 +355,13 @@ table, which sorts by the same columns. The action is not among the title's acti
 leave a phone's title no room at a large font size. The default is the role, ascending, which is the order above; ties keep it. Status ascending puts the
 machines that need attention first (failed, warning, progressing, unknown, suspended, ready) and those still asked
 last. Numbers in hostnames, addresses and versions sort by their value. The sort is kept in the list's
-`SavedStateHandle`, so rotation, resizing and process death keep it, and since Q117 it is stored per cluster in the
+`SavedStateHandle`, so rotation, resizing and process death keep it, and it is stored per cluster in the
 encrypted database (table `list_sort`, see "Persistence"), so a restart keeps it too. The saved state wins over the
 stored sort, and a sort chosen before the stored one has been read wins over it. A stored sort that is missing,
 unreadable or names a column the list no longer has gives the default; a store that fails to save loses the sort of
 the next restart, nothing else. Only the cluster's id, the list and the column's name are stored, never a machine.
 
-An empty list says why (Q117, "Empty states"): when discovery lists no machine, "No machines found" says cluster
+An empty list says why ("Empty states"): when discovery lists no machine, "No machines found" says cluster
 discovery may be turned off in the machine config, with **Refresh**. A refused list (`PermissionDenied`) is no empty
 list: as pock8s's forbidden list, its own block with the warning glyph says "No permission to list the machines", that
 reading them needs the `os:reader` role, the server's words and **Retry**. Any other failure keeps its failure block.
@@ -369,21 +369,21 @@ reading them needs the `os:reader` role, the server's words and **Retry**. Any o
 
 Above the rows, scrolling with them, the list says what it found about the cluster as a whole (since 0.4):
 
-- **Certificates (P3-5).** The client certificate of the talosconfig and its CA: a warning with the date from 30 days
+- **Certificates.** The client certificate of the talosconfig and its CA: a warning with the date from 30 days
   before the end for the client certificate and from 90 days for the CA, a failure with the date once it has ended (`CertificateExpiry`, the clock through `CheckCertificates`).
-  Only these two count (Q57): `os:reader` may not read the machines' certificates. The client certificate's date is
+  Only these two count: `os:reader` may not read the machines' certificates. The client certificate's date is
   the one stored at the import; the CA's is read from the stored CA through the port `CertificateDates`, the latest
   end of the bundle: during a CA rotation it holds the old CA and the new one, and the talosconfig works while one of
-  them is valid. The periods were decided by the owner on 8 December 2026 (Q62): `WarningPeriod`, 30 days for the
+  them is valid. The periods: `WarningPeriod`, 30 days for the
   client certificate, and `CaWarningPeriod`, 90 days for the CA, since a new CA means new certificates for every
   machine and every talosconfig. Home shows the same
   notices on the cluster's row, worked out off the main thread, and no certificate line until they are known; one
   `CertificateDates` for the app parses each CA text once, off the main thread. Below a list that failed
   the notices stay, since an expired certificate is often why.
-- **Version skew (P3-6).** One warning when the members' Talos versions differ, from what discovery reports, naming
+- **Version skew.** One warning when the members' Talos versions differ, from what discovery reports, naming
   each version, oldest first, with the count of its machines. Every difference counts, a patch release too. A skew
   between Talos and Kubernetes is not counted.
-- **Cluster health (P3-4).** Computed from the answers poctos already reads, not from `talosctl health`, whose checks
+- **Cluster health.** Computed from the answers poctos already reads, not from `talosctl health`, whose checks
   need more than `os:reader`: each machine's status and the etcd status of every control plane node, asked at once,
   and beside them the etcd member list, asked of the control plane nodes in discovery's order until one answers it.
   One state, the worst of the findings, with how many machines are ready and how many etcd members are healthy of
@@ -411,7 +411,7 @@ Above the rows, scrolling with them, the list says what it found about the clust
 
 #### The quorum when only some nodes answer
 
-Decided by the owner on 8 December 2026 (Q70). The phone sees the cluster from outside, and often only part of it: a
+The phone sees the cluster from outside, and often only part of it: a
 VPN that reaches one subnet, a node that is down, a firewall. A member that does not answer may be down, or merely
 out of the phone's reach, so it says nothing about the quorum. The voting members that answer decide; learners do
 not:
@@ -470,10 +470,10 @@ last. Rows and table share one scroll position, so a resize that switches betwee
 
 ### Open in pock8s
 
-Backlog P2-8, owner decisions Q142 and Q143 (11 December 2026). poctos hands pock8s the address of the cluster's
+poctos hands pock8s the address of the cluster's
 Kubernetes API, and nothing else; pock8s finds its own cluster by it, after its own unlock. **Both sides are built**:
-poctos's sender, released in poctos 0.5.0, and pock8s's receiver (its M7-6, step S5 of 0.5), released in pock8s 0.4.0
-together with it. The two were tried together on an emulator with debug builds (S7, 13 December 2026), not yet as
+poctos's sender, released in poctos 0.5.0, and pock8s's receiver, released in pock8s 0.4.0
+together with it. The two were tried together on an emulator with debug builds (13 December 2026), not yet as
 release builds on a phone. poctos does not fetch a kubeconfig for pock8s: Talos gives one only to `os:admin`, each one is a new cluster-admin
 certificate, and a credential would cross between two apps.
 
@@ -482,7 +482,7 @@ most likely holds. `os:reader` may not read the machine config, but Talos names 
 resource `KubePrismEndpoints.kubernetes.talos.dev` (namespace `k8s`, id `k8s-cluster`, `spec.endpoints`, each a host
 and a port). `FindKubernetesApi` asks for it once a visit of the member list: when the list opens, opens again, or loads
 again after an unlock or a granted permission. The 30-second refresh never asks again; **Refresh** asks again only while
-the address is unknown, not while an API server stands in (decided after the review). Nothing is kept
+the address is unknown, not while an API server stands in. Nothing is kept
 by the resource's version. The order decides:
 
 1. The control plane nodes are asked in discovery's order; one that is out of reach is passed over for the next. A
@@ -516,7 +516,7 @@ reader), then a sentence, the action, or both:
 | Takes an address | **Open in pock8s** | **Open pock8s**, which carries nothing |
 | Too old to take one (every release so far) | "This version of pock8s cannot be told which cluster to open. Choose the cluster there." and **Open pock8s**, which starts it as its icon does | the same |
 | Signed by someone else | "The installed pock8s is not signed by its developer.", no action, nothing sent | the same |
-| Not installed, or switched off | "pock8s, the Kubernetes app of the same developer, is not installed.", no action and no link, since the repositories are private (Q143) | the same |
+| Not installed, or switched off | "pock8s, the Kubernetes app of the same developer, is not installed.", no action and no link, since the repositories are private | the same |
 
 The block stands above machines only: a list that failed or is empty says why instead. What pock8s the device has is
 looked up at every load before the rows show, which calls no machine, so the block comes with the rows and pushes nothing
@@ -539,7 +539,7 @@ Android refuses the start (an entry behind a permission, or a package replaced s
 | No extra, or no valid entry | pock8s only opens |
 | Result | None is ever set, on any path, and poctos asks for none: the sender never learns whether a cluster matched |
 | Flags | `FLAG_ACTIVITY_NEW_TASK` |
-| In pock8s | One pending request in memory, never in saved state or a log, replaced by a newer one. It is handed out only while pock8s is unlocked and within 60 seconds of its arrival (elapsed realtime), and only while pock8s's shell is on the screen. A lock that begins after it arrived drops it; a lock its own return finds overdue (the background timeout fell due, or the device slept, while pock8s was away), or one that already held, keeps it, and the request waits for the unlock. One match opens without a question only when the request brought a locked pock8s to the front and the user unlocked for it, and pock8s did not go to the background between the request's arrival and that unlock (pock8s's reviews N1 of S5 and U1): the trip marks the request for good, so the lock that follows it (Immediately, the timer, the return's check after a sleep), which keeps the request, cannot make it open unasked; a newer request that arrives while pock8s is away carries no mark, since it brought pock8s back itself. Then a bar says that another app asked. Every other request asks first, naming the cluster, its environment and server: one that came while pock8s was unlocked and in front, or unlocked in the background with no lock fallen due yet (no unlock was given for it: a request that finds the background timeout overdue, or the device slept while pock8s was away, brings pock8s back to the lock that was due and is the first case above), or locked with pock8s on the screen, and every request while a screen that holds input is open (an edit, a manifest, a shell, a port-forward, a cluster's settings, its sign-in, its server trust, the add flow with the QR scanner over it; pock8s's spec names the few typed characters it does not count, such as a filter). Several matches give a chooser; none gives a notice over the current screen that names the address. Nothing is opened or added then: no import starts from a request |
+| In pock8s | One pending request in memory, never in saved state or a log, replaced by a newer one. It is handed out only while pock8s is unlocked and within 60 seconds of its arrival (elapsed realtime), and only while pock8s's shell is on the screen. A lock that begins after it arrived drops it; a lock its own return finds overdue (the background timeout fell due, or the device slept, while pock8s was away), or one that already held, keeps it, and the request waits for the unlock. One match opens without a question only when the request brought a locked pock8s to the front and the user unlocked for it, and pock8s did not go to the background between the request's arrival and that unlock: the trip marks the request for good, so the lock that follows it (Immediately, the timer, the return's check after a sleep), which keeps the request, cannot make it open unasked; a newer request that arrives while pock8s is away carries no mark, since it brought pock8s back itself. Then a bar says that another app asked. Every other request asks first, naming the cluster, its environment and server: one that came while pock8s was unlocked and in front, or unlocked in the background with no lock fallen due yet (no unlock was given for it: a request that finds the background timeout overdue, or the device slept while pock8s was away, brings pock8s back to the lock that was due and is the first case above), or locked with pock8s on the screen, and every request while a screen that holds input is open (an edit, a manifest, a shell, a port-forward, a cluster's settings, its sign-in, its server trust, the add flow with the QR scanner over it; pock8s's spec names the few typed characters it does not count, such as a filter). Several matches give a chooser; none gives a notice over the current screen that names the address. Nothing is opened or added then: no import starts from a request |
 | Comparing | Origins only, both sides by the same host rules: https, the host lowered without a trailing dot, a missing port 443 (so `https://host` and `https://host:443` are one, never 6443), IPv6 by its canonical form. A registered `http://` cluster, or one whose host the rules refuse (a zone id), never matches; a registered cluster with a base path matches by its origin but opens only through the chooser; the phone itself is refused on both sides |
 
 The pending request and a lock: the request arrives while pock8s may be locked, and waits for that unlock. Only a lock
@@ -565,7 +565,7 @@ Tests: `KubernetesServerTest` (hostile hosts and ports), `FindKubernetesApiTest`
 `KubernetesAddressTest` (the two resources against `FakeApid`), `Pock8sUseCasesTest` (the lock), `Pock8sBridgeTest`
 (Robolectric: the intent, the signer, every state), `ReleaseManifestRulesTest`, `MembersViewModelTest` (once a visit),
 `ClusterNoticesUiTest` (headings, stops and the button) and the goldens `members-bridge*`. Robolectric has no
-`hasSigningCertificate`; its test brings a stand-in, so Android's own answer is first seen on the walk of S7.
+`hasSigningCertificate`; its test brings a stand-in, so Android's own answer is seen only on a device.
 
 ### Machine screen
 
@@ -575,7 +575,7 @@ services (unhealthy first, with the health message), and on control plane nodes 
 or follower or learner, database size, raft index and term, alarms, and the member list). A worker is never asked
 for etcd.
 
-With 640 dp of its own the machine reads in two columns, as pock8s's detail does on wide windows (Q50): status,
+With 640 dp of its own the machine reads in two columns, as pock8s's detail does on wide windows: status,
 version, memory and load on the left; services and etcd on the right. Each column scrolls on its own and keeps its
 place; the left one is the single column's, so a resize between one and two columns keeps that place. The width is the
 machine's, not the window's, and grows with the font size: beside the member list on a 1280 dp tablet the machine has
@@ -594,7 +594,7 @@ machine's last write (see "Writes").
 
 ### Logs
 
-A service's log (`talosctl logs <service>`) or the kernel log (`talosctl dmesg`) of one machine, followed (P2-2). The
+A service's log (`talosctl logs <service>`) or the kernel log (`talosctl dmesg`) of one machine, followed. The
 viewer is pock8s's, so the two apps read alike: the source as the title with the machine under it and the number of
 lines, a filter field, the toggles and **Copy**, then the log, oldest line first, in the `terminal` face. Compact
 windows wrap long lines and put the filter over the toggles; medium and expanded windows keep a line to a row,
@@ -614,9 +614,9 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   hears the result once ("What a screen reader hears by itself").
 - **A line in full.** A tap opens the line in a sheet (a popover on wider windows), with **Copy line** and, for a
   line the gateway cut at 16 KiB, a note that it is the beginning. The text is selectable for partial copies, as in
-  pock8s (Q63, decided by the owner on 8 December 2026): a selection's Copy goes through the app's clipboard like
+  pock8s: a selection's Copy goes through the app's clipboard like
   **Copy line**, sensitive, without the renderer's marks and without control characters, and its menu offers Copy and
-  Select all only (Q59; `LineSheetCopyTest`).
+  Select all only (`LineSheetCopyTest`).
 - **Copy** takes the lines shown, without the app's notes. Lines of a node hold a token more often than they should,
   so both copies are sensitive (see "Clipboard"). A copy holds at most 200,000 characters, the newest whole lines, so
   it fits Android's Binder limit; the screen says when it took fewer than it shows, and when the copy leaves the
@@ -636,7 +636,7 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   why, calm, with **Follow again** outside its scrolling text; a stream that breaks after lines came says only that
   the connection broke, not the unreachable text with its CA hint, since the node was reached. A log the node does not
   write to looks like one still opening, as Talos does not say when a stream opened: until then only the activity
-  runs, and after five seconds it stops and "No lines yet" says the log is quiet (review of Q117: an opening log is not
+  runs, and after five seconds it stops and "No lines yet" says the log is quiet (an opening log is not
   known to be empty). A failure before the first line (refused, unreachable, TLS, local network) takes
   the log's place, with **Retry** or **Grant access**. A log the machine does not have fails as the node's answer.
 - **Nothing of a log is saved.** Saved state holds the filter, follow and wrap. Lines live in the ViewModel's memory
@@ -649,7 +649,7 @@ log from the line under the title. A wrapped line hangs its continuation by abou
 
 ### Machine areas
 
-Since 0.4 (P3-1 to P3-3) **Disks**, **Mounts** and **Network** are rows of the machine screen, each with the
+Since 0.4 **Disks**, **Mounts** and **Network** are rows of the machine screen, each with the
 `talosctl` command whose answer it shows, and each opens a route of its own, `Area`. A node with pods has a link and
 addresses per pod and a mount per volume; inline they would make the machine screen endless on a phone, and as
 screens of their own they are asked only when opened. The title says the area, the line under it the hostname and
@@ -657,7 +657,7 @@ node.
 
 - **Disks** (`talosctl get disks`, `Disks.block.talos.dev`): device path, size in decimal units, transport, model,
   serial, and read-only, rotational and optical drive as words.
-- **Mounts** (`talosctl get mountstatus`, `MountStatuses.block.talos.dev`, Q58): target, source, filesystem, volume,
+- **Mounts** (`talosctl get mountstatus`, `MountStatuses.block.talos.dev`): target, source, filesystem, volume,
   read-only and encrypted; sorted by target.
 - **Network** (`talosctl get links` and `addresses`): two calls, failing apart. A link with its operational state
   by glyph and word (up healthy; down, lower layer down and not present a warning on a physical port, Ethernet or
@@ -684,7 +684,7 @@ in the composition; the choice belongs to the screen's ViewModel and its saved s
 process death and a lock. The ViewModel belongs to the activity, so the choice also stays on when the user leaves
 the machine or the cluster and comes back, for as long as the app runs. A locked app shows the lock screen instead,
 so the timer stops and nothing polls behind it; a refresh that races the lock asks nothing. The timer also pauses on
-what asking again repeats until something outside the app changes (`TalosFailure.repeatsUntilFixed`, Q56):
+what asking again repeats until something outside the app changes (`TalosFailure.repeatsUntilFixed`):
 `TlsVersionUnsupported` or `ServerNameMismatch` on every endpoint (`everyEndpoint`), or `Unauthenticated`, the client
 certificate refused.
 Every screen follows the same rule: the member list pauses when its list failed that way; a machine or an area when
@@ -729,7 +729,7 @@ expanded ones. Names are shortened there with one ellipsis and no count of what 
 Medium and expanded windows show the machine beside the member list it was opened from: the list takes
 45 % of a medium window's content and 38 % of an expanded one's, the machine the rest. The open machine is the
 selection; it lives on the drill stack, which is saved, so rotation, resizing and process death keep it. Until a
-machine is open, the pane beside the list says what opens there (Q117): "No machine open" while the list loads or
+machine is open, the pane beside the list says what opens there: "No machine open" while the list loads or
 shows machines, "No machine to open" when it is empty or failed. On a medium window the list keeps its 45 %, so opening
 a machine moves nothing. On an expanded one it takes pock8s's 1.4 to 1 beside the empty pane, so a tablet still shows
 the table, and narrows to its 38 % and its rows when a machine opens. Compact shows the machine alone, and Back returns to the list. Tab goes from the list's pane to the
@@ -756,7 +756,7 @@ The app follows the system's light or dark setting and offers true black.
 
 ### Keys and pointer
 
-Backlog P9-8. One list in the code, `AppKey` (ui-kit), holds every key of the app. A screen offers the keys it can answer
+One list in the code, `AppKey` (ui-kit), holds every key of the app. A screen offers the keys it can answer
 with `Modifier.offersKeys`; `ScreenKeys.available` is what works now, and the same list answers the keys (`KeyHost`),
 fills Android's overview (`ShortcutOverview`, `MainActivity.onProvideKeyboardShortcuts`) and is compared with the table of
 the guide (`KeyboardGuideTest`).
@@ -832,7 +832,7 @@ button.
 
 ### Empty states
 
-Decided by the owner on 10 December 2026 (Q117): a list or pane with nothing to show says why, never with made-up rows. One component,
+A list or pane with nothing to show says why, never with made-up rows. One component,
 ui-kit's `EmptyState` (and `EmptyPane`, which centres it in the space it has and scrolls when it does not fit), has the
 same shape in both apps: an icon of the app's set (40 dp, muted), a short title, one sentence that says why the list is
 empty and what to do, and at most one action under it. TalkBack reads the title and the sentence as one heading; the
@@ -864,7 +864,7 @@ difference says something, and nowhere else.
 - The status vocabulary: the six states of `HealthState`, the same glyphs, words and colours, never colour alone.
 - Structure: a dock with the home button on phones, a rail and a breadcrumb on wide windows, the title with its
   actions at the top of a screen, rows of name, second line and status.
-- Tablets (Q50): a list is a table where it has the room, with a header whose names sort, a chevron on the sorted
+- Tablets: a list is a table where it has the room, with a header whose names sort, a chevron on the sorted
   column and its state said; a phone's rows get a **Sort** control instead. A detail reads in two columns on a wide
   window: what the object is beside what it holds. The open item is marked in the list beside it.
 - Spacing: a 4 dp grid; a screen inset of 20 dp between the window's edge and titles, rows and sections
@@ -1031,9 +1031,9 @@ closed, and a lock closes a prompt that is still open (pock8s's). `revision` mov
 The import's work is of the unlocked period too. A file from the picker is opened only once the app is unlocked, and
 what it gave reaches the import only inside `WhileUnlocked` ("Picked files"). A lock that cancels the import stores each context
 whole or not at all: its key goes into the vault and its row into the database without a cancellation between them,
-and the contexts after it are not started (P2-24).
+and the contexts after it are not started.
 
-**No key without its cluster** (P2-32). The vault and the database share no transaction. `ClusterStore`, the only code
+**No key without its cluster**. The vault and the database share no transaction. `ClusterStore`, the only code
 that puts a key into the vault, takes the row and then the key back when anything fails after the put, exceptions and
 errors included. The key goes only once there is no row, since a row keeps its key: a database that refuses the
 removal and still reads can say so, and one that does not read leaves both as they are. What it did not take back (for
@@ -1056,14 +1056,14 @@ a firewall that inspects TLS (some company and hotel networks) or another servic
 `TalosFailure.TlsVersionUnsupported`, not `Unreachable`: something answered, asking again fails the same way until
 the endpoint or the network changes, and the screens show it as failed, not unknown. With several endpoints the call
 moves on to the next one first; the failure stands when none answered, and says whether every endpoint refused for
-the TLS version (P2-15). The machine screen stops polling only then, see "Refresh". The TLS 1.3-only client comes
+the TLS version. The machine screen stops polling only then, see "Refresh". The TLS 1.3-only client comes
 with talos-kmp v0.2.0, which poctos 0.1.1 is built against; 0.1.1 still shows the failure as `Unreachable`.
 talos-kmp v0.1.1, which poctos 0.1.0 was built against, offered TLS 1.2 too, and the app no longer compiles against
 it.
 
 ### Omni and proxy endpoints
 
-Decided for 0.5 (P2-11; owner Q144 and Q145, 11 December 2026), with talos-kmp v0.4.0.
+Since 0.5, with talos-kmp v0.4.0.
 
 **Omni is refused with one reason.** A context of an Omni talosconfig has no CA, certificate or key: it names Omni's
 URL, signs requests with a SideroV1 key that a browser login to Omni registered (`auth.siderov1`), and names the
@@ -1072,11 +1072,11 @@ a key made and kept on the phone, a browser login to register it, and trust in t
 second trust model beside "the talosconfig's CA is the only anchor". So the reader (`TalosconfigImport`) refuses such
 a context for its sign-in alone, from talos-kmp's `TalosContext.signIn` and `cluster`: `SIDERO_V1` is
 `ImportIssue.SIGNS_IN_THROUGH_OMNI`, `BASIC` and `OTHER` are `UNSUPPORTED_SIGN_IN`, and no sign-in of its own with a
-`cluster` is `ROUTES_THROUGH_OMNI` (review L4: such a context may hold a client certificate, but it names a cluster
+`cluster` is `ROUTES_THROUGH_OMNI` (such a context may hold a client certificate, but it names a cluster
 that only Omni's proxy routes to, and poctos connects to the machines directly). That one issue replaces every
 other, so the user sees the reason, not "no CA, no certificate, no key", and the preview carries no CA, certificate or
-credentials of it. The text asks for a talosconfig with a client certificate and does not use Omni's term for one
-(Q144). The other contexts of the file import as usual. talos-kmp keeps only the kind of `auth`; the identity and a
+credentials of it. The text asks for a talosconfig with a client certificate and does not use Omni's term for one.
+The other contexts of the file import as usual. talos-kmp keeps only the kind of `auth`; the identity and a
 password never reach poctos. Signing in through Omni is under "After 1.0 or never".
 
 **Proxies that pass TCP through work.** A load balancer, port forward or virtual IP in front of the nodes carries the
@@ -1090,11 +1090,11 @@ pauses "Every 30 s". Beside an endpoint out of reach (`everyEndpoint` false) it 
 missing name over the endpoint that did not answer, and the machine is just as out of reach, so a reboot behind it is
 followed as out of reach, the departure counts for etcd, and the health is unknown, not failed. A proxy that ends TLS cannot work; that stays `TlsVersionUnsupported` or `Unreachable`.
 
-**An endpoint written as a URL is dialled as `talosctl` dials it** (Q145): `https://host` at 443, `https://host:port`
+**An endpoint written as a URL is dialled as `talosctl` dials it**: `https://host` at 443, `https://host:port`
 at its port, a plain `host` at 50000. talos-kmp 0.3.1, which poctos 0.3.0 and older are built on, dialled `https://host`
 at 50000. The domain reads endpoints as the library does in `EndpointAddress`, a copy pinned to `TalosEndpoint.parse`
 by data-talos's `EndpointAddressTest`; the write fence (`ConfirmedServer`) compares these addresses, so a stored
-`https://host` admits an attempt at `host:443` and no longer one at `host:50000`. The same-server rule (Q96) compares
+`https://host` admits an attempt at `host:443` and no longer one at `host:50000`. The same-server rule compares
 their hosts without the port, so `https://host` and `host` stay registrations of one server. The
 review shows the address dialled under each URL endpoint, and Home shows a stored URL endpoint as that address, so a
 cluster stored when it was dialled at 50000 shows the change. Stored clusters are not rewritten: the guide's upgrade
@@ -1113,7 +1113,7 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | Threat | Control |
 | --- | --- |
 | Lost or stolen device | Vault encrypted with AES-256-GCM; the key sits in the Android Keystore (StrongBox or TEE; software only in debuggable builds) and needs strong biometrics or the device credential for every unlock, through BiometricPrompt with a `CryptoObject`. The database is encrypted with SQLCipher |
-| Unlocked phone in other hands | App lock on every new process, on screen off and device lock, and after 60 seconds in the background on the monotonic clock. On Android 14 and newer Android freezes a cached app about 10 seconds after it is cached (an app is cached at once when the user moves on to another app, about 60 seconds after the user goes to the home screen, so it froze after 70 to 79 seconds there; measured on the Android 17 emulator, pock8s's freezer findings of 10 December 2026): a frozen app runs no timer, and its screen-off broadcast is held until it returns. Those locks then take effect on the return, before the first frame when the 60 seconds have passed (the timer's overdue message runs first, and the check on return uses the clock that counts deep sleep), when the device is still locked, and when the device slept while the app was away (`LockTriggers`: `elapsedRealtime` minus `uptimeMillis` grew between the background report and the return; the device suspends only with the screen off). A screen-off while the device stayed awake is not seen there: one too short for a suspend, or one while another app holds a wakelock (music, navigation, a call, a hotspot, sometimes charging), which keeps the CPU awake for minutes while the freezer holds the broadcast; say music playing, the screen off for 40 seconds and the app opened at 50 seconds. The held broadcast then locks a frame or so after the first draw, a race no permission-free API closes (`isInteractive` is true at both ends, the broadcast is not sticky, the screen's history needs `PACKAGE_USAGE_STATS`). A held broadcast that arrives with the screen on again while the app is not unlocked is stale and adds no lock, so it does not make the unlock the return's lock prompted for discard itself; an unlocked app locks on every screen-off. Until the lock, the vault's content key and the sessions' clients, which hold the decrypted client keys, stay in the frozen process's memory; reading them needs root or a debugger, and release builds are not debuggable. Whether that memory is in the threat model is a discussion point for after 1.0 (pock8s's Q110, "Open questions"; backlog). A lock cancels every request in flight before it closes the sessions; nothing a request answers after the lock reaches a screen. An unlock waits for the last lock's cleanup |
+| Unlocked phone in other hands | App lock on every new process, on screen off and device lock, and after 60 seconds in the background on the monotonic clock. On Android 14 and newer Android freezes a cached app about 10 seconds after it is cached (an app is cached at once when the user moves on to another app, about 60 seconds after the user goes to the home screen, so it froze after 70 to 79 seconds there; measured on the Android 17 emulator, on 10 December 2026): a frozen app runs no timer, and its screen-off broadcast is held until it returns. Those locks then take effect on the return, before the first frame when the 60 seconds have passed (the timer's overdue message runs first, and the check on return uses the clock that counts deep sleep), when the device is still locked, and when the device slept while the app was away (`LockTriggers`: `elapsedRealtime` minus `uptimeMillis` grew between the background report and the return; the device suspends only with the screen off). A screen-off while the device stayed awake is not seen there: one too short for a suspend, or one while another app holds a wakelock (music, navigation, a call, a hotspot, sometimes charging), which keeps the CPU awake for minutes while the freezer holds the broadcast; say music playing, the screen off for 40 seconds and the app opened at 50 seconds. The held broadcast then locks a frame or so after the first draw, a race no permission-free API closes (`isInteractive` is true at both ends, the broadcast is not sticky, the screen's history needs `PACKAGE_USAGE_STATS`). A held broadcast that arrives with the screen on again while the app is not unlocked is stale and adds no lock, so it does not make the unlock the return's lock prompted for discard itself; an unlocked app locks on every screen-off. Until the lock, the vault's content key and the sessions' clients, which hold the decrypted client keys, stay in the frozen process's memory; reading them needs root or a debugger, and release builds are not debuggable. Whether that memory is in the threat model is a discussion point for after 1.0 ("Open questions"). A lock cancels every request in flight before it closes the sessions; nothing a request answers after the lock reaches a screen. An unlock waits for the last lock's cleanup |
 | A key that can do too much | `os:reader` recommended at the first step; admin and operator certificates warned in the review. With such a key, a write still needs a write window opened by a fresh authentication, a confirmation per write and the right role ("Writes") |
 | A write by mistake, twice, or in other hands | Every cluster counts as production: 10-minute window per cluster, closed on background and lock; a confirmation that names cluster, machine and consequence, answered by typing the hostname; a single-use ticket checked when the gateway sends; never a retry; an unknown outcome said as such; every write logged before and after the call |
 | Man in the middle | Mutual TLS 1.3, the talosconfig's CA as the only trust anchor; no system CA, no user CA, no trust-on-first-use, no "continue anyway". The server certificate must name the address dialled. The system proxy is followed and sees only a CONNECT for the endpoint's host and port. An Omni context, which would need the web PKI, is refused at the import |
@@ -1134,8 +1134,8 @@ LAN; a refusal shows "Grant access" or "Open settings" in place of the content.
 
 `About` shows, in this order: the name with the version of the installed package (`PackageInfo.versionName`, never typed),
 what poctos is, why it exists with the thanks to the makers of Talos Linux and the line that poctos is an independent
-project, the library talos-kmp, who makes poctos, four links, and **Licences**. The owner approved the text on
-15 December 2026. It is the same on the website (`site/content/about.md`, without the version and the row of the
+project, the library talos-kmp, who makes poctos, four links, and **Licences**. The text
+is the same on the website (`site/content/about.md`, without the version and the row of the
 licences); the line on Sidero Labs also stands in the footer of every page of the website and in the README.
 `AboutTextTest` compares what the screen draws with these files, word for word, so none can change alone.
 
@@ -1168,7 +1168,7 @@ The links are poctos's first way out to the web. What they may do:
 
 ### Clipboard
 
-pock8s's rule (its Q55), which the apps share, ported with its code and tests (`app-android/.../clipboard`). Every
+pock8s's rule, which the apps share, ported with its code and tests (`app-android/.../clipboard`). Every
 copy goes through `SensitiveClipboard`: the copy buttons through `LocalTextCopier`, which say per button whether the
 text may hold a secret (`rememberCopyText`, `rememberCopySensitiveText`), and what Compose copies by itself (a text
 field's copy and cut, a selection) through `LocalClipboard`, as sensitive. A sensitive clip is flagged, which hides it
@@ -1231,49 +1231,45 @@ its copies come out without the marks (`LineSheetCopyTest`).
 The menu of a selection or a text field offers Copy and Select all, in a field also Cut and Paste, and no other app:
 Compose's smart selection is off (`ComposeFoundationFlags.isSmartSelectionEnabled`, set in `PoctosApplication` before
 the first composition), which removes the `ACTION_PROCESS_TEXT` items (Translate and the like) and the
-`TextClassifier` actions and stops sending long-pressed text to the classifier (pock8s's owner decision Q59, which the
-apps share).
+`TextClassifier` actions and stops sending long-pressed text to the classifier, as
+in pock8s.
 
 ## Writes
 
-Since 0.6 (P2-3) poctos can change a machine in two ways: reboot and shut it down. Everything else stays read-only.
+Since 0.6 poctos can change a machine in two ways: reboot and shut it down. Everything else stays read-only.
 
-Decided by the owner (8 December 2026):
+The rules:
 
 - poctos 1.0 has two writes: reboot and shutdown of one machine. No upgrade, no reset, no applying or patching a
   machine config, no etcd operations, no bootstrap.
 - Every cluster counts as production.
 - A write is possible only inside a write window of 10 minutes that a fresh authentication opens.
 
-The questions P2-3 left to the owner, decided on 8 December 2026. Each lives in one place in the code:
+Each of these decisions lives in one place in the code:
 
-| Question | Decided | Where |
+| Question | Rule | Where |
 | --- | --- | --- |
-| Q64. One write window per cluster, or one for the app? | Per cluster, as built | `WriteWindow`, keyed by cluster |
-| Q65. The friction per action | Shutdown: the full hostname typed, with its domain, as the list shows it. Reboot: held for one second, until Q159 | `WriteDecisions.friction` |
-| Q66. The upgrade | Out of the app, into the backlog for after 1.0 (P2-26): "this is a potential for disaster...put it in the backlog after v1.0.0, we need more experience before implementation of such a function" | `MachineAction` has no upgrade; only the write channel compiles against talos-kmp's writes, which have no upgrade in 1.0, and its `TicketCheck` refuses every action but the confirmed one before it leaves |
-| Q67. A write that takes etcd below quorum, or the only control plane node | Refused, with the reason and nothing to confirm; also when poctos cannot tell. The owner: "same as q66": allowing them after a warning goes to the backlog for after 1.0 (P2-28) | `EtcdRisk.of` and `EtcdRisk.refused`, in `PlanMachineWrite` and again in `SendMachineWrite` |
-| Q68. Force, staged upgrade, power cycle | None before 1.0, "backlog after 1.0" (P2-27): the library's defaults are sent | `MachineAction` has no such field; `TicketCheck` refuses any write but the library's defaults before it leaves |
+| One write window per cluster, or one for the app? | Per cluster | `WriteWindow`, keyed by cluster |
+| The friction per action | Reboot and shutdown: the full hostname typed, with its domain, as the list shows it | `WriteDecisions.friction` |
+| The upgrade | Not in the app before 1.0. It can go badly wrong, and more experience with writes comes first | `MachineAction` has no upgrade; only the write channel compiles against talos-kmp's writes, which have no upgrade in 1.0, and its `TicketCheck` refuses every action but the confirmed one before it leaves |
+| A write that takes etcd below quorum, or the only control plane node | Refused, with the reason and nothing to confirm; also when poctos cannot tell. Allowing them after a warning waits for after 1.0 | `EtcdRisk.of` and `EtcdRisk.refused`, in `PlanMachineWrite` and again in `SendMachineWrite` |
+| Force, staged upgrade, power cycle | None before 1.0: the library's defaults are sent | `MachineAction` has no such field; `TicketCheck` refuses any write but the library's defaults before it leaves |
 
-Decided by the owner on 16 December 2026 (Q159), asked whether a reboot should also offer typing the hostname, as a
-shutdown does: "yes, reboot also needs typing for now". So typing is the only way to confirm a reboot. Until 0.5.1 its
-button was held for a second, and a hold let go just before its second could still send the reboot. A later hold was
-judged by the platform's times and confirmed at the release; it was never released. "For now": the backlog (P2-35)
-names the last commit that has it.
+Typing the hostname is the only way to confirm a reboot too. Until 0.5.1 its
+button was held for a second, and a hold let go just before its second could still send the reboot.
 
-Decided by the owner on 9 December 2026 (Q96, backlog P9-6): a write gets the strictest friction of every registration
-of the same server, so a second registration of a cluster, say a read-only one beside an admin one (Q97), can never be a
+A write gets the strictest friction of every registration
+of the same server, so a second registration of a cluster, say a read-only one beside an admin one, can never be a
 weaker way to write. Two registrations are the same server when they share the CA fingerprint, the trust anchor of a
 Talos cluster, or an endpoint's host read as talos-kmp reads it, in any case, without a trailing dot and whatever the
-port (`ConfirmedServer.sameServer`; the port was dropped in the review of 0.5 step S3, erring strict, so `https://host`
+port (`ConfirmedServer.sameServer`; the port does not count, erring strict, so `https://host`
 at 443 and `host` at 50000 still pair when their CA bundles differ, such as the same CAs in another order). The sheet, the window and the
 send all take it from `WriteDecisions.friction(kind, target, cluster, registrations)`, with every registration of the
 repository; the sheet still names the registration the user opened, and the window is that registration's own. Every
 cluster counts as production today and every write asks for the typed hostname, so every registration asks the same and
 the rule changes nothing yet; it holds the moment a registration can ask less.
 
-What P2-3 had built for the upgrade, and what it taught, is kept for when it comes back (the code is in the history
-before this decision, P2-26 has the list): talos-kmp's `upgrade` with the library's answer timeout of 5 minutes; the
+What an upgrade needs when it comes: talos-kmp's `upgrade` with the library's answer timeout of 5 minutes; the
 installer image typed or pasted, never guessed, because a machine built from an Image Factory schematic needs its own
 installer and a plain `ghcr.io/siderolabs/installer` drops its system extensions, while poctos cannot read the
 schematic with `os:reader`; warnings for a downgrade, a skipped minor release, the release that already runs, a tag
@@ -1284,8 +1280,8 @@ warning when it is not the image's.
 ### What talos-kmp guarantees
 
 talos-kmp (its writes artifact, `TalosWriter.reboot` and `shutdown`, since 0.3.0) gives the app these properties; poctos
-relies on them and does not build them again. The library had `upgrade` up to 0.4.2, which poctos never sent
-(Q66); it comes back after talos-kmp 1.0, for P2-26.
+relies on them and does not build them again. The library had `upgrade` up to 0.4.2, which poctos never sent;
+it comes back after talos-kmp 1.0.
 
 - **One node.** Every write names exactly one node; there is no fan-out.
 - **At most once.** The library never repeats a write, and its transport never sends a request twice. It moves on to
@@ -1305,13 +1301,13 @@ the user sees, and never sending a write twice.
 
 ### The write window
 
-- Every write needs the cluster's write window open, one window per cluster (Q64): a window open for one cluster lets
+- Every write needs the cluster's write window open, one window per cluster: a window open for one cluster lets
   no write to another. Outside it the actions are shown but disabled, with "Open a write window to reboot or shut
   down" and **Open write window**.
 - A fresh authentication opens it: the system's prompt (a strong biometric or the device credential), shown for this
   purpose at that moment, with the vault key as its `CryptoObject` (`KeystoreReauthVerifier`). It is work of the
   unlocked app, so a lock closes it at once, an answer that came in the same moment uses no key, and nothing about it
-  shows after the unlock (P2-31). The Keystore makes the
+  shows after the unlock. The Keystore makes the
   key usable once per authentication, so an unlock a minute ago does not count. The prompt's proof is good once, for
   this cluster, for 30 seconds.
 - It lasts 10 minutes on the monotonic clock that counts deep sleep. The cluster chip shows the time left in place of
@@ -1347,8 +1343,8 @@ the user sees, and never sending a write twice.
   machine's hostname, address and type, and the action and its consequence in words: "Reboot talos-worker-2
   (10.20.0.22) of homelab. Its pods stop and it restarts; it is usually back in a few minutes." The confirming button names
   the outcome ("Reboot talos-worker-2"), the other one is **Keep running**. Never a bare "OK".
-- **etcd's quorum and the only control plane** (Q67, decided by the owner on 8 December 2026: refused, "same as
-  q66"). Before the sheet of a control plane node, `EtcdRisk.of` asks discovery (of that node) for the control plane
+- **etcd's quorum and the only control plane**: refused.
+  Before the sheet of a control plane node, `EtcdRisk.of` asks discovery (of that node) for the control plane
   nodes; the etcd status of each of them at once, and of each other one its machine status and the last write the
   action log holds for each of its addresses; and etcd's member list, from the node itself or else from the first
   other control plane node that answers it. It counts as the cluster health does: the voting members are the
@@ -1413,8 +1409,8 @@ the user sees, and never sending a write twice.
   reboot that would bring back a cluster that has lost its quorum already; `talosctl` can do that. A worker is not
   judged at all: etcd runs on control plane nodes only, so a worker may be rebooted or shut down while etcd's quorum
   is lost, as at any other time. Allowing these
-  writes after a warning, as P2-3 first built it, waits for after 1.0 (BACKLOG P2-28).
-- **Friction by action** (Q65, Q159):
+  writes after a warning waits for after 1.0.
+- **Friction by action**:
 
   | Action | Confirmation |
   | --- | --- |
@@ -1484,7 +1480,7 @@ closed sheet, a lock and the end of the process lose it, so the next sheet alway
 
 One tap sends one write: the sheet closes into the progress view before the call starts.
 
-**One write at a time** (P2-34). While an earlier write of this phone to a machine has no end, `SendMachineWrite` sends
+**One write at a time**. While an earlier write of this phone to a machine has no end, `SendMachineWrite` sends
 that machine nothing: the write ends as "not sent" (`EARLIER_WRITE`), with its row. `MachineHolds`, one for the app, owns
 the rule.
 
@@ -1533,7 +1529,7 @@ seen.
 
 **One write authority.** The app has one write authority, built by its graph: one `WriteWindow`, whose
 re-authentication verifier is fixed when it is built, on the graph's `ClusterRepository`. The guarantee is identity,
-checked at run time (review of 9 December 2026). Every ticket records the window that minted it; the write channel's
+checked at run time. Every ticket records the window that minted it; the write channel's
 `TalosMachineWrites` is built with the graph's window and sends a ticket only when it is that window's
 (`issuedBy(window)`, by `===`), so for a ticket of any other window nothing is sent, whoever built that window (a
 feature, a test fixture, Metro's generated factory under a suppression). The authority reads its own inputs:
@@ -1555,7 +1551,7 @@ that only the root build file enables, for test compilations; the domain's own t
 and `ticketForTests` refuses on a window the graph built. `domain-testing` is on the main classpath of the debug app
 (its demo clusters), never on the release one: build-logic fails any release configuration that reaches it.
 
-**The write channel (pock8s M4-5 steps A2 and A3).** Every write goes out through one module, `data-talos-writes`,
+**The write channel.** Every write goes out through one module, `data-talos-writes`,
 which holds `TalosMachineWrites` and is the only module that declares talos-kmp's writes artifact and opts in to its
 `TalosWriteApi` marker, by one line of its build file. The gateway builds its sessions and takes each session's
 `MachineWrites` from the channel; it sends nothing itself, holds no window and hands the channel the session's client
@@ -1590,7 +1586,7 @@ when, checked in this order (its `Refusal`: `SERVER`, `MISMATCH`, `LAPSED`):
   (`UNKNOWN`) is another server (`SERVER`). The domain has no SHA-256, so the channel computes the digests (`trustOf`);
   `TalosWritesTest.aCaBundleIsReadAsTheLibraryReadsIt` holds that reading to the library's, on a bundle of two;
 - the attempt is exactly the confirmed write: the same action, reboot or shutdown, the same node, the default
-  reboot mode, no force (Q68). Any other action is refused, an upgrade that a later talos-kmp has again too (Q66);
+  reboot mode, no force. Any other action is refused, an upgrade that a later talos-kmp has again too;
 - the ticket still holds (`stillAllowed()`): not expired, no lock or background since the confirmation, the same window
   open. The library may wait between two endpoints; a lock in that wait stops the write.
 
@@ -1609,8 +1605,8 @@ tried again. The channel catches what the call ends with in this order, as pock8
    lapsed look the same there. The domain's send says `LAPSED` for a ticket that ran out before it went to the channel
    (logged `EXPIRED`), and `LOCKED` or `WINDOW_CLOSED` for the others, as before.
 2. A cancellation: rethrown as it is, never taken for "nothing was sent", since the request may have left. On the JVM a
-   cancellation is an `IllegalStateException`, as the library's fence refusal is, so this catch comes first (A3 review
-   M1). The domain's send tells its own cancellation from one that came out of the call (`SENDER_CANCELLED`, an
+   cancellation is an `IllegalStateException`, as the library's fence refusal is, so this catch comes first.
+   The domain's send tells its own cancellation from one that came out of the call (`SENDER_CANCELLED`, an
    unknown outcome).
 3. `TalosException.UnknownOutcome`: an unknown outcome, by its gRPC status or `NO_ANSWER`; `SESSION_CLOSED` when the
    session closed (a lock, an eviction or a removal close its client), which talos-kmp reports for a write the close
@@ -1625,8 +1621,8 @@ tried again. The channel catches what the call ends with in this order, as pock8
    domain's send makes it an unknown outcome (`EXCEPTION`).
 
 The session marks its connection closed (`WriteConnection.closed`) before it closes its client, so the outcome of a
-write the close cut short names it. Since talos-kmp types its fence refusal and its closed client (feat/writes-l1),
-nothing is decided from an untyped `IllegalStateException` any more; the interim `LibraryFault` of the A3 review is gone.
+write the close cut short names it. Since talos-kmp types its fence refusal and its closed client,
+nothing is decided from an untyped `IllegalStateException`.
 
 talos-kmp runs the call on its transport's streams, which queue no write behind other calls; the channel adds nothing
 for that.
@@ -1642,12 +1638,12 @@ cluster's CA, so poctos has no insecure or plain-HTTP trust to refuse; pock8s do
 A write here has no body: the check compares the action, node, endpoint and flags that talos-kmp names, not a request
 body. The write channel's module is JVM only, so its ABI dump is a JVM dump, without a klib dump.
 
-Only the identity of the cluster is bound, not the certificate (owner decision Q97: one identity per registration).
-The CA is compared at send again, attempt by attempt, now from what the library reports and not from the gateway's
-word (step A2 compared the CA the gateway reported; step A3 at first bound only the endpoint): a client of the confirmed
-endpoints that trusts another CA sends nothing (`TalosWritesTest.aClientOfAnotherServerSendsNothing`). That closes the
-A2 review's limit L5 and the A3 limit that the CA was only bound when the ticket was minted. The friction of a write is
-the strictest of every registration of the same server (Q96, "Writes"). `TalosWriteChannelsTest` shows a
+Only the identity of the cluster is bound, not the certificate (one identity per registration).
+The CA is compared at send again, attempt by attempt, from what the library reports and not from the gateway's
+word: a client of the confirmed
+endpoints that trusts another CA sends nothing (`TalosWritesTest.aClientOfAnotherServerSendsNothing`).
+The friction of a write is
+the strictest of every registration of the same server ("Writes"). `TalosWriteChannelsTest` shows a
 ticket of a second window, a client of another endpoint, a write that is not the confirmed one, a ticket that lapses
 between two endpoint attempts, a ticket that lapses while the client opens (no writer is built), a ticket for another
 cluster, the library's own refusal, a client closed before an attempt, another CA (`anotherCaIsAnotherServer`), one
@@ -1656,7 +1652,7 @@ certificate more or fewer or reordered (`anAddedCertificateIsAnotherServer`) and
 `IllegalStateException` not taken for "nothing sent", and a write the session's close cut short an unknown outcome
 (`SESSION_CLOSED`).
 
-**The write fence (pock8s M4-5 step A1).** Only the write channel, `data-talos-writes`, may compile against talos-kmp's
+**The write fence.** Only the write channel, `data-talos-writes`, may compile against talos-kmp's
 writes artifact; a module without it cannot call a write, and no `@Suppress` changes that, because the root build file
 raises a suppressed error to an error in every compilation (for the upper-case spelling; the compiler matches a name
 ignoring case, and the suppression rule refuses any other spelling: a lower-case `missing_dependency_class` lets such a
@@ -1682,15 +1678,15 @@ Metro, which only generates the channel's factory, so its snippets compile the s
 own, and requires exactly the errors each snippet expects, a non-zero exit for a snippet that expects errors, a zero
 exit and class files for a positive control, and no crash or internal error in the output; in a corpus that must fail
 (the gateway's, and the confirmation fence's feature), a snippet that names no error fails the canary instead of passing
-as a control (pock8s review of M4-7, L3). The gateway's nine snippets
-are the shapes of the design (M4-5 step A3), each line with the exact errors it must get: a write on the writer and on
-the client as talos-kmp 0.2.0 had it, the adapter's upgrade from before Q66, a check as a lambda or an object, the
+as a control. The gateway's nine snippets
+are the shapes to refuse, each line with the exact errors it must get: a write on the writer and on
+the client as talos-kmp 0.2.0 had it, the adapter's upgrade as it once was, a check as a lambda or an object, the
 writer as a reference carried out as a value, a `TalosWriterProvider` of its own (only talos-kmp implements it, and
 no writer can be handed out or asked for), the
 artifact's types under a type alias and an import alias, the marker opted into in source, a suppression around a write
 and around a mint, and a ticket or the channel's check minted by hand. Two of the write channel's three snippets are
 their twins and must compile, so a fence that holds for another reason fails as a control; the third says that the library
-has no upgrade, and fails when it has one again (Q66). `WriteFenceReportsTest` pins each
+has no upgrade, and fails when it has one again. `WriteFenceReportsTest` pins each
 corpus's size (`SNIPPETS`), so deleting a snippet fails, and whether it must fail (`MUST_FAIL`). Every report
 carries the build's id, and the domain's `WriteFenceReportsTest`, in the task `checkWriteFenceReports` that runs after
 all of them, fails unless each module's reports are of this build, judged the compilations the root build file found
@@ -1699,14 +1695,14 @@ and say `OK`. The same in pock8s (`data-kube-writes`, `KubeWriteApi`).
 **What still rests on a scan.** Outside the identity and the compiler: who in `domain` mints, asks the window for a
 ticket or opens a window; the suppression rule (`INVISIBLE_*`, `DEPRECATION_ERROR`, `OPT_IN_*`, friend paths, no
 source naming `MetroFactory`, matched ignoring case; every suppressed name a plain literal in upper case, as the
-compiler matches a name ignoring case but makes a suppressed error an error only for the upper-case spelling, pock8s
-review of M4-7 H1; and every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` naming its warnings
+compiler matches a name ignoring case but makes a suppressed error an error only for the upper-case spelling;
+and every `Suppress` in the code is `@Suppress(` or `@file:Suppress(` naming its warnings
 in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qualified, referenced or backticked `Suppress`, each rule reading the code as the compiler does, without comments and backticks); the opt-in flags, kept to their build-file lines (the two markers of the write authority, the write channel's opt-in to talos-kmp's marker, and `ui-kit`'s to the confirmation marker); no `expect` and no `actual` declaration of any kind in main code
 outside `domain` but data-db's `DriverLock` (an `expect` class actualised by an alias of a kind of confirmation would
-make one without the marker; pock8s review of M4-7 M1; the scan finds the modifier itself, without comments and
-strings, so no annotation, nested argument or `@[…]` between it and the declaration hides one, N1); reflection and the Java class list; and the build-file text
+make one without the marker; the scan finds the modifier itself, without comments and
+strings, so no annotation, nested argument or `@[…]` between it and the declaration hides one); reflection and the Java class list; and the build-file text
 rules with `checkSourceFolders`. Inside `ui-kit`, that only its confirmation sheet makes a `Confirmation`
-(the compiler keeps the constructors to the module since P2-30, below). The window checks a typed hostname against the target the caller names; that
+(the compiler keeps the constructors to the module, below). The window checks a typed hostname against the target the caller names; that
 the target's hostname belongs to its node is what `SendMachineWrite` asks the node right before the send (step 3), not
 the window. A second gateway or write channel built with a second window would accept that window's tickets;
 `TalosSessionFactory` takes the write channel as a constructor argument, `TalosWriteChannels` has a private
@@ -1720,7 +1716,7 @@ write fence (below), the opt-in rule is a scan: no source names talos-kmp's `Tal
 for the write channel's build-file line, and `DEPRECATION_ERROR` stays a scan only, as no compiler flag raises it beyond
 an error.
 
-**Confirmations come from the confirmation sheet (backlog P2-30, pock8s M4-7).** What the user did, today always a
+**Confirmations come from the confirmation sheet.** What the user did, today always a
 typed hostname, is a `Confirmation`, and only `ui-kit`'s confirmation sheet (`WriteConfirmation`) makes one; the
 machines feature passes it on. The typed hostname's field, and the log's filter (technical text that may name a host
 or a secret, with autocorrect off), ask the keyboard not to learn what is typed, through `ui-kit`'s `KeyboardPrivacy`,
@@ -1766,12 +1762,10 @@ artifact (`noPublicDeclarationNamesATypeOfTheWritesArtifact`). What is public is
 `data-talos-writes/api/data-talos-writes.api` (Kotlin's ABI validation; `check` runs `checkKotlinAbi`, and
 `updateKotlinAbi` writes the dump after a deliberate change), with the generic signatures of the classes and members
 it lists, which the JVM dump leaves out. The artifact's types are the classes of the jar that holds `TalosWriter`,
-which include `RebootMode` and `WriteAccepted` (A3 review L2). Another action, a reboot mode and force (Q66, Q68) are refused by the
+which include `RebootMode` and `WriteAccepted`. Another action, a reboot mode and force are refused by the
 check before an attempt leaves, which `TalosWriteChannelsTest` shows. `WritesArchitectureTest` (in `data-talos-writes`)
 keeps tickets used by the channel alone: no other main code outside the domain takes a ticket's write or asks a ticket
-anything. The scans of step A2 that named the library's writes, their shapes, the upgrade and the adapter's order of
-lines are gone (M4-5 step A3), and so is the domain's scan of a session's ports (`noOtherModuleReachesAPortOfASession`,
-design question Q11): code that reaches a port holds at most a ticket of the one window for exactly the confirmed
+anything. No scan names the library's writes or guards a session's ports: code that reaches a port holds at most a ticket of the one window for exactly the confirmed
 write, and the channel sends nothing else.
 The gateways (`data-talos` and `data-talos-writes`) name, by import or fully qualified, only the packages and
 classes of a list in the domain's test (`theGatewaysNameOnlyTheAllowedPackages`): the domain, the write channel's, talos-kmp's
@@ -1840,8 +1834,8 @@ Residual risk: build scripts are trusted code. A deliberately obscured build fil
 not chase names split over strings, and it can still feed `checkSourceFolders` another map or replace its work. The
 authority is therefore the compile-task check with its tamper-evident, content-hashed report, as the domain's test
 recomputes and judges it; a build file that reached the root build file's wiring or the domain's test task could still
-defeat that too, so every change to a build file needs a human review. The structural write wrapper (pock8s's backlog
-row M4-5, poctos's P2-29) answers it for the writes: no write compiles outside the write channel, whatever the scans
+defeat that too, so every change to a build file needs a human review. The structural write wrapper (the write channel
+and its fence, above) answers it for the writes: no write compiles outside the write channel, whatever the scans
 read, which `checkCompileClasspaths` judges on what each compilation resolves.
 
 ### The action log
@@ -1855,7 +1849,7 @@ why (`WINDOW_CLOSED`, `LAPSED`, `TICKET_REFUSED`, a session that did not open, `
 server message beyond a short status, never a key. The table is append-only and keeps its newest 5,000 rows; triggers
 refuse an update and the deletion of a newer row. The rows outlive their cluster. The table has no column for an
 installer image and its check allows only the actions
-`REBOOT` and `SHUTDOWN` (Q88: the upgrade left 0.6's first schema before any release held it). poctos shows a
+`REBOOT` and `SHUTDOWN`, as no release ever sent another. poctos shows a
 machine's last write in its **Actions**; there is no export in 0.6. "Last write"
 is an earlier one whose outcome is unknown and unresolved (see "One write at a time"), else the latest attempt that was
 sent, the one with a "started" row: a confirmed write that was not sent left the
@@ -1884,7 +1878,7 @@ Three outcomes, each shown as such, never mixed:
   running and ready and was never seen leaving reads "No restart seen yet", never "nothing happened": a reboot by kexec can
   fall between two polls, and when every poll during the restart failed, or a lock covered all of it, poctos saw none either;
   the write then holds its 10 minutes. On a worker that is the likely cost of one missed look: it says "rebooting" for a second,
-  is ready again after about 10, and stays held for the rest of them (P2-37). Polling is a read: it runs through `WhileUnlocked`, goes on
+  is ready again after about 10, and stays held for the rest of them. Polling is a read: it runs through `WhileUnlocked`, goes on
   after the window closed, and goes on behind a closed view until its end or those 10 minutes; an open view polls on
   after them.
 - **Refused.** The node's reason in place, as for a refused read, and "Nothing happened."
@@ -1908,14 +1902,14 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   `WriterBytecodeTest` on the module's classes and its ABI dump, and `WritesArchitectureTest` on who uses a ticket.
   The canary's corpus (`checkWriteFence`) in both gateways.
 - `domain`: the window, the ticket, the proofs, the gate (role, friction, window, lock, one write per confirmation,
-  the log rows, the bound, a session that closes), the etcd judgement and its refusals (Q67: one of three down
+  the log rows, the bound, a session that closes), the etcd judgement and its refusals (one of three down
   refuses a second, the only control plane node, a learner is no voter, a healthy cluster of three is allowed, and
   again right before the send; `EtcdRiskTest`: a second control plane reboot right after the first is refused until
   the first is back or 15 minutes have passed, back only at the end of the restart as measured (a health flap
   without a departure, or Go's zero time, is not back), a later refused attempt does not hide an accepted one, a write
   through another entry with the cluster's CA counts, a machine not running does not count, and the node's own member is
   found by its address in the member's URLs, by its short name only without one, and refused when it is not known), the
-  strictest friction of a server's registrations (Q96, `WriteDecisionsTest`, `ConfirmedServerTest`), the follower.
+  strictest friction of a server's registrations (`WriteDecisionsTest`, `ConfirmedServerTest`), the follower.
   `WriteGateArchitectureTest` keeps the domain's side narrow. `OneWriteAtATimeTest` is the hold: a second registration,
   one removed and imported again, the address or the name alone, another machine, another CA, two sends at once (also
   one that comes between another's check and its taking), two control plane nodes at once, a restart, a late answer, a
@@ -1929,8 +1923,8 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   outcome before) and the progress view in each state, also at twice the font size; the typed hostname, which only
   the exact text answers; and in the whole app (`WholeAppKeysTest`) a reboot and a shutdown by keyboard, with a press Android
   took away, a rotation, a lock and the end of the process.
-- Live (`LiveTalosWritesTest`, a throwaway docker cluster). The owner's rule (Q71, 8 December 2026): "never reboot a
-  real machine. At most docker Talos VMs". It runs only when every node reports the platform `container` and Talos
+- Live (`LiveTalosWritesTest`, a throwaway docker cluster). The rule: never reboot a real
+  machine, at most Talos in docker. It runs only when every node reports the platform `container` and Talos
   1.12 or newer (`LiveWriteGuard`, talos-kmp's rule), whatever the talosconfig names, so no write can change a
   machine. No option, environment variable or property lifts the guard. A live cluster comes from `LiveCluster` only,
   the one source of the repository but the build scripts that reads the environment (`LiveWriteGuardTest` scans
@@ -1940,13 +1934,13 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   `TalosSessionFactory` or `TalosClient(s)`, so a talosconfig read from a fixed path is caught as well. `LiveCluster.read` hands
   out the reads of a session, never its writes; `LiveCluster.Write.sessions` hands out sessions with writes only
   after it asked every member for its `Version` through those very sessions and the guard said yes. The scan is
-  shown failing on each way around it a review found: a second function in the guarded test, the environment read
+  shown failing on each way around it that was found: a second function in the guarded test, the environment read
   in a helper of another file or of a test-support module's main set, a write through `with(client)`, `getenv`
   imported or referenced, a talosconfig from a fixed path, a guard asked on versions a test made up, sessions handed
   out before the yes. Each write to each node is planned and sent through the gate: with a role that allows
   it, the node answers `FAILED_PRECONDITION` ("not supported in container mode"); with one that does not, the gate
   refuses, and sent as if the certificate were `os:admin`, Talos refuses with `PERMISSION_DENIED`. On a cluster of
-  one control plane node, that node's plan is refused as the only control plane, and its send is not sent (Q67). A
+  one control plane node, that node's plan is refused as the only control plane, and its send is not sent. A
   real reboot cannot run in docker.
 - Live, after a real write (`LiveVmFollowTest`), on one throwaway Talos machine in QEMU that talos-kmp's
   `compatibility/talos_vm.py` makes; skipped unless `POCTOS_IT_VM` names its directory. poctos only reads there:
@@ -1961,7 +1955,7 @@ Not sent (the window closed, the app locked, the session did not open) says why 
     those 30 seconds it reads booting and then back.
   - A reboot that never arrived, outcome unknown, reads "waiting" for as long as it was followed (33 s).
   - "Back" can come too early: after 6 of 15 reboots Talos said running and ready, a second or two later not ready
-    for its static pods, and ready again 15 s after that. After 5 of them the follow had ended at the first. Since P2-34
+    for its static pods, and ready again 15 s after that. After 5 of them the follow had ended at the first. Now
     it ends after 15 s of ready without a break, so the times above are 15 s longer; not run again on the machine.
 - Live, poctos's own writes carried out (`LiveVmWriteTest`), on the worker of two throwaway Talos machines in QEMU that
   `talos_vm.py create DIR --worker` makes; skipped unless `POCTOS_IT_VM_WRITE` names their directory. All of it is the app's
@@ -2001,7 +1995,7 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   - The test asserts the times a pod must cost: 18 s of leaving for the reboot, 58 s for the drain, 5 minutes for the pod that
     may not be evicted. What rests on one run each: the 48 s above, and the reboot that no look found out of reach.
   - The control plane node: both writes refused in the plan and in the send (`ETCD_QUORUM`), and nothing arrived.
-- Live, the write channel (`LiveWriteChannelTest`, M4-5 step A4), on the same guard and the same cluster: what the
+- Live, the write channel (`LiveWriteChannelTest`), on the same guard and the same cluster: what the
   channel's check decides about attempts that really leave, every write to a worker. Reboot and shutdown leave once and
   end as Talos refused them, two rows in the action log. The endpoint stored with `https://`, a trailing slash, an
   IPv6 literal with and without brackets, written out in full or IPv4-mapped in upper case: admitted. Two endpoints,
@@ -2011,7 +2005,7 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   unknown, which the test still accepts until it runs again); without either the second attempt goes out. The
   registration edited after its session opened: another endpoint, port, address of the same node or CA, or one CA
   certificate more, is `SERVER_CHANGED` with its row; the same endpoint and CA written another way send. A second,
-  read-only registration of the cluster offers and sends no write, and the writable one still sends (Q96). Every
+  read-only registration of the cluster offers and sends no write, and the writable one still sends. Every
   write asks for the typed hostname today, so the test cannot yet show a stricter registration winning. A relay on the loopback (`[::1]`, and the cut endpoint) copies bytes only, so TLS runs end to end; apid's
   certificate must name `::1`, one patch with no reboot. `LiveCluster.Write.sessions` takes the endpoints to store
   (`recordAs`); the guard judges whatever answers there.
@@ -2020,7 +2014,7 @@ Not sent (the window closed, the app locked, the session did not open) says why 
 
 SQLDelight schema v4 under SQLCipher with three tables. `cluster`: id, name, endpoints, nodes, CA PEM, CA SHA-256,
 roles, certificate expiry, key algorithm, added at. `action_log` (since 0.6, migration `1.sqm`; the cluster's CA since `3.sqm`, null in older rows): the writes, see "The
-action log". `list_sort` (since Q117, migration `2.sqm`): the sort of a list per cluster, its column's name and
+action log". `list_sort` (migration `2.sqm`): the sort of a list per cluster, its column's name and
 direction, removed with its cluster (`ON DELETE CASCADE`); a row for a cluster that is not stored is not written.
 Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per
 cluster: the client certificate PEM and the private key PEM. Removing a cluster disposes its session, deletes its
@@ -2046,27 +2040,26 @@ OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.gith
 
 ## Decided for later versions
 
-Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the distribution plan and the gate for
+`docs/ROADMAP.md` has the versions, the distribution plan and the gate for
 1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
 
-- **The bridges of 0.5** are built on poctos's side: the link to pock8s (P2-8), QR import (P2-4) and Omni and proxy
-  endpoints (P2-11), see "Open in pock8s", "QR import" and "Omni and proxy endpoints", and released in 0.5.0.
+- **The bridges of 0.5** are built on poctos's side: the link to pock8s, QR import and Omni and proxy
+  endpoints, see "Open in pock8s", "QR import" and "Omni and proxy endpoints", and released in 0.5.0.
   pock8s's side of the link is released in pock8s 0.4.0.
-- **Writes** come in 0.6 (P2-3): reboot and shutdown, and nothing else. Built; see "Writes".
-- **After 1.0:** the upgrade (Q66, P2-26); force, the staged upgrade and the power cycle (Q68, P2-27); a write that
-  etcd's quorum or the only control plane node would not survive, allowed after a warning (Q67, P2-28); the encrypted
-  export and import of the clusters (Q149, 15 December 2026, P2-13), which would move a setup between an install from
+- **Writes** come in 0.6: reboot and shutdown, and nothing else. Built; see "Writes".
+- **After 1.0:** the upgrade; force, the staged upgrade and the power cycle; a write that
+  etcd's quorum or the only control plane node would not survive, allowed after a warning; the encrypted
+  export and import of the clusters, which would move a setup between an install from
   Google Play and one from GitHub or F-Droid. It is not specified yet.
 - **After 1.0 or never:** reset of a machine, and if it ever comes only with the typed hostname and a second
   confirmation; applying or patching a machine config; bootstrap; etcd operations (snapshot, defragmentation,
-  removing a member); a Keystore-held Ed25519 key (P2-6, decision 0001); iOS and desktop apps (P2-12); signing in
-  through Omni (Q144).
-- **Distribution:** GitHub Releases with Obtainium is the first-class channel, and F-Droid follows once the repository is
-  public (not with 1.0; Q90, 9 December 2026), through reproducible builds; both carry the owner's signature. Google Play is not part of 1.0. It can follow
+  removing a member); a Keystore-held Ed25519 key (decision 0001); iOS and desktop apps; signing in
+  through Omni.
+- **Distribution:** GitHub Releases with Obtainium is the first-class channel, and F-Droid follows after 1.0,
+  through reproducible builds; both carry the same signature. Google Play is not part of 1.0. It can follow
   later with its own signing key and the same package name; the release key is never handed to Google, so there
   are no updates across Play and the other channels.
-- **The repository stays private until v1.0.0**, when the owner makes it public (Q151, 15 December 2026; backlog P9-11).
-  This supersedes Q84 of 8 December 2026 ("nothing goes public") and the earlier plan for 0.2.0.
+- **The repository stays private until v1.0.0**, when it becomes public.
 
 ## Open questions
 
@@ -2076,11 +2069,11 @@ Decided by the owner on 7 December 2026. `docs/ROADMAP.md` has the versions, the
   matters too; poctos cannot tell from the talosconfig alone.
 - Version skew: whether a skew between Talos and Kubernetes should count; today it does not, and every Talos
   difference does, a patch release too.
-- The key in a frozen process's memory (pock8s's Q110). Decided by the owner on 10 December 2026: a discussion point for after 1.0, maybe with the community, in the backlog (row Q110). Not part of 1.0; the threat-model question itself stays open until then. The question: while Android has frozen the app
+- The key in a frozen process's memory: a point to discuss after 1.0, with who uses the app. While Android has frozen the app
   in the background, the screen-off and 60-second locks wait for the return ("Security model"), and until then the
   vault's content key and the decrypted client keys stay in the frozen process's memory, until the user returns or
   Android ends the app, however long the phone stays locked. Reading them needs root or a debugger; release builds
-  are not debuggable. Is that memory in the threat model, or is the UI lock alone the scope? If it is in, the options the freezer
-  findings name are a lock about 8 seconds after leaving, or a content key wrapped when the app leaves with a Keystore
+  are not debuggable. Is that memory in the threat model, or is the UI lock alone the scope? If it is in, the options
+  are a lock about 8 seconds after leaving, or a content key wrapped when the app leaves with a Keystore
   key that needs an unlocked device, with the sessions closed. Until then, the app locks the screen on return
   and the docs say so.

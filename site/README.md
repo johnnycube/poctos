@@ -51,7 +51,7 @@ endpoints) or be on the allow-list at the top of the script. Such a URL with a t
 character reference (`&#64;`, `&colon;`), `http:` or `https:` without `//`, or whitespace, a quote, a backtick, `<`,
 `>` or `@` in its authority fails outright, and so do a `javascript:` or `vbscript:` URL, a scheme other than `data:`
 of an image or a font where a page loads, a meta `Link` header, a quote in an unquoted attribute value and a `url()`
-whose quote does not close. A fallback pass runs the script's loader patterns from before F2 over the raw text, so
+whose quote does not close. A fallback pass runs the script's older loader patterns over the raw text, so
 nothing they refused passes. Every `http://` and `https://` URL anywhere in the text, in any case, must be ours, name
 a host reserved for documentation or be allow-listed: the authority runs up to `/`, `?`, `#`, a backslash, whitespace,
 a quote, `</` or `*/`, an authority with `@` is refused, our host and an example host may carry a port and nothing
@@ -158,9 +158,9 @@ The pages of a released version are copies of these, see above.
 | Path | Source |
 | --- | --- |
 | `content/_index.md` | The home page, as front matter only: the sentence, the facts, the rows of what works and what not yet, the screenshots, the security lines and the install steps. `layouts/home.html` renders it and documents the fields. The fingerprint is read from `docs/install.md` of the same version, so it stands in one place |
-| `content/accessibility.md` | What the app and the site are built for, what is known not to work, what is not checked yet, where to report a problem. Only what the code, the backlog and the site's checks show; it names targets, not colours |
+| `content/accessibility.md` | What the app and the site are built for, what is known not to work, what is not checked yet, where to report a problem. Only what the code, the spec and the site's checks show; it names targets, not colours |
 | `content/licences.md` | The licence of the app and the licences of what the site ships, with a link to each text. The same list as `THIRD-PARTY.md` |
-| `content/docs/` | The guide. Written from `docs/spec.md`, checked against the maintainer's task list (only "Done" is described) and the code |
+| `content/docs/` | The guide. Written from `docs/spec.md` and checked against the code: only what is built is described |
 | `content/security.md` | Security model from `docs/spec.md` and `docs/decisions/`, and the reporting policy from `SECURITY.md` |
 | `content/privacy.md` | Privacy policy |
 | `content/releases/` | Generated: `_content.gotmpl` makes one page per `docs/releases/v*.md`, the same files the release workflow publishes. Nothing is copied. The description of each page is the start of its notes |

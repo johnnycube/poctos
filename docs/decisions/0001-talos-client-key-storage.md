@@ -46,7 +46,7 @@ The private key is stored as PEM text inside its vault entry, for every key algo
   BiometricPrompt `CryptoObject`. So the key at rest is as strong as the vault key; it is not readable without the
   user's authentication on this device. (Corrected on 7 December 2026: this said the vault key was invalidated by a
   new biometric enrolment. A key that also accepts the device credential is bound to the screen lock, not to the
-  enrolled biometrics; changing the PIN keeps it and only removing the screen lock invalidates it. BACKLOG P2-14.)
+  enrolled biometrics; changing the PIN keeps it and only removing the screen lock invalidates it.)
 - It is decrypted only when a session is built (after the app and the vault are unlocked and the local network check
   passed), handed to talos-kmp as `TalosIdentity.Pem`, and lives in the live client. Locking the app closes every
   session, wipes the content key and drops the client.

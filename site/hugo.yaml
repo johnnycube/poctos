@@ -127,7 +127,7 @@ params:
       Kubernetes side of the same cluster is pock8s, https://pock8s.johanneskueber.com/.
 
   repoURL: https://github.com/johnnycube/poctos
-  # The source is private until the owner publishes it (decision Q151). true shows the footer link "Source on GitHub".
+  # The source is private until 1.0.0. true shows the footer link "Source on GitHub".
   sourcePublic: false
   # When the source goes public, set sourcePublic to true. The {{% source-public %}} blocks in the content and the
   # footer link then return by themselves. The navbar entry is a static menu item that cannot read the param, so it
