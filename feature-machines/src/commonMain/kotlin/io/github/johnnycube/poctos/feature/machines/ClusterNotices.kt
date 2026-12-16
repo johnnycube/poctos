@@ -141,10 +141,11 @@ private fun machinesReady(health: ClusterHealthReport): String =
 internal fun healthVerdict(state: MembersState): Verdict {
     if (state.failure != null) return failedVerdict()
     val health = state.health ?: return Verdict("", null)
-    // With the machines that do not answer: one that goes silent is news also where the cluster warned already.
+    // With the machines that do not answer and how many are ready: one that goes silent, or answers but is no longer ready,
+    // is news also where the cluster warned already.
     val silent = state.rows.filter { it.status is NodeStatus.Failed }.map { it.member.node }.sorted()
     return Verdict(
-        "${health.state.name} $silent",
+        "${health.state.name} ${health.ready} $silent",
         stringResource(Res.string.health_changed, statusWord(health.state), machinesReady(health)),
     )
 }

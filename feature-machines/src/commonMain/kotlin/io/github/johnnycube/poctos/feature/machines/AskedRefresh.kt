@@ -45,7 +45,8 @@ internal data class Verdict(val key: String, val sentence: String?)
 /**
  * Which changes are news: each one once, but a cluster in which something comes and goes must not talk at every poll. Two
  * changes within [WINDOW] answers are said as they come, as a machine that restarts makes them; after these only what
- * stayed the same for [STEADY] answers. So what lasts is always said, and what flaps is said twice in five minutes.
+ * stayed the same for [STEADY] answers. So what lasts is always said, and what flaps is said twice in five minutes. Who
+ * asks for a refresh hears of every change since the last sentence: the damping is for polls.
  */
 internal class News {
     private var known: String? = null
@@ -54,8 +55,8 @@ internal class News {
     private var count = 0
     private val saidAt = ArrayDeque<Int>()
 
-    /** Takes the next answer. The first one is what the user came to read, and no news. */
-    fun isNews(key: String): Boolean {
+    /** Takes the next answer, [asked] for by the user or a poll's. The first one is what the user came to read, and no news. */
+    fun isNews(key: String, asked: Boolean = false): Boolean {
         count++
         val before = known
         if (before == null || key == before) {
@@ -66,7 +67,7 @@ internal class News {
         stayed = if (key == candidate) stayed + 1 else 1
         candidate = key
         while (saidAt.isNotEmpty() && count - saidAt.first() >= WINDOW) saidAt.removeFirst()
-        if (saidAt.size >= 2 && stayed < STEADY) return false
+        if (!asked && saidAt.size >= 2 && stayed < STEADY) return false
         known = key
         candidate = null
         saidAt += count
@@ -92,8 +93,8 @@ internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Bo
     LaunchedEffect(refresh, announcer) {
         val news = News()
         snapshotFlow { now }.filter { (runs) -> !runs }.distinctUntilChangedBy { (_, number) -> number }.collect { (_, number, last) ->
-            val changed = news.isNews(last.key)
             val asked = refresh.answeredBy(number)
+            val changed = news.isNews(last.key, asked)
             when {
                 changed && last.sentence != null -> announcer.say(last.sentence)
                 asked -> announcer.say(last.sentence.takeIf { last.key == FAILED } ?: done)

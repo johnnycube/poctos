@@ -705,17 +705,19 @@ answer of a visit, which the user came to read, and nothing with a name from a m
 
 | When | What | How often |
 | --- | --- | --- |
-| A refresh, also one of "Every 30 s", finds another health of the cluster than before, or other machines that do not answer | "Cluster health: Unknown, 2 of 3 machines ready" | once per change, when every machine answered or failed; see below for one that comes and goes |
+| A refresh, also one of "Every 30 s", finds another health of the cluster than before, other machines that do not answer, or another number of ready ones | "Cluster health: Unknown, 2 of 3 machines ready" | once per change, when every machine answered or failed; see below for one that comes and goes |
 | A refresh gets no answer where the one before got one | "The refresh got no answer" | once, not at the polls after it |
 | A refresh by hand runs longer than 400 ms | "Refreshing the machines" | once per tap |
-| A refresh by hand ends | "Refreshed", unless one of the first two is said; never before its answer, however long it took to begin | once per tap |
+| A refresh by hand ends | "Refreshed", unless one of the first two is said: that is, only when nothing changed since the last sentence; never before its answer, however long it took to begin | once per tap |
 | A poll that finds the same | nothing | - |
 | The log's filter changed and the typing rested for a second | "12 of 500 lines" or "No line matches" | once |
 | A tap on **Open in pock8s** finds another pock8s than was there | the sentence of "Open in pock8s" | once |
 
-A machine that goes silent is said also when the cluster warns already, and so is the next one. One that comes and goes must
-not talk all the time (`News`): of ten answers, five minutes of "Every 30 s", two changes are said as they come; after these
-a change is said once it has stood for three answers. So what lasts is always said, at the latest with its third answer.
+A machine that goes silent, or is no longer ready, is said also when the cluster warns already, and so is the next one. One
+that comes and goes must not talk all the time (`News`): of ten answers, five minutes of "Every 30 s", two changes are said
+as they come; after these a poll's change is said once it has stood for three answers. So what lasts is always said: with
+its third answer at the latest, and beside a machine that comes and goes at every poll at most 8 answers after its first. Who taps
+**Refresh** hears every change since the last sentence, at once.
 
 The state of a service that is not healthy is said in the app's word before what Talos reports ("Failed").
 

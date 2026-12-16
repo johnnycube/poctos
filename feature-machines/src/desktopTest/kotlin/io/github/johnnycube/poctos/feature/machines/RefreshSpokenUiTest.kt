@@ -124,4 +124,47 @@ class RefreshSpokenUiTest {
         listOf("ready", "silent", "ready").forEach(lasting::isNews)
         assertEquals(listOf(false, false, true, false), List(4) { lasting.isNews("silent") })
     }
+
+    /** The damping is for polls: who asks while a machine that came and went is silent must not hear that all is done. */
+    @Test
+    fun whoAsksHearsWhatChangedSinceTheLastSentence() = shown {
+        refreshTo(silent)
+        refreshTo(healthy)
+        mainClock.advanceTimeBy(30_000)
+        assertEquals(emptyList(), refreshTo(silent), "a poll, damped")
+        onNodeWithTag(MembersTags.REFRESH).performClick()
+        assertEquals("Cluster health: Unknown, 3 of 4 machines ready", refreshTo(silent).last())
+        mainClock.advanceTimeBy(30_000)
+        onNodeWithTag(MembersTags.REFRESH).performClick()
+        assertEquals("Refreshed", refreshTo(silent).last())
+    }
+
+    /** It still answers, so it is not among the silent ones, and the cluster warned already. */
+    @Test
+    fun aSecondMachineThatIsNoLongerReadyIsSaid() {
+        val notReady = MachineSamples.members.rows.first { it.member.hostname == "talos-worker-2" }.status
+        fun warned(count: Int) =
+            healthy.copy(rows = healthy.rows.dropLast(count) + healthy.rows.takeLast(count).map { it.copy(status = notReady) })
+        members = warned(1)
+        shown {
+            assertEquals(warned(1).health?.state, warned(2).health?.state)
+            assertEquals(1, refreshTo(warned(2)).size)
+            mainClock.advanceTimeBy(30_000)
+            assertEquals(emptyList(), refreshTo(warned(2)))
+        }
+    }
+
+    /** Beside a machine that comes and goes at every poll nothing ever stands for three answers; what lasts is said still. */
+    @Test
+    fun whatLastsIsSaidBesideAMachineThatFlaps() {
+        val waits = (0..40).map { gone ->
+            val news = News()
+            val said = (0..80).filter { answer ->
+                val lost = listOfNotNull("lasting".takeIf { answer >= gone + 1 }, "flapping".takeIf { answer % 2 == 1 })
+                news.isNews(lost.toString())
+            }
+            said.first { it >= gone + 1 } - (gone + 1)
+        }
+        assertEquals(8, waits.max(), "answers after the first one without it: $waits")
+    }
 }
