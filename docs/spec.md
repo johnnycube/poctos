@@ -1890,7 +1890,7 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   shuts it down at the same time, in another process. Run on 16 December 2026, Talos v1.14.8:
   - The machine is the only control plane node, so poctos itself refuses both writes: the plan is refused as the only
     control plane, the send is not sent (`ETCD_QUORUM`) with its row, and no ticket reaches the write port. A reboot sent
-    by poctos and accepted needs a second machine, a worker, and has not been run.
+    by poctos and accepted needs a second machine, a worker: the next item.
   - A reboot reads leaving from the first poll, out of reach after 17 s, booting after 20 s, back after 59 to 80 s; when
     Talos took longer to stop the pods, back after 104 to 116 s. Every accepted reboot was seen leaving.
   - A shutdown reads leaving, out of reach after 18 s and off after 48 s, 30 s after the machine's end. Powered on within
@@ -1899,6 +1899,36 @@ Not sent (the window closed, the app locked, the session did not open) says why 
   - "Back" can come too early: after 6 of 15 reboots Talos said running and ready, a second or two later not ready
     for its static pods, and ready again 15 s after that. After 5 of them the follow had ended at the first. Since P2-34
     it ends after 15 s of ready without a break, so the times above are 15 s longer; not run again on the machine.
+- Live, poctos's own writes carried out (`LiveVmWriteTest`), on the worker of two throwaway Talos machines in QEMU that
+  `talos_vm.py create DIR --worker` makes; skipped unless `POCTOS_IT_VM_WRITE` names their directory. All of it is the app's
+  chain: window, plan, typed hostname, send, hold, write channel, the action log in a database file, the follower.
+  `LiveCluster.vmWrite` is the one way there, and every ticket is judged anew right before the channel gets it
+  (`VmPairGuard`, each condition planted in `VmPairGuardTest`): the endpoint is `127.0.0.1`, at the run's port or a relay of
+  the test; the one CA is the run's; both QEMU processes run as the script started them, with no network but the cut-off one
+  and the cable between them; the cluster's members, etcd, hostnames, hardware UUIDs and versions are those two machines'
+  and no other's; and the confirmed target is the run's worker. The answers are 3 seconds old at most. What is missing,
+  unreadable or different sends nothing. The guard for docker is unchanged. Run on 16 December 2026, Talos v1.14.8, times
+  from the answer:
+  - Five reboots in a row, three rounds, each with a new boot id: leaving at the first look, out of reach after 3 s (seldom no
+    look falls into that time), booting after 6 to 9 s, back after 24 to 33 s in 13 of the 15. The other two took 48 s, with
+    a pod that stops slowly, and 51 s, when Kubernetes was late with the worker's network pod. The hold lasted as long. No
+    worker went from ready to not ready: it has no static pods, the reason the control plane node did. 15 seconds were
+    enough each time (watched for 45 s more).
+  - While a reboot runs, a second reboot and a shutdown are not sent (`EARLIER_WRITE`), from the same registration,
+    from another one, and after a new start on the same database, and the hold names the first; one write arrived at apid.
+  - A worker's "rebooting" lasts one second. A follow that gets no look at it, after a new start of the app in those seconds
+    or with the phone's network gone right after the answer, reads "waiting" although the worker is ready again after 10 s,
+    and holds the machine for the whole 10 minutes. With the first look made before the network went for 40 s: out of reach,
+    settling at the first answer, back after 55 s.
+  - The connection cut after the request arrived, and before it did: both "outcome unknown", nothing held, and the next
+    confirmation names it. Cut before the TLS handshake of the write: refused as unreachable, which is right, as
+    nothing was sent.
+  - A shutdown, twice: out of reach after 3 and 13 s, off after 33 and 45 s (the machine had ended after 1 s), still held;
+    powered on, back 27 and 30 s later, and free. A pod that takes 60 s to stop delays a shutdown for its 60 s (the
+    drain) and a reboot for 20 s (the kubelet's grace period); poctos reads leaving meanwhile.
+  - A pod whose disruption budget forbids its eviction delays a shutdown for 5 minutes: Talos gives its drain up then and
+    powers off all the same, after 321 s. poctos reads leaving all that time and off after 351 s, inside the hold's 10 minutes.
+  - The control plane node: both writes refused in the plan and in the send (`ETCD_QUORUM`), and nothing arrived.
 - Live, the write channel (`LiveWriteChannelTest`, M4-5 step A4), on the same guard and the same cluster: what the
   channel's check decides about attempts that really leave, every write to a worker. Reboot and shutdown leave once and
   end as Talos refused them, two rows in the action log. The endpoint stored with `https://`, a trailing slash, an
