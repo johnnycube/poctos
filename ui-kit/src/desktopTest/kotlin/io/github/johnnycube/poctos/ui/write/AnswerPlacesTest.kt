@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -78,7 +79,7 @@ class AnswerPlacesTest {
         onNode(hasText(label, substring = true) and hasClickAction()).fetchSemanticsNode().place
 
     private fun assertApart(where: String, places: List<Pair<Rect, Rect>>) {
-        assertTrue(places.size > 10, where)
+        assertTrue(places.distinct().size >= 3, "$where: the answers hardly moved, which proves nothing: ${places.distinct()}")
         places.forEach { (out, _) ->
             places.forEach { (_, act) -> assertTrue(!out.overlaps(act), "$where: the way out at $out, the act at $act") }
         }
@@ -91,19 +92,23 @@ class AnswerPlacesTest {
             ScreenshotMatrix.render(
                 variant(window.size), window.height, window.width, scale, windowed = true,
                 content = {
-                    FakeInsets(keyboard = keyboard) {
-                        Overlay("Reboot machine", placement(window.size), onDismiss = {}, heightFraction = 0.9f) {
-                            Column(Modifier.padding(20.dp)) {
-                                Text("Its pods stop and it restarts; it is usually back in a few minutes.")
-                                WriteConfirmation(WriteFriction.TypedHostname(host), "Reboot $host", OUT, {}, {}, typed = host)
+                    // Each height composed for itself: a fake inset that changes under a sheet does not move it.
+                    key(keyboard) {
+                        FakeInsets(keyboard = keyboard) {
+                            Overlay("Reboot machine", placement(window.size), onDismiss = {}, heightFraction = 0.9f) {
+                                Column(Modifier.padding(20.dp)) {
+                                    Text("Its pods stop and it restarts; it is usually back in a few minutes.")
+                                    WriteConfirmation(WriteFriction.TypedHostname(host), "Reboot $host", OUT, {}, {}, typed = host)
+                                }
                             }
                         }
                     }
                 },
             ) {
-                onNodeWithTag(TYPED_FIELD_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
                 val places = (0..window.height * 3 / 4 step 20).map {
                     keyboard = it
+                    waitForIdle()
+                    onNodeWithTag(TYPED_FIELD_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
                     waitForIdle()
                     place(OUT) to place("Reboot")
                 }

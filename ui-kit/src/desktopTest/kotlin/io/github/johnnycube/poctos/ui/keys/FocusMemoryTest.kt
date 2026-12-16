@@ -7,6 +7,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -245,5 +246,61 @@ class FocusMemoryTest {
         tester.recreate()
         settle()
         onNodeWithTag("filter").assertIsNotFocused()
+    }
+
+    /** Two screens with a field each, for a finger; [keyboard] is the on-screen one, and [present] false while locked. */
+    private fun fields(block: ComposeUiTest.(RecreationTester, keyboard: (Int) -> Unit) -> Unit) =
+        runDesktopComposeUiTest(width = 800, height = 600) {
+            val tester = RecreationTester(this)
+            var keyboard by mutableStateOf(0)
+            open = listOf("log")
+            tester.setContent {
+                CompositionLocalProvider(LocalInputModeManager provides Touch) {
+                    val memory = rememberFocusMemory()
+                    if (!present) return@CompositionLocalProvider
+                    val screen = open.last()
+                    PoctosTheme {
+                        FakeInsets(keyboard = keyboard) {
+                            KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = open) {
+                                key(screen) {
+                                    KeyPane(0, screen = screen) {
+                                        BasicTextField("x", {}, Modifier.focusPlace("$screen-field", field = true))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            onNodeWithTag("log-field").performClick()
+            keyboard = 300
+            settle()
+            block(tester) { keyboard = it }
+        }
+
+    /** A lock takes the on-screen keyboard along; the unlocked screen starts without it. */
+    @Test
+    fun aFieldThatIsTypedIntoKeepsTheFocusThroughALock() = fields { _, keyboard ->
+        present = false
+        settle()
+        keyboard(0)
+        settle()
+        present = true
+        settle()
+        onNodeWithTag("log-field").assertIsFocused()
+    }
+
+    /** The keyboard that was still due belonged to the screen that was left: the next one is not taken for typed into. */
+    @Test
+    fun aKeyboardThatNeverCameIsForgottenOnAnotherScreen() = fields { tester, keyboard ->
+        tester.recreate { keyboard(0) }
+        settle()
+        onNodeWithTag("log-field").assertIsFocused()
+        show(listOf("log", "other"))
+        onNodeWithTag("other-field").performClick()
+        settle()
+        tester.recreate()
+        settle()
+        onNodeWithTag("other-field").assertIsNotFocused()
     }
 }
