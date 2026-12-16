@@ -13,7 +13,20 @@ add the same cluster twice:
 - an **admin registration** that you use only for changes: a talosconfig with an `os:operator` or `os:admin`
   certificate.
 
-Give them names you can tell apart when you import them, for example `homelab-reader` and `homelab-admin`.
+### Two names to tell them apart
+
+A cluster in poctos has the name of its context in the talosconfig, and poctos cannot rename it. Files that `talosctl`
+makes for one cluster usually carry the same context name. So before you import a file, open it in a text editor and
+change the name in both places where it stands:
+
+```
+context: homelab-admin
+contexts:
+    homelab-admin:
+```
+
+Leave everything below it as it is. Without this the two entries have the same name; on Home you can still tell them
+apart by the role under it.
 
 ## What each one does
 
