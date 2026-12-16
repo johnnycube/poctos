@@ -69,6 +69,11 @@ jobs:
         working-directory: talos-kmp
         run: echo "talos-kmp at $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # The comparison of two APKs behind "Reproduce a release" (docs/RELEASING.md); it is no part of the Gradle build.
+      - name: Test the APK comparison
+        working-directory: poctos
+        run: python3 tools/compare_apks_test.py
+
       - name: Set up JDK 27
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
