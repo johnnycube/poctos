@@ -23,32 +23,31 @@ object Storage {
     /** There while a lost cluster list was not told to the user. Empty. */
     fun lossNoteFile(context: Context): File = context.noBackupFilesDir.resolve("cluster-list-lost")
 
-    fun database(context: Context): SqlLocalDatabase = SqlLocalDatabase(
-        KeyedDatabaseFiles(
-            keys = DatabaseKeyStore(
-                databaseKeyFile(context),
-                KeystoreWrappingKey(
-                    context,
-                    KeystoreWrappingKey.DATABASE_ALIAS,
-                    userAuthentication = false,
-                    softwareKeys = SoftwareKeyPolicy.allowWhenDebuggable(context),
-                ),
+    fun database(context: Context): SqlLocalDatabase = SqlLocalDatabase(databaseFiles(context), Dispatchers.IO)
+
+    internal fun databaseFiles(context: Context): DatabaseFiles = KeyedDatabaseFiles(
+        keys = DatabaseKeyStore(
+            databaseKeyFile(context),
+            KeystoreWrappingKey(
+                context,
+                KeystoreWrappingKey.DATABASE_ALIAS,
+                userAuthentication = false,
+                softwareKeys = SoftwareKeyPolicy.allowWhenDebuggable(context),
             ),
-            lossNote = lossNoteFile(context),
-            database = object : KeyedDatabase {
-                override fun open(key: ByteArray): SqlDriver = SqlCipherDatabases.open(context, key)
-
-                override fun exists(): Boolean = SqlCipherDatabases.exists(context)
-
-                override fun delete() {
-                    SqlCipherDatabases.delete(context)
-                    AtomicFiles.syncDirectory(context.noBackupFilesDir)
-                }
-
-                override fun mayPass(error: Throwable): Boolean = SqlCipherDatabases.mayPass(error)
-            },
         ),
-        Dispatchers.IO,
+        lossNote = lossNoteFile(context),
+        database = object : KeyedDatabase {
+            override fun open(key: ByteArray): SqlDriver = SqlCipherDatabases.open(context, key)
+
+            override fun exists(): Boolean = SqlCipherDatabases.exists(context)
+
+            override fun delete() {
+                SqlCipherDatabases.delete(context)
+                AtomicFiles.syncDirectory(context.noBackupFilesDir)
+            }
+
+            override fun mayPass(error: Throwable): Boolean = SqlCipherDatabases.mayPass(error)
+        },
     )
 }
 

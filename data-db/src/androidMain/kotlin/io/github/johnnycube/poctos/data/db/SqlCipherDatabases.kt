@@ -12,6 +12,7 @@ import android.database.sqlite.SQLiteTableLockedException
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import net.zetetic.database.CursorWindowAllocationException
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.io.File
 import java.nio.file.Files
@@ -71,9 +72,11 @@ object SqlCipherDatabases {
 
     /**
      * Whether [error] says that the file could not be read or written now, and nothing about what is in it. SQLCipher throws
-     * Android's types, and one of its own for a wrong key or a damaged first page.
+     * Android's types, one of its own for a wrong key or a damaged first page, and one of its own when it gets no memory for
+     * the rows. That one is no SQLiteException.
      */
     fun mayPass(error: Throwable): Boolean = when (error) {
+        is CursorWindowAllocationException -> true
         is SQLiteDiskIOException, is SQLiteFullException, is SQLiteCantOpenDatabaseException -> true
         is SQLiteDatabaseLockedException, is SQLiteTableLockedException -> true
         is SQLiteAccessPermException, is SQLiteReadOnlyDatabaseException, is SQLiteOutOfMemoryException -> true
