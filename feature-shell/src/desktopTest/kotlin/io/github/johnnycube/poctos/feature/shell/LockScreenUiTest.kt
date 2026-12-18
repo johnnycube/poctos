@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
@@ -23,8 +24,9 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
-/** The lock screen offers the one next step that can work: unlock, or after a changed device lock, reset the vault. */
+/** The lock screen offers unlock first, always, and the reset below it when another unlock may not be enough. */
 class LockScreenUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
 
@@ -42,12 +44,25 @@ class LockScreenUiTest {
     }
 
     @Test
-    fun `an invalidated key offers the reset instead of another unlock`() {
+    fun `the reset stands below unlock, and only where it can help`() {
+        LockFailure.entries.forEach { failure ->
+            ScreenshotMatrix.render(compact, content = { LockScreen(LockScreenState(failure = failure), {}) }) {
+                val unlock = onNodeWithTag(LockTags.UNLOCK).assertIsEnabled().fetchSemanticsNode().boundsInRoot
+                if (failure in listOf(LockFailure.CANCELLED, LockFailure.NO_SCREEN_LOCK, LockFailure.FILE_UNAVAILABLE)) {
+                    onNodeWithTag(LockTags.RESET_VAULT).assertDoesNotExist()
+                } else {
+                    val reset = onNodeWithTag(LockTags.RESET_VAULT).assertIsEnabled().fetchSemanticsNode().boundsInRoot
+                    assertTrue(reset.top >= unlock.bottom, "$failure")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the reset is sent once it stood there for a moment`() {
         val intents = mutableListOf<LockIntent>()
         val state = LockScreenState(failure = LockFailure.KEY_INVALIDATED)
         ScreenshotMatrix.render(compact, content = { LockScreen(state, intents::add) }) {
-            onNodeWithTag(LockTags.UNLOCK).assertDoesNotExist()
-            // A finger presses it only once it stood there for a moment.
             mainClock.advanceTimeBy(400)
             onNodeWithTag(LockTags.RESET_VAULT).performClick()
         }
@@ -70,7 +85,7 @@ class LockScreenUiTest {
             assertEquals(at(0, 0), at(3, 3), "the middle is empty")
         }
 
-    /** The reset comes where Unlock was: the second tap of a quick pair on that must not remove every cluster. */
+    /** The message moves the buttons, so the reset can come where Unlock was: a second quick tap must not remove every cluster. */
     @Test
     fun `a second tap on unlock resets nothing`() {
         val intents = mutableListOf<LockIntent>()

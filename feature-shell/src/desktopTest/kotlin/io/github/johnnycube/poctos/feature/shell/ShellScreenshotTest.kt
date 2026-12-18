@@ -7,6 +7,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
+import io.github.johnnycube.poctos.feature.shell.database.DatabaseScreen
+import io.github.johnnycube.poctos.feature.shell.database.DatabaseScreenState
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.feature.shell.lock.LockFailure
 import io.github.johnnycube.poctos.feature.shell.lock.LockScreen
@@ -63,6 +65,56 @@ class ShellScreenshotTest {
     @Test
     fun lockInvalidated() = ScreenshotMatrix.capture("lock-invalidated") {
         LockScreen(LockScreenState(failure = LockFailure.KEY_INVALIDATED), onIntent = {})
+    }
+
+    @Test
+    fun lockDamaged() = ScreenshotMatrix.capture("lock-damaged") {
+        LockScreen(LockScreenState(failure = LockFailure.DAMAGED), onIntent = {})
+    }
+
+    @Test
+    fun lockFailed() {
+        ScreenshotMatrix.capture("lock-failed") { LockScreen(LockScreenState(failure = LockFailure.FAILED), onIntent = {}) }
+        ScreenshotMatrix.captureLargeFont("lock-failed", listOf(ScreenshotTheme.DARK), height = 1100) {
+            LockScreen(LockScreenState(failure = LockFailure.FAILED), onIntent = {})
+        }
+    }
+
+    /** One look for the other messages, all of the same shape. */
+    @Test
+    fun lockMessages() = listOf(LockFailure.NO_SCREEN_LOCK, LockFailure.FILE_UNAVAILABLE, LockFailure.RESET_INCOMPLETE).forEach { failure ->
+        ScreenshotMatrix.capture(
+            "lock-${failure.name.lowercase().replace('_', '-')}",
+            listOf(ScreenshotSize.COMPACT),
+            listOf(ScreenshotTheme.DARK),
+        ) { LockScreen(LockScreenState(failure = failure), onIntent = {}) }
+    }
+
+    @Test
+    fun homeListLost() {
+        val empty = ShellSamples.empty.copy(listLost = true)
+        ScreenshotMatrix.capture("home-list-lost") { ShellScreen(empty, onIntent = {}) }
+        ScreenshotMatrix.captureLargeFont("home-list-lost", listOf(ScreenshotTheme.DARK)) { ShellScreen(empty, onIntent = {}) }
+        // Clusters were imported again and the notice was not answered yet.
+        ScreenshotMatrix.capture("home-list-lost-imported", listOf(ScreenshotSize.COMPACT)) {
+            ShellScreen(ShellSamples.home.copy(listLost = true), onIntent = {})
+        }
+    }
+
+    @Test
+    fun database() {
+        val passing = DatabaseScreenState(mayPass = true)
+        val lasting = DatabaseScreenState(mayPass = false)
+        ScreenshotMatrix.capture("database-failed-passing") { DatabaseScreen(passing, onIntent = {}) }
+        ScreenshotMatrix.capture("database-failed-lasting") { DatabaseScreen(lasting, onIntent = {}) }
+        ScreenshotMatrix.capture("database-start-over") { DatabaseScreen(lasting.copy(asking = true), onIntent = {}) }
+        ScreenshotMatrix.captureLargeFont("database-failed-lasting", listOf(ScreenshotTheme.DARK)) {
+            DatabaseScreen(lasting, onIntent = {})
+        }
+        ScreenshotMatrix.captureLargeFont("database-start-over", listOf(ScreenshotTheme.DARK)) {
+            DatabaseScreen(lasting.copy(asking = true), onIntent = {})
+        }
+        ScreenshotMatrix.captureSideways("database-failed-lasting") { DatabaseScreen(lasting, onIntent = {}) }
     }
 
     /**

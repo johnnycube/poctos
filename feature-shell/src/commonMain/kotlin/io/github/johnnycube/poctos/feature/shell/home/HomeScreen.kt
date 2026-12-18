@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.feature.shell.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -67,6 +69,8 @@ import io.github.johnnycube.poctos.feature.shell.resources.home_certificate_vali
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_body
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_title
 import io.github.johnnycube.poctos.feature.shell.resources.home_import
+import io.github.johnnycube.poctos.feature.shell.resources.home_list_lost
+import io.github.johnnycube.poctos.feature.shell.resources.home_list_lost_ok
 import io.github.johnnycube.poctos.feature.shell.resources.home_manage
 import io.github.johnnycube.poctos.feature.shell.resources.home_manage_done
 import io.github.johnnycube.poctos.feature.shell.resources.home_managing
@@ -117,6 +121,8 @@ object HomeTags {
     const val ANNOUNCEMENT = "home-announcement"
     const val CONFIRM_REMOVAL = "home-confirm-removal"
     const val ABOUT = "home-about"
+    const val LIST_LOST = "home-list-lost"
+    const val LIST_LOST_OK = "home-list-lost-ok"
 
     fun cluster(name: String): String = "home-cluster-$name"
 
@@ -141,6 +147,7 @@ fun HomeScreen(
     managing: Boolean = false,
     removeFocus: RemoveFocus = remember { RemoveFocus() },
     asking: ClusterId? = null,
+    listLost: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     val manageFocus = remember { FocusRequester() }
@@ -157,9 +164,9 @@ fun HomeScreen(
     }
     Box(modifier.fillMaxSize()) {
         if (ready && clusters.isEmpty()) {
-            EmptyHome(onIntent, importFocus, leaving)
+            EmptyHome(onIntent, importFocus, leaving, listLost)
         } else {
-            ClusterList(clusters, managing, onIntent, listState, manageFocus, switch, removeFocus, leaving, asking)
+            ClusterList(clusters, managing, onIntent, listState, manageFocus, switch, removeFocus, leaving, asking, listLost)
         }
         ModeAnnouncement(managing, switch)
     }
@@ -270,6 +277,7 @@ private fun ClusterList(
     removeFocus: RemoveFocus,
     leaving: (String) -> Unit,
     asking: ClusterId?,
+    listLost: Boolean,
 ) {
     val wide = LocalLayoutClass.current != LayoutClass.COMPACT
     PlacesInList(listState) { key ->
@@ -314,11 +322,41 @@ private fun ClusterList(
                 actionsEndInset = 12.dp,
             )
         }
+        if (listLost) {
+            item(key = LOST_KEY) { ListLost(onIntent, Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 8.dp)) }
+        }
         items(clusters, key = { it.badge.id.value }) { row ->
             ClusterLine(row, wide, managing, onIntent, removeFocus, leaving, asking == row.badge.id)
             HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
         }
         item(key = ABOUT_KEY) { AboutAction(onIntent, leaving, Modifier.padding(start = 8.dp, top = 8.dp)) }
+    }
+}
+
+/**
+ * The cluster list could not be kept: its database key was gone. Said here once, until OK, also after a restart. The clusters
+ * would otherwise just be missing.
+ */
+@Composable
+private fun ListLost(onIntent: (ShellIntent) -> Unit, modifier: Modifier = Modifier) {
+    val colors = PoctosTheme.colors
+    Surface(
+        modifier.fillMaxWidth().testTag(HomeTags.LIST_LOST),
+        shape = MaterialTheme.shapes.small,
+        color = colors.raised,
+        contentColor = colors.text,
+        border = BorderStroke(1.dp, colors.status(HealthState.WARNING)),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatusGlyph(HealthState.WARNING, size = 18.dp.scaledLikeText())
+                Text(stringResource(Res.string.home_list_lost), style = MaterialTheme.typography.bodyMedium)
+            }
+            RowAction(
+                onClick = { onIntent(ShellIntent.AcknowledgeListLoss) },
+                modifier = Modifier.align(Alignment.End).testTag(HomeTags.LIST_LOST_OK),
+            ) { Text(stringResource(Res.string.home_list_lost_ok)) }
+        }
     }
 }
 
@@ -541,7 +579,7 @@ fun RemovalQuestion(
 }
 
 @Composable
-private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequester, leaving: (String) -> Unit) {
+private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequester, leaving: (String) -> Unit, listLost: Boolean) {
     // Centred while it fits; scrolls at a large font size, so the import button can always be reached.
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
@@ -552,6 +590,7 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
                 Modifier.widthIn(max = Dimensions.ProseMaxWidth).align(Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (listLost) ListLost(onIntent)
                 Icon(PoctosIcons.Cluster, contentDescription = null, tint = PoctosTheme.colors.textMuted, modifier = Modifier.size(32.dp))
                 Text(
                     stringResource(Res.string.home_empty_title),
@@ -586,6 +625,7 @@ private fun removeKey(row: ClusterRow): String = "remove-${row.badge.id.value}"
 private const val DATE_LENGTH = 10
 private const val TITLE_KEY = "title"
 private const val ABOUT_KEY = "about"
+private const val LOST_KEY = "list-lost"
 /** Add cluster, and the import of an empty Home: the same way out, whichever is there on the way back. */
 private const val ADD_KEY = "home-add"
 

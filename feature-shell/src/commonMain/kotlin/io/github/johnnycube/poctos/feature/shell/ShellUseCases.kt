@@ -1,6 +1,8 @@
 package io.github.johnnycube.poctos.feature.shell
 
+import io.github.johnnycube.poctos.domain.usecase.cluster.AcknowledgeClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteWindows
@@ -11,4 +13,6 @@ class ShellUseCases(
     val removeCluster: RemoveCluster,
     val checkCertificates: CheckCertificates,
     val observeWriteWindows: ObserveWriteWindows,
+    val observeClusterListLoss: ObserveClusterListLoss,
+    val acknowledgeClusterListLoss: AcknowledgeClusterListLoss,
 )

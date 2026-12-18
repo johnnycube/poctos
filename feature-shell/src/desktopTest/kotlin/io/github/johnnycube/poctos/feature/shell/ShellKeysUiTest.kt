@@ -190,7 +190,7 @@ class ShellKeysUiTest {
             assertEquals(listOf<LockIntent>(LockIntent.Unlock), asked)
         }
         phone({ LockScreen(LockScreenState(failure = LockFailure.KEY_INVALIDATED), {}) }) {
-            assertEquals(LockTags.RESET_VAULT, walkByTab().first())
+            assertEquals(listOf(LockTags.UNLOCK, LockTags.RESET_VAULT), walkByTab())
         }
     }
 

@@ -37,7 +37,11 @@ import io.github.johnnycube.poctos.feature.shell.resources.Res
 import io.github.johnnycube.poctos.feature.shell.resources.lock_body
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_cancelled
+import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_damaged
+import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_file
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_invalidated
+import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_no_screen_lock
+import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_reset
 import io.github.johnnycube.poctos.feature.shell.resources.lock_obscured
 import io.github.johnnycube.poctos.feature.shell.resources.lock_reset_vault
 import io.github.johnnycube.poctos.feature.shell.resources.lock_software_keys
@@ -45,6 +49,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.lock_title
 import io.github.johnnycube.poctos.feature.shell.resources.lock_unlock
 import io.github.johnnycube.poctos.feature.shell.resources.lock_unlocking
 import io.github.johnnycube.poctos.ui.chips.PrimaryButton
+import io.github.johnnycube.poctos.ui.chips.SecondaryButton
 import io.github.johnnycube.poctos.ui.chips.pressedOnlyWhereItStood
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusBackAfter
@@ -54,18 +59,33 @@ import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 
-/** Why the last unlock did not open the vault. Each has its own message, because each needs a different next step. */
-enum class LockFailure {
-    CANCELLED,
-    KEY_INVALIDATED,
-    FAILED,
+/**
+ * Why the last unlock did not open the vault. Each has its own message, because each needs a different next step. Unlock is
+ * the first button for all of them; [offersReset] adds Reset vault below it.
+ */
+enum class LockFailure(val offersReset: Boolean) {
+    CANCELLED(offersReset = false),
+    NO_SCREEN_LOCK(offersReset = false),
+
+    /** The file gave no answer. That says nothing about the vault, so it must not suggest a reset. */
+    FILE_UNAVAILABLE(offersReset = false),
+    KEY_INVALIDATED(offersReset = true),
+    DAMAGED(offersReset = true),
+    RESET_INCOMPLETE(offersReset = true),
+
+    /** It may pass. If it never does, a reset is the only way back into the app. */
+    FAILED(offersReset = true),
     ;
 
     companion object {
         /** The failure of `UnlockApp` as the lock screen tells it. */
         fun of(failure: TalosFailure): LockFailure = when (failure) {
             TalosFailure.AuthenticationCancelled -> CANCELLED
+            TalosFailure.NoScreenLock -> NO_SCREEN_LOCK
+            TalosFailure.VaultFileUnavailable -> FILE_UNAVAILABLE
             TalosFailure.VaultKeyInvalidated -> KEY_INVALIDATED
+            TalosFailure.VaultDamaged -> DAMAGED
+            TalosFailure.ResetIncomplete -> RESET_INCOMPLETE
             else -> FAILED
         }
     }
@@ -87,7 +107,7 @@ data class LockScreenState(
 sealed interface LockIntent {
     data object Unlock : LockIntent
 
-    /** After [LockFailure.KEY_INVALIDATED]: delete the undecryptable credentials, keep the clusters, unlock anew. */
+    /** After a failure that [LockFailure.offersReset]: delete the clusters with their keys and the log of the writes, unlock anew. */
     data object ResetVault : LockIntent
 }
 
@@ -143,7 +163,11 @@ fun LockScreen(
                     stringResource(
                         when (failure) {
                             LockFailure.CANCELLED -> Res.string.lock_failed_cancelled
+                            LockFailure.NO_SCREEN_LOCK -> Res.string.lock_failed_no_screen_lock
+                            LockFailure.FILE_UNAVAILABLE -> Res.string.lock_failed_file
                             LockFailure.KEY_INVALIDATED -> Res.string.lock_failed_invalidated
+                            LockFailure.DAMAGED -> Res.string.lock_failed_damaged
+                            LockFailure.RESET_INCOMPLETE -> Res.string.lock_failed_reset
                             LockFailure.FAILED -> Res.string.lock_failed
                         },
                     ),
@@ -160,22 +184,19 @@ fun LockScreen(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            if (state.failure == LockFailure.KEY_INVALIDATED) {
-                PrimaryButton(
+            UnlockButton(state.unlocking, onIntent, actionModifier)
+            if (state.failure?.offersReset == true) {
+                SecondaryButton(
                     onClick = { onIntent(LockIntent.ResetVault) },
                     enabled = !state.unlocking,
-                    // It comes where Unlock was, after a tap on that: the second tap of a quick pair must not reset.
+                    // The message above moves the buttons, so it can come where Unlock was: the second tap of a quick pair on
+                    // that must not reset.
                     modifier = actionModifier
                         .pressedOnlyWhereItStood()
                         .fillMaxWidth()
                         .heightIn(min = Dimensions.MinTouchTarget + 4.dp)
                         .testTag(LockTags.RESET_VAULT),
-                ) {
-                    Icon(PoctosIcons.Key, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
-                    Text(stringResource(Res.string.lock_reset_vault), modifier = Modifier.padding(start = 10.dp))
-                }
-            } else {
-                UnlockButton(state.unlocking, onIntent, actionModifier)
+                ) { Text(stringResource(Res.string.lock_reset_vault)) }
             }
             if (state.softwareKeys) SoftwareKeysWarning()
         }

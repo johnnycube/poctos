@@ -24,6 +24,8 @@ data class ShellState(
     val confirmRemoval: ClusterRow? = null,
     /** Home's Manage mode: each row shows Remove instead of opening its cluster. Only ever true on a Home with clusters. */
     val managing: Boolean = false,
+    /** The cluster list was lost with its key, and the user did not say OK to that yet. */
+    val listLost: Boolean = false,
 ) {
     /**
      * True while Back has something to do here: close the question, leave Manage, pop a level or go Home. False lets
@@ -74,4 +76,7 @@ sealed interface ShellIntent {
     data object ConfirmRemoval : ShellIntent
 
     data object CancelRemoval : ShellIntent
+
+    /** OK under Home's word that the cluster list was lost. */
+    data object AcknowledgeListLoss : ShellIntent
 }

@@ -21,6 +21,9 @@
     <string name="home_remove_body">poctos deletes this cluster and its client certificate and key from the phone. The cluster itself is not touched.</string>
     <string name="home_remove_cancel">Cancel</string>
 
+    <string name="home_list_lost">Your cluster list was lost, because the key of its database was gone. The clusters themselves are not touched. Import your talosconfigs again.</string>
+    <string name="home_list_lost_ok">OK</string>
+
     <string name="home_about">About</string>
 
     <!-- About. The text is also the website's About page, the line on
@@ -59,6 +62,17 @@
     <string name="licences_text_unknown">This entry is not in the list of licences of this version of poctos.</string>
     <string name="licences_text_missing">This licence text could not be read from the app. Reinstalling poctos restores it.</string>
 
+    <!-- The database, when it does not open after the unlock. -->
+    <string name="database_opening">Opening the cluster list</string>
+    <string name="database_failed_title">The cluster list did not open</string>
+    <string name="database_failed_passing">The phone's storage or Android's key store gave no answer. Nothing was deleted. Try again. If it stays so, free some storage space or restart the phone.</string>
+    <string name="database_failed_lasting">poctos cannot read its database. The file is damaged, its key does not fit, or this version of poctos could not convert it. Nothing was deleted. Try again first, and look for an update of poctos. If neither helps, start over.</string>
+    <string name="database_try_again">Try again</string>
+    <string name="database_start_over">Start over</string>
+    <string name="database_start_over_title">Start over?</string>
+    <string name="database_start_over_body">poctos deletes all your clusters, their keys and its log of reboots and shutdowns from the phone. The clusters themselves are not touched. Import your talosconfigs again afterwards.</string>
+    <string name="database_cancel">Cancel</string>
+
     <!-- App lock. -->
     <string name="lock_title">poctos is locked</string>
     <string name="lock_body">Unlock with your fingerprint, face or device credential. Nothing about your clusters is shown until then.</string>
@@ -66,7 +80,11 @@
     <string name="lock_unlocking">Waiting for the system prompt</string>
     <string name="lock_failed_cancelled">Unlock was cancelled. Try again when you are ready.</string>
     <string name="lock_failed_invalidated">The stored credentials can no longer be decrypted, usually because the screen lock was removed. Reset the vault to remove your clusters and their keys, then import your talosconfigs again.</string>
-    <string name="lock_failed">Unlock failed. Try again.</string>
+    <string name="lock_failed_damaged">The vault is damaged, or its key was replaced. Trying again will most likely not help. Reset the vault to remove your clusters and their keys, then import your talosconfigs again.</string>
+    <string name="lock_failed_file">poctos could not read or write its vault just now. Nothing was deleted. Try again, and free some storage space if it stays so.</string>
+    <string name="lock_failed_no_screen_lock">poctos needs a screen lock on this phone. Set a PIN, a pattern or a password in Android's settings, then unlock.</string>
+    <string name="lock_failed_reset">The reset did not finish, because something could not be deleted. Reset the vault again.</string>
+    <string name="lock_failed">Unlock failed. Try again first. Reset the vault only if it keeps failing: that removes your clusters and their keys, and you import your talosconfigs again.</string>
     <string name="lock_reset_vault">Reset vault</string>
     <string name="lock_obscured">Another app is drawing over poctos. Close it to unlock.</string>
     <string name="lock_software_keys">This build is debuggable and keeps the vault key in software, not in secure hardware. Do not add real credentials.</string>

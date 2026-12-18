@@ -65,8 +65,8 @@ class ShellViewModel(
         .flowOn(computation)
         .onStart { emit(emptyMap()) }
 
-    /** The certificate notices and the time left in every open write window, both keyed by cluster. */
-    private val marks = combine(notices, useCases.observeWriteWindows()) { notices, windows -> notices to windows }
+    /** The certificate notices and the time left in every open write window, both keyed by cluster, and whether the list was lost. */
+    private val marks = combine(notices, useCases.observeWriteWindows(), useCases.observeClusterListLoss(), ::Triple)
 
     val state: StateFlow<ShellState> = combine(
         clusters,
@@ -74,7 +74,7 @@ class ShellViewModel(
         removal,
         managing,
         marks,
-    ) { clusters, stack, removing, manage, (notices, windows) ->
+    ) { clusters, stack, removing, manage, (notices, windows, listLost) ->
         // Only notices worked out for the cluster as it is now: a cluster imported again has another certificate.
         val rows = clusters.orEmpty().map { cluster ->
             row(cluster, notices[cluster.id]?.takeIf { it.first == cluster }?.second, windows[cluster.id])
@@ -96,6 +96,7 @@ class ShellViewModel(
             confirmRemoval = removing?.let { id -> rows.firstOrNull { it.badge.id == id } },
             // The mode belongs to a Home with clusters; the intents that leave Home also end it.
             managing = manage && top == Route.Home && rows.isNotEmpty(),
+            listLost = listLost,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ShellState(stack = navigatorImpl.stack.value))
 
@@ -122,6 +123,7 @@ class ShellViewModel(
             ShellIntent.StopManaging -> setManaging(false)
             is ShellIntent.RequestRemoval -> setRemoval(intent.id)
             ShellIntent.CancelRemoval -> setRemoval(null)
+            ShellIntent.AcknowledgeListLoss -> viewModelScope.launch { useCases.acknowledgeClusterListLoss() }
             ShellIntent.ConfirmRemoval -> {
                 val id = removal.value ?: return
                 // Manage stays on for the next removal; the last one ends it with the rows (see clusters).

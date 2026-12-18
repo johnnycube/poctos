@@ -96,6 +96,7 @@ fun ShellScreen(
                 managing = state.managing,
                 removeFocus = removeFocus,
                 asking = state.confirmRemoval?.badge?.id,
+                listLost = state.listLost,
             )
         } else {
             routeContent(route)

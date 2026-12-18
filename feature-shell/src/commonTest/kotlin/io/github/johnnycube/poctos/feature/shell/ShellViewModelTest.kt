@@ -10,11 +10,14 @@ import io.github.johnnycube.poctos.domain.testing.FakeCertificateDates
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
+import io.github.johnnycube.poctos.domain.testing.FakeLocalDatabase
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.usecase.cluster.AcknowledgeClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteWindows
@@ -51,6 +54,7 @@ class ShellViewModelTest {
     private val time = TestTime(Instant.parse("2026-12-05T10:00:00Z"))
     private val caDates = FakeCertificateDates()
 
+    private var database = FakeLocalDatabase()
     private val reauth = FakeReauth()
     private var authority: TestWriteAuthority? = null
 
@@ -61,6 +65,8 @@ class ShellViewModelTest {
             RemoveCluster(clusters, vault, sessions),
             CheckCertificates(caDates, time),
             ObserveWriteWindows(window()),
+            ObserveClusterListLoss(database),
+            AcknowledgeClusterListLoss(database),
         ),
         UnconfinedTestDispatcher(testScheduler),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
@@ -101,6 +107,8 @@ class ShellViewModelTest {
                 RemoveCluster(clusters, vault, sessions),
                 CheckCertificates(caDates, time),
                 ObserveWriteWindows(window()),
+                ObserveClusterListLoss(database),
+                AcknowledgeClusterListLoss(database),
             ),
             computation,
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
@@ -369,5 +377,17 @@ class ShellViewModelTest {
         testScheduler.advanceTimeBy(9.minutes)
         testScheduler.runCurrent()
         assertNull(shell.state.value.bar.cluster?.writeWindowLeft)
+    }
+
+    @Test
+    fun aLostListIsSaidUntilOk() = runTest {
+        database = FakeLocalDatabase(listLost = true)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.listLost)
+        viewModel.onIntent(ShellIntent.AcknowledgeListLoss)
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.listLost)
+        assertFalse(database.listLost.value)
     }
 }

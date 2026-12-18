@@ -12,6 +12,11 @@ class LockFailureTest {
         val cases = mapOf(
             TalosFailure.AuthenticationCancelled to LockFailure.CANCELLED,
             TalosFailure.VaultKeyInvalidated to LockFailure.KEY_INVALIDATED,
+            TalosFailure.NoScreenLock to LockFailure.NO_SCREEN_LOCK,
+            TalosFailure.VaultFileUnavailable to LockFailure.FILE_UNAVAILABLE,
+            TalosFailure.VaultDamaged to LockFailure.DAMAGED,
+            TalosFailure.ResetIncomplete to LockFailure.RESET_INCOMPLETE,
+            TalosFailure.KeystoreUnavailable to LockFailure.FAILED,
             TalosFailure.Unexpected("hardware") to LockFailure.FAILED,
             TalosFailure.VaultLocked to LockFailure.FAILED,
         )
