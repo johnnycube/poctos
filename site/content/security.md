@@ -63,8 +63,11 @@ pock8s's, minus what does not apply to a Talos browser.
   [Read-only and admin registrations](/docs/registrations/): a second registration of the cluster with an `os:reader`
   key keeps everyday browsing on a key that cannot write.
 - Release builds refuse a Keystore that lives in software only.
-- The local database is encrypted with SQLCipher. It holds cluster metadata only: name, endpoints, nodes, CA, roles,
-  certificate expiry and key type. No key and no machine data.
+- The local database is encrypted with SQLCipher. It holds what describes a cluster (name, endpoints, nodes, CA, roles,
+  certificate expiry and key type), how you sorted its lists, and the log of the reboots and shutdowns you sent. No key of a
+  cluster.
+- An error of the Keystore or the storage deletes nothing. Only a key that is proven to be lost makes poctos replace its
+  database, and the vault goes only when you reset it.
 - Android backup and device transfer are off for all app data.
 
 ## App lock

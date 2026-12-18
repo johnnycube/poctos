@@ -797,8 +797,8 @@ the guide (`KeyboardGuideTest`).
 - A press that loses the window's focus on its way is over. Its canceled release still arrives, so the button lets go of it, and
   Compose clicks on it as on any other. So a `DestructiveButton` (a typed reboot or shutdown, the removal of a cluster) takes it before
   its click, and nothing is confirmed. Every other button may still click then. None of them
-  sends a write, and only one removes something: the lock screen's reset, offered when Android has already made the vault's
-  key useless.
+  sends a write, and only one removes something: the lock screen's reset, offered below Unlock after a failure that another
+  unlock may not get over, and only where it has stood still for a moment.
 - As soon as a field has the focus a keyboard app sees every key before poctos does. `/` moves the focus on its press, so its
   repeats are taken before the keyboard app (`ScreenKeys.watchBeforeKeyboardApp`), or it would type them into the filter.
 - With two panes the one with the focus answers, or else the one opened last.
@@ -1019,6 +1019,7 @@ in their tests; `domain-testing` reaches the app only in debug builds.
 | --- | --- |
 | `ClusterRepository` | `SqlClusterRepository` (`data-db`) |
 | `CredentialVault` | `KeystoreCredentialVault` (`data-vault`) |
+| `LocalDatabase` | `SqlLocalDatabase` (`data-db`) on `KeyedDatabaseFiles` (`app-android`): opens, deletes and reports the database as a whole |
 | `TalosconfigReader` | `TalosconfigImport` (`data-talos`) |
 | `ClusterSessionFactory` | `TalosSessionFactory` (`data-talos`); in debug behind `DemoClusterSessionFactory` |
 | `LocalNetworkAccess` | `AndroidLocalNetworkAccess` (`app-android`) |
@@ -2035,8 +2036,59 @@ action log". `list_sort` (migration `2.sqm`): the sort of a list per cluster, it
 direction, removed with its cluster (`ON DELETE CASCADE`); a row for a cluster that is not stored is not written.
 Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per
 cluster: the client certificate PEM and the private key PEM. Removing a cluster disposes its session, deletes its
-vault entry, then its row. Resetting the vault after an invalidated key removes the clusters too, because they cannot
-connect without their keys.
+vault entry, then its row.
+
+### When a key or a file does not open
+
+**What is stored goes only after a proven loss, or when the user says so.** Every other failure is "no answer": it deletes
+nothing, changes no file and can be tried again. `KeystoreWrappingKey` decides it for the vault's key and the database's:
+
+| A loss | No answer |
+| --- | --- |
+| The alias is not there. On Android 11, which says that also when the Keystore's service is gone, after a second look half a second later | Any other error of the Keystore, with whatever type |
+| Android's own invalidation: `KeyPermanentlyInvalidatedException`, or an `UnrecoverableKeyException` without a `KeyStoreException` as its cause | The same type with that cause: it carries an error code of the service |
+| The wrapped key does not open with its Keystore key (`AEADBadTagException`), or its file has the wrong shape | An `IOException` on a file that exists |
+
+Only a use that needs a new key makes one: the vault while its file holds no wrapped key, and the database's key store after a
+loss or on a first start. The prompt for the write window uses the vault's key and never makes it. A new key goes into StrongBox,
+after one error a second time, and then into the TEE. A missing screen lock is asked of `KeyguardManager`, because Android throws
+the same exceptions for it as for a broken service.
+
+**The vault** deletes nothing by itself, also after a loss. Its unlock says which case it is, and the lock screen keeps
+**Unlock** as the first button. **Reset vault** stands below it after a lost key, a damaged file, a reset that did not finish, and
+an error of the Keystore or the prompt, which may pass but must not lock the user out for good. A file that gives no answer, a
+cancelled prompt and a missing screen lock offer no reset.
+
+**The database** opens as a step after the unlock (`DatabaseGate`), before any screen reads from it, and every row is read once,
+so a damaged page is found there. If it fails there is a screen with **Try again**, and each unlock tries again too. **Start over**,
+behind a question, is there only when the error is in the database itself: another key, a damaged file, a migration that fails. A
+migration runs in one transaction, so the old data is whole for a version that can convert it.
+When its key is lost, nothing can read it any more, so the list is replaced by an empty one, and Home says so until **OK**. The
+vault's entries then belong to no cluster, and the sweep after the unlock takes them.
+
+**A reset** (`ResetApp`, behind both buttons) closes the write windows and the sessions, deletes the database and then the vault.
+It reads nothing of either, waits for an import to end, and runs in the app's scope, so neither a turn nor a lock ends it.
+
+The process can end between any two steps. What the next start finds:
+
+| Sequence | Ended after | The next start |
+| --- | --- | --- |
+| First start | the new Keystore key | No key file and no database: makes a new key |
+| | the key file | Opens an empty database |
+| Lost key | the note `cluster-list-lost` | The old key file is still there, so the loss is proven again and the rest follows |
+| | the database | The same |
+| | the new Keystore key | The same: the old key file does not open with it |
+| | the new key file | Opens an empty database. The note is still there, so Home says it |
+| Vault's first unlock | the new Keystore key | No wrapped key in the file: makes a new key |
+| | the vault file | Opens |
+| Reset | the database | An empty list. The vault still has its entries: they are swept, or if it does not open, the lock screen offers the reset |
+| | the database's key file | The same |
+| | the database's Keystore key | The same |
+| | the vault file | An empty vault, which makes a new key at the unlock |
+| | the vault's Keystore key | A first start |
+
+So a new database key never stands beside an old database, and a cluster never stays without its key. Should the process end
+within the deletion of the database's own files, its main file went first, and SQLite drops what is left of a journal.
 
 ## Test strategy
 

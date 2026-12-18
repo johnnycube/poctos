@@ -29,9 +29,19 @@
 - An answer that is larger than 32 MiB or that cannot be read is an error on the screen. It could end poctos before.
 - The threads that talk to a cluster no longer keep its address in their names, which a debugger or adb can read. One idle
   thread may still show the address of one cluster for minutes.
+- The lock screen keeps **Unlock** as its first button after every error and says what happened. **Reset vault** stands below it,
+  and only where it can help.
+- **Reset vault** deletes the whole database, so the log of the reboots and shutdowns goes too.
 
 ## Fixed
 
+- A short error of the phone's key store or storage no longer makes poctos delete the cluster list or ask for a reset of the vault.
+  Nothing is deleted unless the key is proven to be lost, and then Home says so.
+- poctos no longer crashes at every start when its database is damaged, its key does not fit or an update cannot convert it. It
+  says so and offers **Try again** and **Start over**.
+- Opening a write window after the screen lock was removed and set again no longer makes the vault unreadable.
+- An error of Android's key store while you unlock or open a write window is a message and no longer ends poctos.
+- **Reset vault** finishes when the phone is turned meanwhile, and works when the database does not open.
 - A write that was sent is no longer called "Not sent" when the phone's log was interrupted right after it.
 - TalkBack says whether a context is ticked in the import, also when it is not, and the result of the log's filter.
 - A log holds still while TalkBack is on one of its lines.

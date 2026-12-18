@@ -155,6 +155,31 @@ The vault key needs a screen lock (PIN, pattern or password). Set one in Android
 Android invalidated the vault key, usually because the screen lock was removed. Tap **Reset vault**, then import your
 talosconfigs again. See [Lock and vault](../app-lock/#when-the-screen-lock-is-removed).
 
+## "Unlock failed. Try again first."
+
+The Android Keystore or Android's prompt reported an error. Most pass: tap **Unlock** again, and restart the phone if it stays so.
+Tap **Reset vault** only if it keeps failing. It removes your clusters and their keys from the phone. See
+[When the vault or the cluster list does not open](../app-lock/#when-the-vault-or-the-cluster-list-does-not-open).
+
+## "poctos could not read or write its vault just now."
+
+The phone's storage gave an error, for example because it is full. Nothing was deleted. Free some space and tap **Unlock** again.
+
+## "The vault is damaged, or its key was replaced."
+
+Try **Unlock** once more. If the message stays, tap **Reset vault** and import your talosconfigs again.
+
+## "The cluster list did not open"
+
+The database with your clusters could not be opened after the unlock. Nothing was deleted. Tap **Try again**, and restart the
+phone if it stays so. If poctos says that it cannot read its database, look for an update of poctos first. **Start over** removes
+all clusters from the phone, so you import your talosconfigs again.
+
+## "Your cluster list was lost"
+
+Android lost the key of the database that holds the list, so nothing can read it any more. Your clusters themselves are not
+touched. Tap **OK** and import your talosconfigs again.
+
 ## Can I reboot or upgrade a machine?
 
 Reboot and shut down, yes, with an `os:operator` or `os:admin` certificate, inside a write window: see

@@ -22,7 +22,8 @@ lock and the vault are the same as pock8s's.
   Android 13 and where the phone supports it, and the Talos client library cannot sign the connection with a
   Keystore-held Ed25519 key. This is revisited when poctos needs Android 13 and the library can. A read-only key on the
   phone limits what a leaked key can do; see [Read-only and admin registrations](../registrations/).
-- The local database holds cluster metadata only (name, endpoints, nodes, CA, roles, certificate expiry, key type).
+- The local database holds no key of a cluster. It holds what describes it (name, endpoints, nodes, CA, roles, certificate
+  expiry, key type), how you sorted its lists, and the log of the reboots and shutdowns you sent.
   It is encrypted with SQLCipher.
 - Release builds refuse a Keystore that lives in software only.
 - Android backup and device transfer are off for all app data.
@@ -110,13 +111,36 @@ your finger.
 
 Android invalidates the vault key when you remove the screen lock, that is, set it to None or Swipe. In rare cases
 Android can also lose the key for other reasons. poctos then says that the stored credentials can no longer be
-decrypted and offers **Reset vault**. Resetting removes your clusters together with their keys, because they cannot
-connect without them. Import your talosconfigs again afterwards.
+decrypted and offers **Reset vault** below **Unlock**. See [Reset vault](#reset-vault).
 
 Changing your PIN, pattern or password keeps the vault key, and so does adding or removing a fingerprint or face. The
 key accepts the device credential, so Android ties it to your screen lock and not to the enrolled biometrics. poctos
 does not notice a newly added fingerprint: whoever can add one knows your device credential, which unlocks poctos
 anyway.
+
+## When the vault or the cluster list does not open
+
+poctos deletes nothing because of an error. The lock screen says what happened, and **Unlock** is always the first
+button, because many errors pass.
+
+- **The phone gave no answer.** The Android Keystore or the phone's storage failed for a moment. Try again. If it stays so, free
+  some storage space or restart the phone.
+- **The vault is damaged**, or its key is gone. Trying again will most likely not help, and **Reset vault** stands below
+  **Unlock**.
+
+The cluster list is in a database of its own, which opens after the unlock. If it does not open, poctos says so and offers
+**Try again**. When the database itself is the problem, because it is damaged or because this version of poctos could not
+convert it, there is also **Start over**, which asks first. Look for an update of poctos before you start over: nothing was
+deleted, and a newer version may open it.
+
+If Android loses the key of that database, nobody can read the list any more. poctos then starts with an empty list and says so
+on Home until you tap **OK**. Import your talosconfigs again.
+
+### Reset vault
+
+**Reset vault** and **Start over** do the same. They remove from the phone all your clusters with their keys, and the log of the
+reboots and shutdowns you sent. Nothing changes on the clusters themselves. Import your talosconfigs again afterwards. **Reset
+vault** does not ask again. It reacts only once it has stood still for a moment, so a second quick tap on **Unlock** cannot press it.
 
 ## Overlays
 

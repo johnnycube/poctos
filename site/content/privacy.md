@@ -24,6 +24,8 @@ poctos collects nothing about you and sends nothing to the project.
 - **Cluster settings** live in an encrypted database on the device: each cluster's name, endpoints, nodes, CA and its
   fingerprint, the certificate's roles, expiry and key type, and the column and direction you sorted its member list
   by.
+- **The log of your writes** is in the same database: which machine you rebooted or shut down, when, and what came of it. It
+  stays when you remove the cluster, and goes when you reset the vault.
 - **Machine data** (members, status, services, etcd) is held in memory while you look at it and is not written to
   disk.
 - The talosconfig itself is not stored. A pasted talosconfig is cleared from the clipboard right after reading it. A
