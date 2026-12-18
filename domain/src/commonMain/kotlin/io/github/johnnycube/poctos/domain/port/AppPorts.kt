@@ -41,9 +41,10 @@ interface CredentialVault {
     val state: StateFlow<VaultState>
 
     /**
-     * Shows the biometric or device credential prompt. Fails with `AuthenticationCancelled`, with `NoScreenLock`, with
-     * `VaultKeyInvalidated` or `VaultDamaged` when what is stored is lost, and with `KeystoreUnavailable`,
-     * `VaultFileUnavailable` or `Unexpected` when it may work the next time. It deletes nothing, whatever fails.
+     * Shows the biometric or device credential prompt. Fails with `AuthenticationCancelled`, `TooManyTries`,
+     * `PromptClosed` or `NoScreenLock`, with `VaultKeyInvalidated` or `VaultDamaged` when what is stored is lost, and with
+     * `KeystoreUnavailable`, `VaultFileUnavailable` or `Unexpected` when it may work the next time. It deletes nothing,
+     * whatever fails.
      */
     suspend fun unlock(): Outcome<Unit>
 

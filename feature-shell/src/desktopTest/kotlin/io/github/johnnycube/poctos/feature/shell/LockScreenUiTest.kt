@@ -48,7 +48,7 @@ class LockScreenUiTest {
         LockFailure.entries.forEach { failure ->
             ScreenshotMatrix.render(compact, content = { LockScreen(LockScreenState(failure = failure), {}) }) {
                 val unlock = onNodeWithTag(LockTags.UNLOCK).assertIsEnabled().fetchSemanticsNode().boundsInRoot
-                if (failure in listOf(LockFailure.CANCELLED, LockFailure.NO_SCREEN_LOCK, LockFailure.FILE_UNAVAILABLE)) {
+                if (failure in WITHOUT_RESET) {
                     onNodeWithTag(LockTags.RESET_VAULT).assertDoesNotExist()
                 } else {
                     val reset = onNodeWithTag(LockTags.RESET_VAULT).assertIsEnabled().fetchSemanticsNode().boundsInRoot
@@ -103,5 +103,15 @@ class LockScreenUiTest {
             mainClock.advanceTimeBy(100)
             assertEquals(listOf<LockIntent>(LockIntent.ResetVault), intents)
         }
+    }
+
+    private companion object {
+        val WITHOUT_RESET = listOf(
+            LockFailure.CANCELLED,
+            LockFailure.NO_SCREEN_LOCK,
+            LockFailure.TOO_MANY_TRIES,
+            LockFailure.PROMPT_CLOSED,
+            LockFailure.FILE_UNAVAILABLE,
+        )
     }
 }

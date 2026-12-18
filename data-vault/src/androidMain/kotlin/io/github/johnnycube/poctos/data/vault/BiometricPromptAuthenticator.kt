@@ -50,7 +50,7 @@ class ForegroundActivities : Application.ActivityLifecycleCallbacks {
  */
 class BiometricPromptAuthenticator(private val activities: ForegroundActivities) : UserAuthenticator {
     override suspend fun authenticate(prompt: AuthPrompt, cipher: Cipher): AuthResult = withContext(Dispatchers.Main.immediate) {
-        val activity = activities.current() ?: return@withContext AuthResult.Unavailable("no screen to show the prompt on")
+        val activity = activities.current() ?: return@withContext AuthResult.Closed
         suspendCancellableCoroutine<AuthResult> { continuation ->
             val callback = object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -77,16 +77,21 @@ class BiometricPromptAuthenticator(private val activities: ForegroundActivities)
         }
     }
 
-    private fun errorResult(code: Int, message: String): AuthResult = when (code) {
-        BiometricPrompt.ERROR_USER_CANCELED,
-        BiometricPrompt.ERROR_NEGATIVE_BUTTON,
-        BiometricPrompt.ERROR_CANCELED,
-        -> AuthResult.Cancelled
-        BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> AuthResult.NoScreenLock
-        BiometricPrompt.ERROR_HW_NOT_PRESENT,
-        BiometricPrompt.ERROR_HW_UNAVAILABLE,
-        BiometricPrompt.ERROR_SECURITY_UPDATE_REQUIRED,
-        -> AuthResult.Unavailable(message)
-        else -> AuthResult.Failed(message)
+    internal companion object {
+        fun errorResult(code: Int, message: String): AuthResult = when (code) {
+            BiometricPrompt.ERROR_USER_CANCELED,
+            BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+            // Android took the prompt away, for a call or the phone's own lock screen.
+            BiometricPrompt.ERROR_CANCELED,
+            -> AuthResult.Cancelled
+            BiometricPrompt.ERROR_LOCKOUT, BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> AuthResult.TooManyTries
+            BiometricPrompt.ERROR_TIMEOUT -> AuthResult.Closed
+            BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> AuthResult.NoScreenLock
+            BiometricPrompt.ERROR_HW_NOT_PRESENT,
+            BiometricPrompt.ERROR_HW_UNAVAILABLE,
+            BiometricPrompt.ERROR_SECURITY_UPDATE_REQUIRED,
+            -> AuthResult.Unavailable(message)
+            else -> AuthResult.Failed(message)
+        }
     }
 }

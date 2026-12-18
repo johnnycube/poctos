@@ -13,10 +13,12 @@ import io.github.johnnycube.poctos.ui.resources.failure_name_mismatch
 import io.github.johnnycube.poctos.ui.resources.failure_name_mismatch_no_names
 import io.github.johnnycube.poctos.ui.resources.failure_not_found
 import io.github.johnnycube.poctos.ui.resources.failure_permission_denied
+import io.github.johnnycube.poctos.ui.resources.failure_prompt_closed
 import io.github.johnnycube.poctos.ui.resources.failure_protocol
 import io.github.johnnycube.poctos.ui.resources.failure_server
 import io.github.johnnycube.poctos.ui.resources.failure_timeout
 import io.github.johnnycube.poctos.ui.resources.failure_tls_version
+import io.github.johnnycube.poctos.ui.resources.failure_too_many_tries
 import io.github.johnnycube.poctos.ui.resources.failure_unauthenticated
 import io.github.johnnycube.poctos.ui.resources.failure_unexpected
 import io.github.johnnycube.poctos.ui.resources.failure_unknown_cluster
@@ -44,6 +46,8 @@ fun failureText(failure: TalosFailure): String = when (failure) {
     TalosFailure.VaultFileUnavailable -> stringResource(Res.string.failure_vault_file)
     TalosFailure.KeystoreUnavailable -> stringResource(Res.string.failure_keystore)
     TalosFailure.NoScreenLock -> stringResource(Res.string.failure_no_screen_lock)
+    TalosFailure.TooManyTries -> stringResource(Res.string.failure_too_many_tries)
+    TalosFailure.PromptClosed -> stringResource(Res.string.failure_prompt_closed)
     TalosFailure.ResetIncomplete -> stringResource(Res.string.failure_reset_incomplete)
     TalosFailure.AuthenticationCancelled -> stringResource(Res.string.failure_auth_cancelled)
     is TalosFailure.Unreachable -> stringResource(Res.string.failure_unreachable)

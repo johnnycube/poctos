@@ -33,6 +33,12 @@ sealed interface TalosFailure {
     /** The vault key needs a PIN, pattern or password, and the device has none. */
     data object NoScreenLock : TalosFailure
 
+    /** Android takes no more tries for now, or none before the phone itself was unlocked. It says nothing about the key. */
+    data object TooManyTries : TalosFailure
+
+    /** Android's prompt ran out of time or could not be shown. It says nothing about the key. */
+    data object PromptClosed : TalosFailure
+
     /** A reset could not delete everything. Doing it again goes on where it stopped. */
     data object ResetIncomplete : TalosFailure
 

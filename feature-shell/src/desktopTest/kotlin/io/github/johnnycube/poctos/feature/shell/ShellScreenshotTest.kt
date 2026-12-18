@@ -82,7 +82,13 @@ class ShellScreenshotTest {
 
     /** One look for the other messages, all of the same shape. */
     @Test
-    fun lockMessages() = listOf(LockFailure.NO_SCREEN_LOCK, LockFailure.FILE_UNAVAILABLE, LockFailure.RESET_INCOMPLETE).forEach { failure ->
+    fun lockMessages() = listOf(
+        LockFailure.NO_SCREEN_LOCK,
+        LockFailure.TOO_MANY_TRIES,
+        LockFailure.PROMPT_CLOSED,
+        LockFailure.FILE_UNAVAILABLE,
+        LockFailure.RESET_INCOMPLETE,
+    ).forEach { failure ->
         ScreenshotMatrix.capture(
             "lock-${failure.name.lowercase().replace('_', '-')}",
             listOf(ScreenshotSize.COMPACT),
@@ -106,6 +112,9 @@ class ShellScreenshotTest {
         val passing = DatabaseScreenState(mayPass = true)
         val lasting = DatabaseScreenState(mayPass = false)
         ScreenshotMatrix.capture("database-failed-passing") { DatabaseScreen(passing, onIntent = {}) }
+        ScreenshotMatrix.capture("database-failed-after-loss", listOf(ScreenshotSize.COMPACT)) {
+            DatabaseScreen(passing.copy(listLost = true), onIntent = {})
+        }
         ScreenshotMatrix.capture("database-failed-lasting") { DatabaseScreen(lasting, onIntent = {}) }
         ScreenshotMatrix.capture("database-start-over") { DatabaseScreen(lasting.copy(asking = true), onIntent = {}) }
         ScreenshotMatrix.captureLargeFont("database-failed-lasting", listOf(ScreenshotTheme.DARK)) {

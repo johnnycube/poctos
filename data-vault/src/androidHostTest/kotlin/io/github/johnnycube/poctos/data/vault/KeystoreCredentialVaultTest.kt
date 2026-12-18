@@ -117,6 +117,10 @@ class KeystoreCredentialVaultTest {
         assertEquals(Outcome.Failure(TalosFailure.Unexpected("Too many attempts")), vault.unlock())
         authenticator.answer = { AuthResult.Unavailable("no screen") }
         assertEquals(Outcome.Failure(TalosFailure.Unexpected("no screen")), vault.unlock())
+        authenticator.answer = { AuthResult.TooManyTries }
+        assertEquals(Outcome.Failure(TalosFailure.TooManyTries), vault.unlock())
+        authenticator.answer = { AuthResult.Closed }
+        assertEquals(Outcome.Failure(TalosFailure.PromptClosed), vault.unlock())
         authenticator.answer = { AuthResult.NoScreenLock }
         assertEquals(Outcome.Failure(TalosFailure.NoScreenLock), vault.unlock())
         assertEquals(VaultState.Locked, vault.state.value)

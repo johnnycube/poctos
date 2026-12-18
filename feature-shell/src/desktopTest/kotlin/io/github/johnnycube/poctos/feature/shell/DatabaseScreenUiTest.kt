@@ -60,6 +60,16 @@ class DatabaseScreenUiTest {
     }
 
     @Test
+    fun `the question does not stand over a running try`() {
+        val asking = DatabaseScreenState(mayPass = false, asking = true)
+        for (state in listOf(asking.copy(opening = true), asking.copy(mayPass = true), asking.copy(mayPass = null))) {
+            ScreenshotMatrix.render(compact, content = { DatabaseScreen(state, intents::add) }) {
+                onNodeWithTag(DatabaseTags.CONFIRM_START_OVER).assertDoesNotExist()
+            }
+        }
+    }
+
+    @Test
     fun `while the next try runs both buttons wait and the message stays`() =
         ScreenshotMatrix.render(compact, content = { DatabaseScreen(DatabaseScreenState(mayPass = false, opening = true), intents::add) }) {
             onNodeWithTag(DatabaseTags.TRY_AGAIN).performClick()

@@ -33,11 +33,13 @@ import io.github.johnnycube.poctos.feature.shell.resources.database_cancel
 import io.github.johnnycube.poctos.feature.shell.resources.database_failed_lasting
 import io.github.johnnycube.poctos.feature.shell.resources.database_failed_passing
 import io.github.johnnycube.poctos.feature.shell.resources.database_failed_title
+import io.github.johnnycube.poctos.feature.shell.resources.database_nothing_deleted
 import io.github.johnnycube.poctos.feature.shell.resources.database_opening
 import io.github.johnnycube.poctos.feature.shell.resources.database_start_over
 import io.github.johnnycube.poctos.feature.shell.resources.database_start_over_body
 import io.github.johnnycube.poctos.feature.shell.resources.database_start_over_title
 import io.github.johnnycube.poctos.feature.shell.resources.database_try_again
+import io.github.johnnycube.poctos.feature.shell.resources.home_list_lost
 import io.github.johnnycube.poctos.ui.activity.ButtonProgress
 import io.github.johnnycube.poctos.ui.chips.DestructiveButton
 import io.github.johnnycube.poctos.ui.chips.PrimaryButton
@@ -57,10 +59,16 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * [mayPass] is what the last try said: null before any failed, true when the next one can work as it is, false when the
- * database itself is what cannot be read. Only then is there a way to start over, behind a question ([asking]).
+ * database itself is what cannot be read. Only then is there a way to start over, behind a question ([asking]), and not
+ * while a try runs ([opening]). [listLost]: the old list went with its key before this failure.
  */
 @Immutable
-data class DatabaseScreenState(val mayPass: Boolean? = null, val opening: Boolean = false, val asking: Boolean = false)
+data class DatabaseScreenState(
+    val mayPass: Boolean? = null,
+    val opening: Boolean = false,
+    val asking: Boolean = false,
+    val listLost: Boolean = false,
+)
 
 sealed interface DatabaseIntent {
     data object TryAgain : DatabaseIntent
@@ -98,10 +106,10 @@ fun DatabaseScreen(state: DatabaseScreenState, onIntent: (DatabaseIntent) -> Uni
                     .padding(horizontal = 32.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                if (state.mayPass == null) Opening() else Failed(state.mayPass, state.opening, onIntent)
+                if (state.mayPass == null) Opening() else Failed(state.mayPass, state, onIntent)
             }
         }
-        if (state.asking && state.mayPass == false) StartOverQuestion(onIntent)
+        if (state.asking && !state.opening && state.mayPass == false) StartOverQuestion(onIntent)
     }
 }
 
@@ -118,7 +126,8 @@ private fun Opening() {
 }
 
 @Composable
-private fun Failed(mayPass: Boolean, opening: Boolean, onIntent: (DatabaseIntent) -> Unit) {
+private fun Failed(mayPass: Boolean, state: DatabaseScreenState, onIntent: (DatabaseIntent) -> Unit) {
+    val opening = state.opening
     Text(
         stringResource(Res.string.database_failed_title),
         style = MaterialTheme.typography.headlineSmall,
@@ -128,6 +137,10 @@ private fun Failed(mayPass: Boolean, opening: Boolean, onIntent: (DatabaseIntent
         stringResource(if (mayPass) Res.string.database_failed_passing else Res.string.database_failed_lasting),
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    Text(
+        stringResource(if (state.listLost) Res.string.home_list_lost else Res.string.database_nothing_deleted),
+        style = MaterialTheme.typography.bodyMedium,
     )
     PrimaryButton(
         onClick = { onIntent(DatabaseIntent.TryAgain) },

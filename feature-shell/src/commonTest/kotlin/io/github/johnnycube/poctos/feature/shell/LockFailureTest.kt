@@ -13,6 +13,8 @@ class LockFailureTest {
             TalosFailure.AuthenticationCancelled to LockFailure.CANCELLED,
             TalosFailure.VaultKeyInvalidated to LockFailure.KEY_INVALIDATED,
             TalosFailure.NoScreenLock to LockFailure.NO_SCREEN_LOCK,
+            TalosFailure.TooManyTries to LockFailure.TOO_MANY_TRIES,
+            TalosFailure.PromptClosed to LockFailure.PROMPT_CLOSED,
             TalosFailure.VaultFileUnavailable to LockFailure.FILE_UNAVAILABLE,
             TalosFailure.VaultDamaged to LockFailure.DAMAGED,
             TalosFailure.ResetIncomplete to LockFailure.RESET_INCOMPLETE,

@@ -14,10 +14,16 @@ sealed interface AuthResult {
     /** The device has no PIN, pattern or password. */
     data object NoScreenLock : AuthResult
 
-    /** No prompt could be shown: no foreground activity, no hardware. */
+    /** Android takes no more tries, for a while or until the phone was unlocked with its PIN, pattern or password. */
+    data object TooManyTries : AuthResult
+
+    /** The prompt ran out of time, or there was no screen of the app to show it on. */
+    data object Closed : AuthResult
+
+    /** The phone's hardware for the prompt does not work. */
     data class Unavailable(val reason: String) : AuthResult
 
-    /** The prompt ended in an error, for example a lockout after too many attempts. */
+    /** The prompt ended in another error. */
     data class Failed(val reason: String) : AuthResult
 }
 

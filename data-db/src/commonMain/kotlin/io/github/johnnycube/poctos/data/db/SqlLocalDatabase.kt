@@ -59,7 +59,9 @@ class SqlLocalDatabase(private val files: DatabaseFiles, private val context: Co
                     mutableListLost.value = files.listLost()
                     DatabaseState.Open(++generation)
                 } catch (e: Throwable) {
-                    // A library that does not load is an Error, and ends in the same screen.
+                    // A library that does not load is an Error, and ends in the same screen. The list may be gone already:
+                    // after a lost key the new one can fail.
+                    mutableListLost.value = files.listLost()
                     DatabaseState.Failed(files.mayPass(e))
                 }
             }

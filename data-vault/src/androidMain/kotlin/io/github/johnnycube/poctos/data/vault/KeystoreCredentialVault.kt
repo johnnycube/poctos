@@ -85,6 +85,8 @@ class KeystoreCredentialVault internal constructor(
                 is AuthResult.Authenticated -> result.cipher
                 AuthResult.Cancelled -> return@withLock Outcome.Failure(TalosFailure.AuthenticationCancelled)
                 AuthResult.NoScreenLock -> return@withLock Outcome.Failure(TalosFailure.NoScreenLock)
+                AuthResult.TooManyTries -> return@withLock Outcome.Failure(TalosFailure.TooManyTries)
+                AuthResult.Closed -> return@withLock Outcome.Failure(TalosFailure.PromptClosed)
                 is AuthResult.Unavailable -> return@withLock Outcome.Failure(TalosFailure.Unexpected(result.reason))
                 is AuthResult.Failed -> return@withLock Outcome.Failure(TalosFailure.Unexpected(result.reason))
             }

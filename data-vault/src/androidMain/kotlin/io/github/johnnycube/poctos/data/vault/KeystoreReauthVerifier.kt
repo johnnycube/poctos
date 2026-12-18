@@ -46,8 +46,9 @@ class KeystoreReauthVerifier(
 
     /**
      * Prompts for [purpose]; cancelling the call closes the prompt. Fails with `AuthenticationCancelled`,
-     * `VaultKeyInvalidated`, `KeystoreUnavailable`, `NoScreenLock` or `Unexpected`. It never makes a key: a new one in place
-     * of a lost one would open this window and close the vault for good, whose content key the lost one wrapped.
+     * `VaultKeyInvalidated`, `KeystoreUnavailable`, `NoScreenLock`, `TooManyTries`, `PromptClosed` or `Unexpected`. It never
+     * makes a key: a new one in place of a lost one would open this window and close the vault for
+     * good, whose content key the lost one wrapped.
      */
     override suspend fun authenticate(purpose: ReauthPurpose): Outcome<ReauthProof> {
         val cipher = try {
@@ -61,6 +62,8 @@ class KeystoreReauthVerifier(
             is AuthResult.Authenticated -> result.cipher
             AuthResult.Cancelled -> return Outcome.Failure(TalosFailure.AuthenticationCancelled)
             AuthResult.NoScreenLock -> return Outcome.Failure(TalosFailure.NoScreenLock)
+            AuthResult.TooManyTries -> return Outcome.Failure(TalosFailure.TooManyTries)
+            AuthResult.Closed -> return Outcome.Failure(TalosFailure.PromptClosed)
             is AuthResult.Unavailable -> return Outcome.Failure(TalosFailure.Unexpected(result.reason))
             is AuthResult.Failed -> return Outcome.Failure(TalosFailure.Unexpected(result.reason))
         }

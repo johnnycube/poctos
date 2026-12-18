@@ -41,7 +41,9 @@ import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_damaged
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_file
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_invalidated
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_no_screen_lock
+import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_prompt_closed
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_reset
+import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_tries
 import io.github.johnnycube.poctos.feature.shell.resources.lock_obscured
 import io.github.johnnycube.poctos.feature.shell.resources.lock_reset_vault
 import io.github.johnnycube.poctos.feature.shell.resources.lock_software_keys
@@ -66,6 +68,8 @@ import org.jetbrains.compose.resources.stringResource
 enum class LockFailure(val offersReset: Boolean) {
     CANCELLED(offersReset = false),
     NO_SCREEN_LOCK(offersReset = false),
+    TOO_MANY_TRIES(offersReset = false),
+    PROMPT_CLOSED(offersReset = false),
 
     /** The file gave no answer. That says nothing about the vault, so it must not suggest a reset. */
     FILE_UNAVAILABLE(offersReset = false),
@@ -82,6 +86,8 @@ enum class LockFailure(val offersReset: Boolean) {
         fun of(failure: TalosFailure): LockFailure = when (failure) {
             TalosFailure.AuthenticationCancelled -> CANCELLED
             TalosFailure.NoScreenLock -> NO_SCREEN_LOCK
+            TalosFailure.TooManyTries -> TOO_MANY_TRIES
+            TalosFailure.PromptClosed -> PROMPT_CLOSED
             TalosFailure.VaultFileUnavailable -> FILE_UNAVAILABLE
             TalosFailure.VaultKeyInvalidated -> KEY_INVALIDATED
             TalosFailure.VaultDamaged -> DAMAGED
@@ -164,6 +170,8 @@ fun LockScreen(
                         when (failure) {
                             LockFailure.CANCELLED -> Res.string.lock_failed_cancelled
                             LockFailure.NO_SCREEN_LOCK -> Res.string.lock_failed_no_screen_lock
+                            LockFailure.TOO_MANY_TRIES -> Res.string.lock_failed_tries
+                            LockFailure.PROMPT_CLOSED -> Res.string.lock_failed_prompt_closed
                             LockFailure.FILE_UNAVAILABLE -> Res.string.lock_failed_file
                             LockFailure.KEY_INVALIDATED -> Res.string.lock_failed_invalidated
                             LockFailure.DAMAGED -> Res.string.lock_failed_damaged
