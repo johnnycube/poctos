@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.data.db
 
 import android.content.Context
+import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.sqldelight.db.QueryResult
@@ -19,9 +20,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.security.SecureRandom
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -75,6 +79,50 @@ class SqlCipherDatabasesTest {
         }
     }
 
+    /** Through the step that opens it: a wrong key and damaged bytes are told, will not pass, and the file stays. */
+    @Test
+    fun aWrongKeyAndDamagedPagesAreToldAndTheFileStays() = runTest {
+        SqlCipherDatabases.open(context, key).use { driver ->
+            val clusters = SqlClusterRepository(PoctosDatabase(driver), EmptyCoroutineContext)
+            repeat(100) { clusters.save(cluster.copy(id = ClusterId("lab-$it"), name = "homelab-$it")) }
+        }
+        val file = context.noBackupFilesDir.resolve(SqlCipherDatabases.FILE_NAME)
+        // Whatever the log still holds is in the file after a clean close.
+        val whole = file.readBytes()
+        assertTrue(whole.size > 4 * PAGE, "${whole.size} bytes")
+
+        assertLasts(ByteArray(32).also(SecureRandom()::nextBytes), "wrong key")
+        assertContentEquals(whole, file.readBytes())
+        assertNull(failure(key))
+
+        for (page in listOf(0, whole.size / PAGE / 2)) {
+            val damaged = whole.clone().also { bytes -> for (i in 0 until 64) bytes[page * PAGE + 100 + i] = 0 }
+            file.writeBytes(damaged)
+            assertLasts(key, "page $page")
+            assertContentEquals(damaged, file.readBytes(), "page $page")
+        }
+        SqlCipherDatabases.delete(context)
+        assertFalse(SqlCipherDatabases.exists(context))
+        assertNull(failure(key))
+    }
+
+    /** Opens it as the step after the unlock does, and returns why that failed. */
+    private fun failure(key: ByteArray): Throwable? {
+        val driver = LazySqlDriver { SqlCipherDatabases.open(context, key) }
+        return try {
+            driver.open()
+            null
+        } catch (e: Exception) {
+            Log.i("poctos-db-test", "not opened", e)
+            e
+        } finally {
+            driver.close()
+        }
+    }
+
+    private fun assertLasts(key: ByteArray, what: String) =
+        assertFalse(SqlCipherDatabases.mayPass(assertNotNull(failure(key), what)), what)
+
     @Test
     fun everyConnectionHasForeignKeysAndSecureDelete() {
         SqlCipherDatabases.open(context, key).use { driver ->
@@ -95,4 +143,8 @@ class SqlCipherDatabasesTest {
         mapper = { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0)!! else -1L) },
         parameters = 0,
     ).value
+
+    private companion object {
+        const val PAGE = 4096
+    }
 }

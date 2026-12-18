@@ -1,10 +1,20 @@
 package io.github.johnnycube.poctos.data.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteAccessPermException
+import android.database.sqlite.SQLiteCantOpenDatabaseException
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteFullException
+import android.database.sqlite.SQLiteOutOfMemoryException
+import android.database.sqlite.SQLiteReadOnlyDatabaseException
+import android.database.sqlite.SQLiteTableLockedException
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.File
+import java.nio.file.Files
 
 /**
  * Opens the encrypted database with SQLCipher.
@@ -37,7 +47,7 @@ object SqlCipherDatabases {
             context = context,
             // SQLCipher's open helper ignores useNoBackupDirectory and would put a relative name into the backed-up
             // databases directory; Context.getDatabasePath takes an absolute path as it is.
-            name = context.noBackupFilesDir.resolve(FILE_NAME).absolutePath,
+            name = file(context, "").absolutePath,
             factory = SupportOpenHelperFactory(rawKey(key)),
             callback = object : AndroidSqliteDriver.Callback(schema) {
                 override fun onConfigure(db: SupportSQLiteDatabase) {
@@ -49,12 +59,29 @@ object SqlCipherDatabases {
         )
     }
 
-    /** Deletes the database file, for example after the key was lost and the content cannot be read any more. */
+    fun exists(context: Context): Boolean = !Files.notExists(file(context, "").toPath())
+
+    /**
+     * Deletes the database, for a key that is lost or a reset. Throws when one of its files stays. The database itself goes
+     * first: SQLite throws away a journal without a database, while a database without its journal may be damaged.
+     */
     fun delete(context: Context) {
-        context.deleteDatabase(FILE_NAME)
-        val directory = context.noBackupFilesDir
-        listOf("", "-journal", "-wal", "-shm").forEach { suffix -> directory.resolve(FILE_NAME + suffix).delete() }
+        listOf("", "-journal", "-wal", "-shm").forEach { suffix -> Files.deleteIfExists(file(context, suffix).toPath()) }
     }
+
+    /**
+     * Whether [error] says that the file could not be read or written now, and nothing about what is in it. SQLCipher throws
+     * Android's types, and one of its own for a wrong key or a damaged first page.
+     */
+    fun mayPass(error: Throwable): Boolean = when (error) {
+        is SQLiteDiskIOException, is SQLiteFullException, is SQLiteCantOpenDatabaseException -> true
+        is SQLiteDatabaseLockedException, is SQLiteTableLockedException -> true
+        is SQLiteAccessPermException, is SQLiteReadOnlyDatabaseException, is SQLiteOutOfMemoryException -> true
+        is OutOfMemoryError, is LinkageError -> true
+        else -> false
+    }
+
+    private fun file(context: Context, suffix: String): File = context.noBackupFilesDir.resolve(FILE_NAME + suffix)
 
     internal fun rawKey(key: ByteArray): ByteArray {
         val hex = "0123456789abcdef"

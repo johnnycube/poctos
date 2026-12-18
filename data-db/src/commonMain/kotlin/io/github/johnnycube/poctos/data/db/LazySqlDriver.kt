@@ -12,16 +12,56 @@ import app.cash.sqldelight.db.SqlPreparedStatement
  *
  * On Android opening means unwrapping the SQLCipher key with the Keystore, which must not run on the main thread while
  * the first screen is drawn, and must not run at all before something reads the database. The adapters run every
- * statement on their IO context, so that is where [open] runs. Query listeners are kept here: registering one is what
+ * statement on their IO context, so that is where [opener] runs. Query listeners are kept here: registering one is what
  * a flow does on the collector's thread, and it must not open the database.
  */
-class LazySqlDriver(private val open: () -> SqlDriver) : SqlDriver {
+class LazySqlDriver(private val opener: () -> SqlDriver) : SqlDriver {
     private val lock = DriverLock()
     private val listeners = mutableMapOf<String, MutableSet<Query.Listener>>()
     private var opened: SqlDriver? = null
 
     private val driver: SqlDriver
-        get() = lock.withLock { opened ?: open().also { opened = it } }
+        get() = lock.withLock { opened ?: readable(opener()).also { opened = it } }
+
+    /** Opens the real driver now, and throws what a first statement would. A failed one is closed, and the next call tries anew. */
+    fun open() {
+        driver
+    }
+
+    /** Closes the real driver and runs [delete] on what it left. The next statement opens a new one. */
+    fun discard(delete: () -> Unit) = lock.withLock {
+        val old = opened
+        opened = null
+        try {
+            old?.close()
+        } finally {
+            delete()
+        }
+    }
+
+    /**
+     * Drivers open their file at the first statement, and a damaged page shows only when it is read. So every row of every
+     * table is read once here, where a failure has a screen, and not behind one that has none. The tables are small.
+     */
+    private fun readable(driver: SqlDriver): SqlDriver = try {
+        val tables = driver.rows("SELECT name FROM sqlite_master WHERE type = 'table'") { it.getString(0).orEmpty() }
+        tables.forEach { table -> driver.rows("SELECT * FROM \"$table\"") { } }
+        driver
+    } catch (e: Throwable) {
+        try {
+            driver.close()
+        } catch (_: Exception) {
+            // The reason it did not open is the one to tell.
+        }
+        throw e
+    }
+
+    private fun <T> SqlDriver.rows(sql: String, read: (SqlCursor) -> T): List<T> = executeQuery(
+        identifier = null,
+        sql = sql,
+        mapper = { cursor -> QueryResult.Value(buildList { while (cursor.next().value) add(read(cursor)) }) },
+        parameters = 0,
+    ).value
 
     override fun <R> executeQuery(
         identifier: Int?,
