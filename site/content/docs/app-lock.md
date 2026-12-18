@@ -124,23 +124,28 @@ poctos deletes nothing because of an error. The lock screen says what happened, 
 button, because many errors pass.
 
 - **The phone gave no answer.** The Android Keystore or the phone's storage failed for a moment. Try again. If it stays so, free
-  some storage space or restart the phone.
+  some storage space or restart the phone. If the cluster list never opens, clear poctos's storage in Android's settings and
+  import your talosconfigs again.
+- **You had too many tries, or Android closed its prompt.** Nothing is wrong with the vault, so only **Unlock** is there. After too
+  many tries wait a minute, or lock the phone and unlock it with your PIN, pattern or password.
 - **The vault is damaged**, or its key is gone. Trying again will most likely not help, and **Reset vault** stands below
   **Unlock**.
 
 The cluster list is in a database of its own, which opens after the unlock. If it does not open, poctos says so and offers
 **Try again**. When the database itself is the problem, because it is damaged or because this version of poctos could not
-convert it, there is also **Start over**, which asks first. Look for an update of poctos before you start over: nothing was
-deleted, and a newer version may open it.
+convert it, there is also **Start over**, which asks first. Look for an update of poctos before you start over: the
+database is still there, and a newer version may open it.
 
 If Android loses the key of that database, nobody can read the list any more. poctos then starts with an empty list and says so
 on Home until you tap **OK**. Import your talosconfigs again.
 
 ### Reset vault
 
-**Reset vault** and **Start over** do the same. They remove from the phone all your clusters with their keys, and the log of the
-reboots and shutdowns you sent. Nothing changes on the clusters themselves. Import your talosconfigs again afterwards. **Reset
-vault** does not ask again. It reacts only once it has stood still for a moment, so a second quick tap on **Unlock** cannot press it.
+**Reset vault** and **Start over** do the same. They remove from the phone all your clusters with their keys, and the log of
+the reboots and shutdowns you sent. Nothing changes on the clusters themselves. Import your talosconfigs again afterwards.
+**Reset vault** does not ask again. Afterwards poctos no longer knows of a reboot or shutdown that is still under way, so
+check the machine before you send another. **Reset vault** reacts only once it has stood still for a moment, so a second
+quick tap on **Unlock** cannot press it.
 
 ## Overlays
 

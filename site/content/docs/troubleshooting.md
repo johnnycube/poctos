@@ -161,9 +161,14 @@ The Android Keystore or Android's prompt reported an error. Most pass: tap **Unl
 Tap **Reset vault** only if it keeps failing. It removes your clusters and their keys from the phone. See
 [When the vault or the cluster list does not open](../app-lock/#when-the-vault-or-the-cluster-list-does-not-open).
 
+## "Too many tries."
+
+Android takes no more fingerprints for now. Wait a minute, or lock the phone and unlock it with your PIN, pattern or password.
+Then tap **Unlock**. Your clusters are not affected.
+
 ## "poctos could not read or write its vault just now."
 
-The phone's storage gave an error, for example because it is full. Nothing was deleted. Free some space and tap **Unlock** again.
+The phone's storage gave an error, for example because it is full. The error deleted nothing. Free some space and tap **Unlock** again.
 
 ## "The vault is damaged, or its key was replaced."
 
@@ -171,8 +176,9 @@ Try **Unlock** once more. If the message stays, tap **Reset vault** and import y
 
 ## "The cluster list did not open"
 
-The database with your clusters could not be opened after the unlock. Nothing was deleted. Tap **Try again**, and restart the
-phone if it stays so. If poctos says that it cannot read its database, look for an update of poctos first. **Start over** removes
+The database with your clusters could not be opened after the unlock. Tap **Try again**, and restart the phone if it stays so.
+If only **Try again** is there and never helps, clear poctos's storage in Android's settings and import your talosconfigs again.
+If poctos says that it cannot read its database, look for an update of poctos first. **Start over** removes
 all clusters from the phone, so you import your talosconfigs again.
 
 ## "Your cluster list was lost"
