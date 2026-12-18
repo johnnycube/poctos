@@ -51,6 +51,8 @@ class EndpointAddressTest {
         listOf(
             "", " ", "https://", "/", "cp-1.lab:port", "cp-1.lab:70000", "cp-1.lab:0", "[fd00::1", "[fd00::1]x", "[]", "[]:50000",
             "user@cp-1.lab", ":50000", "cp-1.lab/v1", "cp-1.lab?x", "cp-1.lab#x", "http://cp-1.lab", "HTTPS://cp-1.lab", "cp 1.lab",
+            "cp-1.lab\\good.example", "10.0.0.1%32", "fe80::1%eth0", "[fe80::1%eth0]", "cp-1.läb", "[fd00::1]443", "cp-1.lab:+443", "cp-1.lab:٤٤٣",
+            "[cp-1.lab]x:1", "https://[fd00::1]443",
         ).forEach { assertNull(EndpointAddress.parse(it), it) }
     }
 }

@@ -24,6 +24,9 @@
 - A phone held sideways with large text shows one pane, and the title and the controls scroll away with the list, the machine
   or the log. Nothing lies under the camera hole any more.
 - A machine opened again from the list starts at its top; Back still finds the place you left.
+- An endpoint whose host has other characters than a name or an IP address can have is refused at the import. Write a name with
+  letters such as "ä" in its `xn--` form.
+- An answer that is larger than 32 MiB or that cannot be read is an error on the screen. It could end poctos before.
 - The threads that talk to a cluster no longer keep its address in their names, which a debugger or adb can read. One idle
   thread may still show the address of one cluster for minutes.
 
@@ -33,6 +36,8 @@
 - TalkBack says whether a context is ticked in the import, and the result of the log's filter.
 - A log holds still while TalkBack is on one of its lines.
 - Nothing beside a sheet is "Unlabelled" any more, and rows that open a screen are no switches.
+- A few machines that do not answer no longer make the healthy ones look as if they did not answer either.
+- The speed of a network link is left out when its driver does not know it, as in a virtual machine.
 - A long cluster name is shortened with one ellipsis. The sentence on the cluster's health wraps.
 - The sort sheet stays open when a tablet is turned.
 - After **Reset vault** no screen of a removed cluster stays open.

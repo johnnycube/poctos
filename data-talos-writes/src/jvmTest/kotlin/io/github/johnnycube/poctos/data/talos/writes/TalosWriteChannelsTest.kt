@@ -169,7 +169,7 @@ class TalosWriteChannelsTest {
     fun theTicketsReadingOfAnEndpointIsTheLibrarys() = runTest {
         val forms = listOf(
             "10.0.0.10", "10.0.0.10:50001", "CP-1.Lab", "cp-1.lab:50000", "https://cp-1.lab/", "cp-1.lab:50000//", "fd00::1",
-            "[FD00::1]", "[fd00::1]:6443", "https://[fd00::1]/", "[fd00::1]50001", " cp-1.lab ", "https://cp-1.lab:8443",
+            "[FD00::1]", "[fd00::1]:6443", "https://[fd00::1]/", "cp_1.lab:50001", " cp-1.lab ", "https://cp-1.lab:8443",
             "https://cp-1.lab:50000/", "https://fd00::1",
         )
         forms.forEach { form ->

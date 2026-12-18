@@ -31,7 +31,6 @@ class ConfirmedServerTest {
         assertEquals("cp-1.lab:50000", ConfirmedServer.normalised("https://cp-1.lab:50000//"))
         assertEquals("[fd00::1]:443", ConfirmedServer.normalised("https://[fd00::1]/"))
         assertEquals("[fd00::1]:443", ConfirmedServer.normalised("https://fd00::1"))
-        assertEquals("[fd00::1]:50001", ConfirmedServer.normalised("[fd00::1]50001"))
         assertTrue(server("https://cp-1.lab/", "cp-2.lab:50000/").admits("cp-1.lab:443"))
         assertFalse(server("https://cp-1.lab/", "cp-2.lab:50000/").admits("cp-1.lab:50000"), "a URL without a port is not apid's port")
         assertTrue(server("https://cp-1.lab/", "cp-2.lab:50000/").admits("cp-2.lab:50000"))
@@ -54,6 +53,7 @@ class ConfirmedServerTest {
         listOf(
             "", " ", "https://", "/", "cp-1.lab:port", "cp-1.lab:70000", "cp-1.lab:0", "[fd00::1", "[fd00::1]x", "[]", "[]:50000",
             "user@cp-1.lab", ":50000", "cp-1.lab/v1", "cp-1.lab?x", "cp-1.lab#x", "http://cp-1.lab", "HTTPS://cp-1.lab", "cp 1.lab",
+            "[fd00::1]50001", "cp-1.lab:+443", "cp-1.lab\\good.example", "10.0.0.1%32",
         ).forEach { assertNull(ConfirmedServer.normalised(it), it) }
         assertFalse(server("cp-1.lab", "cp-2.lab/v1").admits("cp-1.lab:50000"), "a stored endpoint that does not read")
         assertFalse(ConfirmedServer.NOWHERE.admits("cp-1.lab:50000"))

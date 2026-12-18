@@ -36,11 +36,14 @@ class EndpointAddress private constructor(
 
         private const val MAX_PORT = 65535
         private const val HTTPS = "https://"
+        private val NAME_CHARACTERS = (('a'..'z') + ('A'..'Z') + ('0'..'9') + listOf('.', '-', '_')).toSet()
+        private val ADDRESS_CHARACTERS = (('a'..'f') + ('A'..'F') + ('0'..'9') + listOf(':', '.')).toSet()
 
         /**
          * The address [text] is dialled at, or null where the library refuses it: a leading `https://` (in lower case
          * only) and trailing slashes go, `[v6]` and `[v6]:port` keep their brackets apart, one colon is `host:port`, more
-         * than one a bare IPv6 address, and the host has no whitespace and none of `/?#@`.
+         * than one a bare IPv6 address. A port is ASCII digits alone. A name has ASCII letters, digits, `.`, `-` and `_`, an
+         * IPv6 address hex digits, `:` and `.` and no zone: anything else could be dialled as another host than it names.
          */
         fun parse(text: String): EndpointAddress? {
             val trimmed = text.trim()
@@ -52,17 +55,21 @@ class EndpointAddress private constructor(
                 val close = value.indexOf(']')
                 if (close <= 1) return null
                 val rest = value.substring(close + 1)
-                value.substring(1, close) to (if (rest.isEmpty()) defaultPort else rest.removePrefix(":").toIntOrNull() ?: return null)
+                value.substring(1, close) to (if (rest.isEmpty()) defaultPort else port(rest.substringAfter(':', "").takeIf { rest[0] == ':' }) ?: return null)
             } else {
                 when (value.count { it == ':' }) {
                     0 -> value to defaultPort
-                    1 -> value.substringBefore(':') to (value.substringAfter(':').toIntOrNull() ?: return null)
+                    1 -> value.substringBefore(':') to (port(value.substringAfter(':')) ?: return null)
                     // A bare IPv6 address.
                     else -> value to defaultPort
                 }
             }
-            if (host.isEmpty() || host.any { it.isWhitespace() || it in "/?#@" } || port !in 1..MAX_PORT) return null
+            val allowed = if (':' in host) ADDRESS_CHARACTERS else NAME_CHARACTERS
+            if (host.isEmpty() || host.any { it !in allowed } || port !in 1..MAX_PORT) return null
             return EndpointAddress(host, port, url)
         }
+
+        /** [digits] as a number; `toIntOrNull` alone also takes a sign and the digits of other scripts. */
+        private fun port(digits: String?): Int? = digits?.takeIf { all -> all.all { it in '0'..'9' } }?.toIntOrNull()
     }
 }
