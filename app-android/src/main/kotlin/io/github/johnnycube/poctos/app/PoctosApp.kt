@@ -8,7 +8,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -52,15 +51,14 @@ import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
 import io.github.johnnycube.poctos.ui.layout.AdaptiveLayout
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /**
  * The composition root of the UI. It owns what no feature may know: which ViewModels exist, where a talosconfig comes
  * from on Android, and that the app lock hides everything behind the lock screen.
  *
  * [LockGate] composes the shell only while [AppLock][io.github.johnnycube.poctos.app.lock.AppLock] says unlocked, so
- * the shell's ViewModels are created after the first unlock and nothing of a cluster is drawn before it. The ViewModels
+ * the shell's ViewModels are created after the first unlock and nothing of a cluster is drawn before it. [DatabaseGate]
+ * does the same for the database: the shell reads from it at once, so it composes only when that is open. The ViewModels
  * belong to the activity's store, so rotation, resizing, split screen and a lock keep them; what must outlive the
  * process is in their `SavedStateHandle`. A lock removes their screens, and stops their loads itself (`WhileUnlocked`).
  * [AdaptiveLayout] measures the window, not the screen, so a split-screen half gets the layout of its own width. The
@@ -78,7 +76,6 @@ fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { Shortcut
                         val lock = graph.appLock
                         val state by lock.state.collectAsStateWithLifecycle()
                         val keyLevel by graph.credentialVault.securityLevel.collectAsStateWithLifecycle()
-                        val scope = rememberCoroutineScope()
                         // The canvas and the content colour every screen expects at the root (`Themed` in ui-testing does the same).
                         // Test tags double as resource ids so the instrumented tests can tell the lock screen from the shell.
                         Surface(
@@ -91,16 +88,11 @@ fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { Shortcut
                                 softwareKeys = keyLevel == KeySecurityLevel.SOFTWARE,
                                 onUnlock = lock::unlock,
                                 onFocused = lock::unlockOnResume,
-                                onResetVault = {
-                                    scope.launch {
-                                        // A cluster without its key in the vault cannot connect, so the reset removes the clusters too.
-                                        graph.credentialVault.reset()
-                                        graph.clusterRepository.observeAll().first().forEach { graph.clusterRepository.remove(it.id) }
-                                        lock.unlock()
-                                    }
-                                },
+                                onResetVault = lock::startOver,
                             ) {
-                                Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) { Unlocked(graph, shortcuts, memory) }
+                                Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) {
+                                    DatabaseGate(graph.localDatabase, onStartOver = lock::startOver) { Unlocked(graph, shortcuts, memory) }
+                                }
                             }
                         }
                     }

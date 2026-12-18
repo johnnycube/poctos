@@ -52,7 +52,11 @@ class AppLockTest {
         authority.openWriteWindow(id, proof)
     }
 
-    private fun TestScope.appLock(onLock: suspend () -> Unit = { onLockCalls++ }) = AppLock(
+    private var resets = 0
+    private var resetGate: CompletableDeferred<Unit>? = null
+    private var resetResult: Outcome<Unit> = Outcome.Success(Unit)
+
+    private fun TestScope.appLock(onUnlocked: suspend () -> Unit = {}, onLock: suspend () -> Unit = { onLockCalls++ }) = AppLock(
         unlockApp = UnlockApp(vault, sessions),
         lockApp = LockApp(sessions, vault, writeWindow),
         vaultState = vault.state,
@@ -61,6 +65,12 @@ class AppLockTest {
         writeWindow = writeWindow,
         onLock = onLock,
         onPromptClosed = { promptsClosed++ },
+        onUnlocked = onUnlocked,
+        resetApp = {
+            resets++
+            resetGate?.await()
+            resetResult
+        },
     )
 
     private fun TestScope.unlocked(): AppLock = appLock().also {
@@ -528,5 +538,87 @@ class AppLockTest {
         runCurrent()
         assertTrue(reopened)
         assertTrue(writeWindow.windows.value.isEmpty())
+    }
+
+    @Test
+    fun `starting over from the lock screen resets once and then asks for an unlock`() = runTest {
+        val lock = appLock()
+        vault.unlockResult = Outcome.Failure(TalosFailure.VaultKeyInvalidated)
+        lock.unlock()
+        runCurrent()
+        vault.unlockResult = Outcome.Success(Unit)
+        val gate = CompletableDeferred<Unit>().also { resetGate = it }
+        lock.startOver()
+        lock.startOver()
+        lock.unlock()
+        runCurrent()
+        assertEquals(LockState.Unlocking, lock.state.value)
+        assertEquals(1, resets)
+        assertEquals(1, promptsClosed, "no prompt while it runs")
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
+        assertEquals(1, resets)
+    }
+
+    /** Behind a database that does not open the sweep after the unlock waits, and it holds what the reset needs. */
+    @Test
+    fun `starting over from the unlocked app locks first and ends what ran after the unlock`() = runTest {
+        var sweeping = false
+        val lock = appLock(onUnlocked = {
+            sweeping = true
+            try {
+                awaitCancellation()
+            } finally {
+                sweeping = false
+            }
+        })
+        lock.unlock()
+        runCurrent()
+        assertTrue(sweeping)
+        val gate = CompletableDeferred<Unit>().also { resetGate = it }
+        lock.startOver()
+        runCurrent()
+        assertEquals(false, sweeping)
+        assertEquals(1, resets)
+        assertTrue(sessions.suspended)
+        assertEquals(LockState.Unlocking, lock.state.value)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
+    }
+
+    @Test
+    fun `a reset that did not finish is told, and can be asked for again`() = runTest {
+        val lock = appLock()
+        resetResult = Outcome.Failure(TalosFailure.ResetIncomplete)
+        lock.startOver()
+        runCurrent()
+        assertEquals(LockState.Locked(TalosFailure.ResetIncomplete), lock.state.value)
+        resetResult = Outcome.Success(Unit)
+        lock.startOver()
+        runCurrent()
+        assertEquals(2, resets)
+        assertEquals(LockState.Unlocked, lock.state.value)
+    }
+
+    @Test
+    fun `a lock during the reset does not end it, and the next unlock waits for it`() = runTest {
+        val lock = appLock()
+        val gate = CompletableDeferred<Unit>().also { resetGate = it }
+        lock.startOver()
+        runCurrent()
+        lock.lockNow()
+        runCurrent()
+        assertEquals(LockState.Locked(), lock.state.value)
+        lock.startOver()
+        lock.unlock()
+        runCurrent()
+        assertEquals(1, resets)
+        assertEquals(LockState.Unlocking, lock.state.value)
+        assertEquals(VaultState.Locked, vault.state.value)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
     }
 }

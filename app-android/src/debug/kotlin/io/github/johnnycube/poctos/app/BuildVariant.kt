@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.app
 
 import io.github.johnnycube.poctos.app.lock.LockState
+import io.github.johnnycube.poctos.domain.model.DatabaseState
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.first
@@ -18,6 +19,7 @@ internal object BuildVariant {
         val graph = application.graph
         MainScope().launch {
             graph.appLock.state.first { it == LockState.Unlocked }
+            graph.localDatabase.state.first { it is DatabaseState.Open }
             DemoClusters.seedIfEmpty(graph.clusterRepository)
         }
     }

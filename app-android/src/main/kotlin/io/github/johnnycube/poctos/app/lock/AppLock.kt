@@ -106,6 +106,8 @@ class AppLock(
      * of the process cut off left without a cluster (`ClusterStore.removeLeftBehind`).
      */
     private val onUnlocked: suspend () -> Unit = {},
+    /** Deletes the vault and the database (`ResetApp`), for [startOver]. */
+    private val resetApp: suspend () -> Outcome<Unit> = { Outcome.Failure(TalosFailure.ResetIncomplete) },
 ) : LockSignals {
     private val mutableState = MutableStateFlow<LockState>(LockState.Locked())
     val state: StateFlow<LockState> = mutableState.asStateFlow()
@@ -127,6 +129,9 @@ class AppLock(
     /** The cleanup of the last lock. An unlock waits for it: the vault's lock must never land after the unlock. */
     private var lockCleanup: Job? = null
 
+    /** A reset that runs. Nothing ends it, and an unlock waits for it: it must not meet a database that is opening. */
+    private var reset: Job? = null
+
     init {
         scope.launch {
             vaultState.collect { vault -> if (vault == VaultState.Locked && mutableState.value == LockState.Unlocked) lockNow() }
@@ -139,10 +144,12 @@ class AppLock(
         val started = epoch
         mutableState.value = LockState.Unlocking
         val cleanup = lockCleanup
+        val resetting = reset
         unlockJob = scope.launch {
             // The vault's unlock holds its mutex through the prompt; a lock still closing sessions would wait behind it,
             // lock the vault right after the fingerprint and ask a second time.
             cleanup?.join()
+            resetting?.join()
             val result = try {
                 unlockApp(stillWanted = { started == epoch })
             } finally {
@@ -171,6 +178,29 @@ class AppLock(
         if (current is LockState.Locked && current.failure == null && autoPromptedEpoch != epoch) {
             autoPromptedEpoch = epoch
             unlock()
+        }
+    }
+
+    /**
+     * Deletes every cluster with its key and the log of the writes, then asks for an unlock, which starts an empty vault.
+     * From the lock screen, or from the unlocked app whose database does not open; that one locks first. It runs in [scope],
+     * so a rotation or a lock does not cut it off.
+     */
+    fun startOver() {
+        if (mutableState.value == LockState.Unlocking || reset?.isActive == true) return
+        if (unlocked) lockNow()
+        val started = epoch
+        // The lock's one prompt of its own is the one below.
+        autoPromptedEpoch = epoch
+        mutableState.value = LockState.Unlocking
+        val cleanup = lockCleanup
+        reset = scope.launch {
+            cleanup?.join()
+            val result = resetApp()
+            // A lock that came meanwhile has its own lock screen and its own prompt.
+            if (started != epoch) return@launch
+            mutableState.value = LockState.Locked((result as? Outcome.Failure)?.failure)
+            if (result is Outcome.Success) unlock()
         }
     }
 

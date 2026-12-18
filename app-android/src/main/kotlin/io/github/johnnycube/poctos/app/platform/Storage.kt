@@ -1,13 +1,18 @@
 package io.github.johnnycube.poctos.app.platform
 
 import android.content.Context
-import io.github.johnnycube.poctos.data.db.LazySqlDriver
-import io.github.johnnycube.poctos.data.db.PoctosDatabase
+import app.cash.sqldelight.db.SqlDriver
+import io.github.johnnycube.poctos.data.db.DatabaseFiles
 import io.github.johnnycube.poctos.data.db.SqlCipherDatabases
+import io.github.johnnycube.poctos.data.db.SqlLocalDatabase
+import io.github.johnnycube.poctos.data.vault.AtomicFiles
 import io.github.johnnycube.poctos.data.vault.DatabaseKeyStore
 import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
+import io.github.johnnycube.poctos.data.vault.StorageUnavailableException
+import kotlinx.coroutines.Dispatchers
 import java.io.File
+import java.io.IOException
 
 /** Where the app keeps its encrypted files. All in `noBackupFilesDir`, credential-encrypted storage, never backed up. */
 object Storage {
@@ -15,13 +20,12 @@ object Storage {
 
     fun databaseKeyFile(context: Context): File = context.noBackupFilesDir.resolve("database.key")
 
-    /**
-     * The SQLCipher database, opened on its first statement. A new database key means any existing file was encrypted
-     * with a lost key; it holds settings only, so it is deleted and starts empty.
-     */
-    fun database(context: Context): PoctosDatabase = PoctosDatabase(
-        LazySqlDriver {
-            val keys = DatabaseKeyStore(
+    /** There while a lost cluster list was not told to the user. Empty. */
+    fun lossNoteFile(context: Context): File = context.noBackupFilesDir.resolve("cluster-list-lost")
+
+    fun database(context: Context): SqlLocalDatabase = SqlLocalDatabase(
+        KeyedDatabaseFiles(
+            keys = DatabaseKeyStore(
                 databaseKeyFile(context),
                 KeystoreWrappingKey(
                     context,
@@ -29,14 +33,75 @@ object Storage {
                     userAuthentication = false,
                     softwareKeys = SoftwareKeyPolicy.allowWhenDebuggable(context),
                 ),
-            )
-            val result = keys.obtain()
-            if (result is DatabaseKeyStore.Result.Created) SqlCipherDatabases.delete(context)
-            try {
-                SqlCipherDatabases.open(context, result.key)
-            } finally {
-                result.key.fill(0)
-            }
-        },
+            ),
+            lossNote = lossNoteFile(context),
+            database = object : KeyedDatabase {
+                override fun open(key: ByteArray): SqlDriver = SqlCipherDatabases.open(context, key)
+
+                override fun exists(): Boolean = SqlCipherDatabases.exists(context)
+
+                override fun delete() {
+                    SqlCipherDatabases.delete(context)
+                    AtomicFiles.syncDirectory(context.noBackupFilesDir)
+                }
+
+                override fun mayPass(error: Throwable): Boolean = SqlCipherDatabases.mayPass(error)
+            },
+        ),
+        Dispatchers.IO,
     )
+}
+
+/** The database file as its key's owner needs it. A test plays it on the JVM. */
+internal interface KeyedDatabase {
+    fun open(key: ByteArray): SqlDriver
+
+    /** True also when that cannot be told. */
+    fun exists(): Boolean
+
+    fun delete()
+
+    fun mayPass(error: Throwable): Boolean
+}
+
+/**
+ * The database, its key and the note of a loss, in an order in which the process may end anywhere (spec, "Persistence").
+ *
+ * A lost key: the note, then the database goes, then the new key is written. Until that last step the old blob is there and
+ * the next start proves the loss again, so no new key ever stands beside an old database.
+ *
+ * A reset: the database, then its key, then a note of an earlier loss. A key without a database opens an empty one.
+ */
+internal class KeyedDatabaseFiles(
+    private val keys: DatabaseKeyStore,
+    private val lossNote: File,
+    private val database: KeyedDatabase,
+) : DatabaseFiles {
+    override fun open(): SqlDriver {
+        val key = keys.obtain { hadKey ->
+            // Neither a key nor a database: the first start, or a reset that was cut off after its last file.
+            if (hadKey || database.exists()) {
+                AtomicFiles.write(lossNote, ByteArray(0))
+                database.delete()
+            }
+        }
+        return try {
+            database.open(key)
+        } finally {
+            key.fill(0)
+        }
+    }
+
+    override fun delete() {
+        database.delete()
+        keys.delete()
+        forgetLoss()
+    }
+
+    override fun listLost(): Boolean = lossNote.exists()
+
+    override fun forgetLoss() = AtomicFiles.delete(lossNote)
+
+    override fun mayPass(error: Throwable): Boolean =
+        error is StorageUnavailableException || error is IOException || database.mayPass(error)
 }

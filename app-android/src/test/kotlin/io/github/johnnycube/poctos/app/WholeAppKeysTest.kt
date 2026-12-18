@@ -44,6 +44,7 @@ import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
+import io.github.johnnycube.poctos.domain.port.LocalDatabase
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.FakeActionLog
 import io.github.johnnycube.poctos.domain.testing.FakeCertificateDates
@@ -52,6 +53,7 @@ import io.github.johnnycube.poctos.domain.testing.FakeClusterSession
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeListSortStore
+import io.github.johnnycube.poctos.domain.testing.FakeLocalDatabase
 import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.testing.FakePock8sApp
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
@@ -62,10 +64,12 @@ import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
 import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
+import io.github.johnnycube.poctos.domain.usecase.cluster.AcknowledgeClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
@@ -74,6 +78,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAcc
 import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
 import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.ResetApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.logs.FollowLog
@@ -715,7 +720,7 @@ class DemoApplication : PoctosApplication() {
 }
 
 /** The app's graph with fakes behind the lock and the screens, and everything else the app's own. */
-class DemoGraph(app: AppGraph) : AppGraph by app {
+class DemoGraph(app: AppGraph, override val localDatabase: LocalDatabase = FakeLocalDatabase()) : AppGraph by app {
     private val clusters = FakeClusterRepository(
         // The demo's own certificate may only read.
         DemoTalos.clusters.map { it.copy(identity = it.identity.copy(roles = Fixtures.roles(TalosRole.ADMIN))) },
@@ -745,6 +750,7 @@ class DemoGraph(app: AppGraph) : AppGraph by app {
         authority.window,
         onLock = {},
         canPrompt = { false },
+        resetApp = ResetApp(sessions, authority.window, store, localDatabase, vault)::invoke,
     )
     override val clusterRepository: ClusterRepository = clusters
     override val whileUnlocked = WhileUnlocked(sessions)
@@ -757,6 +763,8 @@ class DemoGraph(app: AppGraph) : AppGraph by app {
         RemoveCluster(clusters, vault, sessions),
         certificates,
         ObserveWriteWindows(authority.window),
+        ObserveClusterListLoss(localDatabase),
+        AcknowledgeClusterListLoss(localDatabase),
     )
     override val machineUseCases = MachineUseCases(
         LoadMembers(sessions, clusters),

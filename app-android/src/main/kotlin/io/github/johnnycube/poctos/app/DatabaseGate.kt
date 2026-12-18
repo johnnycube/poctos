@@ -1,0 +1,60 @@
+package io.github.johnnycube.poctos.app
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.johnnycube.poctos.domain.model.DatabaseState
+import io.github.johnnycube.poctos.domain.port.LocalDatabase
+import io.github.johnnycube.poctos.feature.shell.database.DatabaseIntent
+import io.github.johnnycube.poctos.feature.shell.database.DatabaseScreen
+import io.github.johnnycube.poctos.feature.shell.database.DatabaseScreenState
+import kotlinx.coroutines.launch
+
+/**
+ * Opens [database] after the unlock and shows [content] only once that worked. A failure gets a screen of its own, since no
+ * screen behind this one can show anything without the database. It stays open until the process ends, so a later unlock
+ * finds [content] at once. Each unlock after a failure tries again by itself.
+ */
+@Composable
+internal fun DatabaseGate(database: LocalDatabase, onStartOver: () -> Unit, content: @Composable () -> Unit) {
+    val state by database.state.collectAsStateWithLifecycle()
+    if (state is DatabaseState.Open) {
+        content()
+        return
+    }
+    val scope = rememberCoroutineScope()
+    var asking by rememberSaveable { mutableStateOf(false) }
+    // What failed stays on the screen while the next try runs.
+    var mayPass by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(database) {
+        database.open()
+        // A reset and the unlock after it can both be done before this left the screen. The new database opens then too.
+        database.state.collect { if (it == DatabaseState.Deleted || it == DatabaseState.Closed) database.open() }
+    }
+    LaunchedEffect(state) { (state as? DatabaseState.Failed)?.let { mayPass = it.mayPass } }
+    BackHandler(enabled = asking) { asking = false }
+    DatabaseScreen(
+        DatabaseScreenState(
+            mayPass = (state as? DatabaseState.Failed)?.mayPass ?: mayPass,
+            opening = state !is DatabaseState.Failed,
+            asking = asking,
+        ),
+        onIntent = { intent ->
+            when (intent) {
+                DatabaseIntent.TryAgain -> scope.launch { database.open() }
+                DatabaseIntent.AskToStartOver -> asking = true
+                DatabaseIntent.KeepAll -> asking = false
+                DatabaseIntent.StartOver -> {
+                    asking = false
+                    onStartOver()
+                }
+            }
+        },
+    )
+}

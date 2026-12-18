@@ -19,10 +19,12 @@ import io.github.johnnycube.poctos.app.platform.AndroidWebBrowser
 import io.github.johnnycube.poctos.app.platform.AssetLicenceTexts
 import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.Storage
+import io.github.johnnycube.poctos.data.db.OpenedClusterRepository
 import io.github.johnnycube.poctos.data.db.PoctosDatabase
 import io.github.johnnycube.poctos.data.db.SqlActionLog
-import io.github.johnnycube.poctos.data.db.SqlListSortStore
 import io.github.johnnycube.poctos.data.db.SqlClusterRepository
+import io.github.johnnycube.poctos.data.db.SqlListSortStore
+import io.github.johnnycube.poctos.data.db.SqlLocalDatabase
 import io.github.johnnycube.poctos.data.talos.TalosCertificateDates
 import io.github.johnnycube.poctos.data.talos.TalosSessionFactory
 import io.github.johnnycube.poctos.data.talos.TalosconfigImport
@@ -43,6 +45,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.LicenceTexts
+import io.github.johnnycube.poctos.domain.port.LocalDatabase
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.port.LocalNetworkAccess
@@ -53,10 +56,12 @@ import io.github.johnnycube.poctos.domain.session.DefaultClusterSessions
 import io.github.johnnycube.poctos.domain.usecase.about.OpenWebLink
 import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
 import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
+import io.github.johnnycube.poctos.domain.usecase.cluster.AcknowledgeClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
+import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
 import io.github.johnnycube.poctos.domain.usecase.cluster.PreviewTalosconfig
@@ -66,6 +71,7 @@ import io.github.johnnycube.poctos.domain.usecase.licence.ReadLicenceFile
 import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
 import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.ResetApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
 import io.github.johnnycube.poctos.domain.usecase.logs.FollowLog
@@ -130,6 +136,7 @@ interface AppGraph {
     val talosconfigSources: TalosconfigSources
     val localNetworkAccess: AndroidLocalNetworkAccess
     val clusterRepository: ClusterRepository
+    val localDatabase: LocalDatabase
     val writeWindow: WriteWindow
     val talosSessionFactory: TalosSessionFactory
     val talosWriteChannels: TalosWriteChannels
@@ -149,7 +156,16 @@ interface AppGraph {
         removeCluster: RemoveCluster,
         checkCertificates: CheckCertificates,
         observeWriteWindows: ObserveWriteWindows,
-    ): ShellUseCases = ShellUseCases(observeClusters, removeCluster, checkCertificates, observeWriteWindows)
+        observeClusterListLoss: ObserveClusterListLoss,
+        acknowledgeClusterListLoss: AcknowledgeClusterListLoss,
+    ): ShellUseCases = ShellUseCases(
+        observeClusters,
+        removeCluster,
+        checkCertificates,
+        observeWriteWindows,
+        observeClusterListLoss,
+        acknowledgeClusterListLoss,
+    )
 
     @Provides
     fun provideMachineUseCases(
@@ -286,15 +302,23 @@ interface AppGraph {
     @Provides
     fun provideIdGenerator(): IdGenerator = IdGenerator { UUID.randomUUID().toString() }
 
-    // Persistence (data-db). Statements run on the IO dispatcher; the database opens on the first one.
+    // Persistence (data-db). Statements run on the IO dispatcher. The database opens as a step after the unlock
+    // (`DatabaseGate`), and the screens behind it read from it only then.
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideDatabase(application: Application): PoctosDatabase = Storage.database(application)
+    fun provideSqlLocalDatabase(application: Application): SqlLocalDatabase = Storage.database(application)
+
+    @Binds
+    val SqlLocalDatabase.bindLocalDatabase: LocalDatabase
+
+    @Provides
+    fun provideDatabase(local: SqlLocalDatabase): PoctosDatabase = local.database
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideClusterRepository(database: PoctosDatabase): ClusterRepository = SqlClusterRepository(database, Dispatchers.IO)
+    fun provideClusterRepository(database: PoctosDatabase, local: LocalDatabase): ClusterRepository =
+        OpenedClusterRepository(SqlClusterRepository(database, Dispatchers.IO), local)
 
     @Provides
     @SingleIn(AppScope::class)
@@ -430,6 +454,7 @@ interface AppGraph {
         reauth: KeystoreReauthVerifier,
         application: Application,
         clusterStore: ClusterStore,
+        resetApp: ResetApp,
     ): AppLock = AppLock(
         unlockApp,
         lockApp,
@@ -444,5 +469,6 @@ interface AppGraph {
         onPromptClosed = clipboard::retryDueClear,
         canPrompt = { screenOnAndDeviceUnlocked(application) },
         onUnlocked = clusterStore::removeLeftBehind,
+        resetApp = resetApp::invoke,
     )
 }
