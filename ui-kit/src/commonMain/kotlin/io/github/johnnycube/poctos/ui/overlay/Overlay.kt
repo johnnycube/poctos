@@ -10,12 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.recalculateWindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -27,10 +27,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -40,7 +47,9 @@ import androidx.compose.ui.semantics.selectableGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.PANE_FIRST
@@ -52,6 +61,7 @@ import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /**
  * Where a picker or the palette appears (spec, "Adaptive layout"): a bottom sheet on compact windows, a sheet anchored to
@@ -125,8 +135,7 @@ fun Overlay(
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
         val whole = maxHeight
-        // What the on-screen keyboard leaves. Measured again here, as the pane may stand above the dock.
-        BoxWithConstraints(Modifier.fillMaxSize().recalculateWindowInsets().imePadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize().aboveKeyboard()) {
             val low = maxHeight < LowRoom * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val shape = if (placement.growsUpward) PoctosShapes.sheet else PoctosShapes.container
             val panel = when (placement) {
@@ -208,3 +217,25 @@ private const val OVERLAY_FIRST = 2 * PANE_FIRST
  * sheet would be read; an empty group counts as something and has nothing to say.
  */
 private fun Modifier.coversWithoutAName(): Modifier = clearAndSetSemantics { selectableGroup() }
+
+/**
+ * Leaves out what the on-screen keyboard covers of this place, which may end above the window's lower edge: the dock is
+ * below it, and the keyboard covers that first.
+ *
+ * Not `recalculateWindowInsets().imePadding()`: that measures what is inside only while it is placed, and a sheet whose
+ * content grew later kept its old top and stood below the edge with its buttons (`OverlayPlaceTest`).
+ */
+@Composable
+private fun Modifier.aboveKeyboard(): Modifier {
+    val keyboard = WindowInsets.ime
+    var below by remember { mutableIntStateOf(0) }
+    return onGloballyPositioned { place ->
+        val root = place.findRootCoordinates()
+        val end = root.localPositionOf(place, Offset(0f, place.size.height.toFloat())).y
+        below = (root.size.height - end.roundToInt()).coerceAtLeast(0)
+    }.layout { measurable, constraints ->
+        val covered = (keyboard.getBottom(this) - below).coerceAtLeast(0)
+        val inside = measurable.measure(constraints.offset(vertical = -covered))
+        layout(inside.width, constraints.constrainHeight(inside.height + covered)) { inside.place(0, 0) }
+    }
+}

@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.PlatformWindowInsets
 /**
  * A window with what a phone has and a desktop window has not: a camera hole of [cutoutLeft] at its left side, where it is
  * when the phone is held sideways, and an on-screen keyboard of [keyboard] at its bottom, both in pixels at density 1.
- * A sheet that is open does not move when [keyboard] changes: compose it anew for each height, with a `key`.
+ * An open sheet follows [keyboard] when it changes, as on a phone.
  */
 @OptIn(InternalComposeUiApi::class)
 @Composable

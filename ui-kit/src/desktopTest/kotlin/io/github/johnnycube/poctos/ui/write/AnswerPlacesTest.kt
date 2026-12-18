@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -92,14 +91,11 @@ class AnswerPlacesTest {
             ScreenshotMatrix.render(
                 variant(window.size), window.height, window.width, scale, windowed = true,
                 content = {
-                    // Each height composed for itself: a fake inset that changes under a sheet does not move it.
-                    key(keyboard) {
-                        FakeInsets(keyboard = keyboard) {
-                            Overlay("Reboot machine", placement(window.size), onDismiss = {}, heightFraction = 0.9f) {
-                                Column(Modifier.padding(20.dp)) {
-                                    Text("Its pods stop and it restarts; it is usually back in a few minutes.")
-                                    WriteConfirmation(WriteFriction.TypedHostname(host), "Reboot $host", OUT, {}, {}, typed = host)
-                                }
+                    FakeInsets(keyboard = keyboard) {
+                        Overlay("Reboot machine", placement(window.size), onDismiss = {}, heightFraction = 0.9f) {
+                            Column(Modifier.padding(20.dp)) {
+                                Text("Its pods stop and it restarts; it is usually back in a few minutes.")
+                                WriteConfirmation(WriteFriction.TypedHostname(host), "Reboot $host", OUT, {}, {}, typed = host)
                             }
                         }
                     }
