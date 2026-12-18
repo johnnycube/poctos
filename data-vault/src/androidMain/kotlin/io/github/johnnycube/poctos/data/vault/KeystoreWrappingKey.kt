@@ -167,12 +167,14 @@ class KeystoreWrappingKey internal constructor(
 
     /**
      * Android throws the same type for an invalidated key and for an error of its service. The error carries the service's
-     * exception as its cause; the invalidation is thrown without one (`AndroidKeyStoreSpi.engineGetKey`, API 30 to 37).
+     * exception as its cause. The invalidation has none, only the message of the exception it replaces
+     * (`AndroidKeyStoreSpi.engineGetKey`; read in API 30, 36 and 37, the same in each). An answer that Android cannot make a
+     * key of ("Key algorithm unknown") has no cause either and proves nothing, so any other message is no loss.
      */
     private fun load(): SecretKey? = try {
         entry.load()
     } catch (e: UnrecoverableKeyException) {
-        throw if (e.cause == null) WrappingKeyInvalidatedException("the key was invalidated", e) else e
+        throw if (e.cause == null && e.message == INVALIDATED) WrappingKeyInvalidatedException("the key was invalidated", e) else e
     }
 
     private fun generate(): SecretKey = try {
@@ -207,6 +209,7 @@ class KeystoreWrappingKey internal constructor(
         /** Strong biometrics or the device PIN, pattern or password; weak (class 2) biometrics never count. */
         const val AUTHENTICATORS: Int = KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL
 
+        private const val INVALIDATED = "User changed or deleted their auth credentials"
         private const val STRONGBOX_TRIES = 2
         private const val PAUSE_MILLIS = 500L
 

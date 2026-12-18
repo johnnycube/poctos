@@ -39,6 +39,9 @@ class KeystoreWrappingKeyTest {
         val noAnswers = listOf(
             // What Android 12 and newer throw for every code but "not found" and "invalidated", with the code in the cause.
             UnrecoverableKeyException("Failed to obtain information about key").apply { initCause(KeyStoreException("System error")) },
+            // An answer of the service that Android could not make a key of; thrown without a cause.
+            UnrecoverableKeyException("Key algorithm unknown"),
+            UnrecoverableKeyException(),
             KeyStoreException("AndroidKeyStore not found"),
             ProviderException("connection lost"),
             IllegalStateException("no service"),
