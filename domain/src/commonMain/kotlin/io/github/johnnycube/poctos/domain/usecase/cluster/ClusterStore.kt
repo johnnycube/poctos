@@ -58,6 +58,9 @@ class ClusterStore(private val clusters: ClusterRepository, private val vault: C
         }
     }
 
+    /** Runs [work], a reset, between two imports and never inside one: a row saved behind it would have no key. */
+    suspend fun whileNothingIsStored(work: suspend () -> Unit) = mutex.withLock { work() }
+
     /**
      * The row first, and the key only once there is no row: the save may have failed after it wrote, and a row keeps its
      * key. Where that cannot be told, both are left to the next [removeLeftBehind]. What ended the save goes on as it was.

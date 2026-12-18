@@ -22,6 +22,11 @@ import io.github.johnnycube.poctos.ui.resources.failure_unexpected
 import io.github.johnnycube.poctos.ui.resources.failure_unknown_cluster
 import io.github.johnnycube.poctos.ui.resources.failure_unknown_resource_type
 import io.github.johnnycube.poctos.ui.resources.failure_unreachable
+import io.github.johnnycube.poctos.ui.resources.failure_keystore
+import io.github.johnnycube.poctos.ui.resources.failure_no_screen_lock
+import io.github.johnnycube.poctos.ui.resources.failure_reset_incomplete
+import io.github.johnnycube.poctos.ui.resources.failure_vault_damaged
+import io.github.johnnycube.poctos.ui.resources.failure_vault_file
 import io.github.johnnycube.poctos.ui.resources.failure_vault_invalidated
 import io.github.johnnycube.poctos.ui.resources.failure_vault_locked
 import org.jetbrains.compose.resources.stringResource
@@ -35,6 +40,11 @@ import org.jetbrains.compose.resources.stringResource
 fun failureText(failure: TalosFailure): String = when (failure) {
     TalosFailure.VaultLocked -> stringResource(Res.string.failure_vault_locked)
     TalosFailure.VaultKeyInvalidated -> stringResource(Res.string.failure_vault_invalidated)
+    TalosFailure.VaultDamaged -> stringResource(Res.string.failure_vault_damaged)
+    TalosFailure.VaultFileUnavailable -> stringResource(Res.string.failure_vault_file)
+    TalosFailure.KeystoreUnavailable -> stringResource(Res.string.failure_keystore)
+    TalosFailure.NoScreenLock -> stringResource(Res.string.failure_no_screen_lock)
+    TalosFailure.ResetIncomplete -> stringResource(Res.string.failure_reset_incomplete)
     TalosFailure.AuthenticationCancelled -> stringResource(Res.string.failure_auth_cancelled)
     is TalosFailure.Unreachable -> stringResource(Res.string.failure_unreachable)
     is TalosFailure.TlsVersionUnsupported -> stringResource(Res.string.failure_tls_version)

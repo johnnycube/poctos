@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.domain.port
 
 import io.github.johnnycube.poctos.domain.model.ActionLogEntry
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.DatabaseState
 import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SameMachine
@@ -39,7 +40,11 @@ interface ClusterRepository {
 interface CredentialVault {
     val state: StateFlow<VaultState>
 
-    /** Shows the biometric or device credential prompt. Fails with `AuthenticationCancelled` or `VaultKeyInvalidated`. */
+    /**
+     * Shows the biometric or device credential prompt. Fails with `AuthenticationCancelled`, with `NoScreenLock`, with
+     * `VaultKeyInvalidated` or `VaultDamaged` when what is stored is lost, and with `KeystoreUnavailable`,
+     * `VaultFileUnavailable` or `Unexpected` when it may work the next time. It deletes nothing, whatever fails.
+     */
     suspend fun unlock(): Outcome<Unit>
 
     /** Wipes decrypted material from memory. Idempotent. */
@@ -51,11 +56,37 @@ interface CredentialVault {
     /** Fails with `VaultLocked` while locked and `Unexpected` for an unknown ref. */
     suspend fun get(ref: VaultRef): Outcome<VaultSecret>
 
-    /** Works while locked: deleting needs no key. Idempotent. */
+    /**
+     * Works while locked: deleting needs no key. Idempotent. Says nothing when the file cannot be written now: the entry
+     * stays sealed, and `ClusterStore.removeLeftBehind` takes it after the next unlock.
+     */
     suspend fun delete(ref: VaultRef)
 
-    /** The entries there are, by name; nothing is decrypted, so it works while locked. Empty when the file is damaged. */
+    /** The entries there are, by name; nothing is decrypted, so it works while locked. Empty when the file cannot be read. */
     suspend fun refs(): Set<VaultRef>
+
+    /** Deletes every entry and the key, and leaves the vault locked and empty. Throws when the file stays. Idempotent. */
+    suspend fun reset()
+}
+
+/**
+ * The encrypted database as a whole. It opens as a step of its own, after the unlock and before any screen reads from it,
+ * because it can fail: the key may not be at hand, the file damaged, or its conversion to this version go wrong.
+ */
+interface LocalDatabase {
+    val state: StateFlow<DatabaseState>
+
+    /** The cluster list was lost with its key, and the user was not told yet. It survives the end of the process. */
+    val listLost: StateFlow<Boolean>
+
+    /** Opens it unless it is open. Never throws: [state] has the outcome. Not cancelled halfway. */
+    suspend fun open()
+
+    /** The user knows that the list was lost. */
+    suspend fun acknowledgeLoss()
+
+    /** Deletes the database and its key, open or not. Throws when one of them stays. Idempotent. */
+    suspend fun delete()
 }
 
 /**

@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.domain.testing
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.DatabaseState
 import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SortedList
@@ -16,6 +17,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.port.ListSortStore
+import io.github.johnnycube.poctos.domain.port.LocalDatabase
 import io.github.johnnycube.poctos.domain.port.TalosconfigReader
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -87,6 +89,53 @@ class FakeCredentialVault(unlocked: Boolean = true) : CredentialVault {
     }
 
     override suspend fun refs(): Set<VaultRef> = entries.keys.toSet()
+
+    /** Makes [reset] throw, as a file that cannot be deleted does. */
+    var failingReset: Boolean = false
+    var resets: Int = 0
+        private set
+
+    override suspend fun reset() {
+        check(!failingReset) { "vault not deleted" }
+        resets++
+        entries.clear()
+        unlockResult = Outcome.Success(Unit)
+        mutableState.value = VaultState.Locked
+    }
+}
+
+/** The database as a step: open at once, or what [outcomes] says for each call of [open], in order. */
+class FakeLocalDatabase(vararg outcomes: DatabaseState, listLost: Boolean = false) : LocalDatabase {
+    private val scripted = ArrayDeque(outcomes.toList())
+    private val mutableState = MutableStateFlow<DatabaseState>(DatabaseState.Closed)
+    private val mutableListLost = MutableStateFlow(listLost)
+    private var generation = 0
+    override val state: StateFlow<DatabaseState> = mutableState.asStateFlow()
+    override val listLost: StateFlow<Boolean> = mutableListLost.asStateFlow()
+    var opens: Int = 0
+        private set
+    var deletes: Int = 0
+        private set
+
+    /** Makes [delete] throw, as a file that cannot be deleted does. */
+    var failingDelete: Boolean = false
+
+    override suspend fun open() {
+        if (mutableState.value is DatabaseState.Open) return
+        opens++
+        mutableState.value = scripted.removeFirstOrNull() ?: DatabaseState.Open(++generation)
+    }
+
+    override suspend fun acknowledgeLoss() {
+        mutableListLost.value = false
+    }
+
+    override suspend fun delete() {
+        check(!failingDelete) { "database not deleted" }
+        deletes++
+        scripted.clear()
+        mutableState.value = DatabaseState.Deleted
+    }
 }
 
 class FakeTalosconfigReader(

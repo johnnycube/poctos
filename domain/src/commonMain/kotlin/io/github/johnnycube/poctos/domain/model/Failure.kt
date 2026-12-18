@@ -21,6 +21,21 @@ sealed interface TalosFailure {
      */
     data object VaultKeyInvalidated : TalosFailure
 
+    /** The vault's file is damaged, or sealed by another key: trying again does not help. */
+    data object VaultDamaged : TalosFailure
+
+    /** The vault's file could not be read or written now. It says nothing about what is in it. */
+    data object VaultFileUnavailable : TalosFailure
+
+    /** Android's Keystore gave no answer, or refused the key without saying that it is lost. */
+    data object KeystoreUnavailable : TalosFailure
+
+    /** The vault key needs a PIN, pattern or password, and the device has none. */
+    data object NoScreenLock : TalosFailure
+
+    /** A reset could not delete everything. Doing it again goes on where it stopped. */
+    data object ResetIncomplete : TalosFailure
+
     /**
      * No endpoint answered, or TLS failed (an untrusted server certificate looks the same to the client library).
      * [detail] is the library's short reason, never a credential.

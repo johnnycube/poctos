@@ -1220,7 +1220,7 @@ class WriteGateArchitectureTest {
         val ALLOWED_JAVA = setOf(
             "java.io.ByteArrayInputStream", "java.io.ByteArrayOutputStream", "java.io.DataInputStream", "java.io.DataOutputStream",
             "java.io.EOFException", "java.io.File", "java.io.FileOutputStream", "java.io.IOException", "java.io.InputStream",
-            "java.io.Serializable", "java.io.StringReader",
+            "java.io.Serializable", "java.io.StringReader", "java.io.UTFDataFormatException",
             "java.lang.ref.WeakReference",
             "java.net.InetAddress", "java.net.UnknownHostException",
             "java.nio.ByteBuffer",
@@ -1228,8 +1228,10 @@ class WriteGateArchitectureTest {
             "java.nio.CharBuffer",
             "java.nio.channels.FileChannel",
             "java.nio.charset.CodingErrorAction",
+            // A file that is missing is told from one that cannot be read, and a delete that failed is an exception.
+            "java.nio.file.Files", "java.nio.file.NoSuchFileException",
             "java.nio.file.StandardOpenOption",
-            "java.security.GeneralSecurityException", "java.security.InvalidAlgorithmParameterException", "java.security.Key",
+            "java.security.GeneralSecurityException", "java.security.Key",
             "java.security.KeyFactory", "java.security.KeyStore", "java.security.MessageDigest", "java.security.PrivateKey",
             "java.security.ProviderException", "java.security.SecureRandom", "java.security.Signature",
             "java.security.UnrecoverableKeyException",
