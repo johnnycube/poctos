@@ -12,7 +12,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
-import java.security.ProviderException
 import java.security.SecureRandom
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.ComparableTimeMark
@@ -47,7 +46,8 @@ class KeystoreReauthVerifier(
 
     /**
      * Prompts for [purpose]; cancelling the call closes the prompt. Fails with `AuthenticationCancelled`,
-     * `VaultKeyInvalidated` or `Unexpected`.
+     * `VaultKeyInvalidated`, `KeystoreUnavailable`, `NoScreenLock` or `Unexpected`. It never makes a key: a new one in place
+     * of a lost one would open this window and close the vault for good, whose content key the lost one wrapped.
      */
     override suspend fun authenticate(purpose: ReauthPurpose): Outcome<ReauthProof> {
         val cipher = try {
@@ -55,21 +55,20 @@ class KeystoreReauthVerifier(
         } catch (_: WrappingKeyInvalidatedException) {
             return Outcome.Failure(TalosFailure.VaultKeyInvalidated)
         } catch (_: GeneralSecurityException) {
-            return Outcome.Failure(TalosFailure.Unexpected("the keystore refused the vault key"))
+            return Outcome.Failure(TalosFailure.KeystoreUnavailable)
         }
         val unlocked = when (val result = authenticator.authenticate(promptFor(purpose), cipher)) {
             is AuthResult.Authenticated -> result.cipher
             AuthResult.Cancelled -> return Outcome.Failure(TalosFailure.AuthenticationCancelled)
+            AuthResult.NoScreenLock -> return Outcome.Failure(TalosFailure.NoScreenLock)
             is AuthResult.Unavailable -> return Outcome.Failure(TalosFailure.Unexpected(result.reason))
             is AuthResult.Failed -> return Outcome.Failure(TalosFailure.Unexpected(result.reason))
         }
         // A lock closes the prompt by cancelling this call; an answer that came in the same moment uses no key.
         currentCoroutineContext().ensureActive()
         try {
-            unlocked.doFinal(ByteArray(CHALLENGE_BYTES).also(random::nextBytes))
+            keystoreAnswer { unlocked.doFinal(ByteArray(CHALLENGE_BYTES).also(random::nextBytes)) }
         } catch (_: GeneralSecurityException) {
-            return Outcome.Failure(TalosFailure.Unexpected("the keystore did not accept the authentication"))
-        } catch (_: ProviderException) {
             return Outcome.Failure(TalosFailure.Unexpected("the keystore did not accept the authentication"))
         }
         val proof = IssuedProof(purpose, timeSource.markNow())

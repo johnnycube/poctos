@@ -2,7 +2,10 @@ package io.github.johnnycube.poctos.data.vault
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.security.keystore.KeyPermanentlyInvalidatedException
+import java.io.IOException
 import java.security.GeneralSecurityException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 
 /**
@@ -47,12 +50,22 @@ class SoftwareKeyPolicy private constructor(val allowed: Boolean) {
  * An interface so the vault's logic runs on the JVM with a software key in tests; on a device it is always
  * [KeystoreWrappingKey]. Ciphers come out initialised; for a key that needs user authentication per use, the caller must
  * pass the cipher through a BiometricPrompt `CryptoObject` before the first `updateAAD` or `doFinal`.
+ *
+ * Every call fails in one of two ways. [WrappingKeyInvalidatedException] says that the key is lost for certain, and only
+ * that allows its owner to give up what it wrapped. [StorageUnavailableException] says that nothing is known: delete
+ * nothing, ask again.
  */
 interface WrappingKey {
-    /** A cipher in encrypt mode with an IV the cipher chose. Creates the key on first use. */
+    /**
+     * A cipher in encrypt mode of a new key, which replaces the one there is, if any. Only for an owner that holds nothing
+     * wrapped by this key: what the old one wrapped can never be opened again.
+     */
+    fun createCipher(): Cipher
+
+    /** A cipher in encrypt mode of the key there is. Never creates one. */
     fun encryptCipher(): Cipher
 
-    /** A cipher in decrypt mode. Throws [WrappingKeyInvalidatedException] when the key was invalidated or is missing. */
+    /** A cipher in decrypt mode of the key there is. */
     fun decryptCipher(iv: ByteArray): Cipher
 
     /** Null while no key exists. */
@@ -64,7 +77,7 @@ interface WrappingKey {
 /**
  * The key can never be used again: the screen lock was removed, the key is gone, or, rarely, the platform lost it.
  * Enrolling biometrics or changing the PIN does not cause it (see [KeystoreWrappingKey]). Whatever the key wrapped is
- * lost; the vault reports `VaultKeyInvalidated` and offers a reset.
+ * lost; the vault reports `VaultKeyInvalidated`, and the lock screen offers a reset.
  */
 class WrappingKeyInvalidatedException(message: String, cause: Throwable? = null) : GeneralSecurityException(message, cause)
 
@@ -73,3 +86,27 @@ class InsecureKeystoreException(message: String) : GeneralSecurityException(mess
 
 /** A key that needs user authentication cannot exist without a secure screen lock. */
 class NoScreenLockException(message: String, cause: Throwable? = null) : GeneralSecurityException(message, cause)
+
+/**
+ * The Keystore or a file gave no answer: a service that is down or busy, a locked device, an error while reading or writing.
+ * It says nothing about the key or the file, so nothing is deleted or replaced for it, and the same call can be tried again.
+ */
+class StorageUnavailableException(message: String, cause: Throwable? = null) : GeneralSecurityException(message, cause)
+
+/**
+ * Runs one use of a Keystore key and sorts what it throws. Two answers are certain and pass: the platform's own permanent
+ * invalidation, and a tag that does not fit ([AEADBadTagException]), which says the text was sealed by another key or
+ * changed since. Everything else is [StorageUnavailableException], the runtime exceptions included that Android throws when
+ * its service is gone (`ProviderException`, `IllegalStateException`).
+ */
+internal fun <T> keystoreAnswer(block: () -> T): T = try {
+    block()
+} catch (e: Exception) {
+    throw when (e) {
+        is WrappingKeyInvalidatedException, is InsecureKeystoreException, is NoScreenLockException -> e
+        is StorageUnavailableException, is AEADBadTagException -> e
+        is KeyPermanentlyInvalidatedException -> WrappingKeyInvalidatedException("the key was invalidated", e)
+        is GeneralSecurityException, is IOException, is RuntimeException -> StorageUnavailableException("the keystore did not answer", e)
+        else -> e
+    }
+}

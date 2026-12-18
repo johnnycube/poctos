@@ -11,10 +11,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.security.ProviderException
 import javax.crypto.Cipher
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -22,7 +24,8 @@ import kotlin.time.Duration.Companion.seconds
 class KeystoreReauthVerifierTest {
     private val time = TestTime()
     private val authenticator = FakeAuthenticator()
-    private val key = SoftwareWrappingKey()
+    /** The vault made it at the first unlock; the verifier itself must not. */
+    private val key = SoftwareWrappingKey().apply { createCipher() }
     private val verifier = KeystoreReauthVerifier(key, authenticator, time, EmptyCoroutineContext, { AuthPrompt("Confirm") })
     private val openLab = ReauthPurpose.OpenWriteWindow(ClusterId("lab"))
     private val openEdge = ReauthPurpose.OpenWriteWindow(ClusterId("edge"))
@@ -75,6 +78,27 @@ class KeystoreReauthVerifierTest {
         assertTrue(authenticator.prompts.isEmpty())
     }
 
+    /** A new key here would open the window and shut the vault for good: its content key is wrapped by the lost one. */
+    @Test
+    fun `a missing key is told and not made`() = runTest {
+        key.lose()
+        assertEquals(Outcome.Failure(TalosFailure.VaultKeyInvalidated), verifier.authenticate(openLab))
+        assertTrue(authenticator.prompts.isEmpty())
+        assertEquals(1, key.created)
+    }
+
+    @Test
+    fun `a Keystore that gives no answer is a failure and no crash`() = runTest {
+        key.errors += StorageUnavailableException("the service is down")
+        assertEquals(Outcome.Failure(TalosFailure.KeystoreUnavailable), verifier.authenticate(openLab))
+        listOf(ProviderException("gone"), IllegalStateException("gone")).forEach { error ->
+            authenticator.answer = { AuthResult.Authenticated(ThrowingCipher.of(error)) }
+            assertIs<TalosFailure.Unexpected>(verifier.authenticate(openLab).failureOrNull(), "$error")
+        }
+        authenticator.answer = { AuthResult.Authenticated(it) }
+        assertTrue(verifier.redeem(proof(openLab), openLab))
+    }
+
     @Test
     fun `proofs it did not issue and proofs from before a lock are rejected`() = runTest {
         val forged = object : ReauthProof {
@@ -107,7 +131,7 @@ class KeystoreReauthVerifierTest {
 
     @Test
     fun `the prompt names the purpose`() = runTest {
-        val described = KeystoreReauthVerifier(SoftwareWrappingKey(), authenticator, time, EmptyCoroutineContext, { AuthPrompt("$it") })
+        val described = KeystoreReauthVerifier(key, authenticator, time, EmptyCoroutineContext, { AuthPrompt("$it") })
         described.authenticate(openEdge)
         assertEquals(openEdge.toString(), authenticator.prompts.single().title)
     }

@@ -7,7 +7,10 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /** IV and ciphertext with tag, as AES-GCM produced them. */
-class Sealed(val iv: ByteArray, val ciphertext: ByteArray)
+class Sealed(val iv: ByteArray, val ciphertext: ByteArray) {
+    /** Whether the sizes are those of a wrapped 256-bit key. Any other size is damage, and no key opens it. */
+    internal val canHoldAKey: Boolean get() = iv.size == Aead.IV_BYTES && ciphertext.size == Aead.KEY_BYTES + Aead.TAG_BITS / 8
+}
 
 /**
  * AES-256-GCM with the in-memory content key. The IV always comes from the cipher: the
@@ -16,6 +19,9 @@ class Sealed(val iv: ByteArray, val ciphertext: ByteArray)
 internal object Aead {
     const val TAG_BITS: Int = 128
     const val KEY_BYTES: Int = 32
+
+    /** What the Keystore and the JDK draw for GCM. */
+    const val IV_BYTES: Int = 12
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
 
     fun seal(key: ByteArray, plaintext: ByteArray, aad: ByteArray): Sealed {

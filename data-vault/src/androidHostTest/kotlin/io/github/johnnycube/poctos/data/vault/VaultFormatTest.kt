@@ -48,12 +48,12 @@ class VaultFormatTest {
         val store = VaultFileStore(file)
         assertNull(store.read().wrappedKey)
         val entry = Sealed(byteArrayOf(4), byteArrayOf(5, 6))
-        val document = VaultDocument(Sealed(byteArrayOf(1, 2), byteArrayOf(3)), mapOf("cluster/a/talos-identity" to entry))
+        val document = VaultDocument(Sealed(ByteArray(12) { 1 }, ByteArray(48)), mapOf("cluster/a/talos-identity" to entry))
         store.write(document)
         store.write(document.with("cluster/b/talos-identity", Sealed(byteArrayOf(7), byteArrayOf(8))))
 
         val read = store.read()
-        assertContentEquals(byteArrayOf(1, 2), read.wrappedKey?.iv)
+        assertContentEquals(ByteArray(12) { 1 }, read.wrappedKey?.iv)
         assertEquals(listOf("cluster/a/talos-identity", "cluster/b/talos-identity"), read.entries.keys.toList())
         assertContentEquals(byteArrayOf(5, 6), read.entries.getValue("cluster/a/talos-identity").ciphertext)
         assertEquals(listOf("credentials.bin"), file.parentFile.list()?.toList())
@@ -62,7 +62,7 @@ class VaultFormatTest {
     @Test
     fun `a damaged vault file is reported, not misread`() {
         val file = folder.root.resolve("credentials.bin")
-        VaultFileStore(file).write(VaultDocument(Sealed(byteArrayOf(1), byteArrayOf(2)), emptyMap()))
+        VaultFileStore(file).write(VaultDocument(Sealed(ByteArray(12), ByteArray(48)), emptyMap()))
         file.writeBytes(file.readBytes().copyOf(10))
         assertFailsWith<VaultFileCorruptedException> { VaultFileStore(file).read() }
         file.writeBytes(byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8))

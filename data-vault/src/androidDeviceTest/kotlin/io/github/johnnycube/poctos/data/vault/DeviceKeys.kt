@@ -38,7 +38,7 @@ internal object DeviceKeys {
     private fun probeIsSoftware(context: Context): Boolean {
         val probe = KeystoreWrappingKey(context, "poctos.test.probe", userAuthentication = false, policy(context))
         return try {
-            probe.encryptCipher()
+            probe.createCipher()
             probe.securityLevel() == KeySecurityLevel.SOFTWARE
         } finally {
             probe.delete()

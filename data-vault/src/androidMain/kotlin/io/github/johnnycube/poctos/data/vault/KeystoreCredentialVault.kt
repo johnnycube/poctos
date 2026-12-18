@@ -16,8 +16,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
-import java.security.ProviderException
 import java.security.SecureRandom
+import javax.crypto.AEADBadTagException
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -75,43 +75,50 @@ class KeystoreCredentialVault internal constructor(
 
     override suspend fun unlock(): Outcome<Unit> = mutex.withLock {
         if (contentKey != null) return@withLock Outcome.Success(Unit)
-        val document = withContext(ioContext) { readDocument() } ?: return@withLock corrupted()
-        val wrapped = document.wrappedKey
-        val cipher = try {
-            withContext(ioContext) { if (wrapped == null) vaultKey.encryptCipher() else vaultKey.decryptCipher(wrapped.iv) }
-        } catch (e: GeneralSecurityException) {
-            return@withLock Outcome.Failure(keyFailure(e))
-        }
-        mutableSecurityLevel.value = vaultKey.securityLevel()
-        val cipherAfterPrompt = when (val result = authenticator.authenticate(unlockPrompt, cipher)) {
-            is AuthResult.Authenticated -> result.cipher
-            AuthResult.Cancelled -> return@withLock Outcome.Failure(TalosFailure.AuthenticationCancelled)
-            is AuthResult.Unavailable -> return@withLock Outcome.Failure(TalosFailure.Unexpected(result.reason))
-            is AuthResult.Failed -> return@withLock Outcome.Failure(TalosFailure.Unexpected(result.reason))
-        }
         try {
-            cipherAfterPrompt.updateAAD(VaultAad.contentKey())
+            val document = withContext(ioContext) { store.read() }
+            val wrapped = document.wrappedKey
+            // A key is made only here, and only while the file holds nothing that the old one wrapped.
+            val cipher = withContext(ioContext) { if (wrapped == null) vaultKey.createCipher() else vaultKey.decryptCipher(wrapped.iv) }
+            mutableSecurityLevel.value = withContext(ioContext) { levelOrNull() }
+            val cipherAfterPrompt = when (val result = authenticator.authenticate(unlockPrompt, cipher)) {
+                is AuthResult.Authenticated -> result.cipher
+                AuthResult.Cancelled -> return@withLock Outcome.Failure(TalosFailure.AuthenticationCancelled)
+                AuthResult.NoScreenLock -> return@withLock Outcome.Failure(TalosFailure.NoScreenLock)
+                is AuthResult.Unavailable -> return@withLock Outcome.Failure(TalosFailure.Unexpected(result.reason))
+                is AuthResult.Failed -> return@withLock Outcome.Failure(TalosFailure.Unexpected(result.reason))
+            }
+            // The Keystore refuses here when the prompt did not authenticate this cipher, or when the key was invalidated
+            // between init and use. Either way nothing was decrypted.
             val key = if (wrapped == null) {
                 val fresh = Aead.newKey(random)
-                val sealed = Sealed(cipherAfterPrompt.iv, cipherAfterPrompt.doFinal(fresh))
+                val sealed = keystoreAnswer {
+                    cipherAfterPrompt.updateAAD(VaultAad.contentKey())
+                    Sealed(cipherAfterPrompt.iv, cipherAfterPrompt.doFinal(fresh))
+                }
                 withContext(ioContext) { store.write(VaultDocument(sealed, document.entries)) }
                 fresh
             } else {
-                cipherAfterPrompt.doFinal(wrapped.ciphertext)
+                keystoreAnswer {
+                    cipherAfterPrompt.updateAAD(VaultAad.contentKey())
+                    cipherAfterPrompt.doFinal(wrapped.ciphertext)
+                }
             }
-            check(key.size == Aead.KEY_BYTES) { "content key of the wrong size" }
             contentKey = key
             mutableState.value = VaultState.Unlocked
             Outcome.Success(Unit)
         } catch (e: GeneralSecurityException) {
-            // The Keystore refused the operation: the prompt did not authenticate this cipher, or the key was invalidated
-            // between init and use. Either way nothing was decrypted.
-            Outcome.Failure(keyFailure(e))
-        } catch (e: ProviderException) {
             Outcome.Failure(keyFailure(e))
         } catch (e: IOException) {
-            Outcome.Failure(TalosFailure.Unexpected("the vault file cannot be written"))
+            Outcome.Failure(fileFailure(e))
         }
+    }
+
+    /** Only shown, so no answer is no reason to stop an unlock. */
+    private fun levelOrNull(): KeySecurityLevel? = try {
+        vaultKey.securityLevel()
+    } catch (_: GeneralSecurityException) {
+        null
     }
 
     override suspend fun lock(): Unit = mutex.withLock {
@@ -125,11 +132,11 @@ class KeystoreCredentialVault internal constructor(
         withContext(ioContext) {
             val plaintext = SecretCodec.encode(stored(secret))
             try {
-                val document = readDocument() ?: return@withContext corrupted()
+                val document = store.read()
                 store.write(document.with(ref.value, Aead.seal(key, plaintext, VaultAad.entry(ref))))
                 Outcome.Success(Unit)
             } catch (e: IOException) {
-                Outcome.Failure(TalosFailure.Unexpected("the vault file cannot be written"))
+                Outcome.Failure(fileFailure(e))
             } finally {
                 plaintext.fill(0)
             }
@@ -139,7 +146,11 @@ class KeystoreCredentialVault internal constructor(
     override suspend fun get(ref: VaultRef): Outcome<VaultSecret> = mutex.withLock {
         val key = contentKey ?: return@withLock Outcome.Failure(TalosFailure.VaultLocked)
         withContext(ioContext) {
-            val document = readDocument() ?: return@withContext corrupted()
+            val document = try {
+                store.read()
+            } catch (e: IOException) {
+                return@withContext Outcome.Failure(fileFailure(e))
+            }
             val sealed = document.entries[ref.value] ?: return@withContext Outcome.Failure(TalosFailure.NotFound("no vault entry"))
             val plaintext = try {
                 Aead.open(key, sealed, VaultAad.entry(ref))
@@ -158,37 +169,43 @@ class KeystoreCredentialVault internal constructor(
 
     override suspend fun delete(ref: VaultRef): Unit = mutex.withLock {
         withContext(ioContext) {
-            val document = readDocument()
-            if (document != null && ref.value in document.entries) store.write(document.without(ref.value))
+            try {
+                val document = store.read()
+                if (ref.value in document.entries) store.write(document.without(ref.value))
+            } catch (_: IOException) {
+                // The entry stays sealed, and the sweep after the next unlock takes it once no cluster names it.
+            }
         }
     }
 
     override suspend fun refs(): Set<VaultRef> = mutex.withLock {
-        withContext(ioContext) { readDocument()?.entries?.keys.orEmpty().mapTo(mutableSetOf(), ::VaultRef) }
+        withContext(ioContext) {
+            try {
+                store.read().entries.keys.mapTo(mutableSetOf(), ::VaultRef)
+            } catch (_: IOException) {
+                emptySet()
+            }
+        }
     }
 
-    /**
-     * Starts over after `VaultKeyInvalidated`: deletes the vault key and the file. Stored credentials are lost, which is
-     * the point of invalidation; clusters stay and need their talosconfig imported again.
-     */
-    suspend fun reset(): Unit = mutex.withLock {
+    /** The file first: without it the key opens nothing, and the next unlock makes a new one in its place. */
+    override suspend fun reset(): Unit = mutex.withLock {
         contentKey?.fill(0)
         contentKey = null
         mutableState.value = VaultState.Locked
         withContext(ioContext) {
             store.delete()
-            vaultKey.delete()
+            try {
+                vaultKey.delete()
+            } catch (_: GeneralSecurityException) {
+                // It wraps nothing any more.
+            }
         }
         mutableSecurityLevel.value = null
     }
 
-    private fun readDocument(): VaultDocument? = try {
-        store.read()
-    } catch (_: VaultFileCorruptedException) {
-        null
-    }
-
-    private fun <T> corrupted(): Outcome<T> = Outcome.Failure(TalosFailure.Unexpected("the vault file is damaged; reset the vault"))
+    private fun fileFailure(e: IOException): TalosFailure =
+        if (e is VaultFileCorruptedException) TalosFailure.VaultDamaged else TalosFailure.VaultFileUnavailable
 
     private fun stored(secret: VaultSecret): StoredSecret = when (secret) {
         is VaultSecret.TalosIdentity -> StoredSecret.TalosIdentity(secret.certificatePem, secret.privateKeyPem.reveal())
@@ -198,10 +215,12 @@ class KeystoreCredentialVault internal constructor(
         is StoredSecret.TalosIdentity -> VaultSecret.TalosIdentity(stored.certificatePem, SecretValue(stored.privateKeyPem))
     }
 
-    private fun keyFailure(e: Exception): TalosFailure = when (e) {
+    private fun keyFailure(e: GeneralSecurityException): TalosFailure = when (e) {
         is WrappingKeyInvalidatedException -> TalosFailure.VaultKeyInvalidated
-        is NoScreenLockException -> TalosFailure.Unexpected("set a screen lock to use the vault")
+        // The wrapped key was sealed by another key, or changed since.
+        is AEADBadTagException -> TalosFailure.VaultDamaged
+        is NoScreenLockException -> TalosFailure.NoScreenLock
         is InsecureKeystoreException -> TalosFailure.Unexpected("this device has no hardware-backed keystore")
-        else -> TalosFailure.Unexpected("the keystore refused the vault key")
+        else -> TalosFailure.KeystoreUnavailable
     }
 }

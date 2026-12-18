@@ -82,9 +82,9 @@ class BiometricPromptAuthenticator(private val activities: ForegroundActivities)
         BiometricPrompt.ERROR_NEGATIVE_BUTTON,
         BiometricPrompt.ERROR_CANCELED,
         -> AuthResult.Cancelled
+        BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> AuthResult.NoScreenLock
         BiometricPrompt.ERROR_HW_NOT_PRESENT,
         BiometricPrompt.ERROR_HW_UNAVAILABLE,
-        BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL,
         BiometricPrompt.ERROR_SECURITY_UPDATE_REQUIRED,
         -> AuthResult.Unavailable(message)
         else -> AuthResult.Failed(message)

@@ -4,10 +4,14 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.UTFDataFormatException
 import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.StandardOpenOption
 
 /** The vault file cannot be read: wrong magic, unknown version or truncated. */
@@ -30,22 +34,26 @@ internal class VaultDocument(val wrappedKey: Sealed?, val entries: Map<String, S
 }
 
 /** Reads and writes [VaultDocument]s in one file, never leaving a half-written one behind. */
-internal class VaultFileStore(private val file: File) {
+internal class VaultFileStore(private val file: File, private val bytesOf: (File) -> ByteArray? = AtomicFiles::read) {
+    /** Throws [VaultFileCorruptedException] for a file that is damaged, and a plain [IOException] when it could not be read now. */
     fun read(): VaultDocument {
-        if (!file.exists()) return VaultDocument.Empty
-        val input = DataInputStream(ByteArrayInputStream(file.readBytes()))
+        val bytes = bytesOf(file) ?: return VaultDocument.Empty
+        val input = DataInputStream(ByteArrayInputStream(bytes))
         try {
             if (input.readInt() != MAGIC) throw VaultFileCorruptedException("not a vault file")
             val version = input.readInt()
             if (version != VaultAad.FORMAT_VERSION) throw VaultFileCorruptedException("unknown vault format $version")
             val wrapped = if (input.readBoolean()) input.readSealed() else null
+            if (wrapped?.canHoldAKey == false) throw VaultFileCorruptedException("bad wrapped key")
             val count = input.readInt()
             if (count !in 0..MAX_ENTRIES) throw VaultFileCorruptedException("bad entry count")
             val entries = LinkedHashMap<String, Sealed>(count)
             repeat(count) { entries[input.readUTF()] = input.readSealed() }
             return VaultDocument(wrapped, entries)
-        } catch (e: java.io.EOFException) {
+        } catch (e: EOFException) {
             throw VaultFileCorruptedException("truncated vault file", e)
+        } catch (e: UTFDataFormatException) {
+            throw VaultFileCorruptedException("a name that is no text", e)
         }
     }
 
@@ -65,9 +73,7 @@ internal class VaultFileStore(private val file: File) {
         AtomicFiles.write(file, bytes.toByteArray())
     }
 
-    fun delete() {
-        file.delete()
-    }
+    fun delete() = AtomicFiles.delete(file)
 
     private fun DataInputStream.readSealed(): Sealed = Sealed(readBlock(), readBlock())
 
@@ -98,10 +104,29 @@ internal class VaultFileStore(private val file: File) {
  * a power cut during a put cannot lose the wrapped content key and with it every credential.
  */
 object AtomicFiles {
+    /**
+     * Null only when there is no file. `File.exists` also says false when the file system gave no answer, and a file taken
+     * for missing would be written anew over the old one.
+     */
+    fun read(file: File): ByteArray? = try {
+        Files.readAllBytes(file.toPath())
+    } catch (_: NoSuchFileException) {
+        null
+    }
+
+    /** Deletes [target] and a half-written successor. Throws when one of them stays. */
+    fun delete(target: File) {
+        Files.deleteIfExists(target.toPath())
+        Files.deleteIfExists(temporary(target).toPath())
+        target.absoluteFile.parentFile?.let(::syncDirectory)
+    }
+
+    private fun temporary(target: File) = File(target.absoluteFile.parentFile, "${target.name}.tmp")
+
     fun write(target: File, bytes: ByteArray) {
         val directory = target.absoluteFile.parentFile ?: throw IOException("no parent directory for the vault file")
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("cannot create the vault directory")
-        val temporary = File(directory, "${target.name}.tmp")
+        val temporary = temporary(target)
         FileOutputStream(temporary).use { out ->
             out.write(bytes)
             out.flush()
@@ -114,12 +139,12 @@ object AtomicFiles {
         syncDirectory(directory)
     }
 
-    /** Makes the rename durable. Not every platform lets a directory be opened for this; then the rename alone stands. */
-    private fun syncDirectory(directory: File) {
+    /** Makes a rename or a deletion durable. Not every platform lets a directory be opened for this; then the rename alone stands. */
+    fun syncDirectory(directory: File) {
         try {
             FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
         } catch (_: IOException) {
-            // Best effort: the rename is atomic either way, only its durability across a power cut is weaker.
+            // Best effort: each step is atomic either way, only its durability across a power cut is weaker.
         } catch (_: UnsupportedOperationException) {
             // Same as above on file systems that cannot open directories.
         }

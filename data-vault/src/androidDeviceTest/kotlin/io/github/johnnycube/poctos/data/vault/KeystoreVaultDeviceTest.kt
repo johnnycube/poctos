@@ -78,11 +78,11 @@ class KeystoreVaultDeviceTest {
         val strict = KeystoreWrappingKey(context, "$alias.strict", userAuthentication = true)
         try {
             if (DeviceKeys.softwareOnly(context)) {
-                assertFailsWith<InsecureKeystoreException> { strict.encryptCipher() }
+                assertFailsWith<InsecureKeystoreException> { strict.createCipher() }
                 assertEquals(null, strict.securityLevel(), "the refused key is deleted")
                 assertFalse(KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias("$alias.strict"))
             } else {
-                strict.encryptCipher()
+                strict.createCipher()
                 assertTrue(strict.securityLevel() != KeySecurityLevel.SOFTWARE)
             }
         } finally {
@@ -92,7 +92,7 @@ class KeystoreVaultDeviceTest {
 
     @Test
     fun theVaultKeyNeedsStrongAuthenticationForEveryUse() {
-        key.encryptCipher()
+        key.createCipher()
         val level = assertNotNull(key.securityLevel())
         Log.i(TAG, "vault key security level: $level")
         val secretKey = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(alias, null) as SecretKey
@@ -112,6 +112,7 @@ class KeystoreVaultDeviceTest {
     @Test
     fun noDecryptWithoutAuthentication() = runTest {
         // The key works only for an operation the platform authenticated: used directly, it refuses.
+        key.createCipher()
         val cipher = key.encryptCipher()
         assertFailsWith<Exception> { cipher.doFinal(ByteArray(32)) }.also { assertKeystoreRefusal(it) }
         val decrypt = key.decryptCipher(ByteArray(12))
@@ -121,7 +122,7 @@ class KeystoreVaultDeviceTest {
         val vault = vault()
         val result = vault.unlock()
         assertEquals(1, lyingAuthenticator.calls)
-        assertEquals(Outcome.Failure(TalosFailure.Unexpected("the keystore refused the vault key")), result)
+        assertEquals(Outcome.Failure(TalosFailure.KeystoreUnavailable), result)
         assertEquals(VaultState.Locked, vault.state.value)
         assertEquals(Outcome.Failure(TalosFailure.VaultLocked), vault.get(VaultRef.forCluster(ClusterId("lab"))))
         val stored = VaultFileStore(file).read()
@@ -129,7 +130,7 @@ class KeystoreVaultDeviceTest {
 
         // A vault file with a wrapped content key is just as closed.
         VaultFileStore(file).write(VaultDocument(Sealed(ByteArray(12), ByteArray(48)), emptyMap()))
-        assertEquals(Outcome.Failure(TalosFailure.Unexpected("the keystore refused the vault key")), vault().unlock())
+        assertEquals(Outcome.Failure(TalosFailure.KeystoreUnavailable), vault().unlock())
         assertEquals(
             Outcome.Failure(TalosFailure.VaultLocked),
             vault.put(VaultRef.forCluster(ClusterId("lab")), VaultSecret.TalosIdentity("c", SecretValue("k"))),
@@ -139,7 +140,7 @@ class KeystoreVaultDeviceTest {
     @Test
     fun changingThePinKeepsTheVaultKey() {
         // The vault key is bound to the screen lock's secure user id, which a credential change keeps.
-        key.encryptCipher()
+        key.createCipher()
         try {
             DeviceLock.changePin(DeviceLock.PIN, OTHER_PIN)
             assertTrue(DeviceLock.isPin(OTHER_PIN), "the PIN was not changed, so the test proves nothing")
@@ -154,7 +155,7 @@ class KeystoreVaultDeviceTest {
 
     @Test
     fun removingTheScreenLockInvalidatesTheVaultKey() = runTest {
-        key.encryptCipher()
+        key.createCipher()
         VaultFileStore(file).write(VaultDocument(Sealed(ByteArray(12), ByteArray(48)), emptyMap()))
         try {
             DeviceLock.removePin()
@@ -164,14 +165,41 @@ class KeystoreVaultDeviceTest {
         DeviceLock.ensureUnlocked()
 
         assertFailsWith<WrappingKeyInvalidatedException> { key.decryptCipher(ByteArray(12)) }
+        // What the write window asks for: it must not make a new key beside the file that the old one sealed.
+        assertFailsWith<WrappingKeyInvalidatedException> { key.encryptCipher() }
         val vault = vault()
         assertEquals(Outcome.Failure(TalosFailure.VaultKeyInvalidated), vault.unlock())
         assertEquals(0, lyingAuthenticator.calls, "no prompt for a key that can never work again")
 
         vault.reset()
         assertFalse(file.exists())
-        key.encryptCipher()
+        key.createCipher()
         assertNotNull(key.securityLevel(), "a reset vault gets a new key")
+    }
+
+    /** A first unlock that was cancelled leaves a key, and the screen lock may go before the next one. */
+    @Test
+    fun aNewKeyReplacesAnInvalidatedOne() {
+        key.createCipher()
+        try {
+            DeviceLock.removePin()
+        } finally {
+            DeviceLock.setPin()
+        }
+        DeviceLock.ensureUnlocked()
+        key.createCipher()
+        key.encryptCipher()
+    }
+
+    @Test
+    fun aNewKeyNeedsAScreenLock() {
+        try {
+            DeviceLock.removePin()
+            assertFailsWith<NoScreenLockException> { key.createCipher() }
+        } finally {
+            DeviceLock.setPin()
+        }
+        DeviceLock.ensureUnlocked()
     }
 
     /** The failure must come from the Keystore's authentication check, not from a wrong tag or argument. */

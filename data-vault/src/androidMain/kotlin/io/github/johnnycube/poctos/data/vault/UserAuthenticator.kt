@@ -11,7 +11,10 @@ sealed interface AuthResult {
 
     data object Cancelled : AuthResult
 
-    /** No prompt could be shown: no foreground activity, no screen lock, no hardware. */
+    /** The device has no PIN, pattern or password. */
+    data object NoScreenLock : AuthResult
+
+    /** No prompt could be shown: no foreground activity, no hardware. */
     data class Unavailable(val reason: String) : AuthResult
 
     /** The prompt ended in an error, for example a lockout after too many attempts. */
