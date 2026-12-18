@@ -104,9 +104,12 @@ class ResetAppTest {
         runCurrent()
         asking.cancel()
         runCurrent()
-        assertFalse("vault" in steps)
+        val before = steps.toList()
+        // First, or a failed check below would wait for the reset for ever.
         gate.complete(Unit)
-        asking.join()
+        runCurrent()
+        assertTrue(asking.isCompleted)
+        assertEquals(listOf("database"), before)
         assertEquals(listOf("database", "vault"), steps)
     }
 
@@ -123,5 +126,18 @@ class ResetAppTest {
         importing.complete(Unit)
         resetting.join()
         assertEquals(listOf("database", "vault"), steps)
+    }
+}
+
+class MayStartOverTest {
+    @Test
+    fun onlyWhileTheLastTrySaysThatTheNextCannotWork() = runTest {
+        val states = listOf(DatabaseState.Opening, DatabaseState.Failed(mayPass = true), DatabaseState.Deleted, DatabaseState.Open(1))
+        (states + DatabaseState.Failed(mayPass = false)).forEach { state ->
+            val database = FakeLocalDatabase(state)
+            assertFalse(MayStartOver(database)(), "closed")
+            database.open()
+            assertEquals(state == DatabaseState.Failed(mayPass = false), MayStartOver(database)(), "$state")
+        }
     }
 }

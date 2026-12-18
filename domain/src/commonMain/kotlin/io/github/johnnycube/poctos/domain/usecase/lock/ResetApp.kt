@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.domain.usecase.lock
 
 import dev.zacsweers.metro.Inject
+import io.github.johnnycube.poctos.domain.model.DatabaseState
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
@@ -40,4 +41,14 @@ class ResetApp(
             Outcome.Failure(TalosFailure.ResetIncomplete)
         }
     }
+}
+
+/**
+ * Whether the unlocked app may start over now: only while the last try to open the database says that the next one cannot
+ * work either. Not while a try runs, which may open it. Asked when the user said yes, as the question may have stood there
+ * while that changed. The lock screen's reset does not ask: the vault is its reason, and the database is not open there.
+ */
+@Inject
+class MayStartOver(private val database: LocalDatabase) {
+    operator fun invoke(): Boolean = database.state.value == DatabaseState.Failed(mayPass = false)
 }

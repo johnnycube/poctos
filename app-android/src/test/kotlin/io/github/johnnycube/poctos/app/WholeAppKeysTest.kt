@@ -78,6 +78,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAcc
 import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
 import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.MayStartOver
 import io.github.johnnycube.poctos.domain.usecase.lock.ResetApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
@@ -751,6 +752,7 @@ class DemoGraph(app: AppGraph, override val localDatabase: LocalDatabase = FakeL
         onLock = {},
         canPrompt = { false },
         resetApp = ResetApp(sessions, authority.window, store, localDatabase, vault)::invoke,
+        mayStartOver = MayStartOver(localDatabase)::invoke,
     )
     override val clusterRepository: ClusterRepository = clusters
     override val whileUnlocked = WhileUnlocked(sessions)

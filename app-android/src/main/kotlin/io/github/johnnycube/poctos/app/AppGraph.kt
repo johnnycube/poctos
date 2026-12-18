@@ -71,6 +71,7 @@ import io.github.johnnycube.poctos.domain.usecase.licence.ReadLicenceFile
 import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
 import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
+import io.github.johnnycube.poctos.domain.usecase.lock.MayStartOver
 import io.github.johnnycube.poctos.domain.usecase.lock.ResetApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.WhileUnlocked
@@ -455,6 +456,7 @@ interface AppGraph {
         application: Application,
         clusterStore: ClusterStore,
         resetApp: ResetApp,
+        mayStartOver: MayStartOver,
     ): AppLock = AppLock(
         unlockApp,
         lockApp,
@@ -470,5 +472,6 @@ interface AppGraph {
         canPrompt = { screenOnAndDeviceUnlocked(application) },
         onUnlocked = clusterStore::removeLeftBehind,
         resetApp = resetApp::invoke,
+        mayStartOver = mayStartOver::invoke,
     )
 }

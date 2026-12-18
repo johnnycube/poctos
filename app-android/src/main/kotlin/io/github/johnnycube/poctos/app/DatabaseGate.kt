@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -19,7 +20,10 @@ import kotlinx.coroutines.launch
 /**
  * Opens [database] after the unlock and shows [content] only once that worked. A failure gets a screen of its own, since no
  * screen behind this one can show anything without the database. It stays open until the process ends, so a later unlock
- * finds [content] at once. Each unlock after a failure tries again by itself.
+ * finds [content] at once. Each unlock after a failure tries again by itself, a turn of the phone does not.
+ *
+ * The question before starting over stands only while the last try says that the next one cannot work either. A try that
+ * begins takes it away, and a screen that Android restores after the end of the process does not bring it back.
  */
 @Composable
 internal fun DatabaseGate(database: LocalDatabase, onStartOver: () -> Unit, content: @Composable () -> Unit) {
@@ -30,20 +34,28 @@ internal fun DatabaseGate(database: LocalDatabase, onStartOver: () -> Unit, cont
     }
     val scope = rememberCoroutineScope()
     var asking by rememberSaveable { mutableStateOf(false) }
+    var tried by rememberSaveable { mutableStateOf(false) }
     // What failed stays on the screen while the next try runs.
-    var mayPass by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var mayPass by remember { mutableStateOf<Boolean?>(null) }
+    val broken = (state as? DatabaseState.Failed)?.mayPass == false
+    val listLost by database.listLost.collectAsStateWithLifecycle()
     LaunchedEffect(database) {
-        database.open()
-        // A reset and the unlock after it can both be done before this left the screen. The new database opens then too.
+        if (!tried) {
+            tried = true
+            database.open()
+        }
+        // A restored screen finds it closed. And a reset and the unlock after it can both be done before this left the screen.
         database.state.collect { if (it == DatabaseState.Deleted || it == DatabaseState.Closed) database.open() }
     }
     LaunchedEffect(state) { (state as? DatabaseState.Failed)?.let { mayPass = it.mayPass } }
-    BackHandler(enabled = asking) { asking = false }
+    LaunchedEffect(broken) { if (!broken) asking = false }
+    BackHandler(enabled = asking && broken) { asking = false }
     DatabaseScreen(
         DatabaseScreenState(
             mayPass = (state as? DatabaseState.Failed)?.mayPass ?: mayPass,
             opening = state !is DatabaseState.Failed,
-            asking = asking,
+            asking = asking && broken,
+            listLost = listLost,
         ),
         onIntent = { intent ->
             when (intent) {

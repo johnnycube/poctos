@@ -108,6 +108,8 @@ class AppLock(
     private val onUnlocked: suspend () -> Unit = {},
     /** Deletes the vault and the database (`ResetApp`), for [startOver]. */
     private val resetApp: suspend () -> Outcome<Unit> = { Outcome.Failure(TalosFailure.ResetIncomplete) },
+    /** Whether the unlocked app may start over now (`MayStartOver`). */
+    private val mayStartOver: () -> Boolean = { false },
 ) : LockSignals {
     private val mutableState = MutableStateFlow<LockState>(LockState.Locked())
     val state: StateFlow<LockState> = mutableState.asStateFlow()
@@ -132,6 +134,9 @@ class AppLock(
     /** A reset that runs. Nothing ends it, and an unlock waits for it: it must not meet a database that is opening. */
     private var reset: Job? = null
 
+    /** Why the last reset did not finish, until an unlock begins. A lock that comes meanwhile does not hide it. */
+    private var resetFailure: TalosFailure? = null
+
     init {
         scope.launch {
             vaultState.collect { vault -> if (vault == VaultState.Locked && mutableState.value == LockState.Unlocked) lockNow() }
@@ -144,12 +149,16 @@ class AppLock(
         val started = epoch
         mutableState.value = LockState.Unlocking
         val cleanup = lockCleanup
+        // Told by now, if the last one did not finish.
+        resetFailure = null
         val resetting = reset
         unlockJob = scope.launch {
             // The vault's unlock holds its mutex through the prompt; a lock still closing sessions would wait behind it,
             // lock the vault right after the fingerprint and ask a second time.
             cleanup?.join()
             resetting?.join()
+            // It did not finish, and the lock screen says that now. The next unlock is the user's.
+            if (resetFailure != null) return@launch
             val result = try {
                 unlockApp(stillWanted = { started == epoch })
             } finally {
@@ -183,12 +192,16 @@ class AppLock(
 
     /**
      * Deletes every cluster with its key and the log of the writes, then asks for an unlock, which starts an empty vault.
-     * From the lock screen, or from the unlocked app whose database does not open; that one locks first. It runs in [scope],
-     * so a rotation or a lock does not cut it off.
+     * From the lock screen, or from the unlocked app whose database cannot be opened ([mayStartOver]); that one locks first.
+     * It runs in [scope], so a rotation or a lock does not cut it off.
      */
     fun startOver() {
         if (mutableState.value == LockState.Unlocking || reset?.isActive == true) return
-        if (unlocked) lockNow()
+        if (unlocked) {
+            if (!mayStartOver()) return
+            lockNow()
+        }
+        resetFailure = null
         val started = epoch
         // The lock's one prompt of its own is the one below.
         autoPromptedEpoch = epoch
@@ -196,11 +209,16 @@ class AppLock(
         val cleanup = lockCleanup
         reset = scope.launch {
             cleanup?.join()
-            val result = resetApp()
-            // A lock that came meanwhile has its own lock screen and its own prompt.
-            if (started != epoch) return@launch
-            mutableState.value = LockState.Locked((result as? Outcome.Failure)?.failure)
-            if (result is Outcome.Success) unlock()
+            val failure = (resetApp() as? Outcome.Failure)?.failure
+            resetFailure = failure
+            when {
+                failure != null -> mutableState.value = LockState.Locked(failure)
+                // A lock that came meanwhile has its own lock screen and its own prompt.
+                started == epoch -> {
+                    mutableState.value = LockState.Locked()
+                    unlock()
+                }
+            }
         }
     }
 
@@ -235,7 +253,7 @@ class AppLock(
         backgroundTimer = null
         // Locked already: coming back must not lock a second time, which would bump the epoch and undo an unlock.
         backgroundSince = null
-        mutableState.value = LockState.Locked()
+        mutableState.value = LockState.Locked(resetFailure)
         writeWindow.closeAll()
         val previous = lockCleanup
         lockCleanup = scope.launch {

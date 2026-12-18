@@ -20,8 +20,10 @@ import javax.crypto.spec.SecretKeySpec
 class SoftwareDatabaseKey : WrappingKey {
     private var key: SecretKey? = null
     val errors = ArrayDeque<StorageUnavailableException>()
+    var failingCreates = 0
 
     override fun createCipher(): Cipher {
+        if (failingCreates-- > 0) throw StorageUnavailableException("no answer")
         key = SecretKeySpec(ByteArray(32).also(SecureRandom()::nextBytes), "AES")
         return encryptCipher()
     }

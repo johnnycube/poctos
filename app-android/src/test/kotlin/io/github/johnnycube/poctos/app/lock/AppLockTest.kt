@@ -53,6 +53,7 @@ class AppLockTest {
     }
 
     private var resets = 0
+    private var mayStartOver = true
     private var resetGate: CompletableDeferred<Unit>? = null
     private var resetResult: Outcome<Unit> = Outcome.Success(Unit)
 
@@ -71,6 +72,7 @@ class AppLockTest {
             resetGate?.await()
             resetResult
         },
+        mayStartOver = { mayStartOver },
     )
 
     private fun TestScope.unlocked(): AppLock = appLock().also {
@@ -586,6 +588,46 @@ class AppLockTest {
         gate.complete(Unit)
         runCurrent()
         assertEquals(LockState.Unlocked, lock.state.value)
+    }
+
+    /** A yes to a question that stood there while the database was tried again, and opened. */
+    @Test
+    fun `the unlocked app starts over only while its database is broken`() = runTest {
+        val lock = unlocked()
+        mayStartOver = false
+        lock.startOver()
+        runCurrent()
+        assertEquals(0, resets)
+        assertEquals(LockState.Unlocked, lock.state.value)
+    }
+
+    @Test
+    fun `a reset that did not finish is told also after a lock that came meanwhile`() = runTest {
+        val lock = appLock()
+        for (asksMeanwhile in listOf(false, true)) {
+            val gate = CompletableDeferred<Unit>().also { resetGate = it }
+            resetResult = Outcome.Failure(TalosFailure.ResetIncomplete)
+            lock.startOver()
+            runCurrent()
+            lock.lockNow()
+            if (asksMeanwhile) lock.unlockOnResume()
+            runCurrent()
+            val prompts = promptsClosed
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(LockState.Locked(TalosFailure.ResetIncomplete), lock.state.value, "asks: $asksMeanwhile")
+            // The screen goes off and the phone locks: two more locks, and it is still not read.
+            lock.lockNow()
+            lock.unlockOnResume()
+            runCurrent()
+            assertEquals(LockState.Locked(TalosFailure.ResetIncomplete), lock.state.value, "asks: $asksMeanwhile")
+            assertEquals(prompts, promptsClosed)
+        }
+        lock.unlock()
+        runCurrent()
+        assertEquals(LockState.Unlocked, lock.state.value)
+        lock.lockNow()
+        assertEquals(LockState.Locked(), lock.state.value)
     }
 
     @Test

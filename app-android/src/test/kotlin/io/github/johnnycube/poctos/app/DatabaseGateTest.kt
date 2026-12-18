@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import app.cash.sqldelight.db.SqlDriver
@@ -151,6 +152,55 @@ class DatabaseGateTest {
         assertFalse(shown(HomeTags.LIST_LOST), "the user asked for it")
     }
 
+    /** As Android brings a screen back after it ended the process: what was saved is there, and the database is closed. */
+    @Test
+    fun `a restored question does not stand over a new try`() {
+        app.database.error = IllegalStateException("file is not a database")
+        unlock()
+        tap(DatabaseTags.START_OVER)
+        assertTrue(shown(DatabaseTags.CONFIRM_START_OVER))
+        app.database.error = null
+        app.restartStorage()
+        compose.activityRule.scenario.recreate()
+        settle()
+        assertFalse(shown(DatabaseTags.CONFIRM_START_OVER))
+        assertTrue(shown(ShellTags.ROOT), "the next try opened it")
+        compose.runOnUiThread { lock.startOver() }
+        settle()
+        assertTrue(lock.unlocked)
+        assertEquals(0, app.database.deletes)
+    }
+
+    @Test
+    fun `a try that begins takes the question away for good`() {
+        app.database.error = IllegalStateException("file is not a database")
+        unlock()
+        tap(DatabaseTags.START_OVER)
+        compose.runOnUiThread { runBlocking { app.graph.localDatabase.open() } }
+        settle()
+        val tries = app.database.tries
+        assertTrue(shown(DatabaseTags.START_OVER))
+        compose.activityRule.scenario.recreate()
+        settle()
+        assertEquals(tries, app.database.tries, "a turn is no new try")
+        assertEquals(0, app.database.deletes)
+    }
+
+    @Test
+    fun `after a loss the screen does not say that nothing was deleted`() {
+        runBlocking { app.graph.localDatabase.open() }
+        app.key.delete()
+        app.restartStorage()
+        app.key.failingCreates = 1
+        unlock()
+        assertTrue(shown(DatabaseTags.TRY_AGAIN))
+        assertEquals(1, app.database.deletes)
+        compose.onNodeWithText("This error deleted nothing.").assertDoesNotExist()
+        compose.onNodeWithText("Your cluster list was lost", substring = true).assertExists()
+        tap(DatabaseTags.TRY_AGAIN)
+        assertTrue(shown(HomeTags.LIST_LOST))
+    }
+
     @Test
     fun `a lost key is said on Home once`() {
         runBlocking { app.graph.localDatabase.open() }
@@ -192,9 +242,11 @@ class BrokenStorageApplication : PoctosApplication() {
         /** Thrown by every opening until the database is deleted. */
         var error: Exception? = null
         var deletes = 0
+        var tries = 0
         private var made = false
 
         override fun open(key: ByteArray): SqlDriver {
+            tries++
             error?.let { throw it }
             made = true
             return EmptySqlDriver
