@@ -107,8 +107,7 @@ class MembersTableUiTest {
             )
             assertEquals("talos-worker-1, Asking, worker, 10.20.0.21, Talos (v1.14.7)", description(MembersTags.member("talos-worker-1")))
             assertEquals(
-                "talos-cp-3, Unknown: The node cannot be reached, or its certificate is not from the cluster CA, " +
-                    "control plane, 10.20.0.13, Talos (v1.14.7)",
+                "talos-cp-3, Unknown: Cannot be reached or verified, control plane, 10.20.0.13, Talos (v1.14.7)",
                 description(MembersTags.member("talos-cp-3")),
             )
             assertEquals("talos-cp-1, Ready, control plane, 10.20.0.11, Talos (v1.14.7)", description(MembersTags.member("talos-cp-1")))

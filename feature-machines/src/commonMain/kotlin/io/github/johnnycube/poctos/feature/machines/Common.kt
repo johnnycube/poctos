@@ -24,6 +24,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.refresh_named
 import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.ToggleChip
 import io.github.johnnycube.poctos.ui.failure.FailureAction
+import io.github.johnnycube.poctos.ui.failure.failureAdvice
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusPlace
@@ -118,7 +119,7 @@ fun FailureBlock(
     retrying: Boolean = false,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FailureLine(failure)
+        FailureLine(failure, text = failureAdvice(failure))
         FailureAction(failure, onRetry = onRetry, onResolve = onResolve, retrying = retrying)
     }
 }
@@ -128,13 +129,18 @@ fun FailureBlock(
  * at any font size, unless [collapsedLines] is given: then, for a row with little room, it folds to that many lines
  * and offers "Show all". Whole means past [UntrustedText]'s usual 256 code points: the gateway lets 300 characters of
  * a server's message through, and the sentence around it adds more; the end of an x509 chain says what to fix.
+ * [text] is the failure in the words that fit the place.
  */
 @Composable
-fun FailureLine(failure: TalosFailure, modifier: Modifier = Modifier, collapsedLines: Int? = null) {
+fun FailureLine(
+    failure: TalosFailure,
+    modifier: Modifier = Modifier,
+    collapsedLines: Int? = null,
+    text: String = failureText(failure),
+) {
     val state = if (failure.isConnectivity) HealthState.UNKNOWN else HealthState.FAILED
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(state, Modifier.padding(top = 2.dp))
-        val text = failureText(failure)
         val style = MaterialTheme.typography.bodyMedium
         if (collapsedLines == null) {
             UntrustedText(

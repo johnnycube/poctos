@@ -16,6 +16,8 @@
 - The question about a write with an unknown outcome is no longer hidden by a later one that was not sent.
 - When a refresh of the member list fails, the screen says so under its title wherever the list stands, and the machines no longer
   look as if they had just answered: each says "Last answer: Ready", or what it was.
+- A screen whose node cannot be reached, gives no answer in time or refuses the certificate says what to do, and names this phone's
+  Wi-Fi or VPN. A row of the member list has a short form that fits a phone.
 - When the first node of the talosconfig is down, poctos asks the next ones, and then the endpoint itself, for the list of machines.
   Before, the whole list failed although the other machines still answered.
 

@@ -96,6 +96,7 @@ import io.github.johnnycube.poctos.ui.chips.ToggleChip
 import io.github.johnnycube.poctos.ui.clipboard.WhenSensitiveCopyGone
 import io.github.johnnycube.poctos.ui.empty.EmptyPane
 import io.github.johnnycube.poctos.ui.failure.FailureAction
+import io.github.johnnycube.poctos.ui.failure.failureAdvice
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
@@ -259,7 +260,7 @@ fun LogsScreen(
                     ) { RowAction(onClick = { onIntent(LogsIntent.Retry) }) { Text(stringResource(Res.string.logs_follow_again)) } }
                     LogsContent.FAILED -> Block {
                         val failure = requireNotNull(state.failure)
-                        FailureSentence(failure, Modifier.testTag(LogsTags.FAILURE))
+                        FailureSentence(failure, Modifier.testTag(LogsTags.FAILURE), failureAdvice(failure))
                         FailureAction(failure, onRetry = { onIntent(LogsIntent.Retry) }, onResolve = { onIntent(LogsIntent.Resolve) })
                     }
                 }
@@ -580,12 +581,12 @@ private fun StoppedBanner(state: LogsState, onIntent: (LogsIntent) -> Unit, maxH
 
 /** The failure sentence with its glyph; a connectivity failure is unknown, not failed, as on the machine screen. */
 @Composable
-private fun FailureSentence(failure: TalosFailure, modifier: Modifier = Modifier) {
+private fun FailureSentence(failure: TalosFailure, modifier: Modifier = Modifier, text: String = failureText(failure)) {
     val state = if (failure.isConnectivity) HealthState.UNKNOWN else HealthState.FAILED
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(state, Modifier.padding(top = 2.dp))
         UntrustedText(
-            failureText(failure),
+            text,
             style = MaterialTheme.typography.bodyMedium,
             color = PoctosTheme.colors.text,
             maxLines = Int.MAX_VALUE,

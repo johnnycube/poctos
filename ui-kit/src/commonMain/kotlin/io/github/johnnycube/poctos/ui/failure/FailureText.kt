@@ -19,13 +19,18 @@ import io.github.johnnycube.poctos.ui.resources.failure_prompt_closed
 import io.github.johnnycube.poctos.ui.resources.failure_protocol
 import io.github.johnnycube.poctos.ui.resources.failure_server
 import io.github.johnnycube.poctos.ui.resources.failure_timeout
+import io.github.johnnycube.poctos.ui.resources.failure_timeout_advice
+import io.github.johnnycube.poctos.ui.resources.failure_timeout_short
 import io.github.johnnycube.poctos.ui.resources.failure_tls_version
 import io.github.johnnycube.poctos.ui.resources.failure_too_many_tries
 import io.github.johnnycube.poctos.ui.resources.failure_unauthenticated
+import io.github.johnnycube.poctos.ui.resources.failure_unauthenticated_advice
 import io.github.johnnycube.poctos.ui.resources.failure_unexpected
 import io.github.johnnycube.poctos.ui.resources.failure_unknown_cluster
 import io.github.johnnycube.poctos.ui.resources.failure_unknown_resource_type
 import io.github.johnnycube.poctos.ui.resources.failure_unreachable
+import io.github.johnnycube.poctos.ui.resources.failure_unreachable_advice
+import io.github.johnnycube.poctos.ui.resources.failure_unreachable_short
 import io.github.johnnycube.poctos.ui.resources.failure_keystore
 import io.github.johnnycube.poctos.ui.resources.failure_no_screen_lock
 import io.github.johnnycube.poctos.ui.resources.failure_reset_incomplete
@@ -61,8 +66,7 @@ fun failureText(failure: TalosFailure): String = when (failure) {
         stringResource(Res.string.failure_name_mismatch, failure.host, failure.certificateNames.joinToString(", "))
     }
     TalosFailure.Timeout -> stringResource(Res.string.failure_timeout)
-    is TalosFailure.NoNodeAnswered ->
-        stringResource(Res.string.failure_no_node_answered, failure.nodes.joinToString(", "), failureText(failure.failure))
+    is TalosFailure.NoNodeAnswered -> noNodeAnswered(failure, failureText(failure.failure))
     TalosFailure.Unauthenticated -> stringResource(Res.string.failure_unauthenticated)
     is TalosFailure.PermissionDenied -> stringResource(Res.string.failure_permission_denied, failure.message)
     is TalosFailure.NotFound -> stringResource(Res.string.failure_not_found, failure.message)
@@ -74,6 +78,31 @@ fun failureText(failure: TalosFailure): String = when (failure) {
     is TalosFailure.InvalidTalosconfig -> stringResource(Res.string.failure_invalid_talosconfig, failure.reason)
     is TalosFailure.Unexpected -> stringResource(Res.string.failure_unexpected, failure.message)
 }
+
+/**
+ * [failureText] where the failure stands for a whole screen: the ones of the connection and the refused certificate also say
+ * what to do. Not inside another sentence, and not beside parts that the same machine answered, where the advice would be wrong.
+ */
+@Composable
+fun failureAdvice(failure: TalosFailure): String = when (failure) {
+    is TalosFailure.Unreachable -> stringResource(Res.string.failure_unreachable_advice)
+    TalosFailure.Timeout -> stringResource(Res.string.failure_timeout_advice)
+    TalosFailure.Unauthenticated -> stringResource(Res.string.failure_unauthenticated_advice)
+    is TalosFailure.NoNodeAnswered -> noNodeAnswered(failure, failureAdvice(failure.failure))
+    else -> failureText(failure)
+}
+
+/** [failureText] for a row with little room, where the machine beside it says which node is meant; its screen says the rest. */
+@Composable
+fun failureShort(failure: TalosFailure): String = when (failure) {
+    is TalosFailure.Unreachable -> stringResource(Res.string.failure_unreachable_short)
+    TalosFailure.Timeout -> stringResource(Res.string.failure_timeout_short)
+    else -> failureText(failure)
+}
+
+@Composable
+private fun noNodeAnswered(failure: TalosFailure.NoNodeAnswered, why: String): String =
+    stringResource(Res.string.failure_no_node_answered, failure.nodes.joinToString(", "), why)
 
 /**
  * The explanation the app shows before it asks for local network access, and after the user denied it: why it asks

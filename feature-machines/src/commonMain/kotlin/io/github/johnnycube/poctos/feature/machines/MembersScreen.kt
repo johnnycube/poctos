@@ -108,7 +108,7 @@ import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.chips.opensBeside
 import io.github.johnnycube.poctos.ui.empty.EmptyState
 import io.github.johnnycube.poctos.ui.failure.FailureAction
-import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.failure.failureShort
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.PlacesInList
@@ -687,7 +687,7 @@ private fun rowSentence(row: MemberRow, outdated: Boolean): String {
     val now = when (val status = row.status) {
         NodeStatus.Loading -> stringResource(if (outdated) Res.string.members_no_answer_yet else Res.string.members_status_loading)
         is NodeStatus.Known -> statusWithReason(statusWord(status.verdict.state), status.verdict.reason)
-        is NodeStatus.Failed -> statusWithReason(statusWord(status.shownState!!), failureText(status.failure))
+        is NodeStatus.Failed -> statusWithReason(statusWord(status.shownState!!), failureShort(status.failure))
     }
     val status = if (outdated && row.status.isAnswer) stringResource(Res.string.members_last_answer, now) else now
     return listOfNotNull(
@@ -816,9 +816,13 @@ private fun StatusCell(status: NodeStatus, outdated: Boolean, reasonLines: Int =
             )
         }
         is NodeStatus.Known -> StatusBadge(status.verdict.state, reason = status.verdict.reason, reasonLines = reasonLines)
-        is NodeStatus.Failed -> FailureLine(status.failure, collapsedLines = 2)
+        is NodeStatus.Failed -> NodeFailure(status.failure)
     }
 }
+
+/** In few words, as the machine's own screen says the rest; what a server adds folds. */
+@Composable
+private fun NodeFailure(failure: TalosFailure) = FailureLine(failure, collapsedLines = 2, text = failureShort(failure))
 
 /**
  * A status from before a refresh that failed: the words of that answer, said to be old, with the glyph of what is not known,
@@ -829,7 +833,7 @@ private fun OutdatedStatus(status: NodeStatus, reasonLines: Int) {
     val words = when (status) {
         NodeStatus.Loading -> stringResource(Res.string.members_no_answer_yet)
         is NodeStatus.Known -> status.verdict.reason?.takeIf { it.isNotBlank() } ?: statusWord(status.verdict.state)
-        is NodeStatus.Failed -> if (status.isAnswer) failureText(status.failure) else return FailureLine(status.failure, collapsedLines = 2)
+        is NodeStatus.Failed -> if (status.isAnswer) failureShort(status.failure) else return NodeFailure(status.failure)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StatusGlyph(HealthState.UNKNOWN)

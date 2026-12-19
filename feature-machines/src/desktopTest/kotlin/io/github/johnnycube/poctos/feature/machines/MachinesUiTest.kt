@@ -187,7 +187,7 @@ class MachinesUiTest {
     fun aNodeFailureIsOnItsRowAndTheOthersStillShowTheirStatus() {
         ScreenshotMatrix.render(compact, content = { MembersScreen(MachineSamples.members, {}) }) {
             // One stop for a screen reader, its status with it.
-            onNodeWithContentDescription("The node cannot be reached", substring = true).assertExists()
+            onNodeWithContentDescription("Cannot be reached or verified", substring = true).assertExists()
             onNodeWithContentDescription("Asking", substring = true).assertExists()
             // The row's own reason, besides the health's finding that names the machine.
             onNode(hasContentDescription("nodeReady", substring = true) and !hasTestTag(NoticeTags.finding(0))).assertExists()

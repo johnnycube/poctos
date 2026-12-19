@@ -339,6 +339,11 @@ talosconfig, or the endpoint itself when it names none. Each row shows hostname,
 own status, asked of every machine at once: an answer, "Asking" with a spinner, or the node's failure. The open
 machine is marked on wide windows.
 
+A failure of the connection is worded for its place. In a row, beside the hostname, it is short, "Cannot be reached or verified"
+or "No answer in time" (`failureShort`). Where it stands for a screen, an area or a log it also says what to do, as does a refused
+certificate (`failureAdvice`): "Check the machine, and this phone's Wi-Fi or VPN." Inside another sentence, and beside parts that the
+same machine answered, it is the sentence alone (`failureText`).
+
 Where the list has the room it is a table, as pock8s's resource list: columns Status, Hostname, Role and
 Addresses, and Version from 840 dp; the table needs 520 dp. Both widths are those of the list itself, not of the
 window, and grow with the font size. A pane stands beside the list on medium and expanded windows even

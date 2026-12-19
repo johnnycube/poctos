@@ -59,6 +59,32 @@ class FailureTextTest {
         ).assertExists()
     }
 
+    /** Where the failure is the whole screen, the three that meet a user away from home say what to do; the others as ever. */
+    @Test
+    fun theFailureOfAScreenSaysWhatToDo() = runComposeUiTest(testTimeout = 5.minutes) {
+        setContent {
+            Column {
+                Text(failureAdvice(TalosFailure.Unreachable("x")))
+                Text(failureAdvice(TalosFailure.Timeout))
+                Text(failureAdvice(TalosFailure.Unauthenticated))
+                Text(failureAdvice(TalosFailure.PermissionDenied("not authorized")))
+                Text(failureAdvice(TalosFailure.NoNodeAnswered(listOf("10.20.0.11"), TalosFailure.Unreachable("x"))))
+            }
+        }
+
+        val unreachable = "The node cannot be reached, or its certificate is not from the cluster CA. " +
+            "Check the machine, and this phone's Wi-Fi or VPN."
+        onNodeWithText(unreachable).assertExists()
+        onNodeWithText(
+            "The node did not answer in time. It may be busy or restarting, or this phone's Wi-Fi or VPN does not reach it.",
+        ).assertExists()
+        onNodeWithText("The node rejected the client certificate. Import a new talosconfig.").assertExists()
+        onNodeWithText("The certificate's roles do not allow this: not authorized").assertExists()
+        onNodeWithText(
+            "poctos asked 10.20.0.11 and the cluster's endpoint for the list of machines. None of them answered. $unreachable",
+        ).assertExists()
+    }
+
     /** Who was asked for the list of the machines, as the talosconfig names them. */
     @Test
     fun aListNobodyGaveNamesWhoWasAsked() = runComposeUiTest(testTimeout = 5.minutes) {

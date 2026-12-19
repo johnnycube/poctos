@@ -7,6 +7,8 @@ weight: 14
 
 ## "The node cannot be reached, or its certificate is not from the cluster CA."
 
+In the member list the same failure is **Cannot be reached or verified**.
+
 poctos could not complete a connection to the machine. Either it is not reachable from the phone, or the machine
 presented a certificate that the CA of your talosconfig did not sign, and poctos never trusts any other CA.
 
@@ -87,7 +89,14 @@ refused too, as poctos routes nothing through Omni: ask for a talosconfig withou
 
 ## "The node did not answer in time."
 
-The machine did not answer within 10 seconds. It may be busy, rebooting or behind a slow link. Refresh later.
+The machine did not answer within 10 seconds; in the member list this is **No answer in time**. It may be busy or restarting: refresh
+later. A network that drops the packets looks the same, so check the Wi-Fi, or the VPN that carries the cluster's network, too.
+
+## "poctos asked … and the cluster's endpoint for the list of machines. None of them answered."
+
+poctos asks the nodes of your talosconfig one after the other for the list, and at last the endpoint itself. None of them could be
+reached, so the phone most likely does not reach the cluster's network. The sentence after it is the failure of the first node:
+see the sections above.
 
 ## "The certificate's roles do not allow this: …"
 
