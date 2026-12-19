@@ -80,7 +80,7 @@ class FakeCredentialVault(unlocked: Boolean = true) : CredentialVault {
     override suspend fun get(ref: VaultRef): Outcome<VaultSecret> {
         if (mutableState.value == VaultState.Locked) return Outcome.Failure(TalosFailure.VaultLocked)
         reads++
-        return entries[ref]?.let { Outcome.Success(it) } ?: Outcome.Failure(TalosFailure.Unexpected("no vault entry"))
+        return entries[ref]?.let { Outcome.Success(it) } ?: Outcome.Failure(TalosFailure.ClientKeyUnreadable)
     }
 
     override suspend fun delete(ref: VaultRef) {

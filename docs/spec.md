@@ -2088,6 +2088,11 @@ an error of the Keystore or the prompt, which may pass but must not lock the use
 missing screen lock, too many tries, and a prompt that was cancelled, ran out of time or could not be shown offer no reset: they
 say nothing about the key.
 
+Once the vault is open, the entry of a single cluster can still be missing or not decrypt. Then that cluster's screens say "poctos
+cannot read the client key of this cluster. Remove the cluster and import its talosconfig again." (`ClientKeyUnreadable`), with
+**Retry**; the other clusters open as before, and neither the entry nor the row is deleted by itself. A vault file that gives no
+answer at that moment is no such case and keeps its own sentence, which asks to try again.
+
 **The database** opens as a step after the unlock (`DatabaseGate`), before any screen reads from it, and every row and every
 index is read once, so a damaged page is found there. If it fails there is a screen with **Try again**, and each unlock tries
 again too. **Start over**, behind a question, is there only when the error is in the database itself: another key, a damaged

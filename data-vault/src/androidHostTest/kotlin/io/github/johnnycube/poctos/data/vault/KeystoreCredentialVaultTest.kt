@@ -68,7 +68,7 @@ class KeystoreCredentialVaultTest {
         val read = second.get(lab).getOrNull() as VaultSecret.TalosIdentity
         assertEquals(identity.certificatePem, read.certificatePem)
         assertEquals(identity.privateKeyPem.reveal(), read.privateKeyPem.reveal())
-        assertIs<TalosFailure.NotFound>(second.get(VaultRef.forCluster(ClusterId("other"))).failureOrNull())
+        assertEquals(Outcome.Failure(TalosFailure.ClientKeyUnreadable), second.get(VaultRef.forCluster(ClusterId("other"))))
     }
 
     @Test
@@ -274,7 +274,7 @@ class KeystoreCredentialVaultTest {
         vault.reset()
         assertFalse(file.exists())
         assertEquals(Outcome.Success(Unit), vault.unlock())
-        assertIs<TalosFailure.NotFound>(vault.get(lab).failureOrNull())
+        assertEquals(Outcome.Failure(TalosFailure.ClientKeyUnreadable), vault.get(lab))
     }
 
     @Test
@@ -286,7 +286,33 @@ class KeystoreCredentialVaultTest {
         val document = store.read()
         val other = VaultRef.forCluster(ClusterId("evil"))
         store.write(document.with(other.value, document.entries.getValue(lab.value)))
-        assertEquals(Outcome.Failure(TalosFailure.Unexpected("a vault entry failed authentication")), vault.get(other))
+        assertEquals(Outcome.Failure(TalosFailure.ClientKeyUnreadable), vault.get(other))
+    }
+
+    /** One entry is damaged: only its cluster is concerned, and the file stays as it is. */
+    @Test
+    fun `a damaged entry is told for its cluster alone and nothing is deleted`() = runTest {
+        val vault = vault()
+        vault.unlock()
+        vault.put(lab, identity)
+        val other = VaultRef.forCluster(ClusterId("other"))
+        vault.put(other, identity)
+        val store = VaultFileStore(file)
+        val sealed = store.read().entries.getValue(lab.value)
+        val changed = sealed.ciphertext.clone().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() }
+        val damaged = mapOf(
+            "changed" to Sealed(sealed.iv, changed),
+            "cut" to Sealed(sealed.iv, sealed.ciphertext.copyOf(5)),
+            "no iv" to Sealed(ByteArray(0), sealed.ciphertext),
+        )
+        damaged.forEach { (what, entry) ->
+            store.write(store.read().with(lab.value, entry))
+            val before = file.readBytes()
+            assertEquals(Outcome.Failure(TalosFailure.ClientKeyUnreadable), vault.get(lab), what)
+            assertIs<Outcome.Success<VaultSecret>>(vault.get(other))
+            assertContentEquals(before, file.readBytes())
+            assertEquals(setOf(lab, other), vault.refs())
+        }
     }
 
     @Test
@@ -298,7 +324,7 @@ class KeystoreCredentialVaultTest {
         vault.delete(lab)
         vault.delete(lab)
         vault.unlock()
-        assertIs<TalosFailure.NotFound>(vault.get(lab).failureOrNull())
+        assertEquals(Outcome.Failure(TalosFailure.ClientKeyUnreadable), vault.get(lab))
     }
 
     private companion object {

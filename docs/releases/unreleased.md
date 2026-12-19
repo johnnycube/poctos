@@ -75,4 +75,6 @@
   cluster is removed. A button that stops or removes something takes a tap only once it has stood still for a moment.
 - TalkBack says when a machine stopped answering or is no longer ready although the cluster had a warning
   already, and the state of a service that is not healthy.
+- When the client key of one cluster is missing from the vault or damaged, its screens say so and what to do: remove the cluster
+  and import its talosconfig again. Before, they named an unexpected failure.
 - The lock screen no longer keeps a processor busy while Android's prompt is open.

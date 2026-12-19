@@ -47,6 +47,7 @@
     <string name="failure_vault_locked">The vault is locked. Unlock the app to continue.</string>
     <string name="failure_vault_invalidated">The vault key is no longer valid, usually because the screen lock was removed. Import the talosconfig again.</string>
     <string name="failure_vault_damaged">The vault is damaged. Lock poctos and unlock it again: the lock screen says what you can do.</string>
+    <string name="failure_client_key">poctos cannot read the client key of this cluster. Remove the cluster and import its talosconfig again.</string>
     <string name="failure_vault_file">The phone's storage gave no answer. Nothing was deleted. Try again, and free some space if it stays so.</string>
     <string name="failure_keystore">Android's key store gave no answer. Nothing was deleted. Try again.</string>
     <string name="failure_no_screen_lock">poctos needs a screen lock on this phone. Set a PIN, a pattern or a password in Android's settings, then try again.</string>

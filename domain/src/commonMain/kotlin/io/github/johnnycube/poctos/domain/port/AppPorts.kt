@@ -54,7 +54,10 @@ interface CredentialVault {
     /** Fails with `VaultLocked` while locked. Replaces an existing entry. */
     suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit>
 
-    /** Fails with `VaultLocked` while locked and `Unexpected` for an unknown ref. */
+    /**
+     * Fails with `VaultLocked` while locked, with `ClientKeyUnreadable` for a ref without an entry or an entry that does not
+     * decrypt, and with `VaultFileUnavailable` when the file gave no answer now, which says nothing about the entry.
+     */
     suspend fun get(ref: VaultRef): Outcome<VaultSecret>
 
     /**

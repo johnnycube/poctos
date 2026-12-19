@@ -59,6 +59,17 @@ class DefaultClusterSessionsTest {
         assertTrue(factory.created.isEmpty())
     }
 
+    /** The failure of the one cluster reaches its screens as it is; the others open, and no row or entry goes. */
+    @Test
+    fun aClusterWithoutItsKeySaysSoAndTheOthersOpen() = runTest {
+        access.permission = LocalNetworkPermission.GRANTED
+        vault.entries -= remote.vaultRef
+        assertEquals(Outcome.Failure(TalosFailure.ClientKeyUnreadable), sessions.open(remote.id))
+        assertTrue(sessions.open(lan.id) is Outcome.Success)
+        assertTrue(vault.deleted.isEmpty())
+        assertEquals(remote, clusters.find(remote.id))
+    }
+
     @Test
     fun anyEndpointOnTheLocalNetworkNeedsThePermissionFirst() = runTest {
         assertEquals(

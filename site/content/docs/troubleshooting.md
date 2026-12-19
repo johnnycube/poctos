@@ -174,6 +174,11 @@ The phone's storage gave an error, for example because it is full. The error del
 
 Try **Unlock** once more. If the message stays, tap **Reset vault** and import your talosconfigs again.
 
+## "poctos cannot read the client key of this cluster."
+
+What the vault holds for this one cluster is missing or damaged. Trying again does not help, and your other clusters are not
+affected. Remove the cluster ([After the import](../add-cluster/#after-the-import)) and import its talosconfig again.
+
 ## "The cluster list did not open"
 
 The database with your clusters could not be opened after the unlock. Tap **Try again**, and restart the phone if it stays so.

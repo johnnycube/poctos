@@ -24,6 +24,12 @@ sealed interface TalosFailure {
     /** The vault's file is damaged, or sealed by another key: trying again does not help. */
     data object VaultDamaged : TalosFailure
 
+    /**
+     * The vault is open, but has no entry for this one cluster, or one that does not decrypt: trying again does not help. The
+     * cluster has to be removed and its talosconfig imported again; nothing is deleted by itself.
+     */
+    data object ClientKeyUnreadable : TalosFailure
+
     /** The vault's file could not be read or written now. It says nothing about what is in it. */
     data object VaultFileUnavailable : TalosFailure
 

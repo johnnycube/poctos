@@ -5,6 +5,7 @@ import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.failure_auth_cancelled
+import io.github.johnnycube.poctos.ui.resources.failure_client_key
 import io.github.johnnycube.poctos.ui.resources.failure_invalid_talosconfig
 import io.github.johnnycube.poctos.ui.resources.failure_local_network
 import io.github.johnnycube.poctos.ui.resources.failure_local_network_blocked
@@ -43,6 +44,7 @@ fun failureText(failure: TalosFailure): String = when (failure) {
     TalosFailure.VaultLocked -> stringResource(Res.string.failure_vault_locked)
     TalosFailure.VaultKeyInvalidated -> stringResource(Res.string.failure_vault_invalidated)
     TalosFailure.VaultDamaged -> stringResource(Res.string.failure_vault_damaged)
+    TalosFailure.ClientKeyUnreadable -> stringResource(Res.string.failure_client_key)
     TalosFailure.VaultFileUnavailable -> stringResource(Res.string.failure_vault_file)
     TalosFailure.KeystoreUnavailable -> stringResource(Res.string.failure_keystore)
     TalosFailure.NoScreenLock -> stringResource(Res.string.failure_no_screen_lock)
