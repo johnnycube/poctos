@@ -2,8 +2,10 @@ package io.github.johnnycube.poctos.feature.shell
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +15,11 @@ import io.github.johnnycube.poctos.feature.shell.database.DatabaseScreen
 import io.github.johnnycube.poctos.feature.shell.database.DatabaseScreenState
 import io.github.johnnycube.poctos.feature.shell.database.DatabaseTags
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
+import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.keys.FocusMemory
+import io.github.johnnycube.poctos.ui.keys.KeyHost
+import io.github.johnnycube.poctos.ui.keys.KeyPane
+import io.github.johnnycube.poctos.ui.keys.ScreenKeys
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -56,6 +63,49 @@ class DatabaseScreenUiTest {
             mainClock.advanceTimeBy(400)
             onNodeWithTag(DatabaseTags.CONFIRM_START_OVER).performClick()
             assertEquals(listOf<DatabaseIntent>(DatabaseIntent.StartOver), intents)
+        }
+    }
+
+    /** As the other screens: the title when it comes after another, and the same control after a lock or a closed question. */
+    @Test
+    fun `the focus begins at the title and comes back to where it was`() {
+        val memory = FocusMemory()
+        var state by mutableStateOf<DatabaseScreenState?>(null)
+        ScreenshotMatrix.render(
+            compact,
+            content = {
+                state?.let { DatabaseScreen(it, intents::add, memory = memory) } ?: KeyHost(
+                    remember { ScreenKeys(memory = memory) },
+                    screens = listOf("before"),
+                ) { KeyPane(0, screen = "before") { TextAction("Before", onClick = {}) } }
+            },
+        ) {
+            press(Key.Tab)
+            state = DatabaseScreenState(mayPass = false)
+            waitForIdle()
+            onNodeWithText("The cluster list did not open").assertIsFocused()
+            repeat(2) { press(Key.Tab) }
+            onNodeWithTag(DatabaseTags.START_OVER).assertIsFocused()
+            state = state?.copy(asking = true)
+            waitForIdle()
+            state = state?.copy(asking = false)
+            waitForIdle()
+            onNodeWithTag(DatabaseTags.START_OVER).assertIsFocused()
+        }
+        // The lock takes the screen away, and the unlock draws it anew.
+        var locked by mutableStateOf(false)
+        val kept = FocusMemory()
+        ScreenshotMatrix.render(
+            compact,
+            content = { if (!locked) DatabaseScreen(DatabaseScreenState(mayPass = false), intents::add, memory = kept) },
+        ) {
+            repeat(2) { press(Key.Tab) }
+            onNodeWithTag(DatabaseTags.START_OVER).assertIsFocused()
+            locked = true
+            waitForIdle()
+            locked = false
+            waitForIdle()
+            onNodeWithTag(DatabaseTags.START_OVER).assertIsFocused()
         }
     }
 

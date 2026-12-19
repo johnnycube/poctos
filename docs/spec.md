@@ -808,7 +808,7 @@ The focus, one rule for a keyboard and a screen reader (`FocusMemory`, `LocalScr
 returns it to the row one came from, and a rotation, another layout or a lock in between keeps it on the control it was on.
 
 - A screen that opens gives it to its title (`screenTitle`), which is no stop of Tab and shows no ring: the next step goes
-  into the screen. Each step of the import does the same.
+  into the screen. Each step of the import does the same, and the screen of a database that does not open (`DatabaseScreen`).
 - A row that leaves its screen says so (`rememberLeaving`), and Back goes to it.
 - A control is found again in another layout by its key (`focusPlace`). What is saved are keys and routes, never a text; a
   context of a talosconfig is remembered by its number. A text field that is typed into keeps the focus for a touch too, also

@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.domain.port.LocalDatabase
 import io.github.johnnycube.poctos.feature.shell.database.DatabaseIntent
 import io.github.johnnycube.poctos.feature.shell.database.DatabaseScreen
 import io.github.johnnycube.poctos.feature.shell.database.DatabaseScreenState
+import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import kotlinx.coroutines.launch
 
 /**
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 internal fun DatabaseGate(
     database: LocalDatabase,
     unlockedPeriod: Long,
+    memory: FocusMemory,
     onStartOver: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -75,5 +77,6 @@ internal fun DatabaseGate(
                 }
             }
         },
+        memory = memory,
     )
 }

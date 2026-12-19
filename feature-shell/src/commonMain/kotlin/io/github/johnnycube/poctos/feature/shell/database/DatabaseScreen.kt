@@ -2,7 +2,6 @@ package io.github.johnnycube.poctos.feature.shell.database
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -46,9 +44,14 @@ import io.github.johnnycube.poctos.ui.chips.PrimaryButton
 import io.github.johnnycube.poctos.ui.chips.SecondaryButton
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.WayOutAndAct
+import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import io.github.johnnycube.poctos.ui.keys.KeyHost
+import io.github.johnnycube.poctos.ui.keys.KeyPane
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.keys.focusAfter
+import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
+import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
@@ -91,15 +94,27 @@ object DatabaseTags {
 /**
  * Between the unlock and the shell, while the encrypted database opens and when it does not, stateless. Opening takes a
  * moment too short to read, so it is named only when it takes longer.
+ *
+ * [memory] is the one of the whole app, so a turn or an unlock finds the focus and a screen reader where they were. It knows
+ * this screen only once a try failed: the moment of opening before the shell must not count as a screen that was left.
  */
 @Composable
-fun DatabaseScreen(state: DatabaseScreenState, onIntent: (DatabaseIntent) -> Unit, modifier: Modifier = Modifier) {
-    val memory = rememberFocusMemory()
+fun DatabaseScreen(
+    state: DatabaseScreenState,
+    onIntent: (DatabaseIntent) -> Unit,
+    modifier: Modifier = Modifier,
+    memory: FocusMemory = rememberFocusMemory(),
+) {
     val keys = remember(memory) { ScreenKeys(memory = memory) }
-    KeyHost(keys, modifier.fillMaxSize().background(PoctosTheme.colors.canvas).testTag(DatabaseTags.SCREEN)) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+    KeyHost(
+        keys,
+        modifier.fillMaxSize().background(PoctosTheme.colors.canvas).testTag(DatabaseTags.SCREEN),
+        screens = if (state.mayPass == null) emptyList() else listOf(DatabaseTags.SCREEN),
+    ) {
+        KeyPane(0, Modifier.fillMaxSize().safeDrawingPadding(), DatabaseTags.SCREEN) {
             Column(
                 Modifier
+                    .align(Alignment.Center)
                     .widthIn(max = 400.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
@@ -131,7 +146,7 @@ private fun Failed(mayPass: Boolean, state: DatabaseScreenState, onIntent: (Data
     Text(
         stringResource(Res.string.database_failed_title),
         style = MaterialTheme.typography.headlineSmall,
-        modifier = Modifier.semantics { heading() },
+        modifier = Modifier.screenTitle(),
     )
     Text(
         stringResource(if (mayPass) Res.string.database_failed_passing else Res.string.database_failed_lasting),
@@ -145,13 +160,13 @@ private fun Failed(mayPass: Boolean, state: DatabaseScreenState, onIntent: (Data
     PrimaryButton(
         onClick = { onIntent(DatabaseIntent.TryAgain) },
         busy = opening,
-        modifier = Modifier.fillMaxWidth().testTag(DatabaseTags.TRY_AGAIN),
+        modifier = Modifier.fillMaxWidth().focusPlace(DatabaseTags.TRY_AGAIN),
     ) { ButtonProgress(opening) { Text(stringResource(Res.string.database_try_again)) } }
     if (!mayPass) {
         SecondaryButton(
             onClick = { onIntent(DatabaseIntent.AskToStartOver) },
             enabled = !opening,
-            modifier = Modifier.fillMaxWidth().testTag(DatabaseTags.START_OVER),
+            modifier = Modifier.fillMaxWidth().focusPlace(DatabaseTags.START_OVER).focusAfter(state.asking),
         ) { Text(stringResource(Res.string.database_start_over)) }
     }
 }

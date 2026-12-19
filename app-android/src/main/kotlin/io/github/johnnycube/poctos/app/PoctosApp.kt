@@ -91,7 +91,7 @@ fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { Shortcut
                                 onResetVault = lock::startOver,
                             ) {
                                 Box(Modifier.fillMaxSize().testTag(APP_CONTENT_TAG)) {
-                                    DatabaseGate(graph.localDatabase, lock.unlockedPeriod, onStartOver = lock::startOver) {
+                                    DatabaseGate(graph.localDatabase, lock.unlockedPeriod, memory, onStartOver = lock::startOver) {
                                         Unlocked(graph, shortcuts, memory)
                                     }
                                 }
