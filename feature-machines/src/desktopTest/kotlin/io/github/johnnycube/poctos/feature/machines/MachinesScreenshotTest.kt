@@ -26,6 +26,8 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 
 class MachinesScreenshotTest {
     @Test
@@ -299,6 +301,16 @@ class MachinesScreenshotTest {
 
     @Test
     fun failed() = ScreenshotMatrix.capture("machine-failed") { MachineScreen(MachineSamples.failed, {}) }
+
+    /** A list left open: the age of its answers under the title, beside the actions or, at twice the font size, on a line of its own. */
+    @Test
+    fun membersOld() {
+        val state = MachineSamples.membersBridge.copy(answeredAt = TimeSource.Monotonic.markNow() - 12.minutes)
+        ScreenshotMatrix.capture("members-old-answers") { MembersScreen(state, {}) }
+        ScreenshotMatrix.capture("members-old-answers-large-font", listOf(ScreenshotSize.COMPACT), width = 320, fontScale = 2f) {
+            MembersScreen(state, {})
+        }
+    }
 
     /** A machine that is off: its failure once, with the logs and the actions below it. */
     @Test

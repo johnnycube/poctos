@@ -181,6 +181,8 @@
     <string name="scope_host">host only</string>
     <string name="scope_nowhere">nowhere</string>
     <string name="scope_unknown">unknown scope</string>
+    <!-- Under the title of the machines, a machine and an area, once the last answer is a minute old: "Answers from 12 min ago". -->
+    <string name="answers_from">Answers from %1$s</string>
     <!-- The machine's Actions and the writes (spec, "Writes"). -->
     <string name="machine_actions">Actions</string>
     <string name="write_reboot">Reboot</string>

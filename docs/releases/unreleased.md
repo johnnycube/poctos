@@ -34,6 +34,7 @@
 - On a phone a machine's services and etcd follow its status, above memory, storage and logs; **Reboot** and **Shut down** come last.
   Turning the device keeps the section you were reading.
 - A line of the cluster's health that is about one machine opens that machine.
+- The machines, a machine and its disks, mounts and network say under their title how old their answers are, from one minute on.
 
 ## Fixed
 

@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.ComparableTimeMark
+import kotlin.time.TimeSource
 
 @Immutable
 data class MachineState(
@@ -36,6 +38,8 @@ data class MachineState(
     val failure: TalosFailure? = null,
     /** "Every 30 s": the screen refreshes by itself while it is shown. */
     val autoRefresh: Boolean = false,
+    /** When the machine last answered anything, for its age on the screen; null before the first. */
+    val answeredAt: ComparableTimeMark? = null,
     /** The log of this machine that is open above it, beside it on a wide window: its row is marked as selected. */
     val openLog: LogSource? = null,
     /** The area of this machine (disks, network, mounts) that is open above it, marked as the open log is. */
@@ -94,6 +98,8 @@ class MachineViewModel(
     private val navigator: Navigator,
     private val savedState: SavedStateHandle = SavedStateHandle(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    /** For the age of the answers: a clock that counts deep sleep, as a phone left in a pocket does not stop the cluster. */
+    private val ageSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(MachineState(route, autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
     val state: StateFlow<MachineState> = combine(mutableState, navigator.stack) { state, stack ->
@@ -139,7 +145,15 @@ class MachineViewModel(
                     it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = detail.failure)
                 }
                 is Outcome.Success -> mutableState.update {
-                    it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = null, detail = detail.value)
+                    it.copy(
+                        loading = false,
+                        refreshing = false,
+                        answers = it.answers + 1,
+                        failure = null,
+                        detail = detail.value,
+                        // A machine of which nothing answered shows no answers, so there is no age to tell.
+                        answeredAt = if (detail.value.allFailures() == null) ageSource.markNow() else null,
+                    )
                 }
             }
         }

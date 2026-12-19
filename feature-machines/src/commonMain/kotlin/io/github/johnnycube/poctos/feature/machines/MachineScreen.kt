@@ -228,15 +228,18 @@ fun MachineScreen(
                             RefreshAction(of, MachineTags.REFRESH, refresh)
                         },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
-                    // On its own line, so the node address is never cut off by the actions beside the hostname.
-                    val kind = stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
-                    UntrustedText(
-                        "$kind · ${route.node}",
-                        style = PoctosTheme.type.monoSmall,
-                        color = PoctosTheme.colors.textMuted,
-                        maxLines = detailLines(),
-                        modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
+                        below = {
+                            // On its own line, so the node address is never cut off by the actions beside the hostname.
+                            val kind = stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
+                            UntrustedText(
+                                "$kind · ${route.node}",
+                                style = PoctosTheme.type.monoSmall,
+                                color = PoctosTheme.colors.textMuted,
+                                maxLines = detailLines(),
+                                modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
+                            )
+                        },
+                        note = answersAge(state.answeredAt),
                     )
                     if (state.autoRefreshPaused) {
                         AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))

@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.ComparableTimeMark
 import kotlin.time.TimeSource
 
 /** The status of one machine in the list: still asked, answered, or failed on its own. */
@@ -91,6 +92,8 @@ data class MembersState(
     val noLeader: NoLeaderWatch = NoLeaderWatch(),
     /** The client certificate or the CA of the talosconfig inside the warning period or expired. */
     val certificates: List<CertificateNotice> = emptyList(),
+    /** When the last answer came, for its age on the screen; null before the first. */
+    val answeredAt: ComparableTimeMark? = null,
     /** The way to the same cluster in pock8s; null until the device and the cluster have been asked. */
     val bridge: Pock8sBridge? = null,
 ) {
@@ -187,6 +190,8 @@ class MembersViewModel(
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     /** Monotonic, for how long no etcd member has had a leader ([NoLeaderWatch]); the user's clock may jump. */
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    /** For the age of the answers: a clock that counts deep sleep, as a phone left in a pocket does not stop the cluster. */
+    private val ageSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(MembersState(autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
     private val sort = MutableStateFlow(restoreSort() ?: MemberSort())
@@ -309,6 +314,7 @@ class MembersViewModel(
                         state.copy(
                             loading = false,
                             failure = null,
+                            answeredAt = ageSource.markNow(),
                             rows = members.value.map { previous[it.node]?.copy(member = it) ?: MemberRow(it, NodeStatus.Loading) },
                             etcdFresh = emptySet(),
                             etcd = state.etcd.filterKeys { it in nodes },

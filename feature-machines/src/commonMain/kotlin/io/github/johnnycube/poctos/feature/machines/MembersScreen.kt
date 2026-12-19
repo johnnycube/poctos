@@ -224,6 +224,7 @@ fun MembersScreen(
                         RefreshAction(of, MembersTags.REFRESH, refresh)
                     },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    note = answersAge(state.answeredAt),
                 )
                 if (state.autoRefreshPaused) {
                     AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))

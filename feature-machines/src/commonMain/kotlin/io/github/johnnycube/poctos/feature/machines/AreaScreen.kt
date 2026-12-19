@@ -199,14 +199,17 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
                             RefreshAction(of, AreaTags.REFRESH, refresh)
                         },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
-                    UntrustedText(
-                        stringResource(Res.string.area_machine, route.hostname, route.node),
-                        style = PoctosTheme.type.monoSmall,
-                        color = PoctosTheme.colors.textMuted,
-                        maxLines = detailLines(),
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
+                        below = {
+                            UntrustedText(
+                                stringResource(Res.string.area_machine, route.hostname, route.node),
+                                style = PoctosTheme.type.monoSmall,
+                                color = PoctosTheme.colors.textMuted,
+                                maxLines = detailLines(),
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp),
+                            )
+                        },
+                        note = answersAge(state.answeredAt),
                     )
                     if (state.autoRefreshPaused) {
                         AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))

@@ -32,6 +32,9 @@ During a refresh the screen keeps showing the previous answers until the new one
 them meanwhile, and a line under the title moves while poctos asks. A short
 refresh does not flash a spinner: the activity indicator appears only when an answer takes longer than 400 ms.
 
+When the last answers are a minute old or more, the screen says how old they are under its title, for example "Answers from 12 min
+ago". With **Every 30 s** on, and as long as the cluster answers, you do not see it.
+
 When a refresh of the member list fails, the screen says so under its title, and each machine shows its last answer as such
 (see [Members](../members/#where-the-list-comes-from)).
 

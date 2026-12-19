@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.ComparableTimeMark
+import kotlin.time.TimeSource
 
 /**
  * The first [AREA_ITEMS_SHOWN] items of a list, each with a key of its own for the lazy list, and how many more the
@@ -100,6 +102,8 @@ data class AreaState(
     val content: AreaContent? = null,
     /** The network's session could not be opened at all; the single calls of disks and mounts fail in [content]. */
     val failure: TalosFailure? = null,
+    /** When the machine last answered, for its age on the screen; null before the first. */
+    val answeredAt: ComparableTimeMark? = null,
     /** "Every 30 s": the area refreshes by itself while it is shown. */
     val autoRefresh: Boolean = false,
 ) {
@@ -143,6 +147,8 @@ class AreaViewModel(
     stack: Flow<DrillStack>,
     private val savedState: SavedStateHandle = SavedStateHandle(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    /** For the age of the answers: a clock that counts deep sleep, as a phone left in a pocket does not stop the cluster. */
+    private val ageSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(AreaState(route, autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
     val state: StateFlow<AreaState> = mutableState.asStateFlow()
@@ -180,7 +186,18 @@ class AreaViewModel(
                 }
             }
             mutableState.update {
-                it.copy(loading = false, refreshing = false, answers = it.answers + 1, content = content, failure = failure)
+                it.copy(
+                    loading = false,
+                    refreshing = false,
+                    answers = it.answers + 1,
+                    content = content,
+                    failure = failure,
+                    answeredAt = when {
+                        failure != null -> it.answeredAt
+                        content?.parts.orEmpty().any { part -> part is Outcome.Success } -> ageSource.markNow()
+                        else -> null
+                    },
+                )
             }
         }
     }

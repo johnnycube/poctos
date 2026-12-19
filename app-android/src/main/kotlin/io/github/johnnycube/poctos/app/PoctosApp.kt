@@ -20,6 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.johnnycube.poctos.app.clipboard.ProvideClipboard
 import io.github.johnnycube.poctos.app.clipboard.pasteTalosconfig
 import io.github.johnnycube.poctos.app.lock.LockGate
+import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.ProvideKeyboardPrivacy
 import io.github.johnnycube.poctos.app.platform.ProvideScreenReader
 import io.github.johnnycube.poctos.data.vault.KeySecurityLevel
@@ -150,7 +151,13 @@ private fun membersViewModel(
     screens: ClusterScreens,
 ): MembersViewModel =
     viewModel(screens.of(route.cluster), key = "members") {
-        MembersViewModel(route.cluster, graph.machineUseCases, shell.navigator, createSavedStateHandle())
+        MembersViewModel(
+            route.cluster,
+            graph.machineUseCases,
+            shell.navigator,
+            createSavedStateHandle(),
+            ageSource = ElapsedRealtimeTimeSource,
+        )
     }
 
 /**
@@ -200,7 +207,13 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel, s
         }
         is Route.Machine -> {
             val machine = viewModel(screens.of(route.cluster), key = "machine:$route") {
-                MachineViewModel(route, graph.machineUseCases, shell.navigator, createSavedStateHandle())
+                MachineViewModel(
+                    route,
+                    graph.machineUseCases,
+                    shell.navigator,
+                    createSavedStateHandle(),
+                    ageSource = ElapsedRealtimeTimeSource,
+                )
             }
             val machineState by machine.state.collectAsStateWithLifecycle()
             val writeModel = viewModel(screens.of(route.cluster), key = "writes:$route") {
@@ -211,7 +224,13 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel, s
         }
         is Route.Area -> {
             val area = viewModel(screens.of(route.cluster), key = "area:$route") {
-                AreaViewModel(route, graph.machineUseCases, shell.navigator.stack, createSavedStateHandle())
+                AreaViewModel(
+                    route,
+                    graph.machineUseCases,
+                    shell.navigator.stack,
+                    createSavedStateHandle(),
+                    ageSource = ElapsedRealtimeTimeSource,
+                )
             }
             val areaState by area.state.collectAsStateWithLifecycle()
             AreaScreen(areaState, area::onIntent)

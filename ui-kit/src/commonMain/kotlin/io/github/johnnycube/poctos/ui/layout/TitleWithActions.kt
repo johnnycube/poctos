@@ -20,6 +20,12 @@ import io.github.johnnycube.poctos.ui.theme.Dimensions
  * actions keep their place. This layout cuts nothing, but the title draws as many lines as it allows; a title that
  * must stay whole is drawn without a line limit.
  *
+ * [below] is the line under the title, as a machine's address, over the full width.
+ *
+ * With a [note], nothing below the title moves when the note comes. Where it fits under the title beside the actions, whose
+ * height is there anyway, the title makes room for it; else it ends the header with a line of its own, kept free while there
+ * is nothing to say: there a free line looks like room, and between the title and [below] like something missing.
+ *
  * A screen reader goes by position, and would then read the actions before the heading they belong to. So the two are
  * one traversal group, and in it the title is a group of its own with the lower index: Compose sorts only groups and
  * what a screen reader can focus, an index on a plain box around the title would never be looked at. A test holds the
@@ -31,6 +37,8 @@ fun TitleWithActions(
     actions: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     actionsEndInset: Dp = IconActionEndInset,
+    below: @Composable () -> Unit = {},
+    note: TitleNote? = null,
 ) {
     Layout(
         content = {
@@ -41,9 +49,16 @@ fun TitleWithActions(
                 },
             ) { title() }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TitleGap)) { actions() }
+            Box(
+                Modifier.semantics {
+                    isTraversalGroup = true
+                    traversalIndex = NOTE_SECOND
+                },
+            ) { note?.content?.invoke() }
+            Box { below() }
         },
         modifier = modifier.semantics { isTraversalGroup = true },
-    ) { (titleBox, actionRow), constraints ->
+    ) { (titleBox, actionRow, noteBox, belowBox), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val inset = TitleInset.roundToPx()
         val actionsEnd = constraints.maxWidth - actionsEndInset.roundToPx()
@@ -51,26 +66,45 @@ fun TitleWithActions(
         val beside = (actionsEnd - placedActions.width - TitleGap.roundToPx() - inset).coerceAtLeast(0)
         val fits = titleBox.maxIntrinsicWidth(constraints.maxHeight) <= beside
         val placedTitle = titleBox.measure(loose.copy(maxWidth = if (fits) beside else (constraints.maxWidth - 2 * inset).coerceAtLeast(0)))
-        if (fits) {
+        val placedBelow = belowBox.measure(loose)
+        val placedNote = noteBox.measure(loose.copy(maxWidth = (constraints.maxWidth - 2 * inset).coerceAtLeast(0)))
+        val noteFits = fits && placedNote.width <= beside && placedTitle.height + placedNote.height <= placedActions.height
+        if (fits && noteFits && note?.shown == true) {
+            layout(constraints.maxWidth, placedActions.height + placedBelow.height) {
+                val top = Alignment.CenterVertically.align(placedTitle.height + placedNote.height, placedActions.height)
+                placedTitle.placeRelative(inset, top)
+                placedNote.placeRelative(inset, top + placedTitle.height)
+                placedActions.placeRelative(actionsEnd - placedActions.width, 0)
+                placedBelow.placeRelative(0, placedActions.height)
+            }
+        } else if (fits) {
             val height = maxOf(placedTitle.height, placedActions.height)
-            layout(constraints.maxWidth, height) {
+            layout(constraints.maxWidth, height + placedBelow.height + if (noteFits) 0 else placedNote.height) {
                 // Centred the way a Row centres, to the pixel.
                 val centre = Alignment.CenterVertically
                 placedTitle.placeRelative(inset, centre.align(placedTitle.height, height))
                 placedActions.placeRelative(actionsEnd - placedActions.width, centre.align(placedActions.height, height))
+                placedBelow.placeRelative(0, height)
+                if (!noteFits) placedNote.placeRelative(inset, height + placedBelow.height)
             }
         } else {
-            layout(constraints.maxWidth, placedActions.height + placedTitle.height) {
+            layout(constraints.maxWidth, placedActions.height + placedTitle.height + placedBelow.height + placedNote.height) {
                 // First, though it stands below: Tab goes in the order of placing, and from the title on to the actions.
                 placedTitle.placeRelative(inset, placedActions.height)
                 placedActions.placeRelative(actionsEnd - placedActions.width, 0)
+                placedBelow.placeRelative(0, placedActions.height + placedTitle.height)
+                placedNote.placeRelative(inset, placedActions.height + placedTitle.height + placedBelow.height)
             }
         }
     }
 }
 
+/** A line under a title that comes and goes. [content] has the same size whether it is [shown] or not. */
+class TitleNote(val shown: Boolean, val content: @Composable () -> Unit)
+
 /** Before the actions, whose index is the default, 0. */
 private const val TITLE_FIRST = -1f
+private const val NOTE_SECOND = -0.5f
 
 private val TitleInset = Dimensions.ScreenInset
 private val TitleGap = 8.dp

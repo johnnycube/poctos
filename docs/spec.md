@@ -341,6 +341,11 @@ talosconfig, or the endpoint itself when it names none. Each row shows hostname,
 own status, asked of every machine at once: an answer, "Asking" with a spinner, or the node's failure. The open
 machine is marked on wide windows.
 
+From a minute on the members, a machine and an area say under the title how old their answers are, "Answers from 12 min ago"
+(`answersAge`), muted and on the clock that counts deep sleep: without "Every 30 s" a list left open on a tablet says "Ready" for hours. Of the list
+it is the age of the last answer to the list, also while a refresh failed. Nothing below moves for it: it fits under the title
+beside the actions, and where it does not, on a narrow phone or with large text, its line is kept free. It is no live region.
+
 A failure of the connection is worded for its place. In a row, beside the hostname, it is short, "Cannot be reached or verified"
 or "No answer in time" (`failureShort`). Where it stands for a screen, an area or a log it also says what to do, as does a refused
 certificate (`failureAdvice`): "Check the machine, and this phone's Wi-Fi or VPN." Inside another sentence, and beside parts that the
