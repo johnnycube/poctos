@@ -105,22 +105,25 @@ class SqlLocalDatabaseTest {
         assertEquals(emptyList(), local.clusters().observeAll().first())
     }
 
-    /** The header is fine, so it opens; the page of a table is not, and would fail behind the first screen. */
+    /** One damaged page is enough, also one of an index: that would fail behind the first screen, as at the next import. */
     @Test
-    fun `a damaged page of a table is found while it opens`() = runTest {
+    fun `a damaged page is found while it opens, whichever it is`() = runTest {
         local().run {
             open()
             repeat(200) { clusters().save(Fixtures.cluster(id = "cluster-$it", name = "name-$it")) }
         }
-        val bytes = file.readBytes()
-        assertTrue(bytes.size > 4 * PAGE)
-        for (i in 2 * PAGE until bytes.size) bytes[i] = -1
-        file.writeBytes(bytes)
-
-        val local = local()
-        local.open()
-        assertEquals(DatabaseState.Failed(mayPass = false), local.state.value)
-        assertContentEquals(bytes, file.readBytes())
+        val whole = file.readBytes()
+        val pages = whole.size / PAGE
+        assertTrue(pages > 4)
+        val missed = (0 until pages).filter { page ->
+            val damaged = whole.clone().also { it.fill(-1, page * PAGE, (page + 1) * PAGE) }
+            file.writeBytes(damaged)
+            val local = local()
+            local.open()
+            assertContentEquals(damaged, file.readBytes(), "page $page")
+            local.state.value != DatabaseState.Failed(mayPass = false)
+        }
+        assertEquals(emptyList(), missed, "of $pages pages")
     }
 
     /** A newer poctos wrote it, or a step of a migration fails. The old data is still there for the next version. */

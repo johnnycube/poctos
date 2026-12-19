@@ -95,7 +95,8 @@ class SqlCipherDatabasesTest {
         assertContentEquals(whole, file.readBytes())
         assertNull(failure(key))
 
-        for (page in listOf(0, whole.size / PAGE / 2)) {
+        // Each of them, so also those of the indexes, which no reading of a table touches.
+        for (page in 0 until whole.size / PAGE) {
             val damaged = whole.clone().also { bytes -> for (i in 0 until 64) bytes[page * PAGE + 100 + i] = 0 }
             file.writeBytes(damaged)
             assertLasts(key, "page $page")

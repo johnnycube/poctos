@@ -41,11 +41,15 @@ class LazySqlDriver(private val opener: () -> SqlDriver) : SqlDriver {
 
     /**
      * Drivers open their file at the first statement, and a damaged page shows only when it is read. So every row of every
-     * table is read once here, where a failure has a screen, and not behind one that has none. The tables are small.
+     * table is read once here, and every index, which a table's rows do not need, where a failure has a screen and not behind
+     * one that has none. They are small. No `PRAGMA integrity_check`: it tells an error of the storage as a row of text, which
+     * would look like damage.
      */
     private fun readable(driver: SqlDriver): SqlDriver = try {
         val tables = driver.rows("SELECT name FROM sqlite_master WHERE type = 'table'") { it.getString(0).orEmpty() }
         tables.forEach { table -> driver.rows("SELECT * FROM \"$table\"") { } }
+        val indexes = driver.rows("SELECT tbl_name, name FROM sqlite_master WHERE type = 'index'") { it.getString(0) to it.getString(1) }
+        indexes.forEach { (table, index) -> driver.rows("SELECT count(*) FROM \"$table\" INDEXED BY \"$index\"") { } }
         driver
     } catch (e: Throwable) {
         try {
