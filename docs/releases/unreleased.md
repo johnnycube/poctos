@@ -65,6 +65,7 @@
 - A long cluster name is shortened with one ellipsis. The sentence on the cluster's health wraps.
 - The sort sheet stays open when a tablet is turned.
 - After **Reset vault** no screen of a removed cluster stays open.
+- What the screens of a removed cluster showed goes from memory with the cluster. It stayed until poctos was closed.
 - The first key after a click shows the focus. `/` on the button that clears the log's filter goes to the filter.
 - A sheet that opens while the on-screen keyboard is open no longer jumps in its first moment.
 - On a phone held sideways the sheet of a write stands above the on-screen keyboard with the name, the field and the button.

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -59,8 +60,9 @@ import io.github.johnnycube.poctos.ui.theme.ThemeVariant
  * [LockGate] composes the shell only while [AppLock][io.github.johnnycube.poctos.app.lock.AppLock] says unlocked, so
  * the shell's ViewModels are created after the first unlock and nothing of a cluster is drawn before it. [DatabaseGate]
  * does the same for the database: the shell reads from it at once, so it composes only when that is open. The ViewModels
- * belong to the activity's store, so rotation, resizing, split screen and a lock keep them; what must outlive the
- * process is in their `SavedStateHandle`. A lock removes their screens, and stops their loads itself (`WhileUnlocked`).
+ * belong to the activity's store, those of a cluster's screens to a store of that cluster in it ([ClusterScreens]), so
+ * rotation, resizing, split screen and a lock keep them; what must outlive the process is in their `SavedStateHandle`. A
+ * lock removes their screens, and stops their loads itself (`WhileUnlocked`).
  * [AdaptiveLayout] measures the window, not the screen, so a split-screen half gets the layout of its own width. The
  * theme follows the system's light or dark setting. [shortcuts] holds the keys that work now, for Android's overview.
  */
@@ -110,7 +112,10 @@ private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview, memory: Focus
         ScreenKeys(unlocked = { graph.appLock.unlocked }, canceled = { it.nativeKeyEvent.isCanceled }, memory = memory)
     }
     val shell = viewModel { ShellViewModel(createSavedStateHandle(), graph.shellUseCases) }
+    val screens = viewModel { ClusterScreens(createSavedStateHandle(), shell.state) }
     val state by shell.state.collectAsStateWithLifecycle()
+    // Again once the screens of a removed cluster are gone: one drawn a last time meanwhile may have made its ViewModel anew.
+    LaunchedEffect(state) { screens.keepOnly(state) }
     BackHandler(enabled = state.consumesBack) { shell.back() }
     // After the shell's, so it wins while a sheet is open: Back closes the sheet first, as Esc does, and as its close
     // button does it never cancels a write on its way.
@@ -120,8 +125,8 @@ private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview, memory: Focus
         state = state,
         onIntent = shell::onIntent,
         keys = keys,
-        routeContent = { route -> RouteContent(route, graph, shell) },
-        emptyDetail = { route -> EmptyDetail(route, graph, shell) },
+        routeContent = { route -> RouteContent(route, graph, shell, screens) },
+        emptyDetail = { route -> EmptyDetail(route, graph, shell, screens) },
     )
 }
 
@@ -130,23 +135,28 @@ private fun Unlocked(graph: AppGraph, shortcuts: ShortcutOverview, memory: Focus
  * pane has (same key), so it can say when there is no machine to open.
  */
 @Composable
-private fun EmptyDetail(route: Route, graph: AppGraph, shell: ShellViewModel) {
+private fun EmptyDetail(route: Route, graph: AppGraph, shell: ShellViewModel, screens: ClusterScreens) {
     if (route !is Route.Members) return
-    val members = membersViewModel(route, graph, shell)
+    val members = membersViewModel(route, graph, shell, screens)
     val membersState by members.state.collectAsStateWithLifecycle()
     MachinePlaceholder(membersState)
 }
 
 @Composable
-private fun membersViewModel(route: Route.Members, graph: AppGraph, shell: ShellViewModel): MembersViewModel =
-    viewModel(key = "members:${route.cluster.value}") {
+private fun membersViewModel(
+    route: Route.Members,
+    graph: AppGraph,
+    shell: ShellViewModel,
+    screens: ClusterScreens,
+): MembersViewModel =
+    viewModel(screens.of(route.cluster), key = "members") {
         MembersViewModel(route.cluster, graph.machineUseCases, shell.navigator, createSavedStateHandle())
     }
 
 /**
  * The screens behind the shell's routes. The member list, the machine screen, an area and a log get one ViewModel per
  * route, so the machine beside a list on a tablet and the list itself keep their own state, and Back returns to a list
- * as it was.
+ * as it was. They go with their cluster ([ClusterScreens]).
  * A log's ViewModel lets go of its lines once its route left the stack.
  *
  * The import's ViewModel is not keyed, so a picked file survives a rotation; it forgets the talosconfig by itself when
@@ -154,7 +164,7 @@ private fun membersViewModel(route: Route.Members, graph: AppGraph, shell: Shell
  * the app-scoped `TalosconfigSources`.
  */
 @Composable
-private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
+private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel, screens: ClusterScreens) {
     when (route) {
         Route.AddCluster -> {
             val add = viewModel {
@@ -184,28 +194,30 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel) {
             )
         }
         is Route.Members -> {
-            val members = membersViewModel(route, graph, shell)
+            val members = membersViewModel(route, graph, shell, screens)
             val membersState by members.state.collectAsStateWithLifecycle()
             MembersScreen(membersState, members::onIntent)
         }
         is Route.Machine -> {
-            val machine = viewModel(key = "machine:$route") {
+            val machine = viewModel(screens.of(route.cluster), key = "machine:$route") {
                 MachineViewModel(route, graph.machineUseCases, shell.navigator, createSavedStateHandle())
             }
             val machineState by machine.state.collectAsStateWithLifecycle()
-            val writeModel = viewModel(key = "writes:$route") { MachineWritesViewModel(route, graph.machineWritesUseCases) }
+            val writeModel = viewModel(screens.of(route.cluster), key = "writes:$route") {
+                MachineWritesViewModel(route, graph.machineWritesUseCases)
+            }
             val writeState by writeModel.state.collectAsStateWithLifecycle()
             MachineScreenWithWrites(machineState, machine::onIntent, writeState, writeModel::onIntent)
         }
         is Route.Area -> {
-            val area = viewModel(key = "area:$route") {
+            val area = viewModel(screens.of(route.cluster), key = "area:$route") {
                 AreaViewModel(route, graph.machineUseCases, shell.navigator.stack, createSavedStateHandle())
             }
             val areaState by area.state.collectAsStateWithLifecycle()
             AreaScreen(areaState, area::onIntent)
         }
         is Route.Logs -> {
-            val logs = viewModel(key = "logs:$route") {
+            val logs = viewModel(screens.of(route.cluster), key = "logs:$route") {
                 LogsViewModel(route, graph.logsUseCases, shell.navigator.stack, createSavedStateHandle())
             }
             val logsState by logs.state.collectAsStateWithLifecycle()

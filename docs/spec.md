@@ -680,7 +680,9 @@ from the node goes through `UntrustedText`. Each area has its own refresh and "E
 Pull to refresh and a refresh button on every screen that asks: the member list, the machine and its areas. "Every 30 s" turns on a periodic refresh while the screen is
 in the composition; the choice belongs to the screen's ViewModel and its saved state, so it survives recreation,
 process death and a lock. The ViewModel belongs to the activity, so the choice also stays on when the user leaves
-the machine or the cluster and comes back, for as long as the app runs. A locked app shows the lock screen instead,
+the machine or the cluster and comes back, for as long as the app runs. The ViewModels of a cluster's screens are in a store
+of that cluster (`ClusterScreens`): when the cluster is removed, by Remove or by Reset vault, every one of them goes with its
+saved state, also one that follows a write; what holds the machine after the write stays ("One write at a time"). A locked app shows the lock screen instead,
 so the timer stops and nothing polls behind it; a refresh that races the lock asks nothing. The timer starts no load while the
 last one still runs (`ScreenLoad`): nodes that do not answer can take longer than 30 seconds, and a load begun anew each time
 would never end and leave the answer from before the outage. A refresh by hand, an unlock and a route opened again do start
