@@ -142,7 +142,8 @@ A write ends in one of these ways, each shown as such:
   seconds without a break, since a machine that just started can be ready for a moment and then not. After a shutdown,
   poctos says the machine is probably off once it got no answer for 30 seconds, and keeps looking until 10 minutes
   have passed. After 10 minutes without the end, poctos says the machine is not back yet and keeps looking while the
-  progress view is open. A shutdown that never got an answer from the machine stops there instead, with
+  progress view is open. If the machine at the address is ready by then but gives another name, or none, poctos says that
+  "talos-worker-2 may not be back" and stops checking. A shutdown that never got an answer from the machine stops there instead, with
   "talos-worker-2 could not be reached; it may be off". "No restart seen yet" means poctos never saw the machine
   leave: a quick reboot can fall between two looks. It also says so when no look got an answer during the restart, and the
   machine then waits out the 10 minutes before it takes another write.

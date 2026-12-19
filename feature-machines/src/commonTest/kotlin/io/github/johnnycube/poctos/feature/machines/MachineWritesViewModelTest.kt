@@ -839,4 +839,58 @@ class MachineWritesViewModelTest {
         assertFalse(vm.state.value.busy)
         assertFalse(vm.state.value.underWay)
     }
+
+    /** The address belongs to another machine after the write. Once the 10 minutes are over nothing is asked any more. */
+    private fun Kit.becomesAnotherMachine() {
+        session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING), running()))
+        val machine = session.machines.getValue(worker.node)
+        session.machines[worker.node] = machine.copy(identity = machine.identity.copy(hostname = "talos-other"))
+    }
+
+    private fun Kit.calls() = session.calls.count { it.first == TalosCall.MACHINE_STATUS || it.first == TalosCall.IDENTITY }
+
+    @Test
+    fun anOpenViewOfAMachineThatGivesAnotherNameEndsWithTheHold() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        vm.reboot()
+        kit.becomesAnotherMachine()
+        advanceTimeBy(9.minutes + 50.seconds)
+        assertEquals(FollowStep.SETTLING, vm.state.value.progress?.follow?.step)
+        advanceTimeBy(20.seconds)
+        assertEquals(FollowStep.UNCONFIRMED, vm.state.value.progress?.follow?.step)
+        assertFalse(vm.state.value.underWay)
+        val asked = kit.calls()
+        advanceTimeBy(5.minutes)
+        assertEquals(asked, kit.calls())
+        // Closed at its end it is over, as after the other ends: nothing to open again, nothing asked, and the actions are free.
+        vm.onIntent(WriteIntent.DismissProgress)
+        vm.onIntent(WriteIntent.ShowProgress)
+        advanceTimeBy(1.minutes)
+        assertNull(vm.state.value.progress)
+        assertFalse(vm.state.value.busy)
+        assertEquals(asked, kit.calls())
+    }
+
+    /** Closed before the end, the follow stops there; opened again later it looks for itself, and then says the same. */
+    @Test
+    fun aViewClosedBeforeTheHoldEndedComesToTheSameEndWhenItIsOpenedAgain() = runWrites {
+        val kit = Kit(this)
+        val vm = kit.viewModel()
+        vm.onIntent(WriteIntent.OpenWindow)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        vm.reboot()
+        vm.onIntent(WriteIntent.DismissProgress)
+        kit.becomesAnotherMachine()
+        advanceTimeBy(12.minutes)
+        assertFalse(vm.state.value.busy)
+        vm.onIntent(WriteIntent.ShowProgress)
+        advanceTimeBy(FollowMachineWrite.READY_FOR + 5.seconds)
+        assertEquals(FollowStep.UNCONFIRMED, vm.state.value.progress?.follow?.step)
+        val asked = kit.calls()
+        advanceTimeBy(1.minutes)
+        assertEquals(asked, kit.calls())
+    }
 }

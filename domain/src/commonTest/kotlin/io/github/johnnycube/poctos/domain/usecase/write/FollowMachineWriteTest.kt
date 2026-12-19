@@ -1,13 +1,22 @@
 package io.github.johnnycube.poctos.domain.usecase.write
 
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
+import io.github.johnnycube.poctos.domain.model.MachineType
+import io.github.johnnycube.poctos.domain.model.NodeIdentity
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.port.ClusterSession
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.poctos.domain.write.HeldMachine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -15,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -373,5 +383,84 @@ class FollowMachineWriteTest {
             readyAt = testScheduler.timeSource.markNow(),
         )
         assertEquals(6, resumed(again.cluster.id, node, before).toList().size)
+    }
+
+    /**
+     * The machine at the address of an accepted write says [identity] and is seen leaving [leavesAt] after the answer. The
+     * states of its follow, with when each came, and the kit.
+     */
+    private suspend fun TestScope.followed(
+        leavesAt: Duration,
+        identity: suspend () -> Outcome<NodeIdentity>,
+    ): Pair<List<Pair<Duration, FollowState>>, Int> {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        val session = object : ClusterSession by kit.session {
+            var asked = 0
+
+            override suspend fun identity(node: String?): Outcome<NodeIdentity> {
+                asked++
+                return identity()
+            }
+
+            override suspend fun machineStatus(node: String?): Outcome<MachineStatus> =
+                if (testScheduler.currentTime.milliseconds < leavesAt) status(MachineStage.REBOOTING) else running
+        }
+        val sessions = object : ClusterSessions by kit.sessions {
+            override suspend fun open(id: ClusterId): Outcome<ClusterSession> = Outcome.Success(session)
+        }
+        val follow = FollowMachineWrite(sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        val from = follow.start(MachineActionKind.REBOOT).copy(attempt = "attempt-1", held = HeldMachine(node, WriteKit.worker.hostname))
+        val states = follow(kit.cluster.id, node, from).map { testScheduler.currentTime.milliseconds to it }.take(400).toList()
+        return states to session.asked
+    }
+
+    private fun says(hostname: String) = Outcome.Success(NodeIdentity(hostname, MachineType.WORKER))
+
+    /** No look, and no question who it is, comes after the end: the flow ends with the first state of it. */
+    @Test
+    fun aMachineThatNeverGivesTheNameEndsUnconfirmedOnceTheHoldEnded() {
+        val answers = listOf(says("talos-other"), says(""), Outcome.Failure(TalosFailure.PermissionDenied("not authorized")))
+        for (answer in answers) runTest {
+            val (states, asked) = followed(leavesAt = 1.minutes) { answer }
+            val (at, last) = states.last()
+            assertEquals(FollowStep.UNCONFIRMED, last.step, "$answer")
+            assertTrue(last.done && last.late)
+            assertTrue(at in FollowMachineWrite.LATE_AFTER..(FollowMachineWrite.LATE_AFTER + FollowMachineWrite.POLL), "$at")
+            val before = states.dropLast(1).filter { (at, _) -> at >= 1.minutes }
+            assertEquals(setOf(FollowStep.SETTLING), before.map { (_, state) -> state.step }.toSet())
+            assertEquals(asked, 1 + before.count { (at, _) -> at >= 1.minutes + FollowMachineWrite.READY_FOR })
+        }
+    }
+
+    @Test
+    fun aMachineBackRightBeforeTheHoldEndsIsStillBack() = runTest {
+        val (states, _) = followed(leavesAt = 9.minutes + 55.seconds) { says(WriteKit.worker.hostname) }
+        val (at, last) = states.last()
+        assertEquals(FollowStep.BACK, last.step)
+        assertTrue(at > FollowMachineWrite.LATE_AFTER && last.late)
+        assertFalse(states.any { (_, state) -> state.step == FollowStep.UNCONFIRMED })
+    }
+
+    /** Another name this late is the end only after the fifteen seconds too: a machine that is ready for a moment says little. */
+    @Test
+    fun aMachineOfAnotherNameIsUnconfirmedOnlyOnceItStayedReady() = runTest {
+        val (states, _) = followed(leavesAt = 9.minutes + 55.seconds) { says("talos-other") }
+        val (at, last) = states.last()
+        assertEquals(FollowStep.UNCONFIRMED, last.step)
+        assertTrue(at >= 9.minutes + 55.seconds + FollowMachineWrite.READY_FOR, "$at")
+    }
+
+    /** The question runs while the 10 minutes end, and its answer counts; one that got none says nothing and is asked again. */
+    @Test
+    fun aReadUnderWayWhenTheHoldEndsIsWaitedForAndOneWithoutAnAnswerIsRepeated() = runTest {
+        var asked = 0
+        val (states, _) = followed(leavesAt = 9.minutes + 40.seconds) {
+            asked++
+            delay(10.seconds)
+            if (asked == 1) gone else says(WriteKit.worker.hostname)
+        }
+        assertEquals(FollowStep.BACK, states.last().second.step)
+        assertTrue(asked > 1)
+        assertFalse(states.any { (_, state) -> state.step == FollowStep.UNCONFIRMED })
     }
 }

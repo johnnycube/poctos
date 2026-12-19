@@ -128,6 +128,13 @@ object WriteSamples {
             follow = following(MachineActionKind.SHUTDOWN, FollowStep.MAYBE_OFF, failure = TalosFailure.Unauthenticated).copy(late = true),
         ),
     )
+    val unconfirmed = open.copy(
+        progress = WriteProgress(
+            MachineActionKind.REBOOT,
+            result = accepted,
+            follow = following(MachineActionKind.REBOOT, FollowStep.UNCONFIRMED, MachineStage.RUNNING).copy(late = true),
+        ),
+    )
     val noRestartSeen = open.copy(
         progress = WriteProgress(
             MachineActionKind.REBOOT,

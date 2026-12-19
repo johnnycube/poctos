@@ -115,6 +115,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_step_maybe_o
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_off
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_out_of_reach
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_settling
+import io.github.johnnycube.poctos.feature.machines.resources.write_step_unconfirmed
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_waiting
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_close_action
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_closed
@@ -625,10 +626,11 @@ private fun FollowSteps(host: String, follow: FollowState) {
         FollowStep.BACK -> HealthState.HEALTHY to stringResource(Res.string.write_step_back, host)
         FollowStep.OFF -> HealthState.SUSPENDED to stringResource(Res.string.write_step_off, host)
         FollowStep.MAYBE_OFF -> HealthState.UNKNOWN to stringResource(Res.string.write_step_maybe_off, host)
+        FollowStep.UNCONFIRMED -> HealthState.UNKNOWN to stringResource(Res.string.write_step_unconfirmed, host)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         StatusGlyph(state)
-        UntrustedText(words, SaidWhenItComes, style = MaterialTheme.typography.bodyMedium, maxLines = 4, allowLineBreaks = true)
+        UntrustedText(words, SaidWhenItComes, style = MaterialTheme.typography.bodyMedium, maxLines = 10, allowLineBreaks = true)
     }
     if (follow.noRestartSeen) {
         Text(stringResource(Res.string.write_progress_no_restart), SaidWhenItComes, style = MaterialTheme.typography.bodyMedium)

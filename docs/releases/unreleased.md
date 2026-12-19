@@ -15,6 +15,8 @@
   it was ready for a moment only.
 - Only the machine that was rebooted or shut down ends that wait. Another machine with its name, or one that got its address
   meanwhile, no longer does.
+- When the machine at that address gives another name, or none, poctos says after 10 minutes that yours may not be back, and
+  stops checking.
 - A reboot or shutdown confirmed after the write window had ended is in poctos's log too, as not sent.
 - The question about a write with an unknown outcome is also asked when it was sent through another import of the
   cluster, and is no longer hidden by a write to another machine that had the address, or by a later one that was not sent.

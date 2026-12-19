@@ -34,7 +34,8 @@ enum class FollowStep {
 
     /**
      * Running and ready again after it was seen leaving, for less than [FollowMachineWrite.READY_FOR]: it may go once more.
-     * Also for longer, while the node does not say that it is the machine whose hold would end.
+     * Also for longer, while the node does not say that it is the machine whose hold would end: until the hold ended
+     * ([UNCONFIRMED]).
      */
     SETTLING,
 
@@ -53,6 +54,12 @@ enum class FollowStep {
      * polls a machine that is off forever.
      */
     MAYBE_OFF,
+
+    /**
+     * Running and ready for [FollowMachineWrite.READY_FOR] as for [BACK], but the node gave another name than the write was
+     * confirmed for, or none, and the hold has ended: it may be another machine. The end.
+     */
+    UNCONFIRMED,
 }
 
 /**
@@ -87,7 +94,9 @@ data class FollowState(
     val readyAt: ComparableTimeMark? = null,
 ) {
     /** Nothing more is looked at. A machine that is probably off is, until late: someone may switch it on. */
-    val done: Boolean get() = step == FollowStep.BACK || (late && (step == FollowStep.OFF || step == FollowStep.MAYBE_OFF))
+    val done: Boolean
+        get() = step == FollowStep.BACK || step == FollowStep.UNCONFIRMED ||
+            (late && (step == FollowStep.OFF || step == FollowStep.MAYBE_OFF))
 
     /** Running and ready, never seen leaving, and late: "no restart seen", never "nothing happened". */
     val noRestartSeen: Boolean get() = late && !seenLeaving && step == FollowStep.WAITING
@@ -103,7 +112,8 @@ data class FollowState(
  *
  * A hold is found by address or name, so a follower may look at another machine: one that has the address now, or one of
  * the same name. Before "back" ends a hold, the node is asked who it is, and only the name the write was confirmed for
- * ends it; a node that says another name, or cannot say, does not, and is asked again. Two machines with one name are not
+ * ends it; a node that says another name, or cannot say, does not, and is asked again until the hold ended by itself: then
+ * the follow ends too, [FollowStep.UNCONFIRMED]. Two machines with one name are not
  * told apart by that, so a follower at another address than the write's starts without the departure seen there, and hands
  * on none of its own: it has to see the machine leave itself. A machine that came up at a new address is followed so too.
  *
@@ -149,7 +159,7 @@ class FollowMachineWrite(
             }
             if (status.showsLeaving()) seen.record(cluster, node, clock.now())
             state = next(state, status, asked)
-            if (state.step == FollowStep.BACK && !isHeld(state, cluster, node)) state = state.copy(step = FollowStep.SETTLING)
+            if (state.step == FollowStep.BACK) state = state.copy(step = confirmed(state, cluster, node))
             seen.settling(follower, cluster, node, state.readySince?.takeIf { !state.done }?.let { it + READY_FOR })
             state.attempt?.let { attempt ->
                 if (state.seenLeaving && node == state.held?.node) holds.sawLeaving(attempt)
@@ -160,11 +170,22 @@ class FollowMachineWrite(
         }
     }
 
-    /** Whether the node says it is the machine whose hold "back" would end; true when nothing is held. */
-    private suspend fun isHeld(state: FollowState, cluster: ClusterId, node: String): Boolean {
-        val held = state.held ?: return true
-        val session = (sessions.open(cluster) as? Outcome.Success)?.value ?: return false
-        return (session.identity(node) as? Outcome.Success)?.value?.hostname == held.hostname
+    /**
+     * What "back" is once the node was asked who it is: [FollowStep.BACK] if it is the machine whose hold that would end, or
+     * nothing is held. If it gives another name or none, it is asked again while the hold may stand, and [FollowState.late] is
+     * the end. A question that did not reach it says neither, so it is always asked again.
+     */
+    private suspend fun confirmed(state: FollowState, cluster: ClusterId, node: String): FollowStep {
+        val held = state.held ?: return FollowStep.BACK
+        val answer = when (val opened = sessions.open(cluster)) {
+            is Outcome.Failure -> return FollowStep.SETTLING
+            is Outcome.Success -> opened.value.identity(node)
+        }
+        return when {
+            answer is Outcome.Success && answer.value.hostname == held.hostname -> FollowStep.BACK
+            !state.late || (answer is Outcome.Failure && answer.failure.isConnectivity) -> FollowStep.SETTLING
+            else -> FollowStep.UNCONFIRMED
+        }
     }
 
     /** [state] after the look that was begun at [asked] and got [answer] just now. */

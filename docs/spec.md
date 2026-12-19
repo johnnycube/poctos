@@ -1907,7 +1907,9 @@ Three outcomes, each shown as such, never mixed:
   and ready. It ends when the node, after it was seen leaving, has been running and ready for 15 seconds without a break
   (`READY_FOR`): Talos can say ready, a look later not ready for its static pods, and ready again 15 seconds after that.
   Until then, and while the node does not say that it is the machine of the write, the view says that it answers again and that
-  poctos watches. Not ready, another stage, a failure, a lock and
+  poctos watches. If it has been ready that long, the 10 minutes are over and it gives another name or none, the follow ends
+  with "talos-worker-2 may not be back. The machine at this address gives another name, or none. poctos has stopped
+  checking."; a question that did not reach it is asked again first. Not ready, another stage, a failure, a lock and
   15 seconds without a look start them again; the hold on the machine ends with them, not before. After a shutdown, a node
   that no look reached for 30 seconds reads "No answer from talos-worker-2 for 30 seconds, so it is probably off. Power it
   on to bring it back." poctos looks on until 10 minutes have passed since the answer, so a node switched on by then

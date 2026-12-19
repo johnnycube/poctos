@@ -249,6 +249,7 @@
     <string name="write_step_back">%1$s is running and ready again.</string>
     <string name="write_step_off">No answer from %1$s for 30 seconds, so it is probably off. Power it on to bring it back.</string>
     <string name="write_step_maybe_off">%1$s could not be reached; it may be off. poctos stopped asking.</string>
+    <string name="write_step_unconfirmed">%1$s may not be back. The machine at this address gives another name, or none. poctos has stopped checking.</string>
     <string name="write_progress_late">%1$s is not back yet. poctos keeps looking.</string>
     <string name="write_progress_no_restart">No restart seen yet. A quick reboot can fall between two looks.</string>
     <string name="write_progress_poll_failed">The last look failed: %1$s</string>

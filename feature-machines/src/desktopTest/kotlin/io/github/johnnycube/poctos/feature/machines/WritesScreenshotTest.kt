@@ -164,6 +164,9 @@ class WritesScreenshotTest {
     fun progressMaybeOff() = over("write-progress-maybe-off", WriteSamples.maybeOff, phone)
 
     @Test
+    fun progressUnconfirmed() = over("write-progress-unconfirmed", WriteSamples.unconfirmed, phone)
+
+    @Test
     fun progressNoRestartSeen() = over("write-progress-no-restart-seen", WriteSamples.noRestartSeen, phone)
 
     @Test
