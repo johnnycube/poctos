@@ -34,12 +34,15 @@ verification are those of a Linux host. The Gradle wrapper fetches the rest.
 ### The first build
 
 poctos builds the Talos API client library, talos-kmp, from the folder beside it, so check both out side by side (from your
-fork, once you have one). CI builds against the library's `main`; a release against the tag in `.github/talos-kmp-ref`.
+fork, once you have one), the library at what this repository names: the release tag in `.github/talos-kmp-ref`, as in CI. If a
+change of yours needs a library change that is not released, name its commit, the full hash, in `.github/talos-kmp-dev-ref`. That
+file comes first while it is there, and no release is made with it.
 
 ```
 git clone https://github.com/johnnycube/talos-kmp
 git clone https://github.com/johnnycube/poctos
 cd poctos
+git -C ../talos-kmp checkout --detach "$(tools/library-ref.py)"
 export JAVA_HOME=<JDK 27>
 export ANDROID_HOME=<Android SDK>            # or a file local.properties here with the line sdk.dir=<Android SDK>
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0"

@@ -26,6 +26,7 @@ class CheckReleaseTest(unittest.TestCase):
             check.BUILD_FILE: self.build("1.0.0", 10),
             "docs/releases/v1.0.0.md": "poctos 1.0.0\n",
             ".github/talos-kmp-ref": "v0.5.0\n",
+            "gradle/libs.versions.toml": '[versions]\ntalos-kmp = "0.5.0" # the tag\n',
         })
 
     @staticmethod
@@ -100,6 +101,14 @@ class CheckReleaseTest(unittest.TestCase):
         for text in ("main\n", "v0.5.0\nv0.4.0\n", ""):
             self.commit(self.repo, {".github/talos-kmp-ref": text})
             self.assert_wrong("must hold one talos-kmp release tag")
+
+    def test_an_unreleased_library_is_refused(self):
+        self.commit(self.repo, {".github/talos-kmp-dev-ref": "0" * 40 + "\n"})
+        self.assert_wrong("talos-kmp-dev-ref names an unreleased talos-kmp")
+
+    def test_the_catalog_names_the_same_library(self):
+        self.commit(self.repo, {"gradle/libs.versions.toml": '[versions]\ntalos-kmp = "0.4.0"\n'})
+        self.assert_wrong("gradle/libs.versions.toml is 0.4.0, not 0.5.0")
 
     def test_the_library_stands_at_its_tag(self):
         self.commit(self.library, {"more.txt": "after the tag"})

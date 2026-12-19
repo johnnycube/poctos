@@ -103,9 +103,10 @@ shred -u talos-kmp-deploy talos-kmp-deploy.pub
    website" below. A 0.x release needs nothing there.
 
 2. **talos-kmp.** If the release needs a talos-kmp change, release talos-kmp first (bump its `version` in
-   `build.gradle.kts`, push a signed `v<version>` tag there), put the tag into `.github/talos-kmp-ref` and check the
+   `build.gradle.kts`, push a signed `v<version>` tag there), put the tag into `.github/talos-kmp-ref` and its version into
+   `gradle/libs.versions.toml`, delete `.github/talos-kmp-dev-ref` if there is one, and check the
    build against it: `git -C ../talos-kmp tag -v v0.1.1` and a local `./gradlew build` with `../talos-kmp` checked
-   out at the tag. A manual CI run can build against it too: `gh workflow run ci.yml -f talos-kmp-ref=v0.1.1`.
+   out at the tag. CI builds against the same tag.
 
 3. **Run the minified check** on an emulator, for every tag (see "The minified check"), with `../talos-kmp` checked
    out at the tag in `.github/talos-kmp-ref`: the walk counts for the library the release is built against.
@@ -114,7 +115,8 @@ shred -u talos-kmp-deploy talos-kmp-deploy.pub
 
 5. **Check the commit, then tag it,** signed, and push the tag. `tools/check-release.py` reads the commit, not the working
    tree. It refuses a tag that exists, missing notes, a `versionName` that is not the tag's, a `versionCode` that is not
-   higher than that of every earlier tag, and a `../talos-kmp` that does not stand at the tag in `.github/talos-kmp-ref`.
+   higher than that of every earlier tag, a `../talos-kmp` that does not stand at the tag in `.github/talos-kmp-ref`, another
+   library version in `gradle/libs.versions.toml`, and a `.github/talos-kmp-dev-ref`.
    It compares with the tags of this clone, so fetch them first:
 
    ```
@@ -496,9 +498,18 @@ can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 
 
 `.github/workflows/ci.yml` runs `./gradlew build` on Linux for every push to `main`, every pull request and on
 demand. It never signs: the release APK it builds is unsigned. It checks out this repository and johnnycube/talos-kmp
-side by side, because the app includes the library from `../talos-kmp`. The library ref is `main` unless the manual
-run's `talos-kmp-ref` input names a branch, tag or commit; the job summary records the library commit. `verify-release.yml` builds
-against the tag in `.github/talos-kmp-ref` only.
+side by side, because the app includes the library from `../talos-kmp`. Which library that is, the repository says itself, and
+`tools/library-ref.py` reads it: the tag in `.github/talos-kmp-ref`, the one a release ships with. So a pull request is judged on its
+own change, and an older commit still builds. The script also checks that `talos-kmp` in `gradle/libs.versions.toml` is the version of
+that tag.
+
+While the app needs a library change that has no release yet, the file `.github/talos-kmp-dev-ref` holds the full hash of the
+library's commit, and everything builds against that. `tools/check-release.py` and `verify-release.yml` refuse a commit that has the
+file: release the library, put its tag into the two other places, and delete it.
+
+A push to `main` also builds against the library's `main`, in a job of its own that may fail: it shows what the next library
+release would break here, and fails no run. A manual run can name any branch, tag or commit of the library in its `talos-kmp-ref`
+input. The job summary records the library commit. `verify-release.yml` builds against the tag in `.github/talos-kmp-ref` only.
 
 A pull request from a fork gets no secret, so the build needs none. While talos-kmp is private, though, a workflow's own
 token cannot read it, and both workflows check it out with the read-only deploy key `TALOS_KMP_DEPLOY_KEY`. Without that
@@ -509,4 +520,5 @@ lines. If Dependabot is enabled before that, add the deploy key as a Dependabot 
 Both workflows run on Linux only. Their permissions are `contents: read`, every action is pinned to a commit with its release in a comment, the same pins as pock8s,
 checkouts do not persist credentials, and `setup-gradle` validates the wrapper jars. Gradle checks every dependency
 against `gradle/verification-metadata.xml` (see `CONTRIBUTING.md`, "Dependencies"). On failure, test reports, lint reports and the
-screenshot differences are uploaded as the `reports` artifact.
+screenshot differences are uploaded as the artifact `reports-named`, or
+`reports-main` for the job against the library's `main`.

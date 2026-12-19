@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
     inputs:
       talos-kmp-ref:
-        description: Branch, tag or commit of johnnycube/talos-kmp to build against
+        description: Branch, tag or commit of johnnycube/talos-kmp to build against; empty for the one this repository names
         type: string
         required: false
-        default: main
+        default: ''
 
 # The job only reads, and it never signs: its release APK is unsigned. No workflow signs or publishes: the
 # maintainer does, on their own computer (docs/RELEASING.md).
@@ -33,14 +33,23 @@ defaults:
 # The app includes the client library as a composite build from ../talos-kmp, so the library is checked out beside the
 # app. While talos-kmp is private the checkout uses the read-only deploy key in the secret TALOS_KMP_DEPLOY_KEY, which a
 # pull request from a fork does not get. Once talos-kmp is public no secret is needed (docs/RELEASING.md, "CI").
-# CI builds against talos-kmp's main; a release builds against the talos-kmp tag in .github/talos-kmp-ref.
+# CI builds against the library this repository names (tools/library-ref.py): the tag in .github/talos-kmp-ref, which a
+# release ships with, or the commit in .github/talos-kmp-dev-ref while the app needs a library change that has no release yet.
+# So a change of the library's main turns no pull request red. What its main would break shows in an advisory job of its own,
+# on main only.
 # Linux only: the app ships for Android.
 
 jobs:
   build:
-    name: Build, test, lint and assemble (Linux)
+    name: ${{ matrix.library == 'main' && 'Against the main of talos-kmp (advisory)' || 'Build, test, lint and assemble (Linux)' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    # The library's main is ahead of what this commit names: its failure is news for the maintainer, not a fault here.
+    continue-on-error: ${{ matrix.library == 'main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        library: ${{ fromJSON(github.event_name == 'push' && '["named", "main"]' || '["named"]') }}
     steps:
       # With the key, or with a library that anyone can read, the build goes on. Otherwise it stops here and says why,
       # rather than at a checkout that finds no repository.
@@ -64,11 +73,23 @@ jobs:
           path: poctos
           persist-credentials: false
 
+      # Also holds the version in gradle/libs.versions.toml to the tag.
+      - name: Read which talos-kmp to build against
+        id: library
+        env:
+          LIBRARY: ${{ matrix.library }}
+          ASKED: ${{ inputs.talos-kmp-ref }}
+        run: |
+          ref="$(python3 poctos/tools/library-ref.py)"
+          if [[ "$LIBRARY" == "main" ]]; then ref=main; fi
+          if [[ -n "$ASKED" ]]; then ref="$ASKED"; fi
+          printf 'ref=%s\n' "$ref" >> "$GITHUB_OUTPUT"
+
       - name: Check out talos-kmp
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: johnnycube/talos-kmp
-          ref: ${{ inputs.talos-kmp-ref || 'main' }}
+          ref: ${{ steps.library.outputs.ref }}
           path: talos-kmp
           # Empty without the secret: then the checkout uses the workflow's own token, which can read a public repository.
           ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
@@ -85,6 +106,7 @@ jobs:
         run: |
           python3 tools/compare_apks_test.py
           python3 tools/check_release_test.py
+          python3 tools/library_ref_test.py
 
       - name: Set up JDK 27
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -149,7 +171,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports
+          name: reports-${{ matrix.library }}
           path: |
             poctos/**/build/reports/
             poctos/**/build/test-results/

@@ -9,7 +9,9 @@ It reads the commit HEAD, not the working tree, since that is what the tag will 
 - docs/releases/<tag>.md holds the release notes,
 - versionName in app-android/build.gradle.kts is the tag's version,
 - versionCode is higher than in every release tag of this clone: Android installs no lower one over a higher one,
-- .github/talos-kmp-ref names one release tag of talos-kmp, ../talos-kmp stands at that tag, and its version is the same.
+- .github/talos-kmp-ref names one release tag of talos-kmp, ../talos-kmp stands at that tag, its version is the same, and so is
+  the one in gradle/libs.versions.toml,
+- there is no .github/talos-kmp-dev-ref: it names a library that is not released.
 
 Exit code: 0 everything fits, 1 something does not. Python 3 and git are enough.
 """
@@ -69,11 +71,16 @@ def problems(repo, library, tag):
     else:
         found.append(f"versionCode {code}, after {max(codes)[0]} of {max(codes)[1]}.")
 
+    if git(repo, "cat-file", "-e", "HEAD:.github/talos-kmp-dev-ref") is not None:
+        wrong.append(".github/talos-kmp-dev-ref names an unreleased talos-kmp. Release the library, name its tag and delete the file.")
     lines = (git(repo, "show", "HEAD:.github/talos-kmp-ref") or "").splitlines()
     if len(lines) != 1 or not TAG.fullmatch(lines[0]):
         wrong.append(".github/talos-kmp-ref must hold one talos-kmp release tag like v1.2.3 and nothing else.")
         return wrong, found
     ref = lines[0]
+    catalog = re.findall(r'^talos-kmp = "([^"]*)"', git(repo, "show", "HEAD:gradle/libs.versions.toml") or "", re.MULTILINE)
+    if catalog != [ref[1:]]:
+        wrong.append(f"talos-kmp in gradle/libs.versions.toml is {', '.join(catalog) or 'not there'}, not {ref[1:]}.")
     wanted, head = git(library, "rev-parse", f"refs/tags/{ref}^{{commit}}"), git(library, "rev-parse", "HEAD")
     if wanted is None or wanted != head:
         wrong.append(f"{library} does not stand at its tag {ref}.")
