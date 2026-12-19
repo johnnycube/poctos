@@ -5,6 +5,11 @@
 
 ## Changed
 
+- New colours: greys without a tint, and petrol, the colour of poctos, for the main button, what is selected or switched on, the
+  focus and progress. The signs and colours of a machine's state stay as they were. The logo and the app icon are petrol too.
+- **Add cluster** is in one place on a screen: at the bottom on a phone, at the foot of the rail on a tablet, and as the button of
+  a Home without clusters, where it read **Import a talosconfig**.
+- **Every 30 s** is lighter while it is off, an empty box and its label, and nothing moves when you turn it on.
 - **About** warns that poctos can reboot and shut down real machines, that you are responsible for what you do with it and that
   it comes without warranty. It also says that poctos is unofficial, not affiliated with or endorsed by Sidero Labs or the
   Kubernetes project.

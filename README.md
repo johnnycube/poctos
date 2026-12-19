@@ -18,6 +18,21 @@ warranty.
 
 poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Labs or the Kubernetes project.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="feature-shell/screenshots/home/compact-dark.png">
+    <img src="feature-shell/screenshots/home/compact-light.png" alt="Clusters: basement can change machines and its certificate expires soon, edge-admin can reset the cluster and its certificate has expired, homelab is read-only" width="30%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="feature-machines/screenshots/members/compact-dark.png">
+    <img src="feature-machines/screenshots/members/compact-light.png" alt="Machines of a cluster: its health is Warning, two control plane machines are ready, one cannot be reached, one worker is still asked and one has an unhealthy kubelet" width="30%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="feature-machines/screenshots/machine-long-hostname/compact-dark.png">
+    <img src="feature-machines/screenshots/machine-long-hostname/compact-light.png" alt="One control plane machine: running and ready, with nine running services, then etcd" width="30%">
+  </picture>
+</p>
+
 ## Status: 0.7.0
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write

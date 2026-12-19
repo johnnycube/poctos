@@ -19,7 +19,7 @@ takes over from there is written down here. This document describes the app as b
 | Same modules, same rules as pock8s | Two apps, one way of working: who knows one, as a user or in the code, knows the other |
 | Writes come in 0.6, and only two: reboot, shutdown | Every cluster counts as production and the window lasts 10 minutes. The upgrade waits for after 1.0: done wrong it can cost the cluster, so it needs more experience with writes first. See "Writes" and `docs/ROADMAP.md` |
 | One write window per cluster; reboot and shutdown each confirmed by the typed full hostname; no force, staged upgrade or power cycle | Opening one cluster says nothing about another; a typed name cannot be given by accident. Force, the staged upgrade and the power cycle wait for after 1.0. See "Writes" |
-| Sibling look: shared structure, own ink accent and squared forms | The apps read as one developer's through the mark, type, status vocabulary and structure; no accent hue, warm graphite and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
+| Sibling look: shared structure, own petrol accent and squared forms | The apps read as one developer's through the mark, type, status vocabulary and structure; petrol and squared slabs mark poctos as the other app. See "Look: the sibling contract" |
 | Removing a cluster is behind Manage on Home, as in pock8s | poctos follows pock8s, which has no Remove on Home's rows. Both apps reach removal through **Manage** in Home's title. See "Routes" |
 | Tablet layouts as in pock8s: a table for lists, a detail in two columns | A stretched phone layout is a defect in both apps. See "Member list", "Machine screen" and "Look: the sibling contract" |
 | "Every 30 s" pauses only on what asking again repeats | A node that reboots comes back, so failures of the connection keep the polling; every endpoint refused for TLS 1.3, or the client certificate refused, pause it. See "Refresh" |
@@ -108,8 +108,13 @@ returns to the list. A log or an area drills from its machine the same way, and 
 replaces it, so Back returns to the machine; both are a `MachineChild`, shown beside their machine on medium and
 expanded windows, with the machine's node in the chrome. A route never carries a line of a log. A single imported cluster opens its members; several go to Home.
 
-Home's rows carry no Remove, as in pock8s: **Manage** in the title, beside **Add
-cluster**, turns Home into its Manage mode, where every row shows **Remove** and opens nothing, and the action reads
+One screen offers one way to add a cluster, always in the words **Add cluster** (`ShellState.offersAdd`). It is in the
+dock, in the place of the cluster chip while no cluster is open: at the bottom, where the thumb is, whole at every font
+size and at hand on a Home with many clusters, too. On wide windows it is at the foot of the rail, on every screen. A Home
+without clusters has one button for it under the words that explain it, so the dock and the rail offer none there, nor while
+the import is open. Back from the import returns the focus to it.
+
+Home's rows carry no Remove, as in pock8s: **Manage** in the title turns Home into its Manage mode, where every row shows **Remove** and opens nothing, and the action reads
 **Done**. Done, Back and Esc leave the mode; Back and Esc first close an open removal question. Removing asks first,
 as before, and the mode stays on for the next cluster until the last one is gone, however it went (a vault reset
 too). Opening a cluster, adding one or the Home button end the mode. It is saved with the drill stack, so rotation and
@@ -918,8 +923,8 @@ A list or pane with nothing to show says why, never with made-up rows. One compo
 ui-kit's `EmptyState` (and `EmptyPane`, which centres it in the space it has and scrolls when it does not fit), has the
 same shape in both apps: an icon of the app's set (40 dp, muted), a short title, one sentence that says why the list is
 empty and what to do, and at most one action under it. TalkBack reads the title and the sentence as one heading; the
-action is its own stop. The muted sentence has a contrast of 5.7:1 in the light theme, 6.9:1 in the dark one and
-8.3:1 in true black. The cases are told apart:
+action is its own stop. The muted sentence has a contrast of 5.9:1 in the light theme, 7.2:1 in the dark one and
+8.6:1 in true black. The cases are told apart:
 
 - **Nothing exists yet**: the member list with no machine in discovery, a machine's area the node answered with
   nothing, a log without a line yet or one that ended without a line (**Follow again**).
@@ -938,8 +943,8 @@ difference says something, and nowhere else.
 
 **Shared, kept the same in both apps:**
 
-- The mark: dark tile, violet container, ink glyph and the green dot of a healthy node, built the same way
-  (`branding/`). The violet stays in the mark; the app itself has no accent hue.
+- The mark: dark tile, a container in the app's own colour, ink glyph and the green dot of a healthy node, built the
+  same way (`branding/`).
 - Type: Atkinson Hyperlegible Next for text and the same type scale, size and line height in sp: display 28/34,
   headline 24/30 and 22/28, title 20/26, 16/22 and 14/20, body 16/24, 15/22 and 13/18, label 14/20, 13/18 and 12/16.
   A monospace face for everything a machine names.
@@ -956,17 +961,22 @@ difference says something, and nowhere else.
 
 **poctos's own, on purpose:**
 
-- No accent hue. The accent is the ink itself: the text colour (`accent` = `DBD5CE` dark, `241D16` light). pock8s has
-  violet.
-- Warm graphite neutrals (canvas `1D1916`, light `F2F0ED`) where pock8s is cool slate.
+- Petrol as the accent (`accent` = `00687A` light, `56C7D9` dark), used sparingly. It marks the edge and the tint of
+  the primary button and of a log's button back to the newest line, a selected row, tile or context, a switched-on
+  chip, a ticked checkbox, the focus ring, a field with the focus, the cursor and selected text, the matches of a
+  log's filter, and progress. Text actions, links, **Show all** and the memory bar are ink. Nothing that shows a state
+  takes petrol, so the other colours on a screen are the states of its machines. pock8s gets Kubernetes blue in the
+  same places (`2B55CC` light, `8FA8FF` dark); that is decided (19 December 2026) and comes with its own change.
+- Greys without a tint (canvas `191919` dark, `F2F2F2` light). Until 0.7 they were a warm graphite and the accent was the
+  ink. pock8s gets the same greys with its blue; they are then shared.
 - Squared forms: radii of 2 dp (marks), 4 dp (controls) and 8 dp (cards, sheets), where pock8s is rounder (8 to 14 dp
   and pills).
-- Actions told apart by form, not by colour: a primary action is an ink edge with a faint ink tint and a semibold
+- Actions told apart by form, not by colour: a primary action is a petrol edge with a faint petrol tint and a semibold
   label (`PrimaryButton`); a secondary one has the `outline` edge (`SecondaryButton`); an action inside a row is a
-  smaller outlined slab (`RowAction`); a stand-alone text action (Add cluster, Manage, Show all, Start over, Cancel in
+  smaller outlined slab (`RowAction`); a stand-alone text action (Manage, About, Show all, Start over, Cancel in
   a dialog, Sort on the member rows) is underlined (`TextAction`), and nothing else is. Removing a cluster is the one
   filled button, in the failed colour (`DestructiveButton`).
-- A visible focus ring for keyboard and switch access: 2 dp of ink, 4 dp outside the control (`Modifier.focusRing`).
+- A visible focus ring for keyboard and switch access: 2 dp of petrol, 4 dp outside the control (`Modifier.focusRing`).
 - Under a pointer a row or a button has a faint tint of ink (`Modifier.hoverTint` and Material's own), and an icon-only
   button shows its description as a tooltip ("Keys and pointer").
 - The monospace face is JetBrains Mono Nerd Font Mono, built without ligatures and with the slashed zero by
@@ -980,25 +990,28 @@ at ab9df73.
 
 | What | poctos | pock8s | Why |
 | --- | --- | --- | --- |
-| Accent | the ink: `241D16` light, `DBD5CE` dark | violet | poctos is told apart by having no hue |
-| Neutrals | warm graphite (canvas `F2F0ED`, `1D1916`) | cool slate | the same |
-| Radii | 2, 4, 8 dp | 8 to 14 dp and pills | squared forms, the same |
+| Accent | petrol: `00687A` light, `56C7D9` dark | violet, Kubernetes blue decided | each app has one hue of its own, and they are told apart by it |
+| Neutrals | grey without a tint (canvas `F2F2F2`, `191919`) | cool slate, the greys of poctos decided | temporary: shared again when pock8s takes them |
+| Radii | 2, 4, 8 dp | 8 to 14 dp and pills | squared forms tell the apps apart beside the hue |
 | List row minimum | 72 dp (`Dimensions.ListRowMinHeight`) | 64 dp on Home | a poctos row holds three lines: name, address and version, status |
 | Mono sizes | `mono` 14/22, `monoSmall` 12/18, `code` 14/20, `command` 16/24 sp | 15/22, 13/18, 15/20, 17/24 sp | JetBrains Mono has a larger x-height than Atkinson Hyperlegible Mono, so one sp less gives the same visual size. Temporary: shared again when pock8s takes the same face |
 | `fingerprint` style | 13/20 sp | none | pock8s shows no CA fingerprint |
-| Healthy, light theme | `157B4D` | `1B7F50` | `1B7F50` is 4.40:1 on the warm canvas `F2F0ED`, under the 4.5:1 that status text needs; `157B4D` is 4.65:1. The dark Healthy, `4FC48C`, is the same in both |
-| Focus ring | 2 dp of ink, 4 dp outside the control | none of its own | without a hue, Material's focus tint is too faint to see |
-| Action forms | told apart by form (above) | Material's filled, outlined and text buttons, the filled and text ones in violet | follows from having no accent hue |
+| Healthy, light theme | `157B4D` | `1B7F50` | `1B7F50` is 4.46:1 on the canvas `F2F2F2`, under the 4.5:1 that status text needs; `157B4D` is 4.72:1. The dark Healthy, `4FC48C`, is the same in both |
+| Focus ring | 2 dp of petrol, 4 dp outside the control | none of its own | Material's focus tint is too faint to see |
+| Action forms | told apart by form (above) | Material's filled, outlined and text buttons, the filled and text ones in violet | a rank that is said by form needs no colour to be read |
 | `terminal` style | 12 sp on a whole-pixel cell | none | box drawing and TUIs in logs need cells that meet without seams |
 | When a list is a table | by the list's own width: 520 dp for the table, 840 dp for every column, both times the font scale | by the window size class and whether the detail pane is open | poctos's list beside a machine is narrower than pock8s's (38 % against 58 %); four columns at 450 dp broke every hostname, and so did a table at twice the font size |
 | When a detail has two columns | from 640 dp of its own, times the font scale | from 840 dp of its own | poctos's parts are short; on a 1280 dp tablet the machine beside the list has about 740 dp, so 840 dp would never show the columns |
 | Table rows | at least 48 dp, growing with their content | 48 dp | a node's failure and a status reason wrap in their cell, and the text grows with the font size |
-| Sorted header | ink and semibold, with the chevron | violet, with the chevron | no accent hue |
+| Sorted header | ink and semibold, with the chevron | violet, with the chevron | petrol marks what is selected; the chevron says the sort |
 | Two targets per row | none: a row opens its machine | body drills, info zone opens the detail | a machine has nothing to drill into |
 | Refresh key | Ctrl+R | none | a machine's state is what the app is opened for; a bare letter beside Reboot would be too easy |
 | Command key | Ctrl alone | Ctrl or Command | Android keeps the Meta key for itself, its shortcut overview among others |
 | Esc | closes the top sheet, then goes back | goes back | a sheet left open over the screen before |
 | Keys while a sheet is open | Esc alone | not limited | a write's confirmation may be open |
+| Where a cluster is added | one place on a screen (above, "Routes") | in the title of Home and in the rail | two ways to one thing side by side said nothing |
+| Add in the rail | the plus with its words under it | the plus | it is the only way on a wide window |
+| A setting in a title ("Every 30 s") | `SettingToggle`: an empty box and a muted label while off, the switched-on chip while on | none | off, it must weigh less than the title |
 | Tooltip | on icon-only buttons | none | a pointer has no other way to the name |
 | Arrow keys in a list | move between the rows and stop at the ends | none | a keyboard walks a table row by row; Tab alone also stops at every **Show all** |
 
@@ -1021,31 +1034,32 @@ mark and the focus ring 3:1 (WCAG 1.4.3, 1.4.11).
 
 | Pair | Needs | Dark | True black | Light |
 | --- | --- | --- | --- | --- |
-| Body text on canvas, surface, raised | 4.5 | 11.91 | 15.34 | 14.63 |
-| Muted text (second lines, labels) | 4.5 | 5.71 | 7.36 | 5.74 |
-| Ink accent as text (text actions, Show all) | 4.5 | 9.96 | 12.83 | 14.63 |
-| Control edge `outline` (secondary, row action, chips, fields) | 3.0 | 3.05 | 3.93 | 3.10 |
-| Ink accent as a mark (focus ring, selected edge, progress) | 3.0 | 9.96 | 12.83 | 14.63 |
-| Primary label on its tint | 4.5 | 8.31 | 10.57 | 11.99 |
-| Primary edge on its tint | 3.0 | 6.95 | 8.84 | 11.99 |
-| Status colour as glyph | 3.0 | 4.75 | 6.11 | 4.65 |
-| Status colour as text | 4.5 | 4.75 | 6.11 | 4.65 |
-| Text on a selected row or rail tile | 4.5 | 8.76 | 11.77 | 12.57 |
-| Muted text on a selected member row | 4.5 | 5.15 | 6.85 | 4.94 |
-| Selected edge and status glyphs on a selection | 3.0 | 3.49 | 4.69 | 3.99 |
-| Text on a selected chip | 4.5 | 7.08 | 9.42 | 10.62 |
-| Check mark on a checked box | 3.0 | 11.99 | 12.82 | 14.63 |
-| Label on the failed (destructive) fill | 4.5 | 5.71 | 6.87 | 5.60 |
-| Text on the escape tint | 4.5 | 8.60 | 9.97 | 10.88 |
-| Selection tint against its neighbour (the edge carries the state) | info | 1.33 | 1.21 | 1.16 |
-| Primary tint against its ground (the edge carries the boundary) | info | 1.41 | 1.33 | 1.22 |
-| Divider `line` on canvas (decorative) | info | 1.65 | 1.61 | 1.34 |
+| Body text, text actions and links on canvas, surface, raised | 4.5 | 12.09 | 15.57 | 15.38 |
+| Muted text (second lines, labels) | 4.5 | 5.97 | 7.69 | 5.97 |
+| Control edge `outline` (secondary, row action, chips, fields) | 3.0 | 3.38 | 4.36 | 3.20 |
+| Petrol as text (the label of a field with the focus) | 4.5 | 7.32 | 9.42 | 5.75 |
+| Petrol as a mark (focus ring, selected edge, progress) | 3.0 | 7.32 | 9.42 | 5.75 |
+| Primary label on its tint | 4.5 | 8.30 | 11.03 | 12.56 |
+| Primary edge on its tint | 3.0 | 5.02 | 6.68 | 4.69 |
+| Status colour as glyph | 3.0 | 4.75 | 6.12 | 4.72 |
+| Status colour as text | 4.5 | 4.75 | 6.12 | 4.72 |
+| Text on a selected row or rail tile | 4.5 | 9.13 | 12.04 | 13.54 |
+| Muted text on a selected member row | 4.5 | 5.48 | 7.18 | 5.25 |
+| Selected edge and status glyphs on a selection | 3.0 | 3.59 | 4.74 | 4.15 |
+| Text on a selected chip | 4.5 | 7.30 | 9.62 | 12.03 |
+| Petrol edge of a selected chip on its tint | 3.0 | 5.32 | 7.02 | 4.49 |
+| Check mark on a checked box | 3.0 | 8.00 | 8.00 | 6.43 |
+| Label on the failed (destructive) fill | 4.5 | 5.75 | 5.75 | 5.60 |
+| Text on the escape tint | 4.5 | 8.22 | 9.31 | 11.39 |
+| Selection tint against its neighbour (the edge carries the state) | info | 1.32 | 1.29 | 1.14 |
+| Primary tint against its ground (the edge carries the boundary) | info | 1.45 | 1.41 | 1.23 |
+| Divider `line` on canvas (decorative) | info | 1.61 | 1.59 | 1.32 |
 
-The tints carry no state alone: a selected row has an ink bar at its start, a selected rail tile a 2 dp ink edge, a
-primary button its ink edge, a checked box its mark. Disabled controls are exempt and drawn at 38 % of the text
+The tints carry no state alone: a selected row has a petrol bar at its start, a selected rail tile a 2 dp petrol edge, a
+primary button its petrol edge, a checked box its mark. Disabled controls are exempt and drawn at 38 % of the text
 colour.
 
-Never draw the `outline` edge on a selection: on a selected row it falls to 2.76:1 in dark and 2.66:1 in light (true black keeps 3.66:1).
+Never draw the `outline` edge on a selection: on a selected row it falls to 2.82:1 in light (dark keeps 3.10:1, true black 4.07:1).
 A selected chip or context choice takes the accent for its edge instead, and no selected row holds an outlined
 control.
 
