@@ -21,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -111,33 +112,29 @@ fun ShellScreen(
         Box(Modifier.offersKeys(shellKeys(state, onIntent), SHELL_RANK))
         // The bars, and on a phone held sideways the camera, which would stand in the middle of a line.
         val clear = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-        if (usesRail(layoutClass, short)) {
-            val typing = rememberTypingInLittleHeight()
-            Row(Modifier.fillMaxSize()) {
-                ContextRail(state.bar, state.rail, actions)
-                Column(Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(clear.only(WindowInsetsSides.Top))) {
-                    if (!typing) ContextBreadcrumb(state.bar, actions)
-                    PaneArea(
-                        state,
-                        screens,
-                        layoutClass,
-                        content,
-                        emptyDetail,
-                        Modifier.weight(1f).windowInsetsPadding(clear.only(WindowInsetsSides.End)),
-                    )
+        val rail = usesRail(layoutClass, short)
+        val typing = rememberTypingInLittleHeight()
+        // One place for the panes in every layout, with the rail or with the dock: saved state is found again by its place.
+        Row(Modifier.fillMaxSize()) {
+            if (rail) ContextRail(state.bar, state.rail, actions)
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                if (rail && !typing) {
+                    Box(Modifier.windowInsetsPadding(clear.only(WindowInsetsSides.Top))) { ContextBreadcrumb(state.bar, actions) }
                 }
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
+                val edges = when {
+                    !rail -> WindowInsetsSides.Horizontal + WindowInsetsSides.Top
+                    typing -> WindowInsetsSides.End + WindowInsetsSides.Top
+                    else -> WindowInsetsSides.End
+                }
                 PaneArea(
                     state,
                     screens,
                     layoutClass,
                     content,
                     emptyDetail,
-                    Modifier.weight(1f).windowInsetsPadding(clear.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
+                    Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(clear.only(edges)),
                 )
-                ContextDock(state.bar, actions)
+                if (!rail) ContextDock(state.bar, actions)
             }
         }
         state.confirmRemoval?.let { RemovalQuestion(it, layoutClass, onIntent, removeFocus) }
@@ -185,9 +182,13 @@ private fun actionsOf(state: ShellState, onIntent: (ShellIntent) -> Unit, memory
 )
 
 /**
- * One or two panes from the drill stack. Each route keeps its saveable state (scroll position) while it is off screen,
- * so popping back or resizing restores it, until the route is closed: opened again it starts at its top. Each pane slot
- * has its own [PaneHandoff], so a new machine beside the list can keep showing the old one until its first answer arrives.
+ * One or two panes from the drill stack. Each route keeps its saveable state (scroll position, an open sort sheet) while it
+ * is off screen, so popping back, resizing or turning the device restores it, until the route is closed: opened again it
+ * starts at its top. Each pane slot has its own [PaneHandoff], so a new machine beside the list can keep showing the old one
+ * until its first answer arrives.
+ *
+ * Saved state is found again by its place in the composition, so a screen has the same one alone, first and second: one
+ * loop draws them, by their route.
  */
 @Composable
 private fun PaneArea(
@@ -205,35 +206,29 @@ private fun PaneArea(
         (before.value - screens.toSet()).forEach(holder::removeState)
         before.value = screens
     }
-    val primaryHandoff = remember { PaneHandoff() }
-    val secondaryHandoff = remember { PaneHandoff() }
-    val pane: @Composable (Route, PaneHandoff) -> Unit = { route, handoff ->
-        CompositionLocalProvider(LocalPaneHandoff provides handoff) {
-            holder.SaveableStateProvider(route.toString()) { routeContent(route) }
-        }
-    }
+    val handoffs = remember { listOf(PaneHandoff(), PaneHandoff()) }
     val secondary = panes.secondary
-    if (secondary == null && !panes.emptyDetail) {
-        KeyPane(0, modifier.fillMaxWidth().testTag(ShellTags.PRIMARY_PANE), panes.primary.toString()) {
-            pane(panes.primary, primaryHandoff)
+    // The list keeps the narrower share beside a machine, which has the long values. On medium the empty pane gets the
+    // same share, so opening a machine moves nothing; on expanded the list has pock8s's 1.4 to 1 beside the empty
+    // pane, so a tablet shows the table, and goes to its rows when a machine opens.
+    val listShare = PaneShares.list(layoutClass, machineOpen = secondary != null)
+    val shares = if (secondary != null || panes.emptyDetail) listOf(listShare, 1f - listShare) else listOf(1f)
+    Row(modifier) {
+        listOfNotNull(panes.primary, secondary).forEachIndexed { rank, route ->
+            key(route.toString()) {
+                if (rank > 0) VerticalDivider(color = PoctosTheme.colors.line)
+                val tag = if (rank == 0) ShellTags.PRIMARY_PANE else ShellTags.SECONDARY_PANE
+                KeyPane(rank, Modifier.weight(shares[rank]).fillMaxHeight().testTag(tag), route.toString()) {
+                    CompositionLocalProvider(LocalPaneHandoff provides handoffs[rank]) {
+                        holder.SaveableStateProvider(route.toString()) { routeContent(route) }
+                    }
+                }
+            }
         }
-    } else {
-        // The list keeps the narrower share beside a machine, which has the long values. On medium the empty pane gets the
-        // same share, so opening a machine moves nothing; on expanded the list has pock8s's 1.4 to 1 beside the empty
-        // pane, so a tablet shows the table, and goes to its rows when a machine opens.
-        val listShare = PaneShares.list(layoutClass, machineOpen = secondary != null)
-        Row(modifier.fillMaxWidth()) {
-            KeyPane(0, Modifier.weight(listShare).fillMaxHeight().testTag(ShellTags.PRIMARY_PANE), panes.primary.toString()) {
-                pane(panes.primary, primaryHandoff)
-            }
+        // The empty pane has nothing to press, so it is no place for the focus.
+        if (secondary == null && panes.emptyDetail) {
             VerticalDivider(color = PoctosTheme.colors.line)
-            val beside = Modifier.weight(1f - listShare).fillMaxHeight().testTag(ShellTags.SECONDARY_PANE)
-            // The empty pane has nothing to press, so it is no place for the focus.
-            if (secondary != null) {
-                KeyPane(1, beside, secondary.toString()) { pane(secondary, secondaryHandoff) }
-            } else {
-                Box(beside) { emptyDetail(panes.primary) }
-            }
+            Box(Modifier.weight(shares[1]).fillMaxHeight().testTag(ShellTags.SECONDARY_PANE)) { emptyDetail(panes.primary) }
         }
     }
 }

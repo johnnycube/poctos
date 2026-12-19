@@ -8,6 +8,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
+import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -143,6 +145,37 @@ class PanesUiTest {
         state = withMachine
         waitForIdle()
         onNodeWithText("line 0").assertIsDisplayed()
+    }
+
+    /** The layouts are other places of the composition; what a screen saved is found again in each, as Android saves it. */
+    @Test
+    fun whatAScreenSavedSurvivesATurnIntoEveryOtherLayout() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        val tester = RecreationTester(this)
+        var layout by mutableStateOf(LayoutClass.EXPANDED)
+        tester.setContent {
+            PoctosTheme {
+                ProvideLayoutClass(layout) {
+                    ShellScreen(withMachine, onIntent = {}, routeContent = { route ->
+                        val tag = if (route is Route.Machine) MACHINE else LIST
+                        var taps by rememberSaveable { mutableStateOf(0) }
+                        TextButton(onClick = { taps++ }, modifier = Modifier.testTag(tag)) { Text("$tag $taps") }
+                    })
+                }
+            }
+        }
+        listOf(LIST, MACHINE).forEach { onNodeWithTag(it).performSemanticsAction(SemanticsActions.OnClick) }
+        for (next in listOf(LayoutClass.MEDIUM, LayoutClass.EXPANDED, LayoutClass.COMPACT, LayoutClass.MEDIUM)) {
+            tester.recreate { layout = next }
+            onNodeWithText("$MACHINE 1").assertExists()
+            if (next != LayoutClass.COMPACT) onNodeWithText("$LIST 1").assertExists()
+        }
+        // The same without a new activity, as a split screen that is dragged.
+        for (next in listOf(LayoutClass.EXPANDED, LayoutClass.COMPACT, LayoutClass.MEDIUM)) {
+            layout = next
+            waitForIdle()
+            onNodeWithText("$MACHINE 1").assertExists()
+        }
+        onNodeWithText("$LIST 1").assertExists()
     }
 
     /** A screen reader reads a pane to its end before the next, and both before the rail and the breadcrumb. */
