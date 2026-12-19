@@ -15,6 +15,11 @@
     <string name="members_nothing_to_open_failed">The list of machines could not be read. Once it loads, choose a machine to see it here.</string>
     <string name="members_nothing_to_open_empty">Discovery lists no machines, so there is none to open here.</string>
     <string name="members_status_loading">Asking</string>
+    <!-- Under the title while the last refresh of the list failed; the failure itself leads the list. -->
+    <string name="members_refresh_failed">The last refresh failed. The machines show their last answers.</string>
+    <!-- A machine's status from before a refresh that failed: "Last answer: Ready". -->
+    <string name="members_last_answer">Last answer: %1$s</string>
+    <string name="members_no_answer_yet">No answer yet</string>
     <string name="machine_control_plane">control plane</string>
     <string name="machine_worker">worker</string>
     <string name="machine_unknown_type">unknown role</string>

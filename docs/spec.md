@@ -367,6 +367,13 @@ list: as pock8s's forbidden list, its own block with the warning glyph says "No 
 reading them needs the `os:reader` role, the server's words and **Retry**. Any other failure keeps its failure block.
 **Refresh** and **Retry** are busy while they ask, and the activity bar runs, also when the list has no rows.
 
+A refresh of a list with machines that fails keeps them, and nothing of them may read as the state of now. A line in the header,
+"The last refresh failed. The machines show their last answers.", is in sight wherever the list stands. The failure itself, which
+can be long, is the list's first item: a list that stood at its top shows it, one scrolled to a machine keeps its place. Each row
+says "Last answer: Ready" with the glyph of unknown, muted, whatever the answer was, and so does a screen reader. A machine that gave
+no answer then says so as before, and one that was still being asked "No answer yet". When the list answers again, a row stays old
+until its machine has answered, and the cluster's health counts it as still asked.
+
 Above the rows, scrolling with them, the list says what it found about the cluster as a whole (since 0.4):
 
 - **Certificates.** The client certificate of the talosconfig and its CA: a warning with the date from 30 days before

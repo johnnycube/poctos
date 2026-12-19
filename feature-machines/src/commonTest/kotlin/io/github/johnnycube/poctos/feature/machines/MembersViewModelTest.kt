@@ -102,6 +102,24 @@ class MembersViewModelTest {
         assertFalse(state.refreshing)
     }
 
+    /** The list answers again before the machines do: until each has, its row and the health say that they do not know. */
+    @Test
+    fun aRowStaysOldUntilItsMachineAnswersAgain() = runTest {
+        val members = viewModel()
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Timeout
+        members.onIntent(MembersIntent.Refresh)
+        assertTrue(members.state.value.rows.all { members.state.value.isOutdated(it) })
+        harness.homelab.failures.clear()
+        harness.homelab.hold(TalosCall.MACHINE_STATUS, nodes = setOf("10.20.0.13"))
+        members.onIntent(MembersIntent.Refresh)
+        val asking = members.state.value
+        assertNull(asking.failure)
+        assertEquals(listOf("talos-cp-3"), asking.rows.filter(asking::isOutdated).map { it.member.hostname })
+        assertEquals(1, asking.health?.asking)
+        harness.homelab.release()
+        assertTrue(members.state.value.rows.none { members.state.value.isOutdated(it) })
+    }
+
     @Test
     fun openingAMachineDrillsAndOpeningAnotherReplacesIt() = runTest {
         val members = viewModel()

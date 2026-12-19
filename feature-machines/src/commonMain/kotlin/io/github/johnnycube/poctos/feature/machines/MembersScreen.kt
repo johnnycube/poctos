@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,7 +80,10 @@ import io.github.johnnycube.poctos.feature.machines.resources.members_denied
 import io.github.johnnycube.poctos.feature.machines.resources.members_denied_title
 import io.github.johnnycube.poctos.feature.machines.resources.members_empty
 import io.github.johnnycube.poctos.feature.machines.resources.members_empty_title
+import io.github.johnnycube.poctos.feature.machines.resources.members_last_answer
 import io.github.johnnycube.poctos.feature.machines.resources.members_loading
+import io.github.johnnycube.poctos.feature.machines.resources.members_no_answer_yet
+import io.github.johnnycube.poctos.feature.machines.resources.members_refresh_failed
 import io.github.johnnycube.poctos.feature.machines.resources.members_refreshing
 import io.github.johnnycube.poctos.feature.machines.resources.members_sort
 import io.github.johnnycube.poctos.feature.machines.resources.members_sort_title
@@ -143,6 +147,7 @@ object MembersTags {
     const val SORT = "members-sort"
     const val EMPTY = "members-empty"
     const val DENIED = "members-denied"
+    const val REFRESH_FAILED = "members-refresh-failed"
 
     fun member(hostname: String): String = "member-$hostname"
 
@@ -223,6 +228,7 @@ fun MembersScreen(
                 if (state.autoRefreshPaused) {
                     AutoRefreshPaused(Modifier.padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp))
                 }
+                if (state.failure != null && state.rows.isNotEmpty()) RefreshFailed()
                 // A table sorts by its header; rows have none, so a line above them offers the same choice. Not in the title,
                 // whose actions do not wrap: three of them leave no room for a phone's title at a large font size.
                 if (presentation == MembersPresentation.ROWS && state.rows.size > 1) {
@@ -279,6 +285,22 @@ fun MembersScreen(
             SortChoice(state.sort, layout, onChoose = { onIntent(MembersIntent.SortBy(it)) }, onDismiss = { choosingSort = false })
         }
     }
+}
+
+/**
+ * In the header, so it is in sight wherever the list stands: the failure itself, which can be long, leads the list. A screen
+ * reader hears of the failure from [RefreshAnswer].
+ */
+@Composable
+private fun RefreshFailed() = Row(
+    Modifier
+        .padding(start = Dimensions.ScreenInset, end = Dimensions.ScreenInset, bottom = 6.dp)
+        .testTag(MembersTags.REFRESH_FAILED),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.Top,
+) {
+    StatusGlyph(HealthState.UNKNOWN, Modifier.padding(top = 1.dp))
+    Text(stringResource(Res.string.members_refresh_failed), style = MaterialTheme.typography.bodySmall)
 }
 
 /**
@@ -375,6 +397,7 @@ private fun MemberList(
         val above = listOf(state.failure != null, notices, header).count { it }
         state.rows.indexOfFirst { it.member.id == key }.takeIf { it >= 0 }?.let { above + it }
     }
+    ShowsItsFailure(state.failure != null, listState)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The empty state stands in the middle of the list, as pock8s's does; below notices it follows them.
         val emptyHeight = if (notices) 0.dp else maxHeight - ListBottomPadding
@@ -440,11 +463,31 @@ private fun MemberList(
                 // The arrow keys move between rows, as between the lines of any list, and stop at its ends; Tab goes on.
                 val ends = RowEnds(first = index == 0, last = index == state.rows.lastIndex)
                 Column(Modifier.onPreviewKeyEvent { event -> arrowMovesFocus(event, focus, ends, rowFocus) }) {
-                    if (columns.isEmpty()) MemberLine(row, selected, target, open) else TableRow(row, columns, selected, target, open)
+                    val outdated = state.isOutdated(row)
+                    if (columns.isEmpty()) {
+                        MemberLine(row, outdated, selected, target, open)
+                    } else {
+                        TableRow(row, columns, outdated, selected, target, open)
+                    }
                     HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
                 }
             }
         }
+    }
+}
+
+/**
+ * A failure comes in as the list's first item, and a list keeps its first visible item where it is: at the very top the
+ * failure would land above the edge, unseen. So a list that stood at its top stays at its top. One scrolled to a machine
+ * stays there; the header says that the refresh failed.
+ */
+@Composable
+private fun ShowsItsFailure(failed: Boolean, list: LazyListState) {
+    val shown = remember { booleanArrayOf(failed) }
+    // After the composition and before the layout that would keep the place: the list still knows where it stood.
+    SideEffect {
+        if (failed && !shown[0] && !list.canScrollBackward) list.requestScrollToItem(0)
+        shown[0] = failed
     }
 }
 
@@ -479,10 +522,10 @@ private fun arrowMovesFocus(event: KeyEvent, focus: FocusManager, ends: RowEnds,
 }
 
 @Composable
-private fun MemberLine(row: MemberRow, selected: Boolean, target: Modifier, onClick: () -> Unit) {
+private fun MemberLine(row: MemberRow, outdated: Boolean, selected: Boolean, target: Modifier, onClick: () -> Unit) {
     val colors = PoctosTheme.colors
     val member = row.member
-    val sentence = rowSentence(row)
+    val sentence = rowSentence(row, outdated)
     Row(
         Modifier
             .fillMaxWidth()
@@ -508,7 +551,7 @@ private fun MemberLine(row: MemberRow, selected: Boolean, target: Modifier, onCl
                 maxLines = detailLines(),
             )
             // Said with the row: a badge is a stop of its own, which would come after every machine.
-            Box(Modifier.clearAndSetSemantics {}) { StatusCell(row.status) }
+            Box(Modifier.clearAndSetSemantics {}) { StatusCell(row.status, outdated) }
         }
         Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(18.dp))
     }
@@ -589,10 +632,17 @@ private fun TableHeader(columns: List<MemberColumn>, sort: MemberSort, onSort: (
  * [rowSentence]); the cells below are drawn only. A failure's "Show all" stays a control of its own for the keyboard.
  */
 @Composable
-private fun TableRow(row: MemberRow, columns: List<MemberColumn>, selected: Boolean, target: Modifier, onClick: () -> Unit) {
+private fun TableRow(
+    row: MemberRow,
+    columns: List<MemberColumn>,
+    outdated: Boolean,
+    selected: Boolean,
+    target: Modifier,
+    onClick: () -> Unit,
+) {
     val colors = PoctosTheme.colors
     val member = row.member
-    val sentence = rowSentence(row)
+    val sentence = rowSentence(row, outdated)
     Row(
         Modifier
             .fillMaxWidth()
@@ -606,7 +656,7 @@ private fun TableRow(row: MemberRow, columns: List<MemberColumn>, selected: Bool
         columns.forEach { column ->
             Box(Modifier.weight(weightOf(column, columns)).padding(horizontal = CellGap / 2).clearAndSetSemantics {}) {
                 when (column) {
-                    MemberColumn.STATUS -> StatusCell(row.status, reasonLines = NAME_LINES)
+                    MemberColumn.STATUS -> StatusCell(row.status, outdated, reasonLines = NAME_LINES)
                     MemberColumn.HOSTNAME -> UntrustedText(member.hostname, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
                     MemberColumn.ROLE -> Text(machineTypeText(member.machineType), style = MaterialTheme.typography.bodyMedium)
                     MemberColumn.ADDRESSES -> Column {
@@ -632,13 +682,14 @@ private fun TableRow(row: MemberRow, columns: List<MemberColumn>, selected: Bool
  * drawn, with its escapes ([UntrustedString]).
  */
 @Composable
-private fun rowSentence(row: MemberRow): String {
+private fun rowSentence(row: MemberRow, outdated: Boolean): String {
     val member = row.member
-    val status = when (val status = row.status) {
-        NodeStatus.Loading -> stringResource(Res.string.members_status_loading)
+    val now = when (val status = row.status) {
+        NodeStatus.Loading -> stringResource(if (outdated) Res.string.members_no_answer_yet else Res.string.members_status_loading)
         is NodeStatus.Known -> statusWithReason(statusWord(status.verdict.state), status.verdict.reason)
         is NodeStatus.Failed -> statusWithReason(statusWord(status.shownState!!), failureText(status.failure))
     }
+    val status = if (outdated && row.status.isAnswer) stringResource(Res.string.members_last_answer, now) else now
     return listOfNotNull(
         spoken(member.hostname),
         status,
@@ -753,7 +804,8 @@ private fun SortChoice(sort: MemberSort, layout: LayoutClass, onChoose: (MemberC
 }
 
 @Composable
-private fun StatusCell(status: NodeStatus, reasonLines: Int = detailLines()) {
+private fun StatusCell(status: NodeStatus, outdated: Boolean, reasonLines: Int = detailLines()) {
+    if (outdated) return OutdatedStatus(status, reasonLines)
     when (status) {
         NodeStatus.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ActivitySpinner(Modifier.size(14.dp.scaledLikeText()), color = PoctosTheme.colors.textMuted)
@@ -765,6 +817,28 @@ private fun StatusCell(status: NodeStatus, reasonLines: Int = detailLines()) {
         }
         is NodeStatus.Known -> StatusBadge(status.verdict.state, reason = status.verdict.reason, reasonLines = reasonLines)
         is NodeStatus.Failed -> FailureLine(status.failure, collapsedLines = 2)
+    }
+}
+
+/**
+ * A status from before a refresh that failed: the words of that answer, said to be old, with the glyph of what is not known,
+ * whatever it was. A machine that gave no answer then either has nothing to look back on.
+ */
+@Composable
+private fun OutdatedStatus(status: NodeStatus, reasonLines: Int) {
+    val words = when (status) {
+        NodeStatus.Loading -> stringResource(Res.string.members_no_answer_yet)
+        is NodeStatus.Known -> status.verdict.reason?.takeIf { it.isNotBlank() } ?: statusWord(status.verdict.state)
+        is NodeStatus.Failed -> if (status.isAnswer) failureText(status.failure) else return FailureLine(status.failure, collapsedLines = 2)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        StatusGlyph(HealthState.UNKNOWN)
+        UntrustedText(
+            if (status.isAnswer) stringResource(Res.string.members_last_answer, words) else words,
+            style = MaterialTheme.typography.labelMedium,
+            color = PoctosTheme.colors.textMuted,
+            maxLines = reasonLines,
+        )
     }
 }
 

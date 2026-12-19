@@ -89,6 +89,8 @@ internal object MachineSamples {
     }
     val membersLoading = MembersState()
     val membersFailed = MembersState(loading = false, failure = TalosFailure.Unreachable("connection refused"))
+    /** The rows of the answer before, with one machine in trouble. */
+    val membersRefreshFailed = members.copy(failure = TalosFailure.Unreachable("connection refused"), bridge = bridge)
     val membersTlsVersion = MembersState(
         loading = false,
         failure = TalosFailure.TlsVersionUnsupported(

@@ -152,6 +152,16 @@ class MachinesScreenshotTest {
     @Test
     fun membersFailed() = ScreenshotMatrix.capture("members-failed") { MembersScreen(MachineSamples.membersFailed, {}) }
 
+    /** A refresh that failed over a list with answers: the header and the rows say that they are old, the failure leads. */
+    @Test
+    fun membersRefreshFailed() {
+        ScreenshotMatrix.capture("members-refresh-failed") { MembersScreen(MachineSamples.membersRefreshFailed, {}) }
+        val phone = listOf(ScreenshotSize.COMPACT)
+        ScreenshotMatrix.capture("members-refresh-failed-large-font", phone, height = 1500, width = 320, fontScale = 2f) {
+            MembersScreen(MachineSamples.membersRefreshFailed, {})
+        }
+    }
+
     /** An endpoint that is not apid: a failed glyph, not the unknown one of a network failure, and the whole sentence. */
     @Test
     fun membersTlsVersion() {

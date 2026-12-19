@@ -55,10 +55,14 @@ sealed interface NodeStatus {
             is Known -> verdict.state
             is Failed -> if (failure.isConnectivity) HealthState.UNKNOWN else HealthState.FAILED
         }
+
+    /** Whether the machine said something; a refusal is an answer too. */
+    val isAnswer: Boolean get() = this is Known || (this is Failed && !failure.isConnectivity)
 }
 
+/** [outdated]: a refresh of the list failed since [status] came, and this machine has not answered again. */
 @Immutable
-data class MemberRow(val member: ClusterMember, val status: NodeStatus)
+data class MemberRow(val member: ClusterMember, val status: NodeStatus, val outdated: Boolean = false)
 
 @Immutable
 data class MembersState(
@@ -90,12 +94,15 @@ data class MembersState(
     /** The way to the same cluster in pock8s; null until the device and the cluster have been asked. */
     val bridge: Pock8sBridge? = null,
 ) {
+    /** Whether [row] shows an answer from before a refresh that failed, which must not read as the state of now. */
+    fun isOutdated(row: MemberRow): Boolean = row.outdated || failure != null
+
     /** [bridge] above machines only: a list without any says why it is empty, and has no cluster to open. */
     val shownBridge: Pock8sBridge? get() = bridge?.takeIf { rows.isNotEmpty() }
 
     /**
-     * The cluster's health from the answers so far. A machine still asked counts as neither healthy nor a
-     * finding, so one machine out of reach never holds back the others. Null while there are no rows, and while the
+     * The cluster's health from the answers so far. A machine still asked, also one whose answer is from before a refresh
+     * that failed ([MemberRow.outdated]), counts as neither healthy nor a finding, so one machine out of reach never holds back the others. Null while there are no rows, and while the
      * member list itself failed: the rows are then the last answer, and a verdict on them would say the cluster is as
      * it was. Worked out once per state, when first read: the screen reads only the newest of many quick updates.
      */
@@ -110,8 +117,8 @@ data class MembersState(
         ClusterHealth.of(
             members = rows.map { it.member },
             machines = rows.mapNotNull { row ->
-                when (val status = row.status) {
-                    NodeStatus.Loading -> null
+                when (val status = row.status.takeUnless { row.outdated }) {
+                    null, NodeStatus.Loading -> null
                     is NodeStatus.Known -> row.member.node to Outcome.Success(status.verdict)
                     is NodeStatus.Failed -> row.member.node to Outcome.Failure(status.failure)
                 }
@@ -282,11 +289,18 @@ class MembersViewModel(
             mutableState.update { it.copy(refreshing = !it.loading, certificates = certificates) }
             when (val members = useCases.loadMembers(cluster)) {
                 is Outcome.Failure -> mutableState.update {
-                    it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = members.failure)
+                    it.copy(
+                        loading = false,
+                        refreshing = false,
+                        answers = it.answers + 1,
+                        failure = members.failure,
+                        rows = it.rows.map { row -> row.copy(outdated = true) },
+                    )
                 }
                 is Outcome.Success -> {
-                    // A refresh keeps each machine's last status until its new one arrives, so rows do not flicker.
-                    val previous = mutableState.value.rows.associate { it.member.node to it.status }
+                    // A refresh keeps each machine's last status until its new one arrives, so rows do not flicker; one from
+                    // before a refresh that failed goes on saying that it is old.
+                    val previous = mutableState.value.rows.associateBy { it.member.node }
                     val nodes = members.value.map { it.node }.toSet()
                     val controlPlanes = members.value.filter { it.machineType.isControlPlane }
                     // Known before the rows show, so the block above them comes with them and pushes nothing down.
@@ -295,7 +309,7 @@ class MembersViewModel(
                         state.copy(
                             loading = false,
                             failure = null,
-                            rows = members.value.map { MemberRow(it, previous[it.node] ?: NodeStatus.Loading) },
+                            rows = members.value.map { previous[it.node]?.copy(member = it) ?: MemberRow(it, NodeStatus.Loading) },
                             etcdFresh = emptySet(),
                             etcd = state.etcd.filterKeys { it in nodes },
                             etcdMembers = state.etcdMembers?.takeIf { (from, _) -> from.node in nodes },
@@ -364,7 +378,7 @@ class MembersViewModel(
             is Outcome.Success -> NodeStatus.Known(TalosHealth.of(answer.value))
         }
         mutableState.update { state ->
-            state.copy(rows = state.rows.map { if (it.member.node == member.node) it.copy(status = status) else it })
+            state.copy(rows = state.rows.map { if (it.member.node == member.node) it.copy(status = status, outdated = false) else it })
         }
     }
 }

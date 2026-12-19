@@ -32,6 +32,9 @@ During a refresh the screen keeps showing the previous answers until the new one
 them meanwhile, and a line under the title moves while poctos asks. A short
 refresh does not flash a spinner: the activity indicator appears only when an answer takes longer than 400 ms.
 
+When a refresh of the member list fails, the screen says so under its title, and each machine shows its last answer as such
+(see [Members](../members/#where-the-list-comes-from)).
+
 When a refresh of a machine fails, its failure stands at the top, with **Retry**, and the previous answers stay below
 it; the failure scrolls with them, so even a long message is shown whole. In two columns it leads the left one.
 

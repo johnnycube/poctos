@@ -19,6 +19,12 @@ shows. Under it are the node's own words and **Retry**, for when you imported a 
 Any other failure shows what went wrong and the action that can help. **Refresh** and **Retry** show that they are
 asking until the answer comes.
 
+If a refresh fails while machines are listed, they stay. A line under the title says that the last refresh failed, the failure
+stands above the machines, and each machine says what it answered last, for example **Last answer: Ready**, until it has
+answered again.
+
+{{< screenshot src="feature-machines/members-refresh-failed/compact-dark.png" alt="The member list after a refresh that failed: under the title The last refresh failed. The machines show their last answers, then the failure with Retry, and each machine with its last answer behind a question mark, for example Last answer: Ready" caption="A refresh that failed never looks like a healthy cluster" >}}
+
 {{< screenshot src="feature-machines/members-empty/compact-dark.png" alt="The member list of a cluster without machines: a cluster icon, No machines found, a sentence that cluster discovery may be turned off in the machine config, and a Refresh button" caption="A cluster whose discovery lists no machines" >}}
 
 ## One row per machine
@@ -82,8 +88,8 @@ These are the lines you may see:
 - **A part could not be asked,** for example because the certificate's roles do not allow it.
 
 With any of these the cluster does not count as healthy. While machines are still being asked, the health shows as
-progressing and says how many are left. When the list itself cannot be loaded, the rows stay as they last answered and the
-health is not shown.
+progressing and says how many are left. When the list itself cannot be loaded, the rows stay, each with its last answer, and
+the health is not shown.
 
 How poctos judges it:
 
