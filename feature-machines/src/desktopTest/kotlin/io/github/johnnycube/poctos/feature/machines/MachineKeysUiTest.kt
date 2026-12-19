@@ -32,6 +32,7 @@ import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -138,6 +139,42 @@ class MachineKeysUiTest {
             press(Key.R, ctrl = true)
             assertEquals(listOf<MembersIntent>(MembersIntent.Refresh), asked)
             assertEquals(listOf(MembersTags.AUTO_REFRESH, MembersTags.REFRESH, "Retry"), walkByTab())
+        }
+    }
+
+    /** Findings stand worst first: what got worse meanwhile moves the line, and Back still goes to the one that was opened. */
+    @Test
+    fun backFromAFindingGoesToTheSameFinding() {
+        var state by mutableStateOf(MachineSamples.members)
+        var screens by mutableStateOf(listOf("members"))
+        val own = ScreenKeys()
+        fun line() = NoticeTags.finding(state.health!!.findings.indexOfFirst { it.machine == "talos-cp-3" })
+        ScreenshotMatrix.render(
+            ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK),
+            content = {
+                KeyHost(own, screens = screens) {
+                    if (screens.size == 1) {
+                        KeyPane(0, screen = "members") {
+                            MembersScreen(state, { if (it is MembersIntent.Open) screens = listOf("members", "machine") })
+                        }
+                    } else {
+                        KeyPane(1, screen = "machine") { Machine(WriteSamples.open) }
+                    }
+                }
+            },
+        ) {
+            val before = line()
+            tabTo(before)
+            press(Key.Enter)
+            assertEquals(2, screens.size)
+            runOnIdle {
+                val refused = NodeStatus.Failed(TalosFailure.PermissionDenied("not authorized"))
+                state = state.copy(rows = listOf(state.rows.first().copy(status = refused)) + state.rows.drop(1))
+                screens = listOf("members")
+            }
+            waitForIdle()
+            assertNotEquals(before, line())
+            assertEquals(line(), focusedControl())
         }
     }
 

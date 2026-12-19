@@ -363,7 +363,7 @@ before a machine is open (see "Context chrome and layout"), so a medium window s
 it; an expanded window shows the table beside that pane, about 700 dp on a 1280 dp tablet, without Version, and the
 rows beside a machine, where the list has about 450 dp. The status column
 shows the glyph and the word or reason, wrapping in its cell; a node's failure folds to two lines with **Show all**,
-as in a row. The table's rows are at least 48 dp high and grow with their content.
+as in a row, but the short words for one of the connection stand whole at any font size. The table's rows are at least 48 dp high and grow with their content.
 
 **Who is asked for the list** (`LoadMembers`). The first node may be the very machine that is down, so the others are asked after
 it, in the talosconfig's order, and at last the endpoint itself, which answers when every node named is gone. The next one is asked
@@ -445,7 +445,8 @@ Above the rows, scrolling with them, the list says what it found about the clust
   machines are asked the report counts them and is progressing; none holds the others back. While the member list
   itself failed the health is not shown: the rows are the last answer. The report is worked out once per state, when
   the screen reads it. Findings sort worst first and fold after three with **Show all**. A finding of one machine (`HealthFinding.machine`)
-  opens that machine as its row does, with the row's chevron, by touch, keyboard and screen reader, and Back goes to the line. A finding
+  opens that machine as its row does, with the row's chevron, by touch, keyboard and screen reader, and Back goes to the line of the same
+  finding, wherever it then stands. A finding
   of the cluster (the quorum, no control plane node), an etcd member that is no machine of the list, and a hostname two machines
   share open nothing and do not look as if they did.
 
@@ -765,8 +766,8 @@ answer of a visit, which the user came to read, and nothing with a name from a m
 | --- | --- | --- |
 | A refresh, also one of "Every 30 s", finds another health of the cluster than before, other machines that do not answer, or another number of ready ones | "Cluster health: Unknown, 2 of 3 machines ready" | once per change, when every machine answered or failed; see below for one that comes and goes |
 | A refresh gets no answer where the one before got one | "The refresh got no answer" | once, not at the polls after it |
-| A refresh by hand runs longer than 400 ms | "Refreshing the machines"; the bar that shows it says nothing, as TalkBack reads no bar that appears | once per tap |
 | A refresh is refused as a whole, every part of a machine or an area too | "The refresh was refused: the certificate's roles do not allow it", or "…: the node rejected the client certificate"; for any other failure "The refresh failed" | as above |
+| A refresh by hand runs longer than 400 ms | "Refreshing the machines"; the bar that shows it says nothing, as TalkBack reads no bar that appears | once per tap |
 | A refresh by hand ends | "Refreshed", unless one of the first two is said: that is, only when nothing changed since the last sentence; never before its answer, however long it took to begin | once per answer; of two within a second TalkBack says one |
 | A poll that finds the same | nothing | - |
 | The log's filter changed and the typing rested for a second | "12 of 500 lines" or "No line matches" | once |

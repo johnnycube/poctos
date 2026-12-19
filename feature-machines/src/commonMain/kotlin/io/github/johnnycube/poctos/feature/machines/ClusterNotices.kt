@@ -82,10 +82,16 @@ object NoticeTags {
 
     fun certificate(kind: CertificateKind): String = "members-certificate-${kind.name.lowercase()}"
 
-    /** What every [finding] starts with: they are no rows of the list, but stand in its notices. */
+    /** What every [finding] and its place starts with: they are no rows of the list, but stand in its notices. */
     const val FINDING = "members-health-finding-"
 
     fun finding(index: Int): String = "$FINDING$index"
+
+    /**
+     * What the line of [finding] about the machine [id] is remembered by: findings sort worst first, so after a refresh its index
+     * may be another's. A saved name, so it holds no word of the machine.
+     */
+    internal fun place(finding: HealthFinding, id: String): String = "$FINDING${finding::class.simpleName}-$id"
 }
 
 /**
@@ -220,11 +226,12 @@ internal fun HealthBlock(health: ClusterHealthReport, members: List<ClusterMembe
         shown.forEachIndexed { index, finding ->
             // Two machines of one name: the finding does not say which, so it opens neither.
             val member = finding.machine?.let { name -> members.filter { it.hostname == name }.singleOrNull() }
-            val place = NoticeTags.finding(index)
+            val tag = NoticeTags.finding(index)
             if (member == null) {
-                NoticeLine(finding.state, findingText(finding), Modifier.testTag(place))
+                NoticeLine(finding.state, findingText(finding), Modifier.testTag(tag))
             } else {
-                NoticeLine(finding.state, findingText(finding), Modifier.focusPlace(place)) { onOpen(member, place) }
+                val place = NoticeTags.place(finding, member.id)
+                NoticeLine(finding.state, findingText(finding), Modifier.focusPlace(tag, key = place)) { onOpen(member, place) }
             }
         }
         if (health.findings.size > FINDINGS_SHOWN) {

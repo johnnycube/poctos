@@ -18,6 +18,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
@@ -146,6 +148,16 @@ class MembersTableUiTest {
             onNodeWithTag(MembersTags.sortChoice(MemberColumn.STATUS)).assertDoesNotExist()
         }
         assertEquals(listOf<MembersIntent>(MembersIntent.SortBy(MemberColumn.STATUS)), intents)
+    }
+
+    /** The app's own few words for a machine out of reach stand whole on a narrow phone at twice the font size. */
+    @Test
+    fun theShortFailureNeverFolds() {
+        val down = NodeStatus.Failed(TalosFailure.Unreachable("no route to host"))
+        val state = MachineSamples.membersHealthy.copy(rows = MachineSamples.membersHealthy.rows.map { it.copy(status = down) })
+        ScreenshotMatrix.render(compact, height = 3000, width = 320, fontScale = 2f, content = { MembersScreen(state, {}) }) {
+            assertEquals(0, onAllNodesWithText("Show all", useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
     }
 
     /** A screen reader hears a node's failure as whole as Show all shows it, up to the gateway's 300 characters. */

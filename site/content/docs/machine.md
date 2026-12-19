@@ -47,9 +47,9 @@ Only on control plane nodes; poctos never asks a worker for etcd.
 - alarms, such as `NOSPACE`, as a warning,
 - the member list, with this node marked.
 
-{{< screenshot src="feature-machines/machine-control-plane/compact-dark.png" alt="Machine talos-cp-2: Running and ready, v1.14.7 amd64 metal, 2.1 GiB of 4.0 GiB used, load averages, nine running services, etcd Ready with this member following 1a2b3c00, database size, raft index and term, and three members" caption="A healthy control plane node" >}}
+{{< screenshot src="feature-machines/machine-control-plane/compact-dark.png" alt="Machine talos-cp-2: Running and ready, nine running services, etcd Ready with this member following 1a2b3c00, database size, raft index and term, and three members, 2.1 GiB of 4.0 GiB used, load averages, v1.14.7 amd64 metal, then Disks, Mounts, Network and the kernel log" caption="A healthy control plane node" >}}
 
-{{< screenshot src="feature-machines/machine-worker-trouble/compact-dark.png" alt="Machine talos-worker-2: a warning waiting for nodeReady because kubelet is not healthy, memory refused because the certificate's roles do not allow it, kubelet failed with its health check message on top of the services" caption="A worker in trouble: each part answers or fails on its own" >}}
+{{< screenshot src="feature-machines/machine-worker-trouble/compact-dark.png" alt="Machine talos-worker-2: a warning waiting for nodeReady because kubelet is not healthy, kubelet failed with its health check message on top of the services, and below them memory refused because the certificate's roles do not allow it" caption="A worker in trouble: each part answers or fails on its own" >}}
 
 ## Memory and load
 

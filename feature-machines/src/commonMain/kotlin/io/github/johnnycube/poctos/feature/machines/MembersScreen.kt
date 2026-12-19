@@ -829,9 +829,10 @@ private fun StatusCell(status: NodeStatus, outdated: Boolean, reasonLines: Int =
     }
 }
 
-/** In few words, as the machine's own screen says the rest; what a server adds folds. */
+/** In few words, as the machine's own screen says the rest; what a server adds folds, the app's own few words never do. */
 @Composable
-private fun NodeFailure(failure: TalosFailure) = FailureLine(failure, collapsedLines = 2, text = failureShort(failure))
+private fun NodeFailure(failure: TalosFailure) =
+    FailureLine(failure, collapsedLines = if (failure.isConnectivity) null else 2, text = failureShort(failure))
 
 /**
  * A status from before a refresh that failed: the words of that answer, said to be old, with the glyph of what is not known,

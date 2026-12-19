@@ -113,8 +113,8 @@ class MachinesUiTest {
     }
 
     /**
-     * A failure that stands for the whole screen is never cut; a failure in a row folds to two lines and offers "Show
-     * all", as the row has room for little.
+     * A failure that stands for the whole screen is never cut; what a server adds to one in a row folds to two lines
+     * and offers "Show all", as the row has room for little.
      */
     @Test
     fun atTwiceTheFontSizeFailuresAreWholeOrOfferTheRest() {
@@ -124,7 +124,7 @@ class MachinesUiTest {
             assertWholeContaining("local network access")
         }
         ScreenshotMatrix.render(compact, height = 2400, width = 320, fontScale = 2f, content = {
-            MembersScreen(MachineSamples.members, {})
+            MembersScreen(MachineSamples.membersLongFailure, {})
         }) {
             val more = onAllNodesWithText("Show all", useUnmergedTree = true).fetchSemanticsNodes()
             assertTrue(more.isNotEmpty(), "a long failure offers the rest")
