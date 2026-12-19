@@ -6,8 +6,11 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.PowerManager
 import android.util.Size
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -29,12 +32,15 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import io.github.johnnycube.poctos.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The import's side of the scanner, which the application hands it ([io.github.johnnycube.poctos.app.PoctosApplication]
@@ -69,6 +75,8 @@ interface QrScanHost {
  *   still listed as a camera client about 4 seconds after the power key, in one sample).
  * - It opens only while the import waits for it and the app is unlocked ([QrScanHost.scanWanted]), and ends when that
  *   turns false, so it never shows a camera over a locked app or after process death, when no import waits.
+ * - It says how to leave: **Close**, as Back does, gives the import a cancel. After [NOT_READ_AFTER] without a code the line at
+ *   the top says what helps.
  * - Each frame's copy, its enlarged centre, and the byte copies ZXing hands back, are zeroed after its decode
  *   ([QrFrameDecoder]).
  * - One frame at a time: CameraX hands over the next one, the latest, only after [analyse] closed the one before, so a
@@ -142,6 +150,14 @@ class QrScanActivity : ComponentActivity() {
             setText(R.string.qr_scan_hint)
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(HINT_BACKGROUND)
+            // It changes once, when no code was read: a screen reader says the new line then.
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val close = Button(this).apply {
+            setText(R.string.qr_scan_close)
+            isAllCaps = false
+            minimumHeight = (CLOSE_HEIGHT_DP * resources.displayMetrics.density).roundToInt()
+            setOnClickListener { if (done.compareAndSet(false, true)) finishWith(RESULT_CANCELED) }
         }
         // Windows are edge to edge: keep the hint clear of the status bar and the camera cutout.
         ViewCompat.setOnApplyWindowInsetsListener(hint) { view, insets ->
@@ -149,12 +165,22 @@ class QrScanActivity : ComponentActivity() {
             view.setPadding(bars.left + PADDING, bars.top + PADDING, bars.right + PADDING, PADDING)
             insets
         }
+        ViewCompat.setOnApplyWindowInsetsListener(close) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            view.layoutParams = (view.layoutParams as FrameLayout.LayoutParams).apply { bottomMargin = bars.bottom + PADDING }
+            insets
+        }
         setContentView(
             FrameLayout(this).apply {
                 addView(preview, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 addView(hint, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(close, closeParams())
             },
         )
+        lifecycleScope.launch {
+            delay(NOT_READ_AFTER)
+            hint.setText(R.string.qr_scan_not_read)
+        }
         cameraProvider(this) provided@{ ready ->
             val camera = try {
                 ready()
@@ -182,6 +208,13 @@ class QrScanActivity : ComponentActivity() {
             }
         }
     }
+
+    /** Below the code, where a thumb reaches it. */
+    private fun closeParams() = FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+    ).apply { bottomMargin = PADDING }
 
     /** The analyser of each frame, on the analysis thread. The tests hand it frames, as Robolectric has no camera. */
     @VisibleForTesting
@@ -237,6 +270,11 @@ class QrScanActivity : ComponentActivity() {
             .setResolutionStrategy(ResolutionStrategy(ANALYSIS_SIZE, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
             .build()
 
+        /** Long enough to hold the phone still and come closer; after that the size of the code is the likely reason. */
+        @VisibleForTesting
+        internal val NOT_READ_AFTER = 15.seconds
+
+        private const val CLOSE_HEIGHT_DP = 48
         private const val PADDING = 48
         private const val HINT_BACKGROUND = 0x99000000.toInt()
     }

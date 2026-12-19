@@ -10,4 +10,6 @@
 
     <!-- The QR scanner, a plain Android view over the camera picture. -->
     <string name="qr_scan_hint">Fill the picture with the QR code, then move slowly closer</string>
+    <string name="qr_scan_not_read">Not read yet. Make the code larger on the screen, or go back and open the file.</string>
+    <string name="qr_scan_close">Close</string>
 </resources>

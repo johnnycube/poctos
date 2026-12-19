@@ -8,12 +8,16 @@ import android.os.Build
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Size
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.TextView
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import io.github.johnnycube.poctos.R
 import io.github.johnnycube.poctos.app.PoctosApplication
 import org.junit.After
 import org.junit.Before
@@ -112,6 +116,52 @@ class QrScanActivityTest {
         assertTrue(activity.isFinishing)
         assertEquals(QrScanActivity.RESULT_CAMERA_DENIED, shadowOf(activity).resultCode)
         assertEquals(Activity.RESULT_FIRST_USER + 1, QrScanActivity.RESULT_CAMERA_DENIED)
+    }
+
+    private fun textsOf(view: View): List<TextView> = when (view) {
+        is TextView -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { textsOf(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    private fun ActivityController<QrScanActivity>.shows(text: Int): TextView? =
+        textsOf(get().window.decorView).singleOrNull { it.text == application.getString(text) }
+
+    /** The way out on the screen: the same cancel as Back, the camera goes at once, and a late click changes nothing. */
+    @Test
+    fun `close cancels the scan and releases the camera`() {
+        val controller = scanning()
+        val close = controller.shows(R.string.qr_scan_close)!!
+        assertTrue(close.isClickable && close.isFocusable)
+        assertTrue(close.minimumHeight >= 48 * application.resources.displayMetrics.density)
+        close.performClick()
+        assertTrue(controller.get().isFinishing)
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(controller.get()).resultCode)
+        assertEquals(1, camera.releasesAfterBind)
+
+        val other = scanningAgain()
+        other.get().analyse(qrFrame("context: poctos"))
+        idle()
+        other.shows(R.string.qr_scan_close)!!.performClick()
+        assertEquals(Activity.RESULT_OK, shadowOf(other.get()).resultCode, "a code that was read stays read")
+    }
+
+    private fun scanningAgain(): ActivityController<QrScanActivity> {
+        camera.calls.clear()
+        return scanning()
+    }
+
+    /** A code that is not read changes nothing on the picture, so the line says what helps, once, also to a screen reader. */
+    @Test
+    fun `after 15 seconds without a code it says what helps`() {
+        val controller = scanning()
+        val hint = controller.shows(R.string.qr_scan_hint)!!
+        shadowOf(Looper.getMainLooper()).idleFor(14, TimeUnit.SECONDS)
+        assertEquals(application.getString(R.string.qr_scan_hint), hint.text)
+        shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+        assertEquals(application.getString(R.string.qr_scan_not_read), hint.text)
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, hint.accessibilityLiveRegion)
+        assertFalse(controller.get().isFinishing)
     }
 
     /** Leaving the app or turning the screen off ends the scan: the scanner never stays over an app that locks. */

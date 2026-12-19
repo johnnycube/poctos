@@ -92,7 +92,8 @@ first, is refused with that reason.
 
 Tap **Scan a QR code**. On a phone without a camera the screen says so and asks nothing. The first time, Android asks
 whether poctos may use the camera. Fill the picture with the code, then move slowly closer: a large code is read at
-some distances and not at others.
+some distances and not at others. If nothing is read for 15 seconds, the scanner says so: make the code larger on the
+screen, or go back and open the file. **Close** ends the scan.
 poctos reads it on the phone, without a network, and closes the camera at once. No picture is saved, and the
 scanner window is hidden from screenshots like every poctos window. The contexts step then begins with
 **Scanned. Close the QR code now.** From there the import is the same as for a file.

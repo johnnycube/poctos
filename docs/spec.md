@@ -305,7 +305,9 @@ The same design as pock8s's scanner.
   for: Android pauses an activity at the power key at once but may stop a finishing one seconds later while the display
   sleeps. The tests hand the scanner a camera of their own (`QrScanActivity.cameraProvider`, a `ScanCamera`, which
   `ProcessCameraProvider` stands behind in the app) and see the one unbind after the bind; a provider that fails after
-  the scan ended keeps that end's result.
+  the scan ended keeps that end's result. **Close** below the picture cancels as Back does. After 15 seconds without a code
+  the line at the top changes to "Not read yet. Make the code larger on the screen, or go back and open the file.", which a
+  screen reader says once; after a turn the 15 seconds begin again.
 - **Behind the lock.** The first decoded result goes to the app-scoped `TalosconfigSources` in memory, never into the
   result intent, and is handed on once. It is kept only when it arrives while a scan waits and the app is unlocked
   (`deliverScan`, on the main thread, where the lock flips), and handed on only if the app is still unlocked when the
@@ -760,6 +762,7 @@ answer of a visit, which the user came to read, and nothing with a name from a m
 | A poll that finds the same | nothing | - |
 | The log's filter changed and the typing rested for a second | "12 of 500 lines" or "No line matches" | once |
 | A tap on **Open in pock8s** finds another pock8s than was there | the sentence of "Open in pock8s" | once |
+| The scanner read no code for 15 seconds | its line, "Not read yet. …" | once |
 | The write window opens | "Write window open, 9:59 left.", a second after the prompt is gone: TalkBack drops what is said before | once |
 | A write goes on | each sentence of its progress view by itself, when it comes | once |
 
@@ -842,8 +845,8 @@ the guide (`KeyboardGuideTest`).
   of its own, as some remote keyboards send, does not. Back is the exception: Android handles it before the window's
   keys, so a Back held since another window may still go back when it is let go. It starts and confirms nothing.
   TalkBack and Switch Access press by actions and not by keys, so the rule does not meet them. The scanner's own
-  window has nothing that a key presses and needs no such rule; a key held since the scanner is one of another window
-  in `MainActivity`.
+  window has only **Close**, which starts nothing, and Android's own buttons press on a key down of their window, so it needs no
+  such rule; a key held since the scanner is one of another window in `MainActivity`.
 - A press that loses the window's focus on its way is over. Its canceled release still arrives, so the button lets go of it, and
   Compose clicks on it as on any other. So a `DestructiveButton` (a typed reboot or shutdown, the removal of a cluster) takes it before
   its click, and nothing is confirmed. Every other button may still click then. None of them

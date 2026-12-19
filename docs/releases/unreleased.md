@@ -38,6 +38,7 @@
 - The sign of an unknown outcome grows with the font size, as the other signs do.
 - Turning the device while you type the name of the machine keeps the keyboard open and the cursor in the field.
 - A paused log keeps its place when poctos locks. The line a screen reader or the keyboard is on stays when the log is full.
+- The QR scanner has a **Close** button, and after 15 seconds without a code it says what helps.
 
 ## Fixed
 
