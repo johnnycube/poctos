@@ -1,7 +1,10 @@
 package io.github.johnnycube.poctos.ui.keys
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,6 +23,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
@@ -30,8 +34,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.testing.FakeInsets
@@ -467,6 +474,45 @@ class FocusMemoryTest {
         settle()
         runOnIdle { memory.readerAt("close") }
         assertEquals(emptyList(), broughtFrom)
+    }
+
+    /** A finger says itself where the screen reader goes. */
+    @Test
+    fun aFingerIsNotBroughtBack() {
+        val memory = FocusMemory()
+        val broughtFrom = mutableListOf<String?>()
+        memory.bringReader = { broughtFrom.add(it) }
+        runDesktopComposeUiTest(width = 800, height = 600) {
+            setContent {
+                CompositionLocalProvider(LocalScreenReader provides true, LocalInputModeManager provides Touch, LocalScreenKeys provides ScreenKeys(memory = memory)) {
+                    PoctosTheme { Overlay("Log line", OverlayPlacement.BOTTOM_SHEET, {}) { Text("inside") } }
+                }
+            }
+            settle()
+            onNodeWithText("Log line").assertIsFocused()
+            runOnIdle {
+                memory.readerTouches()
+                memory.readerAt("machine-title")
+            }
+            assertEquals(emptyList(), broughtFrom)
+        }
+    }
+
+    /** In the middle of the list, where no header that stays at the top covers it. */
+    @Test
+    fun aRowOutOfSightIsScrolledToTheMiddle() = runDesktopComposeUiTest(width = 800, height = 600) {
+        locking(reader = false, { 0 }, FakeKeyboard()) {
+            val list = rememberLazyListState()
+            PlacesInList(list) { it.removePrefix("row").toIntOrNull() }
+            LazyColumn(Modifier.fillMaxSize().testTag("list"), list) {
+                items(60) { TextButton({}, Modifier.height(50.dp).focusPlace("row$it")) { Text("$it") } }
+            }
+        }
+        onNodeWithTag("list").performScrollToIndex(30)
+        onNodeWithTag("row30").performSemanticsAction(SemanticsActions.RequestFocus)
+        lockAndUnlock {}
+        val row = onNodeWithTag("row30").assertIsFocused().fetchSemanticsNode().boundsInRoot
+        assertTrue(row.top in 200f..400f, "$row")
     }
 
     @Test

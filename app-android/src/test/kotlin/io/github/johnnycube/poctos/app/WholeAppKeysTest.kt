@@ -729,7 +729,7 @@ class DemoGraph(app: AppGraph) : AppGraph by app {
     private val log = FakeActionLog()
     private val seen = SeenLeaving()
     private val reauth = FakeReauth()
-    private val marks = TestTimeSource()
+    val marks = TestTimeSource()
     private val authority = TestWriteAuthority(marks, reauth, clusters)
     private val holds = MachineHolds(log, time, marks)
     private val certificates = CheckCertificates(FakeCertificateDates(), time)

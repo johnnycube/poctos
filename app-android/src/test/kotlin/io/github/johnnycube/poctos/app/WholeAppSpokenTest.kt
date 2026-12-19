@@ -45,6 +45,7 @@ import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -226,6 +227,29 @@ class WholeAppSpokenTest {
         compose.onNodeWithTag(MembersTags.SORT).assertIsFocused()
         readAt(MembersTags.AUTO_REFRESH)
         assertEquals(MembersTags.AUTO_REFRESH, readerIsOn)
+    }
+
+    /** The time stands still only while the screen reader is on it. */
+    @Test
+    fun `the time of the write window goes on when the screen reader lets go of it`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        doubleTap(MembersTags.member(WORKER))
+        doubleTap(WriteTags.OPEN_WINDOW)
+        fun time(): String {
+            app.graph.marks += 10.seconds
+            repeat(3) { settle() }
+            return compose.onNodeWithTag(WriteTags.WINDOW_LEFT).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        }
+        // The first step is brought to Close window, which has the focus now.
+        repeat(2) { readAt(WriteTags.WINDOW_LEFT) }
+        val held = time()
+        assertEquals(held, time())
+        val id = compose.onNodeWithTag(WriteTags.WINDOW_LEFT).fetchSemanticsNode().id
+        compose.runOnUiThread {
+            composeView.accessibilityNodeProvider.performAction(id, AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null)
+        }
+        assertNotEquals(held, time())
     }
 
     /** In a new window TalkBack takes no notice of the focus and begins at the first text by itself. */

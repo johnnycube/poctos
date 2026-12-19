@@ -30,6 +30,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
+import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
@@ -114,6 +115,25 @@ class PanesUiTest {
         runOnIdle { layout = LayoutClass.MEDIUM }
         onNodeWithTag(PLACEHOLDER).assertExists()
         assertShare(PaneShares.MEDIUM)
+    }
+
+    /** With the dock nothing stands above the pane, with the rail the breadcrumb does: the camera covers neither. */
+    @Test
+    fun thePanesBeginBelowTheCameraInEveryLayout() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        var layout by mutableStateOf(LayoutClass.COMPACT)
+        setContent {
+            PoctosTheme {
+                FakeInsets(cutoutTop = 90) {
+                    ProvideLayoutClass(layout) { ShellScreen(ShellSamples.members, onIntent = {}, routeContent = routeContent) }
+                }
+            }
+        }
+        for (next in LayoutClass.entries) {
+            layout = next
+            waitForIdle()
+            val top = onNodeWithTag(LIST).fetchSemanticsNode().boundsInRoot.top
+            assertTrue(top >= 90, "$next: $top")
+        }
     }
 
     /** A machine opened from the list starts at its top; coming back to it from what it opened finds the place it was left at. */
