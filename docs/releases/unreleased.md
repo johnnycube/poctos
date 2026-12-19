@@ -25,6 +25,7 @@
   or not sent.
 - While a machine restarts or shuts down, the progress says that no answer is expected, instead of "Out of reach".
 - The sheet for a control plane node says what must not happen meanwhile: that no other control plane node may fail.
+- The line above **Open write window** says that the window closes at once when you leave poctos.
 
 ## Fixed
 
