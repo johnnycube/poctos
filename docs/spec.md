@@ -811,7 +811,8 @@ returns it to the row one came from, and a rotation, another layout or a lock in
 - A list draws only what is in sight: a row out of sight in the new window is scrolled to, then gets the focus
   (`PlacesInList`).
 - A sheet takes the focus without giving it to a button, keeps Tab inside, also the first one after a click, and gives
-  the focus back to what opened it (`focusAfter`).
+  the focus back to what opened it (`focusAfter`). A screen reader is brought to its title, also on a tablet, where the
+  pane beside the sheet stays in reach.
 - Never to a write: after the sheet or the progress view of a write it goes to **Show progress** while the write goes on,
   else to the button of the write window. When the window opens it goes to **Close window**, and back to **Open write
   window** when it closes.
@@ -825,7 +826,9 @@ moves the focus, also the first one after a click. A screen reader's own focus i
 (`ProvideScreenReader`), and of the control only its test tag. With a screen reader the focus moves 300 ms after a screen
 opened, came back or was unlocked: Android tells it only of controls it knew before. In a new window, as after a turn, and
 behind the prompt of the lock TalkBack looks at no focus until the window stands still and then begins at the first text;
-the app brings it from there to the control that has the focus, once (`FocusMemory.bringReader`).
+the app brings it from there to the control that has the focus, once (`FocusMemory.bringReader`). The same when
+a sheet opens or closes, and when the write window opens behind the prompt: TalkBack may choose the first text of the
+screen before it hears of the focus.
 
 What scrolls by itself takes a screen reader nowhere. In keyboard mode, which a typed PIN is enough for, Compose 1.13
 reports after every scroll that the reader went to the control that has the focus, and Android then takes its place away: a

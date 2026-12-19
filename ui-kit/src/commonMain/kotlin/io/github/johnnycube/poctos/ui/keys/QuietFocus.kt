@@ -89,6 +89,7 @@ fun FocusRequester.requestFocusIfThere(): Boolean = try {
 @Composable
 fun Modifier.focusAfter(open: Boolean): Modifier {
     val rule = rememberFocusRule()
+    val memory = LocalScreenKeys.current?.memory
     val focus = remember { AskedFocus() }
     var opened by remember { mutableStateOf(open) }
     LaunchedEffect(open) {
@@ -96,7 +97,7 @@ fun Modifier.focusAfter(open: Boolean): Modifier {
         opened = open
         if (!closed || !rule.moves) return@LaunchedEffect
         rule.waitUntilKnown()
-        focus.request(rule.inTouch)
+        if (focus.request(rule.inTouch) && rule.reader) memory?.readerComes()
     }
     return then(remember(focus) { focus.modifier() })
 }

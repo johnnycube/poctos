@@ -25,9 +25,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
+import io.github.johnnycube.poctos.ui.keys.AskedFocus
 import io.github.johnnycube.poctos.ui.keys.LocalScreenKeys
 import io.github.johnnycube.poctos.ui.keys.QuietFocus
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.keys.rememberFocusRule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -35,6 +37,9 @@ import kotlinx.coroutines.launch
 internal class OverlayFocus(private val manager: FocusManager, private val scope: CoroutineScope, held: Set<Key>) {
     val start = QuietFocus()
     val end = QuietFocus()
+
+    /** For a screen reader, which knows nothing of [start]. */
+    val title = AskedFocus(only = true)
     var inside by mutableStateOf(false)
     val heldFromBefore = held.toMutableSet()
 
@@ -88,6 +93,19 @@ internal fun rememberOverlayFocus(onDismiss: () -> Unit): OverlayFocus {
         repeat(FRAMES_TO_LAY_OUT) {
             if (focus.inside) return@LaunchedEffect
             focus.start.request()
+            withFrameNanos {}
+        }
+    }
+    // Left alone a screen reader takes the first thing on the screen, which on a tablet is in the pane beside the sheet.
+    val rule = rememberFocusRule()
+    LaunchedEffect(rule) {
+        if (!rule.reader) return@LaunchedEffect
+        rule.waitUntilKnown()
+        repeat(FRAMES_TO_LAY_OUT) {
+            if (focus.title.request()) {
+                keys?.memory?.readerComes()
+                return@LaunchedEffect
+            }
             withFrameNanos {}
         }
     }

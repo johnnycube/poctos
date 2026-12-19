@@ -24,7 +24,7 @@ This is about poctos {{< version >}}.
 - **Keyboard.** In the member table Tab goes through the headers into the rows, and the arrow keys move from row to
   row and stop at the ends; Tab goes on from the list to the machine beside it.
 - **The place is kept.** A screen that opens gets the focus on its title, Back returns it to the row you came from, and
-  turning the device keeps it, with a keyboard and with a screen reader.
+  turning the device or unlocking keeps it, with a keyboard and with a screen reader. A sheet is read from its title.
 - **Keyboard focus.** The focused control has a ring of 2 dp in the ink colour, 4 dp outside the control.
 - **Selection.** The open machine in the list on a tablet has a 3 dp ink bar at its start besides its tint, and the
   switched-on chip "Every 30 s" shows a check besides its fill.

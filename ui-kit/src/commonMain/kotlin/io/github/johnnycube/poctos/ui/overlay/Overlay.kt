@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.ui.overlay
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -101,7 +102,7 @@ enum class OverlayPlacement {
  * With a keyboard: it takes the focus when it opens, without a ring on any of its buttons, so the first Tab goes to its
  * close button; Tab goes round inside it, as what it covers is out of reach; Esc closes it; and a key that was already
  * held when it opened does nothing in it until it was let go. The control that
- * opened it takes the focus back with `focusAfter`.
+ * opened it takes the focus back with `focusAfter`. A screen reader is brought to the title.
  *
  * [bottomInset] keeps an anchored sheet above the dock; [popoverOffset] places a popover under the breadcrumb.
  *
@@ -124,6 +125,7 @@ fun Overlay(
 ) {
     val colors = PoctosTheme.colors
     val focus = rememberOverlayFocus(onDismiss)
+    val titleFocus = remember(focus) { focus.title.modifier() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -160,7 +162,11 @@ fun Overlay(
                     Modifier.fillMaxWidth().padding(start = Dimensions.ScreenInset, end = 4.dp, top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f).semantics { heading() }.then(titleFocus).focusable(),
+                    )
                     IconAction(PoctosIcons.Close, stringResource(Res.string.overlay_close), onDismiss, tint = colors.textMuted)
                 }
             }

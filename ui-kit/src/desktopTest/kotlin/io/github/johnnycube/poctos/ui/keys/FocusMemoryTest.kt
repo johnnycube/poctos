@@ -24,11 +24,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.github.johnnycube.poctos.ui.overlay.Overlay
+import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -396,5 +399,54 @@ class FocusMemoryTest {
         lockAndUnlock {}
         onNodeWithTag("filter").assertIsFocused()
         assertEquals(0, controller.hidden)
+    }
+
+    /** On a tablet the pane beside the sheet stays there for a screen reader, which went to it. */
+    @Test
+    fun aSheetTakesTheScreenReaderToItsTitle() = runDesktopComposeUiTest(width = 800, height = 600) {
+        var sheet by mutableStateOf(false)
+        locking(reader = true, { 0 }, FakeKeyboard()) {
+            TextButton({ sheet = true }, Modifier.focusPlace("behind")) { Text("behind") }
+            if (sheet) Overlay("Reboot machine", OverlayPlacement.BOTTOM_SHEET, { sheet = false }) { Text("inside") }
+        }
+        onNodeWithTag("behind").performClick()
+        settle()
+        onNodeWithText("Reboot machine").assertIsFocused()
+    }
+
+    /** TalkBack may have chosen the first text of the pane beside the sheet before it hears of the sheet's title. */
+    @Test
+    fun aScreenReaderBesideASheetIsBroughtToItOnce() = runDesktopComposeUiTest(width = 800, height = 600) {
+        val clock = TestTimeSource()
+        val memory = FocusMemory().also { it.clock = clock }
+        val broughtFrom = mutableListOf<String?>()
+        memory.bringReader = { broughtFrom.add(it) }
+        var sheet by mutableStateOf(false)
+        setContent {
+            CompositionLocalProvider(LocalScreenReader provides true, LocalInputModeManager provides Touch, LocalScreenKeys provides ScreenKeys(memory = memory)) {
+                PoctosTheme {
+                    TextButton({ sheet = true }, Modifier.focusPlace("opener").focusAfter(sheet)) { Text("open") }
+                    if (sheet) Overlay("Log line", OverlayPlacement.BOTTOM_SHEET, { sheet = false }) { Text("inside") }
+                }
+            }
+        }
+        sheet = true
+        settle()
+        onNodeWithText("Log line").assertIsFocused()
+        runOnIdle { memory.readerAt("machine-title") }
+        // The user goes there.
+        runOnIdle { memory.readerAt("machine-title") }
+        assertEquals(listOf<String?>("machine-title"), broughtFrom)
+        sheet = false
+        settle()
+        onNodeWithTag("opener").assertIsFocused()
+        runOnIdle { memory.readerAt("home") }
+        runOnIdle { memory.readerAt("home") }
+        assertEquals(listOf<String?>("machine-title", "home"), broughtFrom, "back to what opened it")
+        sheet = true
+        settle()
+        clock += 10.seconds
+        runOnIdle { memory.readerAt("machine-title") }
+        assertEquals(2, broughtFrom.size, "long after it opened")
     }
 }

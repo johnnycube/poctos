@@ -41,6 +41,7 @@
   the on-screen keyboard opens only where it was open before.
 - After the device was turned or the app unlocked, TalkBack is on the row or control it was on, and no longer at the top of
   the screen.
+- On a tablet TalkBack goes to a sheet that opens, and not to the pane beside it.
 - Nothing beside a sheet is "Unlabelled" any more, and rows that open a screen are no switches.
 - A few machines that do not answer no longer make the healthy ones look as if they did not answer either.
 - The speed of a network link is left out when its driver does not know it, as in a virtual machine.

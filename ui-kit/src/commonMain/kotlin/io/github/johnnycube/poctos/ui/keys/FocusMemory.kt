@@ -130,11 +130,16 @@ class FocusMemory private constructor(
      * where it is in it. It looks at no focus until the window stands still, which takes it a second or more, and then
      * begins at the first text.
      */
-    private var readerToCome = false
+    private var readerToCome: TimeMark? = null
+
+    /** What has the focus now is new: a screen reader may have chosen the first text by itself before it hears of it. */
+    internal fun readerComes() {
+        readerToCome = clock.markNow()
+    }
 
     /** A finger explores the screen: it says itself where the screen reader goes. */
     fun readerTouches() {
-        readerToCome = false
+        readerToCome = null
     }
 
     /** The test tag of what the screen reader is on, a place or not. */
@@ -151,10 +156,9 @@ class FocusMemory private constructor(
      * come back to.
      */
     fun readerAt(tag: String?) {
-        if (readerToCome) {
-            readerToCome = false
-            if (bringReader(tag)) return
-        }
+        val comes = readerToCome?.let { it.elapsedNow() < READER_CAME } == true
+        readerToCome = null
+        if (comes && bringReader(tag)) return
         readerTag = tag
         val place = places.lastOrNull { it.tag == tag }
         readerOn = place?.key
@@ -241,7 +245,7 @@ class FocusMemory private constructor(
 
     private suspend fun bring(wanted: String?, now: String, rule: FocusRule, covered: () -> Boolean) {
         rule.waitUntilKnown()
-        readerToCome = rule.reader && settling
+        if (rule.reader && settling) readerComes() else readerToCome = null
         if (wanted != null && rule.moves && place(wanted) == null && !covered()) lists.toList().forEach { it.scrollTo(wanted) }
         repeat(FRAMES_TO_COMPOSE) {
             if (covered()) return
@@ -385,7 +389,9 @@ class FocusGiver internal constructor(private val memory: FocusMemory?, private 
     suspend fun give(key: String): Boolean {
         if (!rule.moves) return false
         rule.waitUntilKnown()
-        return memory?.place(key)?.let { memory.give(it, rule) } == true
+        val given = memory?.place(key)?.let { memory.give(it, rule) } == true
+        if (given && rule.reader) memory.readerComes()
+        return given
     }
 }
 
@@ -432,6 +438,9 @@ fun Modifier.screenTitle(part: Any? = null): Modifier {
 
 private val READER_KNOWS = 300.milliseconds
 private val WENT_TOGETHER = 1.seconds
+
+/** After this a screen reader that goes somewhere was sent by the user. */
+private val READER_CAME = 5.seconds
 
 /** A list in a pane, or the row in it, is laid out a frame or two after the pane. */
 private const val FRAMES_TO_COMPOSE = 5
