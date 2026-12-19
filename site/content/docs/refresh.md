@@ -24,7 +24,7 @@ screen asks when it opens, and again when you or the app want fresh answers:
   never presented as current.
 
 A screen reader hears when the health of the cluster changed, a machine stopped answering or is no longer ready, or a
-refresh got no answer, once each. A refresh you asked for is announced when it takes longer than 400 ms, and when it is
+refresh got no answer or was refused, once each. A refresh you asked for is announced when it takes longer than 400 ms, and when it is
 done and changed nothing;
 **Every 30 s** is silent as long as nothing changes.
 
@@ -33,7 +33,8 @@ them meanwhile, and a line under the title moves while poctos asks. A short
 refresh does not flash a spinner: the activity indicator appears only when an answer takes longer than 400 ms.
 
 When the last answers are a minute old or more, the screen says how old they are under its title, for example "Answers from 12 min
-ago". With **Every 30 s** on, and as long as the cluster answers, you do not see it.
+ago". During a refresh of the member list that age stays until every machine has answered or failed, as a machine shows its last status
+until then. With **Every 30 s** on, and as long as the cluster answers, you do not see it.
 
 When a refresh of the member list fails, the screen says so under its title, and each machine shows its last answer as such
 (see [Members](../members/#where-the-list-comes-from)).
