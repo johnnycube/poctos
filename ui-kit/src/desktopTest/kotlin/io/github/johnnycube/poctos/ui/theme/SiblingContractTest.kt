@@ -14,6 +14,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The numbers of the sibling contract (spec, "Look: the sibling contract"). The shared ones are those of pock8s; a
@@ -58,9 +59,27 @@ class SiblingContractTest {
         assertEquals(16.sp to 24.sp, type.command.sizeAndLine())
     }
 
-    /** Different on purpose: pock8s's light Healthy, 1B7F50, is 4.40:1 on the warm canvas F2F0ED, below 4.5:1 as status text. */
+    /** Different on purpose: petrol is poctos's own hue. pock8s has violet, and gets Kubernetes blue (decided). */
     @Test
-    fun lightHealthyIsDarkerThanPock8sForTheWarmCanvas() {
+    fun theAccentIsPetrol() {
+        assertEquals(Color(0xFF00687A), PoctosColors.Light.accent)
+        assertEquals(Color(0xFF56C7D9), PoctosColors.Dark.accent)
+        assertEquals(Color(0xFF56C7D9), PoctosColors.TrueBlack.accent)
+    }
+
+    /** Different today: the chrome of poctos has no tint, that of pock8s is a cool slate until it takes these greys (decided). */
+    @Test
+    fun theNeutralsHaveNoTint() {
+        ThemeVariant.entries.map(PoctosColors::of).forEach { colors ->
+            with(colors) { listOf(canvas, surface, raised, line, outline, text, textMuted, escapeBackground, scrim) }.forEach {
+                assertTrue(it.red == it.green && it.green == it.blue, "$it has a tint")
+            }
+        }
+    }
+
+    /** Different on purpose: pock8s's light Healthy, 1B7F50, is 4.46:1 on the canvas F2F2F2, below 4.5:1 as status text. */
+    @Test
+    fun lightHealthyIsDarkerThanPock8sForTheGreyCanvas() {
         assertEquals(Color(0xFF157B4D), PoctosColors.Light.status(HealthState.HEALTHY))
         assertEquals(Color(0xFF4FC48C), PoctosColors.Dark.status(HealthState.HEALTHY))
     }

@@ -197,7 +197,7 @@ private fun LinkRow(link: WebLink, onOpen: () -> Unit) {
             .padding(horizontal = Dimensions.ScreenInset, vertical = 8.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        val style = SpanStyle(color = colors.accent, textDecoration = TextDecoration.Underline)
+        val style = SpanStyle(color = colors.text, textDecoration = TextDecoration.Underline)
         Text(
             linked(sentence, link, TextLinkStyles(style)) { open() },
             style = MaterialTheme.typography.bodyMedium,

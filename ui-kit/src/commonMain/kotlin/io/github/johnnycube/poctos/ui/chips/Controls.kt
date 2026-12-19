@@ -97,8 +97,8 @@ fun ContextChip(
 }
 
 /**
- * The mark of a text action ("Cancel", "Start over", "Show all"). The accent is ink, so colour no longer tells an action
- * from a label; the line does. It is drawn at the bottom of the label's line box, clear of the descenders, which a text
+ * The mark of a text action ("Cancel", "Start over", "Show all"). It is ink, so no colour tells an action from a label;
+ * the line does. It is drawn at the bottom of the label's line box, clear of the descenders, which a text
  * decoration would cut through.
  */
 fun Modifier.actionUnderline(color: Color): Modifier = drawBehind {

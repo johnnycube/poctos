@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A ring in [color] around a control while it has the keyboard focus. Material's own focus mark is a state layer of
- * the content colour at 10 %, about 1.2:1 against the ground; the ring is the accent ink at 3:1 and more in every
+ * the content colour at 10 %, about 1.2:1 against the ground; the ring is the accent at 3:1 and more in every
  * theme, and it has a shape, so it does not rest on colour.
  *
  * Put it right in front of the control's focus target: the `modifier` of a Material button, or before `clickable`.

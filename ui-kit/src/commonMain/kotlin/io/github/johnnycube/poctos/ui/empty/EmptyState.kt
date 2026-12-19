@@ -39,8 +39,8 @@ object EmptyStateTags {
  * dummy content, and never in place of a failure, which keeps its own block with the server's words.
  *
  * The shape is pock8s's `EmptyState`, kept the same in both apps: centred, at most 400 dp wide, the icon 40 dp in
- * the muted ink, the title in `titleMedium`, the sentence in `bodyMedium` and the muted ink (5.7:1 on the light canvas,
- * 6.9:1 on the dark one, 8.3:1 on true black). The icon says nothing a screen reader needs; the title and the sentence
+ * the muted ink, the title in `titleMedium`, the sentence in `bodyMedium` and the muted ink (5.9:1 on the light canvas,
+ * 7.2:1 on the dark one, 8.6:1 on true black). The icon says nothing a screen reader needs; the title and the sentence
  * are one stop and a heading, so TalkBack reads both together and a heading swipe finds the empty state. The action is
  * a stop of its own. [announced] makes that stop a polite live region, for a state that comes as the answer to what the
  * user did (pock8s: an apply's unknown outcome); only for the app's own words, never a machine's. As in pock8s.

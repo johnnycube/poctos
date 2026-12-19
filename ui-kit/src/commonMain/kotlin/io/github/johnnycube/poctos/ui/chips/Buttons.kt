@@ -28,15 +28,16 @@ import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 
 /*
- * The buttons of poctos, one per rank. There is no accent hue, so the rank is said by form, from the quietest up:
+ * The buttons of poctos, one per rank. The rank is said by form, from the quietest up; petrol, the
+ * accent, only adds to the form of the primary one:
  *
  * - [TextAction]: an underlined label, for a stand-alone action beside or under the content (Add cluster, Start over,
  *   Cancel in a dialog's footer).
  * - [RowAction]: an action inside a row or a part of a screen (Remove, Retry). An outlined slab with the control edge,
  *   never underlined: a row is itself a target, and the edge shows where the inner target starts.
  * - [SecondaryButton]: the same outlined slab at full size, beside a primary action (Paste from clipboard).
- * - [PrimaryButton]: the one primary action of a screen. The edge in the ink of the accent, a thin ink tint inside and
- *   a semibold label. A filled slab of ink was the loudest thing on the screen, louder than any status; this reads as
+ * - [PrimaryButton]: the one primary action of a screen. The edge in petrol, a thin tint of it inside and a semibold
+ *   label. A filled slab was the loudest thing on the screen, louder than any status; this reads as
  *   the first action and stays quiet.
  * - [DestructiveButton]: the confirmation of an act that cannot be undone, filled with the failed colour. It is the one
  *   slab left, and only ever in a question the user asked for.
@@ -122,8 +123,8 @@ private fun Outlined(
 }
 
 /**
- * A stand-alone text action: its label is underlined, because with ink as the accent colour alone no longer tells an
- * action from a label. Never inside a row or a list; use [RowAction] there. [text] is underlined; an icon may lead it,
+ * A stand-alone text action: its label is underlined, because it is ink like the text around it, and only the line tells
+ * an action from a label. Never inside a row or a list; use [RowAction] there. [text] is underlined; an icon may lead it,
  * or follow it when it says the state of the label, as a sort's direction does.
  *
  * An action whose label changes (Manage and Done) passes every label it can show as [reserve]: it then always takes the
@@ -145,10 +146,10 @@ fun TextAction(
         modifier = modifier.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
         enabled = enabled,
         shape = PoctosShapes.control,
-        colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
+        colors = ButtonDefaults.textButtonColors(contentColor = colors.text),
     ) {
         leading?.invoke()
-        val color = if (enabled) colors.accent else colors.text.copy(alpha = DISABLED_ALPHA)
+        val color = if (enabled) colors.text else colors.text.copy(alpha = DISABLED_ALPHA)
         Box(contentAlignment = Alignment.Center) {
             reserve.forEach { Text(it, Modifier.alpha(0f).clearAndSetSemantics {}) }
             Text(text, Modifier.actionUnderline(color))

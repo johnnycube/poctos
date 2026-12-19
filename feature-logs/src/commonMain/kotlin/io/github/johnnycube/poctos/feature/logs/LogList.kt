@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.feature.logs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -377,6 +379,7 @@ private fun markerText(marker: LogMarker): String = when (marker) {
     is LogMarker.Skipped -> pluralStringResource(Res.plurals.logs_marker_skipped, marker.count, marker.count)
 }
 
+/** Floats over the log as the primary action it is there: the accent edge and its tint, on an opaque ground. */
 @Composable
 private fun FollowPill(newLines: Int, onClick: () -> Unit, modifier: Modifier) {
     val colors = PoctosTheme.colors
@@ -384,15 +387,16 @@ private fun FollowPill(newLines: Int, onClick: () -> Unit, modifier: Modifier) {
     val description = stringResource(Res.string.logs_jump_description)
     Surface(
         shape = shape,
-        color = colors.accent,
-        contentColor = colors.onAccent,
+        color = colors.primaryFill.compositeOver(colors.raised),
+        contentColor = colors.text,
+        border = BorderStroke(1.dp, colors.accent),
         shadowElevation = 6.dp,
         modifier = modifier,
     ) {
         Row(
             Modifier
                 .focusPlace(FOLLOW_PILL_TAG)
-                .focusRing(colors.text, shape)
+                .focusRing(colors.accent, shape)
                 .clip(shape)
                 .clickable(onClickLabel = description, role = Role.Button, onClick = onClick)
                 .heightIn(min = Dimensions.MinTouchTarget)

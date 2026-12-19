@@ -502,12 +502,12 @@ private fun MemoryPart(memory: Outcome<MemoryUsage>) = Part(memory) { value ->
     UsageBar(value.usedFraction.toFloat())
 }
 
-/** A plain bar in the accent colour: the share is also written out, so the bar is never the only carrier. */
+/** A plain bar in ink, as it shows a state and the accent never does: the share is also written out, so the bar is never the only carrier. */
 @Composable
 private fun UsageBar(fraction: Float) {
     val colors = PoctosTheme.colors
     Box(Modifier.fillMaxWidth().height(6.dp).clip(PoctosShapes.mark).background(colors.line)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(colors.accent))
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(colors.text))
     }
 }
 

@@ -28,7 +28,7 @@ class PoctosColorsContrastTest {
     @Test
     fun theMeasureIsWcagContrast() {
         assertEquals(21.0, contrast(Color.Black, Color.White), 0.01)
-        assertEquals(1.0, contrast(Color(0xFF7C7168), Color(0xFF7C7168)), 0.001)
+        assertEquals(1.0, contrast(Color(0xFF7A7A7A), Color(0xFF7A7A7A)), 0.001)
         assertEquals(3.95, contrast(Color(0xFF808080), Color.White), 0.01)
         assertTrue(TokenPair("x", Color(0xFF808080), Color.White, TEXT).failure("test") != null)
     }
@@ -38,8 +38,9 @@ class PoctosColorsContrastTest {
         grounds.forEach { (name, ground) ->
             add(TokenPair("text on $name", c.text, ground, TEXT))
             add(TokenPair("muted text on $name", c.textMuted, ground, TEXT))
-            add(TokenPair("accent as text on $name", c.accent, ground, TEXT))
             add(TokenPair("control edge (outline) on $name", c.outline, ground, UI))
+            // The label of a text field that has the focus; text actions and links are ink.
+            add(TokenPair("accent as text on $name", c.accent, ground, TEXT))
             add(TokenPair("accent mark (focus, selected edge, bar) on $name", c.accent, ground, UI))
             HealthState.entries.forEach { add(TokenPair("$it as text on $name", c.status(it), ground, TEXT)) }
             add(TokenPair("primary label on its tint over $name", c.text, c.primaryFill.compositeOver(ground), TEXT))
@@ -61,6 +62,7 @@ class PoctosColorsContrastTest {
         }
         add(TokenPair("check mark on a checked box (accent fill)", c.onAccent, c.accent, UI))
         add(TokenPair("label on the failed fill", c.onFailed, c.status(HealthState.FAILED), TEXT))
+        add(TokenPair("accent edge of a selected chip", c.accent, c.selectedChip.compositeOver(c.canvas), UI))
         add(TokenPair("text on the escape tint", c.text, c.escapeBackground.compositeOver(c.canvas), TEXT))
     }
 

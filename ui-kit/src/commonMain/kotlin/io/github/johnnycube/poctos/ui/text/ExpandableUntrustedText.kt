@@ -75,9 +75,9 @@ fun ExpandableUntrustedText(
                     .focusRing(PoctosTheme.colors.accent, PoctosShapes.control)
                     .clickable(role = Role.Button) { expanded = !expanded }
                     .padding(vertical = 4.dp)
-                    .actionUnderline(PoctosTheme.colors.accent),
+                    .actionUnderline(PoctosTheme.colors.text),
                 style = MaterialTheme.typography.labelMedium,
-                color = PoctosTheme.colors.accent,
+                color = PoctosTheme.colors.text,
             )
         }
     }

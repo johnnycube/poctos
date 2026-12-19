@@ -445,7 +445,7 @@ private fun ScannedLine() {
         shape = MaterialTheme.shapes.small,
         color = colors.raised,
         contentColor = colors.text,
-        border = BorderStroke(1.dp, colors.accent),
+        border = BorderStroke(1.dp, colors.text),
         modifier = Modifier.fillMaxWidth().testTag(AddClusterTags.SCANNED),
     ) {
         Row(
@@ -453,7 +453,7 @@ private fun ScannedLine() {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(PoctosIcons.QrCode, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp.scaledLikeText()))
+            Icon(PoctosIcons.QrCode, contentDescription = null, tint = colors.text, modifier = Modifier.size(20.dp.scaledLikeText()))
             Text(stringResource(Res.string.add_scanned), style = MaterialTheme.typography.titleSmall)
         }
     }

@@ -9,11 +9,11 @@ import io.github.johnnycube.poctos.domain.status.HealthState
 enum class ThemeVariant { DARK, TRUE_BLACK, LIGHT }
 
 /**
- * Every colour the app uses, by meaning. Chrome is a quiet warm graphite, the slate of pock8s at the same lightness and
- * turned to a warm hue. There is no accent hue: the accent is the ink itself, bone on dark and near-black on light, so
- * the only colours on a screen are the states of its machines. What the hue used to say is said by form instead: a
- * stand-alone text action is underlined, an action in a row is an outlined slab, the primary action has an ink edge,
- * the focused control a ring, a selected row a leading bar and a selected chip a check.
+ * Every colour the app uses, by meaning. Chrome is grey without a tint. The one hue of its own is petrol, the [accent],
+ * and it is used sparingly: for the primary action, for what is selected or switched on, for the focus, the cursor and
+ * selected text, and for progress. Every other colour on a screen is the state of a machine. The hue says nothing alone:
+ * the primary action has an edge and a semibold label, the focused control a ring, a selected row a leading bar and a
+ * selected chip a check. A text action and a link are ink and underlined, an action in a row is an outlined slab.
  */
 @Immutable
 class PoctosColors(
@@ -30,17 +30,20 @@ class PoctosColors(
     val outline: Color,
     val text: Color,
     val textMuted: Color,
-    /** The ink of what acts: the primary edge, text actions, focus, the selected mark, progress. Never a hue, never a status. */
+    /**
+     * Petrol: the primary edge, the selected and the switched-on mark, the focus ring, the cursor, progress. Never a
+     * state of a machine, and never a text action or a link, which are [text] and underlined.
+     */
     val accent: Color,
     val onAccent: Color,
     /**
-     * Inside the primary button, whose edge is [accent]: a thin ink tint, so the first action of a screen reads as one
-     * without a slab of ink. Translucent, so it works on every ground.
+     * Inside the primary button, whose edge is [accent]: a thin tint of it, so the first action of a screen reads as one
+     * without a slab of colour. Translucent, so it works on every ground.
      */
     val primaryFill: Color,
     /**
      * Tint of a selected row or tile: the accent, thin enough for muted text and every status colour to keep 4.5:1.
-     * Never draw [outline] on it: the control edge falls to 2.76:1 on a selected row in dark and 2.66:1 in light.
+     * Never draw [outline] on it: the control edge falls to 2.82:1 on a selected row in light, and has little left in dark (3.10:1).
      * A selected thing takes the accent for its edge instead, as the chips and the context choice do.
      */
     val selected: Color,
@@ -48,7 +51,7 @@ class PoctosColors(
     val selectedChip: Color,
     /** Label on a button filled with the failed colour. */
     val onFailed: Color,
-    /** Tint under escaped characters of untrusted text, so an escape never passes for the real text. */
+    /** Tint of ink under escaped characters of untrusted text, so an escape never passes for the real text. */
     val escapeBackground: Color,
     val scrim: Color,
     private val status: Map<HealthState, Color>,
@@ -74,63 +77,63 @@ class PoctosColors(
 
         val Dark: PoctosColors = PoctosColors(
             isDark = true,
-            canvas = Color(0xFF1D1916),
-            surface = Color(0xFF25201B),
-            raised = Color(0xFF2F2822),
-            line = Color(0xFF463D36),
-            outline = Color(0xFF7C7168),
-            text = Color(0xFFECE8E5),
-            textMuted = Color(0xFFAAA199),
-            accent = Color(0xFFDBD5CE),
-            onAccent = Color(0xFF1D1916),
-            primaryFill = Color(0x24DBD5CE),
-            selected = Color(0x1FDBD5CE),
-            selectedChip = Color(0x33DBD5CE),
-            onFailed = Color(0xFF1D1916),
-            escapeBackground = Color(0x33DBD5CE),
-            scrim = Color(0x990B0907),
+            canvas = Color(0xFF191919),
+            surface = Color(0xFF202020),
+            raised = Color(0xFF292929),
+            line = Color(0xFF3D3D3D),
+            outline = Color(0xFF7A7A7A),
+            text = Color(0xFFEAEAEA),
+            textMuted = Color(0xFFA6A6A6),
+            accent = Color(0xFF56C7D9),
+            onAccent = Color(0xFF06262B),
+            primaryFill = Color(0x2E56C7D9),
+            selected = Color(0x2456C7D9),
+            selectedChip = Color(0x3D56C7D9),
+            onFailed = Color(0xFF191919),
+            escapeBackground = Color(0x33EAEAEA),
+            scrim = Color(0x99080808),
             status = darkStatus,
         )
 
-        /** Same hues as [Dark] on pure black, for OLED panels. Raised chrome keeps a faint lift so edges stay visible. */
+        /** Same colours as [Dark] on pure black, for OLED panels. Raised chrome keeps a faint lift so edges stay visible. */
         val TrueBlack: PoctosColors = PoctosColors(
             isDark = true,
             canvas = Color(0xFF000000),
             surface = Color(0xFF000000),
-            raised = Color(0xFF141210),
-            line = Color(0xFF36302A),
-            outline = Color(0xFF7C7168),
-            text = Color(0xFFECE8E5),
-            textMuted = Color(0xFFAAA199),
-            accent = Color(0xFFDBD5CE),
-            onAccent = Color(0xFF15120F),
-            primaryFill = Color(0x29DBD5CE),
-            selected = Color(0x1FDBD5CE),
-            selectedChip = Color(0x33DBD5CE),
-            onFailed = Color(0xFF000000),
-            escapeBackground = Color(0x40DBD5CE),
+            raised = Color(0xFF121212),
+            line = Color(0xFF303030),
+            outline = Color(0xFF7A7A7A),
+            text = Color(0xFFEAEAEA),
+            textMuted = Color(0xFFA6A6A6),
+            accent = Color(0xFF56C7D9),
+            onAccent = Color(0xFF06262B),
+            primaryFill = Color(0x2E56C7D9),
+            selected = Color(0x2456C7D9),
+            selectedChip = Color(0x3D56C7D9),
+            onFailed = Color(0xFF191919),
+            escapeBackground = Color(0x40EAEAEA),
             scrim = Color(0xB3000000),
             status = darkStatus,
         )
 
-        /** Warm paper, a step off white. Status hues are darkened to keep 4.5:1 against white and against the canvas. */
+        /** A grey page, a step off white. Status hues are darkened to keep 4.5:1 against white and against the canvas. */
         val Light: PoctosColors = PoctosColors(
             isDark = false,
-            canvas = Color(0xFFF2F0ED),
+            canvas = Color(0xFFF2F2F2),
             surface = Color(0xFFFFFFFF),
-            raised = Color(0xFFFAF8F6),
-            line = Color(0xFFD7D0C9),
-            outline = Color(0xFF91877C),
-            text = Color(0xFF241D16),
-            textMuted = Color(0xFF665C51),
-            accent = Color(0xFF241D16),
-            onAccent = Color(0xFFF2F0ED),
-            primaryFill = Color(0x1A241D16),
-            selected = Color(0x14241D16),
-            selectedChip = Color(0x29241D16),
+            raised = Color(0xFFFAFAFA),
+            line = Color(0xFFD4D4D4),
+            outline = Color(0xFF878787),
+            text = Color(0xFF1B1B1B),
+            textMuted = Color(0xFF5C5C5C),
+            accent = Color(0xFF00687A),
+            onAccent = Color(0xFFFFFFFF),
+            primaryFill = Color(0x2400687A),
+            selected = Color(0x1700687A),
+            selectedChip = Color(0x2B00687A),
             onFailed = Color(0xFFFFFFFF),
-            escapeBackground = Color(0x26241D16),
-            scrim = Color(0x66241D16),
+            escapeBackground = Color(0x261B1B1B),
+            scrim = Color(0x661B1B1B),
             status = mapOf(
                 HealthState.HEALTHY to Color(0xFF157B4D),
                 HealthState.PROGRESSING to Color(0xFF2264B0),

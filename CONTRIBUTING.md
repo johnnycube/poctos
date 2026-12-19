@@ -308,6 +308,10 @@ proofs; a list is widened only with a case that shows the gap. The spec has the 
 
 - Nothing is hidden silently: a node or a call that fails shows its failure in its own place. Status is never shown by colour
   alone; use the six states of `HealthState`. Content is never dimmed while it refreshes.
+- Colours are the tokens of `PoctosColors`. The chrome is grey without a tint. Petrol (`accent`) marks the primary action, what
+  is selected or switched on, the focus, the cursor and selected text, and progress, and nothing else: no state, no text action
+  and no link. `PoctosColorsContrastTest` measures the pairs; a new pair is added there. The website's `tokens.css` and
+  `branding/wordmark.py` repeat the values, so a change goes into all three.
 - Text from a machine goes through `UntrustedText`, and what the user checks before trusting it through `WholeUntrustedText`,
   which never cuts. Other text lives in `composeResources/values/strings.xml` of its module, never in the code.
 - Tablets are first class: the layout follows the window size class. Rotation, resizing and split screen keep what the user did

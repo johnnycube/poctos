@@ -43,8 +43,8 @@ private const val SUPPLEMENTARY = 0x10000
  * Screen readers and tests see the visible text without the isolation marks. Tests also see [UntrustedTextCut]: whether
  * [maxLines] cut the text off where it is drawn.
  *
- * [highlights] are ranges of [value] that matched a search, drawn semibold in the accent, which in poctos is the text
- * colour itself: the weight carries the match, not a colour. They index the raw string; an escaped character counts as
+ * [highlights] are ranges of [value] that matched a search, drawn semibold in the text
+ * colour: the weight carries the match, not a colour. They index the raw string; an escaped character counts as
  * its own width.
  *
  * [countCut]: false for a name in a chip, which has no room for the count: the ellipsis says that it is cut, and the
@@ -109,7 +109,7 @@ fun UntrustedText(
 ) {
     val colors = PoctosTheme.colors
     val escapeStyle = PoctosTheme.type.monoSmall.toSpanStyle().copy(color = colors.textMuted, background = colors.escapeBackground)
-    val highlightStyle = SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)
+    val highlightStyle = SpanStyle(color = colors.text, fontWeight = FontWeight.SemiBold)
     val omittedText = if (value.omitted > 0 && countCut) {
         pluralStringResource(Res.plurals.untrusted_omitted, value.omitted, value.omitted)
     } else {
