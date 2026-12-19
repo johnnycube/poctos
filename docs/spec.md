@@ -857,7 +857,8 @@ returns it to the row one came from, and a rotation, another layout or a lock in
 - A row that leaves its screen says so (`rememberLeaving`), and Back goes to it.
 - A control is found again in another layout by its key (`focusPlace`). What is saved are keys and routes, never a text; a
   context of a talosconfig is remembered by its number. A text field that is typed into keeps the focus for a touch too, also
-  when the device is turned and its on-screen keyboard comes back later than the window. A field that gets the focus back
+  when the device is turned and its on-screen keyboard comes back later than the window, and so does one in a sheet
+  (`keepsFocusInSheet`), the typed hostname for one: saved is that it had the focus, never its text. A field that gets the focus back
   opens the on-screen keyboard only where it was open before; a turn closes it first, so one that closed within the second
   before the window went counts as open.
 - A list draws only what is in sight: a row out of sight in the new window is scrolled to, then gets the focus

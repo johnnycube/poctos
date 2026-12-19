@@ -36,6 +36,7 @@
 - A line of the cluster's health that is about one machine opens that machine.
 - The machines, a machine and its disks, mounts and network say under their title how old their answers are, from one minute on.
 - The sign of an unknown outcome grows with the font size, as the other signs do.
+- Turning the device while you type the name of the machine keeps the keyboard open and the cursor in the field.
 
 ## Fixed
 

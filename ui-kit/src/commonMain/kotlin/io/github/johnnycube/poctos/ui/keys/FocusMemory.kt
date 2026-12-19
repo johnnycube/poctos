@@ -10,12 +10,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -185,6 +187,13 @@ class FocusMemory private constructor(
         val chosenByUs = place === given || settling
         given = null
         keptClosed = place.takeIf { it.field && !typing && chosenByUs }
+    }
+
+    /** As [focusedAt] for a field in a sheet, which is no place the screens come back to: only the keyboard is of interest. */
+    internal fun focusedInSheet(place: FocusPlace) {
+        val chosenByUs = place === given || settling
+        given = null
+        keptClosed = place.takeIf { !typing && chosenByUs }
     }
 
     internal fun add(place: FocusPlace) = places.add(place)
@@ -390,6 +399,43 @@ fun Modifier.focusPlace(
     }
     val modifier = remember(memory, place) { place.focus.modifier { memory.focusedAt(place) } }
     return testTag(tag).then(modifier)
+}
+
+/**
+ * On a text field in a sheet: in a new window, as after a turn, it has the focus again if it had it, and the on-screen keyboard
+ * is open if it was. [FocusMemory] brings back nothing under a sheet, and the sheet itself knows only its title. Saved is that
+ * the field had the focus, never what is in it.
+ */
+@Composable
+fun Modifier.keepsFocusInSheet(): Modifier {
+    val memory = LocalScreenKeys.current?.memory ?: return this
+    val rule = rememberFocusRule()
+    val place = remember { FocusPlace(tag = "", key = "", field = true, takesBack = false) }
+    val typed = rememberSaveable(saver = TypedInto.Saver) { TypedInto(had = false) }
+    LaunchedEffect(memory, place) {
+        if (!typed.due) return@LaunchedEffect
+        rule.waitUntilKnown()
+        // After the sheet gave the focus to its start or its title.
+        repeat(FRAMES_TO_COMPOSE) { withFrameNanos {} }
+        typed.had = memory.give(place, rule) || place.focus.active
+        typed.due = false
+        if (typed.had && rule.reader) memory.readerComes()
+    }
+    val modifier = remember(memory, place) { place.focus.modifier { memory.focusedInSheet(place) } }
+    return then(modifier).onFocusChanged { if (!typed.due) typed.had = it.isFocused }
+}
+
+/**
+ * Whether a field in a sheet [had] the focus. Saved by value: the field loses the focus while its window goes, and a state that is
+ * saved as such would change after it was saved.
+ */
+private class TypedInto(var had: Boolean) {
+    /** From a new window on until the field has it again, in which the field says no, and a second turn may come. */
+    var due: Boolean = had
+
+    companion object {
+        val Saver = Saver<TypedInto, Boolean>(save = { it.had }, restore = ::TypedInto)
+    }
 }
 
 /** For a screen that knows where the focus goes when one of its own controls cannot have it any more. */

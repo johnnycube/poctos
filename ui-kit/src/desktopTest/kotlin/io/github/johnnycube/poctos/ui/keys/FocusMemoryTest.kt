@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
@@ -392,6 +393,75 @@ class FocusMemoryTest {
                 }
             }
         }
+    }
+
+    /** The hostname typed into a sheet, as any field: the focus and the keyboard outlast a turn, and a second one right after. */
+    @Test
+    fun aFieldInASheetKeepsTheFocusAndTheKeyboardThroughATurn() {
+        for (reader in listOf(false, true)) {
+            for (typing in listOf(true, false)) {
+                runDesktopComposeUiTest(width = 800, height = 600) {
+                    val tester = RecreationTester(this)
+                    var keyboard by mutableStateOf(0)
+                    val controller = FakeKeyboard()
+                    tester.setContent {
+                        CompositionLocalProvider(
+                            LocalScreenReader provides reader,
+                            LocalInputModeManager provides Touch,
+                            LocalSoftwareKeyboardController provides controller,
+                        ) {
+                            val memory = rememberFocusMemory()
+                            PoctosTheme {
+                                FakeInsets(keyboard = keyboard) {
+                                    KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("machine")) {
+                                        KeyPane(0, screen = "machine") {}
+                                        Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) {
+                                            BasicTextField("talos", {}, Modifier.testTag("hostname").keepsFocusInSheet())
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    settle()
+                    onNodeWithTag("hostname").performClick()
+                    if (typing) keyboard = 300
+                    settle()
+                    onNodeWithTag("hostname").assertIsFocused()
+                    repeat(2) { turn ->
+                        val case = "reader $reader, keyboard open before $typing, turn $turn"
+                        controller.hidden = 0
+                        tester.recreate { keyboard = 0 }
+                        settle()
+                        assertEquals(true, onNodeWithTag("hostname").fetchSemanticsNode().config[SemanticsProperties.Focused], case)
+                        assertEquals(!typing, controller.hidden > 0, case)
+                        assertTrue("talos" !in tester.savedText(), case)
+                    }
+                }
+            }
+        }
+    }
+
+    /** A field in a sheet that did not have the focus gets none, so no keyboard opens by itself. */
+    @Test
+    fun aFieldInASheetThatWasNotTypedIntoGetsNoFocus() = runDesktopComposeUiTest(width = 800, height = 600) {
+        val tester = RecreationTester(this)
+        tester.setContent {
+            CompositionLocalProvider(LocalInputModeManager provides Touch) {
+                val memory = rememberFocusMemory()
+                PoctosTheme {
+                    KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("machine")) {
+                        Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) {
+                            BasicTextField("", {}, Modifier.testTag("hostname").keepsFocusInSheet())
+                        }
+                    }
+                }
+            }
+        }
+        settle()
+        tester.recreate()
+        settle()
+        onNodeWithTag("hostname").assertIsNotFocused()
     }
 
     /** Android takes the keyboard away first when the device is turned, then the window. */

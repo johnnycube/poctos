@@ -42,6 +42,7 @@ import io.github.johnnycube.poctos.ui.chips.AnswerGap
 import io.github.johnnycube.poctos.ui.chips.DestructiveButton
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
+import io.github.johnnycube.poctos.ui.keys.keepsFocusInSheet
 import io.github.johnnycube.poctos.ui.overlay.LocalSheetRoom
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.write_reboot_named
@@ -137,7 +138,7 @@ fun WriteConfirmation(
                                 autoCorrectEnabled = false,
                                 keyboardType = KeyboardType.Ascii,
                             ),
-                            modifier = Modifier.fillMaxWidth().testTag(TYPED_FIELD_TAG),
+                            modifier = Modifier.fillMaxWidth().testTag(TYPED_FIELD_TAG).keepsFocusInSheet(),
                         )
                     }
                 }
