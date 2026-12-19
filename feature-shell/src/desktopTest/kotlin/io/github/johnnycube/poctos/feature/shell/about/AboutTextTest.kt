@@ -31,10 +31,10 @@ class AboutTextTest {
     private fun param(name: String): String =
         checkNotNull(Regex("(?m)^  $name: \"([^\"]+)\"$").find(website)) { "site/hugo.yaml has no $name" }.groupValues[1]
 
-    /** Headings, paragraphs, the quote and list items, each as one line of plain text. */
+    /** Headings, paragraphs, quotes, GitHub's alerts (a quote under a line such as `[!WARNING]`) and list items, each as one line of plain text. */
     private fun plain(markdown: String): List<String> = markdown.replace("\n- ", "\n\n- ").split(Regex("\n\\s*\n"))
         .map { block ->
-            block.trim().replace(Regex("\\s*\n\\s*"), " ")
+            block.trim().replace(Regex("^> \\[!\\w+\\]\n"), "").replace("\n> ", "\n").replace(Regex("\\s*\n\\s*"), " ")
                 .removePrefix("## ").removePrefix("> ").removePrefix("- ")
                 .replace("**", "")
                 .replace(Regex("\\[([^\\]]*)\\]\\([^)]*\\)"), "$1")
@@ -66,7 +66,9 @@ class AboutTextTest {
         assertContains(page, "\n> $independent\n")
         assertContains(File("../site/layouts/home.html").readText(), "{{- with site.Params.warning }}\n          <p class=\"poc-note\">{{ . }}</p>")
         assertContains(File("../site/layouts/_partials/custom/footer.html").readText(), "<p>{{ site.Params.independent }}</p>")
-        val readme = plain(File("../README.md").readText())
+        val markdown = File("../README.md").readText()
+        assertContains(markdown, "\n\n> [!WARNING]\n> ")
+        val readme = plain(markdown)
         assertContains(readme, warning)
         assertContains(readme, independent)
     }
