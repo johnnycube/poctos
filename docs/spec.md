@@ -758,7 +758,7 @@ answer of a visit, which the user came to read, and nothing with a name from a m
 | A refresh, also one of "Every 30 s", finds another health of the cluster than before, other machines that do not answer, or another number of ready ones | "Cluster health: Unknown, 2 of 3 machines ready" | once per change, when every machine answered or failed; see below for one that comes and goes |
 | A refresh gets no answer where the one before got one | "The refresh got no answer" | once, not at the polls after it |
 | A refresh by hand runs longer than 400 ms | "Refreshing the machines"; the bar that shows it says nothing, as TalkBack reads no bar that appears | once per tap |
-| A refresh by hand ends | "Refreshed", unless one of the first two is said: that is, only when nothing changed since the last sentence; never before its answer, however long it took to begin | once per tap |
+| A refresh by hand ends | "Refreshed", unless one of the first two is said: that is, only when nothing changed since the last sentence; never before its answer, however long it took to begin | once per answer; of two within a second TalkBack says one |
 | A poll that finds the same | nothing | - |
 | The log's filter changed and the typing rested for a second | "12 of 500 lines" or "No line matches" | once |
 | A tap on **Open in pock8s** finds another pock8s than was there | the sentence of "Open in pock8s" | once |
