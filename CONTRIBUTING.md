@@ -150,6 +150,7 @@ tmp=$(mktemp -d -p ~/.cache)   # on disk: the fresh Gradle home holds several GB
 GRADLE_USER_HOME=$tmp/gradle ./gradlew --no-daemon --write-verification-metadata sha256 \
   help clean build assembleAndroidTest assembleAndroidDeviceTest
 rm -rf "$tmp"
+./gradlew clean                # the outputs still name files of the deleted Gradle home
 ```
 
 Never add an entry without knowing why the file changed. CameraX and ZXing stay at the versions of pock8s.
