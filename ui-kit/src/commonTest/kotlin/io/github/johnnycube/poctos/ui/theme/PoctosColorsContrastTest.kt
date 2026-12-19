@@ -8,6 +8,7 @@ import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.ui.text.escapeSpan
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -35,6 +36,14 @@ class PoctosColorsContrastTest {
         assertEquals(1.0, contrast(Color(0xFF7A7A7A), Color(0xFF7A7A7A)), 0.001)
         assertEquals(3.95, contrast(Color(0xFF808080), Color.White), 0.01)
         assertTrue(TokenPair("x", Color(0xFF808080), Color.White, TEXT).failure("test") != null)
+    }
+
+    /** Petrol says what can be done or is chosen, never how a machine is: it is the colour of no state, in no theme. */
+    @Test
+    fun theAccentIsTheColourOfNoState() {
+        themes.forEach { (theme, colors) ->
+            HealthState.entries.forEach { assertNotEquals(colors.accent, colors.status(it), "$it, $theme") }
+        }
     }
 
     private fun pairs(c: PoctosColors): List<TokenPair> = buildList {
