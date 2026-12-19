@@ -14,7 +14,7 @@
 - A machine counts as back once it has been ready for 15 seconds without a break. Before, poctos could call it back when
   it was ready for a moment only.
 - The question about a write with an unknown outcome is also asked when it was sent through another import of the
-  cluster, and is no longer hidden by a write to another machine that had the address.
+  cluster, and is no longer hidden by a write to another machine that had the address, or by a later one that was not sent.
 - The focus follows one rule, with a keyboard and with TalkBack: a screen that opens gets it on its title, Back returns it to
   the row you came from, and turning the device or unlocking keeps it. TalkBack reads each pane of a tablet as a whole.
 - A refresh no longer dims the answers on the screen. They stay readable, and open to a tap.

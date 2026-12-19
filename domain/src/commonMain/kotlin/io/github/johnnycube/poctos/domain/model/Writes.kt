@@ -177,21 +177,25 @@ data class LastWrite(
          * What [sent], the rows of every write sent to a machine, oldest first, says of the last one: one whose outcome is
          * unknown and that nobody resolved before any other ([unresolved]), else the newest.
          */
-        fun ofMachine(sent: List<ActionLogEntry>): LastWrite? =
-            unresolved(sent) ?: of(sent.groupBy { it.attempt }.values.lastOrNull().orEmpty())
+        fun ofMachine(sent: List<ActionLogEntry>): LastWrite? = unresolved(sent) ?: of(attempts(sent).lastOrNull().orEmpty())
 
         /**
          * The newest write of [sent] whose outcome is unknown and that no later one resolved. What resolves it is a later
          * write sent to the same machine, at its address or under its hostname: that one was confirmed with the unknown
          * outcome named. A write in [sent] that shares neither with it went to another machine, whose address or name this
-         * machine has now, and nobody was asked about the unknown one for it.
+         * machine has now, and nobody was asked about the unknown one for it. An attempt that got its started row and was not
+         * sent after all left the machine alone, so it resolves nothing.
          */
         fun unresolved(sent: List<ActionLogEntry>): LastWrite? {
-            val attempts = sent.groupBy { it.attempt }.values.toList()
+            val attempts = attempts(sent)
             return attempts.withIndex().lastOrNull { (index, rows) ->
                 of(rows)?.unknown == true && attempts.drop(index + 1).none { it.first().isToTheMachineOf(rows.first()) }
             }?.let { of(it.value) }
         }
+
+        /** The rows of each attempt that left the app, or may have: one whose outcome is "not sent" did not, whatever row came first. */
+        private fun attempts(rows: List<ActionLogEntry>): List<List<ActionLogEntry>> =
+            rows.groupBy { it.attempt }.values.filter { of(it)?.outcome != ActionOutcome.NOT_SENT }
 
         private fun ActionLogEntry.isToTheMachineOf(other: ActionLogEntry): Boolean =
             node == other.node || (hostname.isNotEmpty() && hostname == other.hostname)

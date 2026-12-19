@@ -1869,9 +1869,9 @@ message beyond a short status, never a key. The table is append-only and keeps i
 update and the deletion of a newer row. The rows outlive their cluster. The table has no column for an installer image
 and its check allows only the actions `REBOOT` and `SHUTDOWN`, as no release ever sent another. poctos shows a machine's
 last write in its **Actions**; there is no export in 0.6. "Last write" is an earlier one whose outcome is unknown and
-unresolved (see "One write at a time"), else the latest attempt that was sent, the one with a "started" row: a confirmed
-write that was not sent left the machine alone, so it neither stands for the last write nor hides an unknown outcome
-before it.
+unresolved (see "One write at a time"), else the latest attempt that was sent: one with a "started" row and no "not sent"
+after it. A confirmed write that was not sent left the machine alone, also when it had its "started" row already, as when
+the session closed right before the send. So it neither stands for the last write nor hides an unknown outcome before it.
 
 ### After the write
 

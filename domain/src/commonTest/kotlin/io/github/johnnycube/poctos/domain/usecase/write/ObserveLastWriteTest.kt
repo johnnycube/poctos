@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
 class ObserveLastWriteTest {
@@ -52,6 +53,36 @@ class ObserveLastWriteTest {
         ObserveLastWrite(kit.clusters, kit.log)(kit.cluster.id, WriteKit.worker).test {
             assertEquals(LastWrite("a1", at, MachineActionKind.REBOOT, ActionOutcome.UNKNOWN, "TIMEOUT"), awaitItem())
         }
+    }
+
+    /**
+     * The session can close between the started row and the send: such an attempt has both rows and left the machine alone,
+     * so it is neither the last write nor the answer to an unknown outcome before it, for the screen, the plan and the send.
+     */
+    @Test
+    fun anAttemptThatStartedAndWasNotSentHidesNothing() = runTest {
+        val observe = ObserveLastWrite(kit.clusters, kit.log)
+        fun notSent(attempt: String) = listOf(row(attempt, ActionOutcome.STARTED), row(attempt, ActionOutcome.NOT_SENT, "SESSION"))
+        notSent("a0").forEach { kit.log.append(it) }
+        assertNull(observe(kit.cluster.id, WriteKit.worker).first(), "nothing was sent yet")
+        kit.log.append(row("a1", ActionOutcome.STARTED))
+        kit.log.append(row("a1", ActionOutcome.UNKNOWN, "TIMEOUT"))
+        notSent("a2").forEach { kit.log.append(it) }
+        // A started row that landed after its outcome row says the same.
+        notSent("a3").reversed().forEach { kit.log.append(it) }
+        assertEquals(
+            LastWrite("a1", at, MachineActionKind.REBOOT, ActionOutcome.UNKNOWN, "TIMEOUT"),
+            observe(kit.cluster.id, WriteKit.worker).first(),
+        )
+        kit.openWindow()
+        val plan = PlanMachineWrite(kit.clusters, kit.sessions, kit.window, kit.log, kit.seen, kit.time)
+        val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
+        assertEquals("a1", ready.previousUnknown?.attempt)
+        suspend fun reboot(acknowledged: String?) =
+            kit.send()(kit.cluster.id, WriteKit.worker, MachineAction.Reboot, Confirmation.Typed(WriteKit.worker.hostname, acknowledged))
+        assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(null))
+        assertIs<WriteResult.Accepted>(reboot("a1"))
+        assertEquals(ActionOutcome.ACCEPTED, observe(kit.cluster.id, WriteKit.worker).first()?.outcome)
     }
 
     @Test
