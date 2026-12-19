@@ -1,8 +1,10 @@
 package io.github.johnnycube.poctos.app
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.os.Build
+import android.os.Bundle
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -171,6 +173,27 @@ class DatabaseGateTest {
         assertEquals(0, app.database.deletes)
     }
 
+    /** Leaving the app saves the screen while it is unlocked; the lock comes, and Android makes the screen anew behind it. */
+    @Test
+    fun `an unlock tries again also when the screen was made anew behind the lock`() {
+        app.database.error = IllegalStateException("file is not a database")
+        unlock()
+        tap(DatabaseTags.START_OVER)
+        val lockOnceSaved = object : Application.ActivityLifecycleCallbacks by NoCallbacks {
+            override fun onActivityPostSaveInstanceState(activity: Activity, outState: Bundle) = lock.lockNow()
+        }
+        app.registerActivityLifecycleCallbacks(lockOnceSaved)
+        compose.activityRule.scenario.recreate()
+        app.unregisterActivityLifecycleCallbacks(lockOnceSaved)
+        settle()
+        assertTrue(shown(LockTags.SCREEN))
+        val tries = app.database.tries
+        unlock()
+        assertEquals(tries + 1, app.database.tries)
+        assertTrue(shown(DatabaseTags.START_OVER))
+        assertFalse(shown(DatabaseTags.CONFIRM_START_OVER), "a new try takes the question away")
+    }
+
     @Test
     fun `a try that begins takes the question away for good`() {
         app.database.error = IllegalStateException("file is not a database")
@@ -214,6 +237,22 @@ class DatabaseGateTest {
         runBlocking { app.graph.localDatabase.open() }
         assertFalse(app.graph.localDatabase.listLost.value)
     }
+}
+
+private object NoCallbacks : Application.ActivityLifecycleCallbacks {
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+    override fun onActivityStarted(activity: Activity) = Unit
+
+    override fun onActivityResumed(activity: Activity) = Unit
+
+    override fun onActivityPaused(activity: Activity) = Unit
+
+    override fun onActivityStopped(activity: Activity) = Unit
+
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+    override fun onActivityDestroyed(activity: Activity) = Unit
 }
 
 /** The app's own graph, whose Keystore Robolectric has not: the error is a state and not a crash. */

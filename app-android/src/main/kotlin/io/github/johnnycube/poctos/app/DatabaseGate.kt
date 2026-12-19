@@ -20,13 +20,19 @@ import kotlinx.coroutines.launch
 /**
  * Opens [database] after the unlock and shows [content] only once that worked. A failure gets a screen of its own, since no
  * screen behind this one can show anything without the database. It stays open until the process ends, so a later unlock
- * finds [content] at once. Each unlock after a failure tries again by itself, a turn of the phone does not.
+ * finds [content] at once. Each unlock after a failure tries again by itself ([unlockedPeriod]), also
+ * when Android made the screen anew behind the lock. A turn of the unlocked phone does not.
  *
  * The question before starting over stands only while the last try says that the next one cannot work either. A try that
  * begins takes it away, and a screen that Android restores after the end of the process does not bring it back.
  */
 @Composable
-internal fun DatabaseGate(database: LocalDatabase, onStartOver: () -> Unit, content: @Composable () -> Unit) {
+internal fun DatabaseGate(
+    database: LocalDatabase,
+    unlockedPeriod: Long,
+    onStartOver: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     val state by database.state.collectAsStateWithLifecycle()
     if (state is DatabaseState.Open) {
         content()
@@ -34,14 +40,15 @@ internal fun DatabaseGate(database: LocalDatabase, onStartOver: () -> Unit, cont
     }
     val scope = rememberCoroutineScope()
     var asking by rememberSaveable { mutableStateOf(false) }
-    var tried by rememberSaveable { mutableStateOf(false) }
+    var triedIn by rememberSaveable { mutableStateOf<Long?>(null) }
     // What failed stays on the screen while the next try runs.
     var mayPass by remember { mutableStateOf<Boolean?>(null) }
     val broken = (state as? DatabaseState.Failed)?.mayPass == false
     val listLost by database.listLost.collectAsStateWithLifecycle()
-    LaunchedEffect(database) {
-        if (!tried) {
-            tried = true
+    LaunchedEffect(database, unlockedPeriod) {
+        if (triedIn != unlockedPeriod) {
+            triedIn = unlockedPeriod
+            asking = false
             database.open()
         }
         // A restored screen finds it closed. And a reset and the unlock after it can both be done before this left the screen.

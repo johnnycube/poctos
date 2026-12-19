@@ -121,6 +121,10 @@ class AppLock(
 
     /** Bumped by every lock, so an unlock that finishes after a lock does not undo it. */
     private var epoch = 0L
+
+    /** Tells the unlocked period now from every other one of this process (`DatabaseGate`). */
+    val unlockedPeriod: Long get() = epoch
+
     private var autoPromptedEpoch = -1L
     private var backgroundSince: ComparableTimeMark? = null
     private var backgroundTimer: Job? = null
