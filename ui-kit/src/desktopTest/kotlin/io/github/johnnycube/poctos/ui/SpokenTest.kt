@@ -54,6 +54,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -141,6 +142,27 @@ class SpokenTest {
             assertEquals("Refreshed", node.name())
             assertEquals(LiveRegionMode.Polite, node.config.getOrNull(SemanticsProperties.LiveRegion))
             mainClock.advanceTimeBy(10_000)
+            assertEquals(0, onAllNodesWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNodes().size)
+        }
+    }
+
+    /** The same sentence again is a new one: a screen reader says what comes, and nothing of what stays. */
+    @Test
+    fun theSameSentenceComesAgainWhenItIsSaidAgain() {
+        var say: (String) -> Unit = {}
+        render(content = {
+            val announcer = rememberAnnouncer()
+            say = announcer::say
+            AnnouncerHost(announcer)
+        }) {
+            mainClock.autoAdvance = false
+            runOnIdle { say("Refreshed") }
+            mainClock.advanceTimeBy(2_000)
+            val first = onNodeWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNode().id
+            runOnIdle { say("Refreshed") }
+            mainClock.advanceTimeBy(2_000)
+            assertNotEquals(first, onNodeWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNode().id)
+            mainClock.advanceTimeBy(2_000)
             assertEquals(0, onAllNodesWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNodes().size)
         }
     }

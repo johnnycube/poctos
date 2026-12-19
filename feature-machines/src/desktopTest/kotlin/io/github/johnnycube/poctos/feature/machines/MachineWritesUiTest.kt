@@ -191,6 +191,28 @@ class MachineWritesUiTest {
         assertEquals(emptyList(), said())
     }
 
+    /** Closed while its sentence is still there: the next opening says its own, at its own time, also the same once more. */
+    @Test
+    fun aWindowOpenedAgainSaysNothingOfTheOneBefore() = runDesktopComposeUiTest(width = 400, height = 900) {
+        mainClock.autoAdvance = false
+        var state by mutableStateOf(WriteSamples.closed)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(state, { intents += it }) } }
+        fun said() = onAllNodesWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNodes().map { it.words() }
+        mainClock.advanceTimeBy(500)
+        repeat(3) { round ->
+            // The first two leave the same time, the third another one.
+            val left = if (round == 2) 8.minutes else 9.minutes
+            state = WriteSamples.open.copy(access = WriteSamples.open.access!!.copy(windowLeft = left))
+            mainClock.advanceTimeBy(500)
+            assertEquals(emptyList(), said(), "opening $round, at once")
+            mainClock.advanceTimeBy(1_000)
+            assertEquals(listOf("Write window open, ${left.inWholeMinutes}:00 left."), said(), "opening $round")
+            state = WriteSamples.closed
+            mainClock.advanceTimeBy(500)
+            assertEquals(emptyList(), said(), "closed $round")
+        }
+    }
+
     /** Each sentence of the progress is said by itself, so a step does not bring the first sentence again. */
     @Test
     fun aStepOfTheProgressIsSaidAlone() = runDesktopComposeUiTest(width = 400, height = 900) {

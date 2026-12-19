@@ -3,9 +3,11 @@ package io.github.johnnycube.poctos.ui.spoken
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,12 +34,15 @@ const val ANNOUNCEMENT_TAG: String = "announcement"
  */
 @Stable
 class Announcer {
-    internal var sentence by mutableStateOf<String?>(null)
+    internal var said by mutableStateOf<Said?>(null)
 
     fun say(sentence: String) {
-        this.sentence = sentence
+        said = Said(sentence)
     }
 }
+
+/** Each time it is said another one, also with the same words. */
+internal class Said(val sentence: String)
 
 @Composable
 fun rememberAnnouncer(): Announcer = remember { Announcer() }
@@ -48,10 +53,18 @@ fun rememberAnnouncer(): Announcer = remember { Announcer() }
  */
 @Composable
 fun AnnouncerHost(announcer: Announcer) {
-    val sentence = announcer.sentence ?: return
-    LaunchedEffect(sentence) {
+    // What it still says goes with it, or it would come again with the next host.
+    DisposableEffect(announcer) { onDispose { announcer.said = null } }
+    val said = announcer.said ?: return
+    // A node of its own for each: of words that stay a screen reader says nothing.
+    key(said) { SaidOnce(said.sentence, onSaid = { announcer.said = null }) }
+}
+
+@Composable
+private fun SaidOnce(sentence: String, onSaid: () -> Unit) {
+    LaunchedEffect(Unit) {
         delay(SAID_AFTER)
-        announcer.sentence = null
+        onSaid()
     }
     Box(
         Modifier
