@@ -151,6 +151,7 @@ import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.text.roleNamesText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -394,7 +395,12 @@ private fun LastWriteLine(last: LastWrite?) {
         val words = age?.let { stringResource(Res.string.write_last_unknown_aged, action, it) }
             ?: stringResource(Res.string.write_last_unknown, action)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            Icon(PoctosIcons.OutcomeUnknown, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.status(HealthState.WARNING))
+            Icon(
+                PoctosIcons.OutcomeUnknown,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp.scaledLikeText()),
+                tint = colors.status(HealthState.WARNING),
+            )
             Text(words, style = MaterialTheme.typography.bodyMedium)
         }
         return
@@ -481,7 +487,12 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
         val words = ageAgo(previous.at)?.let { stringResource(Res.string.write_previous_unknown_aged, action, it, target.hostname) }
             ?: stringResource(Res.string.write_previous_unknown, action, target.hostname)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-            Icon(PoctosIcons.OutcomeUnknown, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.status(HealthState.WARNING))
+            Icon(
+                PoctosIcons.OutcomeUnknown,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp.scaledLikeText()),
+                tint = colors.status(HealthState.WARNING),
+            )
             UntrustedText(
                 words,
                 style = MaterialTheme.typography.bodyMedium,
@@ -611,7 +622,12 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
             }
             is WriteResult.Unknown -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(PoctosIcons.OutcomeUnknown, contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.status(HealthState.WARNING))
+                    Icon(
+                        PoctosIcons.OutcomeUnknown,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp.scaledLikeText()),
+                        tint = colors.status(HealthState.WARNING),
+                    )
                     Text(stringResource(Res.string.write_progress_unknown_title), SaidWhenItComes, style = MaterialTheme.typography.titleMedium)
                 }
                 UntrustedText(
