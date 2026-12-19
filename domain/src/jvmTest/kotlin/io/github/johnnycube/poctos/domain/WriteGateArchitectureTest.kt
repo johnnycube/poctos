@@ -610,35 +610,79 @@ class WriteGateArchitectureTest {
      *
      * The compiler keeps the constructors to `ui-kit` (an internal opt-in marker that only its build file and
      * the tests enable; [onlyTheConfirmationSheetsModuleOptsIntoMakingConfirmations]). The compiler sees modules, not
-     * files: this scan keeps the makers inside `ui-kit` to its one sheet, and stays the second wall if a flag ever slips.
+     * files, and the domain's own sources can name the marker. So this scan reads all main code, the domain and the sheet's own
+     * file too, and pins the one place: the button that confirms.
      */
     @Test
     fun onlyTheConfirmationSheetOfTheDesignSystemMakesConfirmations() {
         val repository = module.canonicalFile.parentFile
-        val makers = mainSources(repository, except = setOf("domain"))
-            .filter { CONFIRMATION_MADE.containsMatchIn(code(it.readText())) }
-            .map { it.relativeTo(repository).invariantSeparatorsPath }
-            .toSet()
-        assertEquals(setOf(CONFIRMATION_SHEET), makers)
+        assertEquals(
+            listOf("$CONFIRMATION_SHEET: onClick = { onConfirm(Confirmation.Typed(text, plan.shown, plan.previousUnknown?.attempt)) },"),
+            linesWith(CONFIRMATION_MADE, mainSources(repository, except = emptySet()), repository),
+        )
     }
 
     /**
-     * The same for the name the user types: the compiler keeps `TypedText.type` to `ui-kit` with the confirmations' marker,
-     * and this scan keeps it to the one sheet there, whose field writes into it. A file that names the text and calls or
-     * refers to anything named `type` counts.
+     * The same for the name the user types. Over all main code `type` is declared once and called once, by the sheet's field with
+     * what its `onValueChange` got, and nothing else in the sheet sets the text of the field, which starts as what was typed.
+     * Inside `TypedText` only `type` keeps a text. Calls and references of anything named `type` count, whatever they are of.
      */
     @Test
     fun onlyTheConfirmationSheetsFieldFillsTheTypedText() {
         val repository = module.canonicalFile.parentFile
-        val filling = mainSources(repository, except = setOf("domain"))
-            .filter { file -> code(file.readText()).let { TYPED_TEXT.containsMatchIn(it) && TYPED_TEXT_FILLED.containsMatchIn(it) } }
-            .map { it.relativeTo(repository).invariantSeparatorsPath }
-            .toSet()
-        assertEquals(setOf(CONFIRMATION_SHEET), filling)
+        assertEquals(
+            listOf("$CONFIRMATION_DOMAIN: fun type(sheet: ShownWrite, text: String) {", "$CONFIRMATION_SHEET: typed.type(plan.shown, it)"),
+            linesWith(TYPED_TEXT_FILLED, mainSources(repository, except = emptySet()), repository),
+        )
+        assertEquals(
+            listOf("private class Kept(val sheet: ShownWrite, val text: String)", "kept.value = Kept(sheet, text)"),
+            linesWith(Regex("""\bKept\s*\("""), repository.resolve(CONFIRMATION_DOMAIN)),
+        )
+        val sheet = repository.resolve(CONFIRMATION_SHEET)
+        assertEquals(listOf("text = it"), linesWith(Regex("""\btext\s*=(?!=)"""), sheet))
+        val flat = code(sheet.readText()).replace(Regex("""\s+"""), " ")
+        listOf(
+            "var text by remember { mutableStateOf(typed.of(plan.shown)) }",
+            "value = text, onValueChange = { text = it typed.type(plan.shown, it) },",
+        ).forEach { assertTrue(it in flat, it) }
         listOf("t.type(s, name)", "t?.type (s, name)", "with(t) { type(s, name) }", "t::type", "TypedText::type", "t.`type`(s, name)")
             .forEach { assertTrue(TYPED_TEXT_FILLED.containsMatchIn(code(it)), it) }
         listOf("PoctosTheme.type.code", "val type = 1", "t.of(s)", "// t.type(s, name)")
             .forEach { assertFalse(TYPED_TEXT_FILLED.containsMatchIn(code(it)), it) }
+    }
+
+    /**
+     * The domain can name its internal marker, so nothing but this keeps its sources from opting in. They name it three times:
+     * the declaration, the constructor of the one kind, and `TypedText.type`. So no `@OptIn` of it stands in main code, nor
+     * a function that carries the marker on.
+     */
+    @Test
+    fun noMainCodeOptsIntoMakingConfirmations() {
+        val repository = module.canonicalFile.parentFile
+        val marker = Regex("""\bConfirmationMaker\b""")
+        assertEquals(
+            listOf(
+                "$CONFIRMATION_DOMAIN: internal annotation class ConfirmationMaker",
+                "$CONFIRMATION_DOMAIN: class Typed @ConfirmationMaker constructor(",
+                "$CONFIRMATION_DOMAIN: @ConfirmationMaker",
+            ),
+            linesWith(marker, mainSources(repository, except = emptySet()), repository),
+        )
+        val flat = code(repository.resolve(CONFIRMATION_DOMAIN).readText()).replace(Regex("""\s+"""), " ")
+        assertTrue("@ConfirmationMaker fun type(sheet: ShownWrite, text: String) {" in flat)
+    }
+
+    /** The line of every match of [what] in the code of [files], with the file it is in. */
+    private fun linesWith(what: Regex, files: Sequence<File>, repository: File): List<String> =
+        files.sortedBy { it.path }.flatMap { file ->
+            linesWith(what, file).map { "${file.relativeTo(repository).invariantSeparatorsPath}: $it" }
+        }.toList()
+
+    private fun linesWith(what: Regex, file: File): List<String> = code(file.readText()).let { code ->
+        what.findAll(code).map { match ->
+            val end = code.indexOf('\n', match.range.first).let { if (it < 0) code.length else it }
+            code.substring(code.lastIndexOf('\n', match.range.first) + 1, end).trim()
+        }.toList()
     }
 
     @Test
@@ -1183,6 +1227,7 @@ class WriteGateArchitectureTest {
         val WRITE_PORT_TYPE_NAMERS = setOf("port/Sessions.kt")
         val WRITE_PORT_DECLARATION = Triple("port/Sessions.kt", "interface MachineWrites", "\n}\n")
         const val CONFIRMATIONS = "Typed"
+        const val CONFIRMATION_DOMAIN = "domain/src/commonMain/kotlin/io/github/johnnycube/$APP/domain/write/WriteDecisions.kt"
         const val CONFIRMATION_SHEET = "ui-kit/src/commonMain/kotlin/io/github/johnnycube/poctos/ui/write/WriteConfirmation.kt"
 
         /** The Java classes main code uses today ([mainCodeUsesOnlyTheAllowedJavaClasses]), none of them reflective. */
@@ -1517,7 +1562,6 @@ class WriteGateArchitectureTest {
                 """\b($CONFIRMATIONS)\s*\(""",
         )
 
-        val TYPED_TEXT = Regex("""\bTypedText\b|\.\s*typed\b""")
         val TYPED_TEXT_FILLED = Regex("""\btype\s*\(|::\s*type\b""")
 
         /** A dotted name with any whitespace around its dots, as the compiler reads it. */

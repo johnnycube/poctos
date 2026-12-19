@@ -1735,8 +1735,9 @@ in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qu
 outside `domain` but data-db's `DriverLock` (an `expect` class actualised by an alias of a kind of confirmation would
 make one without the marker; the scan finds the modifier itself, without comments and
 strings, so no annotation, nested argument or `@[…]` between it and the declaration hides one); reflection and the Java class list; and the build-file text
-rules with `checkSourceFolders`. Inside `ui-kit`, that only its confirmation sheet makes a `Confirmation` and fills its
-typed text (the compiler keeps both to the module, below), and that the sheet shows the plan whose write it puts into the
+rules with `checkSourceFolders`. Over all main code, the domain's too, that a `Confirmation` is made in one place and its typed
+text filled in one place, the button and the field of `ui-kit`'s confirmation sheet, and that no source opts in (the compiler
+keeps both to `ui-kit` and the domain, below); and that the sheet shows the plan whose write it puts into the
 confirmation. The window compares the write the caller names with the one the sheet showed, in every part; that the target's
 hostname belongs to its node is what `SendMachineWrite` asks the node right before the send (step 3), not
 the window. A second gateway or write channel built with a second window would accept that window's tickets;
@@ -1762,8 +1763,9 @@ one (`KeyboardPrivacyProvidersTest`). It sets `IME_FLAG_NO_PERSONALIZED_LEARNING
 and both are requests: on an emulator Gboard went into its incognito mode in the log's filter and still showed its
 strip of suggestions (13 December 2026), so poctos promises no keyboard without suggestions.
 
-The compiler enforces that only the sheet makes one, and that only its field fills the typed name (`TypedText.type` carries the
-same marker, so no screen can fill it in for the user): every kind (`Typed` is the only one) is a final class whose constructor carries
+Only the sheet makes one, and only its field fills the typed name. The compiler keeps both out of every module but `ui-kit` and
+the domain, so no screen can fill it in for the user (`TypedText.type` carries the same marker), and a scan pins the two places
+inside those: every kind (`Typed` is the only one) is a final class whose constructor carries
 the domain's internal opt-in marker `ConfirmationMaker` (level error), none is a data class (a `copy` would make one
 without the constructor), and `Confirmation` is sealed. No source outside `domain` can name an internal marker, so
 `@OptIn` of it fails with an invisible reference, whose suppression the build makes an error when it is spelled in
@@ -1780,8 +1782,10 @@ which the compiler accepts; the suppression rule), a suppression of the invisibl
 case (the same rule), an `expect` class actualised by a type alias of a kind
 (`noMainCodeOutsideTheDomainAliasesAnExpectedClass`; latent here, as an `actual typealias` refuses the kind's default
 argument), the flag's two build-file lines and the marker named only where it
-is declared and in those two build files, and inside `ui-kit` the one file that makes confirmations and fills the typed name (kept as the second
-wall). At run time `SendMachineWrite` spends a confirmation the first time it takes it, and both it and the
+is declared and in those two build files, and the two places below. The domain itself can name its marker, and `ui-kit` has the
+flag, so neither the compiler nor the canary judges what stands in those two modules. There
+`WriteGateArchitectureTest` pins the one `Confirmation.Typed(…)`, the one call of `type(…)` with what the field got, the one
+assignment of the field's text, and the three places that name the marker, none of them an `@OptIn`. At run time `SendMachineWrite` spends a confirmation the first time it takes it, and both it and the
 window require that it was given for this very write and answers the friction they decide from their own repository.
 Its internal `readOnly()`, for the R8 probe of `MinifiedGatewayTest`, has no write channel, and its sessions send nothing.
 

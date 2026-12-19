@@ -67,6 +67,9 @@ data class ShownWrite(val cluster: ClusterId, val target: WriteTarget, val actio
  * design system's confirmation sheet makes one, from the name the user typed. A feature passes a confirmation on and never
  * makes one, nor fills in the name; one that did would skip the typing.
  *
+ * The compiler judges modules: the domain can name the marker and `ui-kit` has the flag, so what stands in those two is kept to the
+ * one button and the one field by `WriteGateArchitectureTest`, which pins every use and every opt-in in all main code.
+ *
  * The marker is internal: no source outside `domain` can name it, so `@OptIn` of it does not compile there, and the
  * build raises a suppressed visibility error to an error. Only a compiler flag opts in: `ui-kit`'s build file, for its
  * main code, and the root build file, for every test compilation. `checkCompileClasspaths` refuses the flag in any other
@@ -85,8 +88,8 @@ internal annotation class ConfirmationMaker
 /**
  * What the user did in the confirmation sheet: one confirmation, good for one write. Only ui-kit's confirmation makes
  * these, from the name the user typed; a feature passes them on. The compiler keeps the
- * makers to `ui-kit` ([ConfirmationMaker] on every constructor; the class is sealed and each kind final, none a data
- * class, whose `copy` would skip the constructor), and `WriteGateArchitectureTest` keeps them to its one sheet.
+ * makers to `ui-kit` and the domain ([ConfirmationMaker] on every constructor; the class is sealed and each kind final, none a
+ * data class, whose `copy` would skip the constructor), and `WriteGateArchitectureTest` pins the one place, the sheet's button.
  * `SendMachineWrite` spends a confirmation the first time it takes it, so the same one never sends a second write.
  * [shown] is the write the sheet showed, and the only one this confirms: not another action on the same machine, not the same
  * action on another one, nor through another registration.
@@ -122,8 +125,9 @@ sealed class Confirmation(val shown: ShownWrite, val acknowledgedUnknown: String
  * the sheet, so a rotation does not lose the text and the end of the sheet or of the process does; it is in no saved state.
  *
  * Only the sheet's own field fills it: [type] needs [ConfirmationMaker], as a [Confirmation] does, so no screen can have the
- * name of the machine typed already. The text belongs to the one sheet it was typed in, by the very [ShownWrite] of its plan:
- * another sheet, also one for the same write, starts empty, whoever holds on to this.
+ * name of the machine typed already, and `WriteGateArchitectureTest` pins the one call in all main code. The text belongs
+ * to the one sheet it was typed in, by the very [ShownWrite] of its plan: another sheet, also one for the same write, starts
+ * empty, whoever holds on to this.
  */
 class TypedText {
     private class Kept(val sheet: ShownWrite, val text: String)

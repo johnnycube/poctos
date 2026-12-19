@@ -54,9 +54,10 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The last step of a write's sheet, and the only code that makes a [Confirmation]: from the hostname the user typed.
- * The compiler keeps the makers to `ui-kit`, whose build file alone opts in to the constructors, and
- * `WriteGateArchitectureTest` keeps them to this file. The screen above it says what happens; this part asks
- * for the act. The button names the outcome ("Reboot talos-worker-2"), never "OK", and [cancel] the way out ("Keep running").
+ * The compiler keeps the makers to `ui-kit`, whose build file alone opts in to the constructors, and the domain, and
+ * `WriteGateArchitectureTest` pins the one button that makes one and the one field that fills [typed], each by its line.
+ * The screen above it says what happens; this part asks for the act. The button names the outcome ("Reboot talos-worker-2"),
+ * never "OK", and [cancel] the way out ("Keep running").
  *
  * Everything comes from the one [plan]: what the button says, the name to type, and what the confirmation carries, the write it
  * was given for and the attempt of a previous write whose outcome is unknown, which the sheet named above. So what the user read
