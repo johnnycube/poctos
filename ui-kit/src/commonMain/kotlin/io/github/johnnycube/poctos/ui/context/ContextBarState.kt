@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
+import io.github.johnnycube.poctos.ui.keys.heldWhileRead
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.context_cluster_description
 import io.github.johnnycube.poctos.ui.resources.context_node_control_plane
@@ -80,11 +81,12 @@ fun roleAdviceText(advice: RoleAdvice): String = stringResource(
 /** A name from a file or a machine is said as it is drawn, with its escapes. */
 private fun spokenName(name: String): String = UntrustedString.of(name).visibleText
 
+/** Of the chip or tile [tag]; the time a write window has left stands still while a screen reader is on it. */
 @Composable
-internal fun clusterDescription(cluster: ClusterBadge): String {
+internal fun clusterDescription(cluster: ClusterBadge, tag: String): String {
     val described = stringResource(Res.string.context_cluster_description, spokenName(cluster.name), roleAdviceText(cluster.advice))
     val window = cluster.writeWindowLeft ?: return described
-    return described + ", " + stringResource(Res.string.write_window_description, windowClock(window))
+    return described + ", " + stringResource(Res.string.write_window_description, heldWhileRead(tag, windowClock(window)))
 }
 
 /** `9:41`: minutes and seconds of a write window. Rounded up, so it never shows 0:00 while the window is open. */

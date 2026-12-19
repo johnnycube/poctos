@@ -115,7 +115,7 @@ private val SmallestHeading = 7.sp
 @Composable
 private fun RailCluster(cluster: ClusterBadge, active: Boolean, onClick: () -> Unit) {
     val colors = PoctosTheme.colors
-    val description = clusterDescription(cluster)
+    val description = clusterDescription(cluster, ContextTags.railCluster(cluster.name))
     Surface(
         shape = PoctosShapes.control,
         color = if (active) colors.selected else Color.Transparent,

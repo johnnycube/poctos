@@ -17,14 +17,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
 import io.github.johnnycube.poctos.domain.model.LastWrite
@@ -124,11 +131,15 @@ import io.github.johnnycube.poctos.ui.context.windowClock
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusPlace
+import io.github.johnnycube.poctos.ui.keys.heldWhileRead
 import io.github.johnnycube.poctos.ui.keys.rememberFocusGiver
 import io.github.johnnycube.poctos.ui.layout.ActionBesideOrBelow
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
+import io.github.johnnycube.poctos.ui.spoken.Announcer
+import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
+import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.UntrustedText
@@ -136,12 +147,17 @@ import io.github.johnnycube.poctos.ui.text.roleNamesText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.write.WriteConfirmation
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 object WriteTags {
     const val OPEN_WINDOW = "write-open-window"
     const val CLOSE_WINDOW = "write-close-window"
+    const val WINDOW_LEFT = "write-window-left"
     const val SHEET = "write-sheet"
     const val PROGRESS = "write-progress"
     const val SHOW_PROGRESS = "write-show-progress"
@@ -160,6 +176,8 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
     val access = state.access ?: return
     val colors = PoctosTheme.colors
     val covered = state.sheet != null || state.progress?.hidden == false
+    val announcer = rememberAnnouncer()
+    WindowOpened(access.windowLeft, announcer)
     Column(
         modifier.fillMaxWidth().keepsFocusOffWrites(open = access.windowLeft != null, covered = covered),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -182,13 +200,22 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
                 Text(stringResource(Res.string.write_window_open_action), Modifier.padding(start = 8.dp))
             }
         } else {
+            // Drawn as it runs, and said as it was when a screen reader came to it, or it would be read out every second.
+            val said = stringResource(Res.string.write_window_open, heldWhileRead(WriteTags.WINDOW_LEFT, windowClock(left)))
             ActionBesideOrBelow(
                 text = {
-                    Text(
-                        stringResource(Res.string.write_window_open, windowClock(left)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.status(HealthState.WARNING),
-                    )
+                    Box {
+                        AnnouncerHost(announcer)
+                        Text(
+                            stringResource(Res.string.write_window_open, windowClock(left)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.status(HealthState.WARNING),
+                            modifier = Modifier.clearAndSetSemantics {
+                                testTag = WriteTags.WINDOW_LEFT
+                                text = AnnotatedString(said)
+                            },
+                        )
+                    }
                 },
                 action = {
                     TextAction(
@@ -218,6 +245,26 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
             Text(stringResource(Res.string.write_busy), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
         LastWriteLine(state.lastWrite)
+    }
+}
+
+/**
+ * Says that the write window opened and for how long, once. It opens behind the prompt of the phone, and a screen reader drops
+ * what is said while the app comes back to the front, so it waits for that.
+ */
+@Composable
+private fun WindowOpened(left: Duration?, announcer: Announcer) {
+    val sentence by rememberUpdatedState(left?.let { stringResource(Res.string.write_window_open, windowClock(it)) })
+    val window = LocalWindowInfo.current
+    val open = left != null
+    var before by remember { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        if (open && !before) {
+            snapshotFlow { window.isWindowFocused }.first { it }
+            delay(APP_IN_FRONT)
+            sentence?.let(announcer::say)
+        }
+        before = open
     }
 }
 
@@ -271,6 +318,9 @@ private fun holdTime(hold: WriteHold): String {
 
 /** The window's button and the writes, for the focus: one place, and only the button is ever given it. */
 private const val WINDOW_PLACE = "write-window"
+
+/** Until a screen reader hears again what the app says, after another window was in front. */
+private val APP_IN_FRONT = 1.seconds
 
 /**
  * Where the focus goes in the Actions when its control cannot have it, for a keyboard and a screen reader: never to a write.
@@ -490,23 +540,35 @@ private fun refusal(risk: EtcdRisk, hostname: String): String = when (risk) {
     is EtcdRisk.Unreadable -> stringResource(Res.string.write_refused_unreadable, hostname, failureText(risk.failure))
 }
 
+/**
+ * On each sentence of the progress by itself: a screen reader says the one that came. Around all of them it read the whole
+ * view again with every step, its button too, and put a full stop after each sentence's own.
+ */
+private val SaidWhenItComes = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+
 @Composable
 private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onIntent: (WriteIntent) -> Unit) {
     val colors = PoctosTheme.colors
     val host = route.hostname
     Column(
-        Modifier.fillMaxWidth().padding(Dimensions.ScreenInset).semantics { liveRegion = LiveRegionMode.Polite },
+        Modifier.fillMaxWidth().padding(Dimensions.ScreenInset),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         when (val result = progress.result) {
             null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusGlyph(HealthState.PROGRESSING)
-                UntrustedText(stringResource(Res.string.write_progress_sending, kindWord(progress.action), host), maxLines = 4, allowLineBreaks = true)
+                UntrustedText(
+                    stringResource(Res.string.write_progress_sending, kindWord(progress.action), host),
+                    SaidWhenItComes,
+                    maxLines = 4,
+                    allowLineBreaks = true,
+                )
             }
             is WriteResult.Accepted -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusGlyph(HealthState.HEALTHY)
                 UntrustedText(
                     stringResource(Res.string.write_progress_started, actionWord(progress.action), host),
+                    SaidWhenItComes,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 4,
                     allowLineBreaks = true,
@@ -515,17 +577,23 @@ private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onInt
             is WriteResult.Refused -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusGlyph(HealthState.FAILED)
-                    UntrustedText(stringResource(Res.string.write_progress_refused, host), style = MaterialTheme.typography.bodyLarge, maxLines = 4)
+                    UntrustedText(
+                        stringResource(Res.string.write_progress_refused, host),
+                        SaidWhenItComes,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 4,
+                    )
                 }
-                FailureLine(result.failure)
+                Box(SaidWhenItComes) { FailureLine(result.failure) }
             }
             is WriteResult.Unknown -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(PoctosIcons.OutcomeUnknown, contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.status(HealthState.WARNING))
-                    Text(stringResource(Res.string.write_progress_unknown_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.write_progress_unknown_title), SaidWhenItComes, style = MaterialTheme.typography.titleMedium)
                 }
                 UntrustedText(
                     stringResource(Res.string.write_progress_unknown, host, kindWord(progress.action)),
+                    SaidWhenItComes,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 6,
                     allowLineBreaks = true,
@@ -533,7 +601,7 @@ private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onInt
             }
             is WriteResult.NotSent -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusGlyph(HealthState.SUSPENDED)
-                Text(notSentText(result.reason), style = MaterialTheme.typography.bodyLarge)
+                Text(notSentText(result.reason), SaidWhenItComes, style = MaterialTheme.typography.bodyLarge)
             }
         }
         progress.follow?.let { FollowSteps(host, it) }
@@ -564,16 +632,22 @@ private fun FollowSteps(host: String, follow: FollowState) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         StatusGlyph(state)
-        UntrustedText(words, style = MaterialTheme.typography.bodyMedium, maxLines = 4, allowLineBreaks = true)
+        UntrustedText(words, SaidWhenItComes, style = MaterialTheme.typography.bodyMedium, maxLines = 4, allowLineBreaks = true)
     }
     if (follow.noRestartSeen) {
-        Text(stringResource(Res.string.write_progress_no_restart), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(Res.string.write_progress_no_restart), SaidWhenItComes, style = MaterialTheme.typography.bodyMedium)
     } else if (follow.late && !follow.done) {
-        UntrustedText(stringResource(Res.string.write_progress_late, host), style = MaterialTheme.typography.bodyMedium, maxLines = 4)
+        UntrustedText(
+            stringResource(Res.string.write_progress_late, host),
+            SaidWhenItComes,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 4,
+        )
     }
     follow.failure?.takeIf { !follow.done && !it.isConnectivity }?.let {
         UntrustedText(
             stringResource(Res.string.write_progress_poll_failed, failureText(it)),
+            SaidWhenItComes,
             style = MaterialTheme.typography.bodySmall,
             color = colors.textMuted,
             maxLines = Int.MAX_VALUE,

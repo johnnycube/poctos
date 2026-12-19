@@ -1,8 +1,12 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -12,6 +16,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +33,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_lap
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_server_changed
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
+import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -39,6 +45,8 @@ import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** The Actions of a machine: writes are disabled outside the window, open inside it, and an unknown outcome has no retry. */
 @OptIn(ExperimentalTestApi::class)
@@ -146,6 +154,49 @@ class MachineWritesUiTest {
         onNodeWithText("Sent just now. This lasts 10 minutes at most.").assertExists()
         onNodeWithTag(WriteTags.SHOW_PROGRESS).performClick()
         assertEquals(listOf<WriteIntent>(WriteIntent.ShowProgress), intents)
+    }
+
+    private fun SemanticsNode.words(): String = config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+        ?: config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+
+    /** Said when it opens, once, and not while the prompt that opened it is still in front; not again with every second that is drawn. */
+    @Test
+    fun theWindowsTimeIsSaidOnceAtTheOpening() = runDesktopComposeUiTest(width = 400, height = 900) {
+        mainClock.autoAdvance = false
+        var state by mutableStateOf(WriteSamples.closed)
+        var inFront by mutableStateOf(true)
+        val window = object : WindowInfo {
+            override val isWindowFocused: Boolean get() = inFront
+        }
+        setContent {
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                PoctosTheme(ThemeVariant.DARK) { MachineActions(state, { intents += it }) }
+            }
+        }
+        fun said() = onAllNodesWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNodes().map { it.words() }
+        mainClock.advanceTimeBy(500)
+        inFront = false
+        state = WriteSamples.open
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(emptyList(), said(), "behind the prompt")
+        inFront = true
+        mainClock.advanceTimeBy(500)
+        assertEquals(emptyList(), said(), "the screen reader drops what comes with the window")
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf("Write window open, 9:12 left."), said())
+        repeat(6) { second ->
+            state = state.copy(access = state.access!!.copy(windowLeft = 9.minutes + (11 - second).seconds))
+            mainClock.advanceTimeBy(1_000)
+        }
+        assertEquals(emptyList(), said())
+    }
+
+    /** Each sentence of the progress is said by itself, so a step does not bring the first sentence again. */
+    @Test
+    fun aStepOfTheProgressIsSaidAlone() = runDesktopComposeUiTest(width = 400, height = 900) {
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(WriteSamples.leaving, {}, OverlayPlacement.BOTTOM_SHEET) } }
+        val live = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes()
+        assertEquals(listOf("Reboot of", "Leaving: rebooting"), live.map { it.words().split(" ").take(2).joinToString(" ") })
     }
 
     /** A screen reader hears of the hold once, not each minute; the minutes can still be read. */

@@ -61,7 +61,7 @@ fun ClusterChip(cluster: ClusterBadge?, actions: ContextBarActions, modifier: Mo
         return
     }
     ContextChip(
-        description = clusterDescription(cluster),
+        description = clusterDescription(cluster, ContextTags.CLUSTER),
         onClick = actions.onCluster,
         clickLabel = stringResource(Res.string.context_machines),
         modifier = modifier,

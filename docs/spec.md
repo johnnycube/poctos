@@ -709,6 +709,11 @@ answer of a visit, which the user came to read, and nothing with a name from a m
 | A poll that finds the same | nothing | - |
 | The log's filter changed and the typing rested for a second | "12 of 500 lines" or "No line matches" | once |
 | A tap on **Open in pock8s** finds another pock8s than was there | the sentence of "Open in pock8s" | once |
+| The write window opens | "Write window open, 9:59 left.", a second after the prompt is gone: TalkBack drops what is said before | once |
+| A write goes on | each sentence of its progress view by itself, when it comes | once |
+
+A time that runs is drawn every second and not read out: the chip of the cluster and the line of the write window say what
+was left when the screen reader came to them, and the new time when it comes again (`heldWhileRead`).
 
 A machine that goes silent, or is no longer ready, is said also when the cluster warns already, and so is the next one. One
 that comes and goes must not talk all the time (`News`): of ten answers, five minutes of "Every 30 s", two changes are said
@@ -740,7 +745,8 @@ content (`ScrollAwayHeader`; in a log a button brings them back), and a sheet ta
 panes keep clear of the camera hole. A sheet stands above the on-screen keyboard. The button of a write is below the
 field; only where little height is left and the width holds its whole label and a useful field does it stand beside it. While
 one types, the sheet scrolls so that the machine's name, what is typed and the button are in sight together, the last two
-first.
+first. On a phone held sideways the sheet opens at its title and what the write does, and ends at the field: **Keep running**
+is a scroll away, and the close button in sight does the same.
 
 The button that acts and the way out of a question ("Keep running", "Cancel") have a column each, the way out at the
 start and the act at the end, at every height of the window and while the on-screen keyboard moves (`WayOutAndAct`,

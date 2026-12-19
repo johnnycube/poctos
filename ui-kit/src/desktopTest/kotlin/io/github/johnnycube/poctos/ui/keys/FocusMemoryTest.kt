@@ -23,6 +23,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -448,5 +449,29 @@ class FocusMemoryTest {
         clock += 10.seconds
         runOnIdle { memory.readerAt("machine-title") }
         assertEquals(2, broughtFrom.size, "long after it opened")
+    }
+
+    @Test
+    fun aClockStandsStillWhileTheScreenReaderIsOnIt() = runDesktopComposeUiTest(width = 800, height = 600) {
+        var clock by mutableStateOf("9:12")
+        val memory = FocusMemory()
+        setContent {
+            CompositionLocalProvider(LocalScreenReader provides true, LocalScreenKeys provides ScreenKeys(memory = memory)) {
+                Text(heldWhileRead("clock", clock), Modifier.testTag("clock"))
+            }
+        }
+        fun next(time: String) {
+            clock = time
+            waitForIdle()
+        }
+        next("9:11")
+        onNodeWithTag("clock").assertTextEquals("9:11")
+        runOnIdle { memory.readerAt("clock") }
+        next("9:10")
+        next("9:09")
+        onNodeWithTag("clock").assertTextEquals("9:11")
+        runOnIdle { memory.readerAt(null) }
+        next("9:08")
+        onNodeWithTag("clock").assertTextEquals("9:08")
     }
 }

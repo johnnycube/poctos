@@ -402,6 +402,21 @@ fun rememberFocusGiver(): FocusGiver {
     return remember(memory, rule) { FocusGiver(memory, rule) }
 }
 
+/**
+ * [text] as it was when the screen reader came to the control [tag], for what changes by itself, as a clock: a screen reader
+ * reads the control it is on again with each change. Coming back to it says the new one.
+ */
+@Composable
+fun heldWhileRead(tag: String, text: String): String {
+    val memory = LocalScreenKeys.current?.memory
+    if (memory == null || !LocalScreenReader.current) return text
+    val held = remember(memory, tag) { HeldText(text) }
+    if (memory.readerTag != tag) held.text = text
+    return held.text
+}
+
+private class HeldText(var text: String)
+
 /** For the rows of a screen that open another: called with the row's key ([focusPlace]) before it opens. */
 @Composable
 fun rememberLeaving(): (String) -> Unit {
