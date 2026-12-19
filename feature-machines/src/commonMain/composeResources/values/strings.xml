@@ -82,7 +82,7 @@
     <string name="machine_etcd_member_self">this node</string>
     <!-- Above the member list: certificates, version skew and the cluster's health. -->
     <string name="notice_certificate_expires">The client certificate of this cluster expires on %1$s. Get a new talosconfig before then.</string>
-    <string name="notice_certificate_expired">The client certificate of this cluster expired on %1$s. Nodes refuse it; import a new talosconfig.</string>
+    <string name="notice_certificate_expired">The client certificate of this cluster expired on %1$s. Nodes refuse it. Import a new talosconfig, then remove this cluster: Home, Manage.</string>
     <string name="notice_ca_expires">The CA of this cluster expires on %1$s.</string>
     <string name="notice_ca_expired">The CA of this cluster expired on %1$s. Nodes cannot prove who they are with it.</string>
     <!-- "The machines run more than one Talos version: v1.14.6 on 1, v1.14.7 on 3." -->
