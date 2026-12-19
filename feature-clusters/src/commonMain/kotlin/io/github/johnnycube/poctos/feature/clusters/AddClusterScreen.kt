@@ -84,6 +84,7 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_paste
 import io.github.johnnycube.poctos.feature.clusters.resources.add_paste_hint
 import io.github.johnnycube.poctos.feature.clusters.resources.add_reader_body
 import io.github.johnnycube.poctos.feature.clusters.resources.add_reader_command
+import io.github.johnnycube.poctos.feature.clusters.resources.add_reader_then
 import io.github.johnnycube.poctos.feature.clusters.resources.add_reader_title
 import io.github.johnnycube.poctos.feature.clusters.resources.add_reading
 import io.github.johnnycube.poctos.feature.clusters.resources.add_review
@@ -279,6 +280,7 @@ private fun ColumnScope.SourceStep(
             SelectionContainer(Modifier.focusRing(PoctosTheme.colors.accent, PoctosShapes.control)) {
                 Text(stringResource(Res.string.add_reader_command), style = PoctosTheme.type.monoSmall, color = colors.text)
             }
+            Text(stringResource(Res.string.add_reader_then), style = MaterialTheme.typography.bodyMedium)
         }
     }
     PrimaryButton(

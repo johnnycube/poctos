@@ -128,7 +128,9 @@ cluster settings, so its Manage is a mode of Home with the same entry and the sa
 1. **Source.** "Open file" (the system document picker, read-only, at most 256 KiB, strict UTF-8; "Picked files"
    below), "Paste from clipboard" (the clipboard is cleared right after reading it) or "Scan a QR code" ("QR import").
    One picker or scanner at a time: a second tap while one is open starts nothing (`SingleFlight`). The screen
-   recommends a read-only certificate and shows `talosctl config new poctos-talosconfig --roles os:reader`.
+   recommends a read-only certificate and shows `talosctl config new poctos-talosconfig --roles os:reader`, to be run on a
+   computer. The command is drawn on two lines joined by a backslash, as a shell takes it: it is read from the phone and typed, and a
+   phone's width broke it between "--" and "roles".
 2. **Contexts.** One row per context with its role advice, endpoints and issues. The current context is preselected
    when it can be imported, else the only importable one. A context with a blocking issue says why and cannot be
    chosen. The row is one checkbox for a screen reader, which hears "Ticked" or "Not ticked": of a

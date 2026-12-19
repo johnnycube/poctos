@@ -27,6 +27,8 @@
 - The sheet for a control plane node says what must not happen meanwhile: that no other control plane node may fail.
 - The line above **Open write window** says that the window closes at once when you leave poctos.
 - The last write to a machine says how long ago it was, also in the sheet that asks about an unknown outcome.
+- The import says where to run the command for a read-only certificate, and what to do when `talosctl` asks for a node. On a phone
+  the command no longer breaks between "--" and "roles".
 
 ## Fixed
 

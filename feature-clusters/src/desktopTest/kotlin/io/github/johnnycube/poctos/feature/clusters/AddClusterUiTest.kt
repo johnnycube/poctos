@@ -96,9 +96,20 @@ class AddClusterUiTest {
         ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.source, {}, { files++ }, { pastes++ }) }) {
             onNodeWithTag(AddClusterTags.OPEN_FILE).performClick()
             onNodeWithTag(AddClusterTags.PASTE).performClick()
-            onNodeWithText("talosctl config new poctos-talosconfig --roles os:reader").assertExists()
         }
         assertEquals(1 to 1, files to pastes)
+    }
+
+    /** Typed on a computer from what the phone shows: the option is never torn apart, and the two lines are one command to a shell. */
+    @Test
+    fun theReaderCommandBreaksWhereAShellAllowsIt() {
+        ScreenshotMatrix.render(compact, height = 6000, width = 320, fontScale = 2f, content = {
+            AddClusterScreen(AddClusterSamples.source, {}, {}, {})
+        }) {
+            onNodeWithText("talosctl config new poctos-talosconfig \\\n  --roles os:reader").assertExists()
+            onNodeWithText("On your computer, with an admin talosconfig, create one with:", substring = true).assertExists()
+            onNodeWithText("If talosctl asks for a node, add -n and the address of a control plane node.", substring = true).assertExists()
+        }
     }
 
     @Test

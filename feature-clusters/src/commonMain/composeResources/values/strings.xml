@@ -4,8 +4,10 @@
     <string name="add_title">Add a Talos cluster</string>
     <string name="add_body">poctos reads a talosconfig, the file talosctl uses. Its keys go into the vault on this phone, behind your fingerprint or screen lock, and the talosconfig itself is not kept or sent anywhere.</string>
     <string name="add_reader_title">Use a read-only certificate</string>
-    <string name="add_reader_body">poctos reads machines, and reboots or shuts one down only inside a write window, after a confirmation, with a certificate whose role allows it. For everyday use a certificate with the os:reader role is all it needs, and the safest one to keep on a phone: with it, poctos cannot change a machine. With an admin talosconfig, create one with:</string>
-    <string name="add_reader_command">talosctl config new poctos-talosconfig --roles os:reader</string>
+    <string name="add_reader_body">For everyday use a certificate with the os:reader role is all poctos needs, and the safest one to keep on a phone: with it, poctos cannot change a machine. On your computer, with an admin talosconfig, create one with:</string>
+    <!-- Read here and typed on a computer: on two lines as a shell takes them, so a phone never breaks it inside the option. -->
+    <string name="add_reader_command">talosctl config new poctos-talosconfig \\\n  --roles os:reader</string>
+    <string name="add_reader_then">If talosctl asks for a node, add -n and the address of a control plane node. Then bring the file to this phone, or show it as a QR code.</string>
     <string name="add_open_file">Open file</string>
     <string name="add_paste">Paste from clipboard</string>
     <string name="add_paste_hint">The clipboard is cleared after a paste, because the talosconfig holds a private key.</string>

@@ -197,7 +197,7 @@ class SelectionCopyTest {
 
     private companion object {
         /** As `add_reader_command` in feature-clusters' strings. */
-        const val COMMAND = "talosctl config new poctos-talosconfig --roles os:reader"
+        const val COMMAND = "talosctl config new poctos-talosconfig \\\n  --roles os:reader"
 
         /** One word, so the long press selects all of it. */
         const val TOKEN = "eyJhbGciOiJIUzI1NiJ9"
