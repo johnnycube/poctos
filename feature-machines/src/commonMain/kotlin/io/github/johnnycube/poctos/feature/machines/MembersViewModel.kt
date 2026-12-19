@@ -92,7 +92,10 @@ data class MembersState(
     val noLeader: NoLeaderWatch = NoLeaderWatch(),
     /** The client certificate or the CA of the talosconfig inside the warning period or expired. */
     val certificates: List<CertificateNotice> = emptyList(),
-    /** When the last answer came, for its age on the screen; null before the first. */
+    /**
+     * How old the answers on the screen are: when the list came of which every machine and etcd answered or failed since, so
+     * no status without a mark of its own ([MemberRow.outdated]) is older. Null before the first list.
+     */
     val answeredAt: ComparableTimeMark? = null,
     /** The way to the same cluster in pock8s; null until the device and the cluster have been asked. */
     val bridge: Pock8sBridge? = null,
@@ -305,6 +308,7 @@ class MembersViewModel(
                 is Outcome.Success -> {
                     // A refresh keeps each machine's last status until its new one arrives, so rows do not flicker; one from
                     // before a refresh that failed goes on saying that it is old.
+                    val listed = ageSource.markNow()
                     val previous = mutableState.value.rows.associateBy { it.member.node }
                     val nodes = members.value.map { it.node }.toSet()
                     val controlPlanes = members.value.filter { it.machineType.isControlPlane }
@@ -314,7 +318,8 @@ class MembersViewModel(
                         state.copy(
                             loading = false,
                             failure = null,
-                            answeredAt = ageSource.markNow(),
+                            // The rows begin with the statuses from before, which stay as old as they are.
+                            answeredAt = state.answeredAt ?: listed,
                             rows = members.value.map { previous[it.node]?.copy(member = it) ?: MemberRow(it, NodeStatus.Loading) },
                             etcdFresh = emptySet(),
                             etcd = state.etcd.filterKeys { it in nodes },
@@ -323,9 +328,15 @@ class MembersViewModel(
                         )
                     }
                     coroutineScope {
-                        members.value.forEach { member -> launch { status(member) } }
-                        controlPlanes.forEach { member -> launch { etcdStatus(member, controlPlanes) } }
-                        if (controlPlanes.isNotEmpty()) launch { etcdMembers(controlPlanes) }
+                        launch {
+                            coroutineScope {
+                                members.value.forEach { member -> launch { status(member) } }
+                                controlPlanes.forEach { member -> launch { etcdStatus(member, controlPlanes) } }
+                                if (controlPlanes.isNotEmpty()) launch { etcdMembers(controlPlanes) }
+                            }
+                            // Not when this was cancelled: then some of them are still from before.
+                            mutableState.update { it.copy(answeredAt = listed) }
+                        }
                         if (app != null && (addressDue || mutableState.value.bridge?.api == null)) launch { address(members.value) }
                     }
                     mutableState.update { it.copy(refreshing = false, answers = it.answers + 1) }

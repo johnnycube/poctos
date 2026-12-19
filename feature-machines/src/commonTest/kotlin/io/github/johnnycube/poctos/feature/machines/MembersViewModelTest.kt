@@ -17,6 +17,7 @@ import io.github.johnnycube.poctos.domain.status.VersionShare
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
+import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
 import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
@@ -32,9 +33,12 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MembersViewModelTest {
@@ -53,7 +57,13 @@ class MembersViewModelTest {
         savedState,
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
         testScheduler.timeSource,
+        age,
     )
+
+    /** The clock of the answers' age. */
+    private val age = TestTimeSource()
+
+    private fun MembersViewModel.age() = state.value.answeredAt?.elapsedNow()
 
     private fun MembersState.hostnames() = rows.map { it.member.hostname }
 
@@ -119,6 +129,87 @@ class MembersViewModelTest {
         harness.homelab.release()
         assertTrue(members.state.value.rows.none { members.state.value.isOutdated(it) })
     }
+
+    /** Eight hours locked, then the list answers and one machine does not yet: its "Ready" is eight hours old, and so is the age. */
+    @Test
+    fun theAnswersAreAsOldAsTheOldestStatusShown() = runTest {
+        val members = viewModel()
+        assertEquals(Duration.ZERO, members.age())
+        age += 8.hours
+        harness.homelab.hold(TalosCall.MACHINE_STATUS, nodes = setOf("10.20.0.13"))
+        members.onIntent(MembersIntent.Refresh)
+        assertIs<NodeStatus.Known>(members.state.value.rows.single { it.member.node == "10.20.0.13" }.status)
+        assertEquals(8.hours, members.age())
+        harness.homelab.release()
+        assertEquals(Duration.ZERO, members.age())
+    }
+
+    /** The cluster's health is judged on etcd's answers too. */
+    @Test
+    fun theAnswersAreAsOldAsEtcdsToo() = runTest {
+        val members = viewModel()
+        age += 8.hours
+        harness.homelab.hold(TalosCall.ETCD_STATUS, nodes = setOf("10.20.0.13"))
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(8.hours, members.age())
+        harness.homelab.release()
+        assertEquals(Duration.ZERO, members.age())
+    }
+
+    /** A machine that failed has answered for now: the failure stands on its row. */
+    @Test
+    fun aMachineThatFailsDoesNotKeepTheOldAge() = runTest {
+        val members = viewModel()
+        age += 8.hours
+        val machine = harness.homelab.machines.getValue("10.20.0.22")
+        harness.homelab.machines["10.20.0.22"] = machine.copy(failures = mapOf(TalosCall.MACHINE_STATUS to TalosFailure.Timeout))
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(Duration.ZERO, members.age())
+    }
+
+    /** Cut off by the lock or by the next refresh, some rows are still from before. */
+    @Test
+    fun aRefreshThatWasCancelledKeepsTheOldAge() = runTest {
+        val members = viewModel()
+        age += 8.hours
+        harness.homelab.hold(TalosCall.MACHINE_STATUS, nodes = setOf("10.20.0.13"))
+        members.onIntent(MembersIntent.Refresh)
+        age += 1.hours
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(9.hours, members.age())
+        harness.sessions.disposeAll()
+        assertEquals(9.hours, members.age())
+    }
+
+    @Test
+    fun aFailedRefreshOfTheListKeepsTheAge() = runTest {
+        val members = viewModel()
+        age += 8.hours
+        harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Timeout
+        members.onIntent(MembersIntent.Refresh)
+        assertEquals(8.hours, members.age())
+    }
+
+    /** The first visit, cut off by the lock: what did answer has an age all the same. */
+    @Test
+    fun aFirstLoadThatWasCancelledHasAnAge() = runTest {
+        harness.homelab.hold(TalosCall.MACHINE_STATUS, nodes = setOf("10.20.0.13"))
+        val members = viewModel()
+        harness.sessions.disposeAll()
+        age += 8.hours
+        assertEquals(4, members.state.value.rows.count { it.status is NodeStatus.Known })
+        assertEquals(8.hours, members.age())
+    }
+
+    /** Else a cluster out of reach would be asked again before its list was given up. */
+    @Test
+    fun theListIsGivenUpBeforeTheNextRefresh() {
+        assertEquals(30.seconds, AutoRefreshPeriod)
+        assertTrue(LoadMembers.AT_MOST < AutoRefreshPeriod)
+    }
+
+    @Test
+    fun aClusterThatNeverAnsweredHasNoAge() = runTest { assertNull(viewModel(DemoTalos.offline.id).age()) }
 
     @Test
     fun openingAMachineDrillsAndOpeningAnotherReplacesIt() = runTest {

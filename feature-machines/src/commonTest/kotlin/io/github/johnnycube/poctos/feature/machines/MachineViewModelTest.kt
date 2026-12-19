@@ -22,6 +22,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MachineViewModelTest {
@@ -31,7 +34,16 @@ class MachineViewModelTest {
     private val navigator = RecordingNavigator(DrillStack(Route.Members(DemoTalos.homelab.id)).push(worker))
 
     private fun TestScope.viewModel(route: Route.Machine, savedState: SavedStateHandle = SavedStateHandle()) =
-        MachineViewModel(route, harness.useCases, navigator, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        MachineViewModel(route, harness.useCases, navigator, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)), age)
+
+    /** The clock of the answers' age. */
+    private val age = TestTimeSource()
+
+    private fun MachineViewModel.age() = state.value.answeredAt?.elapsedNow()
+
+    private fun fail(node: String, vararg calls: TalosCall, with: TalosFailure = TalosFailure.Timeout) {
+        harness.homelab.machines[node] = harness.homelab.machines.getValue(node).copy(failures = calls.associateWith { with })
+    }
 
     @Test
     fun aControlPlaneNodeAlsoShowsEtcd() = runTest {
@@ -64,6 +76,50 @@ class MachineViewModelTest {
         assertEquals(Outcome.Failure(TalosFailure.Timeout), detail.memory)
         assertIs<Outcome.Success<*>>(detail.services)
         assertIs<Outcome.Success<*>>(detail.etcd?.members)
+    }
+
+    /** Every part is replaced at once, by its answer or its failure, so a part that failed leaves no old answer behind. */
+    @Test
+    fun theAgeIsThatOfTheLastAnswers() = runTest {
+        val machine = viewModel(worker)
+        assertEquals(Duration.ZERO, machine.age())
+        age += 8.hours
+        harness.homelab.hold(TalosCall.MEMORY)
+        machine.onIntent(MachineIntent.Refresh)
+        assertEquals(8.hours, machine.age(), "the parts shown are still the old ones")
+        harness.homelab.release()
+        assertEquals(Duration.ZERO, machine.age())
+        age += 1.hours
+        fail(worker.node, TalosCall.MEMORY)
+        machine.onIntent(MachineIntent.Refresh)
+        assertIs<Outcome.Failure>(machine.state.value.detail?.memory)
+        assertEquals(Duration.ZERO, machine.age())
+    }
+
+    /** The parts stay below the failure, as old as they are; a lock in the middle of a refresh leaves them so too. */
+    @Test
+    fun aRefreshThatFailedOrWasCancelledKeepsTheAge() = runTest {
+        val machine = viewModel(worker)
+        age += 8.hours
+        harness.sessions.failures[worker.cluster] = TalosFailure.UnknownCluster(worker.cluster)
+        machine.onIntent(MachineIntent.Refresh)
+        assertNotNull(machine.state.value.failure)
+        assertEquals(8.hours, machine.age())
+        harness.sessions.failures.clear()
+        harness.homelab.hold(TalosCall.MEMORY)
+        machine.onIntent(MachineIntent.Refresh)
+        harness.sessions.disposeAll()
+        assertEquals(8.hours, machine.age())
+    }
+
+    /** Nothing it said is on the screen: there is no age to tell. */
+    @Test
+    fun aMachineThatDoesNotAnswerHasNoAge() = runTest {
+        val machine = viewModel(worker)
+        fail(worker.node, *TalosCall.entries.toTypedArray())
+        assertNull(viewModel(worker).age())
+        machine.onIntent(MachineIntent.Refresh)
+        assertNull(machine.age())
     }
 
     /** A locked app asks nothing and shows no failure for it: the screen waits, and the unlock loads it. */

@@ -24,6 +24,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AreaViewModelTest {
@@ -35,8 +38,13 @@ class AreaViewModelTest {
     private fun TestScope.viewModel(area: MachineArea, savedState: SavedStateHandle = SavedStateHandle()): AreaViewModel {
         val route = Route.Area.of(worker, area)
         stack.value = stack.value.push(route)
-        return AreaViewModel(route, harness.useCases, stack, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        return AreaViewModel(route, harness.useCases, stack, savedState, CoroutineScope(UnconfinedTestDispatcher(testScheduler)), age)
     }
+
+    /** The clock of the answers' age. */
+    private val age = TestTimeSource()
+
+    private fun AreaViewModel.age() = state.value.answeredAt?.elapsedNow()
 
     private fun calls() = harness.homelab.calls.map { it.first }
 
@@ -61,6 +69,46 @@ class AreaViewModelTest {
     fun theMountsAreaAsksForTheMounts() = runTest {
         assertIs<AreaContent.Mounts>(viewModel(MachineArea.MOUNTS).state.value.content)
         assertEquals(listOf(TalosCall.MOUNTS), calls())
+    }
+
+    /** One of its two answers renews the age: the other part shows its failure, nothing old. */
+    @Test
+    fun theAgeIsThatOfTheLastAnswers() = runTest {
+        val area = viewModel(MachineArea.NETWORK)
+        assertEquals(Duration.ZERO, area.age())
+        age += 8.hours
+        harness.homelab.hold(TalosCall.ADDRESSES)
+        area.onIntent(AreaIntent.Refresh)
+        assertEquals(8.hours, area.age(), "the parts shown are still the old ones")
+        harness.homelab.failures[TalosCall.ADDRESSES] = TalosFailure.Timeout
+        harness.homelab.release()
+        assertIs<Outcome.Failure>(assertIs<AreaContent.Network>(area.state.value.content).addresses)
+        assertEquals(Duration.ZERO, area.age())
+    }
+
+    /** The last answer stays below the failure, or is cut off by the lock: it is as old as it is. */
+    @Test
+    fun aRefreshThatFailedOrWasCancelledKeepsTheAge() = runTest {
+        val area = viewModel(MachineArea.NETWORK)
+        age += 8.hours
+        harness.sessions.failures[worker.cluster] = TalosFailure.UnknownCluster(worker.cluster)
+        area.onIntent(AreaIntent.Refresh)
+        assertNotNull(area.state.value.failure)
+        assertEquals(8.hours, area.age())
+        harness.sessions.failures.clear()
+        harness.homelab.hold(TalosCall.LINKS)
+        area.onIntent(AreaIntent.Refresh)
+        harness.sessions.disposeAll()
+        assertEquals(8.hours, area.age())
+    }
+
+    @Test
+    fun anAreaWithoutAnAnswerHasNoAge() = runTest {
+        val disks = viewModel(MachineArea.DISKS)
+        harness.homelab.failures[TalosCall.DISKS] = TalosFailure.Timeout
+        disks.onIntent(AreaIntent.Refresh)
+        assertNull(disks.age(), "the failure took the place of the disks")
+        assertNull(viewModel(MachineArea.DISKS).age())
     }
 
     /** Older Talos has no such resource: the area says so in its place, calmly. */

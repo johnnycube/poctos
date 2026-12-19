@@ -344,8 +344,11 @@ own status, asked of every machine at once: an answer, "Asking" with a spinner, 
 machine is marked on wide windows.
 
 From a minute on the members, a machine and an area say under the title how old their answers are, "Answers from 12 min ago"
-(`answersAge`), muted and on the clock that counts deep sleep: without "Every 30 s" a list left open on a tablet says "Ready" for hours. Of the list
-it is the age of the last answer to the list, also while a refresh failed. Nothing below moves for it: it fits under the title
+(`answersAge`), muted and on the clock that counts deep sleep: without "Every 30 s" a list left open on a tablet says "Ready" for hours. Of the members
+it is the age of the oldest answer shown without a mark of its own: during a refresh the old age stays until every machine, and etcd,
+has answered or failed, since a row shows its last status until then. A refresh that failed, or that the lock or the next one cut off,
+keeps it too. A machine and an area replace all their parts at once, so one part that answered renews theirs; where nothing answered
+there is no age. Nothing below moves for it: it fits under the title
 beside the actions, and where it does not, on a narrow phone or with large text, its line is kept free. It is no live region.
 
 A failure of the connection is worded for its place. In a row, beside the hostname, it is short, "Cannot be reached or verified"
