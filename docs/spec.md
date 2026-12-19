@@ -112,7 +112,9 @@ One screen offers one way to add a cluster, always in the words **Add cluster** 
 dock, in the place of the cluster chip while no cluster is open: at the bottom, where the thumb is, whole at every font
 size and at hand on a Home with many clusters, too. On wide windows it is at the foot of the rail, on every screen. A Home
 without clusters has one button for it under the words that explain it, so the dock and the rail offer none there, nor while
-the import is open. Back from the import returns the focus to it.
+the import is open. Only those words scroll, the button stays above the dock. A short window (`LocalShortWindow`) has no room
+for that: there the dock or the rail has Add cluster and Home has no button. So an empty Home opens with Add cluster in view
+at every font size, also when it says that the cluster list was lost. Back from the import returns the focus to it.
 
 Home's rows carry no Remove, as in pock8s: **Manage** in the title turns Home into its Manage mode, where every row shows **Remove** and opens nothing, and the action reads
 **Done**. Done, Back and Esc leave the mode; Back and Esc first close an open removal question. Removing asks first,

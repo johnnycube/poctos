@@ -175,15 +175,16 @@ class ShellKeysUiTest {
                     else -> Unit
                 }
             }
-            val add = if (start.clusters.isEmpty()) HomeTags.IMPORT else ContextTags.ADD
-            for (size in listOf(ScreenshotSize.COMPACT, ScreenshotSize.EXPANDED)) {
-                ScreenshotMatrix.render(variant(size), content = { ShellScreen(state, onIntent) { Text("import") } }) {
+            // The normal windows, and short ones, where the empty Home has no button of its own.
+            for ((size, height) in listOf(ScreenshotSize.COMPACT, ScreenshotSize.EXPANDED).flatMap { listOf(it to it.height, it to 300) }) {
+                val add = if (start.clusters.isEmpty() && height > 300) HomeTags.IMPORT else ContextTags.ADD
+                ScreenshotMatrix.render(variant(size), height, windowed = true, content = { ShellScreen(state, onIntent) { Text("import") } }) {
                     while (focusedControl() != add) press(Key.Tab)
                     press(Key.Enter)
                     onNodeWithText("import").assertExists()
                     onNodeWithTag(add).assertDoesNotExist()
                     press(Key.Escape)
-                    assertEquals(add, focusedControl(), "$size")
+                    assertEquals(add, focusedControl(), "$size, $height")
                 }
             }
         }

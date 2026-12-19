@@ -4,12 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -37,9 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -100,6 +100,7 @@ import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.ActionBesideOrBelow
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
+import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
@@ -139,7 +140,7 @@ object HomeTags {
  * list keeps its scroll position across the switch, because it stays the same list. [asking] is the cluster whose [RemovalQuestion] is open.
  *
  * A cluster is added from the dock, where the thumb is, or from the rail. Only a Home without clusters has a button of its
- * own for it, and the dock and the rail then have none ([ShellState.offersAdd]).
+ * own for it, unless the window is short, and the dock and the rail then have none ([ShellState.offersAdd]).
  */
 @Composable
 fun HomeScreen(
@@ -222,8 +223,6 @@ private fun FocusAfterRemove(
         removeFocus.askedFor = null
         if (!hadFocus || inputModes.inputMode != InputMode.Keyboard) return@LaunchedEffect
         if (count == 0) {
-            // The empty Home lays out its import button a frame later (it measures before it composes).
-            withFrameNanos {}
             importFocus.requestFocusIfThere()
         } else {
             if (listState.layoutInfo.visibleItemsInfo.none { it.key == TITLE_KEY }) {
@@ -558,16 +557,36 @@ fun RemovalQuestion(
     }
 }
 
+/**
+ * The text scrolls, the button under it does not: it is in view at every font size. Both stand together in the middle while
+ * they fit. A short window has no room for a button that stays, so there the rail or the dock adds a cluster
+ * ([ShellState.offersAdd]), and this screen is its text.
+ */
 @Composable
 private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequester, leaving: (String) -> Unit, listLost: Boolean) {
-    // Centred while it fits; scrolls at a large font size, so the import button can always be reached.
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val short = LocalShortWindow.current
+    val scroll = rememberScrollState()
+    val line = PoctosTheme.colors.line
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).fillMaxWidth().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
+            Modifier.padding(horizontal = 24.dp).widthIn(max = Dimensions.ProseMaxWidth),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = Dimensions.ProseMaxWidth).align(Alignment.CenterHorizontally),
+                Modifier
+                    .weight(1f, fill = false)
+                    // Outside the scroll, so a line that is cut off never touches the button.
+                    .padding(bottom = if (short) 0.dp else 16.dp)
+                    // The cut can fall between two lines: a hairline says that the text goes on.
+                    .drawWithContent {
+                        drawContent()
+                        if (!short && scroll.canScrollForward) {
+                            val y = size.height
+                            drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                        }
+                    }
+                    .verticalScroll(scroll)
+                    .padding(top = 24.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (listLost) ListLost(onIntent)
@@ -582,18 +601,24 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
                     style = MaterialTheme.typography.bodyMedium,
                     color = PoctosTheme.colors.textMuted,
                 )
-                Spacer(Modifier.size(4.dp))
+                // The focus of the last Remove needs a place here, and without the button this is the only one.
+                if (short) AboutAction(onIntent, leaving, Modifier.align(Alignment.CenterHorizontally).focusRequester(importFocus))
+            }
+            if (!short) {
                 PrimaryButton(
                     onClick = {
                         leaving(ContextTags.ADD)
                         onIntent(ShellIntent.AddCluster)
                     },
-                    modifier = Modifier.focusRequester(importFocus).focusPlace(HomeTags.IMPORT, key = ContextTags.ADD),
+                    modifier = Modifier
+                        .align(Alignment.Start)
+                        .focusRequester(importFocus)
+                        .focusPlace(HomeTags.IMPORT, key = ContextTags.ADD),
                 ) {
                     Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
                     Text(stringResource(Res.string.home_add_cluster), modifier = Modifier.padding(start = 8.dp))
                 }
-                AboutAction(onIntent, leaving, Modifier.align(Alignment.CenterHorizontally))
+                AboutAction(onIntent, leaving, Modifier.padding(top = 12.dp, bottom = 24.dp))
             }
         }
     }

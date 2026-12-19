@@ -88,7 +88,7 @@ fun ShellScreen(
     val screens = remember(state.stack) { screensOf(state.stack) }
     val removeFocus = remember { RemoveFocus() }
     val actions = remember(onIntent, state.bar.cluster?.id, state.stack.top) { actionsOf(state, onIntent, keys.memory) }
-    val bar = state.bar.copy(offersAdd = state.offersAdd)
+    val bar = state.bar.copy(offersAdd = state.offersAdd(short))
     val content: @Composable (Route) -> Unit = { route ->
         if (route == Route.Home) {
             HomeScreen(

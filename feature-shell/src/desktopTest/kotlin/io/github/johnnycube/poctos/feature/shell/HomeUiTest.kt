@@ -4,6 +4,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,6 +47,7 @@ import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.context.RailState
+import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -72,6 +74,7 @@ class HomeUiTest {
     }
 
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
+    private val medium = ScreenshotVariant(ScreenshotSize.MEDIUM, ScreenshotTheme.DARK)
     private val expanded = ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.LIGHT)
 
     /** Before its notices are known a row says nothing of its certificate, not "valid until" a date already past. */
@@ -94,7 +97,9 @@ class HomeUiTest {
         for (state in listOf(ShellSamples.home, ShellSamples.empty)) {
             val intents = mutableListOf<ShellIntent>()
             ScreenshotMatrix.render(compact, content = { ShellScreen(state, intents::add) }) {
-                onNodeWithTag(HomeTags.ABOUT).performScrollTo().performClick()
+                // Under the button of an empty Home it does not scroll, it is there.
+                if (state.clusters.isNotEmpty()) onNodeWithTag(HomeTags.ABOUT).performScrollTo()
+                onNodeWithTag(HomeTags.ABOUT).assertIsDisplayed().performClick()
                 assertEquals(listOf<ShellIntent>(ShellIntent.OpenAbout), intents)
             }
         }
@@ -269,6 +274,21 @@ class HomeUiTest {
         tabTo(HomeTags.remove("basement"))
         runOnIdle { rows = emptyList() }
         onNodeWithTag(HomeTags.IMPORT).assertIsFocused()
+    }
+
+    /** In a short window the empty Home has no button of its own, so the focus goes to what it has, its About. */
+    @Test
+    fun theFocusGoesToAboutWhenTheLastRemoveGoesAwayInAShortWindow() = runDesktopComposeUiTest(width = 780, height = 300) {
+        var rows by mutableStateOf(ShellSamples.rows.take(1))
+        setContent {
+            CompositionLocalProvider(LocalShortWindow provides true) {
+                PoctosTheme { HomeScreen(rows, ready = true, onIntent = {}, managing = true) }
+            }
+        }
+        tabTo(HomeTags.remove("basement"))
+        runOnIdle { rows = emptyList() }
+        onNodeWithTag(HomeTags.IMPORT).assertDoesNotExist()
+        onNodeWithTag(HomeTags.ABOUT).assertIsFocused()
     }
 
     /**
@@ -551,11 +571,45 @@ class HomeUiTest {
         assertEquals(listOf<ShellIntent>(ShellIntent.ConfirmRemoval), intents)
     }
 
+    /**
+     * A Home without clusters opens with its one way to add one in view, whole and above the dock, at a large font size and
+     * on a phone held sideways too, also under the word that the list was lost. In a short window that is the rail or the
+     * dock, else Home's own button.
+     */
     @Test
-    fun atTwiceTheFontSizeTheEmptyHomeReachesTheImport() {
-        ScreenshotMatrix.render(compact, height = 640, width = 320, fontScale = 2f, content = { ShellScreen(ShellSamples.empty, {}) }) {
-            onNodeWithTag(HomeTags.IMPORT).performScrollTo().assertIsDisplayed()
+    fun anEmptyHomeOpensWithAWayToAddAClusterInView() {
+        val windows = listOf(
+            Triple(compact, 320 to 640, 2f) to HomeTags.IMPORT,
+            Triple(compact, 320 to 560, 2f) to ContextTags.ADD,
+            Triple(medium, 780 to 360, 1f) to HomeTags.IMPORT,
+            Triple(medium, 780 to 360, 1.5f) to ContextTags.ADD,
+            Triple(medium, 780 to 360, 2f) to ContextTags.ADD,
+            Triple(expanded, 923 to 411, 2f) to ContextTags.ADD,
+            Triple(expanded, 1280 to 800, 2f) to HomeTags.IMPORT,
+        )
+        val addCluster = hasText("Add cluster") or hasContentDescription("Add cluster")
+        val wrong = mutableListOf<String>()
+        windows.forEach { (window, tag) ->
+            val (variant, size, fontScale) = window
+            val (width, height) = size
+            listOf(ShellSamples.empty, ShellSamples.empty.copy(listLost = true)).forEach { state ->
+                val what = "$width x $height, font x$fontScale, list lost: ${state.listLost}"
+                ScreenshotMatrix.render(variant, height, width, fontScale, windowed = true, content = { ShellScreen(state, {}) }) {
+                    val adds = onAllNodes(hasClickAction() and addCluster).fetchSemanticsNodes()
+                    val node = adds.singleOrNull()
+                    if (node == null) {
+                        wrong += "$what: ${adds.size} ways to add"
+                        return@render
+                    }
+                    if (node.config[SemanticsProperties.TestTag] != tag) wrong += "$what: ${node.config[SemanticsProperties.TestTag]}"
+                    // What is drawn is what there is: nothing of it is cut off by the window, a scroll or the dock.
+                    val whole = node.size.width.toFloat() to node.size.height.toFloat()
+                    val drawn = node.boundsInRoot.width to node.boundsInRoot.height
+                    if (whole != drawn) wrong += "$what: $drawn of $whole in view"
+                }
+            }
         }
+        assertEquals(emptyList(), wrong)
     }
 
     @Test

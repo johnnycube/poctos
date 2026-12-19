@@ -151,6 +151,7 @@ class ShellScreenshotTest {
         ScreenshotMatrix.capture("home-empty-large-font", phone, height = 640, width = 320, fontScale = 2f) {
             ShellScreen(ShellSamples.empty, onIntent = {})
         }
+        ScreenshotMatrix.captureSideways("home-empty") { ShellScreen(ShellSamples.empty, onIntent = {}) }
         ScreenshotMatrix.capture("lock-large-font", phone, ScreenshotTheme.entries, height = 900, width = 320, fontScale = 2f) {
             LockScreen(LockScreenState(softwareKeys = true), onIntent = {})
         }
