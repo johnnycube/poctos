@@ -101,7 +101,7 @@ magick -size 1280x640 radial-gradient:'#252E3E'-'#0F131A' \
   $tmp/sp-mark.png -geometry +130+120 -composite $tmp/sp-word.png -geometry +586+150 -composite -density 72 \
   -font $F/atkinson_next_semibold.ttf -pointsize 44 -fill '#B9A4FF' -annotate +600+380 'Talos clusters in your pocket' \
   -font $F/atkinson_next_regular.ttf -pointsize 30 -fill '#97A5AF' \
-  -annotate +600+445 'read-only  ·  every node  ·  secure by default' png/social-preview.png
+  -annotate +600+445 'every node  ·  logs  ·  reboot and shutdown' png/social-preview.png
 ```
 
 The logo is part of this repository and shares its licence (Apache 2.0). The mark only alludes to the myth; it does
