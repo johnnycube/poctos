@@ -12,10 +12,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AndroidComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import io.github.johnnycube.poctos.ui.keys.LocalScreenReader
+
+/**
+ * Leaves a screen reader where it is when something scrolls. In keyboard mode, which a typed PIN is enough for, Compose
+ * reports after every scroll that the screen reader went to the control that has the keyboard's focus, so that its frame
+ * follows that control. The reader is seldom there: the system then takes its focus away from where it is, and TalkBack
+ * starts the screen again, in a followed log at every line. For the whole process, before the first composition.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+fun leaveScreenReaderInPlace() {
+    AndroidComposeUiFlags.isScrollAccessibilityFocusEventEnabled = false
+}
 
 /**
  * Tells [content] whether a screen reader that moves by touch is on (TalkBack), and [memory] which control it is on. A

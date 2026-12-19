@@ -9,6 +9,7 @@ import io.github.johnnycube.poctos.app.clipboard.keepSelectionsInTheApp
 import io.github.johnnycube.poctos.app.clusters.QrDecoded
 import io.github.johnnycube.poctos.app.clusters.QrScanHost
 import io.github.johnnycube.poctos.app.lock.LockTriggers
+import io.github.johnnycube.poctos.app.platform.leaveScreenReaderInPlace
 import io.github.johnnycube.poctos.app.security.SecureWindowPolicy
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,6 +26,7 @@ open class PoctosApplication :
         registerActivityLifecycleCallbacks(SecureWindowPolicy())
         // Before the first composition, so no selection ever offers another app the text.
         keepSelectionsInTheApp()
+        leaveScreenReaderInPlace()
         // The vault's prompt needs the resumed activity; the lock needs to hear about background, screen off and keyguard.
         registerActivityLifecycleCallbacks(graph.foregroundActivities)
         // The clipboard hears the screen-off first: a copy of the app it knows to be its own goes before the lock begins.

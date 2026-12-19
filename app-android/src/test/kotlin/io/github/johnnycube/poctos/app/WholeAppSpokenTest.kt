@@ -19,12 +19,17 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.johnnycube.poctos.domain.model.LogEvent
+import io.github.johnnycube.poctos.domain.model.LogLine
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.feature.clusters.AddClusterTags
@@ -180,6 +185,9 @@ class WholeAppSpokenTest {
         compose.onNodeWithTag(HomeTags.cluster(DemoTalos.homelab.name)).assertIsFocused()
     }
 
+    private val readerIsOn: String? get() =
+        composeView.accessibilityNodeProvider.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.viewIdResourceName
+
     /** After the sheet of a write the focus is on the window's button, not on the write it came from. */
     @Test
     fun `a screen reader is never brought to a write`() {
@@ -209,6 +217,38 @@ class WholeAppSpokenTest {
         assertEquals(true, following())
         readAt(compose.onAllNodes(LOG_LINE).fetchSemanticsNodes().last().config[SemanticsProperties.TestTag])
         assertEquals(false, following())
+    }
+
+    /**
+     * After a typed PIN the window is in keyboard mode: there Compose sends, after every scroll, that the screen reader
+     * went to the control that has the focus. The reader lost its place at each new line.
+     */
+    @Test
+    fun `a followed log leaves the screen reader where it is`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        doubleTap(MembersTags.member(WORKER))
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.activityRule.scenario.recreate()
+        settle()
+        doubleTap(MachineTags.KERNEL_LOG)
+        assertFalse(composeView.isInTouchMode)
+        compose.onNodeWithTag(LogsTags.TITLE).assertIsFocused()
+        readAt(LogsTags.WRAP)
+        val stream = app.graph.homelab.logStreams.last()
+        // More than the window holds at once, then line by line.
+        repeat(FULL_WINDOW + NEW_LINES) {
+            assertTrue(stream.events.trySend(LogEvent.Line(LogLine("line $it."))).isSuccess)
+            if (it >= FULL_WINDOW) {
+                compose.waitUntil(timeoutMillis = 10_000) {
+                    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+                    compose.onAllNodesWithText("line $it.", substring = true).fetchSemanticsNodes().isNotEmpty()
+                }
+                settle()
+            }
+        }
+        compose.onNodeWithText("line 0.", substring = true).assertDoesNotExist()
+        assertEquals(LogsTags.WRAP, readerIsOn)
     }
 
     /** The lines go five seconds after the screen did; what they are filtered by stays, and the field must show it. */
@@ -285,6 +325,8 @@ class WholeAppSpokenTest {
 
     private companion object {
         const val WORKER = "talos-worker-1"
+        const val FULL_WINDOW = 300
+        const val NEW_LINES = 5
         val LOG_LINE = tagged("log:")
         val CONTEXT = tagged("add-context-")
         val TITLE_WITH_FOCUS = SemanticsMatcher("a heading with the focus") {

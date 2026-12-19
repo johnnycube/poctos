@@ -819,7 +819,10 @@ before the next, then the rail, the dock or the breadcrumb. A log is one stop of
 list with nothing to press (`Modifier.readByKeys`). Who only touches the screen sees no focus move; the ring shows once a key
 moves the focus, also the first one after a click. A screen reader's own focus is read from the events the app sends to it
 (`ProvideScreenReader`), and of the control only its test tag. With a screen reader the focus moves 300 ms after a screen
-opened, came back or was unlocked: Android tells it only of controls it knew before.
+
+What scrolls by itself takes a screen reader nowhere. In keyboard mode, which a typed PIN is enough for, Compose 1.13
+reports after every scroll that the reader went to the control that has the focus, and Android then takes its place away: a
+followed log would start TalkBack anew at each line. The app turns that report off (`leaveScreenReaderInPlace`).
 
 The pointer. Hover is a tint and never the only sign of anything; a link shows the hand. The tooltip of an icon-only
 button is its content description, after half a second under the pointer or with the keyboard's focus, until the
