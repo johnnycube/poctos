@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -185,7 +186,7 @@ fun MachineScreen(
     val verdict = if (state.failure != null || down != null) failedVerdict() else Verdict("", null)
     RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict, stringResource(Res.string.machine_refreshing))
     val route = state.route
-    // Both columns keep their scroll position; the first is also the one column's, so a resize keeps that place.
+    // Both columns keep their scroll position; the first is also the one column's ([PartsPlace] has the place over a resize).
     val firstScroll = rememberScrollState()
     val secondScroll = rememberScrollState()
     val fontScale = LocalDensity.current.fontScale
@@ -194,6 +195,11 @@ fun MachineScreen(
         // The room grows with the font size, as the member table's: twice the size keeps one column on a medium window.
         // A machine of which nothing answered has nothing to put beside its failure.
         val twoColumns = down == null && machineHasTwoColumns(maxWidth, fontScale)
+        val place = rememberPartsPlace(
+            columns = if (state.detail == null || down != null) 0 else if (twoColumns) 2 else 1,
+            first = firstScroll,
+            second = secondScroll,
+        )
         val contentWidth = if (twoColumns) TwoColumnsMaxWidth else ContentMaxWidth
         ScrollAwayHeader(
             onRefresh = refresh,
@@ -272,6 +278,13 @@ fun MachineScreen(
                                 )
                             }
                         }
+                        val parts: @Composable (List<MachinePart>) -> Unit = { parts ->
+                            parts.filter { (it != MachinePart.ETCD || detail.etcd != null) && (it != MachinePart.ACTIONS || actions != null) }
+                                .forEach { part ->
+                                    // By its name, so the sections of a column keep their state when one comes or goes.
+                                    key(part) { PlacedPart(part, place) { MachineSection(part, detail, state, onIntent, leaving, actions) } }
+                                }
+                        }
                         if (down != null) {
                             PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
                                 FailureBlock(
@@ -287,18 +300,17 @@ fun MachineScreen(
                             Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
                                 PartsColumn(firstScroll, Modifier.weight(1f)) {
                                     refreshFailure()
-                                    WhatItIs(detail, state, onIntent, leaving, actions)
+                                    parts(MachinePart.First)
                                 }
                                 VerticalDivider(color = PoctosTheme.colors.line)
                                 PartsColumn(secondScroll, Modifier.weight(1f)) {
-                                    WhatRunsOnIt(detail, state.openLog, onIntent, leaving)
+                                    parts(MachinePart.Second)
                                 }
                             }
                         } else {
                             PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
                                 refreshFailure()
-                                WhatItIs(detail, state, onIntent, leaving, actions)
-                                WhatRunsOnIt(detail, state.openLog, onIntent, leaving)
+                                parts(MachinePart.entries)
                             }
                         }
                     }
@@ -316,30 +328,45 @@ private fun PartsColumn(scroll: ScrollState, modifier: Modifier, content: @Compo
     Column(modifier.fillMaxHeight().verticalScroll(scroll).padding(bottom = 24.dp), content = content)
 }
 
-/**
- * The machine itself: its status, its release, its memory and load, its disks, network and mounts, its kernel log and,
- * when the host passes them, its [actions]. The first column on a wide window.
- */
 @Composable
-private fun WhatItIs(
+private fun MachineSection(
+    part: MachinePart,
     detail: MachineDetail,
     state: MachineState,
     onIntent: (MachineIntent) -> Unit,
     leaving: (String) -> Unit,
     actions: (@Composable ColumnScope.() -> Unit)?,
-) {
-    Section(stringResource(Res.string.machine_status), Modifier.testTag(MachineTags.STATUS)) { StatusPart(detail.status) }
-    Section(stringResource(Res.string.machine_version)) { VersionPart(detail.version) }
-    Section(stringResource(Res.string.machine_resources), Modifier.testTag(MachineTags.RESOURCES)) {
+) = when (part) {
+    MachinePart.STATUS -> Section(stringResource(Res.string.machine_status), Modifier.testTag(MachineTags.STATUS)) {
+        StatusPart(detail.status)
+    }
+    MachinePart.SERVICES -> Section(stringResource(Res.string.machine_services), Modifier.testTag(MachineTags.SERVICES)) {
+        ServicesPart(detail.services, state.openLog, leaving) { onIntent(MachineIntent.OpenLog(LogSource.Service(it))) }
+    }
+    // Only on a control plane node.
+    MachinePart.ETCD -> detail.etcd?.let { etcd ->
+        Section(stringResource(Res.string.machine_etcd), Modifier.testTag(MachineTags.ETCD)) { EtcdPart(etcd) }
+    } ?: Unit
+    MachinePart.RESOURCES -> Section(stringResource(Res.string.machine_resources), Modifier.testTag(MachineTags.RESOURCES)) {
         MemoryPart(detail.memory)
         LoadPart(detail.load)
     }
-    // Each opens on its own, as a log does: a node with pods has a link and addresses per pod and a mount per volume,
-    // which would make a phone's machine screen endless, and each is asked only when it is looked at.
+    MachinePart.VERSION -> Section(stringResource(Res.string.machine_version)) { VersionPart(detail.version) }
+    MachinePart.AREAS -> AreasSection(state.openArea, onIntent, leaving)
+    MachinePart.LOGS -> LogsSection(state.openLog, onIntent, leaving)
+    MachinePart.ACTIONS -> ActionsSection(actions)
+}
+
+/**
+ * Each opens on its own, as a log does: a node with pods has a link and addresses per pod and a mount per volume, which would make a
+ * phone's machine screen endless, and each is asked only when it is looked at.
+ */
+@Composable
+private fun AreasSection(openArea: MachineArea?, onIntent: (MachineIntent) -> Unit, leaving: (String) -> Unit) {
     Section(stringResource(Res.string.machine_areas), Modifier.testTag(MachineTags.AREAS)) {
         MachineArea.entries.forEach { area ->
             LogTarget(
-                selected = state.openArea == area,
+                selected = openArea == area,
                 onClick = {
                     leaving(MachineTags.area(area))
                     onIntent(MachineIntent.OpenArea(area))
@@ -353,8 +380,6 @@ private fun WhatItIs(
             }
         }
     }
-    LogsSection(state.openLog, onIntent, leaving)
-    ActionsSection(actions)
 }
 
 /** [withServices]: the services are on the screen, whose rows open the other logs. */
@@ -381,7 +406,7 @@ private fun LogsSection(openLog: LogSource?, onIntent: (MachineIntent) -> Unit, 
     }
 }
 
-/** The writes come last, after everything that reads (spec, "Before the write"). */
+/** The writes, when the host passes them (spec, "Before the write"). */
 @Composable
 private fun ActionsSection(actions: (@Composable ColumnScope.() -> Unit)?) {
     actions?.let { Section(stringResource(Res.string.machine_actions), Modifier.testTag(MachineTags.ACTIONS), content = it) }
@@ -398,17 +423,6 @@ private fun wholeFailure(detail: MachineDetail): TalosFailure? {
     val failures = detail.allFailures() ?: return null
     val one = failures.all { it.isConnectivity } || failures.map { failureText(it) }.distinct().size == 1
     return detail.status.failureOrNull().takeIf { one }
-}
-
-/** What runs on the machine: its services and, on a control plane node, etcd. The second column on a wide window. */
-@Composable
-private fun WhatRunsOnIt(detail: MachineDetail, openLog: LogSource?, onIntent: (MachineIntent) -> Unit, leaving: (String) -> Unit) {
-    Section(stringResource(Res.string.machine_services), Modifier.testTag(MachineTags.SERVICES)) {
-        ServicesPart(detail.services, openLog, leaving) { onIntent(MachineIntent.OpenLog(LogSource.Service(it))) }
-    }
-    detail.etcd?.let { etcd ->
-        Section(stringResource(Res.string.machine_etcd), Modifier.testTag(MachineTags.ETCD)) { EtcdPart(etcd) }
-    }
 }
 
 @Composable

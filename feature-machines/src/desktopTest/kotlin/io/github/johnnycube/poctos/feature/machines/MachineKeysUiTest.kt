@@ -10,6 +10,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -163,12 +164,16 @@ class MachineKeysUiTest {
         val services = (worker.detail!!.services as Outcome.Success).value.size
         for (size in ScreenshotSize.entries) {
             host(size, { Machine(WriteSamples.open) }) {
-                val order = walkByTab()
-                val expected = listOf(MachineTags.AUTO_REFRESH, MachineTags.REFRESH) +
-                    MachineArea.entries.map(MachineTags::area) +
+                val order = walkByTab().filter { it != "Show all" }
+                val title = listOf(MachineTags.AUTO_REFRESH, MachineTags.REFRESH)
+                val rest = MachineArea.entries.map(MachineTags::area) +
                     MachineTags.KERNEL_LOG + WriteTags.CLOSE_WINDOW + MachineActionKind.entries.map(WriteTags::action)
-                assertEquals(expected, order.take(expected.size), "$size")
-                assertEquals(services, order.drop(expected.size).count { it != "Show all" }, "$size: $order")
+                // In one column the services come first; beside the rest they are the second column.
+                val before = if (machineHasTwoColumns(size.width.dp, fontScale = 1f)) 0 else services
+                assertEquals(title, order.take(title.size), "$size")
+                val below = order.drop(title.size)
+                assertEquals(rest, below.drop(before).take(rest.size), "$size")
+                assertEquals(services, (below - rest.toSet()).size, "$size: $order")
             }
         }
     }

@@ -31,6 +31,8 @@
   the command no longer breaks between "--" and "roles".
 - Where a certificate has expired, and where the import finds a cluster that is already there, poctos says how to remove the old one.
 - The lock screen says "screen lock" for the PIN, pattern or password.
+- On a phone a machine's services and etcd follow its status, above memory, storage and logs; **Reboot** and **Shut down** come last.
+  Turning the device keeps the section you were reading.
 
 ## Fixed
 

@@ -9,9 +9,9 @@ hostname that does not fit beside the refresh actions moves below them and wraps
 of more than 256 characters is shortened, with the number of characters left out; and at a very large font size a
 name that needs more than ten lines ends in an ellipsis.
 
-On a phone everything is in one column, in this order: status, version, memory and load, storage and network, logs,
-actions, services, etcd. On a tablet there are two columns, with services and etcd on the right, and each scrolls on its
-own. Where there is less room, beside the member list on a foldable for example, it is one column. See
+On a phone everything is in one column, in this order: status, services, etcd, memory and load, version, storage and network,
+logs, actions. On a tablet there are two columns, with services and etcd on the right, and each scrolls on its own. When you turn
+the device, the section you were reading stays. Where there is less room, beside the member list on a foldable for example, it is one column. See
 [Phones and tablets](../layouts/).
 
 Each section is its own call to the machine, with its own answer or failure. A call that fails, for example because
@@ -27,14 +27,38 @@ The machine's stage and whether it is ready: **Running and ready**, or the stage
 installing, upgrading, rebooting, or maintenance. A running machine that is not ready lists the conditions it is
 **Waiting for**, with their reasons.
 
-## Version
+## Services
 
-The Talos version tag, the architecture, the platform (for example `metal`) and the short SHA of the build.
+Every system service the node reports, such as `apid`, `containerd`, `etcd`, `kubelet`, `machined` and `trustd`,
+with its state. Unhealthy services come first, with the message of their health check; then the rest by name. A
+service that has a failing health check or is in the `Failed` state is failed; `Running` is healthy; a one-shot
+service that has `Finished` counts as suspended, not as failed. Tap a service to follow its log; see
+[Logs](../logs/).
+
+## etcd
+
+Only on control plane nodes; poctos never asks a worker for etcd.
+
+- This member's status: whether it leads, follows the leader (named by its member ID), or is a learner that is still
+  catching up; a member that has no leader at the moment, during an election or when it is cut off from the others,
+  shows as unknown,
+- the database size and how much of it is in use,
+- the raft index and term,
+- alarms, such as `NOSPACE`, as a warning,
+- the member list, with this node marked.
+
+{{< screenshot src="feature-machines/machine-control-plane/compact-dark.png" alt="Machine talos-cp-2: Running and ready, v1.14.7 amd64 metal, 2.1 GiB of 4.0 GiB used, load averages, nine running services, etcd Ready with this member following 1a2b3c00, database size, raft index and term, and three members" caption="A healthy control plane node" >}}
+
+{{< screenshot src="feature-machines/machine-worker-trouble/compact-dark.png" alt="Machine talos-worker-2: a warning waiting for nodeReady because kubelet is not healthy, memory refused because the certificate's roles do not allow it, kubelet failed with its health check message on top of the services" caption="A worker in trouble: each part answers or fails on its own" >}}
 
 ## Memory and load
 
 Memory in use of the total, as a bar and with the percentage in words, for example "2.1 GiB of 4.0 GiB used (53 %)".
 Below it the load averages over 1, 5 and 15 minutes.
+
+## Version
+
+The Talos version tag, the architecture, the platform (for example `metal`) and the short SHA of the build.
 
 ## Storage and network
 
@@ -82,30 +106,6 @@ Each of these screens has its own refresh and its own **Every 30 s**.
 **Reboot** and **Shut down**, with the write window that each of them needs and the last write to this
 machine. With an `os:reader` certificate the section says only that the role may not write. See
 [Writes](../writes/).
-
-## Services
-
-Every system service the node reports, such as `apid`, `containerd`, `etcd`, `kubelet`, `machined` and `trustd`,
-with its state. Unhealthy services come first, with the message of their health check; then the rest by name. A
-service that has a failing health check or is in the `Failed` state is failed; `Running` is healthy; a one-shot
-service that has `Finished` counts as suspended, not as failed. Tap a service to follow its log; see
-[Logs](../logs/).
-
-## etcd
-
-Only on control plane nodes; poctos never asks a worker for etcd.
-
-- This member's status: whether it leads, follows the leader (named by its member ID), or is a learner that is still
-  catching up; a member that has no leader at the moment, during an election or when it is cut off from the others,
-  shows as unknown,
-- the database size and how much of it is in use,
-- the raft index and term,
-- alarms, such as `NOSPACE`, as a warning,
-- the member list, with this node marked.
-
-{{< screenshot src="feature-machines/machine-control-plane/compact-dark.png" alt="Machine talos-cp-2: Running and ready, v1.14.7 amd64 metal, 2.1 GiB of 4.0 GiB used, load averages, nine running services, etcd Ready with this member following 1a2b3c00, database size, raft index and term, and three members" caption="A healthy control plane node" >}}
-
-{{< screenshot src="feature-machines/machine-worker-trouble/compact-dark.png" alt="Machine talos-worker-2: a warning waiting for nodeReady because kubelet is not healthy, memory refused because the certificate's roles do not allow it, kubelet failed with its health check message on top of the services" caption="A worker in trouble: each part answers or fails on its own" >}}
 
 ## Text from the machine
 

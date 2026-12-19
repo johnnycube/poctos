@@ -601,16 +601,19 @@ actions, whose hold and last write are wanted exactly then. Failures of the conn
 calls of one outage end in a timeout here and a refused connection there; the status part's is shown. Any other failure counts as one only when
 every part has the same sentence. One part that answered keeps every part in its place.
 
-With 640 dp of its own the machine reads in two columns, as pock8s's detail does on wide windows: status,
-version, memory and load on the left; services and etcd on the right. Each column scrolls on its own and keeps its
-place; the left one is the single column's, so a resize between one and two columns keeps that place. The width is the
+In one column the order is status, services, etcd, memory and load, version, storage and network, logs, actions: what is wrong with a
+machine comes before the rest, and never below the buttons that reboot it. With 640 dp of its own the machine reads in two columns, as
+pock8s's detail does on wide windows: status, version, memory and load, storage and network, logs and actions on the left; services
+and etcd on the right, in sight beside the status. Each column scrolls on its own. A resize between one and two columns, as when the phone is
+turned, keeps the section that stood at the top of the column scrolled last, and how far into it (`PartsPlace`): with two orders the same
+offset would be another place. The column without that section starts at its top. The width is the
 machine's, not the window's, and grows with the font size: beside the member list on a 1280 dp tablet the machine has
 about 740 dp and two columns; beside it on a medium window about 400 dp and one. In one column the content keeps to
 760 dp, in two to 1200 dp, and the title's actions end where the content ends. A failed refresh leads the first column
 and scrolls with it, above the last answers, so a long TLS message never takes the parts' room or is cut.
 
 Since 0.3 every service row opens that service's log, and a **Logs** section opens the kernel log. Since 0.4 a
-section **Storage and network** between memory and load and the logs opens the machine's areas (below). These rows are targets as the member rows are: the whole width, a chevron, and while their log is open beside the
+section **Storage and network** above the logs opens the machine's areas (below). These rows are targets as the member rows are: the whole width, a chevron, and while their log is open beside the
 machine, the selected tint with the accent bar and "Open" as the state for a screen reader (`opensBeside`; `selected`
 would make the row a toggle on Android). A service's health message
 stays outside the target, with its own **Show all**.
