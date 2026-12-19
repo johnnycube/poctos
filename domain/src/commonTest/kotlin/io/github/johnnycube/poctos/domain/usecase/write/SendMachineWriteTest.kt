@@ -169,11 +169,25 @@ class SendMachineWriteTest {
         assertEquals(WriteResult.Accepted("actor-1"), reboot(typed), "the refusal did not spend the confirmation")
     }
 
+    /** The window ran out, or closed at the background, while the sheet was open: the log has the confirmed attempt. */
     @Test
-    fun withoutAWindowNothingIsSent() = runTest {
+    fun withoutAWindowNothingIsSentAndTheLogSaysSo() = runTest {
         assertEquals(WriteResult.NotSent(NotSentReason.NO_WINDOW), reboot())
         assertTrue(writes.sent.isEmpty())
-        assertTrue(kit.log.all.isEmpty())
+        assertEquals(listOf(ActionOutcome.NOT_SENT to "NO_WINDOW"), kit.log.all.map { it.outcome to it.detail })
+        kit.openWindow()
+        assertEquals(WriteResult.Accepted("actor-1"), reboot(), "it holds nothing and asks for nothing")
+    }
+
+    /** A screen that went away as the window refused: the row is written all the same. */
+    @Test
+    fun aCancelWhileTheRefusalOfAClosedWindowIsLoggedKeepsTheRow() = runTest {
+        kit.log.onAppend = { delay(1.seconds) }
+        val call = async { reboot() }
+        runCurrent()
+        call.cancel()
+        advanceTimeBy(2.seconds)
+        assertEquals(listOf(ActionOutcome.NOT_SENT to "NO_WINDOW"), kit.log.all.map { it.outcome to it.detail })
     }
 
     @Test

@@ -72,7 +72,8 @@ import kotlin.time.Duration.Companion.seconds
  *    as at a lock: either is [WriteResult.Unknown], logged. So the step always ends, and a cancel or a lock cannot leave a
  *    sent write without its outcome row.
  *
- * Nothing is repeated, whatever the result. A confirmation that does not match is not an action and is not logged.
+ * Nothing is repeated, whatever the result. A confirmation that does not match, or a role that does not allow the write, is
+ * no confirmed write and is not logged. A confirmed one that the window refuses because it had ended is.
  *
  * Only its caller's own cancellation comes out of it as one. A cancellation from elsewhere (a closed session, a database
  * that went away) is [NotSentReason.CANCELLED] before the send began and never after it: only this class knows which it
@@ -132,7 +133,11 @@ class SendMachineWrite private constructor(
         }
         val ticket = when (val minted = window.ticket(cluster, target, action, confirmation)) {
             is Minted.Issued -> minted.ticket
-            is Minted.Denied -> return WriteResult.NotSent(minted.reason, minted.failure)
+            is Minted.Denied -> return withContext(NonCancellable) {
+                // The role and the confirmation were right and only the window had ended: a confirmed write that was not sent.
+                if (minted.reason == NotSentReason.NO_WINDOW) record.append(ActionOutcome.NOT_SENT, NotSentReason.NO_WINDOW.name)
+                WriteResult.NotSent(minted.reason, minted.failure)
+            }
         }
 
         val turn = holds.etcdTurn(machine.cluster.ca)

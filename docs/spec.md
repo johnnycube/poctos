@@ -1863,8 +1863,9 @@ A table of the database, never uploaded. A sent write has two rows under one att
 (time, cluster id and name, its CA's SHA-256, kept also after the cluster was removed, the certificate's roles, node,
 hostname, action), then its outcome: accepted with the actor id, refused with the reason, or unknown with what made it
 so (`TIMEOUT`, `SESSION_CLOSED`, a gRPC status). A confirmed write that was not sent gets one row, "not sent", with why
-(`WINDOW_CLOSED`, `LAPSED`, `TICKET_REFUSED`, a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`,
-`EARLIER_WRITE`). A "started" row without an outcome, after the process died, reads as "outcome unknown". Never a server
+(`NO_WINDOW` when the window had ended before the confirmation, `WINDOW_CLOSED` when it closed after it, `LAPSED`,
+`TICKET_REFUSED`, a session that did not open, `OTHER_MACHINE`, `UNVERIFIED_TIMEOUT`, `EARLIER_WRITE`). What was not
+confirmed, or what the certificate's role does not allow, is no confirmed write and gets no row. A "started" row without an outcome, after the process died, reads as "outcome unknown". Never a server
 message beyond a short status, never a key. The table is append-only and keeps its newest 5,000 rows; triggers refuse an
 update and the deletion of a newer row. The rows outlive their cluster. The table has no column for an installer image
 and its check allows only the actions `REBOOT` and `SHUTDOWN`, as no release ever sent another. poctos shows a machine's
