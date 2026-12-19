@@ -7,6 +7,8 @@ description: Why poctos exists, the library it is built with, who makes it and w
 
 A phone app for looking after Talos Linux clusters.
 
+> {{% param "warning" %}}
+
 ## Why poctos exists
 
 poctos is built on open source software, and so is the homelab it came from. This app is a way to give something back to
@@ -15,7 +17,7 @@ that community. It is free and licensed under Apache 2.0. It has no ads and no t
 Kudos to the creators of Talos Linux at Sidero Labs and to everyone who contributes to it. Without their work there would
 be no poctos.
 
-> poctos is an independent project and is not affiliated with Sidero Labs.
+> {{% param "independent" %}}
 
 ## The library
 

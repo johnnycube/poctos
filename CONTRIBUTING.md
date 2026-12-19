@@ -301,7 +301,7 @@ proofs; a list is widened only with a case that shows the gap. The spec has the 
   answer for any other: a guess there is an address the app shows and sends.
 - **The web** ("About and its links"). `WebLink` lists the only addresses the app can open, and `AndroidWebBrowser` is the only
   code that opens one, with nothing but the address. A new address, or a new way to the web, needs a decision first. The text of About stands in the app's
-  strings, in `site/content/about.md`, in the website's footer and in the README; `AboutTextTest` compares them.
+  strings, in `site/content/about.md` and `site/hugo.yaml`, and in the README; `AboutTextTest` compares them.
 - The launcher is the only exported component, and `<queries>` names pock8s alone (`verifyReleaseManifest`).
 
 ## Screens, keys and screen readers

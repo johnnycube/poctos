@@ -98,6 +98,11 @@ params:
 
   description: A browser for Talos Linux clusters on Android, read-only but for reboot and shutdown behind a write window.
 
+  # The warning, on the home page and on About, and the line that poctos is unofficial, on About and in the footer. The
+  # site has these words only here; AboutTextTest of feature-shell holds them to the app's and the README's.
+  warning: "poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production cluster first, and use a read-only (os:reader) talosconfig unless you need more. poctos is provided as is, without warranty."
+  independent: "poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Labs or the Kubernetes project."
+
   # The imprint page, one for the websites of pock8s and poctos. The footer links to it.
   imprintURL: "https://johanneskueber.com/imprint/"
 

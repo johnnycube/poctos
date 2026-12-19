@@ -26,15 +26,16 @@
 
     <string name="home_about">About</string>
 
-    <!-- About. The text is also the website's About page, the line on
-         Sidero Labs also its footer and the README's: AboutTextTest holds them to the same words. -->
+    <!-- About. The text is also the website's About page. The warning is also on its front page and in the README, the line
+         that poctos is unofficial in its footer and in the README. AboutTextTest holds them to the same words. -->
     <string name="about_title">About</string>
     <string name="about_name">poctos</string>
     <string name="about_tagline">A phone app for looking after Talos Linux clusters.</string>
+    <string name="about_warning">poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production cluster first, and use a read-only (os:reader) talosconfig unless you need more. poctos is provided as is, without warranty.</string>
     <string name="about_why_title">Why poctos exists</string>
     <string name="about_why_body">poctos is built on open source software, and so is the homelab it came from. This app is a way to give something back to that community. It is free and licensed under Apache 2.0. It has no ads and no tracking.</string>
     <string name="about_why_kudos">Kudos to the creators of Talos Linux at Sidero Labs and to everyone who contributes to it. Without their work there would be no poctos.</string>
-    <string name="about_independent">poctos is an independent project and is not affiliated with Sidero Labs.</string>
+    <string name="about_independent">poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Labs or the Kubernetes project.</string>
     <string name="about_library_title">The library</string>
     <string name="about_library_body">poctos talks to Talos through talos-kmp, a Kotlin Multiplatform client for the Talos API. It was written alongside this app and is its own project, so that others can build on it.</string>
     <string name="about_author_title">Who makes it</string>

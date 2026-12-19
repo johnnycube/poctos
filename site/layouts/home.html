@@ -4,6 +4,7 @@
 
   The same file in the pock8s and the poctos repository. What a site says is the front matter of content/_index.md;
   what it looks like is assets/css/custom.css (shared) and assets/css/tokens.css (the site's own colours).
+  Under the lead stands params.warning of hugo.yaml, on a site that has one.
   The signing fingerprint is read from content/docs/install.md, so it is written down in one place only.
 
   Front matter of content/_index.md (strings are inline Markdown, {version} becomes the release
@@ -44,6 +45,9 @@
           {{- /* A word with a hyphen, such as "read-only", stays on one line of the heading. */}}
           <h1>{{ replaceRE `([^\s-]+(?:-[^\s-]+)+)` `<span class="poc-nobreak">$1</span>` (htmlEscape $p.statement) | safeHTML }}</h1>
           <p class="poc-lead">{{ partial "poc/md.html" $p.lead }}</p>
+          {{- with site.Params.warning }}
+          <p class="poc-note">{{ . }}</p>
+          {{- end }}
           <p class="poc-actions">
             <a class="poc-button" href="{{ partial "docs/link.html" "/docs/install" }}">Install and verify</a>
             <a href="{{ partial "docs/link.html" "/docs" }}">Read the guide</a>

@@ -5,6 +5,9 @@
 
 ## Changed
 
+- **About** warns that poctos can reboot and shut down real machines, that you are responsible for what you do with it and that
+  it comes without warranty. It also says that poctos is unofficial, not affiliated with or endorsed by Sidero Labs or the
+  Kubernetes project.
 - Only the machine that was rebooted or shut down ends that wait. Another machine with its name, or one that got its address
   meanwhile, no longer does.
 - When the machine at that address gives another name, or none, poctos says after 10 minutes that yours may not be back, and

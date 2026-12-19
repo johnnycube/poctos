@@ -1156,10 +1156,11 @@ LAN; a refusal shows "Grant access" or "Open settings" in place of the content.
 ### About and its links
 
 `About` shows, in this order: the name with the version of the installed package (`PackageInfo.versionName`, never typed),
-what poctos is, why it exists with the thanks to the makers of Talos Linux and the line that poctos is an independent
-project, the library talos-kmp, who makes poctos, four links, and **Licences**. The text
-is the same on the website (`site/content/about.md`, without the version and the row of the
-licences); the line on Sidero Labs also stands in the footer of every page of the website and in the README.
+what poctos is, the warning that it can reboot and shut down real machines and comes without warranty, why it exists with
+the thanks to the makers of Talos Linux and the line that poctos is unofficial, the library talos-kmp, who makes poctos, four
+links, and **Licences**. The text is the same on the website (`site/content/about.md`, without the version and the row of the
+licences). The warning also stands on the website's front page and in the README, the line that poctos is unofficial in
+the footer of every page of the website and in the README. The website has both only in `site/hugo.yaml`.
 `AboutTextTest` compares what the screen draws with these files, word for word, so none can change alone.
 
 The links are poctos's first way out to the web. What they may do:

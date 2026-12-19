@@ -12,7 +12,11 @@ behind a write window. The sibling of [pock8s](https://pock8s.johanneskueber.com
 the same design and the same quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath.
 Android first. Kotlin Multiplatform, Compose Multiplatform.
 
-poctos is an independent project and is not affiliated with Sidero Labs.
+poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production
+cluster first, and use a read-only (os:reader) talosconfig unless you need more. poctos is provided as is, without
+warranty.
+
+poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Labs or the Kubernetes project.
 
 ## Status: 0.7.0
 

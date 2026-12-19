@@ -59,6 +59,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.about_name
 import io.github.johnnycube.poctos.feature.shell.resources.about_not_opened
 import io.github.johnnycube.poctos.feature.shell.resources.about_tagline
 import io.github.johnnycube.poctos.feature.shell.resources.about_title
+import io.github.johnnycube.poctos.feature.shell.resources.about_warning
 import io.github.johnnycube.poctos.feature.shell.resources.about_why_body
 import io.github.johnnycube.poctos.feature.shell.resources.about_why_kudos
 import io.github.johnnycube.poctos.feature.shell.resources.about_why_title
@@ -92,8 +93,8 @@ fun AboutRoute(viewModel: AboutViewModel, modifier: Modifier = Modifier) {
 }
 
 /**
- * What poctos is, why it exists, the library under it, who makes it, its links and the way to the licences. The words are
- * the same as on the website (`AboutTextTest`). Stateless: `AboutScreen(state, onIntent)`.
+ * What poctos is, the warning about what it can do, why it exists, the library under it, who makes it, its links and the
+ * way to the licences. The words are the same as on the website (`AboutTextTest`). Stateless: `AboutScreen(state, onIntent)`.
  */
 @Composable
 fun AboutScreen(state: AboutState, onIntent: (AboutIntent) -> Unit, modifier: Modifier = Modifier) {
@@ -125,6 +126,7 @@ fun AboutScreen(state: AboutState, onIntent: (AboutIntent) -> Unit, modifier: Mo
                 )
             }
             Paragraph(Res.string.about_tagline)
+            Paragraph(Res.string.about_warning)
             Heading(Res.string.about_why_title)
             Paragraph(Res.string.about_why_body)
             Paragraph(Res.string.about_why_kudos)

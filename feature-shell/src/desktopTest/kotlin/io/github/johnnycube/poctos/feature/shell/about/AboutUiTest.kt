@@ -66,7 +66,9 @@ class AboutUiTest {
     fun theWholeRowOfALinkTakesATouchOnce() {
         val intents = mutableListOf<AboutIntent>()
         ScreenshotMatrix.render(compact, content = { AboutScreen(state, intents::add) }) {
-            val node = onNodeWithTag(AboutTags.link(WebLink.WEBSITE)).performScrollTo()
+            // To the end of the page: scrolled to itself, the text stands at the window's edge and the space below it outside.
+            onNodeWithTag(AboutTags.LICENCES).performScrollTo()
+            val node = onNodeWithTag(AboutTags.link(WebLink.WEBSITE)).assertIsDisplayed()
             val bounds = node.fetchSemanticsNode().boundsInRoot
             listOf(
                 Offset(bounds.left + 4, bounds.center.y),
