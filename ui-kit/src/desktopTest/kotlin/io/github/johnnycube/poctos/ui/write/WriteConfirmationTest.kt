@@ -1,18 +1,26 @@
 package io.github.johnnycube.poctos.ui.write
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -24,6 +32,13 @@ import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.ShownWrite
 import io.github.johnnycube.poctos.domain.write.TypedText
+import io.github.johnnycube.poctos.ui.keys.KeyHost
+import io.github.johnnycube.poctos.ui.keys.KeyPane
+import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
+import io.github.johnnycube.poctos.ui.overlay.Overlay
+import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
+import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.MarkingKeyboardPrivacy
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -31,6 +46,7 @@ import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 
 /** What the sheet hands back: only the exact hostname confirms. */
@@ -95,6 +111,49 @@ class WriteConfirmationTest {
         kept = TypedText()
         tester.recreate()
         actionButton().assertIsNotEnabled()
+    }
+
+    /** The device turned while the name is typed: the field of the real sheet has the focus again, and nothing of it was saved. */
+    @Test
+    fun aTurnKeepsTheFocusInTheField() = runDesktopComposeUiTest(width = 400, height = 900) {
+        val plan = plan()
+        val tester = RecreationTester(this)
+        var keyboard by mutableStateOf(0)
+        tester.setContent {
+            CompositionLocalProvider(LocalInputModeManager provides Touch) {
+                val memory = rememberFocusMemory()
+                PoctosTheme(ThemeVariant.DARK) {
+                    FakeInsets(keyboard = keyboard) {
+                        KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("machine")) {
+                            KeyPane(0, screen = "machine") {}
+                            Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) { WriteConfirmation(plan, typed, "Keep running", {}, {}) }
+                        }
+                    }
+                }
+            }
+        }
+        settle()
+        onNodeWithTag(TYPED_FIELD_TAG).performClick().performTextInput("talos-w")
+        keyboard = 300
+        settle()
+        onNodeWithTag(TYPED_FIELD_TAG).assertIsFocused()
+        tester.recreate { keyboard = 0 }
+        settle()
+        onNodeWithTag(TYPED_FIELD_TAG).assertIsFocused().assert(hasText("talos-w"))
+        assertTrue("talos-w" !in tester.savedText())
+    }
+
+    private fun DesktopComposeUiTest.settle() {
+        waitForIdle()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+    }
+
+    /** As under a finger. */
+    private object Touch : InputModeManager {
+        override val inputMode: InputMode = InputMode.Touch
+
+        override fun requestInputMode(inputMode: InputMode): Boolean = false
     }
 
     /** Reboot and shutdown ask for the same name: what was typed for the one confirms neither the other nor the next sheet. */
