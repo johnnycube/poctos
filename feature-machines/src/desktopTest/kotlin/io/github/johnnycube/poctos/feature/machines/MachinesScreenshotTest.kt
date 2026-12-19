@@ -300,6 +300,15 @@ class MachinesScreenshotTest {
     @Test
     fun failed() = ScreenshotMatrix.capture("machine-failed") { MachineScreen(MachineSamples.failed, {}) }
 
+    /** A machine that is off: its failure once, with the logs and the actions below it. */
+    @Test
+    fun machineDown() {
+        ScreenshotMatrix.capture("machine-down") { MachineScreen(MachineSamples.down, {}) }
+        ScreenshotMatrix.capture("machine-down-large-font", listOf(ScreenshotSize.COMPACT), height = 1100, width = 320, fontScale = 2f) {
+            MachineScreen(MachineSamples.down, {})
+        }
+    }
+
     /** Certificates, a version skew and the health above the machines; at twice the size every notice whole. */
     @Test
     fun membersNotices() {

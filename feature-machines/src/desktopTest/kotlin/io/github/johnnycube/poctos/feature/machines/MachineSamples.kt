@@ -194,6 +194,15 @@ internal object MachineSamples {
         MachineState(route(failing), loading = false, detail = detail(failing, controlPlane = true), autoRefresh = true)
     }
 
+    /** A control plane node that is off: its calls end in both ways a connection does, each with its own detail. */
+    val down = homelab[0].let { machine ->
+        val failures = TalosCall.entries.withIndex().associate { (index, call) ->
+            call to if (index % 2 == 0) TalosFailure.Timeout else TalosFailure.Unreachable("dial tcp 10.20.0.11:50000, try $index")
+        }
+        val failing = machine.copy(failures = failures)
+        MachineState(route(failing), loading = false, detail = detail(failing, controlPlane = true))
+    }
+
     /** The worker with its network open beside it: the row of the open area is selected, as a log's. */
     val troubledWorkerNetworkOpen = troubledWorker.copy(openArea = MachineArea.NETWORK)
 

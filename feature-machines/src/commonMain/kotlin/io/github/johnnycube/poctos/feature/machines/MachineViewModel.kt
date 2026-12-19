@@ -56,9 +56,11 @@ data class MachineState(
     val autoRefreshPaused: Boolean get() = autoRefresh && !polls
 }
 
-private fun MachineDetail.failedUntilFixed(): Boolean =
-    listOfNotNull(version, status, services, memory, load, etcd?.members, etcd?.status)
-        .all { it.failureOrNull()?.repeatsUntilFixed == true }
+private fun MachineDetail.failedUntilFixed(): Boolean = allFailures()?.all { it.repeatsUntilFixed } == true
+
+/** Why each part failed, when every one did; null as soon as the machine answered one. */
+internal fun MachineDetail.allFailures(): List<TalosFailure>? =
+    listOfNotNull(version, status, services, memory, load, etcd?.members, etcd?.status).map { it.failureOrNull() ?: return null }
 
 sealed interface MachineIntent {
     data object Refresh : MachineIntent

@@ -594,6 +594,11 @@ services (unhealthy first, with the health message), and on control plane nodes 
 or follower or learner, database size, raft index and term, alarms, and the member list). A worker is never asked
 for etcd.
 
+A machine of which every part failed says so once (`wholeFailure`): one failure with what to do and **Retry**, then the logs and the
+actions, whose hold and last write are wanted exactly then. Failures of the connection count as one whatever broke it, since the
+calls of one outage end in a timeout here and a refused connection there; the status part's is shown. Any other failure counts as one only when
+every part has the same sentence. One part that answered keeps every part in its place.
+
 With 640 dp of its own the machine reads in two columns, as pock8s's detail does on wide windows: status,
 version, memory and load on the left; services and etcd on the right. Each column scrolls on its own and keeps its
 place; the left one is the single column's, so a resize between one and two columns keeps that place. The width is the

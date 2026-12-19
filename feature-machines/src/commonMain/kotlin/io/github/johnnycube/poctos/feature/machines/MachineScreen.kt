@@ -53,6 +53,7 @@ import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.MemoryUsage
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosVersion
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.domain.status.TalosHealth
@@ -94,6 +95,7 @@ import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.chips.opensBeside
+import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.focusPlace
@@ -145,6 +147,9 @@ object MachineTags {
     const val AREAS = "machine-areas"
     const val ACTIONS = "machine-actions"
 
+    /** The failure of a machine of which nothing answered. */
+    const val DOWN = "machine-down"
+
     fun area(area: MachineArea): String = "machine-area-${area.name.lowercase()}"
 
     fun service(id: String): String = "service-$id"
@@ -156,7 +161,8 @@ object MachineTags {
 /**
  * One machine, stateless. Every part answers for itself: a part whose call failed shows that failure in its place and
  * the rest stays. Services are sorted worst first, so an unhealthy one is the first thing seen. etcd appears only on a
- * control plane node.
+ * control plane node. A machine of which every part failed the same way says so once ([wholeFailure]), with the logs and the
+ * actions below.
  *
  * With [TwoColumnsMinWidth] of its own, the machine reads in two columns that scroll on their own, as pock8s's detail
  * puts its summary beside its field trees: what the machine is beside what runs on it. Narrower, one column.
@@ -175,7 +181,8 @@ fun MachineScreen(
         asked.ask(state.answers)
         onIntent(MachineIntent.Refresh)
     }
-    val verdict = if (state.failure != null) failedVerdict() else Verdict("", null)
+    val down = state.detail?.let { wholeFailure(it) }
+    val verdict = if (state.failure != null || down != null) failedVerdict() else Verdict("", null)
     RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict, stringResource(Res.string.machine_refreshing))
     val route = state.route
     // Both columns keep their scroll position; the first is also the one column's, so a resize keeps that place.
@@ -185,7 +192,8 @@ fun MachineScreen(
     val leaving = rememberLeaving()
     BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.REFRESH to refresh))) {
         // The room grows with the font size, as the member table's: twice the size keeps one column on a medium window.
-        val twoColumns = machineHasTwoColumns(maxWidth, fontScale)
+        // A machine of which nothing answered has nothing to put beside its failure.
+        val twoColumns = down == null && machineHasTwoColumns(maxWidth, fontScale)
         val contentWidth = if (twoColumns) TwoColumnsMaxWidth else ContentMaxWidth
         ScrollAwayHeader(
             onRefresh = refresh,
@@ -264,7 +272,18 @@ fun MachineScreen(
                                 )
                             }
                         }
-                        if (twoColumns) {
+                        if (down != null) {
+                            PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
+                                FailureBlock(
+                                    failure ?: down,
+                                    onRetry = refresh,
+                                    onResolve = { onIntent(MachineIntent.Resolve) },
+                                    modifier = Modifier.padding(Dimensions.ScreenInset).testTag(MachineTags.DOWN),
+                                )
+                                LogsSection(state.openLog, onIntent, leaving, withServices = false)
+                                ActionsSection(actions)
+                            }
+                        } else if (twoColumns) {
                             Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
                                 PartsColumn(firstScroll, Modifier.weight(1f)) {
                                     refreshFailure()
@@ -334,9 +353,16 @@ private fun WhatItIs(
             }
         }
     }
+    LogsSection(state.openLog, onIntent, leaving)
+    ActionsSection(actions)
+}
+
+/** [withServices]: the services are on the screen, whose rows open the other logs. */
+@Composable
+private fun LogsSection(openLog: LogSource?, onIntent: (MachineIntent) -> Unit, leaving: (String) -> Unit, withServices: Boolean = true) {
     Section(stringResource(Res.string.machine_logs)) {
         LogTarget(
-            selected = state.openLog == LogSource.Kernel,
+            selected = openLog == LogSource.Kernel,
             onClick = {
                 leaving(MachineTags.KERNEL_LOG)
                 onIntent(MachineIntent.OpenLog(LogSource.Kernel))
@@ -345,13 +371,33 @@ private fun WhatItIs(
         ) {
             Text(stringResource(Res.string.machine_kernel_log), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         }
-        Text(
-            stringResource(Res.string.machine_kernel_log_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = PoctosTheme.colors.textMuted,
-        )
-    }    // The writes come last, after everything that reads (spec, "Before the write").
+        if (withServices) {
+            Text(
+                stringResource(Res.string.machine_kernel_log_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = PoctosTheme.colors.textMuted,
+            )
+        }
+    }
+}
+
+/** The writes come last, after everything that reads (spec, "Before the write"). */
+@Composable
+private fun ActionsSection(actions: (@Composable ColumnScope.() -> Unit)?) {
     actions?.let { Section(stringResource(Res.string.machine_actions), Modifier.testTag(MachineTags.ACTIONS), content = it) }
+}
+
+/**
+ * The one failure that stands for a machine of which every part failed, or null. One sentence at each of its seven parts says no
+ * more than once, and nothing then said that the machine as a whole does not answer. What broke the connection differs from call
+ * to call, a timeout here, a refused connection there, and is the same to the user; any other failure counts as one only with the
+ * same words. A part that answered, or failed in its own way, is shown as ever.
+ */
+@Composable
+private fun wholeFailure(detail: MachineDetail): TalosFailure? {
+    val failures = detail.allFailures() ?: return null
+    val one = failures.all { it.isConnectivity } || failures.map { failureText(it) }.distinct().size == 1
+    return detail.status.failureOrNull().takeIf { one }
 }
 
 /** What runs on the machine: its services and, on a control plane node, etcd. The second column on a wide window. */
