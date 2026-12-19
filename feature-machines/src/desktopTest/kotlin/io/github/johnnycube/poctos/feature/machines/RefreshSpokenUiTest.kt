@@ -192,6 +192,16 @@ class RefreshSpokenUiTest {
         }
     }
 
+    /** A Talos without the area's type answered, and the area says what it lacks: nothing failed. */
+    @Test
+    fun aTypeTheNodeDoesNotHaveIsAnAnswer() {
+        val mounts = MachineSamples.mounts.copy(content = AreaContent.Mounts(Outcome.Failure(TalosFailure.UnknownResourceType("MountStatuses"))))
+        assertEquals(
+            listOf("Refreshed"),
+            spokenAfterARefreshOf({ runs, answers -> AreaScreen(mounts.copy(refreshing = runs, answers = answers), {}) }, AreaTags.REFRESH),
+        )
+    }
+
     /** What lasts is always said; what comes and goes is said twice in ten answers, five minutes of "Every 30 s". */
     @Test
     fun aMachineThatFlapsDoesNotTalkAllTheTime() {

@@ -138,9 +138,12 @@ internal fun failedVerdict(failure: TalosFailure): Verdict {
     return Verdict("failed ${sentence.key}", stringResource(sentence), failed = true)
 }
 
-/** Of a screen with several parts: null as soon as one answered, else the failure that says most, a refusal over no answer. */
+/**
+ * Of a screen with several parts: null as soon as one answered, else the failure that says most, a refusal over no answer. A node
+ * whose Talos does not have the resource did answer.
+ */
 internal fun List<Outcome<*>>.failureOfAll(): TalosFailure? {
-    val failures = map { it.failureOrNull() ?: return null }
+    val failures = map { part -> part.failureOrNull()?.takeIf { it !is TalosFailure.UnknownResourceType } ?: return null }
     return failures.firstOrNull { !it.isConnectivity } ?: failures.firstOrNull()
 }
 

@@ -767,7 +767,7 @@ answer of a visit, which the user came to read, and nothing with a name from a m
 | --- | --- | --- |
 | A refresh, also one of "Every 30 s", finds another health of the cluster than before, other machines that do not answer, or another number of ready ones | "Cluster health: Unknown, 2 of 3 machines ready" | once per change, when every machine answered or failed; see below for one that comes and goes |
 | A refresh gets no answer where the one before got one | "The refresh got no answer" | once, not at the polls after it |
-| A refresh is refused as a whole, every part of a machine or an area too | "The refresh was refused: the certificate's roles do not allow it", or "…: the node rejected the client certificate"; for any other failure "The refresh failed" | as above |
+| A refresh is refused as a whole, every part of a machine or an area too | "The refresh was refused: the certificate's roles do not allow it", or "…: the node rejected the client certificate"; for any other failure "The refresh failed"; a resource this Talos does not have is an answer and no failure | as above |
 | A refresh by hand runs longer than 400 ms | "Refreshing the machines"; the bar that shows it says nothing, as TalkBack reads no bar that appears | once per tap |
 | A refresh by hand ends | "Refreshed", unless one of the first two is said: that is, only when nothing changed since the last sentence; never before its answer, however long it took to begin | once per answer; of two within a second TalkBack says one |
 | A poll that finds the same | nothing | - |
