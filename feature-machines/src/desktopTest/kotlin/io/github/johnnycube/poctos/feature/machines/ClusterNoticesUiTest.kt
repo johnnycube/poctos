@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.machines
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,6 +12,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -19,14 +22,20 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.KubernetesApi
 import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.Pock8sState
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.status.ClusterHealthReport
+import io.github.johnnycube.poctos.domain.status.HealthFinding
 import io.github.johnnycube.poctos.domain.status.NoLeaderWatch
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
@@ -42,6 +51,36 @@ import kotlin.test.assertEquals
 /** What the member list says about the cluster as a whole, as a user and a screen reader meet it. */
 @OptIn(ExperimentalTestApi::class)
 class ClusterNoticesUiTest {
+    /** A line about one machine leads to it, by touch and by key; one about the cluster is no button. */
+    @Test
+    fun aFindingOfOneMachineOpensIt() = runDesktopComposeUiTest(width = 400, height = 1400) {
+        val opened = mutableListOf<MembersIntent>()
+        setContent { PoctosTheme { MembersScreen(MachineSamples.members, opened::add) } }
+        val findings = MachineSamples.members.health!!.findings
+        val index = findings.indexOfFirst { it.machine == "talos-worker-2" }
+        onNodeWithTag(NoticeTags.finding(index)).assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        onNodeWithTag(NoticeTags.finding(index)).requestFocus().performKeyInput { pressKey(Key.Enter) }
+        val member = MachineSamples.members.rows.single { it.member.hostname == "talos-worker-2" }.member
+        assertEquals(List<MembersIntent>(2) { MembersIntent.Open(member) }, opened)
+    }
+
+    /** Which of two machines of one name it means cannot be told. */
+    @Test
+    fun aFindingThatNamesNoSingleMachineIsNoButton() = runDesktopComposeUiTest(width = 400, height = 1400) {
+        val report = ClusterHealthReport(
+            findings = listOf(
+                HealthFinding.EtcdQuorumLost(answered = 3),
+                HealthFinding.EtcdMemberNotSeen("talos-cp-9"),
+                HealthFinding.MachineUnreachable("twin", TalosFailure.Timeout),
+            ),
+            asking = 0, ready = 1, machines = 2, etcdHealthy = 1, etcdVoting = 3,
+        )
+        assertEquals(listOf(null, null, "twin"), report.findings.map { it.machine })
+        val twins = MachineSamples.members.rows.take(2).map { it.copy(member = it.member.copy(hostname = "twin")) }
+        setContent { PoctosTheme { HealthBlock(report, twins.map { it.member }) { _, _ -> } } }
+        report.findings.indices.forEach { onNodeWithTag(NoticeTags.finding(it)).assertHasNoClickAction() }
+    }
+
     @Test
     fun theNoticesSayTheirDatesAndTheVersions() = runDesktopComposeUiTest(width = 400, height = 1600) {
         setContent { PoctosTheme { MembersScreen(MachineSamples.membersNotices, {}) } }

@@ -1,10 +1,14 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,13 +18,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
+import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.status.ClusterHealthReport
 import io.github.johnnycube.poctos.domain.status.HealthFinding
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -55,6 +62,9 @@ import io.github.johnnycube.poctos.feature.machines.resources.notice_version_ske
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew_item
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.focusPlace
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.status.statusWord
@@ -72,7 +82,10 @@ object NoticeTags {
 
     fun certificate(kind: CertificateKind): String = "members-certificate-${kind.name.lowercase()}"
 
-    fun finding(index: Int): String = "members-health-finding-$index"
+    /** What every [finding] starts with: they are no rows of the list, but stand in its notices. */
+    const val FINDING = "members-health-finding-"
+
+    fun finding(index: Int): String = "$FINDING$index"
 }
 
 /**
@@ -87,10 +100,15 @@ private const val FINDINGS_SHOWN = 3
 /**
  * What the member list says about the cluster above its machines: certificates that expire, a version skew, the
  * cluster's health and the way to the same cluster in pock8s. Each by glyph and word; every text from the cluster
- * through `UntrustedText`.
+ * through `UntrustedText`. [onOpen]: a finding of one machine was tapped, with the focus place of its line.
  */
 @Composable
-internal fun ClusterNotices(state: MembersState, modifier: Modifier = Modifier, onOpenPock8s: () -> Unit = {}) {
+internal fun ClusterNotices(
+    state: MembersState,
+    modifier: Modifier = Modifier,
+    onOpenPock8s: () -> Unit = {},
+    onOpen: (ClusterMember, String) -> Unit = { _, _ -> },
+) {
     val health = state.health
     Column(
         modifier.fillMaxWidth().testTag(NoticeTags.NOTICES).padding(horizontal = Dimensions.ScreenInset, vertical = 12.dp),
@@ -106,27 +124,44 @@ internal fun ClusterNotices(state: MembersState, modifier: Modifier = Modifier, 
         if (state.versionSkew.isNotEmpty()) {
             NoticeLine(HealthState.WARNING, versionSkewText(state.versionSkew), Modifier.testTag(NoticeTags.SKEW))
         }
-        if (health != null) HealthBlock(health)
+        if (health != null) HealthBlock(health, state.rows.map { it.member }, onOpen)
         state.shownBridge?.let { Pock8sBridgeBlock(it, onOpenPock8s) }
     }
 }
 
-/** A notice: the glyph of its state and its sentence, one stop for a screen reader that says the state too. */
+/**
+ * A notice: the glyph of its state and its sentence, one stop for a screen reader that says the state too. With [onOpen] it is a
+ * button as a machine's row is, with the row's chevron; a notice without one must not look as if it led anywhere.
+ */
 @Composable
-private fun NoticeLine(state: HealthState, text: String, modifier: Modifier = Modifier) {
+private fun NoticeLine(state: HealthState, text: String, modifier: Modifier = Modifier, onOpen: (() -> Unit)? = null) {
     val word = statusWord(state)
+    val target = if (onOpen == null) {
+        Modifier
+    } else {
+        Modifier
+            .bleed(Dimensions.ScreenInset)
+            .focusRing(PoctosTheme.colors.accent, RectangleShape, outset = 0.dp)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = Dimensions.MinTouchTarget)
+            .padding(horizontal = Dimensions.ScreenInset, vertical = 4.dp)
+    }
     Row(
-        modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = word },
+        modifier.fillMaxWidth().then(target).semantics(mergeDescendants = true) { stateDescription = word },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = if (onOpen == null) Alignment.Top else Alignment.CenterVertically,
     ) {
         StatusGlyph(state, Modifier.padding(top = 2.dp))
         ExpandableUntrustedText(
             text,
+            modifier = Modifier.weight(1f),
             collapsedLines = NOTICE_LINES,
             style = MaterialTheme.typography.bodyMedium,
             color = PoctosTheme.colors.text,
         )
+        if (onOpen != null) {
+            Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = PoctosTheme.colors.textMuted, modifier = Modifier.size(18.dp))
+        }
     }
 }
 
@@ -152,7 +187,7 @@ internal fun healthVerdict(state: MembersState): Verdict {
 }
 
 @Composable
-private fun HealthBlock(health: ClusterHealthReport) {
+internal fun HealthBlock(health: ClusterHealthReport, members: List<ClusterMember>, onOpen: (ClusterMember, String) -> Unit) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag(NoticeTags.HEALTH), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
@@ -183,7 +218,14 @@ private fun HealthBlock(health: ClusterHealthReport) {
         )
         val shown = if (showAll) health.findings else health.findings.take(FINDINGS_SHOWN)
         shown.forEachIndexed { index, finding ->
-            NoticeLine(finding.state, findingText(finding), Modifier.testTag(NoticeTags.finding(index)))
+            // Two machines of one name: the finding does not say which, so it opens neither.
+            val member = finding.machine?.let { name -> members.filter { it.hostname == name }.singleOrNull() }
+            val place = NoticeTags.finding(index)
+            if (member == null) {
+                NoticeLine(finding.state, findingText(finding), Modifier.testTag(place))
+            } else {
+                NoticeLine(finding.state, findingText(finding), Modifier.focusPlace(place)) { onOpen(member, place) }
+            }
         }
         if (health.findings.size > FINDINGS_SHOWN) {
             TextAction(

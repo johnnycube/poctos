@@ -33,6 +33,7 @@
 - The lock screen says "screen lock" for the PIN, pattern or password.
 - On a phone a machine's services and etcd follow its status, above memory, storage and logs; **Reboot** and **Shut down** come last.
   Turning the device keeps the section you were reading.
+- A line of the cluster's health that is about one machine opens that machine.
 
 ## Fixed
 

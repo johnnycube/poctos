@@ -430,7 +430,10 @@ Above the rows, scrolling with them, the list says what it found about the clust
   that could not be asked never counts as healthy, and fewer healthy members than voting ones is never healthy. While
   machines are asked the report counts them and is progressing; none holds the others back. While the member list
   itself failed the health is not shown: the rows are the last answer. The report is worked out once per state, when
-  the screen reads it. Findings sort worst first and fold after three with **Show all**.
+  the screen reads it. Findings sort worst first and fold after three with **Show all**. A finding of one machine (`HealthFinding.machine`)
+  opens that machine as its row does, with the row's chevron, by touch, keyboard and screen reader, and Back goes to the line. A finding
+  of the cluster (the quorum, no control plane node), an etcd member that is no machine of the list, and a hostname two machines
+  share open nothing and do not look as if they did.
 
 #### The quorum when only some nodes answer
 

@@ -219,12 +219,13 @@ class MembersTableUiTest {
         }
     }
 
-    /** Tab goes from the actions through the header, left to right, into the rows, top to bottom. */
+    /** Tab goes from the actions over the health through the header, left to right, into the rows, top to bottom. */
     @Test
     fun tabGoesThroughTheHeaderIntoTheRows() {
         ScreenshotMatrix.render(expanded, content = { MembersScreen(MachineSamples.members, {}) }) {
             onNodeWithTag(MembersTags.REFRESH).performSemanticsAction(SemanticsActions.RequestFocus)
-            val order = MemberColumn.entries.map(MembersTags::header) + listOf("talos-cp-1", "talos-cp-2").map(MembersTags::member)
+            val order = listOf(0, 1).map(NoticeTags::finding) + MemberColumn.entries.map(MembersTags::header) +
+                listOf("talos-cp-1", "talos-cp-2").map(MembersTags::member)
             order.forEach { tag ->
                 onRoot().performKeyInput { pressKey(Key.Tab) }
                 onNodeWithTag(tag).assertIsFocused()

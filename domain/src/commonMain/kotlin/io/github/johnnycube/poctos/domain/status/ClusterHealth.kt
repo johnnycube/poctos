@@ -13,23 +13,33 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 sealed interface HealthFinding {
     val state: HealthState
 
+    /**
+     * The hostname of the one machine it is about, whose own screen says more; null for what concerns the cluster, and for an etcd
+     * member that is no machine of the list.
+     */
+    val machine: String? get() = null
+
     /** A machine that answered and is not running ready: unmet conditions, an upgrade, maintenance mode. */
     data class MachineNotReady(val hostname: String, val verdict: HealthVerdict) : HealthFinding {
+        override val machine: String get() = hostname
         override val state: HealthState get() = verdict.state
     }
 
     /** A machine that cannot be reached: its health is not known. */
     data class MachineUnreachable(val hostname: String, val failure: TalosFailure) : HealthFinding {
+        override val machine: String get() = hostname
         override val state: HealthState get() = HealthState.UNKNOWN
     }
 
     /** A machine that was reached and did not answer: refused, or answered something else. */
     data class MachineNotAsked(val hostname: String, val failure: TalosFailure) : HealthFinding {
+        override val machine: String get() = hostname
         override val state: HealthState get() = stateOf(failure)
     }
 
     /** The etcd member of a control plane node has alarms or is still a learner. */
     data class EtcdNotHealthy(val hostname: String, val verdict: HealthVerdict) : HealthFinding {
+        override val machine: String get() = hostname
         override val state: HealthState get() = verdict.state
     }
 
@@ -41,6 +51,7 @@ sealed interface HealthFinding {
      * ([EtcdQuorumLost]).
      */
     data class EtcdNoLeader(val hostname: String, val lasting: Boolean = false) : HealthFinding {
+        override val machine: String get() = hostname
         override val state: HealthState get() = if (lasting) HealthState.WARNING else HealthState.UNKNOWN
     }
 
@@ -59,11 +70,13 @@ sealed interface HealthFinding {
 
     /** The etcd status of a control plane node could not be asked, for example with a certificate that may not. */
     data class EtcdNotAsked(val hostname: String, val failure: TalosFailure) : HealthFinding {
+        override val machine: String get() = hostname
         override val state: HealthState get() = stateOf(failure)
     }
 
     /** The etcd member list could not be asked of [hostname], so the quorum cannot be counted. */
     data class EtcdMembersNotAsked(val hostname: String, val failure: TalosFailure) : HealthFinding {
+        override val machine: String get() = hostname
         override val state: HealthState get() = stateOf(failure)
     }
 

@@ -607,7 +607,7 @@ private fun LogTarget(
 }
 
 /** Widens a row by [inset] on both sides, past the section's padding, so its tint and its target reach the edges. */
-private fun Modifier.bleed(inset: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.bleed(inset: Dp): Modifier = layout { measurable, constraints ->
     val extra = inset.roundToPx()
     val wide = constraints.copy(
         minWidth = constraints.minWidth + 2 * extra,

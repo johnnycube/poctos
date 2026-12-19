@@ -70,12 +70,14 @@ class MachineKeysUiTest {
     @Test
     fun theMemberListIsWalkedInReadingOrderAtEveryWidth() {
         val title = listOf(MembersTags.AUTO_REFRESH, MembersTags.REFRESH)
+        // Each line of the health that is about one machine opens it.
+        val findings = listOf(0, 1).map(NoticeTags::finding)
         val header = { columns: List<MemberColumn> -> columns.map(MembersTags::header) }
         for (size in ScreenshotSize.entries) {
             val order = title + when (size) {
-                ScreenshotSize.COMPACT -> listOf(MembersTags.SORT)
-                ScreenshotSize.MEDIUM -> header(MembersPresentation.TABLE.columns)
-                ScreenshotSize.EXPANDED -> header(MembersPresentation.WIDE_TABLE.columns)
+                ScreenshotSize.COMPACT -> listOf(MembersTags.SORT) + findings
+                ScreenshotSize.MEDIUM -> findings + header(MembersPresentation.TABLE.columns)
+                ScreenshotSize.EXPANDED -> findings + header(MembersPresentation.WIDE_TABLE.columns)
             } + hosts
             host(size, { MembersScreen(MachineSamples.members, asked::add) }) { assertEquals(order, walkByTab(), "$size") }
         }

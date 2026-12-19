@@ -394,6 +394,7 @@ private fun MemberList(
         state.shownBridge != null
     val header = columns.isNotEmpty() && state.rows.isNotEmpty()
     PlacesInList(listState) { key ->
+        if (key.startsWith(NoticeTags.FINDING)) return@PlacesInList (if (state.failure != null) 1 else 0).takeIf { state.health != null }
         val above = listOf(state.failure != null, notices, header).count { it }
         state.rows.indexOfFirst { it.member.id == key }.takeIf { it >= 0 }?.let { above + it }
     }
@@ -419,7 +420,14 @@ private fun MemberList(
             // What the list says about the cluster scrolls away with it, so on a phone the machines are one swipe off.
             if (notices) {
                 item(key = "notices") {
-                    ClusterNotices(state, onOpenPock8s = { onIntent(MembersIntent.OpenInPock8s) })
+                    ClusterNotices(
+                        state,
+                        onOpenPock8s = { onIntent(MembersIntent.OpenInPock8s) },
+                        onOpen = { member, place ->
+                            leaving(place)
+                            onIntent(MembersIntent.Open(member))
+                        },
+                    )
                     HorizontalDivider(color = PoctosTheme.colors.line)
                 }
             }

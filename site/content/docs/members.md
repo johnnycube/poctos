@@ -91,6 +91,8 @@ These are the lines you may see:
 - **No control plane node in discovery,** so etcd could not be judged.
 - **A part could not be asked,** for example because the certificate's roles do not allow it.
 
+A line about one machine has an arrow at its end: tap it to open that machine.
+
 With any of these the cluster does not count as healthy. While machines are still being asked, the health shows as
 progressing and says how many are left. When the list itself cannot be loaded, the rows stay, each with its last answer, and
 the health is not shown.
