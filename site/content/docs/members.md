@@ -17,7 +17,7 @@ refuse it too. So does an endpoint whose own certificate does not fit the cluste
 
 Control plane nodes come first, then the workers, each group by hostname.
 
-If discovery lists no machines, the screen says **No machines found**: cluster discovery may be turned off in the
+If every node asked answers and none lists a machine, the screen says **No machines found**: cluster discovery may be turned off in the
 machine config; turn it on, then tap **Refresh**. If the node refuses to list them, the screen says **No permission to
 list the machines**, with the warning sign: reading them needs the `os:reader` role, which reads everything poctos
 shows. Under it are the node's own words and **Retry**, for when you imported a talosconfig with that role meanwhile.

@@ -142,7 +142,8 @@ no longer asks. See [Local network access](../local-network/).
 ## "Discovery lists no machines."
 
 poctos takes the member list from Talos's cluster discovery. If discovery is turned off in the machine config, the
-list is empty. poctos says so only when no node of your talosconfig, nor the endpoint, lists a machine.
+list is empty. poctos says so only when every node it asked, and the endpoint, answered with an empty
+list. If one of them failed, you see that failure instead.
 
 ## A context of my talosconfig cannot be chosen
 

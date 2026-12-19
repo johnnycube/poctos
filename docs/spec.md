@@ -374,8 +374,9 @@ after 20 seconds, less than the 30 of "Every 30 s", nobody is waited for. Only a
 all, and an endpoint that does not prove to be this cluster's (a certificate without its name, no TLS 1.3) is never followed by
 another try; nor is anything asked again that the vault or Android refused. Any other failure, an internal error or an answer that
 cannot be read, is that node's own and the next one is asked, within the same bounds. So is an empty list: a node that just booted knows
-nobody yet, and "No machines found" shows only when no other node lists one. When all fail, the screen shows what a node said of
-itself if one did, else the failure
+nobody yet, and "No machines found" shows only when every node asked answered, each with an empty list. If any failed or said
+nothing, that failure is shown and the machines from before stay, or an outage would read as a cluster without machines. When no
+node lists any, the screen shows what a node said of itself if one did, else the plain failure beside an empty list, else the failure
 names who was asked: "poctos asked 10.20.0.11 and the cluster's endpoint for the list of machines. None of them answered.", then the
 first one's failure (`NoNodeAnswered`).
 

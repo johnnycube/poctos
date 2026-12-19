@@ -183,13 +183,36 @@ class MachineUseCasesTest {
         assertEquals(Duration.ZERO, took)
     }
 
+    private fun knowsNobody(vararg nodes: String) = nodes.forEach {
+        session.machines[it] = session.machines.getValue(it).copy(discovered = emptyList())
+    }
+
     @Test
-    fun anEmptyListIsTheAnswerWhenNoNodeHasMore() = runTest {
-        dead("10.20.0.12", "10.20.0.13")
-        session.machines["10.20.0.11"] = session.machines.getValue("10.20.0.11").copy(discovered = emptyList())
-        val (members) = membersOf(listOf("10.20.0.12", "10.20.0.11", "10.20.0.13"))
-        assertEquals(Outcome.Success(emptyList()), members)
-        assertEquals(listOf("10.20.0.12", "10.20.0.11", "10.20.0.13", null), askedForMembers())
+    fun anEmptyListIsTheAnswerWhenEveryNodeAskedGivesOne() = runTest {
+        knowsNobody("10.20.0.11", "10.20.0.12")
+        assertEquals(Outcome.Success(emptyList()), membersOf(listOf("10.20.0.12", "10.20.0.11")).first)
+        assertEquals(listOf("10.20.0.12", "10.20.0.11", null), askedForMembers())
+        assertEquals(Outcome.Success(emptyList()), membersOf(emptyList()).first)
+    }
+
+    /**
+     * In an outage one node that just booted must not make a cluster without machines of it. Not "None of them answered" either,
+     * since that one did.
+     */
+    @Test
+    fun anEmptyListHidesNoFailure() = runTest {
+        val refused = TalosFailure.Unreachable("connection refused")
+        // The endpoint answers as the first machine, with an empty list too.
+        knowsNobody("10.20.0.11")
+        dead("10.20.0.12", failure = refused)
+        assertEquals(Outcome.Failure(refused), membersOf(listOf("10.20.0.11", "10.20.0.12")).first)
+        dead("10.20.0.13", failure = faults.first())
+        val nodes = listOf("10.20.0.12", "10.20.0.11", "10.20.0.13")
+        assertEquals(Outcome.Failure(faults.first()), membersOf(nodes).first, "the one that says most")
+        session.hold(TalosCall.MEMBERS, nodes = setOf("10.20.0.12"))
+        val (silent, took) = membersOf(listOf("10.20.0.11", "10.20.0.12"))
+        assertEquals(Outcome.Failure(TalosFailure.Timeout), silent)
+        assertEquals(LoadMembers.AT_MOST, took)
     }
 
     /** As a number: the screen asks every 30 seconds, and a list that is still being asked for would hold that up. */
@@ -210,8 +233,9 @@ class MachineUseCasesTest {
     /** Without a node in the talosconfig only the endpoint is asked, and its failure is the whole story. */
     @Test
     fun aClusterWithoutNodesKeepsThePlainFailure() = runTest {
-        session.failures[TalosCall.MEMBERS] = TalosFailure.Timeout
-        assertEquals(Outcome.Failure(TalosFailure.Timeout), membersOf(emptyList()).first)
+        val refused = TalosFailure.Unreachable("connection refused")
+        session.failures[TalosCall.MEMBERS] = refused
+        assertEquals(Outcome.Failure(refused), membersOf(emptyList()).first)
         assertEquals(listOf<String?>(null), askedForMembers())
     }
 

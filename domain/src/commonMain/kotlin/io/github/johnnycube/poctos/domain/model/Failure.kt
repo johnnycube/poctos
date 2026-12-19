@@ -83,7 +83,7 @@ sealed interface TalosFailure {
     /**
      * Nobody answered a question that any node can answer, the list of the machines: not the [nodes] of the talosconfig, asked
      * in this order, nor the endpoint itself, asked last. [failure] is the first one's, always one of the connection: when
-     * any node said more, its own failure is shown instead.
+     * any node said more, its own failure is shown instead, and the plain one when a node answered with an empty list.
      */
     data class NoNodeAnswered(val nodes: List<String>, val failure: TalosFailure) : TalosFailure
 

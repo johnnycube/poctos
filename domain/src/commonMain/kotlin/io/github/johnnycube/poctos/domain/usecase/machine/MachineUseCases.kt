@@ -38,8 +38,8 @@ internal suspend fun <T> Outcome<T>.forActiveCaller(): Outcome<T> = also { curre
  * Asked are the nodes of the talosconfig in their order, at most [NODES_ASKED] of them, then the endpoint itself, which
  * answers when every node named is gone. The next one is asked when the one before is out of reach, failed in a way that says
  * nothing of the others, or has said nothing for [WAITS]; it is still waited for, so a slow first node loses nothing, and one
- * that answers is the only one asked. A node that just booted may know nobody yet: an empty list is the answer only when no
- * other node gives a longer one. A refusal ends it ([endsTheSearch]). After [AT_MOST] nobody is waited for any longer.
+ * that answers is the only one asked. A node that just booted may know nobody yet: an empty list is the answer only when
+ * every node asked gives one; beside a failure the failure is. A refusal ends it ([endsTheSearch]). After [AT_MOST] nobody is waited for any longer.
  */
 @Inject
 class LoadMembers(private val sessions: ClusterSessions, private val clusters: ClusterRepository) {
@@ -60,7 +60,7 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
     private suspend fun ClusterSession.membersFromAny(nodes: List<String?>): Outcome<List<ClusterMember>> {
         val asked = mutableListOf<String?>()
         val failures = mutableMapOf<String?, TalosFailure>()
-        var empty: Outcome<List<ClusterMember>>? = null
+        val empty = mutableSetOf<String?>()
         val ended = mutableSetOf<String?>()
         val answer = withTimeoutOrNull(AT_MOST) {
             coroutineScope {
@@ -86,7 +86,7 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
                     }
                     ended += node
                     when {
-                        failure == null -> if (members.getOrNull().isNullOrEmpty()) empty = members else found = members
+                        failure == null -> if (members.getOrNull().isNullOrEmpty()) empty += node else found = members
                         failure.endsTheSearch -> found = members
                         else -> failures[node] = failure
                     }
@@ -97,12 +97,14 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
                 found
             }
         }
-        (answer ?: empty)?.let { return it }
+        if (answer != null) return answer
+        if (empty.size == nodes.size) return Outcome.Success(emptyList())
         // What a node said of itself says more than that the others are out of reach.
         asked.firstNotNullOfOrNull { node -> failures[node]?.takeIf { !it.isConnectivity } }?.let { return Outcome.Failure(it) }
-        val first = failures[asked.first()] ?: TalosFailure.Timeout
-        // Of a cluster without nodes only the endpoint is asked, as ever: nothing to tell apart.
-        if (nodes.size == 1) return Outcome.Failure(first)
+        val first = failures[asked.first { it !in empty }] ?: TalosFailure.Timeout
+        // Of a cluster without nodes only the endpoint is asked, as ever: nothing to tell apart. And where one gave an empty
+        // list it would not be true that none of them answered.
+        if (nodes.size == 1 || empty.isNotEmpty()) return Outcome.Failure(first)
         return Outcome.Failure(TalosFailure.NoNodeAnswered(asked.filterNotNull(), first))
     }
 
