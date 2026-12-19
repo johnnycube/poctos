@@ -181,7 +181,8 @@ fun MembersScreen(
     }
     // Until every machine answered the health is of some of them only.
     val asking = (state.health?.asking ?: 0) > 0
-    RefreshAnswer(asked, announcer, state.loading || state.refreshing || asking, state.answers, healthVerdict(state))
+    val busy = state.loading || state.refreshing || asking
+    RefreshAnswer(asked, announcer, busy, state.answers, healthVerdict(state), stringResource(Res.string.members_refreshing))
     val layout = LocalLayoutClass.current
     val fontScale = LocalDensity.current.fontScale
     val leaving = rememberLeaving()
@@ -233,7 +234,7 @@ fun MembersScreen(
                 ActivityBar(
                     active = state.loading || state.refreshing,
                     description = stringResource(if (state.loading) Res.string.members_loading else Res.string.members_refreshing),
-                    announced = state.loading || asked.pending,
+                    announced = state.loading,
                 )
             },
         ) {

@@ -176,7 +176,7 @@ fun MachineScreen(
         onIntent(MachineIntent.Refresh)
     }
     val verdict = if (state.failure != null) failedVerdict() else Verdict("", null)
-    RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict)
+    RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict, stringResource(Res.string.machine_refreshing))
     val route = state.route
     // Both columns keep their scroll position; the first is also the one column's, so a resize keeps that place.
     val firstScroll = rememberScrollState()
@@ -231,7 +231,7 @@ fun MachineScreen(
                 ActivityBar(
                     active = state.loading || state.refreshing,
                     description = stringResource(if (state.loading) Res.string.machine_loading else Res.string.machine_refreshing),
-                    announced = state.loading || asked.pending,
+                    announced = state.loading,
                 )
             },
         ) {

@@ -82,6 +82,32 @@ class RefreshSpokenUiTest {
         assertEquals("The refresh got no answer", refreshTo(healthy.copy(failure = TalosFailure.Timeout)).last())
     }
 
+    /** Of a bar TalkBack says nothing when it appears, live region or not: the sentence is one of its own. */
+    @Test
+    fun aSlowRefreshByHandIsSaidOnceWithItsProgress() = shown {
+        onNodeWithTag(MembersTags.REFRESH).performClick()
+        members = members.copy(refreshing = true)
+        mainClock.advanceTimeBy(300)
+        assertEquals(emptyList(), said(), "a fast one would be over")
+        mainClock.advanceTimeBy(300)
+        assertEquals(listOf("Refreshing the machines"), said())
+        mainClock.advanceTimeBy(4_000)
+        // Asked in two steps, as when the endpoint is tried again.
+        members = members.copy(refreshing = false)
+        mainClock.advanceTimeBy(100)
+        members = members.copy(refreshing = true)
+        mainClock.advanceTimeBy(1_000)
+        assertEquals(emptyList(), said(), "once for a tap")
+        assertEquals("Refreshed", refreshTo(healthy).last())
+    }
+
+    @Test
+    fun aSlowPollSaysNothingOfItsProgress() = shown {
+        members = members.copy(refreshing = true)
+        mainClock.advanceTimeBy(5_000)
+        assertEquals(emptyList(), said() + polite())
+    }
+
     /** Asking begins after the vault was read, which can take longer than any wait: done is said of an answer alone. */
     @Test
     fun doneIsSaidOfAnAnswerAndNotBeforeItBegan() = shown {

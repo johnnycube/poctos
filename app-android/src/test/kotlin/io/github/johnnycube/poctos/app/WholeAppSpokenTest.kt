@@ -40,12 +40,15 @@ import io.github.johnnycube.poctos.feature.machines.MachineTags
 import io.github.johnnycube.poctos.feature.machines.MembersTags
 import io.github.johnnycube.poctos.feature.machines.WriteTags
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
+import io.github.johnnycube.poctos.ui.activity.ACTIVITY_BAR_TAG
+import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -191,6 +194,18 @@ class WholeAppSpokenTest {
 
     private val readerIsOn: String? get() =
         composeView.accessibilityNodeProvider.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.viewIdResourceName
+
+    /** The sentence about a slow refresh comes with the progress bar: under it, it would be covered, and not be there to read. */
+    @Test
+    fun `a screen reader can read that a refresh takes longer`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        app.graph.homelab.latency = 5.seconds
+        doubleTap(MembersTags.REFRESH)
+        compose.onNodeWithTag(ACTIVITY_BAR_TAG).assertExists()
+        val sentence = compose.onNodeWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNode()
+        assertEquals("Refreshing the machines", infoOf(sentence)?.contentDescription)
+    }
 
     /** In a new window TalkBack takes no notice of the focus and begins at the first text by itself. */
     @Test

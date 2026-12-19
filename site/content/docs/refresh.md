@@ -24,7 +24,8 @@ screen asks when it opens, and again when you or the app want fresh answers:
   never presented as current.
 
 A screen reader hears when the health of the cluster changed, a machine stopped answering or is no longer ready, or a
-refresh got no answer, once each. After a refresh you asked for that changed nothing it hears that it is done;
+refresh got no answer, once each. A refresh you asked for is announced when it takes longer than 400 ms, and when it is
+done and changed nothing;
 **Every 30 s** is silent as long as nothing changes.
 
 During a refresh the screen keeps showing the previous answers until the new ones replace them; you can read and open

@@ -167,7 +167,7 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
         onIntent(AreaIntent.Refresh)
     }
     val verdict = if (state.failure != null) failedVerdict() else Verdict("", null)
-    RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict)
+    RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict, stringResource(Res.string.area_refreshing))
     val route = state.route
     val firstList = rememberLazyListState()
     val secondList = rememberLazyListState()
@@ -215,7 +215,7 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
                 ActivityBar(
                     active = state.loading || state.refreshing,
                     description = stringResource(if (state.loading) Res.string.area_loading else Res.string.area_refreshing),
-                    announced = state.loading || asked.pending,
+                    announced = state.loading,
                 )
             },
         ) {

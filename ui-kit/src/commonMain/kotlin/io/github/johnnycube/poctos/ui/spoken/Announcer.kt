@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import io.github.johnnycube.poctos.ui.activity.ActivityBarHeight
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
@@ -55,10 +56,11 @@ fun AnnouncerHost(announcer: Announcer) {
     Box(
         Modifier
             .zIndex(1f)
-            // A screen reader leaves out what has no size, so it has one dp, drawn over what is beside it.
+            // A screen reader leaves out what has no size, so it has one dp, drawn over what is beside it; and what is covered,
+            // so it is below the progress bar of a header that may stand right above.
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                layout(0, 0) { placeable.place(0, 0) }
+                layout(0, 0) { placeable.place(0, ActivityBarHeight.roundToPx()) }
             }
             .clearAndSetSemantics {
                 testTag = ANNOUNCEMENT_TAG

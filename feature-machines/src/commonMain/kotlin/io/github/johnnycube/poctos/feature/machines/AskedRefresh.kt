@@ -13,6 +13,8 @@ import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_done
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_failed
 import io.github.johnnycube.poctos.ui.spoken.Announcer
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import org.jetbrains.compose.resources.stringResource
@@ -21,13 +23,18 @@ import org.jetbrains.compose.resources.stringResource
 @Stable
 internal class AskedRefresh {
     private var after by mutableStateOf<Int?>(null)
+    private var progressDue = false
 
     /** One runs, or is about to: its progress may be said. */
     val pending: Boolean get() = after != null
 
+    /** Whether its progress is still to be said; asked once. */
+    fun saysProgress(): Boolean = progressDue.also { progressDue = false }
+
     /** Asked when the screen had [answers]: the next one is this refresh's, however long it takes to begin. */
     fun ask(answers: Int) {
         after = answers
+        progressDue = true
     }
 
     /** Whether the answer number [answers] is what the user waited for; asked once. */
@@ -81,13 +88,21 @@ internal class News {
 }
 
 /**
- * Says what a refresh brought, in one sentence at most: a [verdict] that differs from the one before ([News]), whoever
+ * Says that a refresh the user asked for goes on, with [progress], once it took longer than [SLOW]; and what a refresh
+ * brought, in one sentence at most: a [verdict] that differs from the one before ([News]), whoever
  * refreshed, as a machine that stopped answering; else, only when the user asked, that it is done. The first answer of a
  * visit is what the user came to read, so it is not said; a poll that finds nothing new is silent. [answers] counts the
  * refreshes that ended, so a refresh is never called done before it began.
  */
 @Composable
-internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Boolean, answers: Int, verdict: Verdict) {
+internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Boolean, answers: Int, verdict: Verdict, progress: String) {
+    val goesOn by rememberUpdatedState(progress)
+    val waitedFor = busy && refresh.pending
+    LaunchedEffect(refresh, announcer, waitedFor) {
+        if (!waitedFor) return@LaunchedEffect
+        delay(SLOW)
+        if (refresh.saysProgress()) announcer.say(goesOn)
+    }
     val done by rememberUpdatedState(stringResource(Res.string.refresh_done))
     val now by rememberUpdatedState(Triple(busy, answers, verdict))
     LaunchedEffect(refresh, announcer) {
@@ -108,3 +123,6 @@ internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Bo
 internal fun failedVerdict(): Verdict = Verdict(FAILED, stringResource(Res.string.refresh_failed))
 
 private const val FAILED = "failed"
+
+/** As long as the progress line waits before it shows. */
+private val SLOW = 400.milliseconds
