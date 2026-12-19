@@ -234,7 +234,7 @@ internal class LiveVmCluster(
         fun start(id: String, node: String, kind: MachineActionKind): FollowState = followWrite.start(ClusterId(id), node, kind)
 
         /** Takes over the follow of a write another screen or run of the app sent. */
-        fun start(hold: WriteHold): FollowState = followWrite.start(hold)
+        fun start(hold: WriteHold, shown: WriteTarget): FollowState = followWrite.start(hold, shown)
 
         fun follow(id: String, node: String, from: FollowState): Flow<FollowState> = followWrite(ClusterId(id), node, from)
 

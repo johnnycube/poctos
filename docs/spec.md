@@ -1507,6 +1507,14 @@ the rule.
   went to, by address or hostname, resolves it, since that one was confirmed with the unknown outcome named. A later write
   to another machine, one that has or had its address, does not. Of several unresolved ones the newest is named, and a
   later write resolves every one whose machine it shares the address or hostname with.
+- *Only the machine the write was confirmed for ends its hold.* A screen finds a hold by address or name, so it may look at
+  another machine: one that got the address meanwhile, or one of the same name. So before "back" ends a hold, poctos asks
+  the node who it is and takes only the confirmed name. A node that says another one, or cannot say, ends nothing and is
+  asked again at the next look; the 10 minutes go on. The name alone does not tell two machines with one name apart, so at
+  another address than the write's a screen does not take over that the machine was seen leaving, nor pass on what it sees
+  there: it frees the hold only after it saw the machine leave and come back itself. That is also how the same machine at a
+  new address is freed. What stays open: of two machines with one name, the other one, when it restarts by itself within
+  those 10 minutes while its screen is open.
 - *"Off" frees nothing.* A phone that lost its own network sees what a machine that is off looks like. A machine switched
   on by hand is free once poctos saw it back, or after the 10 minutes.
 - *It always ends.* An accepted write holds for 10 minutes after its answer at most (`MachineHolds.AT_MOST`, the
@@ -1882,7 +1890,8 @@ Three outcomes, each shown as such, never mixed:
   seconds and shows each step it saw: leaving (rebooting, shutting down, upgrading), out of reach, booting, running
   and ready. It ends when the node, after it was seen leaving, has been running and ready for 15 seconds without a break
   (`READY_FOR`): Talos can say ready, a look later not ready for its static pods, and ready again 15 seconds after that.
-  Until then the view says that it answers again and that poctos watches. Not ready, another stage, a failure, a lock and
+  Until then, and while the node does not say that it is the machine of the write, the view says that it answers again and that
+  poctos watches. Not ready, another stage, a failure, a lock and
   15 seconds without a look start them again; the hold on the machine ends with them, not before. After a shutdown, a node
   that no look reached for 30 seconds reads "No answer from talos-worker-2 for 30 seconds, so it is probably off. Power it
   on to bring it back." poctos looks on until 10 minutes have passed since the answer, so a node switched on by then

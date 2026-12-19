@@ -29,6 +29,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
+/** The machine a write was confirmed for: the address it went to and the name the node there gave itself. */
+data class HeldMachine(val node: String, val hostname: String)
+
 /**
  * An earlier write that still holds its machine. [accepted]: the node took it, and poctos has not seen the machine back;
  * without it the write has no answer yet. [since] is the answer, or the start while there is none. [sentAgo] and [left]
@@ -37,9 +40,11 @@ import kotlin.time.TimeSource
 data class WriteHold(
     val attempt: String,
     val action: MachineActionKind,
+    /** Only this one ends the hold; [SameMachine] holds others that share its address or its name. */
+    val machine: HeldMachine,
     val accepted: Boolean,
     val since: ComparableTimeMark,
-    /** A poll after the write got a stage of leaving or booting from the machine; a failed poll is none. */
+    /** A poll after the write got a stage of leaving or booting from [machine]'s address; a failed poll is none. */
     val seenLeaving: Boolean,
     val sentAgo: Duration,
     val left: Duration,
@@ -87,7 +92,7 @@ class MachineHolds(
         fun hold(): WriteHold {
             val ago = since.elapsedNow().coerceIn(Duration.ZERO, AT_MOST)
             val minutes = ago.inWholeMinutes.minutes
-            return WriteHold(attempt, action, phase == Phase.ACCEPTED, since, seenLeaving, minutes, AT_MOST - minutes)
+            return WriteHold(attempt, action, HeldMachine(node, hostname), phase == Phase.ACCEPTED, since, seenLeaving, minutes, AT_MOST - minutes)
         }
     }
 
@@ -138,7 +143,7 @@ class MachineHolds(
     /** The write holds its machine no longer: the machine is back, or nothing was accepted. */
     internal fun ended(attempt: String) = change(attempt) { it.copy(phase = Phase.ENDED) }
 
-    /** A poll after the write got a stage of leaving or booting from its machine, for another follower that takes over. */
+    /** A poll after the write got a stage of leaving or booting at the address it went to, for another follower that takes over. */
     internal fun sawLeaving(attempt: String) = change(attempt) { it.copy(seenLeaving = true) }
 
     /** The accepted write to [node] through [registration] that still holds it: the one a screen just sent. */

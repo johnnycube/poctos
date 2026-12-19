@@ -239,7 +239,7 @@ class LiveVmWriteTest {
             second.refusedBothWrites(TWO, "after a new start")
             val taken = assertNotNull(second.hold(TWO, worker))
             // The worker runs again within seconds, so the new run may not see it boot; then it cannot tell, and holds on.
-            val running = second.followed(worker, second.start(taken), id = TWO) { it.status?.ready == true }
+            val running = second.followed(worker, second.start(taken, worker), id = TWO) { it.status?.ready == true }
             second.refusedBothWrites(ONE, "ready again, seen leaving since the new start: ${running.seenLeaving}")
             if (running.seenLeaving) {
                 second.followed(worker, running, id = TWO) { it.step == FollowStep.BACK }

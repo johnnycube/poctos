@@ -17,6 +17,7 @@ import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import kotlinx.coroutines.CancellationException
@@ -692,16 +693,113 @@ class OneWriteAtATimeTest {
         val holds = MachineHolds(kit.log, kit.time, testScheduler.timeSource)
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, holds)
         val hold = assertNotNull(holds.of(machine))
-        assertFalse(follow.start(hold).seenLeaving)
+        assertFalse(follow.start(hold, worker).seenLeaving)
         kit.session.statusScript[worker.node] = ArrayDeque(listOf(rebooting))
-        val left = backgroundScope.launch { follow(kit.cluster.id, worker.node, follow.start(hold)).toList() }
+        val left = backgroundScope.launch { follow(kit.cluster.id, worker.node, follow.start(hold, worker)).toList() }
         runCurrent()
         left.cancel()
-        val taken = follow.start(assertNotNull(holds.of(machine)))
+        val taken = follow.start(assertNotNull(holds.of(machine)), worker)
         assertTrue(taken.seenLeaving)
         assertEquals(hold.since, taken.startedAt)
         kit.session.statusScript[worker.node] = ArrayDeque(listOf(running))
         assertEquals(FollowStep.BACK, follow(kit.cluster.id, worker.node, taken).toList().last().step)
         assertNull(holds.of(machine))
+    }
+
+    // Only the machine the write was confirmed for ends its hold.
+
+    private class Held(val kit: WriteKit, val follow: FollowMachineWrite)
+
+    /** The worker took a reboot, and its follower saw it leave. */
+    private suspend fun TestScope.heldAndSeenLeaving(): Held {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        kit.openWindow()
+        assertIs<WriteResult.Accepted>(kit.send().reboot())
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(rebooting))
+        val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
+        follow(kit.cluster.id, worker.node, follow.start(kit.cluster.id, worker.node, MachineActionKind.REBOOT)).first()
+        assertEquals(true, kit.holds.of(machine)?.seenLeaving)
+        return Held(kit, follow)
+    }
+
+    private fun WriteKit.nodeSays(node: String, hostname: String, from: String = node) {
+        val machine = session.machines.getValue(from)
+        session.machines[node] = machine.copy(identity = machine.identity.copy(hostname = hostname))
+    }
+
+    private suspend fun TestScope.look(held: Held, shown: WriteTarget, from: FollowState, looks: Int): FollowState =
+        held.follow(held.kit.cluster.id, shown.node, from).take(looks).toList().last()
+
+    private suspend fun Held.adoptedBy(shown: WriteTarget): FollowState = follow.start(assertNotNull(kit.holds.of(machine)), shown)
+
+    /** Two nodes with one name hold each other, but the one that runs all along is not the other one back. */
+    @Test
+    fun aRunningMachineOfTheSameNameEndsNoHold() = runTest {
+        val held = heldAndSeenLeaving()
+        val twin = WriteTarget("10.20.0.77", worker.hostname, controlPlane = false)
+        held.kit.nodeSays(twin.node, worker.hostname, from = worker.node)
+        held.kit.session.statusScript[twin.node] = ArrayDeque(listOf(running))
+        val last = look(held, twin, held.adoptedBy(twin), looks = 10)
+        assertEquals(FollowStep.WAITING, last.step)
+        assertFalse(last.seenLeaving)
+        assertNotNull(held.kit.holds.of(machine))
+    }
+
+    /** What a screen sees another address do says nothing to the follower that looks at the machine itself. */
+    @Test
+    fun aDepartureAtAnotherAddressIsNotHandedOn() = runTest {
+        val kit = WriteKit(timeSource = testScheduler.timeSource)
+        kit.openWindow()
+        assertIs<WriteResult.Accepted>(kit.send().reboot())
+        val held = Held(kit, FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds))
+        val twin = WriteTarget("10.20.0.77", worker.hostname, controlPlane = false)
+        kit.nodeSays(twin.node, worker.hostname, from = worker.node)
+        kit.session.statusScript[twin.node] = ArrayDeque(listOf(rebooting))
+        assertTrue(look(held, twin, held.adoptedBy(twin), looks = 1).seenLeaving)
+        assertEquals(false, kit.holds.of(machine)?.seenLeaving)
+    }
+
+    /** The address of the machine that left belongs to another one now, which is running and ready: not the machine back. */
+    @Test
+    fun anotherMachineAtTheAddressEndsNoHold() = runTest {
+        val held = heldAndSeenLeaving()
+        held.kit.nodeSays(worker.node, "talos-worker-9")
+        held.kit.session.statusScript[worker.node] = ArrayDeque(listOf(running))
+        val sender = look(held, worker, held.adoptedBy(worker), looks = 10)
+        assertEquals(FollowStep.SETTLING, sender.step)
+        assertNotNull(held.kit.holds.of(machine))
+        // The screen of the other machine has the address, not the name.
+        val other = held.adoptedBy(worker.copy(hostname = "talos-worker-9"))
+        assertFalse(other.seenLeaving)
+        assertEquals(FollowStep.WAITING, look(held, worker, other, looks = 10).step)
+        // The machine itself got its address back.
+        held.kit.nodeSays(worker.node, worker.hostname)
+        assertEquals(FollowStep.BACK, look(held, worker, held.adoptedBy(worker), looks = 10).step)
+        assertNull(held.kit.holds.of(machine))
+    }
+
+    /** A machine that cannot say who it is keeps its hold, until it can or the 10 minutes are over. */
+    @Test
+    fun aMachineThatCannotSayItsNameKeepsTheHold() = runTest {
+        val held = heldAndSeenLeaving()
+        held.kit.session.statusScript[worker.node] = ArrayDeque(listOf(running))
+        held.kit.session.failures[TalosCall.IDENTITY] = TalosFailure.Timeout
+        val last = look(held, worker, held.adoptedBy(worker), looks = 10)
+        assertEquals(FollowStep.SETTLING, last.step)
+        assertNotNull(held.kit.holds.of(machine))
+        held.kit.session.failures.clear()
+        assertEquals(FollowStep.BACK, look(held, worker, last, looks = 10).step)
+        assertNull(held.kit.holds.of(machine))
+    }
+
+    /** The same machine came up at another address: the screen that sees it leave and stay ready there frees it. */
+    @Test
+    fun theMachineAtItsNewAddressEndsTheHold() = runTest {
+        val held = heldAndSeenLeaving()
+        val moved = worker.copy(node = "10.20.0.77")
+        held.kit.nodeSays(moved.node, worker.hostname, from = worker.node)
+        held.kit.session.statusScript[moved.node] = ArrayDeque(listOf(status(MachineStage.BOOTING), running))
+        assertEquals(FollowStep.BACK, look(held, moved, held.adoptedBy(moved), looks = 10).step)
+        assertNull(held.kit.holds.of(machine))
     }
 }

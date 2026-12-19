@@ -714,6 +714,25 @@ class MachineWritesViewModelTest {
         assertFalse(after.state.value.underWay)
     }
 
+    /** A second machine of the same name: its actions are held too, but that it runs does not free the one that is restarting. */
+    @Test
+    fun theScreenOfAMachineOfTheSameNameFreesNothing() = runWrites {
+        val kit = Kit(this)
+        val twin = worker.copy(node = "10.20.0.77")
+        kit.session.machines[twin.node] = kit.session.machines.getValue(worker.node)
+        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING)))
+        kit.session.statusScript[twin.node] = ArrayDeque(listOf(running()))
+        val here = kit.viewModel()
+        here.onIntent(WriteIntent.OpenWindow)
+        here.reboot()
+        val there = kit.viewModel(twin)
+        advanceTimeBy(FollowMachineWrite.READY_FOR + 10.seconds)
+        assertFrozen(there, "held by its name")
+        assertEquals(FollowStep.WAITING, there.state.value.progress?.follow?.step)
+        here.onIntent(WriteIntent.DismissProgress)
+        assertFrozen(here, "still restarting")
+    }
+
     /** Whatever the screen let through: the domain refuses, the view says so, and then the Actions show the earlier write. */
     @Test
     fun aSheetThatWasOpenWhenAnotherWriteWentOutSendsNothing() = runWrites {

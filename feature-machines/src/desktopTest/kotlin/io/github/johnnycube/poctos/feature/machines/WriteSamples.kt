@@ -16,6 +16,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WriteAccess
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
+import io.github.johnnycube.poctos.domain.write.HeldMachine
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.navigation.Route
@@ -133,6 +134,7 @@ object WriteSamples {
     private fun hold(sentAgo: Int, accepted: Boolean = true) = WriteHold(
         attempt = "attempt-1",
         action = MachineActionKind.REBOOT,
+        machine = HeldMachine(worker.node, worker.hostname),
         accepted = accepted,
         since = mark,
         seenLeaving = false,

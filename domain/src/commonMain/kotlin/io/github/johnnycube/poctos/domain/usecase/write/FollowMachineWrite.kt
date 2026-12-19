@@ -7,7 +7,9 @@ import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
+import io.github.johnnycube.poctos.domain.write.HeldMachine
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteHold
@@ -32,6 +34,7 @@ enum class FollowStep {
 
     /**
      * Running and ready again after it was seen leaving, for less than [FollowMachineWrite.READY_FOR]: it may go once more.
+     * Also for longer, while the node does not say that it is the machine whose hold would end.
      */
     SETTLING,
 
@@ -77,6 +80,8 @@ data class FollowState(
     val late: Boolean = false,
     /** The write whose hold on the machine ends with this follow; null when none does, as after an unknown outcome. */
     val attempt: String? = null,
+    /** The machine that write was confirmed for, the only one whose return ends the hold; null when nothing is held. */
+    val held: HeldMachine? = null,
     /** Since when, and last when, the polls saw it running and ready without a break. */
     val readySince: ComparableTimeMark? = null,
     val readyAt: ComparableTimeMark? = null,
@@ -95,6 +100,13 @@ data class FollowState(
  * (measured on Talos 1.14.8: 6 of 15 reboots were ready, then not, then ready again about 15 seconds later), or, after a
  * shutdown, when the machine does not answer and [LATE_AFTER] has passed. Only "back" ends the write's hold on the machine
  * ([MachineHolds]): that a machine is off cannot be told from a phone that lost its network.
+ *
+ * A hold is found by address or name, so a follower may look at another machine: one that has the address now, or one of
+ * the same name. Before "back" ends a hold, the node is asked who it is, and only the name the write was confirmed for
+ * ends it; a node that says another name, or cannot say, does not, and is asked again. Two machines with one name are not
+ * told apart by that, so a follower at another address than the write's starts without the departure seen there, and hands
+ * on none of its own: it has to see the machine leave itself. A machine that came up at a new address is followed so too.
+ *
  * A poll that shows the machine leaving or out of reach ([showsLeaving]) is recorded in [SeenLeaving], for the etcd judgement
  * of the next write, which asks for a second sign. The follow itself has none, so it takes only a stage for a departure.
  */
@@ -111,11 +123,18 @@ class FollowMachineWrite(
 
     /** The state right after [node] accepted a write sent through [cluster]. */
     fun start(cluster: ClusterId, node: String, action: MachineActionKind): FollowState =
-        holds.acceptedOn(cluster, node)?.let(::start) ?: start(action)
+        holds.acceptedOn(cluster, node)?.let { startOf(it, seenLeaving = it.seenLeaving) } ?: start(action)
 
-    /** The state to take over the follow of an accepted write from, one that another screen or an earlier run of the app sent. */
-    fun start(hold: WriteHold): FollowState =
-        FollowState(hold.action, hold.since, seenLeaving = hold.seenLeaving, attempt = hold.attempt)
+    /**
+     * The state to take over the follow of an accepted write from, one that another screen or an earlier run of the app sent,
+     * for the screen of [shown]. The departure another follower saw counts only where [shown] is the machine of the write by
+     * both its address and its name.
+     */
+    fun start(hold: WriteHold, shown: WriteTarget): FollowState =
+        startOf(hold, seenLeaving = hold.seenLeaving && hold.machine == HeldMachine(shown.node, shown.hostname))
+
+    private fun startOf(hold: WriteHold, seenLeaving: Boolean) =
+        FollowState(hold.action, hold.since, seenLeaving = seenLeaving, attempt = hold.attempt, held = hold.machine)
 
     operator fun invoke(cluster: ClusterId, node: String, from: FollowState): Flow<FollowState> = flow {
         // What happened while nobody looked (a lock, a closed screen) is no time without a break, nor one out of reach.
@@ -130,14 +149,22 @@ class FollowMachineWrite(
             }
             if (status.showsLeaving()) seen.record(cluster, node, clock.now())
             state = next(state, status, asked)
+            if (state.step == FollowStep.BACK && !isHeld(state, cluster, node)) state = state.copy(step = FollowStep.SETTLING)
             seen.settling(follower, cluster, node, state.readySince?.takeIf { !state.done }?.let { it + READY_FOR })
             state.attempt?.let { attempt ->
-                if (state.seenLeaving) holds.sawLeaving(attempt)
+                if (state.seenLeaving && node == state.held?.node) holds.sawLeaving(attempt)
                 if (state.step == FollowStep.BACK) holds.ended(attempt)
             }
             emit(state)
             if (!state.done) delay(POLL)
         }
+    }
+
+    /** Whether the node says it is the machine whose hold "back" would end; true when nothing is held. */
+    private suspend fun isHeld(state: FollowState, cluster: ClusterId, node: String): Boolean {
+        val held = state.held ?: return true
+        val session = (sessions.open(cluster) as? Outcome.Success)?.value ?: return false
+        return (session.identity(node) as? Outcome.Success)?.value?.hostname == held.hostname
     }
 
     /** [state] after the look that was begun at [asked] and got [answer] just now. */

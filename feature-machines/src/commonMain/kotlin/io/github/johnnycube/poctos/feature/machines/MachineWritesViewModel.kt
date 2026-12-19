@@ -285,7 +285,7 @@ class MachineWritesViewModel(
         val hold = state.hold?.takeIf { it.accepted } ?: return
         val mine = state.progress
         if (mine != null && (!mine.hidden || mine.result == null || mine.follow?.attempt == hold.attempt)) return
-        val progress = WriteProgress(hold.action, WriteResult.Accepted(""), useCases.followMachineWrite.start(hold), hidden = true)
+        val progress = WriteProgress(hold.action, WriteResult.Accepted(""), useCases.followMachineWrite.start(hold, shown), hidden = true)
         mutableState.update { it.copy(progress = progress) }
         follow()
     }
