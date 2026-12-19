@@ -25,9 +25,9 @@ This is about poctos {{< version >}}.
   row and stop at the ends; Tab goes on from the list to the machine beside it.
 - **The place is kept.** A screen that opens gets the focus on its title, Back returns it to the row you came from, and
   turning the device or unlocking keeps it, with a keyboard and with a screen reader. A sheet is read from its title.
-- **Keyboard focus.** The focused control has a ring of 2 dp in the ink colour, 4 dp outside the control.
-- **Selection.** The open machine in the list on a tablet has a 3 dp ink bar at its start besides its tint, and the
-  switched-on chip "Every 30 s" shows a check besides its fill.
+- **Keyboard focus.** The focused control has a ring of 2 dp in petrol, 4 dp outside the control.
+- **Selection.** The open machine in the list on a tablet has a 3 dp petrol bar at its start besides its tint, and
+  "Every 30 s" shows an empty box while it is off and a check while it is on.
 - **Touch targets.** The design system sets 48 dp as the smallest touch target.
 - **Reduced motion.** With animations turned off in Android, the activity bar and the spinner stand still and stay
   visible.

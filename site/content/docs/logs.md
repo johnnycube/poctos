@@ -83,7 +83,7 @@ with **Follow again**. When the log cannot be opened at all, because the node ca
 roles do not allow it, the endpoint does not speak TLS 1.3, or local network access is missing, the failure takes the
 log's place, with **Retry** or **Grant access**. See [Troubleshooting](../troubleshooting/).
 
-{{< screenshot src="feature-logs/logs-broke/compact-dark.png" alt="The log of kubelet with a banner: The log stopped. The lines read so far stay. The node cannot be reached, or its certificate is not from the cluster CA. A button Follow again, and the lines below" caption="A stream that broke keeps its lines" >}}
+{{< screenshot src="feature-logs/logs-broke/compact-dark.png" alt="The log of kubelet with a banner: The connection to the node broke. The lines read so far stay. A button Follow again, and the lines below" caption="A stream that broke keeps its lines" >}}
 
 ## Text from the machine
 

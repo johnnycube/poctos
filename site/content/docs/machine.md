@@ -19,7 +19,7 @@ the certificate's roles do not allow it or because a service does not answer in 
 section; the other sections still show. Every call has a 10 second timeout. When nothing of a machine answers, as while it is
 off, the screen says so once, with what to check and **Retry**; only the logs and the actions stay below it.
 
-{{< screenshot src="feature-machines/machine-down/compact-dark.png" alt="Machine talos-cp-1 that does not answer: one message that the node did not answer in time, may be busy or restarting, or is not reached through this phone's Wi-Fi or VPN, a Retry button, and below it the kernel log" caption="A machine that does not answer" >}}
+{{< screenshot src="feature-machines/machine-down/compact-dark.png" alt="Machine talos-cp-1 that does not answer: one message that the node cannot be reached or its certificate is not from the cluster CA, with the advice to check the machine and this phone's Wi-Fi or VPN, a Retry button, and below it the kernel log" caption="A machine that does not answer" >}}
 
 ## Status
 

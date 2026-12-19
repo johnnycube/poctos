@@ -4,30 +4,29 @@
  * names below. To give a site another look, change the values here and nowhere else: the web app manifest takes
  * its theme_color and background_color from the dark --poc-page (shared/layouts/_partials/docs/styles.html).
  *
- * The values come from PoctosColors in ui-kit: warm graphite, and no hue of its own. The accent is the ink, as in the
- * app, so a link differs from the text around it by its underline, not by its colour, and the main button is a slab
- * of ink. Contrast is against --poc-page; check-offline.sh measures it again in the built site.
+ * The values come from PoctosColors in ui-kit: greys without a tint, and petrol as the one hue. The app keeps its links
+ * in ink and petrol for what acts; a site has one accent for both, so links and the main button are petrol here. Contrast is against --poc-page; check-offline.sh measures it again in the built site.
  */
 
 :root {
   --poc-page: #ffffff; /* behind everything: the app's light surface */
-  --poc-inset: #f2f0ed; /* set-in blocks such as the fingerprint: the app's light canvas */
-  --poc-raised: #faf8f6; /* the app's raised chrome */
-  --poc-line: #d7d0c9; /* hairlines */
-  --poc-ink: #241d16; /* text, 16.6:1 */
-  --poc-muted: #665c51; /* captions and labels, 6.5:1 */
-  --poc-accent: #241d16; /* links and the main button: the ink, 16.6:1 */
+  --poc-inset: #f2f2f2; /* set-in blocks such as the fingerprint: the app's light canvas */
+  --poc-raised: #fafafa; /* the app's raised chrome */
+  --poc-line: #d4d4d4; /* hairlines */
+  --poc-ink: #1b1b1b; /* text, 17.2:1 */
+  --poc-muted: #5c5c5c; /* captions and labels, 6.6:1 */
+  --poc-accent: #00687a; /* links and the main button: petrol, 6.4:1 */
   /* The accent a second time, as hsl, for Hextra: it builds its own scale from these three (links in the guide,
      the current sidebar item, a search match). Change them together with --poc-accent. Hue and saturation are the
-     accent's: #241d16 is hsl(30 24% 11%); check-offline.sh fails when they are not. Links use Hextra's shade 600,
+     accent's: #00687a is hsl(189 100% 24%); check-offline.sh fails when they are not. Links use Hextra's shade 600,
      which has 0.9 times this lightness, so the lightness is the one the links should have, divided by 0.9: here
-     12%, the ink. */
-  --primary-hue: 30deg;
-  --primary-saturation: 24%;
-  --primary-lightness: 13%;
-  --poc-accent-strong: #3d342b; /* the main button under the pointer, 10.7:1 with its text */
-  --poc-on-accent: #f2f0ed; /* text on the accent, 14.6:1 */
-  --poc-focus: #241d16; /* the focus outline, 16.6:1 */
+     24%, the accent's own. */
+  --primary-hue: 189deg;
+  --primary-saturation: 100%;
+  --primary-lightness: 26.6%;
+  --poc-accent-strong: #00505e; /* the main button under the pointer, 9.0:1 with its text */
+  --poc-on-accent: #ffffff; /* text on the accent, 6.4:1 */
+  --poc-focus: #00687a; /* the focus outline, 6.4:1 */
   --poc-works: #157b4d; /* the glyph and word of "Works": the app's Healthy, 5.3:1 */
   --poc-held: #5f6b74; /* the glyph and word of "Not yet": the app's Suspended and Unknown, 5.5:1 */
   --poc-radius: 0.25rem; /* buttons and set-in blocks: the app's control corner, 4 dp (PoctosShapes.control) */
@@ -35,41 +34,40 @@
 }
 
 /* Hextra draws its headings, its body text in the guide, tables and code blocks in its own grey scales, which are
-   Tailwind's cool slate and gray: blue beside the warm ink. Here they are the same shades turned to the ink's hue
-   (oklch 67) with Hextra's lightness, so the contrast stays close to what Hextra had, and with its chroma capped at
-   .022, the most any grey of the app has; check-offline.sh measures the result. Its achromatic
+   Tailwind's cool slate and gray: blue beside greys without a tint. Here they are the same shades without a hue, with
+   Hextra's lightness, so the contrast stays close to what Hextra had; check-offline.sh measures the result. Its achromatic
    neutral scale stays; the dark chrome sets its darkest steps from the tokens (custom.css). */
 :root {
-  --hx-color-gray-50: oklch(98.5% .002 67); /* Hextra's 98.5% .002 247.839 */
-  --hx-color-gray-100: oklch(96.7% .003 67); /* Hextra's 96.7% .003 264.542 */
-  --hx-color-gray-200: oklch(92.8% .006 67); /* Hextra's 92.8% .006 264.531 */
-  --hx-color-gray-300: oklch(87.2% .010 67); /* Hextra's 87.2% .01 258.338 */
-  --hx-color-gray-400: oklch(70.7% .022 67); /* Hextra's 70.7% .022 261.325 */
-  --hx-color-gray-500: oklch(55.1% .022 67); /* Hextra's 55.1% .027 264.364 */
-  --hx-color-gray-600: oklch(44.6% .022 67); /* Hextra's 44.6% .03 256.802 */
-  --hx-color-gray-700: oklch(37.3% .022 67); /* Hextra's 37.3% .034 259.733 */
-  --hx-color-gray-800: oklch(27.8% .022 67); /* Hextra's 27.8% .033 256.848 */
-  --hx-color-gray-900: oklch(21% .022 67); /* Hextra's 21% .034 264.665 */
-  --hx-color-slate-50: oklch(98.4% .003 67); /* Hextra's 98.4% .003 247.858 */
-  --hx-color-slate-100: oklch(96.8% .007 67); /* Hextra's 96.8% .007 247.896 */
-  --hx-color-slate-900: oklch(20.8% .022 67); /* Hextra's 20.8% .042 265.755 */
+  --hx-color-gray-50: oklch(98.5% 0 0); /* Hextra's 98.5% .002 247.839 */
+  --hx-color-gray-100: oklch(96.7% 0 0); /* Hextra's 96.7% .003 264.542 */
+  --hx-color-gray-200: oklch(92.8% 0 0); /* Hextra's 92.8% .006 264.531 */
+  --hx-color-gray-300: oklch(87.2% 0 0); /* Hextra's 87.2% .01 258.338 */
+  --hx-color-gray-400: oklch(70.7% 0 0); /* Hextra's 70.7% .022 261.325 */
+  --hx-color-gray-500: oklch(55.1% 0 0); /* Hextra's 55.1% .027 264.364 */
+  --hx-color-gray-600: oklch(44.6% 0 0); /* Hextra's 44.6% .03 256.802 */
+  --hx-color-gray-700: oklch(37.3% 0 0); /* Hextra's 37.3% .034 259.733 */
+  --hx-color-gray-800: oklch(27.8% 0 0); /* Hextra's 27.8% .033 256.848 */
+  --hx-color-gray-900: oklch(21% 0 0); /* Hextra's 21% .034 264.665 */
+  --hx-color-slate-50: oklch(98.4% 0 0); /* Hextra's 98.4% .003 247.858 */
+  --hx-color-slate-100: oklch(96.8% 0 0); /* Hextra's 96.8% .007 247.896 */
+  --hx-color-slate-900: oklch(20.8% 0 0); /* Hextra's 20.8% .042 265.755 */
 }
 
 .dark {
-  --poc-page: #1d1916; /* the app's dark canvas */
-  --poc-inset: #25201b; /* the app's dark surface */
-  --poc-raised: #2f2822;
-  --poc-line: #463d36;
-  --poc-ink: #ece8e5; /* 14.3:1 */
-  --poc-muted: #aaa199; /* 6.9:1 */
-  --poc-accent: #dbd5ce; /* 12.0:1 */
-  /* As above: #dbd5ce is hsl(32 15% 83%), and the links get 83% as well. */
-  --primary-hue: 32deg;
-  --primary-saturation: 15%;
-  --primary-lightness: 92%;
-  --poc-accent-strong: #ece8e5;
-  --poc-on-accent: #1d1916; /* 12.0:1 */
-  --poc-focus: #dbd5ce; /* 12.0:1 */
+  --poc-page: #191919; /* the app's dark canvas */
+  --poc-inset: #202020; /* the app's dark surface */
+  --poc-raised: #292929;
+  --poc-line: #3d3d3d;
+  --poc-ink: #eaeaea; /* 14.6:1 */
+  --poc-muted: #a6a6a6; /* 7.2:1 */
+  --poc-accent: #56c7d9; /* 8.8:1 */
+  /* As above: #56c7d9 is hsl(188 63% 59%), and the links get 59% as well. */
+  --primary-hue: 188deg;
+  --primary-saturation: 63%;
+  --primary-lightness: 66%;
+  --poc-accent-strong: #8adae6;
+  --poc-on-accent: #06262b; /* 8.0:1 */
+  --poc-focus: #56c7d9; /* 8.8:1 */
   --poc-works: #4fc48c; /* 8.0:1 */
   --poc-held: #a3adb5; /* 7.7:1 */
 }
