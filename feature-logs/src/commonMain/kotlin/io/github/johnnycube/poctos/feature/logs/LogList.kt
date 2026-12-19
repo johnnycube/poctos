@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +75,7 @@ import io.github.johnnycube.poctos.ui.keys.QuietFocus
 import io.github.johnnycube.poctos.ui.keys.focusAfter
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.quietFocus
+import io.github.johnnycube.poctos.ui.keys.rememberFocusGiver
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -106,10 +109,20 @@ private const val END_KEY = "end"
  * For a keyboard the log is one stop: Tab enters it at the first line on the screen and leaves it from any line, or a
  * log of 5,000 lines would stand between the toolbar and everything after it. Inside, the arrow keys go from line to
  * line. A line that has the focus pauses follow, as scrolling back does, or the next batch would carry it out of view;
- * so does a line that a screen reader is on.
+ * so does a line that a screen reader is on. A full buffer lets go of its oldest lines all the same: the one line that
+ * is being read stays at the top until the focus goes on, with the note of the missing lines below it. Without it a screen
+ * reader would be sent to the title, and then again with each line it was put on.
+ *
+ * [place]: the line at the top, which a list that comes back while paused begins with.
  */
 @Composable
-internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boolean, listState: LazyListState) {
+internal fun LogList(
+    state: LogsState,
+    onIntent: (LogsIntent) -> Unit,
+    wrap: Boolean,
+    listState: LazyListState,
+    place: LogPlace,
+) {
     // Set at once on the user's scroll, before the ViewModel's state comes back, so a batch in between does not pull the
     // list back to the end under the user's finger.
     var pausedHere by remember { mutableStateOf(false) }
@@ -139,8 +152,23 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
         }
     }
     val dropped = state.dropped > 0 && state.filter.isBlank()
-    // The end spacer's index: the rows, after the dropped note when there is one.
-    val end = state.rows.size + if (dropped) 1 else 0
+    val giver = rememberFocusGiver()
+    // The line the keyboard or the screen reader is on, or was last. A new filter begins without one.
+    var held by remember(state.filter) { mutableStateOf<LogRow.Line?>(null) }
+    val oldest = state.rows.firstOrNull()?.key
+    val kept = held?.takeIf { !following && oldest != null && it.key < oldest }
+    // Null is the note of the dropped lines, where they are missing. All in one block of the list: a line that moves into
+    // another one is a new control, which the screen reader is not on.
+    val rows = remember(state.rows, kept, dropped) {
+        listOfNotNull(kept) + (if (dropped) listOf(null) else emptyList<LogRow?>()) + state.rows
+    }
+    val end = rows.size
+    KeepsPlace(listState, place, rows, restores = !state.following)
+    DisposableEffect(kept?.key) {
+        // Before the new rows are laid out: what is at the top now went, and the line would go with it.
+        if (kept != null) listState.requestScrollToItem(0)
+        onDispose {}
+    }
     LaunchedEffect(following, state.rows.lastOrNull()?.key, end) {
         if (following) listState.scrollToItem(end)
     }
@@ -155,7 +183,15 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
             currentIntent(LogsIntent.Pause)
         }
     }
-    val lineFocused = { if (modes.inputMode == InputMode.Keyboard) pause() }
+    val lineFocused: (LogRow.Line) -> Unit = { row ->
+        held = row
+        if (modes.inputMode == InputMode.Keyboard) pause()
+    }
+    val currentSelected by rememberUpdatedState(state.selected?.key)
+    val lineLeft: (LogRow.Line) -> Unit = { row ->
+        // Not for the line's own sheet, which gives the focus back, nor while the screen reader stays on it.
+        if (held?.key == row.key && currentSelected != row.key && !giver.readerIsOn(logRowTag(row.key))) held = null
+    }
     val before = remember { QuietFocus() }
     val after = remember { QuietFocus() }
     val focus = LocalFocusManager.current
@@ -173,8 +209,8 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
         }
         true
     }
-    val firstLine = remember(state.rows) { state.rows.firstOrNull { it is LogRow.Line }?.key }
-    val lastLine = remember(state.rows) { state.rows.lastOrNull { it is LogRow.Line }?.key }
+    val firstLine = remember(rows) { rows.firstOrNull { it is LogRow.Line }?.key }
+    val lastLine = remember(rows) { rows.lastOrNull { it is LogRow.Line }?.key }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.quietFocus(before))
         BoxWithConstraints(Modifier.fillMaxSize().nestedScroll(connection)) {
@@ -182,16 +218,7 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
             val sideways = if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState())
             Box(Modifier.fillMaxSize().then(sideways)) {
                 LazyColumn(Modifier.fillMaxHeight().widthIn(min = viewport).testTag(LOG_LIST_TAG), state = listState) {
-                    if (dropped) {
-                        item(key = DROPPED_KEY) {
-                            Note(
-                                pluralStringResource(Res.plurals.logs_dropped, state.dropped.toInt(), state.dropped, state.maxLines),
-                                wrap,
-                                Modifier.widthIn(min = viewport).fillMaxWidth(),
-                            )
-                        }
-                    }
-                    items(state.rows, key = { it.key }, contentType = { if (it is LogRow.Line) 0 else 1 }) { row ->
+                    items(rows, key = { it?.key ?: DROPPED_KEY }, contentType = { if (it is LogRow.Line) 0 else 1 }) { row ->
                         val rowModifier = Modifier.widthIn(min = viewport).fillMaxWidth()
                         when (row) {
                             is LogRow.Line -> {
@@ -202,17 +229,26 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
                                     end || lineKeys(event)
                                 }
                                 val focused = Modifier
-                                    .onFocusChanged { if (it.isFocused) lineFocused() }
+                                    .onFocusChanged { if (it.isFocused) lineFocused(row) else lineLeft(row) }
                                     .focusAfter(state.selected?.key == row.key)
+                                val read = {
+                                    held = row
+                                    pause()
+                                }
                                 LineRow(
                                     row,
                                     wrap,
                                     highlight,
                                     onIntent,
-                                    rowModifier.focusPlace(logRowTag(row.key), onReader = pause).then(keys).then(focused),
+                                    rowModifier.focusPlace(logRowTag(row.key), onReader = read).then(keys).then(focused),
                                 )
                             }
                             is LogRow.Marker -> Note(markerText(row.marker), wrap, rowModifier.testTag(logRowTag(row.key)))
+                            null -> Note(
+                                pluralStringResource(Res.plurals.logs_dropped, state.dropped.toInt(), state.dropped, state.maxLines),
+                                wrap,
+                                rowModifier,
+                            )
                         }
                     }
                     item(key = END_KEY) { Spacer(Modifier.height(8.dp)) }
@@ -237,6 +273,40 @@ internal fun LogList(state: LogsState, onIntent: (LogsIntent) -> Unit, wrap: Boo
 }
 
 /**
+ * The line at the top of a log that does not follow, for as long as the log is open: [key], and how far it is scrolled.
+ * The lock takes the screen and its list with it, and the rows come a moment after the screen.
+ */
+class LogPlace {
+    internal var key: Long? = null
+    internal var offset: Int = 0
+
+    internal fun forget() {
+        key = null
+        offset = 0
+    }
+}
+
+/** A list that comes back begins at [place], or at the oldest line left if that one is no longer kept. */
+@Composable
+private fun KeepsPlace(list: LazyListState, place: LogPlace, rows: List<LogRow?>, restores: Boolean) {
+    DisposableEffect(list, place) {
+        val key = place.key
+        if (restores && key != null) {
+            val index = rows.indexOfFirst { it != null && it.key >= key }
+            if (index >= 0) list.requestScrollToItem(index, if (rows[index]?.key == key) place.offset else 0)
+        }
+        onDispose {}
+    }
+    LaunchedEffect(list, place) {
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.firstOrNull { it.key is Long } }.collect { first ->
+            if (first == null) return@collect
+            place.key = first.key as Long
+            place.offset = -first.offset
+        }
+    }
+}
+
+/**
  * A line of the node, in the terminal face: untrusted, cut for the row at [ROW_LENGTH], opened whole by a tap. A wrapped
  * line hangs its continuation by [HANGING_INDENT], so where one line ends and the next begins stays visible.
  */
@@ -248,7 +318,7 @@ private fun LineRow(row: LogRow.Line, wrap: Boolean, highlight: Regex?, onIntent
     Row(
         modifier
             .focusRing(PoctosTheme.colors.accent, RectangleShape, outset = 0.dp)
-            .clickable(onClickLabel = open) { onIntent(LogsIntent.OpenLine(row.key)) }
+            .clickable(onClickLabel = open) { onIntent(LogsIntent.OpenLine(row)) }
             .padding(horizontal = Dimensions.ScreenInset, vertical = 2.dp),
     ) {
         UntrustedText(

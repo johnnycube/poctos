@@ -82,7 +82,8 @@ sealed interface LogsIntent {
     /** [wrapping] is what the screen draws now, which follows the window until the user chooses. */
     data class ToggleWrap(val wrapping: Boolean) : LogsIntent
 
-    data class OpenLine(val key: Long) : LogsIntent
+    /** The row itself: a line that is being read may have left the buffer already. */
+    data class OpenLine(val row: LogRow.Line) : LogsIntent
 
     data object CloseLine : LogsIntent
 

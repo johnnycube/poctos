@@ -676,6 +676,11 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   runs, and after five seconds it stops and "No lines yet" says the log is quiet (an opening log is not
   known to be empty). A failure before the first line (refused, unreachable, TLS, local network) takes
   the log's place, with **Retry** or **Grant access**. A log the machine does not have fails as the node's answer.
+- **The place.** A paused log keeps the line at its top past a lock, which takes the screen away (`LogPlace`, in the ViewModel's
+  memory); if the buffer let go of that line, it begins at the oldest one left. After process death it starts over.
+- **The line being read.** A full buffer drops its oldest lines also while the log is paused. The one line that has the
+  keyboard's focus or a screen reader's stays at the top, above the note of the missing lines, until the focus goes on;
+  **Copy** does not take it.
 - **Nothing of a log is saved.** Saved state holds the filter, where the cursor stands in it, follow and wrap. After a lock
   the field shows the filter before the lines are there again. Lines live in the ViewModel's memory
   only. Closing the log (its route leaves the stack) ends the stream at once and lets go of the lines and the choices.

@@ -163,7 +163,7 @@ internal val WideLogMinWidth = 600.dp
  * out. [onCopy] takes lines of the node: a line holds a token more often than it should, so the app copies them as
  * sensitive, flagged for the keyboard and cleared on lock. It answers false when the platform refused the text.
  * [typedFilter] is what the filter's field starts with: the ViewModel's filter at this moment, as after a lock [state] is
- * still empty when the screen comes back.
+ * still empty when the screen comes back. [place] is the ViewModel's too, so a paused log comes back where it was.
  *
  * Laid out as pock8s's log viewer, so the two read alike: a title over the target, the filter with the toggles, the
  * activity on the hairline, then the log, oldest line first, in the terminal face. Narrower than [WideLogMinWidth]
@@ -179,6 +179,7 @@ fun LogsScreen(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     typedFilter: String = state.filter,
+    place: LogPlace = remember { LogPlace() },
 ) {
     // The field keeps its own text so typing never waits for the ViewModel. It starts with the ViewModel's, which is the
     // one that is saved: of the field only the cursor is.
@@ -234,7 +235,7 @@ fun LogsScreen(
             Box(Modifier.fillMaxSize()) {
                 AnnouncerHost(announcer)
                 when (state.content) {
-                    LogsContent.LINES -> LogList(state, onIntent, wrap, listState)
+                    LogsContent.LINES -> LogList(state, onIntent, wrap, listState, place)
                     // Each empty log says why it is empty and what helps; the filtered one is never "no lines".
                     LogsContent.FILTERED_EMPTY -> EmptyPane(
                         PoctosIcons.Search,

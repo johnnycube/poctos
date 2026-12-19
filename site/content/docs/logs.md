@@ -19,7 +19,8 @@ as the node writes them, and the newest line stays in view while **Follow** is o
 - **Scroll back** to read older lines: following pauses at once. A button at the bottom counts the lines that came
   since; tap it, or scroll to the very end, to follow again.
 - **Follow** in the toolbar does the same without a gesture, for a keyboard or a screen reader. A line that either of them is on
-  pauses the log too, so it stays in place while you read it.
+  pauses the log too, so it stays in place while you read it, even when poctos no longer keeps the lines around it.
+- A paused log is where you left it after poctos was locked.
 - **Wrap** breaks long lines where the log is narrow: on a phone, beside its machine on a foldable, and at a large
   font size. A wrapped line indents its continuation, so you can tell where the next line begins. Where the log is
   wide, a line keeps to one row and the log scrolls sideways as a whole; turn **Wrap** on to break them there too.

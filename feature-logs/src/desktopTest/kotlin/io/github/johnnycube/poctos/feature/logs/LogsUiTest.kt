@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextRange
 import io.github.johnnycube.poctos.domain.model.LogLine
@@ -51,6 +52,40 @@ import kotlin.test.assertTrue
 class LogsUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
     private val medium = ScreenshotVariant(ScreenshotSize.MEDIUM, ScreenshotTheme.DARK)
+
+    /**
+     * A lock removes the screen with its list, and the lines come back after the screen: a paused log stands where it was,
+     * or at the oldest line left.
+     */
+    @Test
+    fun aPausedLogKeepsItsPlaceThroughALock() = runDesktopComposeUiTest(width = 400, height = 860) {
+        var present by mutableStateOf(true)
+        var shown by mutableStateOf(LogSamples.kubelet.copy(following = false))
+        val place = LogPlace()
+        setContent { Themed(compact) { if (present) LogsScreen(shown, {}, { true }, place = place) } }
+        onNodeWithTag(LOG_LIST_TAG).performTouchInput { swipeUp(startY = centerY + 150f, endY = centerY - 150f) }
+        waitForIdle()
+        fun top() = place.key!! to place.offset
+        val before = top()
+        assertTrue(before.first > 0)
+
+        fun lock(rows: List<LogRow>) {
+            present = false
+            waitForIdle()
+            shown = LogSamples.waiting
+            present = true
+            waitForIdle()
+            shown = LogSamples.kubelet.copy(following = false, rows = rows)
+            waitForIdle()
+        }
+        val rows = LogSamples.kubelet.rows
+        lock(rows)
+        assertEquals(before, top())
+        onNodeWithTag(logRowTag(before.first)).assertExists()
+        val left = rows.filter { it.key > before.first }
+        lock(left)
+        assertEquals(left.first().key to 0, top())
+    }
 
     /** Scrolling back pauses at once, before the ViewModel answers; the pill follows again. */
     @Test
@@ -103,7 +138,7 @@ class LogsUiTest {
         ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.kernel, intents::add, { true }) }) {
             onNodeWithTag(logRowTag(0)).performClick()
         }
-        assertEquals(LogsIntent.OpenLine(0), intents.single())
+        assertEquals(0, (intents.single() as LogsIntent.OpenLine).row.key)
         val line = LogRow.Line(0, LogLine("kern: info: a line"))
         ScreenshotMatrix.render(compact, content = { LogsScreen(LogSamples.kernel.copy(selected = line), intents::add, copied::add) }) {
             onNodeWithTag(LINE_SHEET_TAG).assertExists()

@@ -241,7 +241,13 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel, s
             }
             val logsState by logs.state.collectAsStateWithLifecycle()
             // Lines of a node may hold a token: copied as sensitive (`ProvideClipboard`).
-            LogsScreen(logsState, logs::onIntent, onCopy = rememberCopySensitiveText(), typedFilter = logs.typedFilter)
+            LogsScreen(
+                logsState,
+                logs::onIntent,
+                onCopy = rememberCopySensitiveText(),
+                typedFilter = logs.typedFilter,
+                place = logs.place,
+            )
         }
         Route.About -> AboutRoute(viewModel { graph.aboutUseCases.viewModel(shell.navigator) })
         Route.Licences -> LicencesRoute(viewModel { graph.licencesUseCases.viewModel(shell.navigator) })

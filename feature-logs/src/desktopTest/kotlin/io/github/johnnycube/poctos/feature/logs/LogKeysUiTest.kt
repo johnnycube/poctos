@@ -9,6 +9,7 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.KeyHost
@@ -36,9 +37,7 @@ class LogKeysUiTest {
     private fun onIntent(intent: LogsIntent) {
         intents += intent
         when (intent) {
-            is LogsIntent.OpenLine -> {
-                state = state.copy(selected = state.rows.filterIsInstance<LogRow.Line>().first { it.key == intent.key })
-            }
+            is LogsIntent.OpenLine -> state = state.copy(selected = intent.row)
             LogsIntent.CloseLine -> state = state.copy(selected = null)
             LogsIntent.Pause -> state = state.copy(following = false)
             LogsIntent.Follow -> state = state.copy(following = true)
@@ -129,6 +128,50 @@ class LogKeysUiTest {
         runOnIdle { keys.memory.readerAt(LogsTags.FOLLOW) }
         waitForIdle()
         assertEquals(1, intents.size)
+    }
+
+    /** Lets go of the [count] oldest rows, as a full buffer does when new lines come. */
+    private fun DesktopComposeUiTest.dropOldest(count: Int) {
+        runOnIdle { state = state.copy(rows = state.rows.drop(count), dropped = state.dropped + count) }
+        waitForIdle()
+    }
+
+    /** A full buffer drops the line a screen reader is on: it stays, above the note, until the reader goes on. */
+    @Test
+    fun theLineBeingReadStaysWhenTheBufferLetsGoOfIt() = render {
+        val lines = state.rows.filterIsInstance<LogRow.Line>()
+        val read = logRowTag(lines[3].key)
+        runOnIdle { state = state.copy(following = false) }
+        onNodeWithTag(LOG_LIST_TAG).performScrollToIndex(0)
+        runOnIdle { keys.memory.readerAt(read) }
+        waitForIdle()
+        repeat(3) {
+            dropOldest(5)
+            onNodeWithTag(read).assertIsDisplayed()
+            onNodeWithTag(logRowTag(state.rows.first().key)).assertIsDisplayed()
+        }
+        runOnIdle { keys.memory.readerAt(logRowTag(state.rows.first().key)) }
+        waitForIdle()
+        onNodeWithTag(read).assertDoesNotExist()
+    }
+
+    /** The same for a keyboard: the focus stays on the line, opens it, and goes on from it. */
+    @Test
+    fun theFocusStaysOnALineTheBufferLetGoOf() = render {
+        repeat(toolbar.size + 1) { press(Key.Tab) }
+        val line = focusedControl()!!
+        repeat(3) {
+            dropOldest(state.rows.indexOfFirst { logRowTag(it.key) == line } + 2)
+            assertEquals(line, focusedControl())
+            onNodeWithTag(line).assertIsDisplayed()
+        }
+        press(Key.Enter)
+        assertEquals(line, logRowTag(state.selected!!.key))
+        press(Key.Escape)
+        assertEquals(line, focusedControl())
+        press(Key.DirectionDown)
+        assertEquals(logRowTag(state.rows.first().key), focusedControl())
+        onNodeWithTag(line).assertDoesNotExist()
     }
 
     /** What the filter left is said once the typing rested, not at each letter, and not when lines arrive. */

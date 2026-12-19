@@ -291,7 +291,7 @@ class LogsViewModelTest {
     fun anOpenLineStaysWhenTheBufferLetsGoOfIt() = runTest {
         val logs = shown(limits = LogLimits(maxLines = 5, tailLines = 5))
         val first = logs.state.rows.first() as LogRow.Line
-        logs.viewModel.onIntent(LogsIntent.OpenLine(first.key))
+        logs.viewModel.onIntent(LogsIntent.OpenLine(first))
         repeat(10) { stream.line("more $it") }
         nextBatch()
         assertFalse(logs.state.rows.any { it.key == first.key })
@@ -308,7 +308,7 @@ class LogsViewModelTest {
         logs.viewModel.onIntent(LogsIntent.FilterChanged("kube"))
         logs.viewModel.onIntent(LogsIntent.ToggleWrap(wrapping = true))
         logs.viewModel.onIntent(LogsIntent.Pause)
-        logs.viewModel.onIntent(LogsIntent.OpenLine(logs.state.rows.first().key))
+        logs.viewModel.onIntent(LogsIntent.OpenLine(logs.state.rows.first() as LogRow.Line))
         logs.viewModel.onIntent(LogsIntent.Copied(3, 3))
         assertEquals(setOf("logs.filter", "logs.follow", "logs.wrap"), savedState.keys())
         val lines = Fixtures.serviceLog("kubelet")
@@ -319,6 +319,19 @@ class LogsViewModelTest {
         assertEquals(false, restored.state.wrap)
         assertFalse(restored.state.following)
         assertNull(restored.state.selected)
+    }
+
+    /** The line at the top lasts as the lines do: past a lock, and not past the log's end. */
+    @Test
+    fun thePlaceGoesWithTheLog() = runTest {
+        val logs = shown()
+        logs.viewModel.place.key = 12
+        logs.screen.cancel()
+        advanceTimeBy(60_000)
+        assertEquals(12, logs.viewModel.place.key)
+        stack.value = DrillStack(Route.Members(DemoTalos.homelab.id))
+        runCurrent()
+        assertNull(logs.viewModel.place.key)
     }
 
     @Test

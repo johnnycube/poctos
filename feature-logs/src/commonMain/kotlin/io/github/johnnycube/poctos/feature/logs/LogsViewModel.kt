@@ -82,6 +82,9 @@ class LogsViewModel(
      */
     val typedFilter: String get() = view.value.filter
 
+    /** Where a paused log stands, kept past the screen, which a lock takes away. In memory only; the screen writes it. */
+    val place = LogPlace()
+
     private val attempts = MutableStateFlow(0)
 
     /** The newest snapshot, which a new follow continues. */
@@ -130,10 +133,7 @@ class LogsViewModel(
             }
             LogsIntent.Follow -> updateView { it.copy(following = true, pausedAt = null) }
             is LogsIntent.ToggleWrap -> updateView { it.copy(wrap = !intent.wrapping) }
-            is LogsIntent.OpenLine -> {
-                val row = state.value.rows.firstOrNull { it.key == intent.key } as? LogRow.Line ?: return
-                updateView { it.copy(selected = row) }
-            }
+            is LogsIntent.OpenLine -> updateView { it.copy(selected = intent.row) }
             LogsIntent.CloseLine -> updateView { it.copy(selected = null) }
             is LogsIntent.Copied -> {
                 val copied = Copied(intent.lines, intent.of, intent.refused)
@@ -159,6 +159,7 @@ class LogsViewModel(
 
     private fun forget() {
         latest.value = null
+        place.forget()
         updateView { View(filter = "", following = true, wrap = null) }
     }
 
