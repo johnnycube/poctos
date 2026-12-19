@@ -9,8 +9,8 @@ weight: 15
 
 - **No writes but two:** reboot and shutdown of one machine, behind a write window (see [Writes](../writes/)). No
   upgrade, no reset, no change to the machine config, no force, no power cycle, and no write to several machines at once.
-- **No write that etcd would not survive.** poctos refuses to reboot or shut down the only control plane node, or one
-  that etcd needs for its quorum.
+- **No write that would cost etcd its quorum,** as far as poctos can tell from what the nodes answer. It refuses to reboot
+  or shut down the only control plane node, or one that etcd needs for its quorum.
 - **No export of your clusters.** On a new phone you import your talosconfigs again.
 - **No export of the action log.** The machine shows its last write; the log itself stays in the app.
 - **No Kubernetes view.** That is [pock8s](https://pock8s.johanneskueber.com), poctos's sibling. The member list can

@@ -268,7 +268,7 @@ Trust and keys:
   both together.
 - A context that signs in through Omni, names a `cluster` for Omni to route to, or signs in another way is refused at the
   import, with one reason of its own.
-- Secure by default: no analytics, no crash upload, no account, no relay server.
+- Without a setting to turn it on or off: no analytics, no crash upload, no account, no relay server.
 
 ## What the app hands out and takes in
 

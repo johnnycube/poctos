@@ -8,8 +8,8 @@
 # poctos
 
 An admin browser for [Talos Linux](https://www.talos.dev) clusters on a phone, read-only but for reboot and shutdown
-behind a write window. The sibling of [pock8s](https://pock8s.johanneskueber.com/), with the same security model,
-the same design and the same quality bar: pock8s looks at Kubernetes, poctos looks at the machines underneath.
+behind a write window. The sibling of [pock8s](https://pock8s.johanneskueber.com/), with the same security model
+and the same design: pock8s looks at Kubernetes, poctos looks at the machines underneath.
 Android first. Kotlin Multiplatform, Compose Multiplatform.
 
 poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production
@@ -48,8 +48,8 @@ What it does:
 - **Vault and app lock** exactly as in pock8s: the client key lives in an AES-256-GCM vault whose Keystore key needs
   strong biometrics or the device credential for every unlock. The local database is encrypted with SQLCipher. The
   app starts locked and locks again after 60 seconds in the background, on screen off, and before it shows anything
-  when the phone slept while it was away. A lock cancels every request in flight and closes the connections;
-  nothing starts again until you unlock.
+  when the phone slept while it was away. A lock cancels every read in flight and closes the connections;
+  a write already on its way goes on. No request starts until you unlock.
 - **Machines:** a cluster's members from discovery, each with its own status. A machine shows its status and unmet
   conditions, Talos version, memory and load, its services with unhealthy ones on top, and on control plane nodes
   the etcd member status and member list. A node or a call that fails says so in its place; nothing is hidden. An
@@ -67,7 +67,8 @@ What it does:
   you are back in poctos.
 - **Reboot and shut down** one machine at a time, with an `os:operator` or `os:admin` certificate, only inside a
   10-minute write window your fingerprint or screen lock opens. Each is confirmed by typing the machine's
-  hostname; a write that would cost etcd its quorum is refused. Every write is checked again
+  hostname; a write is refused when, by what the control plane nodes answer, it would cost
+  etcd its quorum, and when poctos cannot tell. Every write is checked again
   right before it leaves and recorded in an action log on the phone.
 - **Refresh** by pulling down, by button, by itself after an unlock, and every 30 seconds while a screen is open if
   you turn that on.
@@ -81,7 +82,7 @@ What it does:
 - **Manage on Home:** removing a cluster is behind **Manage**, and asks first. **About** at the foot of Home says
   what poctos is and who makes it, links its website and source in the browser, and opens **Licences**, the licence of
   everything inside the app.
-- **Secure by default:** no account, no analytics, no crash upload, screenshots and screen recording blocked, taps
+- **Without a setting:** no account, no analytics, no crash upload, screenshots and screen recording blocked, taps
   through overlays refused on the lock screen.
 
 What it does not do yet:

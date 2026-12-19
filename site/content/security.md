@@ -5,17 +5,20 @@ toc: true
 ---
 
 poctos holds Talos client certificates and their private keys on a phone, and decides which CA to trust for a
-cluster. A Talos key with an admin role can reset or wipe machines, so a lost or borrowed phone must not give access
-to any cluster. Every protection below is on from the first launch; you do not have to turn anything on. The model is
+cluster. A Talos key with an admin role can reset or wipe machines, so this page says what poctos does to keep a lost or
+borrowed phone from giving access to a cluster, and where that ends. What is listed here is on from the first launch; you
+do not have to turn anything on. The model is
 pock8s's, minus what does not apply to a Talos browser.
 
 ## Read-only but for two writes
 
 - poctos has two write calls of the Talos API, reboot and shutdown of one machine, and no other. Each needs a
   certificate whose role allows it, a write window that your fingerprint or screen lock opens, and a confirmation
-  that names the machine ([Writes](/docs/writes/)). With an `os:reader` certificate poctos cannot change anything.
-- The import recommends a certificate with the `os:reader` role, which is all poctos needs: it can read machine
-  state, but not change anything or read secrets. Certificates with more rights (such as `os:operator` or `os:admin`),
+  that names the machine ([Writes](/docs/writes/)). With an `os:reader` certificate poctos offers neither, and Talos refuses
+  both.
+- The import recommends a certificate with the `os:reader` role, which is all poctos needs to read: it can read the
+  state and the logs of the machines, but Talos lets it change nothing and read no secret resources. A log can still hold a
+  secret that a service wrote into it. Certificates with more rights (such as `os:operator` or `os:admin`),
   or with a role poctos does not know, are imported only after a visible warning, and their role stays visible on Home and
   in the cluster chip. See [Create a read-only talosconfig](/docs/add-cluster/#create-a-read-only-talosconfig).
 
@@ -74,7 +77,8 @@ pock8s's, minus what does not apply to a Talos browser.
 
 poctos starts locked and locks again after 60 seconds in the background, when the screen turns off and when the
 device locks. On Android 14 and newer Android may pause poctos in the background; a lock that falls due then takes
-effect when you return, before anything is shown if the phone slept or the 60 seconds passed. Locking cancels every request that is running, so nothing it answers is shown, then closes the client
+effect when you return, before anything is shown if the phone slept or the 60 seconds passed. Locking cancels
+every read that is running, so nothing it answers is shown; a write already on its way goes on. It then closes the client
 of every cluster, which lets go of the decrypted client keys, and wipes the vault's key material. No request starts
 until you unlock.
 Details: [Lock and vault](/docs/app-lock/).
@@ -86,8 +90,8 @@ Details: [Lock and vault](/docs/app-lock/).
 - On Android 12 and newer, overlays of other apps are hidden while poctos is in front. A tap on the unlock button
   through another app's overlay is rejected.
 - Text from a machine (hostnames, service messages, conditions, etcd alarms) is shown as text, never as markup or
-  links, with a length cap. Invisible and direction-changing characters are made visible, so a name cannot pretend to
-  be another one.
+  links, with a length cap. Invisible and direction-changing characters are made visible, so a name cannot use
+  them to pass for another one. Letters that only look like others stay as they are.
 - Copies of a log and text you select or copy out of a field are sensitive: on Android 13 and newer the clipboard
   preview hides them, and keyboards that honour the flag keep them out of their history. poctos clears them from the
   clipboard after 60 seconds and on lock if they are still there. Android lets poctos look at the clipboard only while

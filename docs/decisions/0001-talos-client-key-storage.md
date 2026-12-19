@@ -59,7 +59,7 @@ The private key is stored as PEM text inside its vault entry, for every key algo
   could have used it but not copied it. This is the price of Ed25519; SECURITY.md states it.
 - JVM strings cannot be wiped: the decrypted PEM text stays on the heap until collected. Byte arrays of the codec are
   wiped; strings are dropped with the session.
-- The import recommends `os:reader` identities, which limits what a leaked key can do: read-only, no secrets.
+- The import recommends `os:reader` identities, which limits what a leaked key can do: read-only, and no secret resources.
 
 ## Revisit when
 

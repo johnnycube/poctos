@@ -12,7 +12,8 @@ confirmation that names the machine. With an `os:reader` certificate poctos stay
 a certificate that cannot write and keep a second one for changes, see
 [Read-only and admin registrations](../registrations/).
 
-Every cluster is treated as production: there is no setting that makes a cluster less careful.
+poctos asks the same for every cluster: each write needs an open write window and the typed hostname, and no setting
+turns either off.
 
 ## What the role allows
 

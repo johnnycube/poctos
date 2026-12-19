@@ -34,8 +34,8 @@ takes over from there is written down here. This document describes the app as b
 
 ### Principles
 
-- Read-only unless a write window is open, secure by default, nothing hidden: a node or a call that fails shows its
-  failure in its place.
+- Read-only unless a write window is open, every protection on without a setting, nothing hidden: a node or a call that fails
+  shows its failure in its place.
 - Status is never colour alone: the six `HealthState`s of pock8s, each with its own glyph.
 - Tablets are first class: compact, medium and expanded layouts from the window size class.
 - Text from a machine (hostnames, service messages, conditions, etcd alarms) is untrusted and drawn through
@@ -1266,7 +1266,8 @@ The rules:
 
 - poctos 1.0 has two writes: reboot and shutdown of one machine. No upgrade, no reset, no applying or patching a
   machine config, no etcd operations, no bootstrap.
-- Every cluster counts as production.
+- Every cluster counts as production. That is a rule for the friction, not a claim that poctos is fit for production: a write
+  asks for the same window and the same typed hostname on every cluster, and no setting asks for less.
 - A write is possible only inside a write window of 10 minutes that a fresh authentication opens.
 
 Each of these decisions lives in one place in the code:
@@ -1301,7 +1302,7 @@ without a release, and a repository other than Sidero Labs's or the Image Factor
 the registry serves; the image shown whole above the button; and the release read after the machine is back, with a
 warning when it is not the image's.
 
-### What talos-kmp guarantees
+### What poctos relies on in talos-kmp
 
 talos-kmp (its writes artifact, `TalosWriter.reboot` and `shutdown`, since 0.3.0) gives the app these properties; poctos
 relies on them and does not build them again. The library had `upgrade` up to 0.4.2, which poctos never sent;

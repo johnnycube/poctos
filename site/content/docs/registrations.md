@@ -34,7 +34,7 @@ apart by the role under it.
 | --- | --- | --- |
 | Everyday use | Yes: machines, services, etcd, logs | No |
 | Writes | The machine refuses every one, and poctos offers none | Allowed by the machine, and still behind poctos's [write window](../writes/) |
-| Lost phone | Read access only; no secrets | The key can change the machines |
+| Lost phone | Read access only, logs included; no secret resources | The key can change the machines |
 
 The machine enforces the **Writes** row of that table, not the app. Talos reads the role from the certificate on every
 call to its API and refuses what the role does not allow, whatever poctos does. An `os:reader` certificate cannot
@@ -52,7 +52,7 @@ every entry with the same CA, so a second import of the same cluster counts ([Re
 
 A write gets the strictest friction of every registration that points to the same server, so the read-only
 registration can never become a weaker way to write. poctos counts two registrations as the same server when they
-share the CA or the host of an endpoint, whatever its port. Today every cluster counts as production and asks the same: type the
+share the CA or the host of an endpoint, whatever its port. Today poctos asks the same for every cluster: type the
 hostname to reboot or to shut down. So nothing changes for you yet; the rule holds as soon as a registration could ask less.
 
 Each registration keeps its own name in the sheet and its own 10-minute write window. Importing a cluster again adds a

@@ -13,8 +13,8 @@ tablet.
 ## Create a read-only talosconfig
 
 To look at your machines, poctos needs only a certificate with the `os:reader` role. It is also the safest one to keep on a
-phone: whoever finds the phone can at most read the state of the machines. The key cannot reboot, reset or reconfigure
-anything, and cannot read secrets. With it, poctos offers no writes.
+phone: whoever gets hold of the key can read the state and the logs of the machines, but Talos lets it reboot, reset or
+reconfigure nothing and read no secret resources. With it, poctos offers no writes.
 
 With your admin talosconfig on your computer, let the cluster issue a reader certificate into a new file:
 

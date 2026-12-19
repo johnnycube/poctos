@@ -44,7 +44,7 @@ title, so the log keeps its room.
 **Copy** puts the lines shown on the clipboard, one per line: all lines, or the matching ones while a filter is on.
 **Copy line** in a line's sheet copies that line. In the sheet you can also select part of the line, long-press and
 drag, and copy that: the menu offers **Copy** and **Select all**, and the copy gets the same protection below. Control
-characters, such as an escape, are left out of a copy, so a pasted line cannot hide or run anything you did not see; a
+characters, such as an escape, are left out of a copy, so a pasted line brings no escape sequence into a terminal; a
 carriage return or a line break inside a line becomes a space, so the words on either side stay apart, and tabs stay. A
 log holds a token or a password more often than it should, so poctos copies log lines as sensitive: Android does not
 show them in the clipboard preview, and keyboards that honour the flag keep them out of their clipboard history. poctos

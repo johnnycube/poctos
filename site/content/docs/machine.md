@@ -109,7 +109,7 @@ Only on control plane nodes; poctos never asks a worker for etcd.
 Hostnames, service messages, conditions, etcd alarms, disk models, link and mount names come from the machine, and poctos
 does not trust them: they are drawn as plain text, never as markup or links. A long message folds to a few lines, with
 **Show all** to read the rest. Invisible and control characters are shown as visible markers, and right-to-left text cannot reorder the row
-around it, so a name cannot pretend to be another one.
+around it, so a name cannot use them to pass for another one. Letters that only look like others stay as they are.
 
 ## Refresh
 

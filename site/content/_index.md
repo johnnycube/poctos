@@ -39,7 +39,7 @@ rows:
   - state: works
     name: Read-only import
     text: >-
-      A certificate with the `os:reader` role is all poctos needs, and the import recommends one. An admin
+      A certificate with the `os:reader` role is all poctos needs to read, and the import recommends one. An admin
       talosconfig still imports, after a visible warning.
     link: docs/add-cluster/#create-a-read-only-talosconfig
     linkText: Add a cluster
@@ -175,8 +175,8 @@ security:
   - term: App lock
     text: >-
       poctos starts locked and locks again after 60 seconds in the background, when the screen turns off and when the
-      device locks. Locking cancels every request that is running, closes the client of every cluster, and no
-      request starts until you unlock.
+      device locks. Locking cancels every read that is running and closes the client of every cluster; a write
+      already on its way goes on. No request starts until you unlock.
   - term: On the screen
     text: >-
       Every window sets `FLAG_SECURE`: screenshots, screen recording and the preview in the recent apps are blocked.
