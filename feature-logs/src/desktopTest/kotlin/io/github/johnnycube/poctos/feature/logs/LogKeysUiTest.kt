@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.feature.logs
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ class LogKeysUiTest {
     private val keys = ScreenKeys()
     private var state by mutableStateOf(LogSamples.kubelet)
     private val intents = mutableListOf<LogsIntent>()
+    private val list = LazyListState()
 
     /** As the ViewModel answers: a line opens and closes, follow pauses and goes on. */
     private fun onIntent(intent: LogsIntent) {
@@ -47,7 +49,7 @@ class LogKeysUiTest {
     }
 
     @Composable
-    private fun Logs() = KeyHost(keys) { KeyPane(0) { LogsScreen(state, ::onIntent, { true }) } }
+    private fun Logs() = KeyHost(keys) { KeyPane(0) { LogsScreen(state, ::onIntent, { true }, listState = list) } }
 
     private fun render(size: ScreenshotSize = ScreenshotSize.COMPACT, block: DesktopComposeUiTest.() -> Unit) =
         ScreenshotMatrix.render(ScreenshotVariant(size, ScreenshotTheme.DARK), content = { Logs() }, block = block)
@@ -172,6 +174,81 @@ class LogKeysUiTest {
         press(Key.DirectionDown)
         assertEquals(logRowTag(state.rows.first().key), focusedControl())
         onNodeWithTag(line).assertDoesNotExist()
+    }
+
+    /** A paused log of 400 lines, its first line at the top. */
+    private fun DesktopComposeUiTest.longLog() {
+        val line = state.rows.filterIsInstance<LogRow.Line>().first()
+        runOnIdle { state = state.copy(rows = (1L..400L).map { line.copy(key = it) }, following = false) }
+        scrollTo(1)
+    }
+
+    private fun DesktopComposeUiTest.scrollTo(key: Long) {
+        runOnIdle { list.requestScrollToItem(key.toInt() - 1) }
+        waitForIdle()
+        assertEquals(key, topLine())
+    }
+
+    private fun topLine() = list.layoutInfo.visibleItemsInfo.first().key
+
+    /** The reader read a line long ago and went on: the buffer lets go of it, and the log stays where the user stands. */
+    @Test
+    fun aLineTheReaderLeftMovesNothing() = render {
+        longLog()
+        runOnIdle { keys.memory.readerAt(logRowTag(4)) }
+        waitForIdle()
+        runOnIdle { keys.memory.readerAt(LogsTags.COPY) }
+        scrollTo(200)
+        dropOldest(10)
+        assertEquals(200L, topLine())
+        onNodeWithTag(logRowTag(4)).assertDoesNotExist()
+    }
+
+    /** Follow lets go of the line: a pause much later does not bring it back, also when no event said where the reader went. */
+    @Test
+    fun followLetsGoOfTheLineThatWasRead() {
+        for (next in listOf(LogsTags.FOLLOW, null)) {
+            state = LogSamples.kubelet
+            render {
+                longLog()
+                runOnIdle { keys.memory.readerAt(logRowTag(4)) }
+                waitForIdle()
+                runOnIdle {
+                    if (next != null) keys.memory.readerAt(next)
+                    state = state.copy(following = true)
+                }
+                waitForIdle()
+                dropOldest(50)
+                runOnIdle { state = state.copy(following = false) }
+                waitForIdle()
+                onNodeWithTag(logRowTag(4)).assertDoesNotExist()
+                assertTrue(list.firstVisibleItemIndex > 100, "$next: ${topLine()}")
+            }
+        }
+    }
+
+    /** The wheel went on from the line with the focus: the buffer lets go of it, the focus stays on it, and the log where it is. */
+    @Test
+    fun theFocusOutOfSightMovesNothing() = render {
+        longLog()
+        repeat(toolbar.size + 1) { press(Key.Tab) }
+        assertEquals(logRowTag(1), focusedControl())
+        scrollTo(200)
+        repeat(3) {
+            dropOldest(10)
+            assertEquals(200L, topLine())
+            assertEquals(logRowTag(1), focusedControl())
+        }
+    }
+
+    /** The same for a screen reader, which Android leaves on a line that scrolled away. */
+    @Test
+    fun theReadersLineOutOfSightMovesNothing() = render {
+        longLog()
+        runOnIdle { keys.memory.readerAt(logRowTag(4)) }
+        scrollTo(200)
+        dropOldest(10)
+        assertEquals(200L, topLine())
     }
 
     /** What the filter left is said once the typing rested, not at each letter, and not when lines arrive. */

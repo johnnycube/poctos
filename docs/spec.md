@@ -681,8 +681,9 @@ log from the line under the title. A wrapped line hangs its continuation by abou
 - **The place.** A paused log keeps the line at its top past a lock, which takes the screen away (`LogPlace`, in the ViewModel's
   memory); if the buffer let go of that line, it begins at the oldest one left. After process death it starts over.
 - **The line being read.** A full buffer drops its oldest lines also while the log is paused. The one line that has the
-  keyboard's focus or a screen reader's stays at the top, above the note of the missing lines, until the focus goes on;
-  **Copy** does not take it.
+  keyboard's focus or a screen reader's stays, above the note of the missing lines, for as long as it has it and the log does not
+  follow; **Copy** does not take it. The log scrolls to it only if it was in sight when it was dropped: who scrolled on from it,
+  with the wheel or by touch, stays at the line they read.
 - **Nothing of a log is saved.** Saved state holds the filter, where the cursor stands in it, follow and wrap. After a lock
   the field shows the filter before the lines are there again. Lines live in the ViewModel's memory
   only. Closing the log (its route leaves the stack) ends the stream at once and lets go of the lines and the choices.

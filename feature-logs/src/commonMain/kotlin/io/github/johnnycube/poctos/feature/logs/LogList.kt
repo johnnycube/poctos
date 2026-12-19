@@ -110,8 +110,9 @@ private const val END_KEY = "end"
  * log of 5,000 lines would stand between the toolbar and everything after it. Inside, the arrow keys go from line to
  * line. A line that has the focus pauses follow, as scrolling back does, or the next batch would carry it out of view;
  * so does a line that a screen reader is on. A full buffer lets go of its oldest lines all the same: the one line that
- * is being read stays at the top until the focus goes on, with the note of the missing lines below it. Without it a screen
- * reader would be sent to the title, and then again with each line it was put on.
+ * is being read stays, above the note of the missing lines, for as long as the focus or the reader is on it and the log does
+ * not follow. Without it a screen reader would be sent to the title, and then again with each line it was put on. The log
+ * goes to that line only if it was in sight: who scrolled on from it stays where they are.
  *
  * [place]: the line at the top, which a list that comes back while paused begins with.
  */
@@ -126,8 +127,16 @@ internal fun LogList(
     // Set at once on the user's scroll, before the ViewModel's state comes back, so a batch in between does not pull the
     // list back to the end under the user's finger.
     var pausedHere by remember { mutableStateOf(false) }
+    // The line the keyboard or the screen reader is on, or was last. A new filter begins without one, and so does following.
+    var held by remember(state.filter) { mutableStateOf<LogRow.Line?>(null) }
+    // The line with the focus, also while its own sheet has it, which gives it back.
+    var focused by remember { mutableStateOf<Long?>(null) }
     // Follow from the toolbar or the restored state ends a pause made here.
-    LaunchedEffect(state.following) { if (state.following) pausedHere = false }
+    LaunchedEffect(state.following) {
+        if (!state.following) return@LaunchedEffect
+        pausedHere = false
+        held = null
+    }
     val following = state.following && !pausedHere
     val currentIntent by rememberUpdatedState(onIntent)
     val currentFollowing by rememberUpdatedState(following)
@@ -153,10 +162,11 @@ internal fun LogList(
     }
     val dropped = state.dropped > 0 && state.filter.isBlank()
     val giver = rememberFocusGiver()
-    // The line the keyboard or the screen reader is on, or was last. A new filter begins without one.
-    var held by remember(state.filter) { mutableStateOf<LogRow.Line?>(null) }
     val oldest = state.rows.firstOrNull()?.key
-    val kept = held?.takeIf { !following && oldest != null && it.key < oldest }
+    val kept = held?.takeIf { line ->
+        !following && oldest != null && line.key < oldest &&
+            (focused == line.key || state.selected?.key == line.key || giver.readerIsOn(logRowTag(line.key)))
+    }
     // Null is the note of the dropped lines, where they are missing. All in one block of the list: a line that moves into
     // another one is a new control, which the screen reader is not on.
     val rows = remember(state.rows, kept, dropped) {
@@ -166,7 +176,7 @@ internal fun LogList(
     KeepsPlace(listState, place, rows, restores = !state.following)
     DisposableEffect(kept?.key) {
         // Before the new rows are laid out: what is at the top now went, and the line would go with it.
-        if (kept != null) listState.requestScrollToItem(0)
+        if (kept != null && listState.shows(kept.key)) listState.requestScrollToItem(0)
         onDispose {}
     }
     LaunchedEffect(following, state.rows.lastOrNull()?.key, end) {
@@ -185,13 +195,16 @@ internal fun LogList(
     }
     val lineFocused: (LogRow.Line) -> Unit = { row ->
         held = row
+        focused = row.key
         if (modes.inputMode == InputMode.Keyboard) pause()
     }
     val currentSelected by rememberUpdatedState(state.selected?.key)
     val lineLeft: (LogRow.Line) -> Unit = { row ->
-        // Not for the line's own sheet, which gives the focus back, nor while the screen reader stays on it.
-        if (held?.key == row.key && currentSelected != row.key && !giver.readerIsOn(logRowTag(row.key))) held = null
+        // Not for the line's own sheet, which gives the focus back.
+        if (focused == row.key && currentSelected != row.key) focused = null
     }
+    // A screen reader opened the line: the sheet gives it the focus when it closes.
+    LaunchedEffect(state.selected?.key) { state.selected?.let { if (held?.key == it.key) focused = it.key } }
     val before = remember { QuietFocus() }
     val after = remember { QuietFocus() }
     val focus = LocalFocusManager.current
@@ -270,6 +283,11 @@ internal fun LogList(
             )
         }
     }
+}
+
+/** Whether the row [key] was in sight in the last layout; the one with the focus is laid out also where nobody sees it. */
+private fun LazyListState.shows(key: Long): Boolean = layoutInfo.run {
+    visibleItemsInfo.any { it.key == key && it.offset < viewportEndOffset && it.offset + it.size > viewportStartOffset }
 }
 
 /**

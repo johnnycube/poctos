@@ -117,8 +117,8 @@ class FocusMemory private constructor(
         left -= screen
     }
 
-    /** The place the screen reader is on now, null while it is on a text or on a control that is no place. */
-    internal var readerOn: String? = null
+    /** The place the screen reader is on now, null while it is on a text or on a control that is no place. Composables read it. */
+    internal var readerOn: String? by mutableStateOf(null)
         private set
 
     /**
