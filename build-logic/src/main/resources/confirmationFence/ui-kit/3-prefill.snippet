@@ -1,0 +1,15 @@
+// Control 3: the twin of the feature's corpus 6. The sheet's field fills the text, so this compiles in ui-kit.
+package io.github.johnnycube.poctos.ui.canary
+
+import io.github.johnnycube.poctos.domain.write.ShownWrite
+import io.github.johnnycube.poctos.domain.write.TypedText
+import io.github.johnnycube.poctos.domain.write.TypedText as Text
+
+typealias Field = TypedText
+
+fun prefill(t: TypedText, s: ShownWrite) = t.type(s, s.target.hostname)
+fun prefilled(s: ShownWrite) = TypedText().apply { type(s, s.target.hostname) }
+fun alias(s: ShownWrite) = Field().also { it.type(s, "talos-worker-2") }
+fun importAlias(s: ShownWrite) = Text().type(s, "talos-worker-2")
+fun bound(t: TypedText): (ShownWrite, String) -> Unit = t::type
+fun unbound() = TypedText::type

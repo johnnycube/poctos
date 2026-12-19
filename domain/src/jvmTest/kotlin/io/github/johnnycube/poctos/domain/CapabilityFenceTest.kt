@@ -109,7 +109,7 @@ class CapabilityFenceTest {
     }
 
     private companion object {
-        const val MIN_FORGERIES = 30
+        const val MIN_FORGERIES = 34
 
         val EXPECT = Regex("""//\s*expect:\s*([A-Z_,\s]+)$""")
 

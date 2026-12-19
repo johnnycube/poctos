@@ -34,7 +34,6 @@ import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveWriteHold
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
-import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.ConfirmedServer
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
@@ -220,7 +219,7 @@ internal class LiveVmCluster(
         /** Sends with the hostname typed; [named] is the attempt of an unknown outcome the sheet named. */
         suspend fun send(id: String, target: WriteTarget, action: MachineAction, named: String? = null): WriteResult =
             withContext(ConfirmedMachine(target, action)) {
-                sendWrite(ClusterId(id), target, action, Confirmation.Typed(target.hostname, named))
+                sendWrite(ClusterId(id), target, action, typed(ClusterId(id), target, action, acknowledgedUnknown = named))
             }
 
         /** What the plan asks for is the typed hostname, and the plan names the earlier unknown outcome. */

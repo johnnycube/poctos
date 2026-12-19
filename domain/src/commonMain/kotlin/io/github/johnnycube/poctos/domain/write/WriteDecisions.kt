@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.domain.write
 
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.WriteTarget
@@ -56,9 +57,15 @@ sealed interface WriteFriction {
 }
 
 /**
- * Marks the constructors of every [Confirmation]: only the design system's confirmation sheet makes one, from the
- * name the user typed. A feature passes a confirmation on and never makes one; one that
- * built a confirmation itself would skip the typing.
+ * One write as the confirmation sheet showed it: through which registration, to which machine, and what it does. The
+ * confirmation carries it, and the window compares it with the write it is asked to let out.
+ */
+data class ShownWrite(val cluster: ClusterId, val target: WriteTarget, val action: MachineActionKind)
+
+/**
+ * Marks the constructors of every [Confirmation], and what fills the text it is made from ([TypedText.type]): only the
+ * design system's confirmation sheet makes one, from the name the user typed. A feature passes a confirmation on and never
+ * makes one, nor fills in the name; one that did would skip the typing.
  *
  * The marker is internal: no source outside `domain` can name it, so `@OptIn` of it does not compile there, and the
  * build raises a suppressed visibility error to an error. Only a compiler flag opts in: `ui-kit`'s build file, for its
@@ -69,10 +76,10 @@ sealed interface WriteFriction {
  */
 @RequiresOptIn(
     level = RequiresOptIn.Level.ERROR,
-    message = "Makes a confirmation. Only ui-kit's confirmation sheet does: a feature passes on the one the sheet made.",
+    message = "Makes a confirmation, or the typed text of one. Only ui-kit's confirmation sheet does: a feature passes on what it made.",
 )
 @Retention(AnnotationRetention.BINARY)
-@Target(AnnotationTarget.CONSTRUCTOR)
+@Target(AnnotationTarget.CONSTRUCTOR, AnnotationTarget.FUNCTION)
 internal annotation class ConfirmationMaker
 
 /**
@@ -81,24 +88,56 @@ internal annotation class ConfirmationMaker
  * makers to `ui-kit` ([ConfirmationMaker] on every constructor; the class is sealed and each kind final, none a data
  * class, whose `copy` would skip the constructor), and `WriteGateArchitectureTest` keeps them to its one sheet.
  * `SendMachineWrite` spends a confirmation the first time it takes it, so the same one never sends a second write.
+ * [shown] is the write the sheet showed, and the only one this confirms: not another action on the same machine, not the same
+ * action on another one, nor through another registration.
  * [acknowledgedUnknown] is the attempt of a previous write with an unknown outcome that the sheet named; a write after
  * one is sent only with it.
  */
-sealed class Confirmation(val acknowledgedUnknown: String?) {
+sealed class Confirmation(val shown: ShownWrite, val acknowledgedUnknown: String?) {
     private val spent = MutableStateFlow(false)
 
-    class Typed @ConfirmationMaker constructor(val text: String, acknowledgedUnknown: String? = null) : Confirmation(acknowledgedUnknown) {
+    class Typed @ConfirmationMaker constructor(
+        val text: String,
+        shown: ShownWrite,
+        acknowledgedUnknown: String? = null,
+    ) : Confirmation(shown, acknowledgedUnknown) {
         override fun toString(): String = "Typed"
     }
 
     /**
-     * Whether this answers [friction], nothing weaker. A typed hostname matches exactly: no trimming, no case folding. A
-     * blank hostname is answered by nothing: typing nothing confirms nothing.
+     * Whether this confirms [write] and answers its [friction], nothing weaker. The write is the one the sheet showed, in every
+     * part. A typed hostname matches exactly: no trimming, no case folding. A blank hostname is answered by nothing: typing
+     * nothing confirms nothing.
      */
-    fun answers(friction: WriteFriction): Boolean = when (friction) {
+    fun confirms(write: ShownWrite, friction: WriteFriction): Boolean = shown == write && when (friction) {
         is WriteFriction.TypedHostname -> this is Typed && friction.hostname.isNotBlank() && text == friction.hostname
     }
 
     /** True the first time only. */
     internal fun spend(): Boolean = spent.compareAndSet(expect = false, update = true)
+}
+
+/**
+ * What the user typed into the confirmation sheet so far. The screen that opens a sheet makes an empty one and keeps it with
+ * the sheet, so a rotation does not lose the text and the end of the sheet or of the process does; it is in no saved state.
+ *
+ * Only the sheet's own field fills it: [type] needs [ConfirmationMaker], as a [Confirmation] does, so no screen can have the
+ * name of the machine typed already. The text belongs to the one sheet it was typed in, by the very [ShownWrite] of its plan:
+ * another sheet, also one for the same write, starts empty, whoever holds on to this.
+ */
+class TypedText {
+    private class Kept(val sheet: ShownWrite, val text: String)
+
+    private val kept = MutableStateFlow<Kept?>(null)
+
+    /** The text typed in [sheet], empty for any other. */
+    fun of(sheet: ShownWrite): String = kept.value?.takeIf { it.sheet === sheet }?.text.orEmpty()
+
+    /** The field of [sheet] holds [text] now. */
+    @ConfirmationMaker
+    fun type(sheet: ShownWrite, text: String) {
+        kept.value = Kept(sheet, text)
+    }
+
+    override fun toString(): String = "TypedText"
 }

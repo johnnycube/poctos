@@ -1,5 +1,7 @@
 package io.github.johnnycube.poctos.domain.usecase.write
 
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
@@ -13,8 +15,10 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
+import io.github.johnnycube.poctos.domain.write.ShownWrite
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlin.time.TimeSource
 
@@ -49,3 +53,12 @@ class WriteKit(roles: TalosRole = TalosRole.ADMIN, timeSource: TimeSource.WithCo
         val controlPlane = WriteTarget("10.20.0.11", "talos-cp-1", controlPlane = true)
     }
 }
+
+/** The confirmation that a sheet for this very write makes once [text] is typed in it. */
+fun typed(
+    cluster: ClusterId,
+    target: WriteTarget,
+    action: MachineAction,
+    text: String = target.hostname,
+    acknowledgedUnknown: String? = null,
+): Confirmation.Typed = Confirmation.Typed(text, ShownWrite(cluster, target, action.kind), acknowledgedUnknown)

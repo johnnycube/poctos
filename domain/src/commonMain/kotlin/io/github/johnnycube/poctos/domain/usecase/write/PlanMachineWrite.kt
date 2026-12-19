@@ -13,6 +13,8 @@ import io.github.johnnycube.poctos.domain.port.ActionLog
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
+import io.github.johnnycube.poctos.domain.write.ShownWrite
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteWindow
@@ -49,6 +51,7 @@ sealed interface WritePlan {
     data class Refused(val risk: EtcdRisk) : WritePlan
 
     data class Ready(
+        val cluster: ClusterId,
         val clusterName: String,
         val roles: List<String>,
         val target: WriteTarget,
@@ -62,6 +65,12 @@ sealed interface WritePlan {
          */
         val previousUnknown: LastWrite?,
     ) : WritePlan {
+        /**
+         * The write this sheet is about: the confirmation carries it, and nothing else is confirmed by it. One object per plan,
+         * which [TypedText] tells two sheets for the same write apart by.
+         */
+        val shown: ShownWrite = ShownWrite(cluster, target, action)
+
         /**
          * The hostname has characters outside printable ASCII. Talos takes them; some look like others (a Cyrillic "а"),
          * so the sheet asks to compare the name letter by letter.
@@ -120,6 +129,7 @@ class PlanMachineWrite(
             EtcdRisk.OnlyControlPlane, is EtcdRisk.Unreadable -> return WritePlan.Refused(etcd)
         }
         return WritePlan.Ready(
+            cluster = cluster,
             clusterName = config.name,
             roles = roles.names,
             target = target,

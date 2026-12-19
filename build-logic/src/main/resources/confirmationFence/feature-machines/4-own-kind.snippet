@@ -2,7 +2,8 @@
 package io.github.johnnycube.poctos.feature.machines.canary
 
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.ShownWrite
 
-class Mine : Confirmation(null) // expect: SEALED_INHERITOR_IN_DIFFERENT_MODULE, SEALED_INHERITOR_IN_DIFFERENT_PACKAGE
-class Firmer : Confirmation.Typed("talos-worker-2") // expect: FINAL_SUPERTYPE, OPT_IN_USAGE_ERROR
-fun anonymous(): Confirmation = object : Confirmation(null) {} // expect: SEALED_SUPERTYPE_IN_LOCAL_CLASS
+class Mine(s: ShownWrite) : Confirmation(s, null) // expect: SEALED_INHERITOR_IN_DIFFERENT_MODULE, SEALED_INHERITOR_IN_DIFFERENT_PACKAGE
+class Firmer(s: ShownWrite) : Confirmation.Typed("talos-worker-2", s) // expect: FINAL_SUPERTYPE, OPT_IN_USAGE_ERROR
+fun anonymous(s: ShownWrite): Confirmation = object : Confirmation(s, null) {} // expect: SEALED_SUPERTYPE_IN_LOCAL_CLASS

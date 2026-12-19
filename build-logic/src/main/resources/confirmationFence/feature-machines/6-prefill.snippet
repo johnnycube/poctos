@@ -1,0 +1,19 @@
+// Corpus 6: a feature fills in the name that the user has to type. It keeps the text of its sheet and reads it; only the
+// field of ui-kit's sheet writes it.
+package io.github.johnnycube.poctos.feature.machines.canary
+
+import io.github.johnnycube.poctos.domain.write.ShownWrite
+import io.github.johnnycube.poctos.domain.write.TypedText
+import io.github.johnnycube.poctos.domain.write.TypedText as Text
+
+typealias Field = TypedText
+
+fun prefill(t: TypedText, s: ShownWrite) = t.type(s, s.target.hostname) // expect: OPT_IN_USAGE_ERROR
+fun prefilled(s: ShownWrite) = TypedText().apply { type(s, s.target.hostname) } // expect: OPT_IN_USAGE_ERROR
+fun alias(s: ShownWrite) = Field().also { it.type(s, "talos-worker-2") } // expect: OPT_IN_USAGE_ERROR
+fun importAlias(s: ShownWrite) = Text().type(s, "talos-worker-2") // expect: OPT_IN_USAGE_ERROR
+fun bound(t: TypedText): (ShownWrite, String) -> Unit = t::type // expect: OPT_IN_USAGE_ERROR
+fun unbound() = TypedText::type // expect: OPT_IN_USAGE_ERROR
+fun given() = TypedText("talos-worker-2") // expect: TOO_MANY_ARGUMENTS
+fun inside(t: TypedText): Boolean = t.kept.value == null // expect: INVISIBLE_REFERENCE
+class Filled : TypedText() // expect: FINAL_SUPERTYPE

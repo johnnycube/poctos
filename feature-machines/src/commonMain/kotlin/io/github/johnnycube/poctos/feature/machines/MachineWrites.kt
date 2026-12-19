@@ -44,6 +44,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.FollowState
 import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy
@@ -89,7 +90,6 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_progress_tit
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_unknown
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_unknown_title
 import io.github.johnnycube.poctos.feature.machines.resources.write_reboot
-import io.github.johnnycube.poctos.feature.machines.resources.write_reboot_named
 import io.github.johnnycube.poctos.feature.machines.resources.write_refused_only
 import io.github.johnnycube.poctos.feature.machines.resources.write_refused_quorum
 import io.github.johnnycube.poctos.feature.machines.resources.write_refused_unreadable
@@ -108,7 +108,6 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_unusua
 import io.github.johnnycube.poctos.feature.machines.resources.write_sheet_worker
 import io.github.johnnycube.poctos.feature.machines.resources.write_show_progress
 import io.github.johnnycube.poctos.feature.machines.resources.write_shutdown
-import io.github.johnnycube.poctos.feature.machines.resources.write_shutdown_named
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_back
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_booting
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_leaving
@@ -441,7 +440,7 @@ private fun SheetContent(route: Route.Machine, sheet: WriteSheet, onIntent: (Wri
                     stringResource(Res.string.write_plan_other_machine, plan.node, plan.actual, plan.expected)
                 },
             )
-            is WritePlan.Ready -> ReadySheet(sheet, plan, onIntent)
+            is WritePlan.Ready -> ReadySheet(plan, sheet.typed, onIntent)
         }
     }
 }
@@ -456,9 +455,9 @@ private fun PlanStop(text: String) {
     }
 }
 
-/** The sheet names the machine as its node described itself, which is the machine the write goes to. */
+/** The sheet names the machine as its node described itself, which is the machine the write goes to. All it says is [plan]'s. */
 @Composable
-private fun ReadySheet(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (WriteIntent) -> Unit) {
+private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (WriteIntent) -> Unit) {
     val colors = PoctosTheme.colors
     val target = plan.target
     plan.previousUnknown?.let { previous ->
@@ -472,7 +471,7 @@ private fun ReadySheet(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (Writ
             )
         }
     }
-    val consequence = when (sheet.action) {
+    val consequence = when (plan.action) {
         MachineActionKind.REBOOT -> Res.string.write_sheet_reboot
         MachineActionKind.SHUTDOWN -> Res.string.write_sheet_shutdown
     }
@@ -507,14 +506,11 @@ private fun ReadySheet(sheet: WriteSheet, plan: WritePlan.Ready, onIntent: (Writ
     }
     plan.etcd?.let { EtcdWarning(it) }
     WriteConfirmation(
-        friction = plan.friction,
-        action = actionNamed(sheet.action, target.hostname),
+        plan = plan,
+        typed = typed,
         cancel = stringResource(Res.string.write_keep_running),
         onConfirm = { onIntent(WriteIntent.Confirm(it)) },
         onCancel = { onIntent(WriteIntent.DismissSheet) },
-        acknowledgedUnknown = plan.previousUnknown?.attempt,
-        typed = sheet.typed,
-        onTyped = { onIntent(WriteIntent.Type(it)) },
     )
 }
 
@@ -703,15 +699,6 @@ private fun actionWord(kind: MachineActionKind): String = stringResource(
         MachineActionKind.REBOOT -> Res.string.write_reboot
         MachineActionKind.SHUTDOWN -> Res.string.write_shutdown
     },
-)
-
-@Composable
-private fun actionNamed(kind: MachineActionKind, hostname: String): String = stringResource(
-    when (kind) {
-        MachineActionKind.REBOOT -> Res.string.write_reboot_named
-        MachineActionKind.SHUTDOWN -> Res.string.write_shutdown_named
-    },
-    hostname,
 )
 
 @Composable

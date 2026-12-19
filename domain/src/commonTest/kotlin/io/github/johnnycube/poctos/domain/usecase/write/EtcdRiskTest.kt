@@ -19,7 +19,6 @@ import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
-import io.github.johnnycube.poctos.domain.write.Confirmation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -57,7 +56,7 @@ class EtcdRiskTest {
         assertEquals(WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)), plan(kit.cluster.id, cp2, MachineActionKind.REBOOT))
         assertEquals(
             WriteResult.NotSent(NotSentReason.ETCD_QUORUM),
-            send(kit.cluster.id, cp2, MachineAction.Reboot, Confirmation.Typed(cp2.hostname)),
+            send(kit.cluster.id, cp2, MachineAction.Reboot, typed(kit.cluster.id, cp2, MachineAction.Reboot)),
         )
         assertEquals(1, kit.session.writes.sent.size)
     }
@@ -341,7 +340,8 @@ class EtcdRiskTest {
 
     private suspend fun rebootFirst() {
         val first = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT))
-        assertIs<WriteResult.Accepted>(send(kit.cluster.id, first.target, MachineAction.Reboot, Confirmation.Typed(first.target.hostname)))
+        val confirmation = typed(kit.cluster.id, first.target, MachineAction.Reboot)
+        assertIs<WriteResult.Accepted>(send(kit.cluster.id, first.target, MachineAction.Reboot, confirmation))
     }
 
     /** What cp-1 answers at one step of its restart: [stage] null is out of reach; a null change in [etcd] is now. */

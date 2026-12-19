@@ -23,6 +23,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WriteAccess
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
@@ -54,11 +55,12 @@ class MachineWritesUseCases(
 )
 
 /**
- * The confirmation sheet of one write. [plan] is null while it is prepared. [typed] is the hostname as far as the user
- * typed it: here and in no saved state, so a rotation keeps it and a closed sheet, a lock and the end of the process lose it.
+ * The confirmation sheet of one write. [plan] is null while it is prepared. [typed] holds the hostname as far as the user
+ * typed it, filled by ui-kit's field alone: here and in no saved state, so a rotation keeps it and a closed sheet, a lock and
+ * the end of the process lose it.
  */
 @Immutable
-data class WriteSheet(val action: MachineActionKind, val plan: WritePlan? = null, val typed: String = "")
+data class WriteSheet(val action: MachineActionKind, val plan: WritePlan? = null, val typed: TypedText = TypedText())
 
 /**
  * A write on its way and after: [result] is null while it is sent, [follow] runs once the node accepted it. [hidden]:
@@ -122,9 +124,6 @@ sealed interface WriteIntent {
     data object DismissNotice : WriteIntent
 
     data class Start(val action: MachineActionKind) : WriteIntent
-
-    /** What the field of the sheet holds now. */
-    data class Type(val text: String) : WriteIntent
 
     /** Made only by ui-kit's `WriteConfirmation`. */
     data class Confirm(val confirmation: Confirmation) : WriteIntent
@@ -190,7 +189,6 @@ class MachineWritesViewModel(
             WriteIntent.CloseWindow -> useCases.closeWriteWindow(route.cluster)
             WriteIntent.DismissNotice -> mutableState.update { it.copy(windowNotice = null) }
             is WriteIntent.Start -> start(intent.action)
-            is WriteIntent.Type -> mutableState.update { it.copy(sheet = it.sheet?.copy(typed = intent.text)) }
             is WriteIntent.Confirm -> confirm(intent.confirmation)
             WriteIntent.DismissSheet -> {
                 planJob?.cancel()
@@ -249,23 +247,23 @@ class MachineWritesViewModel(
     }
 
     private fun confirm(confirmation: Confirmation) {
-        val sheet = mutableState.value.sheet ?: return
-        // The machine as its node described itself when the sheet was planned: its hostname is the one confirmed.
-        val target = (sheet.plan as? WritePlan.Ready)?.target ?: return
-        val action = when (sheet.action) {
+        // The write as the sheet showed it, the machine as its node described itself. The write window compares all of it with
+        // what the confirmation says was shown.
+        val plan = mutableState.value.sheet?.plan as? WritePlan.Ready ?: return
+        val action = when (plan.action) {
             MachineActionKind.REBOOT -> MachineAction.Reboot
             MachineActionKind.SHUTDOWN -> MachineAction.Shutdown
         }
         planJob?.cancel()
         followJob?.cancel()
-        val progress = WriteProgress(sheet.action)
+        val progress = WriteProgress(plan.action)
         mutableState.update { it.copy(sheet = null, progress = progress) }
         viewModelScope.launch {
-            val result = useCases.sendMachineWrite(route.cluster, target, action, confirmation)
+            val result = useCases.sendMachineWrite(plan.cluster, plan.target, action, confirmation)
             val follow = when (result) {
-                is WriteResult.Accepted -> useCases.followMachineWrite.start(route.cluster, target.node, sheet.action)
+                is WriteResult.Accepted -> useCases.followMachineWrite.start(plan.cluster, plan.target.node, plan.action)
                 // Too: the user sees what the node does, which is the only way to find out.
-                is WriteResult.Unknown -> useCases.followMachineWrite.start(sheet.action)
+                is WriteResult.Unknown -> useCases.followMachineWrite.start(plan.action)
                 is WriteResult.Refused, is WriteResult.NotSent -> null
             }
             mutableState.update { it.copy(progress = it.progress?.copy(result = result, follow = follow)) }

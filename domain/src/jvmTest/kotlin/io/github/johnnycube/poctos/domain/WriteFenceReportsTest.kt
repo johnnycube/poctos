@@ -103,10 +103,10 @@ class WriteFenceReportsTest {
         val SNIPPETS = mapOf("data-talos" to 9, "data-talos-writes" to 3)
 
         /**
-         * How many snippets each confirmation canary's corpus holds: the feature's five shapes must not compile,
-         * `ui-kit`'s two twins must.
+         * How many snippets each confirmation canary's corpus holds: the feature's six shapes must not compile,
+         * `ui-kit`'s three twins must.
          */
-        val CONFIRMATION_SNIPPETS = mapOf("feature-machines" to 5, "ui-kit" to 2)
+        val CONFIRMATION_SNIPPETS = mapOf("feature-machines" to 6, "ui-kit" to 3)
 
         /**
          * The canaries whose every snippet must fail: the gateway's and the feature's. A snippet

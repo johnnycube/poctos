@@ -34,7 +34,6 @@ import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckLocalNetwork
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
-import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
@@ -129,14 +128,15 @@ class TalosWritesTest {
         stored: TalosRole,
         certificateRoles: Array<String>,
         action: MachineAction,
-        confirmation: Confirmation,
         callTimeout: Duration = 5.seconds,
     ): WriteResult {
         val cluster = cluster("lab", stored).also { clusters.save(it) }
         val sessions = sessions(listOf(cluster), *certificateRoles, callTimeout = callTimeout)
         openWindow(cluster.id)
         return try {
-            authority.sendMachineWrite(clusters, sessions, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, action, confirmation)
+            authority.sendMachineWrite(clusters, sessions, log, SeenLeaving(), time, SequentialIds())(
+                cluster.id, target, action, typed(cluster.id, target, action),
+            )
         } finally {
             sessions.disposeAll()
         }
@@ -144,7 +144,7 @@ class TalosWritesTest {
 
     @Test
     fun anAdminRebootIsSentOnceToTheNamedNodeWithTheDefaults() = runBlocking<Unit> {
-        val result = send(TalosRole.ADMIN, arrayOf("os:admin"), MachineAction.Reboot, Confirmation.Typed(target.hostname))
+        val result = send(TalosRole.ADMIN, arrayOf("os:admin"), MachineAction.Reboot)
         val received = writes.received.single()
         assertEquals(WriteResult.Accepted(received.actorId!!), result)
         assertEquals(FakeWrites.REBOOT, received.method)
@@ -156,7 +156,7 @@ class TalosWritesTest {
 
     @Test
     fun anOperatorShutsDownWithoutForce() = runBlocking<Unit> {
-        val result = send(TalosRole.OPERATOR, arrayOf("os:operator"), MachineAction.Shutdown, Confirmation.Typed("talos-worker-1"))
+        val result = send(TalosRole.OPERATOR, arrayOf("os:operator"), MachineAction.Shutdown)
         assertIs<WriteResult.Accepted>(result)
         assertEquals(ShutdownRequest(force = false), writes.received.single().request)
     }
@@ -164,7 +164,7 @@ class TalosWritesTest {
     @Test
     fun theNodeRefusesARoleTheCertificateDoesNotHave() = runBlocking<Unit> {
         // Stored as admin, but the certificate says reader: the node decides, and says no before it acts.
-        val result = send(TalosRole.ADMIN, arrayOf("os:reader"), MachineAction.Reboot, Confirmation.Typed(target.hostname))
+        val result = send(TalosRole.ADMIN, arrayOf("os:reader"), MachineAction.Reboot)
         assertIs<TalosFailure.PermissionDenied>(assertIs<WriteResult.Refused>(result).failure)
         assertTrue(writes.received.isEmpty())
         assertEquals(listOf(ActionOutcome.STARTED, ActionOutcome.REFUSED), log.all.map { it.outcome })
@@ -173,7 +173,7 @@ class TalosWritesTest {
 
     @Test
     fun aReaderNeverReachesTheNode() = runBlocking<Unit> {
-        val result = send(TalosRole.READER, arrayOf("os:reader"), MachineAction.Reboot, Confirmation.Typed(target.hostname))
+        val result = send(TalosRole.READER, arrayOf("os:reader"), MachineAction.Reboot)
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_ALLOWED), result)
         assertTrue(apid.requests.isEmpty())
     }
@@ -181,14 +181,14 @@ class TalosWritesTest {
     @Test
     fun aNodeInContainerModeRefuses() = runBlocking<Unit> {
         apid.writes(FakeWrites(containerMode = true))
-        val result = send(TalosRole.ADMIN, arrayOf("os:admin"), MachineAction.Reboot, Confirmation.Typed(target.hostname))
+        val result = send(TalosRole.ADMIN, arrayOf("os:admin"), MachineAction.Reboot)
         assertEquals("FAILED_PRECONDITION", assertIs<TalosFailure.Server>(assertIs<WriteResult.Refused>(result).failure).status)
     }
 
     @Test
     fun aStatusThatSaysNothingAboutTheWriteIsUnknown() = runBlocking<Unit> {
         apid.on(FakeWrites.REBOOT) { FakeApid.status(13, "internal") }
-        val result = send(TalosRole.ADMIN, arrayOf("os:admin"), MachineAction.Reboot, Confirmation.Typed(target.hostname))
+        val result = send(TalosRole.ADMIN, arrayOf("os:admin"), MachineAction.Reboot)
         assertEquals(WriteResult.Unknown("INTERNAL"), result)
         assertEquals(ActionOutcome.UNKNOWN to "INTERNAL", log.all.last().let { it.outcome to it.detail })
     }
@@ -205,7 +205,6 @@ class TalosWritesTest {
             TalosRole.ADMIN,
             arrayOf("os:admin"),
             MachineAction.Reboot,
-            Confirmation.Typed(target.hostname),
             callTimeout = 1.seconds,
         )
         assertEquals(WriteResult.Unknown("NO_ANSWER"), result)
@@ -219,7 +218,7 @@ class TalosWritesTest {
         fakes.session(cluster.id).writes.keepTickets = true
         // A kept ticket is logged as unknown; the next one names that attempt, as the sheet would, through any registration.
         val unknown = log.all.lastOrNull { it.ca == cluster.caFingerprint && it.node == target.node && it.outcome == ActionOutcome.UNKNOWN }
-        val confirmation = Confirmation.Typed(target.hostname, acknowledgedUnknown = unknown?.attempt)
+        val confirmation = typed(cluster.id, target, MachineAction.Reboot, acknowledgedUnknown = unknown?.attempt)
         clusters.save(cluster)
         authority.sendMachineWrite(clusters, fakes, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, MachineAction.Reboot, confirmation)
         return fakes.session(cluster.id).writes.kept.single()
@@ -331,7 +330,7 @@ class TalosWritesTest {
         val fakes = FakeClusterSessions { _, session -> DemoTalos.homelabMachines().forEach { session.machines[it.member.node] = it } }
         fakes.session(lab.id).writes.keepTickets = true
         second.sendMachineWrite(second.clusters, fakes, log, SeenLeaving(), time, SequentialIds())(
-            lab.id, target, MachineAction.Reboot, Confirmation.Typed(target.hostname),
+            lab.id, target, MachineAction.Reboot, typed(lab.id, target, MachineAction.Reboot),
         )
         val minted = fakes.session(lab.id).writes.kept.single()
         assertTrue(minted.issuedBy(second.window) && !minted.issuedBy(window))

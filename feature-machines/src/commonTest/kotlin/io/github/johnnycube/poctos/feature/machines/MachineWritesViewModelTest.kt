@@ -14,6 +14,7 @@ import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.WriteResult
+import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.FakeActionLog
@@ -42,6 +43,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
+import io.github.johnnycube.poctos.domain.write.ShownWrite
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.navigation.Route
 import kotlin.coroutines.cancellation.CancellationException
@@ -252,7 +254,7 @@ class MachineWritesViewModelTest {
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
         val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
         assertEquals(WriteFriction.TypedHostname(worker.hostname), plan.friction)
-        val confirmation = Confirmation.Typed(worker.hostname)
+        val confirmation = typed()
         vm.onIntent(WriteIntent.Confirm(confirmation))
         vm.onIntent(WriteIntent.Confirm(confirmation))
         assertNull(vm.state.value.sheet, "the sheet closes into the progress view before the call")
@@ -279,7 +281,7 @@ class MachineWritesViewModelTest {
         val vm = kit.viewModel()
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed()))
         assertIs<WriteResult.Refused>(vm.state.value.progress?.result)
         assertNull(vm.state.value.progress?.follow)
         assertTrue(vm.state.value.busy, "the actions stay disabled while the result is shown")
@@ -293,7 +295,7 @@ class MachineWritesViewModelTest {
         val vm = kit.viewModel()
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed()))
         assertIs<WriteResult.Accepted>(vm.state.value.progress?.result)
         assertTrue(vm.state.value.underWay)
         advanceTimeBy(10.seconds)
@@ -305,9 +307,20 @@ class MachineWritesViewModelTest {
         assertTrue(vm.state.value.busy)
     }
 
-    private fun MachineWritesViewModel.reboot(acknowledgedUnknown: String? = null) {
+    /** What ui-kit's sheet makes of the plan for [route] once its hostname is typed. */
+    private fun typed(
+        action: MachineActionKind = MachineActionKind.REBOOT,
+        route: Route.Machine = worker,
+        acknowledgedUnknown: String? = null,
+    ) = Confirmation.Typed(
+        route.hostname,
+        ShownWrite(route.cluster, WriteTarget(route.node, route.hostname, route.controlPlane), action),
+        acknowledgedUnknown,
+    )
+
+    private fun MachineWritesViewModel.reboot(acknowledgedUnknown: String? = null, route: Route.Machine = worker) {
         onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
-        onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname, acknowledgedUnknown = acknowledgedUnknown)))
+        onIntent(WriteIntent.Confirm(typed(route = route, acknowledgedUnknown = acknowledgedUnknown)))
     }
 
     /** Whatever the screen lets through: no sheet opens and nothing more is sent. */
@@ -318,7 +331,7 @@ class MachineWritesViewModelTest {
             vm.onIntent(WriteIntent.Start(kind))
             assertNull(vm.state.value.sheet, why)
         }
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname, acknowledgedUnknown = "attempt-1")))
+        vm.onIntent(WriteIntent.Confirm(typed(acknowledgedUnknown = "attempt-1")))
         assertEquals(1, session.writes.sent.size, why)
     }
 
@@ -418,7 +431,7 @@ class MachineWritesViewModelTest {
             assertNull(vm.state.value.sheet, "$action")
             kit.sessions.resume()
             assertNull(vm.state.value.sheet, "$action, after the unlock")
-            vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+            vm.onIntent(WriteIntent.Confirm(typed()))
             assertNull(vm.state.value.progress, "nothing is left to confirm")
         }
 
@@ -439,9 +452,13 @@ class MachineWritesViewModelTest {
         fun open(kind: MachineActionKind = MachineActionKind.REBOOT) {
             vm.onIntent(WriteIntent.OpenWindow)
             vm.onIntent(WriteIntent.Start(kind))
-            assertEquals("", vm.state.value.sheet?.typed)
-            vm.onIntent(WriteIntent.Type("talos-work"))
-            assertEquals("talos-work", vm.state.value.sheet?.typed)
+            val sheet = assertNotNull(vm.state.value.sheet)
+            val shown = assertIs<WritePlan.Ready>(sheet.plan).shown
+            assertEquals("", sheet.typed.of(shown))
+            sheet.typed.type(shown, "talos-work")
+            // What else changes on the screen leaves it.
+            vm.onIntent(WriteIntent.DismissNotice)
+            assertEquals("talos-work", vm.state.value.sheet?.typed?.of(shown))
         }
         open()
         vm.onIntent(WriteIntent.DismissSheet)
@@ -452,8 +469,7 @@ class MachineWritesViewModelTest {
         kit.sessions.resume()
         open()
         vm.onIntent(WriteIntent.DismissSheet)
-        vm.onIntent(WriteIntent.Type("late"))
-        assertNull(vm.state.value.sheet, "typing opens no sheet")
+        assertNull(vm.state.value.sheet)
     }
 
     /** The end of a sheet that was closed or confirmed is not the end of what came after it. */
@@ -483,7 +499,7 @@ class MachineWritesViewModelTest {
         runCurrent()
         assertNull(vm.state.value.access?.windowLeft)
         assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed()))
         assertEquals(WriteResult.NotSent(NotSentReason.NO_WINDOW), vm.state.value.progress?.result)
         assertTrue(kit.session.writes.sent.isEmpty())
     }
@@ -531,7 +547,7 @@ class MachineWritesViewModelTest {
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
         kit.window.closeAll()
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed()))
         assertEquals(WriteResult.NotSent(NotSentReason.NO_WINDOW), vm.state.value.progress?.result)
         assertTrue(kit.session.writes.sent.isEmpty())
         assertNull(vm.state.value.progress?.follow)
@@ -545,7 +561,7 @@ class MachineWritesViewModelTest {
         val vm = kit.viewModel()
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed()))
         assertEquals(WriteResult.Unknown("TIMEOUT"), vm.state.value.progress?.result)
         assertNotNull(vm.state.value.progress?.follow, "the node is watched anyway")
         assertTrue(vm.state.value.lastWrite?.unknown == true)
@@ -558,11 +574,11 @@ class MachineWritesViewModelTest {
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
         val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
         assertEquals("attempt-1", plan.previousUnknown?.attempt)
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed()))
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), vm.state.value.progress?.result)
         vm.onIntent(WriteIntent.DismissProgress)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname, acknowledgedUnknown = "attempt-1")))
+        vm.onIntent(WriteIntent.Confirm(typed(acknowledgedUnknown = "attempt-1")))
         assertIs<WriteResult.Accepted>(vm.state.value.progress?.result)
         assertEquals(2, kit.session.writes.sent.size)
     }
@@ -588,7 +604,7 @@ class MachineWritesViewModelTest {
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
         assertEquals(WritePlan.OtherMachine(worker.node, "talos-worker-1", "talos-cp-1"), vm.state.value.sheet?.plan)
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed()))
         assertEquals(emptyList(), kit.session.writes.sent)
         assertNull(vm.state.value.progress)
     }
@@ -610,7 +626,7 @@ class MachineWritesViewModelTest {
         val plan = assertIs<WritePlan.Ready>(vm.state.value.sheet?.plan)
         assertTrue(plan.target.controlPlane)
         assertNotNull(plan.etcd)
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed(route = worker.copy(controlPlane = true))))
         assertEquals(listOf(MachineWrite(worker.node, MachineAction.Reboot)), kit.session.writes.sent)
         assertEquals("talos-worker-1", kit.log.all.first().hostname)
     }
@@ -622,7 +638,7 @@ class MachineWritesViewModelTest {
         val vm = kit.viewModel()
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed()))
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
         assertNull(vm.state.value.sheet)
         runCurrent()
@@ -745,7 +761,7 @@ class MachineWritesViewModelTest {
         here.onIntent(WriteIntent.Start(MachineActionKind.SHUTDOWN))
         assertIs<WritePlan.Ready>(here.state.value.sheet?.plan)
         there.reboot()
-        here.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        here.onIntent(WriteIntent.Confirm(typed(MachineActionKind.SHUTDOWN, workerAgain)))
         assertEquals(WriteResult.NotSent(NotSentReason.EARLIER_WRITE), here.state.value.progress?.result)
         here.onIntent(WriteIntent.DismissProgress)
         assertFrozen(here, "the earlier write goes on")
@@ -794,7 +810,7 @@ class MachineWritesViewModelTest {
         advanceTimeBy(FollowMachineWrite.READY_FOR + 10.seconds)
         assertEquals(FollowStep.BACK, here.state.value.progress?.follow?.step)
         there.onIntent(WriteIntent.DismissProgress)
-        there.reboot()
+        there.reboot(route = workerAgain)
         assertIs<WriteResult.Accepted>(there.state.value.progress?.result)
         assertNull(here.state.value.viewable, "the open view is not the one the hold is about")
         here.onIntent(WriteIntent.DismissProgress)
@@ -814,7 +830,7 @@ class MachineWritesViewModelTest {
         val vm = kit.viewModel()
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.SHUTDOWN))
-        vm.onIntent(WriteIntent.Confirm(Confirmation.Typed(worker.hostname)))
+        vm.onIntent(WriteIntent.Confirm(typed(MachineActionKind.SHUTDOWN)))
         advanceTimeBy(1.minutes)
         assertEquals(FollowStep.OFF, vm.state.value.progress?.follow?.step)
         vm.onIntent(WriteIntent.DismissProgress)

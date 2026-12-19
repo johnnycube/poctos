@@ -1,6 +1,6 @@
 // What the compiler does NOT stop, so `WriteGateArchitectureTest` forbids it in every source: a suppression of the
 // error-level deprecation on Metro's generated factory, which calls a private `@Inject` constructor, and of the
-// opt-in error on the test entries and on the constructors of a confirmation. They compile; the identity of
+// opt-in error on the test entries, on the constructors of a confirmation and on what fills its typed text. They compile; the identity of
 // the one write authority is what still holds for the first two, the suppression rule for the last. And any
 // suppression not spelled in upper case: the compiler matches a suppressed name ignoring case
 // but raises ERROR_SUPPRESSION only for the upper-case spelling, so a lower-case INVISIBLE_REFERENCE opens a write
@@ -17,6 +17,8 @@ import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
+import io.github.johnnycube.poctos.domain.write.ShownWrite
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlin.time.Clock
 
@@ -34,10 +36,13 @@ fun window(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.MetroFact
 fun testWindow(v: ReauthProofVerifier, c: ClusterRepository) = WriteWindow.forTests(v, c)
 
 @Suppress("OPT_IN_USAGE_ERROR")
-fun typed() = Confirmation.Typed("talos-worker-2")
+fun typed(s: ShownWrite) = Confirmation.Typed("talos-worker-2", s)
 
 @Suppress("invisible_member", "invisible_reference")
 fun openWithoutReauth(window: WriteWindow, cluster: ClusterId) = window.open(cluster, window.lockEpoch)
 
 @Suppress("Opt_In_Usage_Error")
-fun typedToo() = Confirmation.Typed("talos-worker-2")
+fun typedToo(s: ShownWrite) = Confirmation.Typed("talos-worker-2", s)
+
+@Suppress("OPT_IN_USAGE_ERROR")
+fun prefilled(t: TypedText, s: ShownWrite) = t.type(s, s.target.hostname)

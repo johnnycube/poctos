@@ -13,6 +13,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.WriteTarget
+import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.feature.logs.LogsScreen
 import io.github.johnnycube.poctos.feature.logs.LogsState
@@ -95,8 +99,17 @@ class KeyboardPrivacyWiringTest {
     @Test
     fun theTypedHostnameAsksForBothFlags() {
         val attributes = attributesOf(TYPED_FIELD_TAG) {
-            val friction = WriteFriction.TypedHostname("talos-worker-2")
-            WriteConfirmation(friction, "Shut down talos-worker-2", "Keep running", onConfirm = {}, onCancel = {})
+            val plan = WritePlan.Ready(
+                cluster = ClusterId("c"),
+                clusterName = "homelab",
+                roles = listOf("os:admin"),
+                target = WriteTarget("10.20.0.22", "talos-worker-2", controlPlane = false),
+                action = MachineActionKind.SHUTDOWN,
+                friction = WriteFriction.TypedHostname("talos-worker-2"),
+                etcd = null,
+                previousUnknown = null,
+            )
+            WriteConfirmation(plan, TypedText(), "Keep running", onConfirm = {}, onCancel = {})
         }
         assertPrivate(attributes)
     }

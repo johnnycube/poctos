@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.ui.write
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -16,8 +17,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.WriteTarget
+import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
-import io.github.johnnycube.poctos.domain.write.WriteFriction
+import io.github.johnnycube.poctos.domain.write.ShownWrite
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.ui.testing.MarkingKeyboardPrivacy
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -31,25 +37,17 @@ import kotlin.time.Duration.Companion.minutes
 @OptIn(ExperimentalTestApi::class)
 class WriteConfirmationTest {
     private val confirmed = mutableListOf<Confirmation>()
+    private val typed = TypedText()
     private val privacy = MarkingKeyboardPrivacy()
 
     private fun test(
-        friction: WriteFriction,
-        acknowledged: String? = null,
-        action: String = ACTION,
+        plan: WritePlan.Ready,
         block: DesktopComposeUiTest.() -> Unit,
     ) = runDesktopComposeUiTest(width = 400, height = 900, testTimeout = 5.minutes) {
         setContent {
             PoctosTheme(ThemeVariant.DARK) {
                 privacy.Provide {
-                    WriteConfirmation(
-                        friction,
-                        action,
-                        "Keep running",
-                        onConfirm = { confirmed += it },
-                        onCancel = {},
-                        acknowledgedUnknown = acknowledged,
-                    )
+                    WriteConfirmation(plan, typed, "Keep running", onConfirm = { confirmed += it }, onCancel = {})
                 }
             }
         }
@@ -61,16 +59,13 @@ class WriteConfirmationTest {
      * would offer the cluster's machine names in other apps.
      */
     @Test
-    fun theTypedHostnameIsAPrivateField() = test(WriteFriction.TypedHostname("talos-worker-2")) {
+    fun theTypedHostnameIsAPrivateField() = test(plan()) {
         onNode(hasTestTag(TYPED_FIELD_TAG) and hasAnyAncestor(hasTestTag(MarkingKeyboardPrivacy.PRIVATE_KEYBOARD_TAG))).assertExists()
         assertEquals(1, privacy.wrapped)
     }
 
     @Test
-    fun onlyTheExactHostnameConfirmsAndCarriesTheUnknownAttempt() = test(
-        WriteFriction.TypedHostname("talos-worker-2"),
-        acknowledged = "attempt-7",
-    ) {
+    fun onlyTheExactHostnameConfirmsAndCarriesWhatTheSheetShowed() = test(plan(unknown = "attempt-7")) {
         val field = onNode(hasSetTextAction())
         field.performTextInput("Talos-worker-2")
         actionButton().assertIsNotEnabled()
@@ -80,52 +75,57 @@ class WriteConfirmationTest {
         actionButton().assertIsEnabled().performClick()
         assertEquals("talos-worker-2", assertIs<Confirmation.Typed>(confirmed.single()).text)
         assertEquals("attempt-7", confirmed.single().acknowledgedUnknown)
+        val worker = WriteTarget("10.20.0.22", "talos-worker-2", controlPlane = false)
+        assertEquals(ShownWrite(ClusterId("lab"), worker, MachineActionKind.REBOOT), confirmed.single().shown)
     }
 
-    /** The caller keeps the text: a field made again has what the caller gives it, and nothing from a saved state. */
+    /** The caller keeps the text with its sheet: a field made again has it, a new sheet nothing, and nothing from a saved state. */
     @Test
     fun theTypedTextIsTheCallersToKeep() = runDesktopComposeUiTest(width = 400, height = 900) {
-        var kept = ""
+        val plan = plan()
+        var kept = TypedText()
         val tester = RecreationTester(this)
         tester.setContent {
-            PoctosTheme(ThemeVariant.DARK) {
-                WriteConfirmation(WriteFriction.TypedHostname("talos-worker-2"), ACTION, "Keep running", {}, {}, typed = kept, onTyped = { kept = it })
-            }
+            PoctosTheme(ThemeVariant.DARK) { WriteConfirmation(plan, kept, "Keep running", {}, {}) }
         }
         onNode(hasSetTextAction()).performTextInput("talos-worker-2")
-        assertEquals("talos-worker-2", kept)
+        assertEquals("talos-worker-2", kept.of(plan.shown))
         tester.recreate()
         actionButton().assertIsEnabled()
-        kept = ""
+        kept = TypedText()
         tester.recreate()
         actionButton().assertIsNotEnabled()
     }
 
-    /** Reboot and shutdown ask for the same name: what was typed for the one must not confirm the other. */
+    /** Reboot and shutdown ask for the same name: what was typed for the one confirms neither the other nor the next sheet. */
     @Test
-    fun aNameTypedForOneActionDoesNotConfirmTheOther() = runDesktopComposeUiTest(width = 400, height = 900) {
-        var action by mutableStateOf("Shut down talos-worker-2")
+    fun aNameTypedInOneSheetConfirmsNoOther() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var plan by mutableStateOf(plan(MachineActionKind.SHUTDOWN), referentialEqualityPolicy())
         setContent {
-            PoctosTheme(ThemeVariant.DARK) {
-                WriteConfirmation(WriteFriction.TypedHostname("talos-worker-2"), action, "Keep running", {}, {})
-            }
+            PoctosTheme(ThemeVariant.DARK) { WriteConfirmation(plan, typed, "Keep running", {}, {}) }
         }
         onNode(hasSetTextAction()).performTextInput("talos-worker-2")
-        action = ACTION
+        plan = plan()
+        waitForIdle()
+        actionButton().assertIsNotEnabled()
+        onNode(hasSetTextAction()).performTextInput("talos-worker-2")
+        actionButton().assertIsEnabled()
+        // Opened again for the same reboot, by a screen that kept the text.
+        plan = plan()
         waitForIdle()
         actionButton().assertIsNotEnabled()
     }
 
     /** A machine without a name is confirmed by nothing, not by typing nothing. */
     @Test
-    fun aBlankHostnameIsNeverConfirmed() = test(WriteFriction.TypedHostname(""), action = "Shut down") {
-        onNode(hasText("Shut down") and hasClickAction()).assertIsNotEnabled()
+    fun aBlankHostnameIsNeverConfirmed() = test(plan(MachineActionKind.SHUTDOWN, hostname = "")) {
+        onNode(hasText("Shut down", substring = true) and hasClickAction()).assertIsNotEnabled()
     }
 
     /** The label carries a hostname from the cluster; a direction override is shown, and spoken, as its code point. */
     @Test
     fun theLabelShowsAndSpeaksAHostnameAsUntrustedText() =
-        test(WriteFriction.TypedHostname("talos-\u202Erekrow"), action = "Shut down talos-\u202Erekrow") {
+        test(plan(MachineActionKind.SHUTDOWN, hostname = "talos-\u202Erekrow")) {
             onNode(hasSetTextAction()).performTextInput("talos-\u202Erekrow")
             onNode(hasText("Shut down talos-‹U+202E›rekrow") and hasClickAction()).assertIsEnabled()
         }

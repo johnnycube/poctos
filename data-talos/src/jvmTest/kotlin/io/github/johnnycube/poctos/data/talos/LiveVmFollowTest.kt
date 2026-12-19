@@ -28,13 +28,10 @@ import io.github.johnnycube.poctos.domain.usecase.write.FollowState
 import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
-import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
-import io.github.johnnycube.poctos.domain.write.WriteDecisions
-import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -123,10 +120,7 @@ class LiveVmFollowTest {
             val target = WriteTarget(member.node, member.hostname, controlPlane = true)
             for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
                 val planned = plan(cluster.id, target, action.kind)
-                val confirmation = when (val friction = WriteDecisions.friction(action.kind, target)) {
-                    is WriteFriction.TypedHostname -> Confirmation.Typed(friction.hostname)
-                }
-                val sent = send(cluster.id, target, action, confirmation)
+                val sent = send(cluster.id, target, action, typed(cluster.id, target, action))
                 say("${action.kind} of ${member.hostname} (${member.node}): plan $planned, send $sent, log ${log.all.last().outcome}")
                 assertEquals(WritePlan.Refused(EtcdRisk.OnlyControlPlane), planned)
                 assertEquals(WriteResult.NotSent(NotSentReason.ETCD_QUORUM), sent)

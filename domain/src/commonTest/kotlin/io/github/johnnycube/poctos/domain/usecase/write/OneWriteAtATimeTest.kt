@@ -18,7 +18,6 @@ import io.github.johnnycube.poctos.domain.model.WriteTarget
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
-import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.MachineHolds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -80,7 +79,8 @@ class OneWriteAtATimeTest {
         target: WriteTarget = worker,
         through: ClusterId = kit.cluster.id,
         acknowledged: String? = null,
-    ): WriteResult = this(through, target, MachineAction.Reboot, Confirmation.Typed(target.hostname, acknowledgedUnknown = acknowledged))
+    ): WriteResult =
+        this(through, target, MachineAction.Reboot, typed(through, target, MachineAction.Reboot, acknowledgedUnknown = acknowledged))
 
     private fun sentBy(id: ClusterId = kit.cluster.id) = kit.sessions.session(id).writes.sent.size
 
@@ -101,7 +101,7 @@ class OneWriteAtATimeTest {
         openWindow()
         assertIs<WriteResult.Accepted>(send.reboot())
         assertEquals(earlier, send.reboot())
-        assertEquals(earlier, send(kit.cluster.id, worker, MachineAction.Shutdown, Confirmation.Typed(worker.hostname)))
+        assertEquals(earlier, send(kit.cluster.id, worker, MachineAction.Shutdown, typed(kit.cluster.id, worker, MachineAction.Shutdown)))
         assertEquals(1, sentBy())
         assertEquals(ActionOutcome.NOT_SENT to "EARLIER_WRITE", kit.log.all.last().let { it.outcome to it.detail })
         assertEquals(kit.cluster.caFingerprint, kit.log.all.first().ca)
@@ -319,9 +319,9 @@ class OneWriteAtATimeTest {
         fresh.log.append(log)
         fresh.openWindow()
         val app = fresh.send()
-        val unnamed = Confirmation.Typed(worker.hostname)
+        val unnamed = typed(kit.cluster.id, worker, MachineAction.Reboot)
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), app(fresh.cluster.id, worker, MachineAction.Reboot, unnamed))
-        val named = Confirmation.Typed(worker.hostname, acknowledgedUnknown = log.attempt)
+        val named = typed(kit.cluster.id, worker, MachineAction.Reboot, acknowledgedUnknown = log.attempt)
         assertIs<WriteResult.Accepted>(app(fresh.cluster.id, worker, MachineAction.Reboot, named))
     }
 
@@ -344,7 +344,7 @@ class OneWriteAtATimeTest {
         val old = WriteKit()
         kit.log.all.forEach { old.log.append(it.copy(ca = null)) }
         old.openWindow()
-        assertEquals(earlier, old.send()(old.cluster.id, worker, MachineAction.Reboot, Confirmation.Typed(worker.hostname)))
+        assertEquals(earlier, old.send()(old.cluster.id, worker, MachineAction.Reboot, typed(old.cluster.id, worker, MachineAction.Reboot)))
     }
 
     // The wall clock.
@@ -466,7 +466,9 @@ class OneWriteAtATimeTest {
         ObserveWriteHold(kit.clusters, kit.holds)(ClusterId("lab-again"), worker).test {
             assertNull(awaitItem())
             kit.session.writes.hold = CompletableDeferred()
-            val sending = backgroundScope.launch { kit.send()(kit.cluster.id, worker, MachineAction.Shutdown, Confirmation.Typed(worker.hostname)) }
+            val sending = backgroundScope.launch {
+                kit.send()(kit.cluster.id, worker, MachineAction.Shutdown, typed(kit.cluster.id, worker, MachineAction.Shutdown))
+            }
             assertEquals(false, awaitItem()?.accepted)
             kit.session.writes.release()
             sending.join()
@@ -493,7 +495,7 @@ class OneWriteAtATimeTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.openWindow()
         val send = kit.send()
-        suspend fun reboot() = send(kit.cluster.id, worker, MachineAction.Reboot, Confirmation.Typed(worker.hostname))
+        suspend fun reboot() = send(kit.cluster.id, worker, MachineAction.Reboot, typed(kit.cluster.id, worker, MachineAction.Reboot))
         assertIs<WriteResult.Accepted>(reboot())
         kit.session.statusScript[worker.node] = ArrayDeque(listOf(rebooting, running))
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
@@ -507,7 +509,8 @@ class OneWriteAtATimeTest {
 
     private suspend fun TestScope.shutDown(kit: WriteKit, vararg looks: Outcome<MachineStatus>): FollowState {
         kit.openWindow()
-        assertIs<WriteResult.Accepted>(kit.send()(kit.cluster.id, worker, MachineAction.Shutdown, Confirmation.Typed(worker.hostname)))
+        val shutdown = typed(kit.cluster.id, worker, MachineAction.Shutdown)
+        assertIs<WriteResult.Accepted>(kit.send()(kit.cluster.id, worker, MachineAction.Shutdown, shutdown))
         kit.session.statusScript[worker.node] = ArrayDeque(looks.toList())
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         return follow(kit.cluster.id, worker.node, follow.start(kit.cluster.id, worker.node, MachineActionKind.SHUTDOWN))
@@ -518,7 +521,7 @@ class OneWriteAtATimeTest {
     @Test
     fun aMachineThatReadsOffIsStillHeld() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
-        suspend fun reboot() = kit.send()(kit.cluster.id, worker, MachineAction.Reboot, Confirmation.Typed(worker.hostname))
+        suspend fun reboot() = kit.send()(kit.cluster.id, worker, MachineAction.Reboot, typed(kit.cluster.id, worker, MachineAction.Reboot))
         val off = shutDown(kit, status(MachineStage.SHUTTING_DOWN), gone)
         assertEquals(FollowStep.OFF, off.step)
         kit.openWindow()
@@ -657,7 +660,7 @@ class OneWriteAtATimeTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.openWindow()
         val send = kit.send()
-        suspend fun reboot() = send(kit.cluster.id, worker, MachineAction.Reboot, Confirmation.Typed(worker.hostname))
+        suspend fun reboot() = send(kit.cluster.id, worker, MachineAction.Reboot, typed(kit.cluster.id, worker, MachineAction.Reboot))
         assertIs<WriteResult.Accepted>(reboot())
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val first = follow.start(kit.cluster.id, worker.node, MachineActionKind.REBOOT)
@@ -675,7 +678,7 @@ class OneWriteAtATimeTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.openWindow()
         val send = kit.send()
-        suspend fun reboot() = send(kit.cluster.id, worker, MachineAction.Reboot, Confirmation.Typed(worker.hostname))
+        suspend fun reboot() = send(kit.cluster.id, worker, MachineAction.Reboot, typed(kit.cluster.id, worker, MachineAction.Reboot))
         assertIs<WriteResult.Accepted>(reboot())
         kit.session.statusScript[worker.node] = ArrayDeque(listOf(gone, running))
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
@@ -689,7 +692,8 @@ class OneWriteAtATimeTest {
     fun aFollowTakenOverEndsTheHoldToo() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.openWindow()
-        assertIs<WriteResult.Accepted>(kit.send()(kit.cluster.id, worker, MachineAction.Reboot, Confirmation.Typed(worker.hostname)))
+        val reboot = typed(kit.cluster.id, worker, MachineAction.Reboot)
+        assertIs<WriteResult.Accepted>(kit.send()(kit.cluster.id, worker, MachineAction.Reboot, reboot))
         val holds = MachineHolds(kit.log, kit.time, testScheduler.timeSource)
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, holds)
         val hold = assertNotNull(holds.of(machine))

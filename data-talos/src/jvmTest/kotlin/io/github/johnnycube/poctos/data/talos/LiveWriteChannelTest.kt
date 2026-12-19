@@ -22,12 +22,10 @@ import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
-import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
-import io.github.johnnycube.poctos.domain.write.WriteFriction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -271,14 +269,14 @@ class LiveWriteChannelTest {
             for (action in ACTIONS) {
                 val shown = WriteTarget(worker.node, worker.hostname, controlPlane = true)
                 assertIs<WritePlan.NotAllowed>(bench.plan(readOnly.id, shown, action.kind), "read-only ${action.kind}")
-                val notSent = bench.sendMachineWrite(readOnly.id, shown, action, confirmationFor(WriteDecisions.friction(action.kind, shown)))
+                val notSent = bench.sendMachineWrite(readOnly.id, shown, action, typed(readOnly.id, shown, action))
                 assertEquals(WriteResult.NotSent(NotSentReason.NOT_ALLOWED), notSent, "read-only ${action.kind}")
 
                 val ready = bench.ready(worker, action.kind)
                 val strictest = WriteDecisions.friction(action.kind, ready.target, readOnly, registrations)
                 assertEquals(strictest, ready.friction, "writable ${action.kind}")
                 assertEquals(WriteDecisions.friction(action.kind, ready.target, writable, registrations), ready.friction)
-                val blank = bench.sendMachineWrite(writable.id, ready.target, action, Confirmation.Typed(""))
+                val blank = bench.sendMachineWrite(writable.id, ready.target, action, typed(writable.id, ready.target, action, ""))
                 assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), blank, "writable ${action.kind}, nothing typed")
                 val result = bench.send(ready)
                 println("two registrations, ${action.kind}: friction ${ready.friction}, read-only $notSent, writable $result")
@@ -315,7 +313,9 @@ class LiveWriteChannelTest {
         suspend fun ready(member: ClusterMember, kind: MachineActionKind): WritePlan.Ready =
             assertIs<WritePlan.Ready>(plan(cluster, WriteTarget(member.node, member.hostname, controlPlane = true), kind), "${member.hostname} $kind")
 
-        suspend fun send(ready: WritePlan.Ready): WriteResult = sendMachineWrite(cluster, ready.target, actionOf(ready.action), confirmationFor(ready.friction))
+        suspend fun send(ready: WritePlan.Ready): WriteResult = actionOf(ready.action).let { action ->
+            sendMachineWrite(cluster, ready.target, action, typed(cluster, ready.target, action))
+        }
 
         /** Talos answered the attempt: it left, the check allowed it. */
         fun assertTalosAnswered(kind: MachineActionKind, result: WriteResult, label: String) {
@@ -464,10 +464,6 @@ class LiveWriteChannelTest {
             if (ACTIONS.all { live.roles.allows(it.kind) }) live.roles else TalosRoles(setOf(TalosRole.ADMIN))
 
         fun actionOf(kind: MachineActionKind): MachineAction = ACTIONS.first { it.kind == kind }
-
-        fun confirmationFor(friction: WriteFriction): Confirmation = when (friction) {
-            is WriteFriction.TypedHostname -> Confirmation.Typed(friction.hostname)
-        }
 
         fun AutoCloseable.closeQuietly() {
             try {

@@ -16,12 +16,9 @@ import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.usecase.write.EtcdRisk
 import io.github.johnnycube.poctos.domain.usecase.write.PlanMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
-import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
-import io.github.johnnycube.poctos.domain.write.WriteDecisions
-import io.github.johnnycube.poctos.domain.write.WriteFriction
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,7 +78,7 @@ class LiveTalosWritesTest {
                         val label = "${member.hostname} (${member.node}) ${action.kind}, recorded ${recorded.names}"
                         if (!recorded.allows(action.kind)) {
                             assertIs<WritePlan.NotAllowed>(planned, label)
-                            val notSent = send(cluster.id, shown, action, confirmationFor(WriteDecisions.friction(action.kind, shown)))
+                            val notSent = send(cluster.id, shown, action, typed(cluster.id, shown, action))
                             assertEquals(WriteResult.NotSent(NotSentReason.NOT_ALLOWED), notSent, label)
                             println("$label: not allowed by the gate, nothing sent")
                             continue
@@ -90,14 +87,14 @@ class LiveTalosWritesTest {
                             // etcd would not survive it; on a cluster of one control plane node that is the only one.
                             assertEquals(true, member.machineType.isControlPlane, label)
                             if (controlPlanes == 1) assertEquals(WritePlan.Refused(EtcdRisk.OnlyControlPlane), planned, label)
-                            val notSent = send(cluster.id, shown, action, confirmationFor(WriteDecisions.friction(action.kind, shown)))
+                            val notSent = send(cluster.id, shown, action, typed(cluster.id, shown, action))
                             assertEquals(WriteResult.NotSent(NotSentReason.ETCD_QUORUM), notSent, label)
                             assertEquals(ActionOutcome.NOT_SENT, log.all.last().outcome, label)
                             println("$label: refused for etcd (${planned.risk}), nothing sent")
                             continue
                         }
                         val ready = assertIs<WritePlan.Ready>(planned, label)
-                        val result = send(cluster.id, ready.target, action, confirmationFor(ready.friction))
+                        val result = send(cluster.id, ready.target, action, typed(cluster.id, ready.target, action))
                         println("$label: $result")
                         val failure = assertIs<WriteResult.Refused>(result, label).failure
                         if (certificateAllows) {
@@ -112,9 +109,5 @@ class LiveTalosWritesTest {
                 sessions.disposeAll()
             }
         }
-    }
-
-    private fun confirmationFor(friction: WriteFriction): Confirmation = when (friction) {
-        is WriteFriction.TypedHostname -> Confirmation.Typed(friction.hostname)
     }
 }

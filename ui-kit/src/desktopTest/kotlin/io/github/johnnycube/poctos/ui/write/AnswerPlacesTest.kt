@@ -26,7 +26,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
-import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.ui.chips.DestructiveButton
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.WayOutAndAct
@@ -95,7 +94,7 @@ class AnswerPlacesTest {
                         Overlay("Reboot machine", placement(window.size), onDismiss = {}, heightFraction = 0.9f) {
                             Column(Modifier.padding(20.dp)) {
                                 Text("Its pods stop and it restarts; it is usually back in a few minutes.")
-                                WriteConfirmation(WriteFriction.TypedHostname(host), "Reboot $host", OUT, {}, {}, typed = host)
+                                plan(hostname = host).let { WriteConfirmation(it, typedFor(it), OUT, {}, {}) }
                             }
                         }
                     }
@@ -149,7 +148,7 @@ class AnswerPlacesTest {
                 Overlay("Reboot machine", OverlayPlacement.BOTTOM_SHEET, onDismiss = {}, heightFraction = 0.9f) {
                     Column(Modifier.padding(20.dp)) {
                         repeat(8) { Text("It is usually back in a few minutes.") }
-                        WriteConfirmation(WriteFriction.TypedHostname(HOST), "Reboot $HOST", OUT, {}, {}, typed = HOST)
+                        plan(hostname = HOST).let { WriteConfirmation(it, typedFor(it), OUT, {}, {}) }
                     }
                 }
             }

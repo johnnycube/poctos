@@ -2,6 +2,7 @@
 package io.github.johnnycube.poctos.ui.canary
 
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.ShownWrite
 
-fun typedAfterUnknown() = Confirmation.Typed("talos-worker-2", acknowledgedUnknown = "attempt-1")
-fun typed() = Confirmation.Typed("talos-worker-2")
+fun typedAfterUnknown(s: ShownWrite) = Confirmation.Typed("talos-worker-2", s, acknowledgedUnknown = "attempt-1")
+fun typed(s: ShownWrite) = Confirmation.Typed("talos-worker-2", s)

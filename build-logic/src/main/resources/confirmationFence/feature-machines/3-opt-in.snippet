@@ -5,10 +5,11 @@
 package io.github.johnnycube.poctos.feature.machines.canary
 
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.ShownWrite
 
 @OptIn(io.github.johnnycube.poctos.domain.write.ConfirmationMaker::class) // expect: INVISIBLE_REFERENCE
-fun optedIn() = Confirmation.Typed("talos-worker-2")
+fun optedIn(s: ShownWrite) = Confirmation.Typed("talos-worker-2", s)
 
 @Suppress("INVISIBLE_REFERENCE") // expect: ERROR_SUPPRESSION
 @OptIn(io.github.johnnycube.poctos.domain.write.ConfirmationMaker::class)
-fun suppressed() = Confirmation.Typed("talos-worker-2")
+fun suppressed(s: ShownWrite) = Confirmation.Typed("talos-worker-2", s)

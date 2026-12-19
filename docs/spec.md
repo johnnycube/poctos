@@ -1449,8 +1449,8 @@ the user sees, and never sending a write twice.
 
 `SendMachineWrite` is the only way a write reaches a machine.
 
-1. It loads the cluster itself, checks the role and that the confirmation answers the action's friction, and that no
-   earlier write holds the machine (see "One write at a time" below). A confirmation is made only by the ui-kit sheet
+1. It loads the cluster itself, checks the role, that the confirmation was given for this very write and answers the
+   action's friction, and that no earlier write holds the machine (see "One write at a time" below). A confirmation is made only by the ui-kit sheet
    (`Confirmation.Typed`).
 2. It asks the window for a `WriteTicket`: single-use, for this cluster, node and action, valid 15 seconds, and bound
    to the lock epoch and to the window it was confirmed in. No window, no ticket: nothing is sent. The window, the
@@ -1492,7 +1492,9 @@ A window that ends by its time or at the app's background closes no sheet: the u
 send says that the window closed and sends nothing.
 
 The typed hostname is in no saved state. It lives with its sheet, in `MachineWritesViewModel`: a rotation keeps it, and a
-closed sheet, a lock and the end of the process lose it, so the next sheet always asks for the whole name.
+closed sheet, a lock and the end of the process lose it, so the next sheet always asks for the whole name. It is held as a
+`TypedText`, which only the sheet's field in `ui-kit` can fill and which belongs to that one sheet: another one, for the
+same write too, starts empty even if a screen kept the text.
 
 One tap sends one write: the sheet closes into the progress view before the call starts.
 
@@ -1558,7 +1560,8 @@ checked at run time. Every ticket records the window that minted it; the write c
 (`issuedBy(window)`, by `===`), so for a ticket of any other window nothing is sent, whoever built that window (a
 feature, a test fixture, Metro's generated factory under a suppression). The authority reads its own inputs:
 `ticket(cluster, target, action, confirmation)` loads the cluster from the window's own repository, checks the
-certificate's role and that the confirmation answers the action's friction, and spends the confirmation, so a second
+certificate's role, that the confirmation carries this very write (registration, node, hostname, type of machine and action) and
+that it answers the action's friction, and spends the confirmation, so a second
 `SendMachineWrite` with a repository that makes a reader certificate an admin, or that skips the friction, gets no
 ticket. The window mints only inside itself, with itself as issuer: the ticket's factory has no issuer parameter.
 Constructor visibility is defence in depth, not the guarantee: tickets and open windows have private constructors with
@@ -1728,9 +1731,10 @@ in plain literals: no bracket form `@[Suppress(…)]`, no use-site target, no qu
 outside `domain` but data-db's `DriverLock` (an `expect` class actualised by an alias of a kind of confirmation would
 make one without the marker; the scan finds the modifier itself, without comments and
 strings, so no annotation, nested argument or `@[…]` between it and the declaration hides one); reflection and the Java class list; and the build-file text
-rules with `checkSourceFolders`. Inside `ui-kit`, that only its confirmation sheet makes a `Confirmation`
-(the compiler keeps the constructors to the module, below). The window checks a typed hostname against the target the caller names; that
-the target's hostname belongs to its node is what `SendMachineWrite` asks the node right before the send (step 3), not
+rules with `checkSourceFolders`. Inside `ui-kit`, that only its confirmation sheet makes a `Confirmation` and fills its
+typed text (the compiler keeps both to the module, below), and that the sheet shows the plan whose write it puts into the
+confirmation. The window compares the write the caller names with the one the sheet showed, in every part; that the target's
+hostname belongs to its node is what `SendMachineWrite` asks the node right before the send (step 3), not
 the window. A second gateway or write channel built with a second window would accept that window's tickets;
 `TalosSessionFactory` takes the write channel as a constructor argument, `TalosWriteChannels` has a private
 constructor, and only the graph builds the ones the app uses, which `onlyTheGraphBuildsTheGateway` checks: outside the
@@ -1745,14 +1749,17 @@ an error.
 
 **Confirmations come from the confirmation sheet.** What the user did, today always a
 typed hostname, is a `Confirmation`, and only `ui-kit`'s confirmation sheet (`WriteConfirmation`) makes one; the
-machines feature passes it on. The typed hostname's field, and the log's filter (technical text that may name a host
+machines feature passes it on. The sheet takes one `WritePlan.Ready` and reads all of it there: the action and the machine on
+its button, the name to type, and the write the confirmation carries (`ShownWrite`: registration, node, hostname, type of
+machine, action). So a screen that mixes up the action or the machine of a confirmation sends nothing. The typed hostname's field, and the log's filter (technical text that may name a host
 or a secret, with autocorrect off), ask the keyboard not to learn what is typed, through `ui-kit`'s `KeyboardPrivacy`,
 pock8s's, which the Android app provides at its root (`ProvideKeyboardPrivacy`); no other module provides or implements
 one (`KeyboardPrivacyProvidersTest`). It sets `IME_FLAG_NO_PERSONALIZED_LEARNING` and `TYPE_TEXT_FLAG_NO_SUGGESTIONS`,
 and both are requests: on an emulator Gboard went into its incognito mode in the log's filter and still showed its
 strip of suggestions (13 December 2026), so poctos promises no keyboard without suggestions.
 
-The compiler enforces that only the sheet makes one: every kind (`Typed` is the only one) is a final class whose constructor carries
+The compiler enforces that only the sheet makes one, and that only its field fills the typed name (`TypedText.type` carries the
+same marker, so no screen can fill it in for the user): every kind (`Typed` is the only one) is a final class whose constructor carries
 the domain's internal opt-in marker `ConfirmationMaker` (level error), none is a data class (a `copy` would make one
 without the constructor), and `Confirmation` is sealed. No source outside `domain` can name an internal marker, so
 `@OptIn` of it fails with an invisible reference, whose suppression the build makes an error when it is spelled in
@@ -1763,15 +1770,15 @@ in, set by `ui-kit`'s build file and, for every test compilation by its own name
 compilations included (opt-in is checked by the compiler's front end on every target, unlike the write fence's
 classpath). The canary `checkConfirmationFence` compiles the forgeries against `feature-machines`'s own classpath and
 arguments (the constructor, a type alias, an import alias, references, `@OptIn`, its suppression, a kind or subclass of
-the feature's own, `copy`, destructuring and spending a confirmation again) and requires each error; `ui-kit` compiles
+the feature's own, `copy`, destructuring, spending a confirmation again, and filling in the typed name) and requires each error; `ui-kit` compiles
 their twins; `WriteFenceReportsTest` pins both corpora. What stays a scan: a suppression of the opt-in error (`OPT_IN_*`,
 which the compiler accepts; the suppression rule), a suppression of the invisible reference in any spelling but upper
 case (the same rule), an `expect` class actualised by a type alias of a kind
 (`noMainCodeOutsideTheDomainAliasesAnExpectedClass`; latent here, as an `actual typealias` refuses the kind's default
 argument), the flag's two build-file lines and the marker named only where it
-is declared and in those two build files, and inside `ui-kit` the one file that makes confirmations (kept as the second
-wall). The run-time checks are unchanged: `SendMachineWrite` spends a confirmation the first time it takes it, and the
-window requires it to answer the friction it decides from its own repository.
+is declared and in those two build files, and inside `ui-kit` the one file that makes confirmations and fills the typed name (kept as the second
+wall). At run time `SendMachineWrite` spends a confirmation the first time it takes it, and both it and the
+window require that it was given for this very write and answers the friction they decide from their own repository.
 Its internal `readOnly()`, for the R8 probe of `MinifiedGatewayTest`, has no write channel, and its sessions send nothing.
 
 Only `SendMachineWrite` touches a session's `MachineWrites`, only the window mints tickets, only `OpenWriteWindow` opens

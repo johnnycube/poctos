@@ -47,4 +47,17 @@ class WriteDecisionsTest {
             assertEquals(own, WriteDecisions.friction(kind, target, labAgain, listOf(lab, labAgain, edge)), "$kind, through the second one")
         }
     }
+
+    /** The typed text is one sheet's: a screen that kept it for the next sheet, of the same write too, has nothing typed. */
+    @Test
+    fun whatWasTypedInOneSheetIsInNoOther() {
+        val typed = TypedText()
+        val sheet = ShownWrite(lab.id, target, MachineActionKind.REBOOT)
+        assertEquals("", typed.of(sheet))
+        typed.type(sheet, target.hostname)
+        assertEquals(target.hostname, typed.of(sheet))
+        assertEquals("", typed.of(sheet.copy()), "the next sheet, for the same write")
+        assertEquals("", typed.of(sheet.copy(action = MachineActionKind.SHUTDOWN)))
+        assertEquals("TypedText", "$typed", "no name in a log")
+    }
 }

@@ -9,8 +9,11 @@ import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.ShownWrite
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteWindow
 
 suspend fun fixture(c: ClusterId, w: MachineWrite) = TestWriteAuthority().ticket(c, w)
 fun direct() = WriteWindow.forTests(FakeReauth(), FakeClusterRepository())  // expect: OPT_IN_USAGE_ERROR
-fun confirmed() = Confirmation.Typed("talos-worker-2", acknowledgedUnknown = "attempt-1")
+fun confirmed(s: ShownWrite) = Confirmation.Typed("talos-worker-2", s, acknowledgedUnknown = "attempt-1")
+fun filled(s: ShownWrite) = TypedText().also { it.type(s, "talos-worker-2") }

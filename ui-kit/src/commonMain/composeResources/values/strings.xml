@@ -90,6 +90,8 @@
     <string name="key_back">Close or go back</string>
 
     <!-- The confirmation of a write (spec, "Writes"). -->
+    <string name="write_reboot_named">Reboot %1$s</string>
+    <string name="write_shutdown_named">Shut down %1$s</string>
     <string name="write_type_hostname">Type the hostname to confirm:</string>
     <string name="write_type_label">Hostname</string>
     <string name="write_window_description">Write window open, %1$s left</string>

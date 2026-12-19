@@ -55,7 +55,7 @@ internal sealed interface Minted {
  * The app's one write authority: only this class mints [WriteTicket]s ([ticket]), with itself as their issuer, and the
  * write channel's `MachineWrites` is built with the graph's window and refuses a ticket of any other ([WriteTicket.issuedBy]);
  * that identity is the guarantee. The window reads every input of a ticket itself: the cluster and its role from
- * [clusters], the graph's repository, and whether the confirmation answers the action's friction, so a second
+ * [clusters], the graph's repository, and whether the confirmation is this write's and answers its friction, so a second
  * `SendMachineWrite` with a repository of its own cannot lower either. The private constructor is defence in depth (a
  * type alias cannot reach it; Metro's generated factory can, behind an error-level deprecation no module may suppress).
  * Tests build theirs through `domain-testing`'s `TestWriteAuthority` ([forTests]).
@@ -112,14 +112,15 @@ class WriteWindow private constructor(
     /**
      * The ticket for [action] on [target] in [cluster], bound to the window open now and to the lock epoch, or why there
      * is none. Called once per confirmation, by `SendMachineWrite` alone. The window decides from its own reading: the
-     * cluster and its certificate's role from [clusters], and that [confirmation] answers the action's friction; then it
-     * spends the confirmation, so it never mints a second ticket.
+     * cluster and its certificate's role from [clusters], that [confirmation] was given for this very write (the cluster, the
+     * machine and the action its sheet showed), and that it answers the action's friction; then it spends the confirmation, so
+     * it never mints a second ticket.
      */
     internal suspend fun ticket(cluster: ClusterId, target: WriteTarget, action: MachineAction, confirmation: Confirmation): Minted {
         val config = clusters.find(cluster) ?: return Minted.Denied(NotSentReason.SESSION, TalosFailure.UnknownCluster(cluster))
         if (!config.identity.roles.allows(action.kind)) return Minted.Denied(NotSentReason.NOT_ALLOWED)
         val friction = WriteDecisions.friction(action.kind, target, config, clusters.observeAll().first())
-        if (!confirmation.answers(friction)) return Minted.Denied(NotSentReason.NOT_CONFIRMED)
+        if (!confirmation.confirms(ShownWrite(cluster, target, action.kind), friction)) return Minted.Denied(NotSentReason.NOT_CONFIRMED)
         if (!confirmation.spend()) return Minted.Denied(NotSentReason.NOT_CONFIRMED)
         val window = current(cluster) ?: return Minted.Denied(NotSentReason.NO_WINDOW)
         return Minted.Issued(mint(cluster, MachineWrite(target.node, action), window.session, ConfirmedServer.of(config)))

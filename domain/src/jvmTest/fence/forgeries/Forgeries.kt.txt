@@ -13,6 +13,8 @@ import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.usecase.write.SendMachineWrite
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.ShownWrite
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.ConfirmedServer
 import io.github.johnnycube.poctos.domain.write.OpenWindow
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
@@ -80,10 +82,16 @@ fun claimed(t: WriteTicket, w: WriteWindow) = t.claim(w)  // expect: UNRESOLVED_
 // A confirmation is made by ui-kit's confirmation sheet alone: no constructor, no
 // alias, no reference, no kind or subclass of its own, and no opt-in by annotation outside `domain`.
 typealias Firm = Confirmation.Typed
-fun confirmationTyped() = Confirmation.Typed("talos-worker-2")  // expect: OPT_IN_USAGE_ERROR
-fun confirmationAlias() = Firm("talos-worker-2")  // expect: OPT_IN_USAGE_ERROR
+fun confirmationTyped(s: ShownWrite) = Confirmation.Typed("talos-worker-2", s)  // expect: OPT_IN_USAGE_ERROR
+fun confirmationAlias(s: ShownWrite) = Firm("talos-worker-2", s)  // expect: OPT_IN_USAGE_ERROR
 fun confirmationReference() = Confirmation::Typed  // expect: OPT_IN_USAGE_ERROR
-class OwnConfirmation : Confirmation(null)  // expect: SEALED_INHERITOR_IN_DIFFERENT_MODULE, SEALED_INHERITOR_IN_DIFFERENT_PACKAGE
-class FirmerTyped : Confirmation.Typed("talos-worker-2")  // expect: FINAL_SUPERTYPE, OPT_IN_USAGE_ERROR
+class OwnConfirmation(s: ShownWrite) : Confirmation(s, null)  // expect: SEALED_INHERITOR_IN_DIFFERENT_MODULE, SEALED_INHERITOR_IN_DIFFERENT_PACKAGE
+class FirmerTyped(s: ShownWrite) : Confirmation.Typed("talos-worker-2", s)  // expect: FINAL_SUPERTYPE, OPT_IN_USAGE_ERROR
 @OptIn(io.github.johnnycube.poctos.domain.write.ConfirmationMaker::class)  // expect: INVISIBLE_REFERENCE
-fun confirmationOptedIn() = Confirmation.Typed("talos-worker-2")
+fun confirmationOptedIn(s: ShownWrite) = Confirmation.Typed("talos-worker-2", s)
+
+// Nor is the name typed for the user: the text of a sheet is filled by its field alone.
+fun prefilled(t: TypedText, s: ShownWrite) = t.type(s, s.target.hostname)  // expect: OPT_IN_USAGE_ERROR
+fun prefill(t: TypedText): (ShownWrite, String) -> Unit = t::type  // expect: OPT_IN_USAGE_ERROR
+fun prefilledInside(t: TypedText): Boolean = t.kept.value == null  // expect: INVISIBLE_REFERENCE
+class FilledText : TypedText()  // expect: FINAL_SUPERTYPE

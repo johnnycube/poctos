@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performTextInput
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.KeyHost
@@ -267,7 +269,7 @@ class MachineKeysUiTest {
     /** The Enter on the button turns the sheet into the progress, and closes nothing there. */
     @Test
     fun theEnterThatConfirmsDoesNotCloseTheProgress() {
-        var state by mutableStateOf(WriteSamples.reboot.copy(sheet = WriteSamples.reboot.sheet!!.copy(typed = worker.route.hostname)))
+        var state by mutableStateOf(WriteSamples.rebootTyped)
         host(content = {
             MachineScreenWithWrites(worker, {}, state, {
                 writes += it
@@ -291,18 +293,24 @@ class MachineKeysUiTest {
     @Test
     fun theSheetOfAShutdownTakesTypingOnly() = takesTypingOnly(WriteSamples.shutdown)
 
-    private fun takesTypingOnly(sheet: MachineWritesState) = host(content = { Machine(sheet) }) {
-        press(Key.Tab)
-        press(Key.Tab)
-        assertEquals(TYPED_FIELD_TAG, focusedControl())
-        onNodeWithTag(TYPED_FIELD_TAG).performTextInput(worker.route.hostname)
-        press(Key.Enter)
-        assertEquals(listOf<WriteIntent>(WriteIntent.Type(worker.route.hostname)), writes)
-        writes.clear()
-        val order = walkByTab()
-        assertTrue(order.containsAll(listOf("Close", TYPED_FIELD_TAG, "Keep running")), "$order")
-        press(Key.Escape)
-        assertEquals(listOf<WriteIntent>(WriteIntent.DismissSheet), writes)
+    private fun takesTypingOnly(sample: MachineWritesState) {
+        // A text of its own: the samples are shared.
+        val typed = TypedText()
+        val sheet = sample.copy(sheet = sample.sheet!!.copy(typed = typed))
+        val shown = (sheet.sheet!!.plan as WritePlan.Ready).shown
+        host(content = { Machine(sheet) }) {
+            press(Key.Tab)
+            press(Key.Tab)
+            assertEquals(TYPED_FIELD_TAG, focusedControl())
+            onNodeWithTag(TYPED_FIELD_TAG).performTextInput(worker.route.hostname)
+            press(Key.Enter)
+            assertEquals(emptyList<WriteIntent>(), writes)
+            assertEquals(worker.route.hostname, typed.of(shown))
+            val order = walkByTab()
+            assertTrue(order.containsAll(listOf("Close", TYPED_FIELD_TAG, "Keep running")), "$order")
+            press(Key.Escape)
+            assertEquals(listOf<WriteIntent>(WriteIntent.DismissSheet), writes)
+        }
     }
 
     /** The button of the write window goes when the window opens, and the writes are disabled when it closes by itself. */

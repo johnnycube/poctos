@@ -40,8 +40,16 @@ class WriteWindowTest {
     private suspend fun WriteWindow.mint(
         cluster: ClusterId = lab,
         action: MachineAction = MachineAction.Reboot,
-        confirmation: Confirmation = Confirmation.Typed(target.hostname),
+        confirmation: Confirmation = confirmed(cluster, action),
     ): Minted = ticket(cluster, target, action, confirmation)
+
+    /** The confirmation of a sheet for [action] on [machine], with the machine's name or [text] typed. */
+    private fun confirmed(
+        cluster: ClusterId = lab,
+        action: MachineAction = MachineAction.Reboot,
+        machine: WriteTarget = target,
+        text: String = machine.hostname,
+    ) = Confirmation.Typed(text, ShownWrite(cluster, machine, action.kind))
 
     private suspend fun issued(): WriteTicket = assertIs<Minted.Issued>(window.mint()).ticket
 
@@ -148,16 +156,36 @@ class WriteWindowTest {
     fun theWindowChecksTheFrictionItselfAndSpendsTheConfirmation() = runTest {
         open()
         for (action in listOf(MachineAction.Reboot, MachineAction.Shutdown)) {
-            val other = Confirmation.Typed("talos-worker-2")
+            val other = confirmed(action = action, text = "talos-worker-2")
             assertEquals(
                 NotSentReason.NOT_CONFIRMED,
                 window.mint(action = action, confirmation = other).reason(),
                 "another name, ${action.kind}",
             )
-            val typed = Confirmation.Typed("talos-worker-1")
+            val typed = confirmed(action = action)
             assertIs<Minted.Issued>(window.mint(action = action, confirmation = typed))
             assertEquals(NotSentReason.NOT_CONFIRMED, window.mint(action = action, confirmation = typed).reason(), "spent, ${action.kind}")
         }
+    }
+
+    /**
+     * The window compares the write with what the sheet showed, each part by itself, though the typed name answers every one:
+     * a caller that mixes them up gets no ticket, and the confirmation stays good for its own write.
+     */
+    @Test
+    fun theWindowTakesAConfirmationForTheWriteItsSheetShowedOnly() = runTest {
+        open()
+        val others = mapOf(
+            "the other action" to confirmed(action = MachineAction.Shutdown),
+            "another node" to confirmed(machine = target.copy(node = "10.0.0.2")),
+            "another hostname" to confirmed(machine = target.copy(hostname = "talos-worker-2"), text = target.hostname),
+            "another type" to confirmed(machine = target.copy(controlPlane = true)),
+            "another registration" to confirmed(cluster = edge),
+        )
+        for ((what, other) in others) assertEquals(NotSentReason.NOT_CONFIRMED, window.mint(confirmation = other).reason(), what)
+        val shutdown = others.getValue("the other action")
+        val issued = assertIs<Minted.Issued>(window.mint(action = MachineAction.Shutdown, confirmation = shutdown))
+        assertEquals(MachineAction.Shutdown, issued.ticket.takeSend()?.action)
     }
 
     @Test

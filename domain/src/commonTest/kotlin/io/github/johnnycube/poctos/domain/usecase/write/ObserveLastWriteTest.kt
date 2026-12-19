@@ -8,7 +8,6 @@ import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.WriteResult
-import io.github.johnnycube.poctos.domain.write.Confirmation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -79,7 +78,10 @@ class ObserveLastWriteTest {
         val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
         assertEquals("a1", ready.previousUnknown?.attempt)
         suspend fun reboot(acknowledged: String?) =
-            kit.send()(kit.cluster.id, WriteKit.worker, MachineAction.Reboot, Confirmation.Typed(WriteKit.worker.hostname, acknowledged))
+            kit.send()(
+                kit.cluster.id, WriteKit.worker, MachineAction.Reboot,
+                typed(kit.cluster.id, WriteKit.worker, MachineAction.Reboot, acknowledgedUnknown = acknowledged),
+            )
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(null))
         assertIs<WriteResult.Accepted>(reboot("a1"))
         assertEquals(ActionOutcome.ACCEPTED, observe(kit.cluster.id, WriteKit.worker).first()?.outcome)
@@ -110,7 +112,10 @@ class ObserveLastWriteTest {
         val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
         assertEquals("unknown", ready.previousUnknown?.attempt)
         suspend fun reboot(acknowledged: String?) =
-            kit.send()(kit.cluster.id, WriteKit.worker, MachineAction.Reboot, Confirmation.Typed(WriteKit.worker.hostname, acknowledged))
+            kit.send()(
+                kit.cluster.id, WriteKit.worker, MachineAction.Reboot,
+                typed(kit.cluster.id, WriteKit.worker, MachineAction.Reboot, acknowledgedUnknown = acknowledged),
+            )
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(null))
         assertIs<WriteResult.Accepted>(reboot("unknown"))
         assertNull(LastWrite.unresolved(kit.log.all), "named once, and done")

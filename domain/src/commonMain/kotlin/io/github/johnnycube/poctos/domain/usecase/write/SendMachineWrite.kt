@@ -27,6 +27,7 @@ import io.github.johnnycube.poctos.domain.write.MachineHolds
 import io.github.johnnycube.poctos.domain.write.Minted
 import io.github.johnnycube.poctos.domain.write.SecondWriteAuthority
 import io.github.johnnycube.poctos.domain.write.SeenLeaving
+import io.github.johnnycube.poctos.domain.write.ShownWrite
 import io.github.johnnycube.poctos.domain.write.TicketRefusal
 import io.github.johnnycube.poctos.domain.write.WriteDecisions
 import io.github.johnnycube.poctos.domain.write.WriteTicket
@@ -51,10 +52,10 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The one way a write reaches a machine (spec, "Sending").
  *
- * 1. Loads the cluster itself: a screen names it, never hands in its roles. Checks the role, that [Confirmation] answers
- *    the action's friction, that no earlier write to this machine is without its end ([MachineHolds]), through whichever
- *    registration, screen or run of the app, and that it names the attempt of a previous write to this machine whose
- *    outcome is unknown.
+ * 1. Loads the cluster itself: a screen names it, never hands in its roles. Checks the role, that [Confirmation] was
+ *    given for this very write and answers the action's friction, that no earlier write to this machine is without its
+ *    end ([MachineHolds]), through whichever registration, screen or run of the app, and that it names the attempt of a
+ *    previous write to this machine whose outcome is unknown.
  * 2. Asks the window for a [WriteTicket], bound to the lock epoch and to the window open now. No window, no ticket. The
  *    window, the app's one write authority, checks the role and the friction again from its own repository and spends
  *    the confirmation, so a second copy of this use case on another repository gets nothing weaker.
@@ -116,7 +117,9 @@ class SendMachineWrite private constructor(
         val config = clusters.find(cluster) ?: return WriteResult.NotSent(NotSentReason.SESSION, TalosFailure.UnknownCluster(cluster))
         if (!config.identity.roles.allows(action.kind)) return WriteResult.NotSent(NotSentReason.NOT_ALLOWED)
         val friction = WriteDecisions.friction(action.kind, target, config, clusters.observeAll().first())
-        if (!confirmation.answers(friction)) return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+        if (!confirmation.confirms(ShownWrite(cluster, target, action.kind), friction)) {
+            return WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
+        }
         val machine = EtcdRisk.entriesOf(clusters, config).machine(target)
         val record = Record(config, target, action, ids.newId())
         // Asked here for the right words, before anything else is judged; the claim below is what holds.

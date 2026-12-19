@@ -3,11 +3,12 @@ package io.github.johnnycube.poctos.feature.machines.canary
 
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.Confirmation.Typed as Answer
+import io.github.johnnycube.poctos.domain.write.ShownWrite
 
 typealias Firm = Confirmation.Typed
 
-fun alias() = Firm("talos-worker-2") // expect: OPT_IN_USAGE_ERROR
-fun importAlias() = Answer("talos-worker-2") // expect: OPT_IN_USAGE_ERROR
+fun alias(s: ShownWrite) = Firm("talos-worker-2", s) // expect: OPT_IN_USAGE_ERROR
+fun importAlias(s: ShownWrite) = Answer("talos-worker-2", s) // expect: OPT_IN_USAGE_ERROR
 fun reference() = Confirmation::Typed // expect: OPT_IN_USAGE_ERROR
 fun aliasReference() = ::Firm // expect: OPT_IN_USAGE_ERROR
-fun make(): (String, String?) -> Confirmation = Confirmation::Typed // expect: OPT_IN_USAGE_ERROR
+fun make(): (String, ShownWrite, String?) -> Confirmation = Confirmation::Typed // expect: OPT_IN_USAGE_ERROR

@@ -17,6 +17,7 @@ import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WriteAccess
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.HeldMachine
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.navigation.Route
@@ -51,6 +52,7 @@ object WriteSamples {
         etcd: EtcdRisk.Remaining? = null,
         previousUnknown: LastWrite? = null,
     ) = WritePlan.Ready(
+        cluster = worker.cluster,
         clusterName = DemoTalos.homelab.name,
         roles = listOf("os:admin"),
         target = target,
@@ -61,6 +63,11 @@ object WriteSamples {
     )
 
     val reboot = open.copy(sheet = WriteSheet(MachineActionKind.REBOOT, ready(MachineActionKind.REBOOT)))
+
+    /** [reboot] with its name typed. */
+    val rebootTyped = reboot.copy(
+        sheet = reboot.sheet!!.copy(typed = TypedText().also { it.type((reboot.sheet.plan as WritePlan.Ready).shown, worker.hostname) }),
+    )
     val shutdown = open.copy(sheet = WriteSheet(MachineActionKind.SHUTDOWN, ready(MachineActionKind.SHUTDOWN)))
     val controlPlaneReboot = MachineWritesState(
         controlPlane,

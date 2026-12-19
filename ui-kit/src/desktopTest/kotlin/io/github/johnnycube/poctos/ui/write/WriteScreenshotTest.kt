@@ -11,9 +11,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.domain.status.HealthState
-import io.github.johnnycube.poctos.domain.write.WriteFriction
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.ui.context.ClusterBadge
 import io.github.johnnycube.poctos.ui.context.ContextBarActions
 import io.github.johnnycube.poctos.ui.context.ContextBarState
@@ -34,6 +35,8 @@ import kotlin.time.Duration.Companion.seconds
  * unknown glyph.
  */
 class WriteScreenshotTest {
+    private val reboot = plan(MachineActionKind.REBOOT)
+    private val shutdown = plan(MachineActionKind.SHUTDOWN)
     private val open = ClusterBadge(ClusterId("edge"), "edge-admin", RoleAdvice.ADMIN, listOf("os:admin"), writeWindowLeft = 9.minutes + 41.seconds)
     private val ending = ClusterBadge(ClusterId("lab"), "basement-operator", RoleAdvice.MORE_THAN_READ, listOf("os:operator"), writeWindowLeft = 4.seconds)
     private val node = NodeBadge("10.40.0.21", "edge-worker-1", controlPlane = false)
@@ -41,15 +44,8 @@ class WriteScreenshotTest {
     @Test
     fun confirmations() = ScreenshotMatrix.capture("write-confirmation", height = 420) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            WriteConfirmation(
-                WriteFriction.TypedHostname("talos-worker-2"),
-                "Reboot talos-worker-2",
-                "Keep running",
-                onConfirm = {},
-                onCancel = {},
-                typed = "talos-worker-2",
-            )
-            WriteConfirmation(WriteFriction.TypedHostname("talos-worker-2"), "Shut down talos-worker-2", "Keep running", onConfirm = {}, onCancel = {})
+            WriteConfirmation(reboot, typedFor(reboot), "Keep running", onConfirm = {}, onCancel = {})
+            WriteConfirmation(shutdown, TypedText(), "Keep running", onConfirm = {}, onCancel = {})
         }
     }
 
@@ -62,15 +58,8 @@ class WriteScreenshotTest {
         fontScale = 2f,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            WriteConfirmation(
-                WriteFriction.TypedHostname("talos-worker-2"),
-                "Reboot talos-worker-2",
-                "Keep running",
-                onConfirm = {},
-                onCancel = {},
-                typed = "talos-worker-2",
-            )
-            WriteConfirmation(WriteFriction.TypedHostname("talos-worker-2"), "Shut down talos-worker-2", "Keep running", onConfirm = {}, onCancel = {})
+            WriteConfirmation(reboot, typedFor(reboot), "Keep running", onConfirm = {}, onCancel = {})
+            WriteConfirmation(shutdown, TypedText(), "Keep running", onConfirm = {}, onCancel = {})
         }
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,7 +31,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.ShownWrite
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.ui.chips.AnswerColumns
 import io.github.johnnycube.poctos.ui.chips.AnswerGap
@@ -39,6 +44,8 @@ import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
 import io.github.johnnycube.poctos.ui.overlay.LocalSheetRoom
 import io.github.johnnycube.poctos.ui.resources.Res
+import io.github.johnnycube.poctos.ui.resources.write_reboot_named
+import io.github.johnnycube.poctos.ui.resources.write_shutdown_named
 import io.github.johnnycube.poctos.ui.resources.write_type_hostname
 import io.github.johnnycube.poctos.ui.resources.write_type_label
 import io.github.johnnycube.poctos.ui.text.UntrustedText
@@ -49,95 +56,110 @@ import org.jetbrains.compose.resources.stringResource
  * The last step of a write's sheet, and the only code that makes a [Confirmation]: from the hostname the user typed.
  * The compiler keeps the makers to `ui-kit`, whose build file alone opts in to the constructors, and
  * `WriteGateArchitectureTest` keeps them to this file. The screen above it says what happens; this part asks
- * for the act. [action] labels the button with the outcome ("Reboot talos-worker-2"), never "OK", and [cancel] the way
- * out ("Keep running").
+ * for the act. The button names the outcome ("Reboot talos-worker-2"), never "OK", and [cancel] the way out ("Keep running").
+ *
+ * Everything comes from the one [plan]: what the button says, the name to type, and what the confirmation carries, the write it
+ * was given for and the attempt of a previous write whose outcome is unknown, which the sheet named above. So what the user read
+ * on the button is what the write window compares with the write.
  *
  * The typed field takes the exact text only, so a hostname that differs by case or a trailing space does not confirm,
- * and nothing is filled in for the user. [acknowledgedUnknown] is the attempt of a previous write whose outcome is
- * unknown, which the sheet named above: the confirmation carries it, and a write after an unknown one is sent only
- * with it.
- *
- * [typed] is what the field starts with, and [onTyped] hears every change: the caller keeps the text with its sheet,
- * so a rotation does not lose it and the end of the sheet or of the process does.
+ * and nothing is filled in for the user: [typed] holds what was typed into this field for this plan, and only this field
+ * fills it. The caller keeps it with its sheet, so a rotation does not lose the text and the end of the sheet or of the
+ * process does.
  */
 @Composable
 fun WriteConfirmation(
-    friction: WriteFriction,
-    action: String,
+    plan: WritePlan.Ready,
+    typed: TypedText,
     cancel: String,
     onConfirm: (Confirmation) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    acknowledgedUnknown: String? = null,
-    typed: String = "",
-    onTyped: (String) -> Unit = {},
 ) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NameGap)) {
-        when (friction) {
-            is WriteFriction.TypedHostname -> {
-                // Never in saved state: after the process died the name would stand there again, and the button be ready.
-                // A sheet for the other action asks for the same name: it starts over.
-                var text by remember(friction.hostname, action) { mutableStateOf(typed) }
-                var typing by remember { mutableStateOf(false) }
-                var nameHeight by remember { mutableIntStateOf(0) }
-                var answerHeight by remember { mutableIntStateOf(0) }
-                val room = LocalSheetRoom.current
-                val density = LocalDensity.current
-                Text(stringResource(Res.string.write_type_hostname), style = MaterialTheme.typography.bodyMedium)
-                UntrustedText(
-                    friction.hostname,
-                    style = PoctosTheme.type.code,
-                    maxLength = 253,
-                    maxLines = 2,
-                    allowLineBreaks = false,
-                    modifier = Modifier.onSizeChanged { nameHeight = it.height },
-                )
-                val inView = remember { BringIntoViewRequester() }
-                // The name and what is typed are compared: with the keyboard open both are in view, and the button; where
-                // that is more than there is room for, the field and the button.
-                LaunchedEffect(typing, room, nameHeight, answerHeight) {
-                    if (!typing) return@LaunchedEffect
-                    // After the field brought itself into view, which would leave the name above the edge.
-                    withFrameNanos {}
-                    withFrameNanos {}
-                    val name = nameHeight + with(density) { NameGap.toPx() }
-                    val above = if (name + answerHeight <= with(density) { room.height.toPx() }) name else 0f
-                    inView.bringIntoView(Rect(0f, -above, 1f, answerHeight.toFloat()))
-                }
-                FieldAndButtons(
-                    modifier = Modifier.bringIntoViewRequester(inView).onFocusChanged { typing = it.hasFocus },
-                    onAnswerHeight = { answerHeight = it },
-                    fieldNeeds = fieldWidthFor(friction.hostname),
-                    cancel = { TextAction(cancel, onClick = onCancel) },
-                    confirm = {
-                        DestructiveButton(
-                            onClick = { onConfirm(Confirmation.Typed(text, acknowledgedUnknown)) },
-                            // A machine without a name is confirmed by nothing, not by typing nothing.
-                            enabled = friction.hostname.isNotBlank() && text == friction.hostname,
-                        ) { ActionLabel(action) }
-                    },
-                ) {
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = {
-                            text = it
-                            onTyped(it)
-                        },
-                        label = { Text(stringResource(Res.string.write_type_label)) },
-                        singleLine = true,
-                        textStyle = PoctosTheme.type.code,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.None,
-                            autoCorrectEnabled = false,
-                            keyboardType = KeyboardType.Ascii,
-                        ),
-                        modifier = Modifier.fillMaxWidth().testTag(TYPED_FIELD_TAG),
+    // Another sheet starts over with a field of its own: for the other action on the same machine, and for the same write again.
+    key(typed, ThisSheet(plan.shown)) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NameGap)) {
+            when (val friction = plan.friction) {
+                is WriteFriction.TypedHostname -> {
+                    // Never in saved state: after the process died the name would stand there again, and the button be ready.
+                    var text by remember { mutableStateOf(typed.of(plan.shown)) }
+                    var typing by remember { mutableStateOf(false) }
+                    var nameHeight by remember { mutableIntStateOf(0) }
+                    var answerHeight by remember { mutableIntStateOf(0) }
+                    val room = LocalSheetRoom.current
+                    val density = LocalDensity.current
+                    Text(stringResource(Res.string.write_type_hostname), style = MaterialTheme.typography.bodyMedium)
+                    UntrustedText(
+                        friction.hostname,
+                        style = PoctosTheme.type.code,
+                        maxLength = 253,
+                        maxLines = 2,
+                        allowLineBreaks = false,
+                        modifier = Modifier.onSizeChanged { nameHeight = it.height },
                     )
+                    val inView = remember { BringIntoViewRequester() }
+                    // The name and what is typed are compared: with the keyboard open both are in view, and the button; where
+                    // that is more than there is room for, the field and the button.
+                    LaunchedEffect(typing, room, nameHeight, answerHeight) {
+                        if (!typing) return@LaunchedEffect
+                        // After the field brought itself into view, which would leave the name above the edge.
+                        withFrameNanos {}
+                        withFrameNanos {}
+                        val name = nameHeight + with(density) { NameGap.toPx() }
+                        val above = if (name + answerHeight <= with(density) { room.height.toPx() }) name else 0f
+                        inView.bringIntoView(Rect(0f, -above, 1f, answerHeight.toFloat()))
+                    }
+                    FieldAndButtons(
+                        modifier = Modifier.bringIntoViewRequester(inView).onFocusChanged { typing = it.hasFocus },
+                        onAnswerHeight = { answerHeight = it },
+                        fieldNeeds = fieldWidthFor(friction.hostname),
+                        cancel = { TextAction(cancel, onClick = onCancel) },
+                        confirm = {
+                            DestructiveButton(
+                                onClick = { onConfirm(Confirmation.Typed(text, plan.shown, plan.previousUnknown?.attempt)) },
+                                // A machine without a name is confirmed by nothing, not by typing nothing.
+                                enabled = friction.hostname.isNotBlank() && text == friction.hostname,
+                            ) { ActionLabel(actionNamed(plan)) }
+                        },
+                    ) {
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = {
+                                text = it
+                                typed.type(plan.shown, it)
+                            },
+                            label = { Text(stringResource(Res.string.write_type_label)) },
+                            singleLine = true,
+                            textStyle = PoctosTheme.type.code,
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.None,
+                                autoCorrectEnabled = false,
+                                keyboardType = KeyboardType.Ascii,
+                            ),
+                            modifier = Modifier.fillMaxWidth().testTag(TYPED_FIELD_TAG),
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+/** A sheet by its very [shown], as [TypedText] tells sheets apart: two for the same write are equal, but not the same. */
+private class ThisSheet(private val shown: ShownWrite) {
+    override fun equals(other: Any?): Boolean = other is ThisSheet && other.shown === shown
+
+    override fun hashCode(): Int = shown.hashCode()
+}
+
+@Composable
+private fun actionNamed(plan: WritePlan.Ready): String = stringResource(
+    when (plan.action) {
+        MachineActionKind.REBOOT -> Res.string.write_reboot_named
+        MachineActionKind.SHUTDOWN -> Res.string.write_shutdown_named
+    },
+    plan.target.hostname,
+)
 
 /** The action names a hostname from the cluster: drawn, and spoken, as untrusted text. */
 @Composable

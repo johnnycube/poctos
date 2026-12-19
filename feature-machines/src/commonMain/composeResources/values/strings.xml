@@ -180,8 +180,6 @@
     <string name="machine_actions">Actions</string>
     <string name="write_reboot">Reboot</string>
     <string name="write_shutdown">Shut down</string>
-    <string name="write_reboot_named">Reboot %1$s</string>
-    <string name="write_shutdown_named">Shut down %1$s</string>
     <string name="write_keep_running">Keep running</string>
     <string name="write_window_closed">Open a write window to reboot or shut down. It lasts 10 minutes and asks for your fingerprint or screen lock first.</string>
     <string name="write_window_open">Write window open, %1$s left.</string>

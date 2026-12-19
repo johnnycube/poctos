@@ -236,7 +236,8 @@ The fence around the writes, so that no other code can send one:
 - **Confirmations.** Only the confirmation sheet of `ui-kit` makes a `Confirmation`. The constructor of each kind carries the
   internal marker `ConfirmationMaker`; the build file of `ui-kit` opts in by a flag, and the root build file does it for test
   compilations. Never add the flag to another module or name the marker in a source. Every kind is a final class with a marked
-  constructor, never a data class, whose `copy` would skip it. `checkConfirmationFence` compiles forgeries in
+  constructor, never a data class, whose `copy` would skip it. `TypedText.type`, which fills in the typed hostname, carries the
+  same marker. The sheet reads all it shows and confirms from one `WritePlan.Ready`. `checkConfirmationFence` compiles forgeries in
   `feature-machines`, which must fail, and their twins in `ui-kit`; `CONFIRMATION_SNIPPETS` pins both.
 - **Suppressions.** Name a suppressed diagnostic only as a plain literal in upper case (`@Suppress("DEPRECATION")`). The
   compiler matches the name in any case but turns a suppressed error into an error only for the upper-case spelling. So

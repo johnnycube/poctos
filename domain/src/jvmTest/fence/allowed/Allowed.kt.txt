@@ -4,6 +4,8 @@ package fence
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.write.Confirmation
+import io.github.johnnycube.poctos.domain.write.ShownWrite
+import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteTicket
 import io.github.johnnycube.poctos.domain.write.WriteWindow
@@ -18,4 +20,7 @@ fun close(w: WriteWindow, c: ClusterId) = w.close(c)
 
 // A confirmation the sheet made, passed on and read: what the machines feature does with one.
 fun passOn(c: Confirmation, send: (Confirmation) -> Unit) = send(c)
-fun answers(c: Confirmation) = c.answers(WriteFriction.TypedHostname("talos-worker-2")) && c.acknowledgedUnknown == null
+fun confirms(c: Confirmation, s: ShownWrite) = c.confirms(s, WriteFriction.TypedHostname("talos-worker-2")) && c.acknowledgedUnknown == null
+
+// The empty text of a new sheet, kept and read: only the sheet's field fills it.
+fun keep(s: ShownWrite): String = TypedText().of(s)

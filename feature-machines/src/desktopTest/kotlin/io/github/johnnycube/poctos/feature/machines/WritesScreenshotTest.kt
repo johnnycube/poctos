@@ -78,7 +78,7 @@ class WritesScreenshotTest {
      */
     @Test
     fun rebootSheetAboveTheKeyboard() {
-        val typed = WriteSamples.reboot.copy(sheet = WriteSamples.reboot.sheet!!.copy(typed = WriteSamples.workerState.route.hostname))
+        val typed = WriteSamples.rebootTyped
         for ((name, scale) in listOf("write-sheet-keyboard" to 1f, "write-sheet-keyboard-large-font" to 2f)) {
             ScreenshotMatrix.capture(
                 name,
@@ -96,7 +96,7 @@ class WritesScreenshotTest {
     /** A phone held upright at twice the font size: the button has no room beside the field, and names the whole machine below it. */
     @Test
     fun rebootSheetAboveTheKeyboardUpright() {
-        val typed = WriteSamples.reboot.copy(sheet = WriteSamples.reboot.sheet!!.copy(typed = WriteSamples.workerState.route.hostname))
+        val typed = WriteSamples.rebootTyped
         ScreenshotMatrix.capture(
             "write-sheet-keyboard-upright-large-font",
             phone,

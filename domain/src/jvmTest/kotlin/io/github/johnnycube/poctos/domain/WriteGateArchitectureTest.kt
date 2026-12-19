@@ -334,7 +334,8 @@ class WriteGateArchitectureTest {
     }
 
     /**
-     * The constructors of every `Confirmation` need the domain's internal marker `ConfirmationMaker`. No source
+     * The constructors of every `Confirmation`, and what fills its typed text, need the domain's internal marker
+     * `ConfirmationMaker`. No source
      * outside `domain` can name it, so only a compiler flag opts in: `ui-kit`'s build file for the confirmation sheet,
      * and the root build file for the test compilations ([OPT_IN_FLAGS] pins both lines; `checkCompileClasspaths`
      * refuses the flag in any other main compilation). Inside `domain`, only the file that declares it names it, so no
@@ -619,6 +620,25 @@ class WriteGateArchitectureTest {
             .map { it.relativeTo(repository).invariantSeparatorsPath }
             .toSet()
         assertEquals(setOf(CONFIRMATION_SHEET), makers)
+    }
+
+    /**
+     * The same for the name the user types: the compiler keeps `TypedText.type` to `ui-kit` with the confirmations' marker,
+     * and this scan keeps it to the one sheet there, whose field writes into it. A file that names the text and calls or
+     * refers to anything named `type` counts.
+     */
+    @Test
+    fun onlyTheConfirmationSheetsFieldFillsTheTypedText() {
+        val repository = module.canonicalFile.parentFile
+        val filling = mainSources(repository, except = setOf("domain"))
+            .filter { file -> code(file.readText()).let { TYPED_TEXT.containsMatchIn(it) && TYPED_TEXT_FILLED.containsMatchIn(it) } }
+            .map { it.relativeTo(repository).invariantSeparatorsPath }
+            .toSet()
+        assertEquals(setOf(CONFIRMATION_SHEET), filling)
+        listOf("t.type(s, name)", "t?.type (s, name)", "with(t) { type(s, name) }", "t::type", "TypedText::type", "t.`type`(s, name)")
+            .forEach { assertTrue(TYPED_TEXT_FILLED.containsMatchIn(code(it)), it) }
+        listOf("PoctosTheme.type.code", "val type = 1", "t.of(s)", "// t.type(s, name)")
+            .forEach { assertFalse(TYPED_TEXT_FILLED.containsMatchIn(code(it)), it) }
     }
 
     @Test
@@ -1549,6 +1569,9 @@ class WriteGateArchitectureTest {
                 """import\s+[\w.]*\bConfirmation\b[\w.]*\s+as\b|typealias\s+\w+\s*=\s*[\w.]*\bConfirmation\b|""" +
                 """\b($CONFIRMATIONS)\s*\(""",
         )
+
+        val TYPED_TEXT = Regex("""\bTypedText\b|\.\s*typed\b""")
+        val TYPED_TEXT_FILLED = Regex("""\btype\s*\(|::\s*type\b""")
 
         /** A dotted name with any whitespace around its dots, as the compiler reads it. */
         private fun dotted(name: String) = name.split('.').joinToString("""\s*\.\s*""")
