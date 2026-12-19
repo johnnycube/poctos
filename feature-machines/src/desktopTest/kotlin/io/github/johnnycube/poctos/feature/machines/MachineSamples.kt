@@ -89,6 +89,11 @@ internal object MachineSamples {
     }
     val membersLoading = MembersState()
     val membersFailed = MembersState(loading = false, failure = TalosFailure.Unreachable("connection refused"))
+    /** As long as the sentence gets: every node the talosconfig may name for the list, and the advice. */
+    val membersNoNodeAnswered = MembersState(
+        loading = false,
+        failure = TalosFailure.NoNodeAnswered((11..15).map { "10.20.0.$it" }, TalosFailure.Unreachable("no route to host")),
+    )
     /** The rows of the answer before, with one machine in trouble. */
     val membersRefreshFailed = members.copy(failure = TalosFailure.Unreachable("connection refused"), bridge = bridge)
     val membersTlsVersion = MembersState(

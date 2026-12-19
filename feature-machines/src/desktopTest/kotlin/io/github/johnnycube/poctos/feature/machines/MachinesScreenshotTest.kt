@@ -154,6 +154,16 @@ class MachinesScreenshotTest {
     @Test
     fun membersFailed() = ScreenshotMatrix.capture("members-failed") { MembersScreen(MachineSamples.membersFailed, {}) }
 
+    /** Nobody who was asked answered: the sentence names them all, whole also at twice the font size. */
+    @Test
+    fun membersNoNodeAnswered() {
+        ScreenshotMatrix.capture("members-no-node-answered") { MembersScreen(MachineSamples.membersNoNodeAnswered, {}) }
+        val phone = listOf(ScreenshotSize.COMPACT)
+        ScreenshotMatrix.capture("members-no-node-answered-large-font", phone, height = 1100, width = 320, fontScale = 2f) {
+            MembersScreen(MachineSamples.membersNoNodeAnswered, {})
+        }
+    }
+
     /** A refresh that failed over a list with answers: the header and the rows say that they are old, the failure leads. */
     @Test
     fun membersRefreshFailed() {
