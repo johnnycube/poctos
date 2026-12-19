@@ -6,14 +6,14 @@
         <path android:pathData="M212.00,246.00 L812.00,246.00 L812.00,540.00 C812.00,710.00 682.00,780.00 512.00,890.00 C342.00,780.00 212.00,710.00 212.00,540.00 Z" android:strokeWidth="80" android:strokeLineJoin="round">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="372" android:startY="166" android:endX="662" android:endY="910">
-                <item android:offset="0" android:color="#D2C4FF"/>
-                <item android:offset="1" android:color="#7656EE"/>
+                <item android:offset="0" android:color="#86D7E5"/>
+                <item android:offset="1" android:color="#0B7D91"/>
             </gradient>
         </aapt:attr>
         <aapt:attr name="android:strokeColor">
             <gradient android:type="linear" android:startX="372" android:startY="166" android:endX="662" android:endY="910">
-                <item android:offset="0" android:color="#D2C4FF"/>
-                <item android:offset="1" android:color="#7656EE"/>
+                <item android:offset="0" android:color="#86D7E5"/>
+                <item android:offset="1" android:color="#0B7D91"/>
             </gradient>
         </aapt:attr>
         </path>

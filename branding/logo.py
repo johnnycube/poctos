@@ -24,7 +24,7 @@ ORBIT_DY, ORBIT_RX, ORBIT_RY, ORBIT_TILT = 186.0, 262.0, 114.0, -10.0  # centre 
 ORBIT_W, GAP = 50.0, 24.0        # orbit width; clearance where it disappears behind the stack
 DOT_AT, DOT_R, DOT_RING = 58.0, 44.0, 18.0  # position on the orbit in degrees, from its right end towards the front
 
-VIOLET_TOP, VIOLET_BOTTOM = "#D2C4FF", "#7656EE"
+PETROL_TOP, PETROL_BOTTOM = "#86D7E5", "#0B7D91"
 AMBER_TOP, AMBER_BOTTOM = "#F6D58E", "#D9922B"  # debug builds
 INK, POD = "#141A24", "#4FC48C"
 BG_CENTER, BG_EDGE = "#252E3E", "#0F131A"
@@ -128,7 +128,7 @@ def crop():
     return f"{CX - m:.0f} {MCY - m:.0f} {2 * m:.0f} {2 * m:.0f}"
 
 
-def svg_mark(top=VIOLET_TOP, bottom=VIOLET_BOTTOM, tile=False, size=1024):
+def svg_mark(top=PETROL_TOP, bottom=PETROL_BOTTOM, tile=False, size=1024):
     grad = (f'<linearGradient id="sh" gradientUnits="userSpaceOnUse" x1="{GRAD[0]:.0f}" y1="{GRAD[1]:.0f}" '
             f'x2="{GRAD[2]:.0f}" y2="{GRAD[3]:.0f}"><stop offset="0" stop-color="{top}"/>'
             f'<stop offset="1" stop-color="{bottom}"/></linearGradient>')
@@ -250,7 +250,7 @@ if __name__ == "__main__":
     write(f"{out}/poctos-mark.svg", svg_mark(size=512))
     write(f"{out}/poctos-mark-mono.svg", svg_mono())
     write(f"{out}/poctos-icon-debug.svg", svg_mark(AMBER_TOP, AMBER_BOTTOM, tile=True))
-    write(f"{res}/drawable/ic_launcher_foreground.xml", vd_foreground(VIOLET_TOP, VIOLET_BOTTOM))
+    write(f"{res}/drawable/ic_launcher_foreground.xml", vd_foreground(PETROL_TOP, PETROL_BOTTOM))
     write(f"{res}/drawable/ic_launcher_background.xml", vd_background())
     write(f"{res}/drawable/ic_launcher_monochrome.xml", vd_monochrome())
     write(f"{res}/mipmap-anydpi/ic_launcher.xml", ADAPTIVE)

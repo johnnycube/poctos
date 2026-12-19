@@ -22,10 +22,10 @@ from fontTools.ttLib import TTFont
 PREFIX = "poc"
 FONT = Path(__file__).parent / "../ui-kit/src/commonMain/composeResources/font/atkinson_next_bold.ttf"
 
-# The app's theme (ui-kit PoctosColors, the same as pock8s): textMuted and accent, light and dark.
+# The app's theme (ui-kit PoctosColors): textMuted and accent, light and dark.
 THEMES = {
-    "light": {"muted": "#52606A", "accent": "#5B3FD0"},
-    "dark": {"muted": "#97A5AF", "accent": "#B9A4FF"},
+    "light": {"muted": "#5C5C5C", "accent": "#00687A"},
+    "dark": {"muted": "#A6A6A6", "accent": "#56C7D9"},
 }
 
 EM = 100.0  # wordmark font size in SVG units
@@ -96,8 +96,8 @@ def main():
     args.add_argument("--mark", required=True, help="the transparent, cropped mark SVG")
     args.add_argument("--out", default=".")
     args.add_argument("--font", default=str(FONT))
-    args.add_argument("--accent-light", help="accent on light backgrounds, if not pock8s's")
-    args.add_argument("--accent-dark", help="accent on dark backgrounds, if not pock8s's")
+    args.add_argument("--accent-light", help="accent on light backgrounds, if not poctos's")
+    args.add_argument("--accent-dark", help="accent on dark backgrounds, if not poctos's")
     opts = args.parse_args()
 
     themes = {k: dict(v) for k, v in THEMES.items()}
