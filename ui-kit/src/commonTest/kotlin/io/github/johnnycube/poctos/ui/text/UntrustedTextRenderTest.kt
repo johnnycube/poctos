@@ -5,6 +5,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The bidi isolation of [UntrustedText]. Screenshots cannot cover it: the bundled fonts have no right-to-left script. */
 class UntrustedTextRenderTest {
@@ -69,5 +70,18 @@ class UntrustedTextRenderTest {
         val spans = rendered.spanStyles.filter { it.item == marked }.map { rendered.text.substring(it.start, it.end) }
         assertEquals(listOf("error", "error"), spans)
         assertEquals("⁨error‹U+0000›error ok⁩", rendered.text)
+    }
+
+    /** Not even a filter that matches anything, or the words of the escape itself, puts the match tint under an escape. */
+    @Test
+    fun aMatchNeverCoversAnEscape() {
+        val marked = SpanStyle(fontWeight = FontWeight.Bold)
+        listOf("(?s).*", "U\\+0000", ".").forEach { filter ->
+            val rendered = render(UntrustedString.of("ab\u0000cd"), SpanStyle(), omitted = null, match = Regex(filter), matchStyle = marked)
+            val escape = rendered.text.indexOf('‹')..rendered.text.indexOf('›')
+            rendered.spanStyles.filter { it.item == marked }.forEach {
+                assertTrue(it.end <= escape.first || it.start > escape.last, "$filter marks ${it.start} to ${it.end}")
+            }
+        }
     }
 }

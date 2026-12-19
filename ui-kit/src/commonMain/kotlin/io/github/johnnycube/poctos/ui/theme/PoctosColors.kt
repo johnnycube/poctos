@@ -42,7 +42,7 @@ class PoctosColors(
      */
     val primaryFill: Color,
     /**
-     * Tint of a selected row or tile: the accent, thin enough for muted text and every status colour to keep 4.5:1.
+     * Tint of a selected row or tile: the accent, thin enough for muted text to keep 4.5:1 and a status glyph 3:1.
      * Never draw [outline] on it: the control edge falls to 2.82:1 on a selected row in light, and has little left in dark (3.10:1).
      * A selected thing takes the accent for its edge instead, as the chips and the context choice do.
      */
@@ -58,6 +58,12 @@ class PoctosColors(
 ) {
     /** Glyph colour of a health state. The glyph shape and the word carry the meaning; colour only speeds it up. */
     fun status(state: HealthState): Color = status.getValue(state)
+
+    /** Behind what matches the filter of a log. */
+    val match: Color get() = accent.copy(alpha = 0.32f)
+
+    /** Behind the text selected in a field. */
+    val textSelection: Color get() = accent.copy(alpha = 0.35f)
 
     companion object {
         fun of(variant: ThemeVariant): PoctosColors = when (variant) {

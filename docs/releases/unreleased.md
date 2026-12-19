@@ -9,6 +9,7 @@
   focus and progress. The signs and colours of a machine's state stay as they were. The logo and the app icon are petrol too.
 - **Add cluster** is in one place on a screen: at the bottom on a phone, at the foot of the rail on a tablet, and as the button of
   a Home without clusters, where it read **Import a talosconfig**. That button stays in view while the text above it scrolls.
+- Characters that poctos shows as a code, such as an invisible one in a name, are easier to read.
 - **Every 30 s** is lighter while it is off, an empty box and its label, and nothing moves when you turn it on.
 - **About** warns that poctos can reboot and shut down real machines, that you are responsible for what you do with it and that
   it comes without warranty. It also says that poctos is unofficial, not affiliated with or endorsed by Sidero Labs or the

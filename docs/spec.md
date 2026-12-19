@@ -1030,8 +1030,9 @@ The two websites keep the same contract: one layout and one stylesheet, byte for
 other sites"); only `site/assets/css/tokens.css` differs, and it takes its values from `PoctosColors`.
 
 **Contrast.** Measured with the WCAG 2 formula on the tokens of `PoctosColors`, the lowest ratio of each pair over
-canvas, surface and raised; a tint is composited over its ground first. `PoctosColorsContrastTest` asserts every
-required row, so a token change that breaks one fails the build. Text needs 4.5:1, a control's boundary, a state
+canvas, surface and raised; a tint is composited over its ground first. `PoctosColorsContrastTest` asserts the
+rows that need a ratio, so a token change that breaks one fails the build. Its list is kept by hand: a pair that is drawn
+and not listed there is not measured. Text needs 4.5:1, a control's boundary, a state
 mark and the focus ring 3:1 (WCAG 1.4.3, 1.4.11).
 
 | Pair | Needs | Dark | True black | Light |
@@ -1052,7 +1053,9 @@ mark and the focus ring 3:1 (WCAG 1.4.3, 1.4.11).
 | Petrol edge of a selected chip on its tint | 3.0 | 5.32 | 7.02 | 4.49 |
 | Check mark on a checked box | 3.0 | 8.00 | 8.00 | 6.43 |
 | Label on the failed (destructive) fill | 4.5 | 5.75 | 5.75 | 5.60 |
-| Text on the escape tint | 4.5 | 8.22 | 9.31 | 11.39 |
+| Escaped characters on their tint, also on a selected row or rail tile | 4.5 | 5.33 | 5.76 | 10.10 |
+| Text on a match of the log filter (on canvas) | 4.5 | 7.20 | 9.34 | 9.47 |
+| Selected text in a field | 4.5 | 5.73 | 7.22 | 9.00 |
 | Selection tint against its neighbour (the edge carries the state) | info | 1.32 | 1.29 | 1.14 |
 | Primary tint against its ground (the edge carries the boundary) | info | 1.45 | 1.41 | 1.23 |
 | Divider `line` on canvas (decorative) | info | 1.61 | 1.59 | 1.32 |

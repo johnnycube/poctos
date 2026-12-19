@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.untrusted_omitted
+import io.github.johnnycube.poctos.ui.theme.PoctosColors
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.pluralStringResource
 
@@ -37,7 +38,7 @@ private const val SUPPLEMENTARY = 0x10000
 /**
  * The one renderer for strings from a cluster or a file. The value is isolated with FSI…PDI so a
  * right-to-left name cannot reorder the row around it, invisible and control characters show as `‹U+XXXX›` markers in
- * the muted colour on the escape tint, the length is capped with a visible count of what was cut, and the text is never
+ * a smaller mono face on the escape tint, the length is capped with a visible count of what was cut, and the text is never
  * a link.
  *
  * Screen readers and tests see the visible text without the isolation marks. Tests also see [UntrustedTextCut]: whether
@@ -108,14 +109,14 @@ fun UntrustedText(
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val colors = PoctosTheme.colors
-    val escapeStyle = PoctosTheme.type.monoSmall.toSpanStyle().copy(color = colors.textMuted, background = colors.escapeBackground)
+    val escapeStyle = escapeSpan(PoctosTheme.type.monoSmall, colors)
     val highlightStyle = SpanStyle(color = colors.text, fontWeight = FontWeight.SemiBold)
     val omittedText = if (value.omitted > 0 && countCut) {
         pluralStringResource(Res.plurals.untrusted_omitted, value.omitted, value.omitted)
     } else {
         null
     }
-    val matchStyle = SpanStyle(background = colors.accent.copy(alpha = MATCH_ALPHA))
+    val matchStyle = SpanStyle(background = colors.match)
     val rendered = remember(value, escapeStyle, omittedText, highlights, highlightStyle, highlight, matchStyle) {
         render(value, escapeStyle, omittedText, highlights, highlightStyle, highlight, matchStyle)
     }
@@ -143,7 +144,12 @@ fun UntrustedText(
 /** Whether an [UntrustedText] is cut off by its line limit where it is drawn; for tests of large font sizes. */
 val UntrustedTextCut: SemanticsPropertyKey<Boolean> = SemanticsPropertyKey("UntrustedTextCut")
 
-private const val MATCH_ALPHA = 0.32f
+/**
+ * How an escape and the count of cut characters are drawn: in [mono], on the escape tint. The tint and the brackets tell
+ * them from the value's own characters, not a fainter colour: what an escape says must be read.
+ */
+internal fun escapeSpan(mono: TextStyle, colors: PoctosColors): SpanStyle =
+    mono.toSpanStyle().copy(color = colors.text, background = colors.escapeBackground)
 
 /** Where a host or an address may wrap: drawn only, never spoken, and no untrusted text is selectable. */
 private const val HOST_SEPARATORS = ".:"

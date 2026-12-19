@@ -34,7 +34,7 @@ fun PoctosTheme(variant: ThemeVariant = ThemeVariant.DARK, content: @Composable 
     CompositionLocalProvider(
         LocalPoctosColors provides colors,
         LocalPoctosType provides type,
-        LocalTextSelectionColors provides TextSelectionColors(colors.accent, colors.accent.copy(alpha = 0.35f)),
+        LocalTextSelectionColors provides TextSelectionColors(colors.accent, colors.textSelection),
     ) {
         MaterialTheme(colorScheme = colors.toColorScheme(), typography = typography, shapes = MaterialShapes, content = content)
     }

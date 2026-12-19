@@ -3,23 +3,27 @@ package io.github.johnnycube.poctos.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
 import io.github.johnnycube.poctos.domain.status.HealthState
+import io.github.johnnycube.poctos.ui.text.escapeSpan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Every pair of tokens the screens draw on each other keeps its WCAG 2.x contrast in every theme: 4.5:1 for text, 3:1
- * for the edge of a control, a glyph, a focus or selection mark (1.4.3, 1.4.11). A token that drifts below its
- * threshold fails here, before any golden is looked at. Translucent tokens are measured composited over the ground they
- * are drawn on, as Skia draws them.
+ * The pairs of tokens listed in [pairs] keep their WCAG 2.x contrast in every theme: 4.5:1 for text, 3:1 for the edge of a
+ * control, a glyph, a focus or selection mark (1.4.3, 1.4.11). A token that drifts below its threshold fails here, before
+ * any golden is looked at. Translucent tokens are measured composited over the ground they are drawn on, as Skia draws them.
+ *
+ * The list is kept by hand: a pair that a screen draws and nobody added is not measured. Left out on purpose are disabled
+ * controls, which WCAG exempts, hairlines, the scrim, and the layers of hover, focus and press on top of a ground.
  */
 class PoctosColorsContrastTest {
     private val themes = mapOf("dark" to PoctosColors.Dark, "true black" to PoctosColors.TrueBlack, "light" to PoctosColors.Light)
 
     @Test
-    fun everyTokenPairKeepsItsThreshold() {
+    fun everyListedPairKeepsItsThreshold() {
         val failures = themes.flatMap { (theme, colors) -> pairs(colors).mapNotNull { it.failure(theme) } }
         if (failures.isNotEmpty()) fail("Token pairs below their threshold:\n" + failures.joinToString("\n"))
     }
@@ -63,7 +67,16 @@ class PoctosColorsContrastTest {
         add(TokenPair("check mark on a checked box (accent fill)", c.onAccent, c.accent, UI))
         add(TokenPair("label on the failed fill", c.onFailed, c.status(HealthState.FAILED), TEXT))
         add(TokenPair("accent edge of a selected chip", c.accent, c.selectedChip.compositeOver(c.canvas), UI))
-        add(TokenPair("text on the escape tint", c.text, c.escapeBackground.compositeOver(c.canvas), TEXT))
+        // As the spans themselves are drawn, so a change of what stands on a tint is measured too. A match never covers an
+        // escape (UntrustedTextRenderTest), so the two tints never lie on each other.
+        val escape = escapeSpan(TextStyle(), c)
+        (grounds + ("a selected row" to selectedRow) + ("a selected rail tile" to c.selected.compositeOver(c.raised))).forEach { (name, ground) ->
+            add(TokenPair("an escape on its tint over $name", escape.color, escape.background.compositeOver(ground), TEXT))
+        }
+        add(TokenPair("text on a filter match", c.text, c.match.compositeOver(c.canvas), TEXT))
+        grounds.forEach { (name, ground) ->
+            add(TokenPair("selected text in a field over $name", c.text, c.textSelection.compositeOver(ground), TEXT))
+        }
     }
 
     private data class TokenPair(val name: String, val foreground: Color, val background: Color, val needed: Double) {
