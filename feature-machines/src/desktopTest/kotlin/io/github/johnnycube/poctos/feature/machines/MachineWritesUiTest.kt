@@ -26,6 +26,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.usecase.write.EtcdRisk
 import io.github.johnnycube.poctos.domain.usecase.write.FollowState
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
@@ -212,6 +213,21 @@ class MachineWritesUiTest {
             mainClock.advanceTimeBy(500)
             assertEquals(emptyList(), said(), "closed $round")
         }
+    }
+
+    /** The risk in words where one more failure stops etcd; the numbers alone where it does not. */
+    @Test
+    fun theSheetOfAControlPlaneNodeSaysWhatMayNotFail() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var state by mutableStateOf(WriteSamples.controlPlaneReboot)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(state, {}, OverlayPlacement.BOTTOM_SHEET) } }
+        onNodeWithText(
+            "While this node is away, no other control plane node may fail, or etcd and the Kubernetes API stop. " +
+                "etcd keeps 2 of 3 voting members and needs 2.",
+        ).assertExists()
+        val plan = state.sheet!!.plan as WritePlan.Ready
+        state = state.copy(sheet = state.sheet!!.copy(plan = plan.copy(etcd = EtcdRisk.Remaining(voting = 5, remaining = 4))))
+        waitForIdle()
+        onNodeWithText("etcd keeps 4 of 5 voting members and needs 3.").assertExists()
     }
 
     /** The title names the action and the line under it the machine and the cluster; the sentences say what was refused or not sent. */

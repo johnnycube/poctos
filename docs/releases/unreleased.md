@@ -24,6 +24,7 @@
 - The progress of a write is titled **Reboot** or **Shutdown**, names the machine and the cluster, and says which action was refused
   or not sent.
 - While a machine restarts or shuts down, the progress says that no answer is expected, instead of "Out of reach".
+- The sheet for a control plane node says what must not happen meanwhile: that no other control plane node may fail.
 
 ## Fixed
 

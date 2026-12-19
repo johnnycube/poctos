@@ -218,7 +218,9 @@
     <string name="write_sheet_identity">Cluster %1$s, certificate role %2$s, %3$s.</string>
     <string name="write_sheet_control_plane">control plane node</string>
     <string name="write_sheet_worker">worker node</string>
-    <string name="write_etcd_remaining">etcd has %1$d voting members; while this one is away, the %2$d that answered with a leader remain, and its quorum needs %3$d.</string>
+    <!-- No member to spare while this one is away, and some to spare. -->
+    <string name="write_etcd_last">While this node is away, no other control plane node may fail, or etcd and the Kubernetes API stop. etcd keeps %1$d of %2$d voting members and needs %3$d.</string>
+    <string name="write_etcd_spare">etcd keeps %1$d of %2$d voting members and needs %3$d.</string>
     <string name="write_refused_quorum">poctos does not send this. Without %1$s, %2$d of etcd's %3$d voting members answered with a leader, and its quorum needs %4$d: etcd and the Kubernetes API would stop. Bring the other control plane nodes back first.</string>
     <string name="write_refused_only">poctos does not send this. %1$s is the only control plane node: without it etcd and the Kubernetes API stop.</string>
     <string name="write_refused_unreadable">poctos does not send this. It could not read the machines or etcd's members, so it cannot tell whether etcd keeps its quorum without %1$s: %2$s</string>

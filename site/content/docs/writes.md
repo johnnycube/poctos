@@ -85,8 +85,9 @@ request: what a keyboard does with it is its own choice, and it may still show s
 On a control plane node poctos first counts what etcd keeps while this node is away. It asks every control plane
 node for its etcd status and its machine status, and reads etcd's member list. A member counts only when it answers
 as a voting member that follows a leader and its machine is running; learners do not vote. When enough remain for
-etcd's quorum, the sheet says so: "etcd has 3 voting members; while this one is away, the 2 that answered with a
-leader remain, and its quorum needs 2."
+etcd's quorum, the sheet says so: "etcd keeps 4 of 5 voting members and needs 3." When none may fail on top, it says that first: "While
+this node is away, no other control plane node may fail, or etcd and the Kubernetes API stop. etcd keeps 2 of 3 voting
+members and needs 2."
 
 A control plane node that poctos sent a reboot or a shutdown in the last 15 minutes does not count until it is back.
 Talos takes the write at once and then works through it: a reboot first stops the pods and services, a shutdown
@@ -112,7 +113,7 @@ poctos refuses, with the reason and nothing to confirm:
 Bring the other control plane nodes back first, or use `talosctl`. poctos counts again right before the write leaves,
 and sends nothing if a member went down, or was sent a write, in the meantime.
 
-{{< screenshot src="feature-machines/write-sheet-control-plane/compact-dark.png" alt="Reboot machine sheet for talos-cp-2 of homelab: the consequence in words, the cluster and certificate role, the etcd note that 2 of 3 voting members remain, the field for the hostname, and the button Reboot talos-cp-2 beside Keep running" caption="Rebooting a control plane node" >}}
+{{< screenshot src="feature-machines/write-sheet-control-plane/compact-dark.png" alt="Reboot machine sheet for talos-cp-2 of homelab: the consequence in words, the cluster and certificate role, the warning that no other control plane node may fail while this one is away, the field for the hostname, and the button Reboot talos-cp-2 beside Keep running" caption="Rebooting a control plane node" >}}
 
 {{< screenshot src="feature-machines/write-sheet-quorum/compact-dark.png" alt="Shut down machine sheet for talos-cp-2, refused: without talos-cp-2, 1 of etcd's 3 voting members answered with a leader, and its quorum needs 2. Bring the other control plane nodes back first. No button to confirm" caption="A write etcd would not survive is refused" >}}
 

@@ -50,7 +50,8 @@ import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy_hidden
 import io.github.johnnycube.poctos.feature.machines.resources.write_ended_hidden
-import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_remaining
+import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_last
+import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_spare
 import io.github.johnnycube.poctos.feature.machines.resources.write_hold
 import io.github.johnnycube.poctos.feature.machines.resources.write_hold_now
 import io.github.johnnycube.poctos.feature.machines.resources.write_hold_time
@@ -522,10 +523,11 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
 /** What remains of etcd while a control plane node is away: a quorum still, or the sheet would be a refusal. */
 @Composable
 private fun EtcdWarning(risk: EtcdRisk.Remaining) {
+    val words = if (risk.remaining > risk.needed) Res.string.write_etcd_spare else Res.string.write_etcd_last
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp))
         UntrustedText(
-            stringResource(Res.string.write_etcd_remaining, risk.voting, risk.remaining, risk.needed),
+            stringResource(words, risk.remaining, risk.voting, risk.needed),
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 8,
             allowLineBreaks = true,

@@ -1444,8 +1444,9 @@ the user sees, and never sending a write twice.
   hostname up to its first dot. When neither its own status nor the list names one member, the node's member is not
   known for certain and the write is refused as unreadable: the node is never counted as remaining. The cluster
   health pairs a machine with its member the same way.
-  - Enough remain: the sheet says "etcd has 3 voting members; while this one is away, the 2 that answered with a
-    leader remain, and its quorum needs 2."
+  - Enough remain: the sheet says "While this node is away, no other control plane node may fail, or etcd and the Kubernetes
+    API stop. etcd keeps 2 of 3 voting members and needs 2." With members to spare only the second sentence: "etcd keeps 4 of 5
+    voting members and needs 3."
   - Too few would remain, for example a second member of three while one is down: refused, with the failed glyph and
     nothing to confirm: "poctos does not send this. Without talos-cp-2, 1 of etcd's 3 voting members answered with
     a leader, and its quorum needs 2: etcd and the Kubernetes API would stop. Bring the other control plane nodes
