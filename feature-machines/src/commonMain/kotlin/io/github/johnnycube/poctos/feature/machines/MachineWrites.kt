@@ -59,7 +59,9 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_keep_running
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_last
+import io.github.johnnycube.poctos.feature.machines.resources.write_last_aged
 import io.github.johnnycube.poctos.feature.machines.resources.write_last_unknown
+import io.github.johnnycube.poctos.feature.machines.resources.write_last_unknown_aged
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_earlier
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_etcd
 import io.github.johnnycube.poctos.feature.machines.resources.write_not_sent_lapsed
@@ -79,6 +81,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_plan_other_m
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_unverified
 import io.github.johnnycube.poctos.feature.machines.resources.write_plan_window
 import io.github.johnnycube.poctos.feature.machines.resources.write_previous_unknown
+import io.github.johnnycube.poctos.feature.machines.resources.write_previous_unknown_aged
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_close
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_late
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_machine
@@ -151,6 +154,7 @@ import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.roleNamesText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import io.github.johnnycube.poctos.ui.time.ageAgo
 import io.github.johnnycube.poctos.ui.write.WriteConfirmation
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -384,20 +388,26 @@ private fun WindowNotice(notice: WindowRequest) {
 private fun LastWriteLine(last: LastWrite?) {
     last ?: return
     val colors = PoctosTheme.colors
+    val action = kindWord(last.action)
+    val age = ageAgo(last.at)
     if (last.unknown) {
+        val words = age?.let { stringResource(Res.string.write_last_unknown_aged, action, it) }
+            ?: stringResource(Res.string.write_last_unknown, action)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Icon(PoctosIcons.OutcomeUnknown, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.status(HealthState.WARNING))
-            Text(stringResource(Res.string.write_last_unknown, kindWord(last.action)), style = MaterialTheme.typography.bodyMedium)
+            Text(words, style = MaterialTheme.typography.bodyMedium)
         }
         return
     }
-    val outcome = when (last.outcome) {
-        ActionOutcome.ACCEPTED -> Res.string.write_outcome_accepted
-        ActionOutcome.REFUSED -> Res.string.write_outcome_refused
-        else -> Res.string.write_outcome_not_sent
-    }
+    val outcome = stringResource(
+        when (last.outcome) {
+            ActionOutcome.ACCEPTED -> Res.string.write_outcome_accepted
+            ActionOutcome.REFUSED -> Res.string.write_outcome_refused
+            else -> Res.string.write_outcome_not_sent
+        },
+    )
     Text(
-        stringResource(Res.string.write_last, kindWord(last.action), stringResource(outcome)),
+        age?.let { stringResource(Res.string.write_last_aged, action, it, outcome) } ?: stringResource(Res.string.write_last, action, outcome),
         style = MaterialTheme.typography.bodySmall,
         color = colors.textMuted,
     )
@@ -467,10 +477,13 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
     val colors = PoctosTheme.colors
     val target = plan.target
     plan.previousUnknown?.let { previous ->
+        val action = kindWord(previous.action)
+        val words = ageAgo(previous.at)?.let { stringResource(Res.string.write_previous_unknown_aged, action, it, target.hostname) }
+            ?: stringResource(Res.string.write_previous_unknown, action, target.hostname)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Icon(PoctosIcons.OutcomeUnknown, contentDescription = null, modifier = Modifier.size(20.dp), tint = colors.status(HealthState.WARNING))
             UntrustedText(
-                stringResource(Res.string.write_previous_unknown, kindWord(previous.action), target.hostname),
+                words,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 8,
                 allowLineBreaks = true,

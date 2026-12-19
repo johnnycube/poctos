@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.machines
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
@@ -43,12 +44,16 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
+import io.github.johnnycube.poctos.ui.time.LocalClock
 import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /** The Actions of a machine: writes are disabled outside the window, open inside it, and an unknown outcome has no retry. */
 @OptIn(ExperimentalTestApi::class)
@@ -213,6 +218,35 @@ class MachineWritesUiTest {
             mainClock.advanceTimeBy(500)
             assertEquals(emptyList(), said(), "closed $round")
         }
+    }
+
+    /** In the Actions and in the sheet that asks for the acknowledgement; without it when the phone's clock is behind the write. */
+    @Test
+    fun theLastWriteSaysHowLongAgoItWas() = runDesktopComposeUiTest(width = 400, height = 900) {
+        val at = WriteSamples.lastUnknown.lastWrite!!.at
+        var now by mutableStateOf(at + 3.minutes)
+        var state by mutableStateOf(WriteSamples.lastAccepted)
+        setContent {
+            val clock = remember(now) { object : Clock { override fun now(): Instant = now } }
+            CompositionLocalProvider(LocalClock provides clock) {
+                PoctosTheme(ThemeVariant.DARK) {
+                    MachineActions(state, {})
+                    MachineWriteOverlay(state, {}, OverlayPlacement.BOTTOM_SHEET)
+                }
+            }
+        }
+        onNodeWithText("Last write to this machine: reboot 3 min ago, accepted.").assertExists()
+        now = at + 41.days
+        state = WriteSamples.afterUnknown
+        waitForIdle()
+        onNodeWithText("Last write to this machine: reboot 41 days ago, outcome unknown. Check the machine before you send another.").assertExists()
+        onNodeWithText(
+            "poctos does not know whether the last reboot, 41 days ago, reached talos-worker-2. Check the machine before you send another.",
+        ).assertExists()
+        now = at - 1.days
+        waitForIdle()
+        onNodeWithText("Last write to this machine: reboot, outcome unknown. Check the machine before you send another.").assertExists()
+        onNodeWithText("poctos does not know whether the last reboot reached talos-worker-2. Check the machine before you send another.").assertExists()
     }
 
     /** The risk in words where one more failure stops etcd; the numbers alone where it does not. */

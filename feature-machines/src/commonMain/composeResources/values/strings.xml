@@ -204,6 +204,9 @@
     <string name="write_ended_hidden">Show progress says what poctos saw of the last %1$s.</string>
     <string name="write_show_progress">Show progress</string>
     <string name="write_last">Last write to this machine: %1$s, %2$s.</string>
+    <!-- With its age, "3 min ago"; without one while the phone's clock is behind the write. -->
+    <string name="write_last_aged">Last write to this machine: %1$s %2$s, %3$s.</string>
+    <string name="write_last_unknown_aged">Last write to this machine: %1$s %2$s, outcome unknown. Check the machine before you send another.</string>
     <string name="write_last_unknown">Last write to this machine: %1$s, outcome unknown. Check the machine before you send another.</string>
     <string name="write_kind_reboot">reboot</string>
     <string name="write_kind_shutdown">shutdown</string>
@@ -225,6 +228,7 @@
     <string name="write_refused_only">poctos does not send this. %1$s is the only control plane node: without it etcd and the Kubernetes API stop.</string>
     <string name="write_refused_unreadable">poctos does not send this. It could not read the machines or etcd's members, so it cannot tell whether etcd keeps its quorum without %1$s: %2$s</string>
     <string name="write_previous_unknown">poctos does not know whether the last %1$s reached %2$s. Check the machine before you send another.</string>
+    <string name="write_previous_unknown_aged">poctos does not know whether the last %1$s, %2$s, reached %3$s. Check the machine before you send another.</string>
     <string name="write_plan_window">The write window closed. Open it again to continue.</string>
     <string name="write_plan_unverified">poctos could not ask %1$s which machine it is, so it sends nothing: %2$s</string>
     <string name="write_plan_other_machine">The node at %1$s says it is %2$s, not %3$s. Its address belongs to another machine now, so poctos sends nothing. Refresh the machines and open the right one.</string>

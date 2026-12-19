@@ -55,6 +55,21 @@
     <string name="failure_prompt_closed">Android closed its prompt or could not show it. Try again.</string>
     <string name="failure_reset_incomplete">Not everything could be deleted. Try again.</string>
     <string name="failure_auth_cancelled">Authentication was cancelled.</string>
+    <!-- How long ago something was, inside a sentence: "reboot 3 min ago, accepted". -->
+    <string name="age_now">just now</string>
+    <string name="age_minutes">%1$d min ago</string>
+    <plurals name="age_hours">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="age_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="age_years">
+        <item quantity="one">%1$d year ago</item>
+        <item quantity="other">%1$d years ago</item>
+    </plurals>
     <string name="failure_unreachable">The node cannot be reached, or its certificate is not from the cluster CA.</string>
     <!-- The three that hit a user away from home, where they stand for a whole screen: with what to do. -->
     <string name="failure_unreachable_advice">The node cannot be reached, or its certificate is not from the cluster CA. Check the machine, and this phone's Wi-Fi or VPN.</string>

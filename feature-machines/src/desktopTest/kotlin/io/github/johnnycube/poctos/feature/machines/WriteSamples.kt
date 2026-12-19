@@ -23,6 +23,7 @@ import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.navigation.Route
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 
@@ -43,6 +44,10 @@ object WriteSamples {
     val promptFailed = closed.copy(windowNotice = WindowRequest.Failed(TalosFailure.VaultKeyInvalidated))
 
     private val unknownReboot = LastWrite("attempt-1", Instant.parse("2026-12-08T14:02:00Z"), MachineActionKind.REBOOT, ActionOutcome.UNKNOWN, "TIMEOUT")
+    /** Three minutes after [unknownReboot]. */
+    val clock = object : Clock {
+        override fun now(): Instant = Instant.parse("2026-12-08T14:05:00Z")
+    }
     val lastUnknown = open.copy(lastWrite = unknownReboot)
     val lastAccepted = open.copy(lastWrite = unknownReboot.copy(outcome = ActionOutcome.ACCEPTED, detail = null))
 

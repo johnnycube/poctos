@@ -179,9 +179,9 @@ cluster you import again is the same one, so a write from before still counts th
 not sent gets one row that says why. The log keeps its newest 5,000 rows and cannot be changed by the app; a write
 without an outcome row, because the app was stopped in the middle, counts as unknown.
 
-The machine's Actions show the last write sent to it, or an earlier one whose outcome is still unknown; a write that was
+The machine's Actions show the last write sent to it and how long ago that was, or an earlier one whose outcome is still unknown; a write that was
 not sent does not count. When its outcome is unknown, the next sheet for that machine says so
-first, "poctos does not know whether the last reboot reached talos-worker-2. Check the machine before you send
+first, "poctos does not know whether the last reboot, 41 days ago, reached talos-worker-2. Check the machine before you send
 another.", and confirming it acknowledges that. The same goes for a write sent through another import of the cluster. There is no export yet.
 
 ## Not in poctos

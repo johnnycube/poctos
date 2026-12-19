@@ -1375,7 +1375,8 @@ the user sees, and never sending a write twice.
   button. A `PermissionDenied` from the
   node anyway is shown in place, as a refused read is.
 - **The machine's Actions.** A section of the machine screen, after its logs: the window line, **Reboot** and **Shut
-  down**, and the last write to this machine from the action log, with its outcome.
+  down**, and the last write to this machine from the action log, with its age and outcome: "Last write to this machine: reboot
+  3 min ago, accepted."
 - **The node says who it is.** Before the sheet shows anything to confirm, poctos asks the node at the machine's
   address, with that node in the metadata, for its own name and machine type: its `HostnameStatus` and
   `MachineType` resources. The name is the hostname with the node's domain when it has one (`talos-worker-2.lan`), as
@@ -1476,9 +1477,10 @@ the user sees, and never sending a write twice.
   blank one is matched by nothing. The button's label carries the hostname as untrusted text, drawn and spoken with its
   escapes.
 - **An unknown outcome before.** When the last write to this machine has no known outcome, the sheet says so first:
-  "poctos does not know whether the last reboot reached talos-worker-2. Check the machine before you send
-  another." The sheet names no time: poctos has no date formatting for the user's locale yet, and the log keeps the
-  time for later. The confirmation carries that attempt, and `SendMachineWrite` refuses one that does not.
+  "poctos does not know whether the last reboot, 41 days ago, reached talos-worker-2. Check the machine before you
+  send another." The time is an age in words (`ageAgo`), here and in the Actions: poctos has no date formatting for the user's locale
+  yet, and a UTC time reads like an hour ago when it was a minute. With the phone's clock more than a minute behind the write there
+  is no age. The confirmation carries that attempt, and `SendMachineWrite` refuses one that does not.
 
 ### Sending
 

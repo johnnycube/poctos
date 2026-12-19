@@ -2,6 +2,8 @@ package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
@@ -10,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.time.LocalClock
 import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
 import kotlin.test.Test
 
@@ -21,15 +24,21 @@ class WritesScreenshotTest {
     private val phone = listOf(ScreenshotSize.COMPACT)
 
     private fun actions(name: String, state: MachineWritesState, height: Int = 420) = ScreenshotMatrix.capture(name, phone, height = height) {
-        Column(Modifier.padding(16.dp)) { MachineActions(state, {}) }
+        AtSampleTime { Column(Modifier.padding(16.dp)) { MachineActions(state, {}) } }
     }
 
+    /** The pictures name how long ago a write was. */
+    @Composable
+    private fun AtSampleTime(content: @Composable () -> Unit) = CompositionLocalProvider(LocalClock provides WriteSamples.clock, content)
+
     private fun over(name: String, state: MachineWritesState, sizes: List<ScreenshotSize> = ScreenshotSize.entries, machine: MachineState = WriteSamples.workerState) =
-        ScreenshotMatrix.capture(name, sizes) { MachineScreenWithWrites(machine.copy(route = state.route), {}, state, {}) }
+        ScreenshotMatrix.capture(name, sizes) {
+            AtSampleTime { MachineScreenWithWrites(machine.copy(route = state.route), {}, state, {}) }
+        }
 
     private fun largeFont(name: String, state: MachineWritesState, height: Int = 1400) =
         ScreenshotMatrix.capture(name, phone, height = height, width = 360, fontScale = 2f) {
-            MachineScreenWithWrites(WriteSamples.workerState.copy(route = state.route), {}, state, {})
+            AtSampleTime { MachineScreenWithWrites(WriteSamples.workerState.copy(route = state.route), {}, state, {}) }
         }
 
     @Test
@@ -66,7 +75,7 @@ class WritesScreenshotTest {
 
     @Test
     fun actionsLargeFont() = ScreenshotMatrix.capture("write-actions-large-font", phone, height = 1100, width = 360, fontScale = 2f) {
-        Column(Modifier.padding(16.dp)) { MachineActions(WriteSamples.lastUnknown, {}) }
+        AtSampleTime { Column(Modifier.padding(16.dp)) { MachineActions(WriteSamples.lastUnknown, {}) } }
     }
 
     @Test

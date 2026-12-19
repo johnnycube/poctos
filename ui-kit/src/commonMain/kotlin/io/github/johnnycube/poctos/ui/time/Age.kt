@@ -1,8 +1,20 @@
 package io.github.johnnycube.poctos.ui.time
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.johnnycube.poctos.ui.resources.Res
+import io.github.johnnycube.poctos.ui.resources.age_days
+import io.github.johnnycube.poctos.ui.resources.age_hours
+import io.github.johnnycube.poctos.ui.resources.age_minutes
+import io.github.johnnycube.poctos.ui.resources.age_now
+import io.github.johnnycube.poctos.ui.resources.age_years
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -22,6 +34,33 @@ fun formatAge(age: Duration): String {
         else -> "${seconds / YEAR}y"
     }
 }
+
+/** [age] in words for a sentence, "3 min ago", with the steps of [formatAge]; under a minute "just now". */
+@Composable
+fun ageAgo(age: Duration): String {
+    val seconds = age.inWholeSeconds
+    return when {
+        seconds < MINUTE -> stringResource(Res.string.age_now)
+        seconds < HOUR -> stringResource(Res.string.age_minutes, seconds / MINUTE)
+        seconds < DAY -> (seconds / HOUR).toInt().let { pluralStringResource(Res.plurals.age_hours, it, it) }
+        seconds < YEAR -> (seconds / DAY).toInt().let { pluralStringResource(Res.plurals.age_days, it, it) }
+        else -> (seconds / YEAR).toInt().let { pluralStringResource(Res.plurals.age_years, it, it) }
+    }
+}
+
+/**
+ * [ageAgo] of a moment on the wall clock, kept up to date. Null when the phone's clock is more than a minute behind [from]: it was set
+ * back, and "just now" would be untrue of a write from yesterday.
+ */
+@Composable
+fun ageAgo(from: Instant): String? {
+    val clock = LocalClock.current
+    val now by produceState(clock.now(), clock) { ageTicker(clock).collect { value = it } }
+    return (now - from).takeIf { it.inWholeSeconds > -MINUTE }?.let { ageAgo(it) }
+}
+
+/** The wall clock ages are counted on. A picture of a screen has a fixed one. */
+val LocalClock = staticCompositionLocalOf<Clock> { Clock.System }
 
 /**
  * Wall time for "since" and "last seen" labels. Ages change only text, never data, so screens combine this flow with
