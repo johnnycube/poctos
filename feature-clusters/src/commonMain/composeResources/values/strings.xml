@@ -38,6 +38,8 @@
         <item quantity="one">%1$d context in this talosconfig. Each one becomes a cluster.</item>
         <item quantity="other">%1$d contexts in this talosconfig. Each one becomes a cluster.</item>
     </plurals>
+    <string name="add_context_ticked">Ticked</string>
+    <string name="add_context_not_ticked">Not ticked</string>
     <string name="add_context_current">current</string>
     <string name="add_scanned">Scanned. Close the QR code now.</string>
     <string name="add_review">Review</string>

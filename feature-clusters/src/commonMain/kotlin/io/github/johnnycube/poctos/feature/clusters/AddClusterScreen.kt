@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -63,6 +64,8 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_advice_unknown
 import io.github.johnnycube.poctos.feature.clusters.resources.add_back
 import io.github.johnnycube.poctos.feature.clusters.resources.add_body
 import io.github.johnnycube.poctos.feature.clusters.resources.add_clipboard_empty
+import io.github.johnnycube.poctos.feature.clusters.resources.add_context_not_ticked
+import io.github.johnnycube.poctos.feature.clusters.resources.add_context_ticked
 import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_count
 import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_title
 import io.github.johnnycube.poctos.feature.clusters.resources.add_endpoint_dialled
@@ -458,6 +461,8 @@ private fun ScannedLine() {
 private fun ContextChoice(context: ContextPreview, index: Int, selected: Boolean, onIntent: (AddClusterIntent) -> Unit) {
     val colors = PoctosTheme.colors
     val enabled = context.importable
+    // Said in words: of a box that is not ticked TalkBack says nothing by itself.
+    val ticked = stringResource(if (selected) Res.string.add_context_ticked else Res.string.add_context_not_ticked)
     // A container, not a control: it holds the checkbox, the name and the context's lines, like a card.
     Surface(
         shape = PoctosShapes.container,
@@ -469,7 +474,8 @@ private fun ContextChoice(context: ContextPreview, index: Int, selected: Boolean
             // By its number: the name is in no saved state before it is imported.
             .focusPlace(AddClusterTags.context(context.name), key = "add-context-$index")
             .focusRing(colors.accent, PoctosShapes.container)
-            .toggleable(selected, enabled = enabled, role = Role.Checkbox) { onIntent(AddClusterIntent.Toggle(context.name)) },
+            .toggleable(selected, enabled = enabled, role = Role.Checkbox) { onIntent(AddClusterIntent.Toggle(context.name)) }
+            .semantics { stateDescription = ticked },
     ) {
         Row(Modifier.padding(end = 12.dp, top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
             Checkbox(

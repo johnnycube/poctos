@@ -33,7 +33,7 @@
 ## Fixed
 
 - A write that was sent is no longer called "Not sent" when the phone's log was interrupted right after it.
-- TalkBack says whether a context is ticked in the import, and the result of the log's filter.
+- TalkBack says whether a context is ticked in the import, also when it is not, and the result of the log's filter.
 - A log holds still while TalkBack is on one of its lines.
 - TalkBack stays where it is while a followed log grows. After the app was unlocked by a typed PIN, every new line could
   take it back to the title.

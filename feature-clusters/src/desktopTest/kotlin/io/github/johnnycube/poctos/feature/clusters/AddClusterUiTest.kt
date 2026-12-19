@@ -4,6 +4,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -361,6 +364,9 @@ class AddClusterUiTest {
             AddClusterSamples.contexts.contexts.filter { it.importable }.forEach {
                 val ticked = it.name in AddClusterSamples.contexts.selected
                 onNodeWithTag(AddClusterTags.context(it.name)).apply { if (ticked) assertIsOn() else assertIsOff() }
+                // In words too: of one that is not ticked TalkBack says nothing by itself.
+                onNodeWithTag(AddClusterTags.context(it.name))
+                    .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, if (ticked) "Ticked" else "Not ticked"))
             }
         }
     }

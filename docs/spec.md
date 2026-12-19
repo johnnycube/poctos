@@ -131,7 +131,8 @@ cluster settings, so its Manage is a mode of Home with the same entry and the sa
    recommends a read-only certificate and shows `talosctl config new poctos-talosconfig --roles os:reader`.
 2. **Contexts.** One row per context with its role advice, endpoints and issues. The current context is preselected
    when it can be imported, else the only importable one. A context with a blocking issue says why and cannot be
-   chosen. The row is one checkbox for a screen reader, with its tick as the state.
+   chosen. The row is one checkbox for a screen reader, which hears "Ticked" or "Not ticked": of a
+   box that is not ticked TalkBack says nothing by itself.
 3. **Review.** Per chosen context: first the full SHA-256 fingerprint of the CA, then role advice, roles, endpoints
    (under one written as a URL, the address dialled), nodes (or "the endpoint answers"), certificate subject, expiry and key
    type, and the non-blocking issues. Endpoints, nodes and the address dialled are drawn whole at every size, through
