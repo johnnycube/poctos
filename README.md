@@ -14,7 +14,7 @@ Android first. Kotlin Multiplatform, Compose Multiplatform.
 
 poctos is an independent project and is not affiliated with Sidero Labs.
 
-## Status: 0.6.0
+## Status: 0.7.0
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
 window. Signed APKs are attached to the [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium

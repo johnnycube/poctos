@@ -15,7 +15,7 @@ A fork signs with a key of its own and has to change the application id, the cer
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
 (for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`, for
-0.6.0: `v0.4.2`), never against a branch.
+0.6.0: `v0.4.2`, for 0.7.0: `v0.7.0`), never against a branch.
 
 ## The release key
 
@@ -288,17 +288,19 @@ adb shell rm /sdcard/Download/reader-talosconfig.yaml
 
 The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
-Last run: 15 and 16 December 2026, for 0.6.0, built against talos-kmp `v0.4.2`. `verifyMinifiedIsRelease` passed, executed, not restored from the cache. API 37 emulator, Talos v1.14.8 and
-v1.15.0-rc.0 in docker, each with one control plane and one worker. The build was installed over 0.5.1 with two
-clusters: both were still there and loaded. Members with the cluster health, the control plane machine with etcd, and
-the kernel log loaded, also after a lock with the log open. The QR import read the talosconfig of the v1.15.0-rc.0
-cluster from the emulator's camera, which was given a picture, and its machines loaded. A reboot and a shutdown were
-confirmed by typing the hostname, by touch, by Enter and by Space, the reboot also with TalkBack: one write each,
-counted in the node's log and refused, as Talos does in docker. A wrong, partial or longer name, Enter in the field, a press that
-Android took away and every way to close the sheet sent nothing. Unlocked with the PIN; the fingerprint, the copy and
-the camera after the power key were checked on an earlier commit of the release: copy gone after 1.6 to 2.4 seconds, camera
-released 1.2 to 1.6 seconds after the screen-off began, 3 of 3 each. The `grep` printed nothing. The second one
-printed three of Bouncy Castle's `internal_error(80)` alerts with `SocketException: Software caused connection abort`.
+Last run: 19 December 2026, for 0.7.0, built against talos-kmp `v0.7.0`. `verifyMinifiedIsRelease` passed, executed, not restored
+from the cache. API 37 emulator, Talos v1.14.7 in docker with one control plane and one worker. The build was installed over 0.6.0
+with an `os:reader` and an `os:admin` import of the cluster: one prompt, both were still there and loaded. Members with the
+cluster health, the control plane machine with etcd, and the kernel log and a service log loaded and followed, also after a lock
+with the log open. The QR import read the talosconfig from the emulator's camera, which was given a picture, and its machines
+loaded. A reboot and a shutdown of the worker were confirmed by typing the hostname and by touch: one write each, counted in the
+node's log and refused, as Talos does in docker. Six wrong, partial or longer names sent nothing. With TalkBack, two refreshes 1.2
+seconds or more apart were each said, at one second or less only one; a write window closed and opened again within about three
+seconds was said with its new time; a followed kernel log left TalkBack on its line for two minutes. After the screen lock was
+removed, **Reset vault** left no cluster, and a new import worked. The `grep` printed nothing. The app's log held three of Bouncy
+Castle's `internal_error(80)` alerts with `SocketException: Software caused connection abort`, and no address, host name or
+certificate. Not run this time: Talos 1.15, the copy and the camera after the power key, a write by Enter, by Space or with
+TalkBack; the run for 0.6.0 on 15 and 16 December 2026 had them.
 
 The same walk was done for every release since 0.1.1. What the earlier ones showed beside that: a copy made in another app is
 left alone, a QR code that holds no talosconfig is refused, and each lock by screen off, also right after a tap on Refresh and
@@ -488,7 +490,7 @@ change the guide in a patch.
 and equals the tag without the `v`. `versionCode` starts at 1 for 0.1.0 and grows by one with every published
 release; a code is never reused, because Android refuses to install a lower one over a higher one. A version name
 can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
-0.6.0 has code 7, and there was no 0.4.0.
+0.6.0 has code 7, 0.7.0 has code 8, and there was no 0.4.0.
 
 ## CI
 
