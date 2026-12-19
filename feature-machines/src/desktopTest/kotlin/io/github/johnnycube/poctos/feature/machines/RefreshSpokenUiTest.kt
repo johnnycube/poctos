@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,6 +15,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.github.johnnycube.poctos.domain.model.EtcdDetail
+import io.github.johnnycube.poctos.domain.model.MachineDetail
+import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -136,6 +140,55 @@ class RefreshSpokenUiTest {
             assertEquals(1, refreshTo(silent(2)).size)
             mainClock.advanceTimeBy(30_000)
             assertEquals(emptyList(), refreshTo(silent(2)))
+        }
+    }
+
+    private fun spokenAfterARefreshOf(content: @Composable (refreshing: Boolean, answers: Int) -> Unit, tag: String): List<String> {
+        var said = emptyList<String>()
+        runDesktopComposeUiTest(width = 400, height = 900) {
+            mainClock.autoAdvance = false
+            var refreshing by mutableStateOf(false)
+            var answers by mutableStateOf(1)
+            setContent { PoctosTheme { content(refreshing, answers) } }
+            mainClock.advanceTimeBy(1_000)
+            onNodeWithTag(tag).performClick()
+            refreshing = true
+            mainClock.advanceTimeBy(100)
+            refreshing = false
+            answers = 2
+            mainClock.advanceTimeBy(1_000)
+            said = said()
+        }
+        return said
+    }
+
+    /** Every part was refused for the role: that is an answer, and no refresh that went well either. */
+    @Test
+    fun aRefusalIsSaidAsOne() {
+        val sample = MachineSamples.controlPlane
+        for ((failure, sentence) in listOf(
+            TalosFailure.PermissionDenied("not authorized") to "The refresh was refused: the certificate's roles do not allow it",
+            TalosFailure.Unauthenticated to "The refresh was refused: the node rejected the client certificate",
+            TalosFailure.Protocol("not a list") to "The refresh failed",
+            TalosFailure.Timeout to "The refresh got no answer",
+        )) {
+            val no = Outcome.Failure(failure)
+            val detail = MachineDetail(no, no, no, no, no, EtcdDetail(no, no))
+            val machine = sample.copy(detail = detail)
+            assertEquals(
+                listOf(sentence),
+                spokenAfterARefreshOf({ runs, answers -> MachineScreen(machine.copy(refreshing = runs, answers = answers), {}) }, MachineTags.REFRESH),
+            )
+            val disks = MachineSamples.disks.copy(content = AreaContent.Disks(no))
+            assertEquals(
+                listOf(sentence),
+                spokenAfterARefreshOf({ runs, answers -> AreaScreen(disks.copy(refreshing = runs, answers = answers), {}) }, AreaTags.REFRESH),
+            )
+            val list = healthy.copy(failure = failure)
+            assertEquals(
+                listOf(sentence),
+                spokenAfterARefreshOf({ runs, answers -> MembersScreen(list.copy(refreshing = runs, answers = answers), {}) }, MembersTags.REFRESH),
+            )
         }
     }
 

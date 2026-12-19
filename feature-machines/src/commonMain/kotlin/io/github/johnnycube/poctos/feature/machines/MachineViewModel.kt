@@ -63,8 +63,11 @@ data class MachineState(
 private fun MachineDetail.failedUntilFixed(): Boolean = allFailures()?.all { it.repeatsUntilFixed } == true
 
 /** Why each part failed, when every one did; null as soon as the machine answered one. */
-internal fun MachineDetail.allFailures(): List<TalosFailure>? =
-    listOfNotNull(version, status, services, memory, load, etcd?.members, etcd?.status).map { it.failureOrNull() ?: return null }
+internal fun MachineDetail.allFailures(): List<TalosFailure>? = parts.map { it.failureOrNull() ?: return null }
+
+/** The outcomes of its calls; those of etcd only where it was asked. */
+internal val MachineDetail.parts: List<Outcome<*>>
+    get() = listOfNotNull(version, status, services, memory, load, etcd?.members, etcd?.status)
 
 sealed interface MachineIntent {
     data object Refresh : MachineIntent

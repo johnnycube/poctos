@@ -9,9 +9,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.feature.machines.resources.Res
+import io.github.johnnycube.poctos.feature.machines.resources.refresh_denied
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_done
+import io.github.johnnycube.poctos.feature.machines.resources.refresh_error
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_failed
+import io.github.johnnycube.poctos.feature.machines.resources.refresh_rejected
 import io.github.johnnycube.poctos.ui.spoken.Announcer
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -46,8 +51,11 @@ internal class AskedRefresh {
     }
 }
 
-/** What the last answer of a screen comes to: [key] tells two apart, [sentence] says it when it changed, null for nothing. */
-internal data class Verdict(val key: String, val sentence: String?)
+/**
+ * What the last answer of a screen comes to: [key] tells two apart, [sentence] says it when it changed, null for nothing. A
+ * [failed] one is said again to who asked again.
+ */
+internal data class Verdict(val key: String, val sentence: String?, val failed: Boolean = false)
 
 /**
  * Which changes are news: each one once, but a cluster in which something comes and goes must not talk at every poll. Two
@@ -112,17 +120,29 @@ internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Bo
             val changed = news.isNews(last.key, asked)
             when {
                 changed && last.sentence != null -> announcer.say(last.sentence)
-                asked -> announcer.say(last.sentence.takeIf { last.key == FAILED } ?: done)
+                asked -> announcer.say(last.sentence.takeIf { last.failed } ?: done)
             }
         }
     }
 }
 
-/** A refresh that got no answer; the failure itself is on the screen. */
+/** A refresh that brought nothing but [failure]: whether nobody answered or it was refused. The failure itself is on the screen. */
 @Composable
-internal fun failedVerdict(): Verdict = Verdict(FAILED, stringResource(Res.string.refresh_failed))
+internal fun failedVerdict(failure: TalosFailure): Verdict {
+    val sentence = when {
+        failure.isConnectivity -> Res.string.refresh_failed
+        failure is TalosFailure.PermissionDenied -> Res.string.refresh_denied
+        failure == TalosFailure.Unauthenticated -> Res.string.refresh_rejected
+        else -> Res.string.refresh_error
+    }
+    return Verdict("failed ${sentence.key}", stringResource(sentence), failed = true)
+}
 
-private const val FAILED = "failed"
+/** Of a screen with several parts: null as soon as one answered, else the failure that says most, a refusal over no answer. */
+internal fun List<Outcome<*>>.failureOfAll(): TalosFailure? {
+    val failures = map { it.failureOrNull() ?: return null }
+    return failures.firstOrNull { !it.isConnectivity } ?: failures.firstOrNull()
+}
 
 /** As long as the progress line waits before it shows. */
 private val SLOW = 400.milliseconds

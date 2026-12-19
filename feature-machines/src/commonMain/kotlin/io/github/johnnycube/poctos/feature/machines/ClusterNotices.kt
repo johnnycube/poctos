@@ -175,7 +175,7 @@ private fun machinesReady(health: ClusterHealthReport): String =
  */
 @Composable
 internal fun healthVerdict(state: MembersState): Verdict {
-    if (state.failure != null) return failedVerdict()
+    state.failure?.let { return failedVerdict(it) }
     val health = state.health ?: return Verdict("", null)
     // With the machines that do not answer and how many are ready: one that goes silent, or answers but is no longer ready,
     // is news also where the cluster warned already.

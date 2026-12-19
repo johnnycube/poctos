@@ -46,6 +46,9 @@
     <string name="refresh_members">the machines</string>
     <string name="refresh_done">Refreshed</string>
     <string name="refresh_failed">The refresh got no answer</string>
+    <string name="refresh_denied">The refresh was refused: the certificate's roles do not allow it</string>
+    <string name="refresh_rejected">The refresh was refused: the node rejected the client certificate</string>
+    <string name="refresh_error">The refresh failed</string>
     <string name="auto_refresh">Every 30 s</string>
     <string name="auto_refresh_description">Refresh %1$s every 30 seconds while this screen is open</string>
     <string name="auto_refresh_paused_state">Paused</string>

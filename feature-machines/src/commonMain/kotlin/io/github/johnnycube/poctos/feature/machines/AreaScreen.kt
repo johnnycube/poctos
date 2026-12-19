@@ -166,7 +166,7 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
         asked.ask(state.answers)
         onIntent(AreaIntent.Refresh)
     }
-    val verdict = if (state.failure != null) failedVerdict() else Verdict("", null)
+    val verdict = (state.failure ?: state.content?.parts?.failureOfAll())?.let { failedVerdict(it) } ?: Verdict("", null)
     RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict, stringResource(Res.string.area_refreshing))
     val route = state.route
     val firstList = rememberLazyListState()

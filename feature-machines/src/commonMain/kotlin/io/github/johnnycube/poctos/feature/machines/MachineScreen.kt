@@ -183,7 +183,7 @@ fun MachineScreen(
         onIntent(MachineIntent.Refresh)
     }
     val down = state.detail?.let { wholeFailure(it) }
-    val verdict = if (state.failure != null || down != null) failedVerdict() else Verdict("", null)
+    val verdict = (state.failure ?: state.detail?.parts?.failureOfAll())?.let { failedVerdict(it) } ?: Verdict("", null)
     RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict, stringResource(Res.string.machine_refreshing))
     val route = state.route
     // Both columns keep their scroll position; the first is also the one column's ([PartsPlace] has the place over a resize).
