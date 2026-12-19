@@ -169,12 +169,17 @@ class KeystoreWrappingKey internal constructor(
      * Android throws the same type for an invalidated key and for an error of its service. The error carries the service's
      * exception as its cause. The invalidation has none, only the message of the exception it replaces
      * (`AndroidKeyStoreSpi.engineGetKey`; read in API 30, 36 and 37, the same in each). An answer that Android cannot make a
-     * key of ("Key algorithm unknown") has no cause either and proves nothing, so any other message is no loss.
+     * key of ("Key algorithm unknown") has no cause either and proves nothing, so any other message is no loss, but
+     * [KeyUnreadableException].
      */
     private fun load(): SecretKey? = try {
         entry.load()
     } catch (e: UnrecoverableKeyException) {
-        throw if (e.cause == null && e.message == INVALIDATED) WrappingKeyInvalidatedException("the key was invalidated", e) else e
+        throw when {
+            e.cause != null -> e
+            e.message == INVALIDATED -> WrappingKeyInvalidatedException("the key was invalidated", e)
+            else -> KeyUnreadableException(e)
+        }
     }
 
     private fun generate(): SecretKey = try {

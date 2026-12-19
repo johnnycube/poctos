@@ -2046,7 +2046,7 @@ nothing, changes no file and can be tried again. `KeystoreWrappingKey` decides i
 | A loss | No answer |
 | --- | --- |
 | The alias is not there. On Android 11, which says that also when the Keystore's service is gone, after a second look half a second later | Any other error of the Keystore, with whatever type |
-| Android's own invalidation: `KeyPermanentlyInvalidatedException`, or the `UnrecoverableKeyException` without a cause that has its message ("User changed or deleted their auth credentials") | Every other `UnrecoverableKeyException`: one with a cause carries an error code of the service, and "Key algorithm unknown" has no cause but proves nothing |
+| Android's own invalidation: `KeyPermanentlyInvalidatedException`, or the `UnrecoverableKeyException` without a cause that has its message ("User changed or deleted their auth credentials") | Every other `UnrecoverableKeyException`: one with a cause carries an error code of the service, and any other without a cause, such as "Key algorithm unknown", proves nothing (`KeyUnreadableException`) |
 | The wrapped key does not open with its Keystore key (`AEADBadTagException`), or its file has the wrong shape | An `IOException` on a file that exists |
 
 Only a use that needs a new key makes one: the vault while its file holds no wrapped key, and the database's key store after a
@@ -2061,13 +2061,14 @@ missing screen lock, too many tries, and a prompt that was cancelled, ran out of
 say nothing about the key.
 
 **The database** opens as a step after the unlock (`DatabaseGate`), before any screen reads from it, and every row is read once,
-so a damaged page is found there. If it fails there is a screen with **Try again**, and each unlock tries again too. **Start over**,
-behind a question, is there only when the error is in the database itself: another key, a damaged file, a migration that fails. A
-try that begins takes the question away, and `MayStartOver` is asked again at the yes, so a database that is opening is never
-deleted. An error that SQLCipher reports as one of the storage or the memory offers only **Try again**, also if it never passes:
-then clearing the app's storage in Android's settings is the way out. While the database is not open it has no list, not an empty
-one, so the sweep after the unlock waits and deletes no key. A
-migration runs in one transaction, so the old data is whole for a version that can convert it.
+so a damaged page is found there. If it fails there is a screen with **Try again**, and each unlock tries again too. **Start
+over**, behind a question, is there only when the error is in the database itself: another key, a damaged file, a migration that
+fails, or when Android cannot read the key and names no error of its service, since a phone that words the invalidation in
+another way would else never get past it. A try that begins takes the question away, and `MayStartOver` is asked again at the
+yes, so a database that is opening is never deleted. An error that SQLCipher reports as one of the storage or the memory offers
+only **Try again**, also if it never passes: then clearing the app's storage in Android's settings is the way out. While the
+database is not open it has no list, not an empty one, so the sweep after the unlock waits and deletes no key. A migration runs
+in one transaction, so the old data is whole for a version that can convert it.
 When its key is lost, nothing can read it any more, so the list is replaced by an empty one, and Home says so until **OK**. The
 vault's entries then belong to no cluster, and the sweep after the unlock takes them.
 

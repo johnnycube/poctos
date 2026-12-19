@@ -123,18 +123,18 @@ anyway.
 poctos deletes nothing because of an error. The lock screen says what happened, and **Unlock** is always the first
 button, because many errors pass.
 
-- **The phone gave no answer.** The Android Keystore or the phone's storage failed for a moment. Try again. If it stays so, free
-  some storage space or restart the phone. If the cluster list never opens, clear poctos's storage in Android's settings and
-  import your talosconfigs again.
+- **The phone gave no answer.** The Android Keystore or the phone's storage failed for a moment. Try again. If it stays so,
+  free some storage space or restart the phone. If the cluster list never opens and there is no **Start over**, clear
+  poctos's storage in Android's settings and import your talosconfigs again.
 - **You had too many tries, or Android closed its prompt.** Nothing is wrong with the vault, so only **Unlock** is there. After too
   many tries wait a minute, or lock the phone and unlock it with your PIN, pattern or password.
 - **The vault is damaged**, or its key is gone. Trying again will most likely not help, and **Reset vault** stands below
   **Unlock**.
 
 The cluster list is in a database of its own, which opens after the unlock. If it does not open, poctos says so and offers
-**Try again**. When the database itself is the problem, because it is damaged or because this version of poctos could not
-convert it, there is also **Start over**, which asks first. Look for an update of poctos before you start over: the
-database is still there, and a newer version may open it.
+**Try again**. When another try will most likely not help, because the database is damaged, its key does not work or this
+version of poctos could not convert it, there is also **Start over**, which asks first. Look for an update of poctos before
+you start over: the database is still there, and a newer version may open it.
 
 If Android loses the key of that database, nobody can read the list any more. poctos then starts with an empty list and says so
 on Home until you tap **OK**. Import your talosconfigs again.

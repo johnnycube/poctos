@@ -14,9 +14,15 @@ import android.database.sqlite.SQLiteOutOfMemoryException
 import android.database.sqlite.SQLiteReadOnlyDatabaseException
 import android.database.sqlite.SQLiteTableLockedException
 import androidx.test.core.app.ApplicationProvider
+import io.github.johnnycube.poctos.data.db.SqlLocalDatabase
 import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.StorageUnavailableException
 import io.github.johnnycube.poctos.data.vault.WrappingKeyInvalidatedException
+import io.github.johnnycube.poctos.domain.model.DatabaseState
+import java.security.KeyStoreException
+import java.security.UnrecoverableKeyException
+import kotlin.test.assertContentEquals
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,6 +91,33 @@ class StorageWiringTest {
         ).forEach { error -> assertFalse(files.mayPass(error), "$error") }
     }
 
+    /** Only Android's own words for a lost key delete anything. In other words it deletes nothing, but there is a way out. */
+    @Test
+    fun `a key that cannot be recovered is a loss, lasting or passing by what Android says`() {
+        val keystore = OneKeyProvider(missing = 0).also(Security::addProvider)
+        val blob = byteArrayOf(12) + ByteArray(12 + 48)
+        val files = context.noBackupFilesDir
+        val database = files.resolve("poctos.db")
+        val service = UnrecoverableKeyException("Failed to obtain information about key").apply { initCause(KeyStoreException("busy")) }
+        fun opened(error: UnrecoverableKeyException): SqlLocalDatabase {
+            Storage.databaseKeyFile(context).writeBytes(blob)
+            database.writeBytes(byteArrayOf(1))
+            keystore.error = error
+            return Storage.database(context).also { runBlocking { it.open() } }
+        }
+        listOf(service to true, UnrecoverableKeyException("Key algorithm unknown") to false, UnrecoverableKeyException() to false)
+            .forEach { (error, mayPass) ->
+                val local = opened(error)
+                assertEquals(DatabaseState.Failed(mayPass), local.state.value, "$error")
+                assertFalse(local.listLost.value, "$error")
+                assertTrue(database.exists(), "$error")
+                assertContentEquals(blob, Storage.databaseKeyFile(context).readBytes(), "$error")
+            }
+        // Here a new key would come now, which this Keystore cannot make.
+        assertTrue(opened(UnrecoverableKeyException("User changed or deleted their auth credentials")).listLost.value)
+        assertFalse(database.exists())
+    }
+
     private fun appsKey() = KeystoreWrappingKey(context, "poctos.test", userAuthentication = false)
 
     /** Android 11 also says "no such key" while its service is gone, so the app itself must look twice there. */
@@ -110,6 +143,7 @@ class StorageWiringTest {
 /** An AndroidKeyStore with one key, which it says is not there the first [missing] times. */
 private class OneKeyProvider(var missing: Int) : Provider(NAME, 1.0, "a Keystore for a test") {
     var looks = 0
+    var error: UnrecoverableKeyException? = null
 
     init {
         putService(
@@ -122,6 +156,7 @@ private class OneKeyProvider(var missing: Int) : Provider(NAME, 1.0, "a Keystore
     private inner class Spi : KeyStoreSpi() {
         override fun engineGetKey(alias: String?, password: CharArray?): Key? {
             looks++
+            error?.let { throw it }
             return if (missing-- > 0) null else SecretKeySpec(ByteArray(32), "AES")
         }
 

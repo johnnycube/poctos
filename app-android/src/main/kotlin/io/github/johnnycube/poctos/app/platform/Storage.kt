@@ -7,6 +7,7 @@ import io.github.johnnycube.poctos.data.db.SqlCipherDatabases
 import io.github.johnnycube.poctos.data.db.SqlLocalDatabase
 import io.github.johnnycube.poctos.data.vault.AtomicFiles
 import io.github.johnnycube.poctos.data.vault.DatabaseKeyStore
+import io.github.johnnycube.poctos.data.vault.KeyUnreadableException
 import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
 import io.github.johnnycube.poctos.data.vault.StorageUnavailableException
@@ -101,6 +102,9 @@ internal class KeyedDatabaseFiles(
 
     override fun forgetLoss() = AtomicFiles.delete(lossNote)
 
-    override fun mayPass(error: Throwable): Boolean =
-        error is StorageUnavailableException || error is IOException || database.mayPass(error)
+    override fun mayPass(error: Throwable): Boolean = when (error) {
+        is KeyUnreadableException -> false
+        is StorageUnavailableException, is IOException -> true
+        else -> database.mayPass(error)
+    }
 }

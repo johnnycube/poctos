@@ -67,7 +67,7 @@
     <string name="database_failed_title">The cluster list did not open</string>
     <string name="database_failed_passing">The phone's storage or Android's key store gave no answer. Try again. If it stays so, free some storage space or restart the phone.</string>
     <string name="database_nothing_deleted">This error deleted nothing.</string>
-    <string name="database_failed_lasting">poctos cannot read its database. The file is damaged, its key does not fit, or this version of poctos could not convert it. Try again first, and look for an update of poctos. If neither helps, start over.</string>
+    <string name="database_failed_lasting">poctos cannot read its database. The file is damaged, its key does not work, or this version of poctos could not convert it. Try again first, and look for an update of poctos. If neither helps, start over.</string>
     <string name="database_try_again">Try again</string>
     <string name="database_start_over">Start over</string>
     <string name="database_start_over_title">Start over?</string>

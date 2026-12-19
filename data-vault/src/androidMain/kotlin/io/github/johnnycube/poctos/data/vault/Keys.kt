@@ -91,7 +91,14 @@ class NoScreenLockException(message: String, cause: Throwable? = null) : General
  * The Keystore or a file gave no answer: a service that is down or busy, a locked device, an error while reading or writing.
  * It says nothing about the key or the file, so nothing is deleted or replaced for it, and the same call can be tried again.
  */
-class StorageUnavailableException(message: String, cause: Throwable? = null) : GeneralSecurityException(message, cause)
+open class StorageUnavailableException(message: String, cause: Throwable? = null) : GeneralSecurityException(message, cause)
+
+/**
+ * Android says that the key cannot be recovered and gives no error of its service as the reason, but not in the words of its
+ * own invalidation. No proof of a loss, so nothing is deleted for it. But the next try will most likely end the same, as on a
+ * phone that words the invalidation in another way, so the user must be offered a way out.
+ */
+class KeyUnreadableException(cause: Throwable) : StorageUnavailableException("the key cannot be read", cause)
 
 /**
  * Runs one use of a Keystore key and sorts what it throws. Two answers are certain and pass: the platform's own permanent
