@@ -120,6 +120,9 @@ class FakeClusterSession(
     /** Failures of whole calls, whatever the node: for example an endpoint that does not answer at all. */
     val failures: MutableMap<TalosCall, TalosFailure> = mutableMapOf()
 
+    /** Calls no node answers: each ends as a timeout after this long, as the gateway's call timeout ends it. */
+    val silent: MutableMap<TalosCall, Duration> = mutableMapOf()
+
     private var held: CompletableDeferred<Unit>? = null
     private var heldCalls: Set<TalosCall> = emptySet()
     private var heldNodes: Set<String>? = null
@@ -183,6 +186,10 @@ class FakeClusterSession(
                 }
             }
             if (closed) return Outcome.Failure(TalosFailure.Unreachable("the client was closed"))
+        }
+        silent[call]?.let { timeout ->
+            delay(timeout)
+            return Outcome.Failure(TalosFailure.Timeout)
         }
         failures[call]?.let { return Outcome.Failure(it) }
         val machine = (if (node == null) machines.values.firstOrNull() else machines[node])

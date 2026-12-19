@@ -59,6 +59,8 @@
 - TalkBack reads the time of the write window once and not every few seconds, and each step of a write by itself.
 - Nothing beside a sheet is "Unlabelled" any more, and rows that open a screen are no switches.
 - A few machines that do not answer no longer make the healthy ones look as if they did not answer either.
+- **Every 30 s** lets a refresh end that takes longer than 30 seconds, as with three control plane nodes that do not answer. It
+  began anew each time, so the screen kept the answer from before the outage.
 - The speed of a network link is left out when its driver does not know it, as in a virtual machine.
 - A long cluster name is shortened with one ellipsis. The sentence on the cluster's health wraps.
 - The sort sheet stays open when a tablet is turned.

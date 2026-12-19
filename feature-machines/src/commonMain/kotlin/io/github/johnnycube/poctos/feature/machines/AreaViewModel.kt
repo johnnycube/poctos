@@ -19,7 +19,6 @@ import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -121,6 +120,9 @@ data class AreaState(
 sealed interface AreaIntent {
     data object Refresh : AreaIntent
 
+    /** "Every 30 s" asking again: not while the last load still runs ([ScreenLoad]). */
+    data object Poll : AreaIntent
+
     data object Resolve : AreaIntent
 
     data class AutoRefresh(val on: Boolean) : AreaIntent
@@ -144,15 +146,16 @@ class AreaViewModel(
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(AreaState(route, autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
     val state: StateFlow<AreaState> = mutableState.asStateFlow()
-    private var loadJob: Job? = null
+    private val loads = ScreenLoad(viewModelScope, ::load)
 
     init {
-        viewModelScope.launch { loadOnReloads(useCases.observeReloads(), stack, route) { load() } }
+        viewModelScope.launch { loadOnReloads(useCases.observeReloads(), stack, route) { loads.restart() } }
     }
 
     fun onIntent(intent: AreaIntent) {
         when (intent) {
-            AreaIntent.Refresh -> load()
+            AreaIntent.Refresh -> loads.restart()
+            AreaIntent.Poll -> loads.poll()
             AreaIntent.Resolve -> viewModelScope.launch { useCases.requestLocalNetworkAccess() }
             is AreaIntent.AutoRefresh -> {
                 savedState[AUTO_REFRESH] = intent.on
@@ -161,26 +164,23 @@ class AreaViewModel(
         }
     }
 
-    private fun load() {
-        loadJob?.cancel()
+    private suspend fun load() {
         val route = mutableState.value.route
-        loadJob = viewModelScope.launch {
-            useCases.whileUnlocked {
-                mutableState.update { it.copy(refreshing = it.content != null || it.failure != null) }
-                val (content, failure) = when (route.area) {
-                    MachineArea.DISKS ->
-                        AreaContent.Disks(useCases.loadDisks(route.cluster, route.node).map { Shown.of(it, Disk::id) }) to null
-                    MachineArea.MOUNTS ->
-                        AreaContent.Mounts(useCases.loadMounts(route.cluster, route.node).map { Shown.of(it, Mount::id) }) to null
-                    MachineArea.NETWORK -> when (val network = useCases.loadNetwork(route.cluster, route.node)) {
-                        is Outcome.Success -> AreaContent.Network.of(network.value) to null
-                        // The last answer stays below the failure, as on the machine screen.
-                        is Outcome.Failure -> mutableState.value.content to network.failure
-                    }
+        useCases.whileUnlocked {
+            mutableState.update { it.copy(refreshing = it.content != null || it.failure != null) }
+            val (content, failure) = when (route.area) {
+                MachineArea.DISKS ->
+                    AreaContent.Disks(useCases.loadDisks(route.cluster, route.node).map { Shown.of(it, Disk::id) }) to null
+                MachineArea.MOUNTS ->
+                    AreaContent.Mounts(useCases.loadMounts(route.cluster, route.node).map { Shown.of(it, Mount::id) }) to null
+                MachineArea.NETWORK -> when (val network = useCases.loadNetwork(route.cluster, route.node)) {
+                    is Outcome.Success -> AreaContent.Network.of(network.value) to null
+                    // The last answer stays below the failure, as on the machine screen.
+                    is Outcome.Failure -> mutableState.value.content to network.failure
                 }
-                mutableState.update {
-                    it.copy(loading = false, refreshing = false, answers = it.answers + 1, content = content, failure = failure)
-                }
+            }
+            mutableState.update {
+                it.copy(loading = false, refreshing = false, answers = it.answers + 1, content = content, failure = failure)
             }
         }
     }

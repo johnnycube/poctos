@@ -168,7 +168,7 @@ fun MachineScreen(
     modifier: Modifier = Modifier,
     actions: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    AutoRefresh(state.polls) { onIntent(MachineIntent.Refresh) }
+    AutoRefresh(state.polls) { onIntent(MachineIntent.Poll) }
     val asked = remember { AskedRefresh() }
     val announcer = rememberAnnouncer()
     val refresh = {

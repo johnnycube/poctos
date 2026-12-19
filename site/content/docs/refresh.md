@@ -10,7 +10,7 @@ screen asks when it opens, and again when you or the app want fresh answers:
 - **Pull down** on the member list, the machine screen, or its disks, mounts or network.
 - **Tap the refresh button** at the top right of each of them.
 - **Every 30 s:** turn it on with the button beside the refresh button. While the screen is open, it asks again every
-  30 seconds. The choice belongs to the screen and survives a rotation, a resize and a lock. It also stays on when
+  30 seconds, or once a refresh that takes longer has ended. The choice belongs to the screen and survives a rotation, a resize and a lock. It also stays on when
   you leave the machine or the cluster and come back, for as long as the app runs. It keeps asking when a node cannot be
   reached or does not answer in time, since a node that reboots comes back. It pauses only on what asking again does
   not fix: when no endpoint of the cluster speaks TLS 1.3, when the certificate of every endpoint lacks the name poctos

@@ -14,7 +14,6 @@ import io.github.johnnycube.poctos.navigation.Navigator
 import io.github.johnnycube.poctos.navigation.Route
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +63,9 @@ private fun MachineDetail.failedUntilFixed(): Boolean =
 sealed interface MachineIntent {
     data object Refresh : MachineIntent
 
+    /** "Every 30 s" asking again: not while the last load still runs ([ScreenLoad]). */
+    data object Poll : MachineIntent
+
     data object Resolve : MachineIntent
 
     data class AutoRefresh(val on: Boolean) : MachineIntent
@@ -96,15 +98,16 @@ class MachineViewModel(
         val child = (stack.top as? MachineChild)?.takeIf { it.machine == state.route }
         state.copy(openLog = (child as? Route.Logs)?.source, openArea = (child as? Route.Area)?.area)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, mutableState.value)
-    private var loadJob: Job? = null
+    private val loads = ScreenLoad(viewModelScope, ::load)
 
     init {
-        viewModelScope.launch { loadOnReloads(useCases.observeReloads(), navigator.stack, route) { load() } }
+        viewModelScope.launch { loadOnReloads(useCases.observeReloads(), navigator.stack, route) { loads.restart() } }
     }
 
     fun onIntent(intent: MachineIntent) {
         when (intent) {
-            MachineIntent.Refresh -> load()
+            MachineIntent.Refresh -> loads.restart()
+            MachineIntent.Poll -> loads.poll()
             MachineIntent.Resolve -> viewModelScope.launch { useCases.requestLocalNetworkAccess() }
             is MachineIntent.AutoRefresh -> {
                 savedState[AUTO_REFRESH] = intent.on
@@ -125,19 +128,16 @@ class MachineViewModel(
     }
 
     /** Within [MachineUseCases.whileUnlocked]: a lock cancels every part, and nothing of it lands after. */
-    private fun load() {
-        loadJob?.cancel()
+    private suspend fun load() {
         val route = mutableState.value.route
-        loadJob = viewModelScope.launch {
-            useCases.whileUnlocked {
-                mutableState.update { it.copy(refreshing = it.detail != null) }
-                when (val detail = useCases.loadMachine(route.cluster, route.node, route.controlPlane)) {
-                    is Outcome.Failure -> mutableState.update {
-                        it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = detail.failure)
-                    }
-                    is Outcome.Success -> mutableState.update {
-                        it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = null, detail = detail.value)
-                    }
+        useCases.whileUnlocked {
+            mutableState.update { it.copy(refreshing = it.detail != null) }
+            when (val detail = useCases.loadMachine(route.cluster, route.node, route.controlPlane)) {
+                is Outcome.Failure -> mutableState.update {
+                    it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = detail.failure)
+                }
+                is Outcome.Success -> mutableState.update {
+                    it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = null, detail = detail.value)
                 }
             }
         }

@@ -137,7 +137,7 @@ data class MembersState(
 sealed interface MembersIntent {
     data object Refresh : MembersIntent
 
-    /** "Every 30 s" asking again: as [Refresh], but it never asks where the Kubernetes API is. */
+    /** "Every 30 s" asking again: not while the last load still runs ([ScreenLoad]), and never where the Kubernetes API is. */
     data object Poll : MembersIntent
 
     data class Open(val member: ClusterMember) : MembersIntent
@@ -183,7 +183,7 @@ class MembersViewModel(
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(MembersState(autoRefresh = savedState.get<Boolean>(AUTO_REFRESH) == true))
     private val sort = MutableStateFlow(restoreSort() ?: MemberSort())
-    private var loadJob: Job? = null
+    private val loads = ScreenLoad(viewModelScope, ::load)
 
     /** Set by the user's first choice, so a stored order that arrives later never replaces it. */
     private var chosen = false
@@ -213,9 +213,9 @@ class MembersViewModel(
             MembersIntent.Refresh -> {
                 // Asked again only while nothing was found: an API server that stands in is an answer.
                 if (mutableState.value.bridge?.api == KubernetesApi.Unknown) addressDue = true
-                load()
+                loads.restart()
             }
-            MembersIntent.Poll -> load()
+            MembersIntent.Poll -> loads.poll()
             is MembersIntent.Open -> open(intent.member)
             is MembersIntent.SortBy -> {
                 chosen = true
@@ -239,7 +239,7 @@ class MembersViewModel(
 
     private fun visit() {
         addressDue = true
-        load()
+        loads.restart()
     }
 
     /** What the device turned out to have replaces what the row said, so a pock8s removed meanwhile is seen at the tap. */
@@ -275,43 +275,40 @@ class MembersViewModel(
     }
 
     /** Within [MachineUseCases.whileUnlocked]: a lock cancels the load with its rows, and nothing of it lands after. */
-    private fun load() {
-        loadJob?.cancel()
-        loadJob = viewModelScope.launch {
-            useCases.whileUnlocked {
-                val certificates = useCases.loadCertificateNotices(cluster)
-                // Also with no rows: Refresh and Retry on an empty or refused list show that they ask.
-                mutableState.update { it.copy(refreshing = !it.loading, certificates = certificates) }
-                when (val members = useCases.loadMembers(cluster)) {
-                    is Outcome.Failure -> mutableState.update {
-                        it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = members.failure)
+    private suspend fun load() {
+        useCases.whileUnlocked {
+            val certificates = useCases.loadCertificateNotices(cluster)
+            // Also with no rows: Refresh and Retry on an empty or refused list show that they ask.
+            mutableState.update { it.copy(refreshing = !it.loading, certificates = certificates) }
+            when (val members = useCases.loadMembers(cluster)) {
+                is Outcome.Failure -> mutableState.update {
+                    it.copy(loading = false, refreshing = false, answers = it.answers + 1, failure = members.failure)
+                }
+                is Outcome.Success -> {
+                    // A refresh keeps each machine's last status until its new one arrives, so rows do not flicker.
+                    val previous = mutableState.value.rows.associate { it.member.node to it.status }
+                    val nodes = members.value.map { it.node }.toSet()
+                    val controlPlanes = members.value.filter { it.machineType.isControlPlane }
+                    // Known before the rows show, so the block above them comes with them and pushes nothing down.
+                    val app = if (members.value.isNotEmpty()) useCases.checkPock8s() else null
+                    mutableState.update { state ->
+                        state.copy(
+                            loading = false,
+                            failure = null,
+                            rows = members.value.map { MemberRow(it, previous[it.node] ?: NodeStatus.Loading) },
+                            etcdFresh = emptySet(),
+                            etcd = state.etcd.filterKeys { it in nodes },
+                            etcdMembers = state.etcdMembers?.takeIf { (from, _) -> from.node in nodes },
+                            bridge = app?.let { Pock8sBridge(it, state.bridge?.api) } ?: state.bridge,
+                        )
                     }
-                    is Outcome.Success -> {
-                        // A refresh keeps each machine's last status until its new one arrives, so rows do not flicker.
-                        val previous = mutableState.value.rows.associate { it.member.node to it.status }
-                        val nodes = members.value.map { it.node }.toSet()
-                        val controlPlanes = members.value.filter { it.machineType.isControlPlane }
-                        // Known before the rows show, so the block above them comes with them and pushes nothing down.
-                        val app = if (members.value.isNotEmpty()) useCases.checkPock8s() else null
-                        mutableState.update { state ->
-                            state.copy(
-                                loading = false,
-                                failure = null,
-                                rows = members.value.map { MemberRow(it, previous[it.node] ?: NodeStatus.Loading) },
-                                etcdFresh = emptySet(),
-                                etcd = state.etcd.filterKeys { it in nodes },
-                                etcdMembers = state.etcdMembers?.takeIf { (from, _) -> from.node in nodes },
-                                bridge = app?.let { Pock8sBridge(it, state.bridge?.api) } ?: state.bridge,
-                            )
-                        }
-                        coroutineScope {
-                            members.value.forEach { member -> launch { status(member) } }
-                            controlPlanes.forEach { member -> launch { etcdStatus(member, controlPlanes) } }
-                            if (controlPlanes.isNotEmpty()) launch { etcdMembers(controlPlanes) }
-                            if (app != null && (addressDue || mutableState.value.bridge?.api == null)) launch { address(members.value) }
-                        }
-                        mutableState.update { it.copy(refreshing = false, answers = it.answers + 1) }
+                    coroutineScope {
+                        members.value.forEach { member -> launch { status(member) } }
+                        controlPlanes.forEach { member -> launch { etcdStatus(member, controlPlanes) } }
+                        if (controlPlanes.isNotEmpty()) launch { etcdMembers(controlPlanes) }
+                        if (app != null && (addressDue || mutableState.value.bridge?.api == null)) launch { address(members.value) }
                     }
+                    mutableState.update { it.copy(refreshing = false, answers = it.answers + 1) }
                 }
             }
         }

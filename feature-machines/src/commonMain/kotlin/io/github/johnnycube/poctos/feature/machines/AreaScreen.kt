@@ -159,7 +159,7 @@ private val AreaTwoColumnsMaxWidth = 1200.dp
  */
 @Composable
 fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modifier = Modifier) {
-    AutoRefresh(state.polls) { onIntent(AreaIntent.Refresh) }
+    AutoRefresh(state.polls) { onIntent(AreaIntent.Poll) }
     val asked = remember { AskedRefresh() }
     val announcer = rememberAnnouncer()
     val refresh = {
