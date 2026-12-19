@@ -15,7 +15,9 @@ class ObserveWriteAccessTest {
     fun anOperatorMayRebootAndShutDown() = runTest {
         val kit = WriteKit(TalosRole.OPERATOR, testScheduler.timeSource)
         ObserveWriteAccess(kit.clusters, kit.window)(kit.cluster.id).test {
-            assertEquals(WriteAccess(kit.cluster.name, listOf("os:operator"), MachineActionKind.entries.toSet(), null), awaitItem())
+            // Named one by one: another action must not be allowed unseen.
+            val both = setOf(MachineActionKind.REBOOT, MachineActionKind.SHUTDOWN)
+            assertEquals(WriteAccess(kit.cluster.name, listOf("os:operator"), both, null), awaitItem())
             kit.openWindow()
             assertEquals(10.minutes, awaitItem()?.windowLeft)
             cancelAndIgnoreRemainingEvents()
