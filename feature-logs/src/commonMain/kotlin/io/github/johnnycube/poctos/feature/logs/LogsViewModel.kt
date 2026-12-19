@@ -75,6 +75,13 @@ class LogsViewModel(
             wrap = savedState.get<Boolean>(WRAP_KEY),
         ),
     )
+
+    /**
+     * The filter as the user typed it last, at once. [state] has it only with the rows it left, and nothing at all when a
+     * screen comes back after its stream stopped, as after a lock.
+     */
+    val typedFilter: String get() = view.value.filter
+
     private val attempts = MutableStateFlow(0)
 
     /** The newest snapshot, which a new follow continues. */

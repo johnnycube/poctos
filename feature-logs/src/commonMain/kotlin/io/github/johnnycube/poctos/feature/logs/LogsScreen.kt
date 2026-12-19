@@ -32,6 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -48,7 +50,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -157,6 +161,8 @@ internal val WideLogMinWidth = 600.dp
  * The log of a service or the kernel log of one machine (spec, "Logs"). Stateless: [state] in, [onIntent]
  * out. [onCopy] takes lines of the node: a line holds a token more often than it should, so the app copies them as
  * sensitive, flagged for the keyboard and cleared on lock. It answers false when the platform refused the text.
+ * [typedFilter] is what the filter's field starts with: the ViewModel's filter at this moment, as after a lock [state] is
+ * still empty when the screen comes back.
  *
  * Laid out as pock8s's log viewer, so the two read alike: a title over the target, the filter with the toggles, the
  * activity on the hairline, then the log, oldest line first, in the terminal face. Narrower than [WideLogMinWidth]
@@ -171,18 +177,24 @@ fun LogsScreen(
     onCopy: (String) -> Boolean,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    typedFilter: String = state.filter,
 ) {
-    // The field keeps its own text so typing never waits for the ViewModel; both are saved, so they agree after recreation.
-    var filter by rememberSaveable { mutableStateOf(state.filter) }
-    val setFilter: (String) -> Unit = { text ->
-        filter = text
-        onIntent(LogsIntent.FilterChanged(text))
+    // The field keeps its own text so typing never waits for the ViewModel. It starts with the ViewModel's, which is the
+    // one that is saved: of the field only the cursor is.
+    var field by rememberSaveable(stateSaver = cursorSaver(typedFilter)) {
+        mutableStateOf(TextFieldValue(typedFilter, TextRange(typedFilter.length)))
+    }
+    val filter = field.text
+    val setFilter: (TextFieldValue) -> Unit = { next ->
+        val changed = next.text != field.text
+        field = next
+        if (changed) onIntent(LogsIntent.FilterChanged(next.text))
     }
     val filterFocus = remember { FocusRequester() }
     val modes = LocalInputModeManager.current
     // What clears the filter goes with it, so a keyboard goes on in the field.
     val clearFilter: () -> Unit = {
-        setFilter("")
+        setFilter(TextFieldValue())
         if (modes.inputMode == InputMode.Keyboard) filterFocus.requestFocusIfThere()
     }
     val copy: () -> Unit = {
@@ -207,7 +219,7 @@ fun LogsScreen(
             header = {
                 Header(state, copyInTitle = largeFont, copy = copy)
                 Toolbar(
-                    state, onIntent, filter, setFilter, clearFilter, filterFocus, wrap,
+                    state, onIntent, field, setFilter, clearFilter, filterFocus, wrap,
                     stacked = !wide, withCopy = !largeFont, copy = copy,
                 )
                 CopiedNotice(state.copied, onIntent)
@@ -256,6 +268,12 @@ fun LogsScreen(
         state.selected?.let { LineSheet(it, onIntent, onCopy) }
     }
 }
+
+/** Saves where the cursor stands and no text: [text] is what the field starts with. */
+private fun cursorSaver(text: String): Saver<TextFieldValue, Any> = listSaver(
+    save = { listOf(it.selection.start, it.selection.end) },
+    restore = { (start, end) -> TextFieldValue(text, TextRange(start, end)) },
+)
 
 /**
  * Says what the filter left, once the typing rested for [FILTER_RESTED_MILLIS]: a screen reader stays in the field and
@@ -376,8 +394,8 @@ private fun Header(state: LogsState, copyInTitle: Boolean, copy: () -> Unit) {
 private fun Toolbar(
     state: LogsState,
     onIntent: (LogsIntent) -> Unit,
-    filter: String,
-    setFilter: (String) -> Unit,
+    filter: TextFieldValue,
+    setFilter: (TextFieldValue) -> Unit,
     clearFilter: () -> Unit,
     filterFocus: FocusRequester,
     wrap: Boolean,
@@ -426,7 +444,13 @@ private fun Toolbar(
 }
 
 @Composable
-private fun FilterField(filter: String, setFilter: (String) -> Unit, clear: () -> Unit, focus: FocusRequester, modifier: Modifier) {
+private fun FilterField(
+    filter: TextFieldValue,
+    setFilter: (TextFieldValue) -> Unit,
+    clear: () -> Unit,
+    focus: FocusRequester,
+    modifier: Modifier,
+) {
     // A filter is technical text that may name a host or a secret: the keyboard is asked not to learn it or correct it,
     // as the typed hostname of a write is. The box keeps the row's weight for the field.
     Box(modifier) {
@@ -439,7 +463,12 @@ private fun FilterField(filter: String, setFilter: (String) -> Unit, clear: () -
  * field, and what is typed while the button has the focus, such as `/`, would go into the filter.
  */
 @Composable
-private fun FilterTextField(filter: String, setFilter: (String) -> Unit, clear: () -> Unit, focus: FocusRequester) {
+private fun FilterTextField(
+    filter: TextFieldValue,
+    setFilter: (TextFieldValue) -> Unit,
+    clear: () -> Unit,
+    focus: FocusRequester,
+) {
     val colors = PoctosTheme.colors
     Box {
         OutlinedTextField(
@@ -450,7 +479,7 @@ private fun FilterTextField(filter: String, setFilter: (String) -> Unit, clear: 
             textStyle = PoctosTheme.type.monoSmall,
             placeholder = { Text(stringResource(Res.string.logs_filter_placeholder)) },
             leadingIcon = { Icon(PoctosIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
-            trailingIcon = if (filter.isNotEmpty()) {
+            trailingIcon = if (filter.text.isNotEmpty()) {
                 { Spacer(Modifier.size(Dimensions.MinTouchTarget)) }
             } else {
                 null
@@ -462,7 +491,7 @@ private fun FilterTextField(filter: String, setFilter: (String) -> Unit, clear: 
                 cursorColor = colors.accent,
             ),
         )
-        if (filter.isNotEmpty()) {
+        if (filter.text.isNotEmpty()) {
             IconAction(
                 PoctosIcons.Close,
                 stringResource(Res.string.logs_filter_clear),

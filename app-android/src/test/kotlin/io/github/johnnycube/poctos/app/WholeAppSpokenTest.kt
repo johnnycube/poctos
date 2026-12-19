@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
@@ -208,6 +209,23 @@ class WholeAppSpokenTest {
         assertEquals(true, following())
         readAt(compose.onAllNodes(LOG_LINE).fetchSemanticsNodes().last().config[SemanticsProperties.TestTag])
         assertEquals(false, following())
+    }
+
+    /** The lines go five seconds after the screen did; what they are filtered by stays, and the field must show it. */
+    @Test
+    fun `after a lock the filter's field shows what the log is filtered by`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        doubleTap(MembersTags.member(WORKER))
+        doubleTap(MachineTags.KERNEL_LOG)
+        compose.onNodeWithTag(LogsTags.FILTER).performTextInput("eth")
+        settle()
+        compose.runOnUiThread { lock.lockNow() }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(10))
+        settle()
+        unlock()
+        val field = compose.onNodeWithTag(LogsTags.FILTER).fetchSemanticsNode().config
+        assertEquals("eth", field.getOrNull(SemanticsProperties.EditableText)?.text)
     }
 
     @Test

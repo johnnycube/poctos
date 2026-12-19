@@ -32,7 +32,7 @@ as the node writes them, and the newest line stays in view while **Follow** is o
 Type in **Filter lines** to keep only the lines that contain the text, whatever their case; the matches are
 highlighted. The count under the title says how many of the lines kept match, and a screen reader hears it when
 you stop typing. The filter stays when you rotate or
-resize the window. When no line matches, the log says **No line matches**, with **Clear the filter**. A filter can
+resize the window, and after an unlock. When no line matches, the log says **No line matches**, with **Clear the filter**. A filter can
 name a host or a secret, so poctos asks the keyboard not to learn what you type there, and not to correct it. That
 is a request: what a keyboard does with it is its own choice, and it may still show suggestions while you type.
 

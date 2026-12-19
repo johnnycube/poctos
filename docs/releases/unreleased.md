@@ -35,6 +35,8 @@
 - A write that was sent is no longer called "Not sent" when the phone's log was interrupted right after it.
 - TalkBack says whether a context is ticked in the import, and the result of the log's filter.
 - A log holds still while TalkBack is on one of its lines.
+- After an unlock the log's filter shows what the log is filtered by. Its cursor keeps its place when the device is turned, and
+  the on-screen keyboard opens only where it was open before.
 - Nothing beside a sheet is "Unlabelled" any more, and rows that open a screen are no switches.
 - A few machines that do not answer no longer make the healthy ones look as if they did not answer either.
 - The speed of a network link is left out when its driver does not know it, as in a virtual machine.

@@ -635,7 +635,8 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   runs, and after five seconds it stops and "No lines yet" says the log is quiet (an opening log is not
   known to be empty). A failure before the first line (refused, unreachable, TLS, local network) takes
   the log's place, with **Retry** or **Grant access**. A log the machine does not have fails as the node's answer.
-- **Nothing of a log is saved.** Saved state holds the filter, follow and wrap. Lines live in the ViewModel's memory
+- **Nothing of a log is saved.** Saved state holds the filter, where the cursor stands in it, follow and wrap. After a lock
+  the field shows the filter before the lines are there again. Lines live in the ViewModel's memory
   only. Closing the log (its route leaves the stack) ends the stream at once and lets go of the lines and the choices.
   A lock keeps them in memory, as it keeps the machine's answers: the lock screen and `FLAG_SECURE` hide them, and
   reading a process's memory is outside the threat model.

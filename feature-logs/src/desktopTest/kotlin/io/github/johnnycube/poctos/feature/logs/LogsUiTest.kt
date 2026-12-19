@@ -8,6 +8,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -23,11 +24,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.text.TextRange
 import io.github.johnnycube.poctos.domain.model.LogLine
 import io.github.johnnycube.poctos.ui.clipboard.LocalTextCopier
 import io.github.johnnycube.poctos.ui.clipboard.TextCopier
@@ -316,6 +319,34 @@ class LogsUiTest {
         recreation.recreate()
         onNodeWithTag(LogsTags.FILTER).assertTextContains("error")
         assertTrue(onAllNodes(hasTestTag(LogsTags.FILTER)).fetchSemanticsNodes().size == 1)
+    }
+
+    /** Typing goes on where it was, not before the text. The text is saved by the ViewModel alone, the field adds no copy. */
+    @Test
+    fun theCursorKeepsItsPlaceInTheFilterThroughATurn() = runDesktopComposeUiTest(width = 400, height = 860) {
+        var state by mutableStateOf(LogSamples.kubelet)
+        val recreation = RecreationTester(this)
+        val onIntent = { intent: LogsIntent -> if (intent is LogsIntent.FilterChanged) state = state.copy(filter = intent.text) }
+        recreation.setContent { Themed(compact) { LogsScreen(state, onIntent, { true }) } }
+        fun typed() = onNodeWithTag(LogsTags.FILTER).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        onNodeWithTag(LogsTags.FILTER).performTextInput("eth")
+        assertTrue("eth" !in recreation.savedText(), recreation.savedText())
+        recreation.recreate()
+        onNodeWithTag(LogsTags.FILTER).performTextInput("0")
+        assertEquals("eth0", typed())
+        onNodeWithTag(LogsTags.FILTER).performTextInputSelection(TextRange(1))
+        recreation.recreate()
+        onNodeWithTag(LogsTags.FILTER).performTextInput("x")
+        assertEquals("exth0", typed())
+    }
+
+    /** After a lock the rows come later than the screen: the field starts with the ViewModel's filter, not with theirs. */
+    @Test
+    fun theFieldShowsTheFilterBeforeItsRowsAreThere() = runDesktopComposeUiTest(width = 400, height = 860) {
+        setContent {
+            Themed(compact) { LogsScreen(LogsState(LogSamples.kubelet.route), {}, { true }, typedFilter = "eth") }
+        }
+        onNodeWithTag(LogsTags.FILTER).assertTextContains("eth")
     }
 
     /**
