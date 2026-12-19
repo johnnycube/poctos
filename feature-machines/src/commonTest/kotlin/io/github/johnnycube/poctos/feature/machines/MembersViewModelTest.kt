@@ -140,8 +140,10 @@ class MembersViewModelTest {
         members.onIntent(MembersIntent.Refresh)
         assertIs<NodeStatus.Known>(members.state.value.rows.single { it.member.node == "10.20.0.13" }.status)
         assertEquals(8.hours, members.age())
+        // Counted from the list: the other machines answered right after it, not when the last one did.
+        age += 10.seconds
         harness.homelab.release()
-        assertEquals(Duration.ZERO, members.age())
+        assertEquals(10.seconds, members.age())
     }
 
     /** The cluster's health is judged on etcd's answers too. */

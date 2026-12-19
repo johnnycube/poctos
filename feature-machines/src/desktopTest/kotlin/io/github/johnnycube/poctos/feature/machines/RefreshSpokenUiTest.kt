@@ -192,6 +192,17 @@ class RefreshSpokenUiTest {
         }
     }
 
+    /** A part that was refused says more than one that timed out, wherever it stands; one part that answered is no failure. */
+    @Test
+    fun ofMixedFailuresTheRefusalCounts() {
+        val silent = Outcome.Failure(TalosFailure.Timeout)
+        val refused = Outcome.Failure(TalosFailure.PermissionDenied("not authorized"))
+        assertEquals(refused.failure, listOf(silent, refused, silent).failureOfAll())
+        assertEquals(refused.failure, listOf(refused, silent).failureOfAll())
+        assertEquals(silent.failure, listOf(silent, silent).failureOfAll())
+        assertEquals(null, listOf(refused, Outcome.Success(1), silent).failureOfAll())
+    }
+
     /** A Talos without the area's type answered, and the area says what it lacks: nothing failed. */
     @Test
     fun aTypeTheNodeDoesNotHaveIsAnAnswer() {

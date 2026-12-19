@@ -201,7 +201,15 @@ class LogKeysUiTest {
         scrollTo(200)
         dropOldest(10)
         assertEquals(200L, topLine())
+        assertNothingIsHeld()
+    }
+
+    /** At the top of the list, where a line that is kept would stand: out of sight it would not be drawn either way. */
+    private fun DesktopComposeUiTest.assertNothingIsHeld() {
+        runOnIdle { list.requestScrollToItem(0) }
+        waitForIdle()
         onNodeWithTag(logRowTag(4)).assertDoesNotExist()
+        onNodeWithTag(logRowTag(state.rows.first().key)).assertIsDisplayed()
     }
 
     /** Follow lets go of the line: a pause much later does not bring it back, also when no event said where the reader went. */
@@ -221,8 +229,8 @@ class LogKeysUiTest {
                 dropOldest(50)
                 runOnIdle { state = state.copy(following = false) }
                 waitForIdle()
-                onNodeWithTag(logRowTag(4)).assertDoesNotExist()
                 assertTrue(list.firstVisibleItemIndex > 100, "$next: ${topLine()}")
+                assertNothingIsHeld()
             }
         }
     }
