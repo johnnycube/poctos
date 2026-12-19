@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +50,9 @@ import io.github.johnnycube.poctos.ui.chips.IconAction
 import io.github.johnnycube.poctos.ui.chips.PrimaryButton
 import io.github.johnnycube.poctos.ui.chips.RowAction
 import io.github.johnnycube.poctos.ui.chips.SecondaryButton
+import io.github.johnnycube.poctos.ui.chips.SettingToggle
 import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.chips.ToggleChip
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.context.ClusterBadge
 import io.github.johnnycube.poctos.ui.context.ContextBarActions
@@ -177,25 +177,10 @@ class DesignSystemScreenshotTest {
             SampleRow("homelab", "192.168.10.11") { RowAction(onClick = {}, label = colors.textMuted) { Text("Remove") } }
             SampleRow("talos-cp-3", "The node cannot be reached.") { RowAction(onClick = {}) { Text("Retry") } }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf(false, true).forEach { selected ->
-                    FilterChip(
-                        selected = selected,
-                        onClick = {},
-                        label = { Text("Every 30 s") },
-                        leadingIcon = if (selected) {
-                            { Icon(PoctosIcons.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                        } else {
-                            null
-                        },
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selected,
-                            borderColor = colors.outline,
-                            selectedBorderColor = colors.outline,
-                            selectedBorderWidth = 1.dp,
-                        ),
-                    )
-                }
+                listOf(false, true).forEach { ToggleChip(it, "Follow", onToggle = {}) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(false, true).forEach { SettingToggle(it, "Every 30 s", onToggle = {}, description = "Refresh every 30 seconds") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ContextChip(description = "homelab", onClick = {}) { Text("homelab", style = PoctosTheme.type.code) }
@@ -216,7 +201,7 @@ class DesignSystemScreenshotTest {
 
     /**
      * The focus ring on each kind of control, one golden per kind, because only one element has the focus at a time.
-     * The ring is the accent ink, outside the control's own edge with a gap, or inside the bounds of a row.
+     * The ring is the accent, outside the control's own edge with a gap, or inside the bounds of a row.
      */
     @Test
     fun focusRing() {

@@ -22,7 +22,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_pause
 import io.github.johnnycube.poctos.feature.machines.resources.refresh
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_named
 import io.github.johnnycube.poctos.ui.chips.IconAction
-import io.github.johnnycube.poctos.ui.chips.ToggleChip
+import io.github.johnnycube.poctos.ui.chips.SettingToggle
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureAdvice
 import io.github.johnnycube.poctos.ui.failure.failureText
@@ -59,8 +59,8 @@ fun AutoRefresh(enabled: Boolean, onRefresh: () -> Unit) {
 }
 
 /**
- * The "Every 30 s" chip. [paused] says that the choice is on but the screen does not ask now ([AutoRefreshPaused]):
- * the chip stays selected, as the choice is kept, and says "Paused" to a screen reader. [of] is what it refreshes, as for
+ * The "Every 30 s" setting. [paused] says that the choice is on but the screen does not ask now ([AutoRefreshPaused]):
+ * it stays selected, as the choice is kept, and says "Paused" to a screen reader. [of] is what it refreshes, as for
  * [RefreshAction].
  */
 @Composable
@@ -70,7 +70,7 @@ fun AutoRefreshToggle(
     of: String,
     modifier: Modifier = Modifier,
     paused: Boolean = false,
-) = ToggleChip(
+) = SettingToggle(
     selected = enabled,
     label = stringResource(Res.string.auto_refresh),
     onToggle = onToggle,

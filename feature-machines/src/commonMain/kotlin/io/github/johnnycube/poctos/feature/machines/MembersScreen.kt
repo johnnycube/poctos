@@ -567,7 +567,7 @@ private fun MemberLine(row: MemberRow, outdated: Boolean, selected: Boolean, tar
 }
 
 /**
- * A member row as one target: the tint and the ink bar of a selection (the tint alone is about 1.3:1 against its
+ * A member row as one target: the tint and the accent bar of a selection (the tint alone is about 1.3:1 against its
  * neighbours; the bar is the mark that does not need colour), the focus ring, and the tap that opens the machine.
  */
 @Composable

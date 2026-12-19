@@ -3,14 +3,18 @@ package io.github.johnnycube.poctos.feature.machines
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -26,6 +30,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Outcome
@@ -321,6 +326,29 @@ class MachinesUiTest {
         machine = true
         onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true).assertIsSelected().performClick()
         assertEquals(listOf(MembersIntent.AutoRefresh(false), MachineIntent.AutoRefresh(false)), intents)
+    }
+
+    /**
+     * Turned on and off, "Every 30 s" takes the same room, so neither the title nor Refresh moves, and keeps its target of
+     * 48 dp; also at twice the font size on a 320 dp phone.
+     */
+    @Test
+    fun theAutoRefreshToggleMovesNothingInTheTitle() {
+        for ((width, fontScale) in listOf(400 to 1f, 320 to 2f)) {
+            val places = listOf(false, true).map { on ->
+                val state = MachineSamples.members.copy(autoRefresh = on)
+                var found = emptyList<DpRect>()
+                ScreenshotMatrix.render(compact, width = width, fontScale = fontScale, content = { MembersScreen(state, {}) }) {
+                    val toggle = onNodeWithTag(MembersTags.AUTO_REFRESH)
+                    if (on) toggle.assertIsSelected() else toggle.assertIsNotSelected()
+                    toggle.assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+                    assertEquals(Role.Checkbox, toggle.fetchSemanticsNode().config[SemanticsProperties.Role])
+                    found = listOf(toggle, onNodeWithTag(MembersTags.REFRESH), onNodeWithText("Machines")).map { it.getUnclippedBoundsInRoot() }
+                }
+                found
+            }
+            assertEquals(places[0], places[1], "$width dp at $fontScale")
+        }
     }
 
     /** What is not well with a service is said in the app's word, not only drawn as its glyph; "Running" is enough for the others. */
