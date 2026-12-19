@@ -22,7 +22,7 @@ import java.security.MessageDigest
  *
  * Build scripts are trusted code: a deliberately obscured one can still defeat the text rules on the build files, and
  * it could feed this check another map or replace its work, so a change to a build file needs a human review. What a
- * reviewer can rely on is the domain's `everyModuleChecksItsSourceFolders`: it runs after every check, gets this
+ * reviewer can rely on is the domain's `SourceFolderReportsTest`: it runs after every check, gets this
  * build's id, the root's list of modules and the root's own copy of what each module compiles, and fails unless every
  * module's report carries this build's id, the fingerprint of the files the test collected itself, and `OK`; it also
  * judges those files itself.
@@ -149,7 +149,7 @@ abstract class CheckSourceFolders : DefaultTask() {
     }
 
     companion object {
-        /** The last line of a passing report; the domain's `everyModuleChecksItsSourceFolders` asserts it. */
+        /** The last line of a passing report; the domain's `SourceFolderReportsTest` asserts it. */
         const val REPORT_OK = "OK"
     }
 }

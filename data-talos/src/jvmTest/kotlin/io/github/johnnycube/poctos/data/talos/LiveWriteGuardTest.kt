@@ -486,8 +486,8 @@ class LiveWriteGuardTest {
         val PROPERTY_READERS = setOf(
             // The shrunk gateway's class path and java.home, to run it in a JVM of its own against FakeApid.
             "data-talos/src/jvmTest/kotlin/io/github/johnnycube/poctos/data/talos/MinifiedGatewayTest.kt",
-            // The compiled classes and source roots it scans.
-            "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/WriteGateArchitectureTest.kt",
+            // The build's id, the modules and the folders they compile, to read the source folder reports.
+            "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/SourceFolderReportsTest.kt",
             // The Kotlin compiler, the class path and the snippets of the capabilityFence task, to compile the forgeries.
             "domain/src/jvmTest/kotlin/io/github/johnnycube/poctos/domain/CapabilityFenceTest.kt",
             // The build's id, the modules and their compilations, to read the write fence's reports.

@@ -1862,9 +1862,10 @@ folder named like a test set (`test…`, `…Test…`) or like a skipped one (`b
 folder), or in the build output but the generated code of Compose resources and SQLDelight for a main set; and on a
 module with such a plugin whose check read nothing. It is tamper-evident and content-hashed: the root build file gives
 every check the id of the build, new in every build and kept in the root script only, and the check writes it into its
-report with the fingerprint (count and SHA-256) of the files it judged, then `OK`. The domain's `jvmTest` runs after
-every check and gets the id, the root's list of modules (so a module with a Groovy or renamed build file counts) and the
-root's own copy of what each module compiles; its `everyModuleChecksItsSourceFolders` collects those files itself, fails
+report with the fingerprint (count and SHA-256) of the files it judged, then `OK`. The domain's `SourceFolderReportsTest` runs
+after every check, in a task of its own that the domain's `check` runs (`checkSourceFolderReports`), and gets the id, the
+root's list of modules (so a module with a Groovy or renamed build file counts) and the root's own copy of what each module
+compiles; it collects those files itself, fails
 unless every module's report is of this build, holds the same fingerprint and says `OK`, and judges the files itself. A
 check switched off, skipped, left out, fed another map or replaced cannot pass unseen. The test runs in every build, as
 the id is new in every build.

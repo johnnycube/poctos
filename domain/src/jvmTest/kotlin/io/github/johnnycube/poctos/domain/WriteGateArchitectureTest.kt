@@ -26,8 +26,8 @@ import kotlin.test.fail
  * session.writes`), a scope function (`with(session) { writes }`) or a member reference count like a call. The scan
  * reads the code as the compiler does ([KotlinSource]): the code inside a string template counts, backticks do not
  * hide a name, and the domain has no import or type aliases that could rename one. It reads every file that ships
- * ([ShippedSources]), and the build files may put no other file into main code ([noBuildFileAddsASourceFolder],
- * [everyModuleChecksItsSourceFolders]).
+ * ([ShippedSources]), and the build files may put no other file into main code ([noBuildFileAddsASourceFolder], and
+ * [SourceFolderReportsTest] in a task of its own).
  *
  * The rules outside the domain, their names and their shapes are the same in pock8s and poctos; only the domain's own
  * (who mints, who asks), the names of its types and the lists of today's legitimate uses differ.
@@ -1004,7 +1004,7 @@ class WriteGateArchitectureTest {
      *
      * This is the textual stopgap, and it does not chase names split over strings: build scripts are trusted code, and
      * a change to one needs a human review. The authority is `checkSourceFolders` with its tamper-evident,
-     * content-hashed report ([everyModuleChecksItsSourceFolders]).
+     * content-hashed report ([SourceFolderReportsTest]).
      */
     @Test
     fun noBuildFileAddsASourceFolder() {
@@ -1114,54 +1114,6 @@ class WriteGateArchitectureTest {
         assertFalse(SOURCE_FOLDER.containsMatchIn(code("// srcDir(\"extra\")\nval a = \"srcDir\"")))
     }
 
-    /**
-     * The authority. `checkSourceFolders` of every module (build-logic, wired in the root build file) judges what its
-     * main compilations read, and the root build file runs this test after all of them. It hands the test this build's
-     * id, the folder of every module (`$APP.modules`, from the root's list of projects, so a module with a Groovy or
-     * renamed build file counts too) and, per module that compiles code, the folders and files its main compilations
-     * read (`$APP.compiled.<module>`), from the root's own providers and not from what a check was fed.
-     *
-     * The test collects the files under those itself and fails unless every module's report is of this build, holds
-     * the fingerprint of the same files and says OK: a check switched off, skipped or left out leaves no report of this
-     * build, and a check fed another map or whose work a build file replaced shows another
-     * fingerprint. It also judges the files itself: each lies in its module and is read by the scans, or is the
-     * generated code of a main set.
-     */
-    @Test
-    fun everyModuleChecksItsSourceFolders() {
-        val repository = module.canonicalFile.parentFile
-        val id = property("buildId")
-        val modules = property("modules").split(',').filter { it.isNotEmpty() }
-        assertTrue(modules.size > MIN_MODULES && "domain" in modules && "app-android" in modules, "modules: $modules")
-        val shipped = ShippedSources.files(repository, setOf("kt", "java")).map { it.canonicalFile }.toSet()
-        val bad = modules.flatMap { name ->
-            val dir = repository.resolve(name).canonicalFile
-            val report = dir.resolve("build/reports/source-folders.txt")
-            val lines = if (report.isFile) report.readLines() else emptyList()
-            val roots = System.getProperty("$APP.compiled.$name")?.split(File.pathSeparator)?.filter { it.isNotEmpty() }
-            val compiled = ShippedSources.compiled(roots.orEmpty().map(::File))
-            buildList {
-                when {
-                    lines.firstOrNull() != "build-id: $id" -> add("$name: no report of this build")
-                    "compiled: ${ShippedSources.fingerprint(compiled)}" !in lines ->
-                        add("$name: the check judged other files than the module compiles")
-                    lines.last() != "OK" -> add("$name: ${lines.last()}")
-                }
-                if (roots != null && roots.isEmpty()) add("$name: compiles code, but nothing it reads was found")
-                compiled.forEach { file ->
-                    val output = file.startsWith(dir.resolve("build"))
-                    when {
-                        !file.startsWith(dir) -> add("$name compiles ${file.path}: outside the module")
-                        output && !ShippedSources.isGenerated(dir, file) -> add("$name compiles ${file.path}: in the build output")
-                        !output && file !in shipped -> add("$name compiles ${file.path}: the scans do not read it")
-                    }
-                }
-            }
-        }
-        assertEquals(emptyList(), bad)
-        assertTrue(modules.count { System.getProperty("$APP.compiled.$it") != null } > MIN_MODULES, "modules that compile code")
-    }
-
     /** What the scans read: a directory outside `src` and a set with a new name, but no test set and no output. */
     @Test
     fun theScansReadEveryDirectoryButTheTests() {
@@ -1215,9 +1167,6 @@ class WriteGateArchitectureTest {
     private fun mainSources(repository: File, except: Set<String>, extensions: Set<String> = setOf("kt")): Sequence<File> =
         ShippedSources.files(repository, extensions)
             .filter { it.relativeTo(repository).invariantSeparatorsPath.substringBefore('/') !in except }
-
-    private fun property(name: String): String =
-        System.getProperty("$APP.$name") ?: fail("$APP.$name is set by the root build file; run the test through Gradle")
 
     private companion object {
         // What differs between pock8s and poctos: the app, its domain's names and today's legitimate uses.

@@ -97,9 +97,9 @@ subprojects {
 // main set, or added through the variant API, fails it. The same in pock8s and poctos.
 //
 // Tamper-evident: every check gets this build's id, new in every build and kept in this script only (never in
-// `extra`), and writes it into its report with the fingerprint of the files it judged, then OK. The domain's jvmTest
-// runs after every check with the same id, the list of every module and this script's own copy of what each module
-// compiles, and its everyModuleChecksItsSourceFolders fails unless every module's report is of this build, has the
+// `extra`), and writes it into its report with the fingerprint of the files it judged, then OK. The domain's
+// SourceFolderReportsTest runs after every check, in a task of its own, with the same id, the list of every module and this
+// script's own copy of what each module compiles. It fails unless every module's report is of this build, has the
 // fingerprint of the files the test collected itself and says OK; it also judges those files itself. A check switched
 // off, skipped, left out, fed another map or replaced cannot pass unseen. Build scripts are trusted code, and this file
 // is reviewed by hand.
@@ -142,7 +142,7 @@ subprojects {
         collections.filterNotNull().flatMap { it.files }.map { it.absolutePath }.sorted()
     // What the module's check and the domain's test read from the model: the file collections, taken on the build's
     // thread; their files are listed when the check runs, after the tasks that make them.
-    val readUsers = listOf("$path:checkSourceFolders", ":domain:jvmTest")
+    val readUsers = listOf("$path:checkSourceFolders", ":domain:checkSourceFolderReports")
     fun readsModel(reader: String, collections: ModelRead<out List<FileCollection>>) =
         reads(reader, provider { files(*collections.taken().toTypedArray()) }, provider { collections.take() })
     fun readMain(target: org.jetbrains.kotlin.gradle.plugin.KotlinTarget, javaTask: String? = null) {
@@ -209,14 +209,25 @@ subprojects {
     }
 }
 
-// The domain's architecture test reads every module's report of this build, so it runs after all checks. It gets the
-// id, the folder of every module (a module with a Groovy or renamed build file included), and per module that compiles
-// code the folders and files its main compilations read, from the providers above: never what a check was fed. The id
-// changes every build, so the test never comes from a cache.
+// SourceFolderReportsTest reads every module's report of this build, so it runs after all checks, with the domain's check. It
+// leaves the domain's jvmTest, a fast loop that needs no other module, for a task of its own. It gets the id, the folder of
+// every module (a module with a Groovy or renamed build file included), and per module that compiles code the folders and
+// files its main compilations read, from the providers above: never what a check was fed. The id changes every build, so the
+// test never comes from a cache.
 val modules = subprojects.map { it.projectDir.relativeTo(rootDir).invariantSeparatorsPath }.sorted()
 val checks = subprojects.map { "${it.path}:checkSourceFolders" }
 project(":domain") {
     tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
+        filter { excludeTestsMatching("*.SourceFolderReportsTest") }
+    }
+    val reports = tasks.register<Test>("checkSourceFolderReports") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Fails unless every module's source folders were checked in this build and passed."
+        val jvmTest = tasks.named<Test>("jvmTest")
+        testClassesDirs = files(jvmTest.map { it.testClassesDirs })
+        classpath = files(jvmTest.map { it.classpath })
+        useJUnit()
+        filter { includeTestsMatching("*.SourceFolderReportsTest") }
         dependsOn(checks)
         inputs.property("buildId", thisBuild)
         jvmArgumentProviders.add(
@@ -231,6 +242,7 @@ project(":domain") {
             },
         )
     }
+    tasks.matching { it.name == LifecycleBasePlugin.CHECK_TASK_NAME }.configureEach { dependsOn(reports) }
 }
 
 // The write fence (spec, "The write fence"). Only the write channel, data-talos-writes, may have talos-kmp's writes artifact on a
@@ -542,7 +554,7 @@ val licenceFiles = files("NOTICE", "LICENSE", "../talos-kmp/NOTICE", "ui-kit/lic
 // The About text stands in the app, on the website and in the README; AboutTextTest of feature-shell compares them.
 val aboutTextFiles = files("README.md", "site/content/about.md", "site/layouts/_partials/custom/footer.html")
 val repositoryReaders = mapOf(
-    ":domain" to setOf("jvmTest", "checkWriteFenceReports"),
+    ":domain" to setOf("jvmTest", "checkSourceFolderReports", "checkWriteFenceReports"),
     ":data-talos" to setOf("jvmTest"),
     ":data-talos-writes" to setOf("jvmTest"),
 )
