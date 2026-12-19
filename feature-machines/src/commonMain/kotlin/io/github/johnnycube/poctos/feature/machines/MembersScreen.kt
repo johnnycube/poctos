@@ -107,6 +107,7 @@ import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.AppKey
+import io.github.johnnycube.poctos.ui.keys.PlacesInList
 import io.github.johnnycube.poctos.ui.keys.focusAfter
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.offersKeys
@@ -368,6 +369,11 @@ private fun MemberList(
     val rowFocus = remember { RowFocus() }
     val notices = state.certificates.isNotEmpty() || state.versionSkew.isNotEmpty() || state.health != null ||
         state.shownBridge != null
+    val header = columns.isNotEmpty() && state.rows.isNotEmpty()
+    PlacesInList(listState) { key ->
+        val above = listOf(state.failure != null, notices, header).count { it }
+        state.rows.indexOfFirst { it.member.id == key }.takeIf { it >= 0 }?.let { above + it }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The empty state stands in the middle of the list, as pock8s's does; below notices it follows them.
         val emptyHeight = if (notices) 0.dp else maxHeight - ListBottomPadding
@@ -394,7 +400,7 @@ private fun MemberList(
                 }
             }
             // The header stays at the top while the rows scroll under it, so a column can be sorted from anywhere.
-            if (columns.isNotEmpty() && state.rows.isNotEmpty()) {
+            if (header) {
                 stickyHeader(key = "header") {
                     Column(Modifier.background(PoctosTheme.colors.canvas)) {
                         TableHeader(columns, state.sort, onSort = { onIntent(MembersIntent.SortBy(it)) })

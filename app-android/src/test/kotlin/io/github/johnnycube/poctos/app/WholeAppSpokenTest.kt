@@ -11,11 +11,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -48,6 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -176,7 +179,8 @@ class WholeAppSpokenTest {
         settle()
         unlock()
         compose.onNodeWithTag(MembersTags.member(WORKER)).assertIsFocused()
-        // The reader went on to another control since, which gives that one no focus of Compose's.
+        // It begins at the first text and is brought to the row. Then it goes on, which gives a control no focus of Compose's.
+        readAt(MembersTags.AUTO_REFRESH)
         readAt(MembersTags.SORT)
         compose.activityRule.scenario.recreate()
         settle()
@@ -187,6 +191,58 @@ class WholeAppSpokenTest {
 
     private val readerIsOn: String? get() =
         composeView.accessibilityNodeProvider.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)?.viewIdResourceName
+
+    /** In a new window TalkBack takes no notice of the focus and begins at the first text by itself. */
+    @Test
+    fun `a turn keeps the screen reader where it was`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        readAt(MembersTags.member(WORKER))
+        compose.activityRule.scenario.recreate()
+        settle()
+        readAt(MembersTags.AUTO_REFRESH)
+        assertEquals(MembersTags.member(WORKER), readerIsOn)
+        // Once: the user goes on from there.
+        readAt(MembersTags.AUTO_REFRESH)
+        assertEquals(MembersTags.AUTO_REFRESH, readerIsOn)
+    }
+
+    /** Behind the prompt the window stood back, and TalkBack begins in it as in a new one. */
+    @Test
+    fun `an unlock keeps the screen reader where it was`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        readAt(MembersTags.member(WORKER))
+        compose.runOnUiThread { lock.lockNow() }
+        settle()
+        unlock()
+        readAt(MembersTags.AUTO_REFRESH)
+        assertEquals(MembersTags.member(WORKER), readerIsOn)
+    }
+
+    /** Held sideways the list shows two machines, and draws no others: the row has to be scrolled to first. */
+    private fun turnedWithTheRowBelowTheEdge(inTouch: Boolean) {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(inTouch)
+        settle()
+        readAt(MembersTags.member(WORKER))
+        RuntimeEnvironment.setQualifiers("w915dp-h411dp-land")
+        compose.activityRule.scenario.recreate()
+        settle()
+        compose.onNodeWithTag(MembersTags.member(WORKER)).assertIsDisplayed().assertIsFocused()
+        // Back upright, and from there to where the reader was.
+        RuntimeEnvironment.setQualifiers("w411dp-h2600dp-port")
+        compose.activityRule.scenario.recreate()
+        settle()
+        compose.onNodeWithTag(MembersTags.member(WORKER)).assertIsDisplayed().assertIsFocused()
+    }
+
+    @Test
+    fun `a turn brings a row below the edge back with the focus`() = turnedWithTheRowBelowTheEdge(inTouch = true)
+
+    @Test
+    fun `a turn brings a row below the edge back in keyboard mode`() = turnedWithTheRowBelowTheEdge(inTouch = false)
 
     /** After the sheet of a write the focus is on the window's button, not on the write it came from. */
     @Test
@@ -266,6 +322,30 @@ class WholeAppSpokenTest {
         unlock()
         val field = compose.onNodeWithTag(LogsTags.FILTER).fetchSemanticsNode().config
         assertEquals("eth", field.getOrNull(SemanticsProperties.EditableText)?.text)
+    }
+
+    /** Compose starts the input of a field after it has the focus, and opens the keyboard with it. */
+    @Test
+    fun `after a lock the keyboard is open only where it was`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        doubleTap(MembersTags.member(WORKER))
+        doubleTap(MachineTags.KERNEL_LOG)
+        // A PIN is typed, which counts as a keyboard.
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.onNodeWithTag(LogsTags.FILTER).performSemanticsAction(SemanticsActions.RequestFocus)
+        settle()
+        val manager = app.getSystemService(InputMethodManager::class.java)
+        val keyboard = shadowOf(manager)
+        assertTrue(keyboard.isSoftInputVisible)
+        compose.runOnUiThread { manager.hideSoftInputFromWindow(composeView.windowToken, 0) }
+        settle()
+        assertFalse(keyboard.isSoftInputVisible)
+        compose.runOnUiThread { lock.lockNow() }
+        settle()
+        unlock()
+        compose.onNodeWithTag(LogsTags.FILTER).assertIsFocused()
+        assertFalse(keyboard.isSoftInputVisible)
     }
 
     @Test

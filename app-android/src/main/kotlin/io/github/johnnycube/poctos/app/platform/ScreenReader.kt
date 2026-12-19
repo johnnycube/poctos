@@ -14,8 +14,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AndroidComposeUiFlags
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import io.github.johnnycube.poctos.ui.keys.LocalScreenReader
 
@@ -51,18 +55,42 @@ fun ProvideScreenReader(memory: FocusMemory, content: @Composable () -> Unit) {
     DisposableEffect(compose, memory, on) {
         // The parent of the view Compose draws into: every event of the app's controls passes it.
         val parent = compose.parent as? ViewGroup
-        if (on) parent?.accessibilityDelegate = ReaderFocus(compose, memory)
+        if (on) {
+            parent?.accessibilityDelegate = ReaderFocus(compose, memory)
+            memory.bringReader = { tag -> bringReaderToFocus(compose, tag) }
+        }
         // Without asking [on], which is false already when this runs because the screen reader went.
-        onDispose { parent?.accessibilityDelegate = null }
+        onDispose {
+            parent?.accessibilityDelegate = null
+            memory.bringReader = { false }
+        }
     }
     CompositionLocalProvider(LocalScreenReader provides on, content = content)
 }
 
+/**
+ * Gives the control that has the focus the screen reader's own too, as a screen reader does itself. No event of a focus is
+ * sent for a control that has it already.
+ */
+private fun bringReaderToFocus(compose: View, tag: String?): Boolean {
+    val nodes = (compose as? RootForTest)?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = false).orEmpty()
+    val focused = nodes.lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true } ?: return false
+    if (tag != null && focused.config.getOrNull(SemanticsProperties.TestTag) == tag) return false
+    // After the event that tells where it is now, which the system still has to take up.
+    return compose.post {
+        compose.accessibilityNodeProvider?.performAction(focused.id, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+    }
+}
+
 private class ReaderFocus(private val compose: View, private val memory: FocusMemory) : View.AccessibilityDelegate() {
     override fun onRequestSendAccessibilityEvent(host: ViewGroup, child: View, event: AccessibilityEvent): Boolean {
-        if (event.eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
-            val node = compose.accessibilityNodeProvider?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
-            memory.readerAt(node?.viewIdResourceName)
+        when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED -> {
+                val node = compose.accessibilityNodeProvider?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+                memory.readerAt(node?.viewIdResourceName)
+            }
+            AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED -> memory.readerLeft()
+            AccessibilityEvent.TYPE_VIEW_HOVER_ENTER -> memory.readerTouches()
         }
         return super.onRequestSendAccessibilityEvent(host, child, event)
     }

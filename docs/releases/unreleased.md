@@ -39,6 +39,8 @@
   take it back to the title.
 - After an unlock the log's filter shows what the log is filtered by. Its cursor keeps its place when the device is turned, and
   the on-screen keyboard opens only where it was open before.
+- After the device was turned or the app unlocked, TalkBack is on the row or control it was on, and no longer at the top of
+  the screen.
 - Nothing beside a sheet is "Unlabelled" any more, and rows that open a screen are no switches.
 - A few machines that do not answer no longer make the healthy ones look as if they did not answer either.
 - The speed of a network link is left out when its driver does not know it, as in a virtual machine.

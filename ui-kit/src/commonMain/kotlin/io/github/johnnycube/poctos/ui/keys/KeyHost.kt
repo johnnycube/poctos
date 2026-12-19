@@ -8,20 +8,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import io.github.johnnycube.poctos.ui.tooltip.TooltipHost
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * The root of everything a keyboard reaches: hands the keys to [keys], draws the tooltips, and never lets the focus fall
@@ -47,7 +57,9 @@ fun KeyHost(
             .onKeyEvent(keys::onKey)
             .quietFocus(keys.start),
     ) {
-        CompositionLocalProvider(LocalScreenKeys provides keys) { TooltipHost { content() } }
+        KeepsKeyboardClosed(keys.memory) {
+            CompositionLocalProvider(LocalScreenKeys provides keys) { TooltipHost { content() } }
+        }
     }
     val inFront = LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(inFront) { if (!inFront) keys.forgetHeld() }
@@ -63,9 +75,30 @@ fun KeyHost(
         repeat(FRAMES_FOR_OTHERS) { withFrameNanos {} }
         rule.waitUntilKnown()
         if (keys.hasFocus) return@LaunchedEffect
-        if (!keys.covered && keys.memory.lastPlace(rule)?.focus?.request(rule.inTouch) == true) return@LaunchedEffect
+        if (!keys.covered && keys.memory.lastPlace(rule)?.let { keys.memory.give(it, rule) } == true) return@LaunchedEffect
         (keys.panes.maxByOrNull { it.rank }?.start ?: keys.start).request()
     }
+}
+
+/**
+ * Closes the on-screen keyboard where a field that nobody was typing into got its focus back. Asked for with the focus it
+ * would come too early: Compose starts the input of the field later, and opens the keyboard with it.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun KeepsKeyboardClosed(memory: FocusMemory, content: @Composable () -> Unit) {
+    val keyboard by rememberUpdatedState(LocalSoftwareKeyboardController.current)
+    val interceptor = remember(memory) {
+        PlatformTextInputInterceptor { request, next ->
+            coroutineScope {
+                launch(start = CoroutineStart.UNDISPATCHED) { next.startInputMethod(request) }
+                // In the same step, so the keyboard does not show for a moment.
+                if (memory.staysClosed) keyboard?.hide()
+                awaitCancellation()
+            }
+        }
+    }
+    InterceptPlatformTextInput(interceptor, content)
 }
 
 internal class Pane(val rank: Int, val start: QuietFocus)

@@ -87,6 +87,7 @@ import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusAfter
+import io.github.johnnycube.poctos.ui.keys.PlacesInList
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.rememberLeaving
 import io.github.johnnycube.poctos.ui.keys.requestFocusIfThere
@@ -271,6 +272,11 @@ private fun ClusterList(
     asking: ClusterId?,
 ) {
     val wide = LocalLayoutClass.current != LayoutClass.COMPACT
+    PlacesInList(listState) { key ->
+        // The title is the first item.
+        if (key == HomeTags.ABOUT) return@PlacesInList clusters.size + 1
+        clusters.indexOfFirst { it.badge.id.value == key || removeKey(it) == key }.takeIf { it >= 0 }?.plus(1)
+    }
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = TITLE_KEY) {
             TitleWithActions(
@@ -395,7 +401,7 @@ private fun ClusterLine(
                 onClick = { onIntent(ShellIntent.RequestRemoval(badge.id)) },
                 label = colors.textMuted,
                 modifier = Modifier
-                    .focusPlace(HomeTags.remove(badge.name), key = "remove-${badge.id.value}")
+                    .focusPlace(HomeTags.remove(badge.name), key = removeKey(row))
                     .semantics { contentDescription = description }
                     .onFocusChanged { removeFocus.onRemove = it.hasFocus }
                     .focusAfter(asking),
@@ -573,6 +579,9 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
         }
     }
 }
+
+/** Of the place on a cluster's Remove. */
+private fun removeKey(row: ClusterRow): String = "remove-${row.badge.id.value}"
 
 private const val DATE_LENGTH = 10
 private const val TITLE_KEY = "title"

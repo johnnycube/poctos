@@ -53,6 +53,7 @@ import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.chips.opensBeside
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
+import io.github.johnnycube.poctos.ui.keys.PlacesInList
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.readByKeys
 import io.github.johnnycube.poctos.ui.keys.rememberLeaving
@@ -90,9 +91,12 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
     // that is first read there would block the thread that has to deliver it.
     val groupTitles = LicenceGroup.entries.associateWith { stringResource(it.title()) }
     val leaving = rememberLeaving()
+    val listState = rememberLazyListState()
+    PlacesInList(listState) { key -> itemOf(state.list, key) }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.LIST),
+            state = listState,
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             item(key = "title") { Title(stringResource(Res.string.licences_title), { onIntent(LicencesIntent.Back) }, LicencesTags.BACK) }
@@ -141,6 +145,17 @@ private fun LicenceGroup.title(): StringResource = when (this) {
     LicenceGroup.GLYPHS -> Res.string.licences_group_glyphs
     LicenceGroup.LIBRARIES -> Res.string.licences_group_libraries
     LicenceGroup.PROTOCOL -> Res.string.licences_group_protocol
+}
+
+/** The item of the list with the row [key]: below the title and the sentence each group has a heading and its entries. */
+private fun itemOf(list: LicenceList, key: String): Int? {
+    var item = 2
+    (list as? LicenceList.Ready)?.sections?.forEach { section ->
+        val entry = section.entries.indexOfFirst { LicencesTags.row(it.id) == key }
+        if (entry >= 0) return item + 1 + entry
+        item += 1 + section.entries.size
+    }
+    return null
 }
 
 @Composable

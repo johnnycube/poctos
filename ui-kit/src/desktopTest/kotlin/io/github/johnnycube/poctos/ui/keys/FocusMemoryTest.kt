@@ -16,6 +16,8 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -31,7 +33,10 @@ import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /**
  * The one rule for the focus (spec, "Keys and pointer"): what opens gets it, Back returns it to the row one came from,
@@ -50,6 +55,13 @@ class FocusMemoryTest {
         override val inputMode: InputMode = InputMode.Touch
 
         override fun requestInputMode(inputMode: InputMode): Boolean = false
+    }
+
+    /** As after a key. A click of a test is a touch. */
+    private object Keyboard : InputModeManager {
+        override val inputMode: InputMode = InputMode.Keyboard
+
+        override fun requestInputMode(inputMode: InputMode): Boolean = true
     }
 
     @Composable
@@ -218,9 +230,11 @@ class FocusMemoryTest {
     fun aFieldThatIsTypedIntoKeepsTheFocusThroughATurn() = runDesktopComposeUiTest(width = 800, height = 600) {
         val tester = RecreationTester(this)
         var keyboard by mutableStateOf(0)
+        val clock = TestTimeSource()
         tester.setContent {
             CompositionLocalProvider(LocalInputModeManager provides Touch) {
                 val memory = rememberFocusMemory()
+                memory.clock = clock
                 val keys = remember(memory) { ScreenKeys(memory = memory) }
                 PoctosTheme {
                     FakeInsets(keyboard = keyboard) {
@@ -243,6 +257,7 @@ class FocusMemoryTest {
         // Closed by the user: nothing is typed any more, and the next turn opens no keyboard.
         keyboard = 0
         settle()
+        clock += 2.seconds
         tester.recreate()
         settle()
         onNodeWithTag("filter").assertIsNotFocused()
@@ -302,5 +317,84 @@ class FocusMemoryTest {
         tester.recreate()
         settle()
         onNodeWithTag("other-field").assertIsNotFocused()
+    }
+
+    private class FakeKeyboard : SoftwareKeyboardController {
+        var hidden = 0
+
+        override fun show() = Unit
+
+        override fun hide() {
+            hidden++
+        }
+    }
+
+    /** [screen] with a memory above the lock, for a keyboard or a [reader] in touch mode. */
+    private fun ComposeUiTest.locking(reader: Boolean, onScreen: () -> Int, controller: FakeKeyboard, screen: @Composable () -> Unit) {
+        setContent {
+            val modes = if (reader) Touch else Keyboard
+            CompositionLocalProvider(
+                LocalScreenReader provides reader,
+                LocalInputModeManager provides modes,
+                LocalSoftwareKeyboardController provides controller,
+            ) {
+                val memory = rememberFocusMemory()
+                if (!present) return@CompositionLocalProvider
+                PoctosTheme {
+                    FakeInsets(keyboard = onScreen()) {
+                        KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("log")) {
+                            KeyPane(0, screen = "log") { screen() }
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.lockAndUnlock(keyboard: (Int) -> Unit) {
+        present = false
+        settle()
+        keyboard(0)
+        settle()
+        present = true
+        settle()
+    }
+
+    /** The PIN is typed, which counts as a keyboard: the filter gets its focus back, and Compose would open the on-screen one. */
+    @Test
+    fun aFieldGetsItsFocusBackWithoutAKeyboardThatWasClosed() {
+        for (reader in listOf(false, true)) {
+            for (typing in listOf(false, true)) {
+                runDesktopComposeUiTest(width = 800, height = 600) {
+                    var keyboard by mutableStateOf(0)
+                    val controller = FakeKeyboard()
+                    locking(reader, { keyboard }, controller) { BasicTextField("x", {}, Modifier.focusPlace("filter", field = true)) }
+                    onNodeWithTag("filter").performClick()
+                    if (typing) keyboard = 300
+                    settle()
+                    controller.hidden = 0
+                    lockAndUnlock { keyboard = it }
+                    onNodeWithTag("filter").assertIsFocused()
+                    assertEquals(!typing, controller.hidden > 0, "reader $reader, keyboard open before $typing")
+                }
+            }
+        }
+    }
+
+    /** Android takes the keyboard away first when the device is turned, then the window. */
+    @Test
+    fun aKeyboardThatClosesRightBeforeTheWindowComesBack() = runDesktopComposeUiTest(width = 800, height = 600) {
+        var keyboard by mutableStateOf(300)
+        val controller = FakeKeyboard()
+        locking(reader = false, { keyboard }, controller) { BasicTextField("x", {}, Modifier.focusPlace("filter", field = true)) }
+        onNodeWithTag("filter").performClick()
+        waitForIdle()
+        keyboard = 0
+        waitForIdle()
+        controller.hidden = 0
+        lockAndUnlock {}
+        onNodeWithTag("filter").assertIsFocused()
+        assertEquals(0, controller.hidden)
     }
 }

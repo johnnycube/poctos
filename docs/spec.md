@@ -805,7 +805,11 @@ returns it to the row one came from, and a rotation, another layout or a lock in
 - A row that leaves its screen says so (`rememberLeaving`), and Back goes to it.
 - A control is found again in another layout by its key (`focusPlace`). What is saved are keys and routes, never a text; a
   context of a talosconfig is remembered by its number. A text field that is typed into keeps the focus for a touch too, also
-  when the device is turned and its on-screen keyboard comes back later than the window.
+  when the device is turned and its on-screen keyboard comes back later than the window. A field that gets the focus back
+  opens the on-screen keyboard only where it was open before; a turn closes it first, so one that closed within the second
+  before the window went counts as open.
+- A list draws only what is in sight: a row out of sight in the new window is scrolled to, then gets the focus
+  (`PlacesInList`).
 - A sheet takes the focus without giving it to a button, keeps Tab inside, also the first one after a click, and gives
   the focus back to what opened it (`focusAfter`).
 - Never to a write: after the sheet or the progress view of a write it goes to **Show progress** while the write goes on,
@@ -819,6 +823,9 @@ before the next, then the rail, the dock or the breadcrumb. A log is one stop of
 list with nothing to press (`Modifier.readByKeys`). Who only touches the screen sees no focus move; the ring shows once a key
 moves the focus, also the first one after a click. A screen reader's own focus is read from the events the app sends to it
 (`ProvideScreenReader`), and of the control only its test tag. With a screen reader the focus moves 300 ms after a screen
+opened, came back or was unlocked: Android tells it only of controls it knew before. In a new window, as after a turn, and
+behind the prompt of the lock TalkBack looks at no focus until the window stands still and then begins at the first text;
+the app brings it from there to the control that has the focus, once (`FocusMemory.bringReader`).
 
 What scrolls by itself takes a screen reader nowhere. In keyboard mode, which a typed PIN is enough for, Compose 1.13
 reports after every scroll that the reader went to the control that has the focus, and Android then takes its place away: a
