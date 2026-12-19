@@ -71,6 +71,8 @@ data class FakeMachine(
     val kubernetesEndpoint: ReportedServer? = null,
     /** The port discovery publishes for this machine's API server. */
     val apiServerPort: Long? = 6443L.takeIf { member.machineType.isControlPlane },
+    /** The machines its discovery lists, none on a node that just booted; null for every machine of the session. */
+    val discovered: List<ClusterMember>? = null,
 )
 
 /**
@@ -92,7 +94,7 @@ class FakeLogStream(val node: String?, val source: LogSource, val tailLines: Int
 
 /**
  * A live session over scripted machines. The member list is what [memberSource] (null: the endpoint) answers: every
- * machine's member entry. A node that is not scripted answers every call with `NotFound`, as apid does for an unknown
+ * machine's member entry, or [FakeMachine.discovered]. A node that is not scripted answers every call with `NotFound`, as apid does for an unknown
  * node. [latency] delays every call, for loading states. Every call is recorded with its node.
  *
  * [hold] keeps every call open until [release], as a server that has not answered yet: a closed session then fails
@@ -125,7 +127,7 @@ class FakeClusterSession(
 
     private var held: CompletableDeferred<Unit>? = null
     private var heldCalls: Set<TalosCall> = emptySet()
-    private var heldNodes: Set<String>? = null
+    private var heldNodes: Set<String?>? = null
     var ignoresCancellation: Boolean = false
 
     /** Calls that waited for their answer when they were cancelled. */
@@ -143,7 +145,7 @@ class FakeClusterSession(
         private set
 
     /** Calls of [calls] from now on wait for [release]; only those to [nodes] when given, so others answer meanwhile. */
-    fun hold(vararg calls: TalosCall = TalosCall.entries.toTypedArray(), nodes: Set<String>? = null) {
+    fun hold(vararg calls: TalosCall = TalosCall.entries.toTypedArray(), nodes: Set<String?>? = null) {
         if (held == null) held = CompletableDeferred()
         heldCalls = calls.toSet()
         heldNodes = nodes
@@ -198,8 +200,8 @@ class FakeClusterSession(
         return value(machine)?.let { Outcome.Success(it) } ?: Outcome.Failure(TalosFailure.NotFound("no answer"))
     }
 
-    override suspend fun members(node: String?): Outcome<List<ClusterMember>> = answer(TalosCall.MEMBERS, node) { _ ->
-        machines.values.map { it.member }
+    override suspend fun members(node: String?): Outcome<List<ClusterMember>> = answer(TalosCall.MEMBERS, node) { machine ->
+        machine.discovered ?: machines.values.map { it.member }
     }
 
     override suspend fun version(node: String?): Outcome<TalosVersion> = answer(TalosCall.VERSION, node) { it.version }

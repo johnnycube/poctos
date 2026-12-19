@@ -94,8 +94,8 @@ later. A network that drops the packets looks the same, so check the Wi-Fi, or t
 
 ## "poctos asked … and the cluster's endpoint for the list of machines. None of them answered."
 
-poctos asks the nodes of your talosconfig one after the other for the list, and at last the endpoint itself. None of them could be
-reached, so the phone most likely does not reach the cluster's network. The sentence after it is the failure of the first node:
+poctos asks the nodes of your talosconfig one after the other for the list, and at last the endpoint itself. If one of them
+answers with an error, you see that error instead. Here none of them could be reached, so the phone most likely does not reach the cluster's network. The sentence after it is the failure of the first node:
 see the sections above.
 
 ## "The certificate's roles do not allow this: …"
@@ -142,7 +142,7 @@ no longer asks. See [Local network access](../local-network/).
 ## "Discovery lists no machines."
 
 poctos takes the member list from Talos's cluster discovery. If discovery is turned off in the machine config, the
-list is empty.
+list is empty. poctos says so only when no node of your talosconfig, nor the endpoint, lists a machine.
 
 ## A context of my talosconfig cannot be chosen
 

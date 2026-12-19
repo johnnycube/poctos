@@ -9,10 +9,11 @@ Tap a cluster on Home, or the cluster chip, to see its machines.
 ## Where the list comes from
 
 poctos asks the first node of your talosconfig for the cluster's members, the list that Talos's cluster discovery keeps (the
-same list `talosctl get members` shows). Every node has that list. If the first one cannot be reached, or says nothing for
-3 seconds, poctos asks the next node of the talosconfig, up to five of them, and at last the endpoint itself. When the
-talosconfig names no node, it asks the endpoint alone. After 20 seconds it stops waiting, and the screen names whom it asked. A
-node that refuses the list has answered: the same certificate would be refused by the others.
+same list `talosctl get members` shows). Every node has that list. If the first one cannot be reached, answers with an error or
+an empty list, as a machine that just started may, or says nothing for 3 seconds, poctos asks the next node of the talosconfig, up to five of them, and at last the endpoint itself. When the
+talosconfig names no node, it asks the endpoint alone. After 20 seconds it stops waiting, and the screen names whom it asked, or
+shows the error if one of them answered with one. A node that refuses your certificate or its role ends the search: the others would
+refuse it too. So does an endpoint whose own certificate does not fit the cluster.
 
 Control plane nodes come first, then the workers, each group by hostname.
 

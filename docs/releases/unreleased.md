@@ -19,7 +19,8 @@
 - A machine that does not answer says so once, with **Retry**. Before, each of its five to seven parts repeated the same sentence.
 - A screen whose node cannot be reached, gives no answer in time or refuses the certificate says what to do, and names this phone's
   Wi-Fi or VPN. A row of the member list has a short form that fits a phone.
-- When the first node of the talosconfig is down, poctos asks the next ones, and then the endpoint itself, for the list of machines.
+- When the first node of the talosconfig is down or faulty, poctos asks the next ones, and then the endpoint itself, for the list of
+  machines.
   Before, the whole list failed although the other machines still answered.
 - The progress of a write is titled **Reboot** or **Shutdown**, names the machine and the cluster, and says which action was refused
   or not sent.

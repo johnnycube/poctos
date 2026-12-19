@@ -370,8 +370,12 @@ it, in the talosconfig's order, and at last the endpoint itself, which answers w
 as soon as the one before is out of reach, or after 3 seconds without a word: a call to a machine that is off ends only after
 10 seconds, and each refresh would wait for it. The earlier one is still waited for, and whoever answers first gives the list. A
 first node that answers within the 3 seconds is the only one asked, so nothing gets slower. At most five nodes are asked, and
-after 20 seconds, less than the 30 of "Every 30 s", nobody is waited for. Any failure but one of the connection
-(`isConnectivity`) is an answer and ends it: a refused role or certificate is refused by every node. When nobody answers, the failure
+after 20 seconds, less than the 30 of "Every 30 s", nobody is waited for. Only a refusal ends it (`endsTheSearch`): a role or a client certificate that one node refuses is refused by
+all, and an endpoint that does not prove to be this cluster's (a certificate without its name, no TLS 1.3) is never followed by
+another try; nor is anything asked again that the vault or Android refused. Any other failure, an internal error or an answer that
+cannot be read, is that node's own and the next one is asked, within the same bounds. So is an empty list: a node that just booted knows
+nobody yet, and "No machines found" shows only when no other node lists one. When all fail, the screen shows what a node said of
+itself if one did, else the failure
 names who was asked: "poctos asked 10.20.0.11 and the cluster's endpoint for the list of machines. None of them answered.", then the
 first one's failure (`NoNodeAnswered`).
 

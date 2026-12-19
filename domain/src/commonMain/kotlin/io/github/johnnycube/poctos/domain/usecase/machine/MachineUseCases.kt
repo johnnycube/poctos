@@ -36,10 +36,10 @@ internal suspend fun <T> Outcome<T>.forActiveCaller(): Outcome<T> = also { curre
  * control plane first, then by hostname, so the list reads the same on every refresh.
  *
  * Asked are the nodes of the talosconfig in their order, at most [NODES_ASKED] of them, then the endpoint itself, which
- * answers when every node named is gone. The next one is asked when the one before is out of reach, or has said nothing for
- * [WAITS]; it is still waited for, so a slow first node loses nothing, and one that answers is the only one asked. Whatever
- * is not a failure of the connection is the answer, a refusal too: the others would say the same of the same certificate.
- * After [AT_MOST] nobody is waited for any longer.
+ * answers when every node named is gone. The next one is asked when the one before is out of reach, failed in a way that says
+ * nothing of the others, or has said nothing for [WAITS]; it is still waited for, so a slow first node loses nothing, and one
+ * that answers is the only one asked. A node that just booted may know nobody yet: an empty list is the answer only when no
+ * other node gives a longer one. A refusal ends it ([endsTheSearch]). After [AT_MOST] nobody is waited for any longer.
  */
 @Inject
 class LoadMembers(private val sessions: ClusterSessions, private val clusters: ClusterRepository) {
@@ -60,6 +60,8 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
     private suspend fun ClusterSession.membersFromAny(nodes: List<String?>): Outcome<List<ClusterMember>> {
         val asked = mutableListOf<String?>()
         val failures = mutableMapOf<String?, TalosFailure>()
+        var empty: Outcome<List<ClusterMember>>? = null
+        val ended = mutableSetOf<String?>()
         val answer = withTimeoutOrNull(AT_MOST) {
             coroutineScope {
                 // What a node said, or null when it is time not to wait for it alone.
@@ -75,29 +77,55 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
                 }
                 askNext()
                 var found: Outcome<List<ClusterMember>>? = null
-                while (found == null && failures.size < nodes.size) {
+                while (found == null && ended.size < nodes.size) {
                     val (node, members) = answers.receive()
                     val failure = members?.failureOrNull()
-                    when {
-                        members == null -> if (node == asked.last() && node !in failures) askNext()
-                        failure?.isConnectivity == true -> {
-                            failures[node] = failure
-                            if (node == asked.last()) askNext()
-                        }
-                        else -> found = members
+                    if (members == null) {
+                        if (node == asked.last() && node !in ended) askNext()
+                        continue
                     }
+                    ended += node
+                    when {
+                        failure == null -> if (members.getOrNull().isNullOrEmpty()) empty = members else found = members
+                        failure.endsTheSearch -> found = members
+                        else -> failures[node] = failure
+                    }
+                    if (found == null && node == asked.last()) askNext()
                 }
                 // The others are not waited for: their answer would be the same list.
                 coroutineContext.cancelChildren()
                 found
             }
         }
-        if (answer != null) return answer
+        (answer ?: empty)?.let { return it }
+        // What a node said of itself says more than that the others are out of reach.
+        asked.firstNotNullOfOrNull { node -> failures[node]?.takeIf { !it.isConnectivity } }?.let { return Outcome.Failure(it) }
         val first = failures[asked.first()] ?: TalosFailure.Timeout
         // Of a cluster without nodes only the endpoint is asked, as ever: nothing to tell apart.
         if (nodes.size == 1) return Outcome.Failure(first)
         return Outcome.Failure(TalosFailure.NoNodeAnswered(asked.filterNotNull(), first))
     }
+
+    /**
+     * Whether no other node is asked after this failure. A refused certificate or role is refused by all. An endpoint that did
+     * not prove to be this cluster's is never followed by another try that might be content with less. What keeps the app itself
+     * from asking, the vault or Android, would only repeat, with a prompt each time. Named one by one, so that a new failure has
+     * to be decided on.
+     */
+    private val TalosFailure.endsTheSearch: Boolean
+        get() = when (this) {
+            TalosFailure.Unauthenticated, is TalosFailure.PermissionDenied -> true
+            is TalosFailure.ServerNameMismatch, is TalosFailure.TlsVersionUnsupported -> true
+            TalosFailure.VaultLocked, TalosFailure.AuthenticationCancelled, TalosFailure.VaultKeyInvalidated, TalosFailure.VaultDamaged,
+            TalosFailure.ClientKeyUnreadable, TalosFailure.VaultFileUnavailable, TalosFailure.KeystoreUnavailable,
+            TalosFailure.NoScreenLock, TalosFailure.TooManyTries, TalosFailure.PromptClosed, TalosFailure.ResetIncomplete,
+            is TalosFailure.LocalNetworkDenied, is TalosFailure.UnknownCluster, is TalosFailure.InvalidTalosconfig,
+            -> true
+            is TalosFailure.Unreachable, TalosFailure.Timeout, is TalosFailure.NoNodeAnswered -> false
+            is TalosFailure.Server, is TalosFailure.Protocol, is TalosFailure.Unexpected, is TalosFailure.NotFound,
+            is TalosFailure.UnknownResourceType,
+            -> false
+        }
 
     companion object {
         /** A node that answers does so well within this; one that is off says nothing until its call times out. */

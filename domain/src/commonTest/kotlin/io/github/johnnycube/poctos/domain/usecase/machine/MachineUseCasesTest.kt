@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.domain.usecase.machine
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
+import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -40,6 +41,15 @@ class MachineUseCasesTest {
         )
         assertEquals(TalosCall.MEMBERS to "10.20.0.11", session.calls.single())
     }
+
+    /** What a node may say of itself only. */
+    private val faults = listOf(
+        TalosFailure.Server("INTERNAL", "rpc error"),
+        TalosFailure.Protocol("not a member list"),
+        TalosFailure.Unexpected("closed"),
+        TalosFailure.NotFound("no such resource"),
+        TalosFailure.UnknownResourceType("Members.cluster.talos.dev"),
+    )
 
     private fun askedForMembers() = session.calls.filter { it.first == TalosCall.MEMBERS }.map { it.second }
 
@@ -97,16 +107,94 @@ class MachineUseCasesTest {
         assertEquals(listOf("10.20.0.11", "10.20.0.12", "10.20.0.13", null), askedForMembers())
     }
 
-    /** A refusal is an answer: the same certificate is refused by the next node too. */
+    /**
+     * A refusal is an answer: the same certificate is refused by the next node too. So is an endpoint that does not prove to be
+     * this cluster's, and what keeps the app from asking at all, as a vault that is locked.
+     */
     @Test
     fun aRefusalEndsIt() = runTest {
-        listOf(TalosFailure.PermissionDenied("not authorized"), TalosFailure.Unauthenticated).forEach { refusal ->
+        listOf(
+            TalosFailure.PermissionDenied("not authorized"),
+            TalosFailure.Unauthenticated,
+            TalosFailure.ServerNameMismatch("talos.example.com", listOf("10.20.0.11"), everyEndpoint = true),
+            TalosFailure.ServerNameMismatch("talos.example.com", listOf("10.20.0.11"), everyEndpoint = false),
+            TalosFailure.TlsVersionUnsupported(everyEndpoint = true),
+            TalosFailure.TlsVersionUnsupported(everyEndpoint = false),
+            TalosFailure.LocalNetworkDenied("10.20.0.11", LocalNetworkPermission.DENIED),
+            TalosFailure.VaultLocked,
+            TalosFailure.AuthenticationCancelled,
+            TalosFailure.ClientKeyUnreadable,
+        ).forEach { refusal ->
             session.calls.clear()
             dead("10.20.0.11", failure = refusal)
             assertEquals(Outcome.Failure(refusal), membersOf(listOf("10.20.0.11", "10.20.0.12")).first)
             assertEquals(listOf<String?>("10.20.0.11"), askedForMembers())
         }
     }
+
+    /** A fault of one node says nothing about the others: the next one is asked, as for a node out of reach. */
+    @Test
+    fun aFaultOfOneNodeDoesNotHideTheOthers() = runTest {
+        faults.forEach { fault ->
+            session.calls.clear()
+            dead("10.20.0.11", failure = fault)
+            val (members, took) = membersOf(listOf("10.20.0.11", "10.20.0.12"))
+            assertEquals(5, members.getOrNull()?.size, "$fault")
+            assertEquals(listOf<String?>("10.20.0.11", "10.20.0.12"), askedForMembers())
+            assertEquals(Duration.ZERO, took)
+        }
+    }
+
+    /** A refusal after a fault, or after a node out of reach, ends it too. */
+    @Test
+    fun aRefusalOfALaterNodeEndsIt() = runTest {
+        dead("10.20.0.11", failure = faults.first())
+        dead("10.20.0.12", failure = TalosFailure.Unauthenticated)
+        val (failure) = membersOf(listOf("10.20.0.11", "10.20.0.12", "10.20.0.13"))
+        assertEquals(TalosFailure.Unauthenticated, failure.failureOrNull())
+        assertEquals(listOf<String?>("10.20.0.11", "10.20.0.12"), askedForMembers())
+    }
+
+    /** When all fail, what one node said is more than that the others are out of reach. */
+    @Test
+    fun ofAllFailuresTheOneThatSaysMostIsShown() = runTest {
+        dead("10.20.0.11", "10.20.0.13")
+        dead("10.20.0.12", failure = faults.first())
+        assertEquals(faults.first(), membersOf(listOf("10.20.0.11", "10.20.0.12", "10.20.0.13")).first.failureOrNull())
+    }
+
+    /** Also when the others say nothing until nobody is waited for any longer. */
+    @Test
+    fun aFaultIsShownWhenTheOthersStaySilent() = runTest {
+        session.hold(TalosCall.MEMBERS, nodes = setOf("10.20.0.12", null))
+        dead("10.20.0.11", failure = faults.first())
+        val (failure, took) = membersOf(listOf("10.20.0.11", "10.20.0.12"))
+        assertEquals(faults.first(), failure.failureOrNull())
+        assertEquals(20.seconds, took)
+    }
+
+    /** A node that just booted knows nobody yet. */
+    @Test
+    fun anEmptyListIsAskedOn() = runTest {
+        session.machines["10.20.0.11"] = session.machines.getValue("10.20.0.11").copy(discovered = emptyList())
+        val (members, took) = membersOf(listOf("10.20.0.11", "10.20.0.12"))
+        assertEquals(5, members.getOrNull()?.size)
+        assertEquals(listOf<String?>("10.20.0.11", "10.20.0.12"), askedForMembers())
+        assertEquals(Duration.ZERO, took)
+    }
+
+    @Test
+    fun anEmptyListIsTheAnswerWhenNoNodeHasMore() = runTest {
+        dead("10.20.0.12", "10.20.0.13")
+        session.machines["10.20.0.11"] = session.machines.getValue("10.20.0.11").copy(discovered = emptyList())
+        val (members) = membersOf(listOf("10.20.0.12", "10.20.0.11", "10.20.0.13"))
+        assertEquals(Outcome.Success(emptyList()), members)
+        assertEquals(listOf("10.20.0.12", "10.20.0.11", "10.20.0.13", null), askedForMembers())
+    }
+
+    /** As a number: the screen asks every 30 seconds, and a list that is still being asked for would hold that up. */
+    @Test
+    fun nobodyIsWaitedForLongerThanTwentySeconds() = assertEquals(20.seconds, LoadMembers.AT_MOST)
 
     @Test
     fun whenNobodyAnswersTheFailureNamesWhoWasAsked() = runTest {
