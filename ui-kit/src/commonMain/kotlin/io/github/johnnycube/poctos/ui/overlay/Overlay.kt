@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -235,13 +236,22 @@ private fun Modifier.coversWithoutAName(): Modifier = clearAndSetSemantics { sel
 private fun Modifier.aboveKeyboard(): Modifier {
     val keyboard = WindowInsets.ime
     var below by remember { mutableIntStateOf(0) }
-    return onGloballyPositioned { place ->
-        val root = place.findRootCoordinates()
-        val end = root.localPositionOf(place, Offset(0f, place.size.height.toFloat())).y
-        below = (root.size.height - end.roundToInt()).coerceAtLeast(0)
-    }.layout { measurable, constraints ->
-        val covered = (keyboard.getBottom(this) - below).coerceAtLeast(0)
+    return onGloballyPositioned { below = it.heightBelow() }.layout { measurable, constraints ->
+        val open = keyboard.getBottom(this)
+        val covered = (open - below).coerceAtLeast(0)
         val inside = measurable.measure(constraints.offset(vertical = -covered))
-        layout(inside.width, constraints.constrainHeight(inside.height + covered)) { inside.place(0, 0) }
+        layout(inside.width, constraints.constrainHeight(inside.height + covered)) {
+            // What is below this place is known for the measuring only after the first frame, for the placing at once: a sheet
+            // that opens over an open keyboard would stand a dock's height too high for that frame.
+            val coveredHere = coordinates?.let { (open - it.heightBelow()).coerceAtLeast(0) } ?: covered
+            inside.place(0, covered - coveredHere)
+        }
     }
+}
+
+/** From the lower edge of this place to the window's. */
+private fun LayoutCoordinates.heightBelow(): Int {
+    val root = findRootCoordinates()
+    val end = root.localPositionOf(this, Offset(0f, size.height.toFloat())).y
+    return (root.size.height - end.roundToInt()).coerceAtLeast(0)
 }

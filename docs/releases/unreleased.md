@@ -49,6 +49,7 @@
 - The sort sheet stays open when a tablet is turned.
 - After **Reset vault** no screen of a removed cluster stays open.
 - The first key after a click shows the focus. `/` on the button that clears the log's filter goes to the filter.
+- A sheet that opens while the on-screen keyboard is open no longer jumps in its first moment.
 - On a phone held sideways the sheet of a write stands above the on-screen keyboard with the name, the field and the button.
 - **Keep running** and the button of a write never change places, and neither do the two buttons of the question before a
   cluster is removed. A button that stops or removes something takes a tap only once it has stood still for a moment.
