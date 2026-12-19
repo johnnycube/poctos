@@ -221,6 +221,16 @@ class MachineWritesUiTest {
         assertEquals(listOf("Reboot of", "Leaving: rebooting"), live.map { it.words().split(" ").take(2).joinToString(" ") })
     }
 
+    /** The end of a follow without the confirmed name is one sentence of its own, as the other steps are, and says nothing twice. */
+    @Test
+    fun theUnconfirmedEndIsSaidAlone() = runDesktopComposeUiTest(width = 400, height = 900) {
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(WriteSamples.unconfirmed, {}, OverlayPlacement.BOTTOM_SHEET) } }
+        val live = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.words() }
+        assertEquals(2, live.size, "$live")
+        assertTrue(live.first().startsWith("Reboot of"))
+        assertTrue("may not be back. The machine at this address gives another name, or none. poctos has stopped checking." in live.last())
+    }
+
     /** A screen reader hears of the hold once, not each minute; the minutes can still be read. */
     @Test
     fun theHoldIsAnnouncedOnceWithoutItsMinutes() = runDesktopComposeUiTest(width = 400, height = 900) {
