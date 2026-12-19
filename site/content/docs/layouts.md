@@ -29,7 +29,7 @@ list does not move, and the open machine is marked. To sort, tap **Sort** above 
 
 ## Tablets: rail and breadcrumb
 
-On large windows a rail on the left holds Home, your clusters and **+** to add one; a cluster in the rail is one tap
+On large windows a rail on the left holds Home, your clusters and **Add cluster**; a cluster in the rail is one tap
 away. A breadcrumb on top shows the open cluster and machine, and stays empty until you open one.
 
 The member list is a table with a header you can sort by, beside a pane that says what opens there: Status, Hostname,
@@ -40,7 +40,7 @@ has the room, as on a larger tablet or a desktop window.
 
 {{< screenshot src="feature-machines/members-and-machine/expanded-dark.png" alt="A tablet with the member list on the left, talos-worker-2 marked, and the machine talos-worker-2 on the right in two columns: status, version, memory and load beside the services" caption="The machine beside the member list" >}}
 
-{{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout: a rail with Home, the clusters basement, edge-admin and homelab, and a plus button; the cluster list with role advice, certificate expiry and endpoints" caption="The rail on a tablet" >}}
+{{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout: a rail with Home, the clusters basement, edge-admin and homelab, and Add cluster; the cluster list with role advice, certificate expiry and endpoints" caption="The rail on a tablet" >}}
 
 A log opens beside its machine in the same way: the machine moves to the left, with the row of the open log marked,
 and the log takes the right. Back returns to the machine beside the member list. A machine's disks, mounts and

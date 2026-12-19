@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.johnnycube.poctos.ui.chips.IconAction
@@ -80,18 +82,10 @@ fun ContextRail(state: ContextBarState, rail: RailState, actions: ContextBarActi
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
+                RailText(
                     stringResource(Res.string.context_clusters),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textMuted,
-                    // One word in a rail of a fixed width: at a large font size it gets smaller rather than break.
-                    maxLines = 1,
-                    softWrap = false,
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = SmallestHeading,
-                        maxFontSize = MaterialTheme.typography.labelSmall.fontSize,
-                    ),
-                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp).semantics { heading() },
+                    colors.textMuted,
+                    Modifier.padding(top = 4.dp, bottom = 2.dp).semantics { heading() },
                 )
                 rail.clusters.forEach { cluster ->
                     // Keyed, so a tile and its focus belong to the cluster, not to a place another cluster moves into.
@@ -100,17 +94,48 @@ fun ContextRail(state: ContextBarState, rail: RailState, actions: ContextBarActi
                     }
                 }
             }
-            IconAction(
-                PoctosIcons.Add,
-                stringResource(Res.string.context_add_cluster),
-                actions.onAddCluster,
-                Modifier.focusPlace(ContextTags.ADD),
-            )
+            if (state.offersAdd) {
+                RailAdd(actions.onAddCluster)
+            }
         }
     }
 }
 
-private val SmallestHeading = 7.sp
+/** Text in a rail of a fixed width: where its [lines] do not hold it at a large font size, it gets smaller. */
+@Composable
+private fun RailText(text: String, color: Color, modifier: Modifier = Modifier, lines: Int = 1) = Text(
+    text,
+    style = MaterialTheme.typography.labelSmall,
+    color = color,
+    maxLines = lines,
+    softWrap = lines > 1,
+    textAlign = TextAlign.Center,
+    autoSize = TextAutoSize.StepBased(minFontSize = SmallestText, maxFontSize = MaterialTheme.typography.labelSmall.fontSize),
+    modifier = modifier,
+)
+
+private val SmallestText = 7.sp
+
+/** The one way to add a cluster on a wide window, so it says so in words and not by a plus alone. */
+@Composable
+private fun RailAdd(onClick: () -> Unit) {
+    val colors = PoctosTheme.colors
+    Column(
+        Modifier
+            .focusPlace(ContextTags.ADD)
+            .width(Dimensions.RailWidth - 16.dp)
+            .heightIn(min = Dimensions.MinTouchTarget)
+            .focusRing(colors.accent, PoctosShapes.control)
+            .clip(PoctosShapes.control)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        Icon(PoctosIcons.Add, contentDescription = null, tint = colors.text, modifier = Modifier.size(22.dp))
+        RailText(stringResource(Res.string.context_add_cluster), colors.text, lines = 2)
+    }
+}
 
 @Composable
 private fun RailCluster(cluster: ClusterBadge, active: Boolean, onClick: () -> Unit) {

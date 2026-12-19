@@ -25,7 +25,7 @@ machines, for example in the same Wi-Fi.
    If `talosctl` asks for a node, add `-n` and the address of a control plane node.
 
 3. Copy the file `poctos-talosconfig` to the phone, for example with a USB cable.
-4. In poctos, tap **Import a talosconfig**, then **Open file**, and choose the file.
+4. In poctos, tap **Add cluster**, then **Open file**, and choose the file.
 5. Tap **Review**, look at what poctos shows, and tap **Import 1 cluster**.
 6. On Android 17, tap **Grant access** when poctos asks for the local network.
 

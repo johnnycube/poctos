@@ -116,6 +116,7 @@ import io.github.johnnycube.poctos.feature.machines.WriteTags
 import io.github.johnnycube.poctos.feature.shell.ShellUseCases
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.feature.shell.lock.LockTags
+import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
 import java.time.Duration
 import kotlin.test.assertEquals
@@ -278,7 +279,7 @@ class WholeAppKeysTest {
     @Test
     fun `back and Esc go back one step in the import`() {
         unlock()
-        tap(HomeTags.ADD)
+        tap(ContextTags.ADD)
         for (close in listOf(::back, ::esc)) {
             app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "context: lab"))
             tap(AddClusterTags.PASTE)

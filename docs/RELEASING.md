@@ -278,7 +278,7 @@ adb push $D/reader /sdcard/Download/reader-talosconfig.yaml
 adb logcat -c
 ```
 
-In the app: unlock, **Import a talosconfig**, **Open file**, review (role `os:reader`, the CA fingerprint), import,
+In the app: unlock, **Add cluster**, **Open file**, review (role `os:reader`, the CA fingerprint), import,
 **Grant access** to the local network, wait for the members, open the control plane machine and scroll to etcd.
 Every part must show data, not a failure. Then:
 
@@ -363,7 +363,7 @@ the phone on USB debugging and `$ANDROID_HOME/build-tools/37.0.0/` on the path:
    adb push reader-talosconfig /sdcard/Download/ && rm reader-talosconfig
    ```
 
-   In the app: **Add a cluster**, **Open file**. The review must show the role `os:reader`, the key type `Ed25519`
+   In the app: **Add cluster**, **Open file**. The review must show the role `os:reader`, the key type `Ed25519`
    and that fingerprint. After the import: `adb shell rm /sdcard/Download/reader-talosconfig`.
 
    Once more with a test cluster made with Talos 1.15 or newer (`talosctl` of that version; its keys are ECDSA on

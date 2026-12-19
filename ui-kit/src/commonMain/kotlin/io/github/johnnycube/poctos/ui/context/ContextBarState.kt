@@ -49,6 +49,8 @@ data class ContextBarState(
     val cluster: ClusterBadge? = null,
     /** Null on the member list. */
     val node: NodeBadge? = null,
+    /** False where the screen itself is about adding a cluster: the chrome then offers no second way to it. */
+    val offersAdd: Boolean = true,
 )
 
 /** What the rail lists on expanded windows: every cluster. */

@@ -58,6 +58,7 @@ import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.shell.ClusterRow
 import io.github.johnnycube.poctos.feature.shell.ShellIntent
+import io.github.johnnycube.poctos.feature.shell.ShellState
 import io.github.johnnycube.poctos.feature.shell.resources.Res
 import io.github.johnnycube.poctos.feature.shell.resources.home_about
 import io.github.johnnycube.poctos.feature.shell.resources.home_add_cluster
@@ -68,7 +69,6 @@ import io.github.johnnycube.poctos.feature.shell.resources.home_certificate_expi
 import io.github.johnnycube.poctos.feature.shell.resources.home_certificate_valid
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_body
 import io.github.johnnycube.poctos.feature.shell.resources.home_empty_title
-import io.github.johnnycube.poctos.feature.shell.resources.home_import
 import io.github.johnnycube.poctos.feature.shell.resources.home_list_lost
 import io.github.johnnycube.poctos.feature.shell.resources.home_list_lost_ok
 import io.github.johnnycube.poctos.feature.shell.resources.home_manage
@@ -87,6 +87,7 @@ import io.github.johnnycube.poctos.ui.chips.RowAction
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.WayOutAndAct
 import io.github.johnnycube.poctos.ui.chips.focusRing
+import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
@@ -116,7 +117,6 @@ import org.jetbrains.compose.resources.stringResource
 
 object HomeTags {
     const val IMPORT = "home-import"
-    const val ADD = "home-add-cluster"
     const val MANAGE = "home-manage"
     const val ANNOUNCEMENT = "home-announcement"
     const val CONFIRM_REMOVAL = "home-confirm-removal"
@@ -135,8 +135,11 @@ object HomeTags {
  * same line instead of making rows bigger.
  *
  * Removing is out of the way, as in pock8s: Manage in the title turns Home into its Manage mode ([managing]), where
- * each row shows Remove instead of opening its cluster, and Done turns it back. The list keeps its scroll position
- * across the switch, because it stays the same list. [asking] is the cluster whose [RemovalQuestion] is open.
+ * each row shows Remove instead of opening its cluster, and Done turns it back. The
+ * list keeps its scroll position across the switch, because it stays the same list. [asking] is the cluster whose [RemovalQuestion] is open.
+ *
+ * A cluster is added from the dock, where the thumb is, or from the rail. Only a Home without clusters has a button of its
+ * own for it, and the dock and the rail then have none ([ShellState.offersAdd]).
  */
 @Composable
 fun HomeScreen(
@@ -295,29 +298,7 @@ private fun ClusterList(
                         modifier = Modifier.screenTitle(),
                     )
                 },
-                actions = {
-                    // The two wrap, Add cluster below Manage, when a large font leaves them no room side by side. No gap of
-                    // their own: each text button's padding already keeps 24 dp between the labels, and the title still
-                    // fits beside both on a 320 dp phone.
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(0.dp, Alignment.End),
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ManageAction(managing, onIntent, manageFocus, switch)
-                        TextAction(
-                            stringResource(Res.string.home_add_cluster),
-                            onClick = {
-                                leaving(ADD_KEY)
-                                onIntent(ShellIntent.AddCluster)
-                            },
-                            modifier = Modifier.focusPlace(HomeTags.ADD, key = ADD_KEY),
-                            leading = {
-                                val size = 18.dp.scaledLikeText()
-                                Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(size))
-                            },
-                        )
-                    }
-                },
+                actions = { ManageAction(managing, onIntent, manageFocus, switch) },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
                 actionsEndInset = 12.dp,
             )
@@ -374,8 +355,7 @@ private fun AboutAction(onIntent: (ShellIntent) -> Unit, leaving: (String) -> Un
 }
 
 /**
- * Manage, or Done while managing, always as wide as the wider of the two: a second tap lands where the first did, and
- * Add cluster beside it does not move. While managing, the mode is its state description; [ModeAnnouncement] says the
+ * Manage, or Done while managing, always as wide as the wider of the two, so a second tap lands where the first did. While managing, the mode is its state description; [ModeAnnouncement] says the
  * switch.
  */
 @Composable
@@ -605,13 +585,13 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
                 Spacer(Modifier.size(4.dp))
                 PrimaryButton(
                     onClick = {
-                        leaving(ADD_KEY)
+                        leaving(ContextTags.ADD)
                         onIntent(ShellIntent.AddCluster)
                     },
-                    modifier = Modifier.focusRequester(importFocus).focusPlace(HomeTags.IMPORT, key = ADD_KEY),
+                    modifier = Modifier.focusRequester(importFocus).focusPlace(HomeTags.IMPORT, key = ContextTags.ADD),
                 ) {
                     Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
-                    Text(stringResource(Res.string.home_import), modifier = Modifier.padding(start = 8.dp))
+                    Text(stringResource(Res.string.home_add_cluster), modifier = Modifier.padding(start = 8.dp))
                 }
                 AboutAction(onIntent, leaving, Modifier.align(Alignment.CenterHorizontally))
             }
@@ -626,8 +606,6 @@ private const val DATE_LENGTH = 10
 private const val TITLE_KEY = "title"
 private const val ABOUT_KEY = "about"
 private const val LOST_KEY = "list-lost"
-/** Add cluster, and the import of an empty Home: the same way out, whichever is there on the way back. */
-private const val ADD_KEY = "home-add"
 
 /** How long the announcement of a switch holds its text: long enough to be said, short enough to leave no stop. */
 private const val ANNOUNCED_FOR_MILLIS = 1_000L

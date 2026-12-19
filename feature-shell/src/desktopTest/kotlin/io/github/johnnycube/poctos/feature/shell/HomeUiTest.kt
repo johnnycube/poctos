@@ -42,6 +42,8 @@ import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.feature.shell.home.HomeScreen
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.feature.shell.home.RemoveFocus
+import io.github.johnnycube.poctos.navigation.DrillStack
+import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.context.RailState
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
@@ -414,52 +416,78 @@ class HomeUiTest {
     }
 
     /**
-     * One way to add a cluster per place, as in pock8s: on a wide Home, Home's own "Add cluster" and the rail's +. The
-     * breadcrumb beside the rail shows a cluster once one is open and offers no third add before that.
+     * One way to add a cluster on one screen, in the same words: the dock's or the rail's, or the button of a Home without
+     * clusters. None while the import is open, and none in the dock while a cluster is in its place.
      */
     @Test
-    fun aWideHomeOffersOneAddPerPlace() {
-        ScreenshotMatrix.render(expanded, content = { ShellScreen(ShellSamples.home, {}) }) {
-            val adds = onAllNodes(
-                hasClickAction() and (hasText("Add", substring = true) or hasContentDescription("Add", substring = true)),
-            ).fetchSemanticsNodes()
-            onNodeWithTag(HomeTags.ADD).assertExists()
-            onNodeWithTag(ContextTags.ADD).assertExists()
-            onNodeWithTag(ContextTags.CLUSTER).assertDoesNotExist()
-            assertEquals(2, adds.size, "add actions: " + adds.map { it.config })
+    fun oneScreenOffersOneWayToAddACluster() {
+        val importing = ShellSamples.home.copy(stack = DrillStack(Route.Home).push(Route.AddCluster))
+        val about = ShellSamples.empty.copy(stack = DrillStack(Route.Home).push(Route.About))
+        for (size in ScreenshotSize.entries) {
+            val rail = size == ScreenshotSize.EXPANDED
+            val cases = listOf(
+                ShellSamples.home to ContextTags.ADD,
+                ShellSamples.managing to ContextTags.ADD,
+                about to ContextTags.ADD,
+                ShellSamples.empty to HomeTags.IMPORT,
+                importing to null,
+                ShellSamples.members to ContextTags.ADD.takeIf { rail },
+            )
+            cases.forEach { (state, tag) ->
+                val what = "$size, ${state.stack.top}, ${state.clusters.size} clusters"
+                ScreenshotMatrix.render(ScreenshotVariant(size, ScreenshotTheme.LIGHT), content = { ShellScreen(state, {}) }) {
+                    val adds = onAllNodes(
+                        hasClickAction() and (hasText("Add", substring = true) or hasContentDescription("Add", substring = true)),
+                    ).fetchSemanticsNodes()
+                    assertEquals(listOfNotNull(tag), adds.map { it.config[SemanticsProperties.TestTag] }, what)
+                    adds.forEach {
+                        val said = it.config.getOrNull(SemanticsProperties.ContentDescription)?.single()
+                            ?: it.config[SemanticsProperties.Text].single().text
+                        assertEquals("Add cluster", said, what)
+                    }
+                }
+            }
         }
     }
 
+    /** At twice the font size on a 320 dp phone too, the dock's Add cluster is whole and keeps its target. */
+    @Test
+    fun theDockAddsAClusterAtEveryFontSize() {
+        val intents = mutableListOf<ShellIntent>()
+        listOf(1f, 2f).forEach { fontScale ->
+            ScreenshotMatrix.render(compact, width = 320, fontScale = fontScale, content = { ShellScreen(ShellSamples.home, intents::add) }) {
+                val minimum = with(density) { Dimensions.MinTouchTarget.toPx() }
+                val add = onNodeWithTag(ContextTags.ADD).assertIsDisplayed().fetchSemanticsNode()
+                assertTrue(add.touchBoundsInRoot.height >= minimum && add.boundsInRoot.right <= 320 * density.density, "${add.boundsInRoot}")
+                onNodeWithTag(ContextTags.ADD).performClick()
+            }
+        }
+        assertEquals(listOf<ShellIntent>(ShellIntent.AddCluster, ShellIntent.AddCluster), intents)
+    }
+
     /**
-     * Manage stays in the title, beside Add cluster, at every width and in both modes; at twice the font size on a
-     * 320 dp phone the two wrap, and both stay whole inside the window, above the first cluster.
+     * Manage stays in the title at every width and in both modes, also at twice the font size on a 320 dp phone: whole
+     * inside the window, above the first cluster, and in one place, so a second tap lands where the first did.
      */
     @Test
     fun manageFitsInTheTitleAtEveryWidth() {
         val cases = ScreenshotSize.entries.map { Triple(ScreenshotVariant(it, ScreenshotTheme.LIGHT), it.width, 1f) } +
             Triple(compact, 320, 2f)
         cases.forEach { (variant, width, fontScale) ->
+            val what = "${variant.size} at $width dp, font x$fontScale"
             val places = listOf(ShellSamples.home, ShellSamples.managing).map { sample ->
-                var place: Pair<Rect, Rect>? = null
+                var place: Rect? = null
                 ScreenshotMatrix.render(variant, width = width, fontScale = fontScale, content = { ShellScreen(sample, {}) }) {
-                    val what = "${variant.size} at $width dp, font x$fontScale, managing=${sample.managing}"
                     val pane = onNodeWithTag(ShellTags.PRIMARY_PANE).fetchSemanticsNode().boundsInRoot
                     val manage = onNodeWithTag(HomeTags.MANAGE).fetchSemanticsNode().boundsInRoot
-                    val add = onNodeWithTag(HomeTags.ADD).fetchSemanticsNode().boundsInRoot
                     val firstRow = onNodeWithTag(HomeTags.cluster("basement")).fetchSemanticsNode().boundsInRoot
-                    listOf("Manage" to manage, "Add cluster" to add).forEach { (name, box) ->
-                        assertTrue(box.left >= pane.left && box.right <= pane.right, "$name inside the pane: $what")
-                        assertTrue(box.bottom <= firstRow.top, "$name above the first cluster: $what")
-                    }
-                    if (fontScale == 1f) assertEquals(add.center.y, manage.center.y, 1f, "Manage beside Add cluster: $what")
-                    place = manage to add
+                    assertTrue(manage.left >= pane.left && manage.right <= pane.right, "Manage inside the pane: $what")
+                    assertTrue(manage.bottom <= firstRow.top, "Manage above the first cluster: $what")
+                    place = manage
                 }
                 checkNotNull(place)
             }
-            // Manage and Done take the same room, so nothing moves under a second tap: Add cluster stays where it was.
-            val what = "${variant.size} at $width dp, font x$fontScale"
-            assertEquals(places[0].second, places[1].second, "Add cluster in both modes: $what")
-            assertEquals(places[0].first, places[1].first, "Manage and Done in both modes: $what")
+            assertEquals(places[0], places[1], "Manage and Done in both modes: $what")
         }
     }
 
@@ -468,7 +496,7 @@ class HomeUiTest {
     fun everyActionOfHomeHasATouchTargetOf48Dp() {
         ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.removal, {}) }) {
             val minimum = with(density) { Dimensions.MinTouchTarget.toPx() }
-            val tags = listOf(HomeTags.ADD, HomeTags.MANAGE, HomeTags.remove("edge-admin"), HomeTags.remove("homelab"), HomeTags.CONFIRM_REMOVAL)
+            val tags = listOf(ContextTags.ADD, HomeTags.MANAGE, HomeTags.remove("edge-admin"), HomeTags.remove("homelab"), HomeTags.CONFIRM_REMOVAL)
             tags.forEach { tag ->
                 val target = onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
                 assertTrue(target.width >= minimum && target.height >= minimum, "$tag has a target of ${target.size}")
@@ -478,7 +506,7 @@ class HomeUiTest {
 
     /**
      * At twice the font size on a 320 dp phone, Remove goes below the cluster's text instead of squeezing it, and the
-     * title goes below its actions instead of breaking inside the word. At the normal size both stay beside.
+     * title goes below Manage instead of breaking inside the word. At the normal size both stay beside.
      */
     @Test
     fun aLargeFontMovesActionsBelowInsteadOfSqueezingTheText() {
@@ -487,11 +515,11 @@ class HomeUiTest {
                 val name = onNodeWithText("basement", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
                 val remove = onNodeWithTag(HomeTags.remove("basement")).fetchSemanticsNode().boundsInRoot
                 val title = onNodeWithText("Clusters").fetchSemanticsNode().boundsInRoot
-                val add = onNodeWithTag(HomeTags.ADD).fetchSemanticsNode().boundsInRoot
+                val manage = onNodeWithTag(HomeTags.MANAGE).fetchSemanticsNode().boundsInRoot
                 // Below starts at the text's start; beside, it starts after the text. Its height says nothing: a row with a
                 // certificate notice is tall enough that Remove, centred beside it, starts below the name's line.
                 assertEquals(below, remove.left < name.right, "Remove below the name at font scale $fontScale")
-                assertEquals(below, title.top >= add.bottom, "Title below Add cluster at font scale $fontScale")
+                assertEquals(below, title.top >= manage.bottom, "Title below Manage at font scale $fontScale")
             }
         }
     }

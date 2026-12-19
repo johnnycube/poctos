@@ -41,6 +41,7 @@ import io.github.johnnycube.poctos.feature.machines.MembersTags
 import io.github.johnnycube.poctos.feature.machines.WriteTags
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.ui.activity.ACTIVITY_BAR_TAG
+import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
 import java.time.Duration
 import kotlin.test.assertEquals
@@ -411,7 +412,7 @@ class WholeAppSpokenTest {
     @Test
     fun `a context says whether it is ticked`() {
         unlock()
-        doubleTap(HomeTags.ADD)
+        doubleTap(ContextTags.ADD)
         app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", "context: lab"))
         doubleTap(AddClusterTags.PASTE)
         val contexts = compose.onAllNodes(CONTEXT).fetchSemanticsNodes()

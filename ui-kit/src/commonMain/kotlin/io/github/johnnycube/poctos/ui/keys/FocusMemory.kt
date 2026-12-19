@@ -107,7 +107,8 @@ class FocusMemory private constructor(
     private val titles = mutableListOf<ScreenTitle>()
     private val lists = mutableListOf<ListOfPlaces>()
 
-    internal fun leavingBy(screen: String?, key: String) {
+    /** [screen] is left by the control [key]: Back returns to it. For a row [rememberLeaving], for the chrome this. */
+    fun leavingBy(screen: String?, key: String) {
         if (screen != null) left[screen] = key
         at = key
     }

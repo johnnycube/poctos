@@ -15,8 +15,8 @@ import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.ui.chips.ContextChip
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.resources.Res
+import io.github.johnnycube.poctos.ui.resources.context_add_cluster
 import io.github.johnnycube.poctos.ui.resources.context_machines
-import io.github.johnnycube.poctos.ui.resources.context_no_cluster_hint
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -28,6 +28,8 @@ object ContextTags {
     const val CLUSTER = "context-cluster"
     const val NODE = "context-node"
     const val HOME = "context-home"
+
+    /** Add cluster: in the dock while no cluster is open, and in the rail. The same place for the focus in both. */
     const val ADD = "context-add"
 
     fun railCluster(name: String): String = "rail-cluster-$name"
@@ -48,18 +50,20 @@ fun RoleMarker(advice: RoleAdvice, modifier: Modifier = Modifier.size(15.dp.scal
     }
 }
 
-/** Cluster chip: the context name and the role marker. A tap goes to the cluster's machines; without one, it adds one. */
+/** Add cluster, in the cluster chip's place while no cluster is open: where the thumb is, on Home and everywhere else. */
 @Composable
-fun ClusterChip(cluster: ClusterBadge?, actions: ContextBarActions, modifier: Modifier = Modifier) {
-    val colors = PoctosTheme.colors
-    if (cluster == null) {
-        val hint = stringResource(Res.string.context_no_cluster_hint)
-        ContextChip(description = hint, onClick = actions.onAddCluster, modifier = modifier) {
-            Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.textMuted)
-            Text(hint, style = MaterialTheme.typography.labelLarge)
-        }
-        return
+internal fun AddClusterChip(actions: ContextBarActions, modifier: Modifier = Modifier) {
+    val label = stringResource(Res.string.context_add_cluster)
+    ContextChip(description = label, onClick = actions.onAddCluster, modifier = modifier) {
+        Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp.scaledLikeText()))
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
+}
+
+/** Cluster chip: the context name and the role marker. A tap goes to the cluster's machines. */
+@Composable
+fun ClusterChip(cluster: ClusterBadge, actions: ContextBarActions, modifier: Modifier = Modifier) {
+    val colors = PoctosTheme.colors
     ContextChip(
         description = clusterDescription(cluster, ContextTags.CLUSTER),
         onClick = actions.onCluster,

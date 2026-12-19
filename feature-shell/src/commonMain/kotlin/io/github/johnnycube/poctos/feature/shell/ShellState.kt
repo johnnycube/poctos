@@ -32,6 +32,12 @@ data class ShellState(
      * the app close.
      */
     val consumesBack: Boolean get() = confirmRemoval != null || managing || stack.canPop || stack.top != Route.Home
+
+    /**
+     * One way to add a cluster on one screen. It is in the dock or the rail, but not while the import is open, and not on a
+     * Home without clusters, whose own button is the one thing to do there.
+     */
+    val offersAdd: Boolean get() = stack.top != Route.AddCluster && (stack.top != Route.Home || clusters.isNotEmpty())
 }
 
 /**

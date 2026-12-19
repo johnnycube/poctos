@@ -55,7 +55,7 @@ class ShellKeysUiTest {
         ScreenshotMatrix.render(variant(ScreenshotSize.COMPACT), content = { content() }, block = block)
 
     private val rows = ShellSamples.rows.map { it.badge.name }
-    private val dock = listOf(ContextTags.HOME, ContextTags.CLUSTER)
+    private val dock = listOf(ContextTags.HOME, ContextTags.ADD)
     private val rail = listOf(ContextTags.HOME) + rows.map(ContextTags::railCluster) + ContextTags.ADD
 
     @Composable
@@ -67,7 +67,7 @@ class ShellKeysUiTest {
             for (managing in listOf(false, true)) {
                 val state = if (managing) ShellSamples.managing else ShellSamples.home
                 val list = rows.map { if (managing) HomeTags.remove(it) else HomeTags.cluster(it) }
-                val home = listOf(HomeTags.MANAGE, HomeTags.ADD) + list + HomeTags.ABOUT
+                val home = listOf(HomeTags.MANAGE) + list + HomeTags.ABOUT
                 // A window of its own, or the focus of the last one would be brought back.
                 keys = ScreenKeys()
                 ScreenshotMatrix.render(variant(size), content = { Shell(state) }) {
@@ -81,7 +81,7 @@ class ShellKeysUiTest {
 
     @Test
     fun anEmptyHomeIsWalked() = ScreenshotMatrix.render(variant(ScreenshotSize.COMPACT), content = { Shell(ShellSamples.empty) }) {
-        assertEquals(listOf(HomeTags.IMPORT, HomeTags.ABOUT) + dock, walkByTab())
+        assertEquals(listOf(HomeTags.IMPORT, HomeTags.ABOUT, ContextTags.HOME), walkByTab())
     }
 
     /** The places of the rail, which are Home's, at every width; a place without a cluster has no key. */
@@ -159,6 +159,32 @@ class ShellKeysUiTest {
                 assertEquals(null, focusedControl())
                 press(Key.Escape)
                 assertEquals(row, focusedControl(), "$size")
+            }
+        }
+    }
+
+    /** Back from the import, the focus is on what opened it: the dock's or the rail's Add cluster, or an empty Home's button. */
+    @Test
+    fun theFocusComesBackToAddCluster() {
+        for (start in listOf(ShellSamples.home, ShellSamples.empty)) {
+            var state by mutableStateOf(start)
+            val onIntent: (ShellIntent) -> Unit = { intent ->
+                when (intent) {
+                    ShellIntent.AddCluster -> state = state.copy(stack = DrillStack(Route.Home).push(Route.AddCluster))
+                    ShellIntent.Back -> state = state.copy(stack = DrillStack(Route.Home))
+                    else -> Unit
+                }
+            }
+            val add = if (start.clusters.isEmpty()) HomeTags.IMPORT else ContextTags.ADD
+            for (size in listOf(ScreenshotSize.COMPACT, ScreenshotSize.EXPANDED)) {
+                ScreenshotMatrix.render(variant(size), content = { ShellScreen(state, onIntent) { Text("import") } }) {
+                    while (focusedControl() != add) press(Key.Tab)
+                    press(Key.Enter)
+                    onNodeWithText("import").assertExists()
+                    onNodeWithTag(add).assertDoesNotExist()
+                    press(Key.Escape)
+                    assertEquals(add, focusedControl(), "$size")
+                }
             }
         }
     }

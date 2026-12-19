@@ -41,6 +41,7 @@ import io.github.johnnycube.poctos.ui.context.ContextBarActions
 import io.github.johnnycube.poctos.ui.context.ContextBreadcrumb
 import io.github.johnnycube.poctos.ui.context.ContextDock
 import io.github.johnnycube.poctos.ui.context.ContextRail
+import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import io.github.johnnycube.poctos.ui.keys.KeyHost
@@ -86,7 +87,8 @@ fun ShellScreen(
     val short = LocalShortWindow.current
     val screens = remember(state.stack) { screensOf(state.stack) }
     val removeFocus = remember { RemoveFocus() }
-    val actions = remember(onIntent, state.bar.cluster?.id) { actionsOf(state, onIntent, keys.memory) }
+    val actions = remember(onIntent, state.bar.cluster?.id, state.stack.top) { actionsOf(state, onIntent, keys.memory) }
+    val bar = state.bar.copy(offersAdd = state.offersAdd)
     val content: @Composable (Route) -> Unit = { route ->
         if (route == Route.Home) {
             HomeScreen(
@@ -117,10 +119,10 @@ fun ShellScreen(
         val typing = rememberTypingInLittleHeight()
         // One place for the panes in every layout, with the rail or with the dock: saved state is found again by its place.
         Row(Modifier.fillMaxSize()) {
-            if (rail) ContextRail(state.bar, state.rail, actions)
+            if (rail) ContextRail(bar, state.rail, actions)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (rail && !typing) {
-                    Box(Modifier.windowInsetsPadding(clear.only(WindowInsetsSides.Top))) { ContextBreadcrumb(state.bar, actions) }
+                    Box(Modifier.windowInsetsPadding(clear.only(WindowInsetsSides.Top))) { ContextBreadcrumb(bar, actions) }
                 }
                 val edges = when {
                     !rail -> WindowInsetsSides.Horizontal + WindowInsetsSides.Top
@@ -135,7 +137,7 @@ fun ShellScreen(
                     emptyDetail,
                     Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(clear.only(edges)),
                 )
-                if (!rail) ContextDock(state.bar, actions)
+                if (!rail) ContextDock(bar, actions)
             }
         }
         state.confirmRemoval?.let { RemovalQuestion(it, layoutClass, onIntent, removeFocus) }
@@ -179,7 +181,10 @@ private fun actionsOf(state: ShellState, onIntent: (ShellIntent) -> Unit, memory
     },
     onCluster = { state.bar.cluster?.let { onIntent(ShellIntent.OpenCluster(it.id)) } },
     onSelectCluster = { onIntent(ShellIntent.OpenCluster(it)) },
-    onAddCluster = { onIntent(ShellIntent.AddCluster) },
+    onAddCluster = {
+        memory.leavingBy(state.stack.top.toString(), ContextTags.ADD)
+        onIntent(ShellIntent.AddCluster)
+    },
 )
 
 /**

@@ -32,7 +32,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The context dock of compact and medium windows: Home, the cluster and the machine in view, at the bottom where the
- * thumb is. It keeps this place and shape on every screen, so the way back to a cluster's machines or to Home is one
+ * thumb is. While no cluster is open it offers to add one in the cluster's place. It keeps this place and shape on every screen, so the way back to a cluster's machines or to Home is one
  * tap from anywhere.
  */
 @Composable
@@ -52,7 +52,12 @@ fun ContextDock(state: ContextBarState, actions: ContextBarActions, modifier: Mo
             ) {
                 IconAction(PoctosIcons.Home, stringResource(Res.string.context_home), actions.onHome, Modifier.focusPlace(ContextTags.HOME))
                 // Both chips shrink with an ellipsis when the names are long, each to at most half of the room left.
-                ClusterChip(state.cluster, actions, Modifier.weight(1f, fill = false).focusPlace(ContextTags.CLUSTER))
+                val cluster = state.cluster
+                if (cluster != null) {
+                    ClusterChip(cluster, actions, Modifier.weight(1f, fill = false).focusPlace(ContextTags.CLUSTER))
+                } else if (state.offersAdd) {
+                    AddClusterChip(actions, Modifier.weight(1f, fill = false).focusPlace(ContextTags.ADD))
+                }
                 val node = state.node
                 if (node != null) NodeChip(node, actions, Modifier.weight(1f, fill = false).focusPlace(ContextTags.NODE))
             }

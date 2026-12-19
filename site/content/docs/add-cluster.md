@@ -7,8 +7,8 @@ weight: 2
 poctos reads a talosconfig, the file `talosctl` uses. Each context you choose becomes one cluster in the app. Its
 client certificate and key go into the [vault](../app-lock/); the talosconfig itself is not kept or sent anywhere.
 
-Open **Add a cluster** from Home, from **Import a talosconfig** on an empty Home, or from the **+** in the rail on a
-tablet.
+Tap **Add cluster**: at the bottom of the screen on a phone, at the foot of the rail on a tablet, and in the middle of a
+Home that has no cluster yet.
 
 ## Create a read-only talosconfig
 
@@ -233,7 +233,7 @@ To remove a cluster, tap **Manage** on Home: every cluster then shows **Remove**
 the cluster and its client certificate and key from the phone. The cluster itself is not touched. **Done**, or Back,
 returns Home to its normal list, where a tap opens a cluster.
 
-{{< screenshot src="feature-shell/home-managing/compact-dark.png" alt="Home while managing: the title with Done and Add cluster, and the clusters basement, edge-admin and homelab, each with a Remove button" caption="Manage shows Remove on every cluster" >}}
+{{< screenshot src="feature-shell/home-managing/compact-dark.png" alt="Home while managing: the title with Done, and the clusters basement, edge-admin and homelab, each with a Remove button" caption="Manage shows Remove on every cluster" >}}
 
 ## What is stored
 
