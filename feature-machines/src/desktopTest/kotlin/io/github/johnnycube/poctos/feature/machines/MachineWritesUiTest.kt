@@ -213,6 +213,23 @@ class MachineWritesUiTest {
         }
     }
 
+    /** The title names the action and the line under it the machine and the cluster; the sentences say what was refused or not sent. */
+    @Test
+    fun theProgressSaysWhatWasSentAndWhere() = runDesktopComposeUiTest(width = 400, height = 900) {
+        var state by mutableStateOf(WriteSamples.off)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(state, {}, OverlayPlacement.BOTTOM_SHEET) } }
+        onNodeWithText("Shutdown").assertExists()
+        onNodeWithText("talos-worker-2 · homelab").assertExists()
+        onNodeWithText("Shutdown of talos-worker-2 started.").assertExists()
+        state = WriteSamples.refused
+        waitForIdle()
+        onNodeWithText("Reboot").assertExists()
+        onNodeWithText("talos-worker-2 refused the reboot. Nothing happened.").assertExists()
+        state = WriteSamples.notSent
+        waitForIdle()
+        onNodeWithText("The reboot was not sent: the write window closed.").assertExists()
+    }
+
     /** Each sentence of the progress is said by itself, so a step does not bring the first sentence again. */
     @Test
     fun aStepOfTheProgressIsSaidAlone() = runDesktopComposeUiTest(width = 400, height = 900) {
@@ -278,7 +295,7 @@ class MachineWritesUiTest {
 
     /**
      * A write the channel did not send because the cluster's endpoints or CA changed says so in
-     * a sentence of its own, not inside "Not sent: … Nothing was sent."; every other reason keeps that frame.
+     * a sentence of its own, not inside "The reboot was not sent: …"; every other reason keeps that frame.
      */
     @Test
     fun aServerThatChangedHasASentenceOfItsOwn() = runDesktopComposeUiTest(width = 400, height = 900) {
@@ -286,7 +303,7 @@ class MachineWritesUiTest {
         val machine = WriteSamples.workerState.copy(route = state.route)
         setContent { PoctosTheme(ThemeVariant.DARK) { MachineScreenWithWrites(machine, {}, state, {}) } }
         onNodeWithText(SERVER_CHANGED_TEXT).assertExists()
-        onNodeWithText("Not sent:", substring = true).assertDoesNotExist()
+        onNodeWithText("was not sent:", substring = true).assertDoesNotExist()
         val wording = notSentWording(NotSentReason.SERVER_CHANGED)
         assertEquals(NotSentWording(Res.string.write_not_sent_server_changed, wrapped = false), wording)
         assertTrue(NotSentReason.entries.filter { it != NotSentReason.SERVER_CHANGED }.all { notSentWording(it).wrapped })
@@ -309,7 +326,7 @@ class MachineWritesUiTest {
         state = WriteSamples.ticketRefused
         waitForIdle()
         onNodeWithText(LAPSED_TEXT).assertDoesNotExist()
-        onNodeWithText("Not sent: the confirmation was not accepted. Nothing was sent.").assertExists()
+        onNodeWithText("The reboot was not sent: the confirmation was not accepted.").assertExists()
     }
 
     /**
@@ -350,8 +367,8 @@ class MachineWritesUiTest {
     private companion object {
         const val SHOWN_NAMES = "The certificate names talos-‹U+202E›rekrow, 10.20.0.11."
         const val LAPSED_TEXT =
-            "Not sent: the app locked or went to the background, the write window closed, or the confirmation ran out before it went " +
-                "out. Nothing was sent."
+            "The reboot was not sent: the app locked or went to the background, the write window closed, or the confirmation ran out " +
+                "before it went out."
         const val SERVER_CHANGED_TEXT =
             "The write would have gone to another server than the one you confirmed. Open the cluster and confirm again."
     }

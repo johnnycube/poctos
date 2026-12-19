@@ -80,8 +80,8 @@ class ObserveWriteWindows(private val window: WriteWindow) {
     operator fun invoke(): Flow<Map<ClusterId, Duration>> = countdown(window)
 }
 
-/** What a cluster's certificate may write, and the time left in its window (null when closed). */
-data class WriteAccess(val roles: List<String>, val allowed: Set<MachineActionKind>, val windowLeft: Duration?) {
+/** What a cluster's certificate may write, and the time left in its window (null when closed). [cluster] is its name. */
+data class WriteAccess(val cluster: String, val roles: List<String>, val allowed: Set<MachineActionKind>, val windowLeft: Duration?) {
     val windowOpen: Boolean get() = windowLeft != null
 
     /** Whether the role allows any write at all: without, no window is offered. */
@@ -92,10 +92,10 @@ data class WriteAccess(val roles: List<String>, val allowed: Set<MachineActionKi
 @Inject
 class ObserveWriteAccess(private val clusters: ClusterRepository, private val window: WriteWindow) {
     operator fun invoke(cluster: ClusterId): Flow<WriteAccess?> = combine(
-        clusters.observeAll().map { all -> all.firstOrNull { it.id == cluster }?.identity?.roles },
+        clusters.observeAll().map { all -> all.firstOrNull { it.id == cluster } },
         countdown(window).map { it[cluster] },
-    ) { roles, left ->
-        roles?.let { WriteAccess(it.names, MachineActionKind.entries.filter(it::allows).toSet(), left) }
+    ) { stored, left ->
+        stored?.let { WriteAccess(it.name, it.identity.roles.names, MachineActionKind.entries.filter(it.identity.roles::allows).toSet(), left) }
     }.distinctUntilChanged()
 }
 

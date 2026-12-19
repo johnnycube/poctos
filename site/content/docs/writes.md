@@ -118,7 +118,8 @@ and sends nothing if a member went down, or was sent a write, in the meantime.
 
 ## After the write
 
-The sheet closes into a progress view before the call starts, so one confirmation sends one write.
+The sheet closes into a progress view before the call starts, so one confirmation sends one write. The view names the
+action, the machine and the cluster.
 
 poctos sends a machine one write at a time. Until it has seen how the last one ended, the machine's actions are
 disabled and say which write was sent, how long ago, and for how many minutes more at most. That holds after you closed
@@ -148,7 +149,7 @@ A write ends in one of these ways, each shown as such:
   "talos-worker-2 could not be reached; it may be off". "No restart seen yet" means poctos never saw the machine
   leave: a quick reboot can fall between two looks. It also says so when no look got an answer during the restart, and the
   machine then waits out the 10 minutes before it takes another write.
-- **Refused.** The machine's reason, and "Nothing happened."
+- **Refused.** "talos-worker-2 refused the reboot. Nothing happened.", and the machine's reason.
 - **Outcome unknown.** The answer never came, or the connection closed while the write was on its way. poctos cannot
   tell whether the machine received it, says so with its own symbol, a question mark in a broken circle, and keeps
   looking at the machine so you can see what it does. There is no retry button.
@@ -160,8 +161,8 @@ A write ends in one of these ways, each shown as such:
   confirmed, poctos says "The write would have gone to another server than the one you confirmed. Open the cluster
   and confirm again." and the action log names it `SERVER_CHANGED`. If poctos locked or went to the background, the
   window closed, or the confirmation ran out (it holds for 15 seconds) while poctos prepared the write or tried the
-  next endpoint, poctos says "Not sent: the app locked or went to the background, the write window closed, or the
-  confirmation ran out before it went out. Nothing was sent." and the action log names it `LAPSED`. Confirm again to
+  next endpoint, poctos says "The reboot was not sent: the app locked or went to the background, the write window
+  closed, or the confirmation ran out before it went out." and the action log names it `LAPSED`. Confirm again to
   send it.
 
 Following is a read: it goes on after the window closed, pauses while poctos is locked and continues after you unlock.

@@ -1655,9 +1655,9 @@ The check is idempotent, side-effect free and thread-safe, as talos-kmp asks of 
 answers the same for the same state however often it is asked. It notes why it first said no, for the outcome only. A
 refused endpoint ends as `NotSentReason.SERVER_CHANGED`, logged by that name and shown as "The write would have gone to
 another server than the one you confirmed. Open the cluster and confirm again."; a ticket that stopped holding as
-`LAPSED`, shown as "Not sent: the app locked or went to the background, the write window closed, or the confirmation
-ran out before it went out. Nothing was sent."; any other refusal (a write other than the confirmed one) as
-`TICKET_REFUSED`, shown as "Not sent: the confirmation was not accepted. Nothing was sent.". talos-kmp reports each as `TalosException.NotSent`: certainly nothing was sent, and nothing is
+`LAPSED`, shown as "The reboot was not sent: the app locked or went to the background, the write window closed, or the
+confirmation ran out before it went out."; any other refusal (a write other than the confirmed one) as
+`TICKET_REFUSED`, shown as "The reboot was not sent: the confirmation was not accepted.". talos-kmp reports each as `TalosException.NotSent`: certainly nothing was sent, and nothing is
 tried again. The channel catches what the call ends with in this order, as pock8s does:
 
 1. `TalosException.NotSent`: `SERVER_CHANGED` when the check's first refusal was the server, `LAPSED` when it was the
@@ -1931,7 +1931,8 @@ the session closed right before the send. So it neither stands for the last writ
 
 Three outcomes, each shown as such, never mixed:
 
-- **Accepted.** "Reboot of talos-worker-2 started." The progress view then polls `machineStatus` of the node every 3
+- **Accepted.** "Reboot of talos-worker-2 started." The view's title is the action, "Reboot" or "Shutdown", and a muted line under
+  it names the machine and its cluster, as untrusted text. The progress view then polls `machineStatus` of the node every 3
   seconds and shows each step it saw: leaving (rebooting, shutting down, upgrading), out of reach, booting, running
   and ready. It ends when the node, after it was seen leaving, has been running and ready for 15 seconds without a break
   (`READY_FOR`): Talos can say ready, a look later not ready for its static pods, and ready again 15 seconds after that.

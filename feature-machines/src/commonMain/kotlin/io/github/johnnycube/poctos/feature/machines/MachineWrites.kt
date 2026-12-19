@@ -80,13 +80,15 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_plan_window
 import io.github.johnnycube.poctos.feature.machines.resources.write_previous_unknown
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_close
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_late
+import io.github.johnnycube.poctos.feature.machines.resources.write_progress_machine
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_no_restart
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_not_sent
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_poll_failed
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_refused
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_sending
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_started
-import io.github.johnnycube.poctos.feature.machines.resources.write_progress_title
+import io.github.johnnycube.poctos.feature.machines.resources.write_progress_title_reboot
+import io.github.johnnycube.poctos.feature.machines.resources.write_progress_title_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_unknown
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_unknown_title
 import io.github.johnnycube.poctos.feature.machines.resources.write_reboot
@@ -408,12 +410,12 @@ fun MachineWriteOverlay(state: MachineWritesState, onIntent: (WriteIntent) -> Un
     val sheet = state.sheet
     when {
         progress != null -> Overlay(
-            title = stringResource(Res.string.write_progress_title),
+            title = progressWord(progress.action),
             placement = placement,
             onDismiss = { onIntent(WriteIntent.DismissProgress) },
             heightFraction = 0.85f,
             modifier = Modifier.testTag(WriteTags.PROGRESS),
-        ) { ProgressContent(state.route, progress, onIntent) }
+        ) { ProgressContent(state.route, state.access?.cluster, progress, onIntent) }
         sheet != null -> Overlay(
             title = stringResource(sheetTitle(sheet.action)),
             placement = placement,
@@ -544,13 +546,20 @@ private fun refusal(risk: EtcdRisk, hostname: String): String = when (risk) {
 private val SaidWhenItComes = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
 
 @Composable
-private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onIntent: (WriteIntent) -> Unit) {
+private fun ProgressContent(route: Route.Machine, cluster: String?, progress: WriteProgress, onIntent: (WriteIntent) -> Unit) {
     val colors = PoctosTheme.colors
     val host = route.hostname
     Column(
         Modifier.fillMaxWidth().padding(Dimensions.ScreenInset),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // Not in the title: a name from the cluster can be long, and the title is what the app says.
+        UntrustedText(
+            if (cluster == null) host else stringResource(Res.string.write_progress_machine, host, cluster),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textMuted,
+            maxLines = 4,
+        )
         when (val result = progress.result) {
             null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusGlyph(HealthState.PROGRESSING)
@@ -564,7 +573,7 @@ private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onInt
             is WriteResult.Accepted -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusGlyph(HealthState.HEALTHY)
                 UntrustedText(
-                    stringResource(Res.string.write_progress_started, actionWord(progress.action), host),
+                    stringResource(Res.string.write_progress_started, progressWord(progress.action), host),
                     SaidWhenItComes,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 4,
@@ -575,7 +584,7 @@ private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onInt
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusGlyph(HealthState.FAILED)
                     UntrustedText(
-                        stringResource(Res.string.write_progress_refused, host),
+                        stringResource(Res.string.write_progress_refused, host, kindWord(progress.action)),
                         SaidWhenItComes,
                         style = MaterialTheme.typography.bodyLarge,
                         maxLines = 4,
@@ -598,7 +607,7 @@ private fun ProgressContent(route: Route.Machine, progress: WriteProgress, onInt
             }
             is WriteResult.NotSent -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusGlyph(HealthState.SUSPENDED)
-                Text(notSentText(result.reason), SaidWhenItComes, style = MaterialTheme.typography.bodyLarge)
+                Text(notSentText(progress.action, result.reason), SaidWhenItComes, style = MaterialTheme.typography.bodyLarge)
             }
         }
         progress.follow?.let { FollowSteps(host, it) }
@@ -655,7 +664,7 @@ private fun FollowSteps(host: String, follow: FollowState) {
     }
 }
 
-/** Why a write was not sent: the words, and whether they go inside "Not sent: … Nothing was sent." */
+/** Why a write was not sent: the words, and whether they go inside "The reboot was not sent: …" */
 internal data class NotSentWording(val words: StringResource, val wrapped: Boolean)
 
 /**
@@ -678,10 +687,10 @@ internal fun notSentWording(reason: NotSentReason): NotSentWording = when (reaso
 }
 
 @Composable
-private fun notSentText(reason: NotSentReason): String {
+private fun notSentText(kind: MachineActionKind, reason: NotSentReason): String {
     val wording = notSentWording(reason)
     val words = stringResource(wording.words)
-    return if (wording.wrapped) stringResource(Res.string.write_progress_not_sent, words) else words
+    return if (wording.wrapped) stringResource(Res.string.write_progress_not_sent, kindWord(kind), words) else words
 }
 
 @Composable
@@ -700,6 +709,15 @@ private fun actionWord(kind: MachineActionKind): String = stringResource(
     when (kind) {
         MachineActionKind.REBOOT -> Res.string.write_reboot
         MachineActionKind.SHUTDOWN -> Res.string.write_shutdown
+    },
+)
+
+/** What was sent, as the title of its progress and in its first sentence. */
+@Composable
+private fun progressWord(kind: MachineActionKind): String = stringResource(
+    when (kind) {
+        MachineActionKind.REBOOT -> Res.string.write_progress_title_reboot
+        MachineActionKind.SHUTDOWN -> Res.string.write_progress_title_shutdown
     },
 )
 

@@ -228,13 +228,16 @@
     <string name="write_plan_other_machine">The node at %1$s says it is %2$s, not %3$s. Its address belongs to another machine now, so poctos sends nothing. Refresh the machines and open the right one.</string>
     <string name="write_plan_nameless">The node at %1$s has no hostname, so it cannot be confirmed by name. poctos sends nothing.</string>
     <string name="write_sheet_unusual_hostname">%1$s has characters beyond plain letters, digits and dashes, some of which look like others. Compare it letter by letter.</string>
-    <string name="write_progress_title">Write</string>
+    <string name="write_progress_title_reboot">Reboot</string>
+    <string name="write_progress_title_shutdown">Shutdown</string>
+    <!-- Under the title: the machine and its cluster, "talos-worker-2 · homelab". -->
+    <string name="write_progress_machine">%1$s · %2$s</string>
     <string name="write_progress_sending">Sending the %1$s to %2$s…</string>
     <string name="write_progress_started">%1$s of %2$s started.</string>
-    <string name="write_progress_refused">%1$s refused it. Nothing happened.</string>
+    <string name="write_progress_refused">%1$s refused the %2$s. Nothing happened.</string>
     <string name="write_progress_unknown">poctos cannot tell whether %1$s received the %2$s. Check it before you try again.</string>
     <string name="write_progress_unknown_title">Outcome unknown</string>
-    <string name="write_progress_not_sent">Not sent: %1$s Nothing was sent.</string>
+    <string name="write_progress_not_sent">The %1$s was not sent: %2$s</string>
     <string name="write_not_sent_window">the write window closed.</string>
     <string name="write_not_sent_locked">the app locked or went to the background.</string>
     <string name="write_not_sent_session">the connection to the cluster could not be opened.</string>

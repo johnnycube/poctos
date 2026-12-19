@@ -37,9 +37,9 @@ object WriteSamples {
     private val controlPlane = MachineSamples.controlPlane.route
     private val controlPlaneTarget = WriteTarget(controlPlane.node, controlPlane.hostname, controlPlane.controlPlane)
 
-    val closed = MachineWritesState(worker, access = WriteAccess(listOf("os:admin"), everything, windowLeft = null))
+    val closed = MachineWritesState(worker, access = WriteAccess(DemoTalos.homelab.name, listOf("os:admin"), everything, windowLeft = null))
     val open = closed.copy(access = closed.access!!.copy(windowLeft = 9.minutes + 12.seconds))
-    val reader = MachineWritesState(worker, access = WriteAccess(listOf("os:reader"), emptySet(), windowLeft = null))
+    val reader = MachineWritesState(worker, access = WriteAccess(DemoTalos.homelab.name, listOf("os:reader"), emptySet(), windowLeft = null))
     val promptFailed = closed.copy(windowNotice = WindowRequest.Failed(TalosFailure.VaultKeyInvalidated))
 
     private val unknownReboot = LastWrite("attempt-1", Instant.parse("2026-12-08T14:02:00Z"), MachineActionKind.REBOOT, ActionOutcome.UNKNOWN, "TIMEOUT")
