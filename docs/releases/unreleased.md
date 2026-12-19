@@ -23,6 +23,7 @@
   Before, the whole list failed although the other machines still answered.
 - The progress of a write is titled **Reboot** or **Shutdown**, names the machine and the cluster, and says which action was refused
   or not sent.
+- While a machine restarts or shuts down, the progress says that no answer is expected, instead of "Out of reach".
 
 ## Fixed
 

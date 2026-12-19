@@ -114,6 +114,8 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_step_back
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_booting
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_leaving
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_maybe_off
+import io.github.johnnycube.poctos.feature.machines.resources.write_step_no_answer_reboot
+import io.github.johnnycube.poctos.feature.machines.resources.write_step_no_answer_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_off
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_out_of_reach
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_settling
@@ -610,7 +612,7 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
                 Text(notSentText(progress.action, result.reason), SaidWhenItComes, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        progress.follow?.let { FollowSteps(host, it) }
+        progress.follow?.let { FollowSteps(host, it, accepted = progress.result is WriteResult.Accepted) }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             SecondaryButton(onClick = { onIntent(WriteIntent.DismissProgress) }, enabled = progress.result != null) {
                 Text(stringResource(Res.string.write_progress_close))
@@ -619,9 +621,13 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
     }
 }
 
-/** Each step the polls saw, in words; the current one leads with the progress glyph, the end with ready or off. */
+/**
+ * Each step the polls saw, in words; the current one leads with the progress glyph, the end with ready or off. A machine that the
+ * write took away is meant to be silent, which "Out of reach" does not say. It stays "Out of reach" where that is a guess: after an
+ * unknown outcome, once it is late, and when the look failed on anything but the connection.
+ */
 @Composable
-private fun FollowSteps(host: String, follow: FollowState) {
+private fun FollowSteps(host: String, follow: FollowState, accepted: Boolean) {
     val colors = PoctosTheme.colors
     val (state, words) = when (follow.step) {
         FollowStep.WAITING -> HealthState.PROGRESSING to stringResource(Res.string.write_step_waiting)
@@ -629,7 +635,16 @@ private fun FollowSteps(host: String, follow: FollowState) {
             Res.string.write_step_leaving,
             follow.status?.stage?.name?.lowercase()?.replace('_', ' ').orEmpty(),
         )
-        FollowStep.OUT_OF_REACH -> HealthState.UNKNOWN to stringResource(Res.string.write_step_out_of_reach)
+        FollowStep.OUT_OF_REACH -> if (accepted && !follow.late && follow.failure?.isConnectivity != false) {
+            HealthState.PROGRESSING to stringResource(
+                when (follow.action) {
+                    MachineActionKind.REBOOT -> Res.string.write_step_no_answer_reboot
+                    MachineActionKind.SHUTDOWN -> Res.string.write_step_no_answer_shutdown
+                },
+            )
+        } else {
+            HealthState.UNKNOWN to stringResource(Res.string.write_step_out_of_reach)
+        }
         FollowStep.BOOTING -> HealthState.PROGRESSING to stringResource(Res.string.write_step_booting)
         FollowStep.SETTLING -> HealthState.PROGRESSING to stringResource(Res.string.write_step_settling, host)
         FollowStep.BACK -> HealthState.HEALTHY to stringResource(Res.string.write_step_back, host)

@@ -140,7 +140,7 @@ not sent if etcd would lose its quorum.
 A write ends in one of these ways, each shown as such:
 
 - **Started.** The machine accepted it. poctos then looks at the machine's status every 3 seconds and shows each step
-  it saw: leaving, out of reach, booting, and running and ready again. It counts as back once it has been ready for 15
+  it saw: going down, no answer, as expected while it restarts, booting, and running and ready again. It counts as back once it has been ready for 15
   seconds without a break, since a machine that just started can be ready for a moment and then not. After a shutdown,
   poctos says the machine is probably off once it got no answer for 30 seconds, and keeps looking until 10 minutes
   have passed. After 10 minutes without the end, poctos says the machine is not back yet and keeps looking while the

@@ -26,6 +26,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.usecase.write.FollowState
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.feature.machines.resources.Res
@@ -230,12 +231,31 @@ class MachineWritesUiTest {
         onNodeWithText("The reboot was not sent: the write window closed.").assertExists()
     }
 
+    /** A machine that went down by an accepted write is meant to be silent; after anything less certain it is out of reach. */
+    @Test
+    fun aMachineThatRestartsIsNotCalledOutOfReach() = runDesktopComposeUiTest(width = 400, height = 900) {
+        val away = WriteSamples.outOfReach
+        fun with(change: (FollowState) -> FollowState) = away.copy(progress = away.progress!!.let { it.copy(follow = change(it.follow!!)) })
+        var state by mutableStateOf(away)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(state, {}, OverlayPlacement.BOTTOM_SHEET) } }
+        onNodeWithText("No answer, as expected while it restarts").assertExists()
+        state = with { it.copy(action = MachineActionKind.SHUTDOWN) }
+        waitForIdle()
+        onNodeWithText("No answer. poctos checks whether it stays off.").assertExists()
+        for (unsure in listOf(with { it.copy(late = true) }, with { it.copy(failure = TalosFailure.Unauthenticated) }, WriteSamples.unknown)) {
+            state = unsure
+            waitForIdle()
+            onNodeWithText("Out of reach").assertExists()
+            onNodeWithText("No answer", substring = true).assertDoesNotExist()
+        }
+    }
+
     /** Each sentence of the progress is said by itself, so a step does not bring the first sentence again. */
     @Test
     fun aStepOfTheProgressIsSaidAlone() = runDesktopComposeUiTest(width = 400, height = 900) {
         setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(WriteSamples.leaving, {}, OverlayPlacement.BOTTOM_SHEET) } }
         val live = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes()
-        assertEquals(listOf("Reboot of", "Leaving: rebooting"), live.map { it.words().split(" ").take(2).joinToString(" ") })
+        assertEquals(listOf("Reboot of", "Going down:"), live.map { it.words().split(" ").take(2).joinToString(" ") })
     }
 
     /** The end of a follow without the confirmed name is one sentence of its own, as the other steps are, and says nothing twice. */

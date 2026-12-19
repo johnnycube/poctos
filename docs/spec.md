@@ -1940,7 +1940,10 @@ Three outcomes, each shown as such, never mixed:
   poctos watches. If it has been ready that long, the 10 minutes are over and it gives another name or none, the follow ends
   with "talos-worker-2 may not be back. The machine at this address gives another name, or none. poctos has stopped
   checking."; a question that did not reach it is asked again first. Not ready, another stage, a failure, a lock and
-  15 seconds without a look start them again; the hold on the machine ends with them, not before. After a shutdown, a node
+  15 seconds without a look start them again; the hold on the machine ends with them, not before. While a machine that
+  accepted the write gives no answer, the step is what is meant to happen, with the progress glyph: "No answer, as expected while it
+  restarts", or after a shutdown "No answer. poctos checks whether it stays off." It is "Out of reach", unknown, once it is late,
+  after an unknown outcome, and when a look failed on anything but the connection. After a shutdown, a node
   that no look reached for 30 seconds reads "No answer from talos-worker-2 for 30 seconds, so it is probably off. Power it
   on to bring it back." poctos looks on until 10 minutes have passed since the answer, so a node switched on by then
   reads booting and back. Only time in which poctos looked counts: a lock or more than 10 seconds between two looks starts
