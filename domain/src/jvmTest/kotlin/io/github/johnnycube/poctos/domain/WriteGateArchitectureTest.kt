@@ -952,7 +952,7 @@ class WriteGateArchitectureTest {
             "error::class.simpleName",
             "launcher.launch(Intent(application, QrScanActivity::class.java))",
             "val intent = Intent(context, MainActivity::class.java)",
-            "return when (val members = session.members(config.defaultNode)) {",
+            "return when (val members = session.members(node)) {",
             "listOfNotNull(version, status, etcd?.members, etcd?.status)",
             "Part(etcd.members) { members -> }",
             "val f = Objects.fields(obj.raw)",

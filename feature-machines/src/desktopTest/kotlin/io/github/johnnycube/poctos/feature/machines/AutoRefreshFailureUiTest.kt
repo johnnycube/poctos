@@ -79,7 +79,8 @@ class AutoRefreshFailureUiTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Paused"))
     }
 
-    private fun memberCalls() = harness.homelab.calls.count { it.first == TalosCall.MEMBERS }
+    /** One per load: after a node out of reach the endpoint is asked too, without a node. */
+    private fun memberCalls() = harness.homelab.calls.count { it.first == TalosCall.MEMBERS && it.second != null }
 
     private fun ComposeUiTest.memberListFailingWith(failure: TalosFailure) {
         harness.homelab.failures[TalosCall.MEMBERS] = failure

@@ -334,8 +334,8 @@ The same design as pock8s's scanner.
 
 ### Member list
 
-The members come from discovery on the cluster's first node (or the endpoint when the talosconfig names no node),
-control plane first, then by hostname. Each row shows hostname, role, address and OS version, and that machine's
+The members come from discovery, which every node has, control plane first, then by hostname. poctos asks the first node of the
+talosconfig, or the endpoint itself when it names none. Each row shows hostname, role, address and OS version, and that machine's
 own status, asked of every machine at once: an answer, "Asking" with a spinner, or the node's failure. The open
 machine is marked on wide windows.
 
@@ -347,6 +347,16 @@ it; an expanded window shows the table beside that pane, about 700 dp on a 1280 
 rows beside a machine, where the list has about 450 dp. The status column
 shows the glyph and the word or reason, wrapping in its cell; a node's failure folds to two lines with **Show all**,
 as in a row. The table's rows are at least 48 dp high and grow with their content.
+
+**Who is asked for the list** (`LoadMembers`). The first node may be the very machine that is down, so the others are asked after
+it, in the talosconfig's order, and at last the endpoint itself, which answers when every node named is gone. The next one is asked
+as soon as the one before is out of reach, or after 3 seconds without a word: a call to a machine that is off ends only after
+10 seconds, and each refresh would wait for it. The earlier one is still waited for, and whoever answers first gives the list. A
+first node that answers within the 3 seconds is the only one asked, so nothing gets slower. At most five nodes are asked, and
+after 20 seconds, less than the 30 of "Every 30 s", nobody is waited for. Any failure but one of the connection
+(`isConnectivity`) is an answer and ends it: a refused role or certificate is refused by every node. When nobody answers, the failure
+names who was asked: "poctos asked 10.20.0.11 and the cluster's endpoint for the list of machines. None of them answered.", then the
+first one's failure (`NoNodeAnswered`).
 
 The list can be sorted by any column: a tap on a header sorts by it ascending, a second tap turns it around. Above the
 rows a **Sort** action, its direction as a chevron after the label, offers a sheet with the same columns, where the

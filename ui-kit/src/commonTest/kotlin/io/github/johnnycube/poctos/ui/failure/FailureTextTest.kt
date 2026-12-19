@@ -59,6 +59,17 @@ class FailureTextTest {
         ).assertExists()
     }
 
+    /** Who was asked for the list of the machines, as the talosconfig names them. */
+    @Test
+    fun aListNobodyGaveNamesWhoWasAsked() = runComposeUiTest(testTimeout = 5.minutes) {
+        setContent { Text(failureText(TalosFailure.NoNodeAnswered(listOf("10.20.0.11", "10.20.0.12"), TalosFailure.Timeout))) }
+
+        onNodeWithText(
+            "poctos asked 10.20.0.11, 10.20.0.12 and the cluster's endpoint for the list of machines. None of them answered. " +
+                "The node did not answer in time.",
+        ).assertExists()
+    }
+
     private companion object {
         const val TLS_VERSION = "The endpoint does not speak TLS 1.3, which every Talos node speaks, so something other than " +
             "the node answers there: a proxy or load balancer that ends TLS, a firewall that inspects TLS, or another service " +

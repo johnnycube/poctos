@@ -97,7 +97,7 @@ class MembersViewModelTest {
         harness.homelab.failures[TalosCall.MEMBERS] = TalosFailure.Timeout
         members.onIntent(MembersIntent.Refresh)
         val state = members.state.value
-        assertEquals(TalosFailure.Timeout, state.failure)
+        assertEquals(TalosFailure.NoNodeAnswered(listOf("10.20.0.11"), TalosFailure.Timeout), state.failure)
         assertEquals(5, state.rows.size)
         assertFalse(state.refreshing)
     }

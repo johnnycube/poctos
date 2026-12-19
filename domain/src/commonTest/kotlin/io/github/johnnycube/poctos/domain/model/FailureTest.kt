@@ -9,6 +9,7 @@ class FailureTest {
     fun theNetworkIsConnectivity() {
         assertTrue(TalosFailure.Unreachable("connection refused").isConnectivity)
         assertTrue(TalosFailure.Timeout.isConnectivity)
+        assertTrue(TalosFailure.NoNodeAnswered(listOf("10.0.0.1"), TalosFailure.Timeout).isConnectivity)
     }
 
     /** The endpoint answered, in the wrong TLS: a failure of the setup, which the screens show as failed, not unknown. */

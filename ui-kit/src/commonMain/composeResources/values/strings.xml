@@ -60,6 +60,8 @@
     <string name="failure_name_mismatch">The endpoint's certificate does not name %1$s. Add the name to machine.certSANs; no reboot is needed. The certificate names %2$s.</string>
     <string name="failure_name_mismatch_no_names">The endpoint's certificate does not name %1$s. Add the name to machine.certSANs; no reboot is needed. The certificate names no host.</string>
     <string name="failure_timeout">The node did not answer in time.</string>
+    <!-- The list of the machines, which any node can give: "poctos asked 10.20.0.11, 10.20.0.12 and the cluster's endpoint …". -->
+    <string name="failure_no_node_answered">poctos asked %1$s and the cluster's endpoint for the list of machines. None of them answered. %2$s</string>
     <string name="failure_unauthenticated">The node rejected the client certificate.</string>
     <string name="failure_permission_denied">The certificate's roles do not allow this: %1$s</string>
     <string name="failure_not_found">Not found: %1$s</string>

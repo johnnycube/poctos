@@ -9,12 +9,20 @@ import io.github.johnnycube.poctos.domain.model.MachineStatus
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
+import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The answer of a load, for a caller that is still active. A cancelled caller (the app locked) never resumes from a
@@ -24,8 +32,14 @@ import kotlinx.coroutines.flow.StateFlow
 internal suspend fun <T> Outcome<T>.forActiveCaller(): Outcome<T> = also { currentCoroutineContext().ensureActive() }
 
 /**
- * The machines of a cluster, as its default node knows them from discovery. Sorted control plane first, then by
- * hostname, so the list reads the same on every refresh.
+ * The machines of a cluster, as discovery lists them on whichever node answers first: every node has the same list. Sorted
+ * control plane first, then by hostname, so the list reads the same on every refresh.
+ *
+ * Asked are the nodes of the talosconfig in their order, at most [NODES_ASKED] of them, then the endpoint itself, which
+ * answers when every node named is gone. The next one is asked when the one before is out of reach, or has said nothing for
+ * [WAITS]; it is still waited for, so a slow first node loses nothing, and one that answers is the only one asked. Whatever
+ * is not a failure of the connection is the answer, a refusal too: the others would say the same of the same certificate.
+ * After [AT_MOST] nobody is waited for any longer.
  */
 @Inject
 class LoadMembers(private val sessions: ClusterSessions, private val clusters: ClusterRepository) {
@@ -35,12 +49,64 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
             is Outcome.Failure -> return opened
             is Outcome.Success -> opened.value
         }
-        return when (val members = session.members(config.defaultNode)) {
+        return when (val members = session.membersFromAny(config.nodes.distinct().take(NODES_ASKED) + null)) {
             is Outcome.Failure -> members
             is Outcome.Success -> Outcome.Success(
                 members.value.sortedWith(compareBy<ClusterMember> { !it.machineType.isControlPlane }.thenBy { it.hostname }),
             )
         }.forActiveCaller()
+    }
+
+    private suspend fun ClusterSession.membersFromAny(nodes: List<String?>): Outcome<List<ClusterMember>> {
+        val asked = mutableListOf<String?>()
+        val failures = mutableMapOf<String?, TalosFailure>()
+        val answer = withTimeoutOrNull(AT_MOST) {
+            coroutineScope {
+                // What a node said, or null when it is time not to wait for it alone.
+                val answers = Channel<Pair<String?, Outcome<List<ClusterMember>>?>>(Channel.UNLIMITED)
+                fun askNext() {
+                    val node = nodes.getOrElse(asked.size) { return }
+                    asked += node
+                    launch { answers.send(node to members(node)) }
+                    launch {
+                        delay(WAITS)
+                        answers.send(node to null)
+                    }
+                }
+                askNext()
+                var found: Outcome<List<ClusterMember>>? = null
+                while (found == null && failures.size < nodes.size) {
+                    val (node, members) = answers.receive()
+                    val failure = members?.failureOrNull()
+                    when {
+                        members == null -> if (node == asked.last() && node !in failures) askNext()
+                        failure?.isConnectivity == true -> {
+                            failures[node] = failure
+                            if (node == asked.last()) askNext()
+                        }
+                        else -> found = members
+                    }
+                }
+                // The others are not waited for: their answer would be the same list.
+                coroutineContext.cancelChildren()
+                found
+            }
+        }
+        if (answer != null) return answer
+        val first = failures[asked.first()] ?: TalosFailure.Timeout
+        // Of a cluster without nodes only the endpoint is asked, as ever: nothing to tell apart.
+        if (nodes.size == 1) return Outcome.Failure(first)
+        return Outcome.Failure(TalosFailure.NoNodeAnswered(asked.filterNotNull(), first))
+    }
+
+    companion object {
+        /** A node that answers does so well within this; one that is off says nothing until its call times out. */
+        val WAITS: Duration = 3.seconds
+
+        /** Below the 30 seconds of "Every 30 s", and enough for [NODES_ASKED] silent nodes and the endpoint after them. */
+        val AT_MOST: Duration = 20.seconds
+
+        const val NODES_ASKED: Int = 5
     }
 }
 

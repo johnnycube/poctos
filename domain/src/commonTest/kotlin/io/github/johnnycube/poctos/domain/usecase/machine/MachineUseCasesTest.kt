@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.domain.usecase.machine
 
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -11,7 +12,9 @@ import io.github.johnnycube.poctos.domain.testing.FakeMachine
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -19,6 +22,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 class MachineUseCasesTest {
     private val cluster = DemoTalos.homelab
@@ -33,6 +39,105 @@ class MachineUseCasesTest {
             members.map { it.hostname },
         )
         assertEquals(TalosCall.MEMBERS to "10.20.0.11", session.calls.single())
+    }
+
+    private fun askedForMembers() = session.calls.filter { it.first == TalosCall.MEMBERS }.map { it.second }
+
+    private suspend fun TestScope.membersOf(nodes: List<String>): Pair<Outcome<List<ClusterMember>>, Duration> {
+        val before = testScheduler.currentTime
+        val answer = LoadMembers(sessions, FakeClusterRepository(listOf(cluster.copy(nodes = nodes))))(cluster.id)
+        return answer to (testScheduler.currentTime - before).milliseconds
+    }
+
+    private fun dead(vararg nodes: String, failure: TalosFailure = TalosFailure.Unreachable("no route to host")) = nodes.forEach {
+        session.machines[it] = session.machines.getValue(it).copy(failures = mapOf(TalosCall.MEMBERS to failure))
+    }
+
+    @Test
+    fun theNextNodeIsAskedWhenTheFirstIsOutOfReach() = runTest {
+        dead("10.20.0.11")
+        val (members, took) = membersOf(listOf("10.20.0.11", "10.20.0.12", "10.20.0.13"))
+        assertEquals(5, members.getOrNull()?.size)
+        assertEquals(listOf<String?>("10.20.0.11", "10.20.0.12"), askedForMembers())
+        assertEquals(Duration.ZERO, took)
+    }
+
+    @Test
+    fun theEndpointItselfIsAskedWhenEveryNodeIsOutOfReach() = runTest {
+        dead("10.20.0.12", "10.20.0.13")
+        val (members) = membersOf(listOf("10.20.0.12", "10.20.0.13"))
+        assertEquals(5, members.getOrNull()?.size)
+        assertEquals(listOf("10.20.0.12", "10.20.0.13", null), askedForMembers())
+    }
+
+    /** A machine that is off says nothing at all; its call would end after ten seconds. */
+    @Test
+    fun aSilentNodeHoldsTheListForThreeSeconds() = runTest {
+        session.hold(TalosCall.MEMBERS, nodes = setOf("10.20.0.11"))
+        val (members, took) = membersOf(listOf("10.20.0.11", "10.20.0.12"))
+        assertEquals(5, members.getOrNull()?.size)
+        assertEquals(LoadMembers.WAITS, took)
+        assertEquals(listOf<Pair<TalosCall, String?>>(TalosCall.MEMBERS to "10.20.0.11"), session.cancelled, "nothing goes on")
+    }
+
+    /** A slow node is still waited for while the next one is asked, and nobody else is. */
+    @Test
+    fun aSlowFirstNodeStillAnswers() = runTest {
+        session.hold(TalosCall.MEMBERS, nodes = setOf("10.20.0.11"))
+        dead("10.20.0.12", "10.20.0.13")
+        // The endpoint answers as the first machine left, which is out of reach too: only the slow node has the list.
+        session.machines["10.20.0.11"] = session.machines.remove("10.20.0.11")!!
+        launch {
+            delay(4.seconds)
+            session.release()
+        }
+        val (members, took) = membersOf(listOf("10.20.0.11", "10.20.0.12", "10.20.0.13"))
+        assertEquals(5, members.getOrNull()?.size)
+        assertEquals(4.seconds, took)
+        assertEquals(listOf("10.20.0.11", "10.20.0.12", "10.20.0.13", null), askedForMembers())
+    }
+
+    /** A refusal is an answer: the same certificate is refused by the next node too. */
+    @Test
+    fun aRefusalEndsIt() = runTest {
+        listOf(TalosFailure.PermissionDenied("not authorized"), TalosFailure.Unauthenticated).forEach { refusal ->
+            session.calls.clear()
+            dead("10.20.0.11", failure = refusal)
+            assertEquals(Outcome.Failure(refusal), membersOf(listOf("10.20.0.11", "10.20.0.12")).first)
+            assertEquals(listOf<String?>("10.20.0.11"), askedForMembers())
+        }
+    }
+
+    @Test
+    fun whenNobodyAnswersTheFailureNamesWhoWasAsked() = runTest {
+        session.failures[TalosCall.MEMBERS] = TalosFailure.Timeout
+        dead("10.20.0.11")
+        val (failure) = membersOf(listOf("10.20.0.11", "10.20.0.12", "10.20.0.11"))
+        assertEquals(
+            TalosFailure.NoNodeAnswered(listOf("10.20.0.11", "10.20.0.12"), TalosFailure.Timeout),
+            failure.failureOrNull(),
+        )
+    }
+
+    /** Without a node in the talosconfig only the endpoint is asked, and its failure is the whole story. */
+    @Test
+    fun aClusterWithoutNodesKeepsThePlainFailure() = runTest {
+        session.failures[TalosCall.MEMBERS] = TalosFailure.Timeout
+        assertEquals(Outcome.Failure(TalosFailure.Timeout), membersOf(emptyList()).first)
+        assertEquals(listOf<String?>(null), askedForMembers())
+    }
+
+    @Test
+    fun aClusterThatSaysNothingIsGivenUpInTime() = runTest {
+        session.hold(TalosCall.MEMBERS)
+        val (failure, took) = membersOf((1..30).map { "10.20.1.$it" })
+        assertEquals(LoadMembers.AT_MOST, took)
+        assertEquals(
+            TalosFailure.NoNodeAnswered((1..LoadMembers.NODES_ASKED).map { "10.20.1.$it" }, TalosFailure.Timeout),
+            failure.failureOrNull(),
+        )
+        assertEquals(null, askedForMembers().last(), "the endpoint had its turn")
+        assertEquals(0, session.inFlight)
     }
 
     @Test

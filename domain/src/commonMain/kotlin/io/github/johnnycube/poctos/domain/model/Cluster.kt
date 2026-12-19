@@ -17,7 +17,7 @@ data class TalosCluster(
     val name: String,
     /** `host` or `host:port` (port 50000 when absent), tried in order. */
     val endpoints: List<String>,
-    /** The context's default nodes. The first one answers cluster-wide questions such as the member list. */
+    /** The context's default nodes. The first one that answers is asked cluster-wide questions such as the member list. */
     val nodes: List<String>,
     /** The Talos OS CA, PEM. The only trust anchor of this cluster's connections. */
     val caPem: String,
@@ -27,9 +27,6 @@ data class TalosCluster(
     val addedAt: Instant,
 ) {
     val vaultRef: VaultRef get() = VaultRef.forCluster(id)
-
-    /** The node that answers cluster-wide questions: the first default node, else the endpoint itself (null). */
-    val defaultNode: String? get() = nodes.firstOrNull()
 }
 
 /**

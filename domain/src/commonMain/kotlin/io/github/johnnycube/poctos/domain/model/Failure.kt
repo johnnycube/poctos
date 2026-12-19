@@ -80,6 +80,13 @@ sealed interface TalosFailure {
 
     data object Timeout : TalosFailure
 
+    /**
+     * Nobody answered a question that any node can answer, the list of the machines: not the [nodes] of the talosconfig, asked
+     * in this order, nor the endpoint itself, asked last. [failure] is the first one's, always one of the connection: any
+     * other is an answer, and no other node was asked after it.
+     */
+    data class NoNodeAnswered(val nodes: List<String>, val failure: TalosFailure) : TalosFailure
+
     /** apid did not accept the client certificate: expired, revoked by a new CA, or from another cluster. */
     data object Unauthenticated : TalosFailure
 
@@ -120,7 +127,8 @@ sealed interface TalosFailure {
      * counts: talos-kmp names the missing name over the endpoint that did not answer, and the machine is just as out of
      * reach, such as while it reboots. On every endpoint it is a setup to fix and does not count.
      */
-    val isConnectivity: Boolean get() = this is Unreachable || this == Timeout || (this is ServerNameMismatch && !everyEndpoint)
+    val isConnectivity: Boolean
+        get() = this is Unreachable || this == Timeout || this is NoNodeAnswered || (this is ServerNameMismatch && !everyEndpoint)
 
     /**
      * True for failures that asking again repeats until something outside the app changes: every endpoint refused for

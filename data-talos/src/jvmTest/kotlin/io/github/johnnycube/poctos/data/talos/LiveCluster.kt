@@ -190,7 +190,7 @@ internal object LiveCluster {
                 Outcome.Success(VaultSecret.TalosIdentity(credentials.certificatePem, credentials.privateKeyPem))
             } as Outcome.Success
             ).value
-        return Read(context.name, context.roles, context.issues, cluster.defaultNode, session)
+        return Read(context.name, context.roles, context.issues, cluster.nodes.firstOrNull(), session)
     }
 
     /** The cluster named by `POCTOS_IT_WRITE_TALOSCONFIG`, not yet asked; skipped when it is not set. */

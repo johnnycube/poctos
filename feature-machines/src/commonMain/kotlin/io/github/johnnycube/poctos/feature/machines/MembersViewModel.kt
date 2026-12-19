@@ -162,7 +162,7 @@ sealed interface MembersIntent {
 }
 
 /**
- * The machines of one cluster. The list comes from the cluster's default node (discovery); then every machine is
+ * The machines of one cluster. The list comes from discovery, on the first node that answers; then every machine is
  * asked for its own status, all at once, each answer on its own row, and every control plane node for its etcd status,
  * for the cluster's health, with the etcd member list of the first one that answers it. A node that does not answer
  * shows its failure on its row and nothing else is held back. The certificate notices and the version skew need no

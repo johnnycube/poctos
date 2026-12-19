@@ -8,9 +8,13 @@ Tap a cluster on Home, or the cluster chip, to see its machines.
 
 ## Where the list comes from
 
-poctos asks the cluster's first node for its members, the list that Talos's cluster discovery keeps (the same list
-`talosctl get members` shows). When the talosconfig names no node, it asks the endpoint. Control plane nodes come
-first, then the workers, each group by hostname.
+poctos asks the first node of your talosconfig for the cluster's members, the list that Talos's cluster discovery keeps (the
+same list `talosctl get members` shows). Every node has that list. If the first one cannot be reached, or says nothing for
+3 seconds, poctos asks the next node of the talosconfig, up to five of them, and at last the endpoint itself. When the
+talosconfig names no node, it asks the endpoint alone. After 20 seconds it stops waiting, and the screen names whom it asked. A
+node that refuses the list has answered: the same certificate would be refused by the others.
+
+Control plane nodes come first, then the workers, each group by hostname.
 
 If discovery lists no machines, the screen says **No machines found**: cluster discovery may be turned off in the
 machine config; turn it on, then tap **Refresh**. If the node refuses to list them, the screen says **No permission to

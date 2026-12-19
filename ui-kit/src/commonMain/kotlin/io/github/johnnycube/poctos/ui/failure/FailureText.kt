@@ -12,6 +12,7 @@ import io.github.johnnycube.poctos.ui.resources.failure_local_network_blocked
 import io.github.johnnycube.poctos.ui.resources.failure_local_network_denied
 import io.github.johnnycube.poctos.ui.resources.failure_name_mismatch
 import io.github.johnnycube.poctos.ui.resources.failure_name_mismatch_no_names
+import io.github.johnnycube.poctos.ui.resources.failure_no_node_answered
 import io.github.johnnycube.poctos.ui.resources.failure_not_found
 import io.github.johnnycube.poctos.ui.resources.failure_permission_denied
 import io.github.johnnycube.poctos.ui.resources.failure_prompt_closed
@@ -60,6 +61,8 @@ fun failureText(failure: TalosFailure): String = when (failure) {
         stringResource(Res.string.failure_name_mismatch, failure.host, failure.certificateNames.joinToString(", "))
     }
     TalosFailure.Timeout -> stringResource(Res.string.failure_timeout)
+    is TalosFailure.NoNodeAnswered ->
+        stringResource(Res.string.failure_no_node_answered, failure.nodes.joinToString(", "), failureText(failure.failure))
     TalosFailure.Unauthenticated -> stringResource(Res.string.failure_unauthenticated)
     is TalosFailure.PermissionDenied -> stringResource(Res.string.failure_permission_denied, failure.message)
     is TalosFailure.NotFound -> stringResource(Res.string.failure_not_found, failure.message)
