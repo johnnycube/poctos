@@ -131,7 +131,7 @@ jobs:
           validate-wrappers: true
 
       # The smallest standard runner has 2 cores, about 7 GB of memory and a small disk, and a cold build
-      # downloads several GB (Gradle home, Kotlin/Native) while the Gradle daemon and test JVMs run side by side.
+      # downloads much into the Gradle home while the Gradle daemon and test JVMs run side by side.
       # Unbounded, they took the whole machine in pock8s's CI: runners stopped answering and logs were lost. Kotlin
       # compiles inside the Gradle daemon: separate Kotlin daemons sat idle with about 2.3 GB after compiling and the
       # runner swapped them out (measured for pock8s in a cgroup of the runner's size: 1.2 GB of swap with the daemons,

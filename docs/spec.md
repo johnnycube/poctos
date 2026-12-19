@@ -1702,8 +1702,7 @@ capability (`group:name`), or what Gradle's transforms made of one, the main out
 that are not tests, and the Android library jars of a variant not named like a test) of the module or of a project it
 depends on, and the jar its main targets' own artifact task packs; a project of this build explains nothing by being
 resolved, so test output added to its main variant as an extra artifact fails), the module's own Kotlin metadata
-transforms or a variant's R classes, or a platform's library: of this Kotlin's Kotlin/Native distribution only the
-platform libraries, their commonized form and the standard library, of the Android SDK only a platform's `android.jar`
+transforms or a variant's R classes, or a platform's library: of the Android SDK only a platform's `android.jar`
 and the build tools' lambda stubs; Gradle's caches explain nothing by themselves, so a `files(…)` dependency placed
 there fails, and a custom variant or another capability of a project fails; a `files(…)` dependency, a jar packed from
 test output or a folder outside the build is not. The gateways build for the JVM alone, which Android consumes: the
@@ -1771,8 +1770,8 @@ without the constructor), and `Confirmation` is sealed. No source outside `domai
 upper case (the compiler matches a suppressed name ignoring case, so `@Suppress("invisible_reference")` compiles and
 only the suppression rule refuses it); only a compiler flag opts
 in, set by `ui-kit`'s build file and, for every test compilation by its own name, by the root build file.
-`checkCompileClasspaths` refuses the flag in a main compilation of any other module, Kotlin/Native and metadata
-compilations included (opt-in is checked by the compiler's front end on every target, unlike the write fence's
+`checkCompileClasspaths` refuses the flag in a main compilation of any other module, metadata compilations
+included (opt-in is checked by the compiler's front end on every target, unlike the write fence's
 classpath). The canary `checkConfirmationFence` compiles the forgeries against `feature-machines`'s own classpath and
 arguments (the constructor, a type alias, an import alias, references, `@OptIn`, its suppression, a kind or subclass of
 the feature's own, `copy`, destructuring, spending a confirmation again, and filling in the typed name) and requires each error; `ui-kit` compiles

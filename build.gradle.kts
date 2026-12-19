@@ -303,17 +303,14 @@ val fenceMain = modelRead(subprojects.map { "${it.path}:checkCompileClasspaths" 
 }
 // The catalog's Kotlin version, read here: inside `subprojects` the catalog accessor would look in the module.
 val fenceKotlin = libs.versions.kotlin
-// The folders whose libraries need no other explanation on a compiler's path: this Kotlin's Kotlin/Native distribution
-// (only its platform libraries count) and the Android SDK's platforms and build tools (only android.jar and the lambda
-// stubs; CompileClasspathRules.isPlatformFile). Gradle's caches are not among them: a file there is explained only as a
-// resolved artifact, or what a transform made of one.
+// The folders whose libraries need no other explanation on a compiler's path: the Android SDK's platforms and build tools
+// (only android.jar and the lambda stubs; CompileClasspathRules.isPlatformFile). Gradle's caches are not among them: a file
+// there is explained only as a resolved artifact, or what a transform made of one.
 val fencePlatformRoots = run {
-    val konan = File(System.getenv("KONAN_DATA_DIR") ?: "${System.getProperty("user.home")}/.konan")
     val local = rootDir.resolve("local.properties").takeIf { it.isFile }
         ?.let { file -> java.util.Properties().apply { file.reader().use(::load) }.getProperty("sdk.dir") }
     val sdk = (local ?: System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT"))?.let(::File)
-    konan.listFiles { file -> file.name.startsWith("kotlin-native-prebuilt-") && file.name.endsWith("-${fenceKotlin.get()}") }.orEmpty().toList() +
-        listOfNotNull(sdk?.resolve("platforms"), sdk?.resolve("build-tools"))
+    listOfNotNull(sdk?.resolve("platforms"), sdk?.resolve("build-tools"))
 }.map { it.absolutePath }
 val moduleFolders = subprojects.associate { it.name to it.projectDir.absolutePath }
 val fenceCompilations = sortedMapOf<String, MutableList<String>>()

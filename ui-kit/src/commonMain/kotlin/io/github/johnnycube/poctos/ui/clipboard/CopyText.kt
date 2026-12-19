@@ -48,7 +48,7 @@ fun rememberCopyText(): (String) -> Boolean = rememberCopy(sensitive = false)
 /**
  * Copies text that may hold a secret: log lines, which carry tokens more often than they should, and anything read from
  * a machine's configuration. When in doubt, copy with this. On a target
- * without a [TextCopier] (desktop, iOS today) the copy is plain: nothing flags or clears it there.
+ * without a [TextCopier] (the desktop today) the copy is plain: nothing flags or clears it there.
  * False when nothing was copied, as with [rememberCopyText].
  */
 @Composable

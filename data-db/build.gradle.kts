@@ -34,8 +34,6 @@ kotlin {
             instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
     }
-    iosArm64()
-    iosSimulatorArm64()
 
     sourceSets {
         commonMain.dependencies {
@@ -64,9 +62,6 @@ kotlin {
             implementation(libs.androidx.test.core)
             implementation(libs.kotlinx.coroutines.test)
         }
-        iosMain.dependencies {
-            implementation(libs.sqldelight.driver.native)
-        }
     }
 }
 
@@ -75,7 +70,7 @@ sqldelight {
         create("PoctosDatabase") {
             packageName.set("io.github.johnnycube.poctos.data.db")
             // Upsert (INSERT ... ON CONFLICT DO UPDATE) needs SQLite 3.24. Android always runs the SQLite bundled
-            // with SQLCipher, iOS 14 ships 3.32, the JVM driver bundles a current SQLite.
+            // with SQLCipher, the JVM driver bundles a current SQLite.
             dialect(libs.sqldelight.sqlite.dialect)
             // Every schema change ships as a migration file. `check` applies the migrations to
             // each committed schema snapshot and compares the result with the current schema.

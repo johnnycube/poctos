@@ -79,7 +79,7 @@ data class CompilationClasspath(
  * ([suppressionFlag]; the fence relies on it), each module's main output (the class folders of its compilations that
  * are not tests, [mainOutputs], and the archives its targets' own tasks pack from them, [mainArchives]), the variants a
  * main compilation may resolve from a project ([mainVariants]), and the folders of the platforms the compilers bring
- * ([platformRoots]: the Kotlin/Native distribution, the Android SDK's platforms and build tools).
+ * ([platformRoots]: the Android SDK's platforms and build tools).
  */
 data class FenceContext(
     val repository: File,
@@ -132,9 +132,8 @@ data class FenceContext(
  *   build file resolves the Android classes view too); the main output of the module itself or of a project of this
  *   build it depends on (the class folders of their compilations that are not tests, the archives their main targets'
  *   own tasks pack, and the Android library jars of [ANDROID_OUTPUTS] of a variant not named like a test); the module's
- *   own Kotlin metadata transforms and Android R classes of a variant; or a platform's library ([isPlatformFile]: the
- *   Kotlin/Native distribution's platform libraries and standard library, an SDK platform's `android.jar`, the build
- *   tools' lambda stubs).
+ *   own Kotlin metadata transforms and Android R classes of a variant; or a platform's library ([isPlatformFile]: an SDK
+ *   platform's `android.jar`, the build tools' lambda stubs).
  *   A project of this build explains nothing by being resolved: an extra artifact its build file adds to a main variant
  *   (test output) is no main output.
  *   Gradle's caches explain nothing by themselves: a `files(…)` dependency is not explained wherever it lies, and
@@ -256,25 +255,18 @@ object CompileClasspathRules {
     private fun variantName(variant: String): String = CONFIGURATION.find(variant)?.groupValues?.get(1) ?: variant.substringBefore(' ')
 
     /**
-     * A library a platform brings, under one of [roots]: in a Kotlin/Native distribution
-     * (`kotlin-native-prebuilt-…`) only its platform libraries (`klib/platform/…`), what the commonizer made of them for
-     * the shared Apple sets (`klib/commonized/…`) and the standard library (`klib/common/stdlib`), which every native and
-     * shared native compilation reads; in an Android SDK's `platforms` only a platform's `android.jar`, and in its
-     * `build-tools` only a version's `core-lambda-stubs.jar`. Anything else there explains nothing.
+     * A library a platform brings, under one of [roots]: in an Android SDK's `platforms` only a platform's `android.jar`, and
+     * in its `build-tools` only a version's `core-lambda-stubs.jar`. Anything else there explains nothing. Kotlin/Native's
+     * libraries neither: no module compiles for it.
      */
     fun isPlatformFile(file: File, roots: List<File>): Boolean = roots.any { root ->
         val parts = if (file.startsWith(root)) file.relativeTo(root).invariantSeparatorsPath.split('/') else return@any false
         when {
-            root.name.startsWith("kotlin-native-prebuilt-") -> parts.size > 2 && parts[0] == "klib" &&
-                (parts[1] in NATIVE_PLATFORM_LIBRARIES || parts.take(3) == listOf("klib", "common", "stdlib"))
             root.name == "platforms" -> parts.size == 2 && parts[1] == "android.jar"
             root.name == "build-tools" -> parts.size == 2 && parts[1] == "core-lambda-stubs.jar"
             else -> false
         }
     }
-
-    /** The folders of a Kotlin/Native distribution's `klib` that hold its platform libraries, as built and commonized. */
-    private val NATIVE_PLATFORM_LIBRARIES = setOf("platform", "commonized")
 
     /** A main variant's Android library output ([ANDROID_OUTPUTS]) of a module, in its build folder [build]. */
     private fun isAndroidOutput(file: File, build: File): Boolean {
@@ -380,7 +372,7 @@ abstract class CheckCompileClasspaths : DefaultTask() {
     @get:Input
     abstract val mainArchives: MapProperty<String, List<String>>
 
-    /** The folders of the platforms the compilers bring: the Kotlin/Native distribution, the Android SDK's. */
+    /** The folders of the platforms the compilers bring: the Android SDK's. */
     @get:Input
     abstract val platformRoots: ListProperty<String>
 

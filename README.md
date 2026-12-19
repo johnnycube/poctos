@@ -85,7 +85,8 @@ What it does not do yet:
 - No upgrade, reset or apply config; upgrading waits until after 1.0.
 - No Kubernetes view; that is pock8s, which the member list opens.
 - No sign-in through Omni; a talosconfig with a client certificate works.
-- No iOS, desktop or web app; the shared modules are multiplatform, the gateway is JVM only for now.
+- No iOS, desktop or web app. The shared modules are Kotlin Multiplatform and build for Android and the JVM, where their
+  tests and screenshots run.
 - No store listing. The APK is attached to each GitHub Release; F-Droid follows once the repository is public.
 
 The road to 1.0, version by version, is in [docs/ROADMAP.md](docs/ROADMAP.md), and the design in

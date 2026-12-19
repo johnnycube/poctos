@@ -1418,8 +1418,6 @@ class WriteGateArchitectureTest {
             "data-db/src/commonMain/kotlin/io/github/johnnycube/$APP/data/db/LazySqlDriver.kt: expect class DriverLock",
             "data-db/src/androidMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.android.kt: actual class DriverLock",
             "data-db/src/androidMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.android.kt: actual fun withLock",
-            "data-db/src/iosMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.ios.kt: actual class DriverLock",
-            "data-db/src/iosMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.ios.kt: actual fun withLock",
             "data-db/src/jvmMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.jvm.kt: actual class DriverLock",
             "data-db/src/jvmMain/kotlin/io/github/johnnycube/$APP/data/db/DriverLock.jvm.kt: actual fun withLock",
         )

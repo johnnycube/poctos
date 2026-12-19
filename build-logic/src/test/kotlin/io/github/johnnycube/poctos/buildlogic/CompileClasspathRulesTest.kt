@@ -51,7 +51,7 @@ class CompileClasspathRulesTest {
             "feature-a" to listOf(File("/repo/feature-a/build/classes/kotlin/metadata/commonMain")),
         ),
         mainArchives = mapOf("domain" to listOf(File(domainJar)), "domain-testing" to listOf(File("/repo/domain-testing/build/libs/domain-testing-jvm.jar"))),
-        platformRoots = listOf(File("/home/u/.konan/kotlin-native-prebuilt-linux-x86_64-2.5.0"), File("/home/u/Sdk/platforms"), File("/home/u/Sdk/build-tools")),
+        platformRoots = listOf(File("/home/u/Sdk/platforms"), File("/home/u/Sdk/build-tools")),
         mainVariants = setOf("jvmApiElements", "jvmRuntimeElements", "androidApiElements", "metadataApiElements"),
         holdsWrites = { it.name == "renamed.jar" || it.path.endsWith("/plain/classes") },
     )
@@ -71,14 +71,13 @@ class CompileClasspathRulesTest {
         )
         assertEquals(emptyList(), violations("data-talos", test))
         // A shared source set's metadata reads its own output, the libraries Kotlin transformed for it and a dependency's
-        // metadata; an iOS compilation the Kotlin/Native distribution; an app its R classes and a library's compile jar.
+        // metadata; an app its R classes and a library's compile jar.
         val metadata = compilation(
-            name = "metadata/iosMain",
+            name = "metadata/commonMain",
             files = listOf(
                 "/repo/feature-a/build/classes/kotlin/metadata/commonMain",
                 "/repo/feature-a/build/kotlinTransformedMetadataLibraries/commonMain/org.jetbrains.kotlinx-kotlinx-coroutines-core-commonMain.klib",
                 "/repo/domain/build/classes/kotlin/metadata/commonMain/klib/domain_commonMain",
-                "/home/u/.konan/kotlin-native-prebuilt-linux-x86_64-2.5.0/klib/common/stdlib",
             ),
             artifacts = emptyList(),
         )
@@ -230,17 +229,13 @@ class CompileClasspathRulesTest {
     fun `a platform explains only its own libraries`() {
         val konan = "/home/u/.konan/kotlin-native-prebuilt-linux-x86_64-2.5.0"
         listOf(
-            "$konan/klib/platform/ios_arm64/org.jetbrains.kotlin.native.platform.Foundation",
-            "$konan/klib/commonized/2.5.0/(ios_arm64, ios_simulator_arm64)/org.jetbrains.kotlin.native.platform.UIKit",
-            "$konan/klib/common/stdlib",
             "/home/u/Sdk/platforms/android-36/android.jar",
             "/home/u/Sdk/build-tools/36.0.0/core-lambda-stubs.jar",
         ).forEach { assertEquals(emptyList(), violations("data-talos", compilation(files = listOf(domainJar, it))), it) }
         listOf(
-            "$konan/klib/helpers.jar",
-            "$konan/klib/common/helpers",
-            "$konan/lib/helpers.jar",
-            "$konan/helpers",
+            // No module compiles for Kotlin/Native.
+            "$konan/klib/platform/ios_arm64/org.jetbrains.kotlin.native.platform.Foundation",
+            "$konan/klib/common/stdlib",
             "/home/u/Sdk/platforms/helpers.jar",
             "/home/u/Sdk/platforms/android-36/optional/org.apache.http.legacy.jar",
             "/home/u/Sdk/build-tools/36.0.0/lib/d8.jar",

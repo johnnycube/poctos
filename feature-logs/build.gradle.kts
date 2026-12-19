@@ -30,8 +30,6 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_17)
         }
     }
-    iosArm64()
-    iosSimulatorArm64()
 
     sourceSets {
         // The multiplatform Compose test API (runComposeUiTest) is still marked experimental.
