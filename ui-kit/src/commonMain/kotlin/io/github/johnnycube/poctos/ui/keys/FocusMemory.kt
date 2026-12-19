@@ -132,9 +132,21 @@ class FocusMemory private constructor(
      */
     private var readerToCome: TimeMark? = null
 
+    /** Whether the screen reader is on the control that has the focus. Set by the platform while a screen reader is on. */
+    var readerIsThere: () -> Boolean = { false }
+
     /** What has the focus now is new: a screen reader may have chosen the first text by itself before it hears of it. */
-    internal fun readerComes() {
+    internal suspend fun readerComes() {
         readerToCome = clock.markNow()
+        notIfThere()
+    }
+
+    /** Where the screen reader is already no event will come, and the next one is the user's own step. */
+    private suspend fun notIfThere() {
+        if (readerToCome == null) return
+        // The platform sees the new focus a frame later.
+        repeat(2) { withFrameNanos {} }
+        if (readerIsThere()) readerToCome = null
     }
 
     /** A finger explores the screen: it says itself where the screen reader goes. */
@@ -241,11 +253,12 @@ class FocusMemory private constructor(
         // Not when this was cancelled: then the window went before.
         due = null
         settling = false
+        notIfThere()
     }
 
     private suspend fun bring(wanted: String?, now: String, rule: FocusRule, covered: () -> Boolean) {
         rule.waitUntilKnown()
-        if (rule.reader && settling) readerComes() else readerToCome = null
+        readerToCome = if (rule.reader && settling) clock.markNow() else null
         if (wanted != null && rule.moves && place(wanted) == null && !covered()) lists.toList().forEach { it.scrollTo(wanted) }
         repeat(FRAMES_TO_COMPOSE) {
             if (covered()) return

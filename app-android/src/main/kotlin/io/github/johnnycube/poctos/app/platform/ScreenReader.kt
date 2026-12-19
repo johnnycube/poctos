@@ -17,6 +17,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
@@ -58,11 +59,13 @@ fun ProvideScreenReader(memory: FocusMemory, content: @Composable () -> Unit) {
         if (on) {
             parent?.accessibilityDelegate = ReaderFocus(compose, memory)
             memory.bringReader = { tag -> bringReaderToFocus(compose, tag) }
+            memory.readerIsThere = { readerIsOnFocus(compose) }
         }
         // Without asking [on], which is false already when this runs because the screen reader went.
         onDispose {
             parent?.accessibilityDelegate = null
             memory.bringReader = { false }
+            memory.readerIsThere = { false }
         }
     }
     CompositionLocalProvider(LocalScreenReader provides on, content = content)
@@ -73,14 +76,20 @@ fun ProvideScreenReader(memory: FocusMemory, content: @Composable () -> Unit) {
  * sent for a control that has it already.
  */
 private fun bringReaderToFocus(compose: View, tag: String?): Boolean {
-    val nodes = (compose as? RootForTest)?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = false).orEmpty()
-    val focused = nodes.lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true } ?: return false
+    val focused = focusedNode(compose) ?: return false
     if (tag != null && focused.config.getOrNull(SemanticsProperties.TestTag) == tag) return false
     // After the event that tells where it is now, which the system still has to take up.
     return compose.post {
         compose.accessibilityNodeProvider?.performAction(focused.id, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
     }
 }
+
+private fun readerIsOnFocus(compose: View): Boolean =
+    focusedNode(compose)?.let { compose.accessibilityNodeProvider?.createAccessibilityNodeInfo(it.id)?.isAccessibilityFocused } == true
+
+private fun focusedNode(compose: View): SemanticsNode? =
+    (compose as? RootForTest)?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = false).orEmpty()
+        .lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }
 
 private class ReaderFocus(private val compose: View, private val memory: FocusMemory) : View.AccessibilityDelegate() {
     override fun onRequestSendAccessibilityEvent(host: ViewGroup, child: View, event: AccessibilityEvent): Boolean {

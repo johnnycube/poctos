@@ -835,7 +835,7 @@ opened, came back or was unlocked: Android tells it only of controls it knew bef
 behind the prompt of the lock TalkBack looks at no focus until the window stands still and then begins at the first text;
 the app brings it from there to the control that has the focus, once (`FocusMemory.bringReader`). The same when
 a sheet opens or closes, and when the write window opens behind the prompt: TalkBack may choose the first text of the
-screen before it hears of the focus.
+screen before it hears of the focus. Where TalkBack is on that control already nothing is due, and its next step is the user's.
 
 What scrolls by itself takes a screen reader nowhere. In keyboard mode, which a typed PIN is enough for, Compose 1.13
 reports after every scroll that the reader went to the control that has the focus, and Android then takes its place away: a

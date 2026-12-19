@@ -207,6 +207,27 @@ class WholeAppSpokenTest {
         assertEquals("Refreshing the machines", infoOf(sentence)?.contentDescription)
     }
 
+    /** It went back to the control before the app asked: then nothing is due, and the next swipe is the user's. */
+    @Test
+    fun `a screen reader that is there already is not brought back later`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        doubleTap(MembersTags.SORT)
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.mainClock.advanceTimeBy(100)
+        val sort = compose.onNodeWithTag(MembersTags.SORT).fetchSemanticsNode().id
+        compose.runOnUiThread {
+            composeView.accessibilityNodeProvider.performAction(sort, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        }
+        compose.mainClock.autoAdvance = true
+        settle()
+        assertEquals(MembersTags.SORT, readerIsOn)
+        compose.onNodeWithTag(MembersTags.SORT).assertIsFocused()
+        readAt(MembersTags.AUTO_REFRESH)
+        assertEquals(MembersTags.AUTO_REFRESH, readerIsOn)
+    }
+
     /** In a new window TalkBack takes no notice of the focus and begins at the first text by itself. */
     @Test
     fun `a turn keeps the screen reader where it was`() {

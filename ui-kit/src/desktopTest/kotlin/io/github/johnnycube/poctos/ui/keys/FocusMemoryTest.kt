@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.ui.keys
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -449,6 +450,23 @@ class FocusMemoryTest {
         clock += 10.seconds
         runOnIdle { memory.readerAt("machine-title") }
         assertEquals(2, broughtFrom.size, "long after it opened")
+    }
+
+    /** Where the screen reader is already no event comes, and its next step is the user's. */
+    @Test
+    fun aScreenReaderThatIsThereIsNotBroughtBack() = runDesktopComposeUiTest(width = 800, height = 600) {
+        val memory = FocusMemory()
+        val broughtFrom = mutableListOf<String?>()
+        memory.bringReader = { broughtFrom.add(it) }
+        memory.readerIsThere = { true }
+        setContent {
+            CompositionLocalProvider(LocalScreenReader provides true, LocalInputModeManager provides Touch, LocalScreenKeys provides ScreenKeys(memory = memory)) {
+                PoctosTheme { Overlay("Log line", OverlayPlacement.BOTTOM_SHEET, {}) { Text("inside") } }
+            }
+        }
+        settle()
+        runOnIdle { memory.readerAt("close") }
+        assertEquals(emptyList(), broughtFrom)
     }
 
     @Test
