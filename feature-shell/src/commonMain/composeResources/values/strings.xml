@@ -77,7 +77,7 @@
 
     <!-- App lock. -->
     <string name="lock_title">poctos is locked</string>
-    <string name="lock_body">Unlock with your fingerprint, face or device credential. Nothing about your clusters is shown until then.</string>
+    <string name="lock_body">Unlock with your fingerprint, face or screen lock. Nothing about your clusters is shown until then.</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_unlocking">Waiting for the system prompt</string>
     <string name="lock_failed_cancelled">Unlock was cancelled. Try again when you are ready.</string>

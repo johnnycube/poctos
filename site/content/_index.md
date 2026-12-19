@@ -204,6 +204,6 @@ install:
     - title: Open it and add a cluster
       text: >-
         poctos starts locked: unlock it with your fingerprint, with face unlock where the phone rates it as strong,
-        or with the device credential. Then
+        or with your screen lock. Then
         [add a cluster](/docs/add-cluster/).
 ---

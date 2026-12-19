@@ -30,6 +30,7 @@
 - The import says where to run the command for a read-only certificate, and what to do when `talosctl` asks for a node. On a phone
   the command no longer breaks between "--" and "roles".
 - Where a certificate has expired, and where the import finds a cluster that is already there, poctos says how to remove the old one.
+- The lock screen says "screen lock" for the PIN, pattern or password.
 
 ## Fixed
 
