@@ -122,8 +122,8 @@ sealed interface TalosFailure {
     data class UnknownCluster(val id: ClusterId) : TalosFailure
 
     /**
-     * [endpoint], as the cluster has it stored, is neither an address nor a hostname ([EndpointAddress]), so the cluster gets no
-     * connection, as the import refuses a context for one such entry. Only a cluster from before the import refused it has one.
+     * The cluster has no endpoint poctos can dial ([TalosCluster.usableEndpoints]); [endpoint] is the first, as stored. Only a cluster
+     * from before the import refused such an endpoint has one, and one usable endpoint beside it is enough to connect.
      */
     data class InvalidEndpoint(val endpoint: String) : TalosFailure
 
@@ -145,7 +145,7 @@ sealed interface TalosFailure {
     /**
      * True for failures that asking again repeats until something outside the app changes: every endpoint refused for
      * the TLS version, every endpoint's certificate lacks its name, the node refused the client certificate, the machine has
-     * no name to ask it by, or a stored endpoint is no address. "Every 30 s" pauses on them and on nothing else that a call answers; an endpoint out of reach, such as a node that
+     * no name to ask it by, or no stored endpoint is usable. "Every 30 s" pauses on them and on nothing else that a call answers; an endpoint out of reach, such as a node that
      * reboots, may answer again soon.
      */
     val repeatsUntilFixed: Boolean

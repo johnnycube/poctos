@@ -12,7 +12,7 @@ import io.github.johnnycube.poctos.domain.model.TalosCluster
  * Endpoints are compared structurally, never as strings, read as talos-kmp's `TalosEndpoint.parse` reads them
  * ([normalised], [EndpointAddress]): the host lower-cased, an IPv6 host with or without brackets, and the port made
  * explicit (50000, apid's, when absent; 443 for a URL that names none). An endpoint that does not read that way admits
- * nothing. The domain keeps this reading of its own: it has no library, and the strictest friction of a server
+ * nothing, and the client never dials it; the others of its cluster stay. The domain keeps this reading of its own: it has no library, and the strictest friction of a server
  * ([sameServer]) is decided here; the write channel's tests hold it to the library's parser.
  *
  * The CA is bound too ([caPem]): talos-kmp names the trust of every attempt (`OutgoingWrite.trust`, the SHA-256 of each
@@ -22,7 +22,7 @@ import io.github.johnnycube.poctos.domain.model.TalosCluster
  */
 @ConsistentCopyVisibility
 data class ConfirmedServer private constructor(
-    /** The normalised endpoints, or null when one of the stored ones does not read as an endpoint: then nothing is admitted. */
+    /** The normalised usable endpoints ([TalosCluster.usableEndpoints]), or null when there is none: then nothing is admitted. */
     val endpoints: Set<String>?,
     /** The confirmed cluster's stored CA PEM, every certificate the client must trust and nothing more; null admits no trust. */
     val caPem: String?,
@@ -38,8 +38,8 @@ data class ConfirmedServer private constructor(
     internal companion object {
         /** What a client of [cluster] is compared with. */
         fun of(cluster: TalosCluster): ConfirmedServer {
-            val endpoints = cluster.endpoints.map(::normalised)
-            return ConfirmedServer(endpoints.takeIf { it.isNotEmpty() && null !in it }?.filterNotNull()?.toSet(), cluster.caPem)
+            val endpoints = cluster.usableEndpoints.mapNotNull(::normalised).toSet()
+            return ConfirmedServer(endpoints.ifEmpty { null }, cluster.caPem)
         }
 
         /**
@@ -51,8 +51,8 @@ data class ConfirmedServer private constructor(
          */
         fun sameServer(a: TalosCluster, b: TalosCluster): Boolean {
             if (a.id == b.id || a.caFingerprint.sha256Hex.equals(b.caFingerprint.sha256Hex, ignoreCase = true)) return true
-            val mine = a.endpoints.mapNotNull(::hostOf).toSet()
-            return b.endpoints.mapNotNull(::hostOf).any { it in mine }
+            val mine = a.usableEndpoints.mapNotNull(::hostOf).toSet()
+            return b.usableEndpoints.mapNotNull(::hostOf).any { it in mine }
         }
 
         /** The host of [endpoint] as [EndpointAddress.parse] reads it, lower-cased and without a trailing dot; null when none. */

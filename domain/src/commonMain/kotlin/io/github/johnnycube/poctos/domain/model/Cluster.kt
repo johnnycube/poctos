@@ -15,7 +15,9 @@ data class TalosCluster(
     val id: ClusterId,
     /** The context name from the talosconfig, shown everywhere. */
     val name: String,
-    /** `host` or `host:port` (port 50000 when absent), tried in order. */
+    /**
+     * `host` or `host:port` (port 50000 when absent), as stored. What connects, asks or compares reads [usableEndpoints] instead.
+     */
     val endpoints: List<String>,
     /** The context's default nodes. The first one that answers is asked cluster-wide questions such as the member list. */
     val nodes: List<String>,
@@ -27,6 +29,17 @@ data class TalosCluster(
     val addedAt: Instant,
 ) {
     val vaultRef: VaultRef get() = VaultRef.forCluster(id)
+
+    /**
+     * The [endpoints] poctos dials, in their order: those that are an address ([EndpointAddress]). The import refuses any other, but
+     * a cluster stored before it did goes on with the rest. The session gate, the gateway and the write fence all read this one list, so that
+     * none of them knows an endpoint the others do not.
+     */
+    val usableEndpoints: List<String> get() = endpoints.filter { EndpointAddress.parse(it) != null }
+
+    /** Why the cluster cannot connect when none of its endpoints is usable, with the first of them; null when one is. */
+    val withoutUsableEndpoint: TalosFailure.InvalidEndpoint?
+        get() = if (usableEndpoints.isEmpty()) endpoints.firstOrNull()?.let(TalosFailure::InvalidEndpoint) else null
 }
 
 /**

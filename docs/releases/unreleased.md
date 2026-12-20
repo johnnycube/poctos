@@ -8,5 +8,5 @@
 - The import refuses an endpoint that no host can have, such as `cp..lab`, `::::` or `10.0.0.256`, and an IPv4 address in a short or
   old form, such as `10.1` or `010.0.0.1`, which the system may read as another address than is written. It shows the entry, as for
   other wrong ones. Write the address in full, `10.0.0.1`.
-- A cluster you imported earlier with such an endpoint stays in the list, but poctos no longer connects to it, even when its other
-  endpoints are right. Its screens name the wrong endpoint. Import a corrected talosconfig, then remove the old cluster.
+- A cluster you imported earlier with such an endpoint goes on through its other endpoints, and poctos no longer tries the
+  wrong one. If no other is left, its screens say so and name the first. Import a corrected talosconfig, then remove the old cluster.

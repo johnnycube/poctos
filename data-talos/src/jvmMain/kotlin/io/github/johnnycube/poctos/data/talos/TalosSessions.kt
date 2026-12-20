@@ -109,10 +109,12 @@ class TalosSessionFactory internal constructor(
         cluster: TalosCluster,
         identity: suspend () -> Outcome<VaultSecret.TalosIdentity>,
     ): Outcome<ManagedClusterSession> {
-        val endpoints = cluster.endpoints.map { text ->
+        cluster.withoutUsableEndpoint?.let { return Outcome.Failure(it) }
+        val endpoints = cluster.usableEndpoints.map { text ->
             try {
                 TalosEndpoint.parse(text)
             } catch (_: IllegalArgumentException) {
+                // Only if the domain's rule were not the library's, which EndpointAddressTest rules out: say so, not crash.
                 return Outcome.Failure(TalosFailure.InvalidEndpoint(text))
             }
         }

@@ -703,7 +703,7 @@ class MembersViewModelTest {
         assertEquals(listOf(CertificateKind.CLIENT), state.certificates.map { it.kind })
     }
 
-    /** No session opens for a cluster stored with an endpoint that is no address: its list says so, and nothing polls. */
+    /** No session opens for a cluster stored without a usable endpoint: its list says so, and nothing polls. */
     @Test
     fun aClusterWithAnEndpointThatIsNoAddressSaysSo() = runTest {
         harness.sessions.failures[DemoTalos.homelab.id] = TalosFailure.InvalidEndpoint("cp..lab")

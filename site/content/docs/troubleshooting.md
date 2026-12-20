@@ -79,13 +79,13 @@ If a cluster is reachable without it but not through it, the proxy may refuse th
 which poctos cannot give: the cluster then cannot be reached. Turn the proxy off for that network, or exempt the
 cluster's addresses from it.
 
-## "poctos cannot connect to this cluster: one of its endpoints is neither an address nor a hostname."
+## "poctos cannot connect to this cluster: none of its endpoints is a hostname or a full address."
 
-The message ends with the endpoint as it is in the talosconfig you imported. Either no machine can have it, such as `cp..lab` or
-`10.0.0.256`, or it is an address in a short form, such as `10.1`. Versions up to 0.8.0 took such an endpoint; now poctos refuses it,
-because the system may read it as another address than is written. The whole cluster stops, also when its other endpoints are right.
-Correct the endpoint in the talosconfig, import it again
-([Add a cluster](../add-cluster/)) and remove the old cluster. Your other clusters are not affected.
+The message ends with the first endpoint as it is in the talosconfig you imported. Either no machine can have it, such as `cp..lab` or
+`10.0.0.256`, or it is an address in a short form, such as `10.1`, which the system may read as another address than is written.
+Versions up to 0.8.0 took such an endpoint; now poctos leaves it out and connects through the others. This message means that no
+other is left. Correct the endpoints in the talosconfig, import it again ([Add a cluster](../add-cluster/)) and remove the old cluster.
+Your other clusters are not affected.
 
 ## A talosconfig from Omni cannot be imported
 

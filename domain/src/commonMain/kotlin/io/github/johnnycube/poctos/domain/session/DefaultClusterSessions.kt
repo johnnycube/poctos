@@ -4,8 +4,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.github.johnnycube.poctos.domain.model.ClusterId
-import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.model.VaultState
@@ -26,8 +26,8 @@ import kotlinx.coroutines.sync.withLock
 /**
  * The session registry. Every session passes the gate here before any credential is read, in this order: the cluster
  * exists; the app is not locked (between `LockApp` and `UnlockApp` nothing opens, not even in the moment between closing
- * the sessions and locking the vault); the vault is unlocked; every endpoint is an address, as the import asks too, so that
- * nothing looks up a text that is none; the local network permission allows every endpoint that is on the local network (Android 17). Only then does the factory read the identity from the vault and build the client.
+ * the sessions and locking the vault); the vault is unlocked; an endpoint is usable ([TalosCluster.usableEndpoints]), and the others
+ * are looked up by nobody; the local network permission allows every usable endpoint that is on the local network (Android 17). Only then does the factory read the identity from the vault and build the client.
  *
  * A lock cancels the screens' work ([whileUnlocked]) before it closes anything: the calls end while their sessions are
  * still open. An [open] that holds the registry is cancelled too and lets go of it once its running step returns, and
@@ -65,11 +65,9 @@ class DefaultClusterSessions(
         }
         val cluster = clusters.find(id) ?: return@withLock Outcome.Failure(TalosFailure.UnknownCluster(id))
         if (suspended || vault.state.value != VaultState.Unlocked) return@withLock Outcome.Failure(TalosFailure.VaultLocked)
-        cluster.endpoints.firstOrNull { EndpointAddress.parse(it) == null }?.let {
-            return@withLock Outcome.Failure(TalosFailure.InvalidEndpoint(it))
-        }
+        cluster.withoutUsableEndpoint?.let { return@withLock Outcome.Failure(it) }
         // talos-kmp tries the endpoints in order; any of them may be the one that answers, so every local one needs access.
-        for (endpoint in cluster.endpoints) {
+        for (endpoint in cluster.usableEndpoints) {
             localNetwork(hostOf(endpoint))?.let { return@withLock Outcome.Failure(it) }
         }
         val identity: suspend () -> Outcome<VaultSecret.TalosIdentity> = {

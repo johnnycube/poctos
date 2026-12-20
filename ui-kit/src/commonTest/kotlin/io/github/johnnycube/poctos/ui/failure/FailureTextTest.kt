@@ -65,8 +65,8 @@ class FailureTextTest {
         setContent { Text(failureText(TalosFailure.InvalidEndpoint("cp..lab"))) }
 
         onNodeWithText(
-            "poctos cannot connect to this cluster: one of its endpoints is neither an address nor a hostname. Import a corrected " +
-                "talosconfig, then remove this cluster. The endpoint is “cp..lab”.",
+            "poctos cannot connect to this cluster: none of its endpoints is a hostname or a full address. Import a corrected " +
+                "talosconfig, then remove this cluster. The first endpoint is “cp..lab”.",
         ).assertExists()
     }
 

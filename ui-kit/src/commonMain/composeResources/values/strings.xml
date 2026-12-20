@@ -97,7 +97,7 @@
     <string name="failure_server">The node answered %1$s: %2$s</string>
     <string name="failure_protocol">The node sent an answer poctos cannot read: %1$s</string>
     <string name="failure_unknown_cluster">The cluster is no longer configured.</string>
-    <string name="failure_invalid_endpoint">poctos cannot connect to this cluster: one of its endpoints is neither an address nor a hostname. Import a corrected talosconfig, then remove this cluster. The endpoint is “%1$s”.</string>
+    <string name="failure_invalid_endpoint">poctos cannot connect to this cluster: none of its endpoints is a hostname or a full address. Import a corrected talosconfig, then remove this cluster. The first endpoint is “%1$s”.</string>
     <string name="failure_invalid_talosconfig">This is not a talosconfig poctos can read: %1$s</string>
     <string name="failure_unexpected">Unexpected failure: %1$s</string>
 

@@ -762,8 +762,8 @@ would never end and leave the answer from before the outage. A refresh by hand, 
 anew. The timer also pauses on
 what asking again repeats until something outside the app changes (`TalosFailure.repeatsUntilFixed`):
 `TlsVersionUnsupported` or `ServerNameMismatch` on every endpoint (`everyEndpoint`), `Unauthenticated`, the client
-certificate refused, `UnaskableNode`, a machine without a name to ask it by, or `InvalidEndpoint`, a stored endpoint that is no
-address.
+certificate refused, `UnaskableNode`, a machine without a name to ask it by, or `InvalidEndpoint`, a cluster without a usable
+endpoint.
 Every screen follows the same rule: the member list pauses when its list failed that way; a machine or an area when
 it could not be asked at all for that reason, or when every one of its parts failed that way. Anything else polls on: a node out of reach or slow, such as one
 that reboots, comes back, and a part that answered may answer again. A pause is never silent: the toggle stays on, says "Paused" to
@@ -1215,10 +1215,12 @@ note says to import the talosconfig again with `https://host:50000` or `host` to
 
 **A stored endpoint that is no address** (`TalosFailure.InvalidEndpoint`). The import refuses a context with an endpoint that no
 host can be (`a..b`, `::::`, `10.0.0.256`) or that the system would dial as another address than is written (`10.1`); until 0.8.0 it
-took these. A cluster stored with one keeps its row on Home, with the endpoint as stored. Its screens say "poctos cannot connect to
-this cluster: one of its endpoints is neither an address nor a hostname. Import a corrected talosconfig, then remove this cluster."
-and name the endpoint. One such entry stops the whole cluster, as at the import, also when another endpoint is right. The session
-gate asks before the local network check, so nothing is looked up, the vault is not read, and "Every 30 s" pauses.
+took these. A cluster stored with one keeps its row on Home, with the endpoint as stored, and connects through its other endpoints in
+their order: an update must not take away a cluster that works, perhaps during an outage. The session gate with its local network
+check, the gateway and the write fence (`ConfirmedServer`, the same-server rule) read one list, `TalosCluster.usableEndpoints`, so the
+wrong endpoint is never dialled, looked up or asked a permission for, and no write is admitted to it. Only when none is usable the
+screens say "poctos cannot connect to this cluster: none of its endpoints is a hostname or a full address. Import a corrected
+talosconfig, then remove this cluster." and name the first; the vault is not read then, and "Every 30 s" pauses.
 
 **The system proxy is followed.** talos-kmp's client follows Java's default `ProxySelector`, on Android the network's
 proxy (a Wi-Fi proxy or the local proxy Android runs for a PAC file), and a SOCKS proxy it names; `talosctl` follows

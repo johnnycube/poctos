@@ -304,6 +304,18 @@ class TalosWritesTest {
         assertEquals(2, writes.received.size)
     }
 
+    /** The window and the gateway leave out the same endpoints of a stored cluster, or its write would be refused. */
+    @Test
+    fun aClusterWithAnEndpointThatIsNoAddressSends() = runBlocking<Unit> {
+        listOf(listOf("10.0.0.256", apid.endpoint), listOf(apid.endpoint, "10.0.0.256")).forEachIndexed { index, endpoints ->
+            val cluster = cluster("old$index", TalosRole.ADMIN).copy(endpoints = endpoints)
+            clusters.save(cluster)
+            openWindow(cluster.id)
+            gateway(cluster).use { assertIs<WriteResult.Accepted>(it.writes.send(keptTicket(cluster)), "$endpoints") }
+        }
+        assertEquals(2, writes.received.size)
+    }
+
     @Test
     fun aTicketOfAnotherClusterIsRefusedAndSpent() = runBlocking<Unit> {
         val lab = cluster("lab", TalosRole.ADMIN)

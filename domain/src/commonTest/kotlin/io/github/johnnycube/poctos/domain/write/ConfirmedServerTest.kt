@@ -55,8 +55,29 @@ class ConfirmedServerTest {
             "user@cp-1.lab", ":50000", "cp-1.lab/v1", "cp-1.lab?x", "cp-1.lab#x", "http://cp-1.lab", "HTTPS://cp-1.lab", "cp 1.lab",
             "[fd00::1]50001", "cp-1.lab:+443", "cp-1.lab\\good.example", "10.0.0.1%32",
         ).forEach { assertNull(ConfirmedServer.normalised(it), it) }
-        assertFalse(server("cp-1.lab", "cp-2.lab/v1").admits("cp-1.lab:50000"), "a stored endpoint that does not read")
         assertFalse(ConfirmedServer.NOWHERE.admits("cp-1.lab:50000"))
+    }
+
+    /** The client never dials an endpoint that does not read, so the fence admits the others and never that one. */
+    @Test
+    fun aStoredEndpointThatIsNoAddressAdmitsNothingAndTheOthersStay() {
+        for (confirmed in listOf(server("cp-1.lab", "10.1", "cp..lab"), server("10.1", "cp..lab", "cp-1.lab"))) {
+            assertTrue(confirmed.admits("cp-1.lab:50000"))
+            listOf("10.1:50000", "10.0.0.1:50000", "cp..lab:50000", "cp-2.lab:50000").forEach { assertFalse(confirmed.admits(it), it) }
+        }
+        val none = server("10.1", "cp..lab")
+        listOf("10.1:50000", "10.0.0.1:50000", "cp..lab:50000", "").forEach { assertFalse(none.admits(it), it) }
+    }
+
+    /** What is never dialled makes no two registrations one server; a usable endpoint beside it does. */
+    @Test
+    fun anEndpointThatIsNoAddressPairsNothing() {
+        val old = Fixtures.cluster(id = "old", endpoints = listOf("10.1", "cp-1.lab")).copy(caFingerprint = ca)
+        val sameBad = Fixtures.cluster(id = "bad", endpoints = listOf("10.1")).copy(caFingerprint = CaFingerprint("01".repeat(32)))
+        val sameGood = Fixtures.cluster(id = "good", endpoints = listOf("cp..lab", "cp-1.lab")).copy(caFingerprint = CaFingerprint("02".repeat(32)))
+        assertFalse(ConfirmedServer.sameServer(old, sameBad))
+        assertTrue(ConfirmedServer.sameServer(old, sameGood))
+        assertTrue(ConfirmedServer.sameServer(sameGood, old))
     }
 
     /**

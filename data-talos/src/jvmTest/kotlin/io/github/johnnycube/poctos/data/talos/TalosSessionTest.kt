@@ -343,14 +343,30 @@ class TalosSessionTest {
         assertEquals(Outcome.Failure(TalosFailure.VaultLocked), result)
     }
 
-    /** Stored before the import refused it. One wrong endpoint fails the cluster, as at the import, and the key is not read for it. */
+    /** Stored before the import refused it: the client gets the usable endpoints in their order, whichever way round they stand. */
     @Test
-    fun aStoredEndpointThatIsNoAddressIsNamedAndNothingIsDialled() = runBlocking<Unit> {
-        for (endpoint in listOf("cp..lab", "::::", "10.1", "010.0.0.1", "1:2:3:4:5:6:7::1")) {
-            val stored = Fixtures.cluster(endpoints = listOf(apid.endpoint, endpoint)).copy(caPem = TestPki.pem(pki.ca))
-            assertEquals(Outcome.Failure(TalosFailure.InvalidEndpoint(endpoint)), factory.create(stored) { error("the key was read") })
+    fun aClusterConnectsThroughItsUsableEndpointsAlone() = runBlocking<Unit> {
+        var dialled = emptyList<TalosEndpoint>()
+        val recording = TalosSessionFactory(Dispatchers.IO, 5.seconds, channels = null) { endpoints, _, _, _ ->
+            dialled = endpoints
+            FakeTalosClient()
         }
-        assertTrue(apid.requests.isEmpty())
+        val stored = Fixtures.cluster(endpoints = listOf("10.0.0.256", "cp-2.lab", "::::", "10.1", "cp-1.lab"))
+        assertIs<Outcome.Success<*>>(recording.create(stored) { Outcome.Success(identity()) })
+        assertEquals(listOf("cp-2.lab:50000", "cp-1.lab:50000"), dialled.map { it.toString() })
+
+        apid.answer("/machine.MachineService/Version", VersionResponse(listOf(Version(version = VersionInfo(tag = "v1")))))
+        for (endpoints in listOf(listOf("10.0.0.256", apid.endpoint), listOf(apid.endpoint, "10.0.0.256"))) {
+            session(endpoints).use { assertIs<Outcome.Success<*>>(it.version(null), "$endpoints") }
+        }
+    }
+
+    /** With none to dial the first is named, and the key is not read. */
+    @Test
+    fun aClusterWithoutAUsableEndpointNamesTheFirst() = runBlocking<Unit> {
+        val stored = Fixtures.cluster(endpoints = listOf("1:2:3:4:5:6:7::1", "cp..lab", "010.0.0.1"))
+        val result = factory.create(stored) { error("the key was read") }
+        assertEquals(Outcome.Failure(TalosFailure.InvalidEndpoint("1:2:3:4:5:6:7::1")), result)
     }
 
     @Test
