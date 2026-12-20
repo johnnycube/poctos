@@ -1,3 +1,18 @@
-# Licence texts are kept byte for byte, line ends included; FontLicencesTest checks their SHA-256.
+# Text is LF in every checkout, whatever the machine's setting.
+* text=auto eol=lf
+
+# Kept byte for byte: Gradle's start script for Windows has its own line ends, and so has what the website takes from others. A
+# licence text is never changed; FontLicencesTest checks the SHA-256 of those in the app.
+*.bat -text
+LICENSE* -text
 ui-kit/licenses/** -text
 app-android/licenses/** -text
+site/static/fonts/*.txt -text
+site/_vendor/** -text
+site/shared/assets/vendor/** -text
+
+*.jar binary
+*.png binary
+*.ico binary
+*.ttf binary
+*.db binary
