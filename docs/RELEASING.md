@@ -56,7 +56,8 @@ What the build does with them (`ReleaseSigning` in `build-logic`, wired in `app-
   falls back to an unsigned APK when signing was asked for.
 
 `releaseApk` copies the signed APK to `app-android/build/outputs/release/poctos-<version>.apk` and writes
-`poctos-<version>.apk.sha256` beside it. It runs `verifyReleaseManifest` first.
+`poctos-<version>.apk.sha256` beside it, and the list of what the app is built from, `poctos-<version>.cdx.json` ("The SBOM"). It
+runs `verifyReleaseManifest` first.
 
 The password is read at configuration time of an invocation that names `releaseApk`, and handed to the Android
 Gradle plugin. It is never printed, never put into `BuildConfig` or resources, and `ReleaseSigning.Key.toString()`
@@ -136,8 +137,9 @@ A fix in the code needs a new version; a tag is never moved.
 
 ### Build and publish
 
-With both repositories checked out side by side, Temurin 27 (another JDK may give an APK nobody else can match, see
-"Reproduce a release"), the Android SDK (platform 37.2, build tools 37.0.0) and `POCTOS_RELEASE_KEYSTORE` set:
+With both repositories checked out side by side, the Temurin of `mise.toml` (`mise install java`; another JDK may give an APK
+nobody else can match, see "Reproduce a release"), the Android SDK (platform 37.2, build tools 37.0.0) and `POCTOS_RELEASE_KEYSTORE`
+set:
 
 ```
 git checkout --detach v0.1.0
@@ -145,19 +147,44 @@ git -C ../talos-kmp checkout --detach "$(cat .github/talos-kmp-ref)"
 ./gradlew clean build :app-android:releaseApk
 cd app-android/build/outputs/release    # then run the commands of "Verify"
 gh release create v0.1.0 --repo johnnycube/poctos --title "poctos 0.1.0" --verify-tag \
-  --notes-file ../../../../docs/releases/v0.1.0.md poctos-0.1.0.apk poctos-0.1.0.apk.sha256
+  --notes-file ../../../../docs/releases/v0.1.0.md poctos-0.1.0.apk poctos-0.1.0.apk.sha256 poctos-0.1.0.cdx.json
 ```
 
 The release is neither a draft nor a prerelease, because Obtainium skips prereleases by default, and its APK is the only
 `.apk` in it. `releaseApk` fails without the key. The `build` of this command signs too, because the command names `releaseApk`;
 `./gradlew build` alone would not.
 
+### The SBOM
+
+`poctos-<version>.cdx.json` lists in CycloneDX what the release APK is built from: every library with its version, the checksum of
+its file and its licence, the talos-kmp it was built with, the fonts and the Talos protocol definitions. Scanners read it, and so does
+the workflow "Vulnerabilities". `./gradlew writeSbom` writes it, the same for the same source. It comes from the classpath Gradle
+resolved, and the licences from the index of the licences screen, so there is no second list to keep. R8 leaves out code that nothing
+calls, so little of a library may be left in the APK.
+
+Two checks of every build hold it: `verifyLicenceIndex` (each library is on the licences screen, and its own POM names that licence)
+and `verifySbom` (each library that names itself in the APK, as AndroidX does, is in the list with that version). Releases up to
+0.8.0 have no such file.
+
+### What can be attested
+
+A build provenance, as GitHub attests it, says that a workflow built a file. No workflow builds the published APK: the maintainer does,
+on their own computer, so there is no such attestation, and none may be made for it. What there is instead:
+
+- the signed tag and the signed commits say which source a release is;
+- the signature of the APK says that the holder of the release key published it;
+- anybody can build the unsigned APK from the tag and compare ("Reproduce a release"). `verify-release.yml` does it on a computer of
+  GitHub's, and its run shows with log and commit that the published APK holds what this source gives.
+
+The last one says more about the content than a provenance would: that comes from the machine that built, this from one that did not.
+
 ### What the workflow compares
 
 `.github/workflows/verify-release.yml` is started by hand with the name of a tag. It checks out poctos at the tag and talos-kmp
-at the tag named in `.github/talos-kmp-ref`, and builds the unsigned APK with Temurin 27 and without any cache. If there is a
+at the tag named in `.github/talos-kmp-ref`, and builds the unsigned APK with the JDK of the tag's `mise.toml` and without any cache. If there is a
 GitHub Release for the tag, it downloads its APK, checks the checksum and that the release key alone signed it, and compares
-the two with `tools/compare-apks.py`; the run fails if they differ, and the result stands in its summary. If there is none yet,
+the two with `tools/compare-apks.py`, and then the published SBOM with the one it writes; the run fails if they differ, and the result
+stands in its summary. If there is none yet,
 the summary says so. It has read permission only, signs nothing and publishes nothing. It runs no test: that is `ci.yml`.
 It has not run on GitHub yet. A release that was not built with Temurin, such as 0.6.0, will differ ("Reproduce a release").
 
@@ -189,7 +216,7 @@ signature. The build needs no key. What it needs:
 
 | What | Version | Pinned in |
 | --- | --- | --- |
-| JDK | Eclipse Temurin 27 | `verify-release.yml` ("Set up JDK 27"), the major version only |
+| JDK | Eclipse Temurin 27.0.1.1+4 | `mise.toml`, with its checksum in `mise.lock`; CI takes the same |
 | Android SDK | platform `android-37.2`, build tools `37.0.0` | `gradle/libs.versions.toml` |
 | Gradle, plugins, libraries | as the source says | the wrapper's checksum and `gradle/verification-metadata.xml` |
 | talos-kmp | the tag in `.github/talos-kmp-ref`, checked out beside poctos | the tagged commit of poctos |
@@ -502,7 +529,8 @@ can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 
 
 ## CI
 
-`.github/workflows/ci.yml` runs `./gradlew build` on Linux for every push to `main`, every pull request and on
+`.github/workflows/ci.yml` runs `./gradlew build detektCheck` and the hooks of `.pre-commit-config.yaml` on Linux for
+every push to `main`, every pull request and on
 demand. It never signs: the release APK it builds is unsigned. It checks out this repository and johnnycube/talos-kmp
 side by side, because the app includes the library from `../talos-kmp`. Which library that is, the repository says itself, and
 `tools/library-ref.py` reads it: the tag in `.github/talos-kmp-ref`, the one a release ships with. So a pull request is judged on its
@@ -518,13 +546,17 @@ release would break here, and fails no run. A manual run can name any branch, ta
 input. The job summary records the library commit. `verify-release.yml` builds against the tag in `.github/talos-kmp-ref` only.
 
 A pull request from a fork gets no secret, so the build needs none. While talos-kmp is private, though, a workflow's own
-token cannot read it, and both workflows check it out with the read-only deploy key `TALOS_KMP_DEPLOY_KEY`. Without that
+token cannot read it, and `ci.yml`, `verify-release.yml` and `vulnerabilities.yml` check it out with the read-only deploy key `TALOS_KMP_DEPLOY_KEY`. Without that
 secret `ci.yml` looks whether the library can be read without a key: if so it builds, and if not it stops with a message that
 says why, and that the change is not at fault. Once talos-kmp is public, delete the secret, the deploy key and the `ssh-key`
 lines. If Dependabot is enabled before that, add the deploy key as a Dependabot secret of the same name.
 
-Both workflows run on Linux only. Their permissions are `contents: read`, every action is pinned to a commit with its release in a comment, the same pins as pock8s,
-checkouts do not persist credentials, and `setup-gradle` validates the wrapper jars. Gradle checks every dependency
+`vulnerabilities.yml` looks up what the app ships and what the build uses, on pull requests and every Wednesday (`CONTRIBUTING.md`,
+"Dependencies"). `codeql.yml` reads the workflows and the scripts for faults; it starts by itself once the repository is public, since
+GitHub offers it there.
+
+The workflows run on Linux only. Their permissions are `contents: read`, but CodeQL's, which may write its results. Every action is
+pinned to a commit with its release in a comment, the same pin in every workflow, checkouts do not persist credentials, and `setup-gradle` validates the wrapper jars. Gradle checks every dependency
 against `gradle/verification-metadata.xml` (see `CONTRIBUTING.md`, "Dependencies"). On failure, test reports, lint reports and the
 screenshot differences are uploaded as the artifact `reports-named`, or
 `reports-main` for the job against the library's `main`.

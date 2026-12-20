@@ -110,8 +110,8 @@ What it does not do yet:
   tests and screenshots run.
 - No store listing. The APK is attached to each GitHub Release; F-Droid follows once the repository is public.
 
-The road to 1.0, version by version, is in [docs/ROADMAP.md](docs/ROADMAP.md), and the design in
-[docs/spec.md](docs/spec.md).
+The road to 1.0, version by version, is in [docs/ROADMAP.md](docs/ROADMAP.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+says on one page how the app is put together, [docs/spec.md](docs/spec.md) has the whole design.
 
 The user guide is on the website, <https://poctos.johanneskueber.com>.
 

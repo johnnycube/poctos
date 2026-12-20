@@ -3,7 +3,8 @@
 poctos is an Android app that reads Talos Linux clusters from a phone or a tablet, and reboots or shuts down one machine
 behind a write window. It is Kotlin Multiplatform with Compose Multiplatform, under the Apache License 2.0. This file says
 how to build and test it, how to send a change, and which rules the code follows. The [README](README.md) says what the app
-does, [docs/spec.md](docs/spec.md) how and why (it is the source of truth), [docs/ROADMAP.md](docs/ROADMAP.md) what is
+does, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) on one page how it is put together, [docs/spec.md](docs/spec.md) how and why
+in full (it is the source of truth), [docs/ROADMAP.md](docs/ROADMAP.md) what is
 planned and what is not, and [docs/decisions/](docs/decisions/) why some things are as they are.
 
 The sibling app [pock8s](https://pock8s.johanneskueber.com/) shows Kubernetes, poctos the machines underneath. Both keep the
@@ -18,18 +19,21 @@ request or a test. Report a vulnerability privately, see [SECURITY.md](SECURITY.
    later versions" and the roadmap), and it is better to know before the work is done.
 2. Fork the repository and make a branch from `main`. One subject per pull request.
 3. Write the test first. A bug fix starts with a test that fails without it. A change without a test is not merged.
-4. Run `./gradlew build`. It must pass; CI runs the same.
+4. Run `./gradlew build detektCheck`. It must pass; CI runs the same.
 5. A change that a user notices updates the guide in `site/content` in the same commit. A change of what the spec says
    updates the spec.
 6. Keep commits small and coherent, with a plain message in the imperative and the reason in its body.
 7. Open the pull request against `main` and say what you ran, and what you did not.
 
-What you send is under the Apache License 2.0 like the rest, as section 5 of the [license](LICENSE) says.
+What you send is under the Apache License 2.0 like the rest, as section 5 of the [license](LICENSE) says. The
+[code of conduct](CODE_OF_CONDUCT.md) holds for everybody here.
 
 ## Building and testing
 
 You need Linux on x86-64, JDK 27, Python 3 and the Android SDK. Other systems are not set up: the sums of the dependency
-verification are those of a Linux host. The Gradle wrapper fetches the rest.
+verification are those of a Linux host. `mise.toml` names the JDK and the tools CI uses: with [mise](https://mise.jdx.dev),
+`mise trust && mise install` gets them, and `mise exec -- prek install` lets the checks of `.pre-commit-config.yaml` (whitespace,
+secrets, ktlint, the workflows, fleetlint) run on each commit, in a few seconds. The Gradle wrapper fetches the rest.
 
 ### The first build
 
@@ -58,6 +62,8 @@ clusters, so you need no cluster to try it.
 ```
 export JAVA_HOME=<JDK 27>
 ./gradlew build                              everything: tests, screenshots, lint, the fences, debug and release APKs
+./gradlew detektCheck                        looks for faults, with the rules of config/detekt.yml; not part of build
+./gradlew ktlintFormat                       fixes what ktlint can fix; build fails on the rest
 ./gradlew :domain:jvmTest                    the fast loop for the domain
 ./gradlew :domain:jvmTest --tests '*WriteDecisionsTest'   one test class
 ./gradlew :data-talos:jvmTest                the gateway against a fake apid, also shrunk by R8
@@ -67,6 +73,8 @@ export JAVA_HOME=<JDK 27>
 ./gradlew :app-android:verifyMinifiedIsRelease   the release code for an emulator, checked
 ./gradlew checkModuleDependencies            the module rule only
 ./gradlew checkCompileClasspaths checkWriteFence checkConfirmationFence   the write and confirmation fences only
+./gradlew :domain:koverHtmlReport            which lines the tests of a module run; koverVerify, part of build, holds the bounds
+./gradlew checkUnusedDependencies verifyLicenceIndex writeSbom   what the app is built from, see "Dependencies"
 ./gradlew -p build-logic test                the tests of the build's own checks
 ./gradlew :feature-machines:recordRoborazziDesktop   new golden screenshots of that module, see "Screenshots"
 ./gradlew :data-db:generateCommonMainPoctosDatabaseSchema   after a schema change; run it on its own
@@ -148,17 +156,34 @@ before you commit it:
 ```
 tmp=$(mktemp -d -p ~/.cache)   # on disk: the fresh Gradle home holds several GB
 GRADLE_USER_HOME=$tmp/gradle ./gradlew --no-daemon --write-verification-metadata sha256 \
-  help clean build assembleAndroidTest assembleAndroidDeviceTest
+  help clean build detektCheck koverHtmlReport writeSbom assembleAndroidTest assembleAndroidDeviceTest
 rm -rf "$tmp"
 ./gradlew clean                # the outputs still name files of the deleted Gradle home
 ```
+
+Renovate proposes updates (`renovate.json`): a version that is a week old, a security fix at once, and nothing is merged by itself.
+It may not write the sums; then its pull request fails until you have written them as above.
+
+The build reads what the release APK is built from. A library under a licence that `Licences` in build-logic does not allow, or
+another one than the licences screen says, fails it, and so does a jar that is added as a file, or a library that the code does not
+use: the root build file lists the few that are needed all the same. `writeSbom` lists them for a release. The workflow "Vulnerabilities" looks them up, and what the build
+itself uses, on pull requests and each week. The same by hand:
+
+```
+./gradlew writeSbom
+mise exec -- osv-scanner scan source --offline-vulnerabilities --download-offline-databases --no-resolve \
+  --config app-android/osv-scanner.toml --lockfile app-android/build/outputs/sbom/poctos-<version>.cdx.json
+```
+
+A finding in what the app ships is fixed before the next release. Where R8 leaves the code at fault out of the APK, it may be accepted
+for a time in `app-android/osv-scanner.toml`; one in the build's own tools in `gradle/osv-scanner.toml`. Each has a reason and a date.
 
 Never add an entry without knowing why the file changed. CameraX and ZXing stay at the versions of pock8s.
 
 ### Workflows and releases
 
-Actions are pinned by commit, with the version in a comment. `ci.yml` only reads, and never signs. Run `actionlint` and
-`zizmor` on a workflow you change. A release key or its password never enters the repository, a log or a command line.
+Actions are pinned by commit, with the version in a comment. The workflows only read, and never sign; only CodeQL may write its
+results. `actionlint` and `zizmor` check them, in the hook and in CI. A release key or its password never enters the repository, a log or a command line.
 
 Two builds of one commit give the same unsigned APK ([docs/RELEASING.md](docs/RELEASING.md), "Reproduce a release"). So no
 date, path, commit, host name or anything else of the machine may enter a resource, an asset or the code. After a change of the
@@ -364,7 +389,9 @@ correct that version's guide.
 
 ## Style
 
-- Kotlin official style, lines of at most 140 characters, trailing commas, no wildcard imports.
+- Kotlin official style, lines of at most 140 characters, trailing commas, no wildcard imports: ktlint checks it, with the rules in
+  `.editorconfig`. The commit that brought the old code into this form is in `.git-blame-ignore-revs`, which GitHub reads by
+  itself; for your own `git blame` say `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 - KDoc says why, not what. No comment repeats the code. Give the reason, not the number of a task.
 - Comments and documents are plain, short English and say what is true today. What was not tried is called not tried.
 - Names are lowercase: poctos, pock8s, talos-kmp.
