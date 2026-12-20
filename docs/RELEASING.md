@@ -166,9 +166,9 @@ The native libraries contain code of other projects, which no POM names: SQLite 
 `NativeParts` in build-logic lists them, and they are components inside their library, SQLite and LibTomCrypt with version and CPE.
 CameraX does not say which libyuv it has, and the binary does not either, so that one has no version.
 
-**The scan of the workflow "Vulnerabilities" does not cover these three.** OSV-Scanner reads them and passes over them, because its
-database has no such packages; it covers the libraries from Maven. A scanner that goes by CPE can look up SQLite and LibTomCrypt.
-Before a release, read <https://www.sqlite.org/cves.html> for the version of SQLite in the list; a fix comes with a new SQLCipher.
+The workflow "Vulnerabilities" scans the list twice. OSV-Scanner covers the libraries from Maven and has no data for these three.
+Grype goes by CPE and so covers SQLite and LibTomCrypt; a fix comes with a new SQLCipher. **No scan covers libyuv**, as its version is
+not known. Before a release, read <https://www.sqlite.org/cves.html> too: what SQLite's authors say of a CVE is often more exact.
 
 Two checks of every build hold it: `verifyLicenceIndex` (each library is on the licences screen, and its own POM names that licence)
 and `verifySbom` (each library that names itself in the APK, as AndroidX does, is in the list with that version). `verifySbom` also

@@ -25,7 +25,7 @@ defaults:
 
 jobs:
   osv:
-    name: OSV-Scanner
+    name: OSV-Scanner and Grype
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
@@ -49,13 +49,13 @@ jobs:
           ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
           persist-credentials: false
 
-      - name: Set up the JDK and OSV-Scanner of mise.toml
+      - name: Set up the JDK and the scanners of mise.toml
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.0
           sha256: b917962e5d89fb23b9b7ae313bcae836b8270f52a8627b2c62451bb36db0615c
           working_directory: poctos
-          install_args: java osv-scanner
+          install_args: java osv-scanner grype
           cache_save: false
 
       - name: Install Android SDK packages
@@ -80,6 +80,15 @@ jobs:
           list=(app-android/build/outputs/sbom/*.cdx.json)
           mise exec -- osv-scanner scan source --offline-vulnerabilities --download-offline-databases --no-resolve \
             --config app-android/osv-scanner.toml --lockfile "${list[0]}"
+
+      # The same list by a scanner that knows the C code in the native libraries. Any finding fails, however light; what is accepted
+      # is in app-android/grype.yaml. The database takes some 4 GB unpacked.
+      - name: Scan the native code in what the app ships
+        if: ${{ !cancelled() }}
+        working-directory: poctos
+        run: |
+          list=(app-android/build/outputs/sbom/*.cdx.json)
+          mise exec -- grype "sbom:${list[0]}" --config app-android/grype.yaml --fail-on negligible
 
       # Every file Gradle ever verifies: plugins, compilers, linters, test libraries. What is accepted there, and until when, is
       # in gradle/osv-scanner.toml.

@@ -1,0 +1,19 @@
+# The second scan of what the app ships (the list of `./gradlew writeSbom`). Grype goes by the product names (CPE) in it and so
+# knows SQLite and LibTomCrypt, which are inside SQLCipher's native library and which OSV-Scanner has no data for.
+# Accept a finding only when the code at fault is not in the APK or cannot be reached, and say how that was seen. Grype's entries
+# have no end, so each names the version it was looked at for: another version is reported again.
+check-for-app-update: false
+
+ignore:
+  # In der_decode_utf8_string. Looked at on 20 December 2026 in the libsqlcipher.so of all four processors: the library names no
+  # source file and exports no function that reads DER; it has AES, CBC, SHA-1, SHA-2, HMAC, PBKDF2 and Fortuna.
+  - vulnerability: CVE-2019-17362
+    package:
+      name: libtomcrypt
+      version: 1.18.2
+  # In the command .recover of SQLite's command-line shell. The app has the library, not the shell:
+  # https://www.sqlite.org/cves.html says "Not a bug in the core SQLite library".
+  - vulnerability: CVE-2026-119586
+    package:
+      name: sqlite
+      version: 3.54.1

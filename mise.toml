@@ -5,6 +5,7 @@ java = "temurin-27.0.1.1+4"
 actionlint = "1.7.12"
 "github:fleetlint/fleetlint" = "0.11.1"
 gitleaks = "8.30.1"
+grype = "0.124.0"
 # The version of gradle/libs.versions.toml.
 ktlint = "1.8.0"
 osv-scanner = "2.7.1"
