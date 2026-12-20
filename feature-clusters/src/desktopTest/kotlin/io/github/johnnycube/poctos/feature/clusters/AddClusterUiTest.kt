@@ -479,7 +479,7 @@ class AddClusterUiTest {
                 AddClusterScreen(state, viewModel::onIntent, {}, {})
             }
         }
-        viewModel.onIntent(AddClusterIntent.Loaded(SecretValue("-----BEGIN ED25519 PRIVATE KEY-----")))
+        viewModel.onIntent(AddClusterIntent.Loaded(SecretValue(KEY_MARKER)))
         waitForIdle()
         onNodeWithTag(AddClusterTags.REVIEW).performClick()
         onNodeWithText("Review before import").assertExists()
@@ -509,11 +509,16 @@ class AddClusterUiTest {
                 AddClusterScreen(state, viewModel::onIntent, {}, {})
             }
         }
-        viewModel.onIntent(AddClusterIntent.Loaded(SecretValue("-----BEGIN ED25519 PRIVATE KEY-----"), ImportSource.QR))
+        viewModel.onIntent(AddClusterIntent.Loaded(SecretValue(KEY_MARKER), ImportSource.QR))
         waitForIdle()
         onNodeWithTag(AddClusterTags.SCANNED).assertExists()
         recreation.recreate()
         onNodeWithTag(AddClusterTags.SCANNED).assertExists()
         onNodeWithTag(AddClusterTags.REVIEW).assertExists()
+    }
+
+    private companion object {
+        /** What a key starts with. Once in this file, so that the search for secrets takes nothing after it for one. */
+        const val KEY_MARKER = "-----BEGIN ED25519 PRIVATE KEY-----"
     }
 }

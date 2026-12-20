@@ -1,7 +1,7 @@
 name: Verify a release
 
 # Builds the unsigned APK of a release tag and compares it with the APK of the GitHub Release, byte for byte but the
-# signature (docs/RELEASING.md, "Reproduce a release"). It signs and publishes nothing, and knows no signing key: the
+# signature (docs/RELEASING.md, "Reproduce a release"), and the list of what the app is built from with the published one. It signs and publishes nothing, and knows no signing key: the
 # maintainer does both on their own computer. Started by hand only.
 on:
   workflow_dispatch:
@@ -49,6 +49,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: tool
+          # With the files of the top folder, mise.toml and mise.lock among them.
           sparse-checkout: tools
           persist-credentials: false
 
@@ -86,13 +87,21 @@ jobs:
           ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
           persist-credentials: false
 
-      # The distribution matters: the JDK's zlib shows in the APK.
-      - name: Set up JDK 27
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      # The JDK is the one the release was built with, as its mise.toml names it: its zlib shows in the APK. Releases up to
+      # 0.8.0 have no such file and get the JDK of the commit the run started on.
+      - name: Choose the JDK
+        id: jdk
+        run: if [[ -f poctos/mise.lock ]]; then echo 'of=poctos'; else echo 'of=tool'; fi >> "$GITHUB_OUTPUT"
+
+      # Checked against its sum in mise.lock. No cache, as for Gradle.
+      - name: Set up the JDK
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          distribution: temurin
-          java-version: '27'
-          verify-signature: true
+          version: 2026.12.0
+          sha256: b917962e5d89fb23b9b7ae313bcae836b8270f52a8627b2c62451bb36db0615c
+          working_directory: ${{ steps.jdk.outputs.of }}
+          install_args: java
+          cache: false
 
       - name: Install Android SDK packages
         run: |
@@ -177,3 +186,23 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$failed"
+
+      # The list of what the app is built from (SBOM). The release holds no signature of it: that it is the one of this source is
+      # shown here. Releases up to 0.8.0 have none.
+      - name: Compare the published list of what the app is built from
+        if: ${{ !cancelled() && hashFiles('poctos/build-logic/src/main/kotlin/**/Sbom.kt') != '' }}
+        working-directory: poctos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          ./gradlew --no-build-cache :app-android:writeSbom
+          if ! gh api "repos/$GH_REPO/releases/tags/$TAG" > /dev/null 2>&1; then
+            echo "There is no release for $TAG yet: the list was written and compared with nothing." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          list="poctos-${TAG#v}.cdx.json"
+          gh release download "$TAG" --dir ../published --pattern "$list"
+          cmp "../published/$list" "app-android/build/outputs/sbom/$list"
+          echo "The published list of what the app is built from is the one of this source." | tee -a "$GITHUB_STEP_SUMMARY"
