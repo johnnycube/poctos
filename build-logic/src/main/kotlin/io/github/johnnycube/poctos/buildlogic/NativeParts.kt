@@ -24,8 +24,9 @@ object NativeParts {
 
     private const val SQLCIPHER = "net.zetetic:sqlcipher-android"
 
-    /** A text of its own in a binary, such as `3.54.1`: no letter before it, and the end of the text after it. */
-    private fun versionOfLine(major: Int) = Regex("""(?<![ -~])$major\.\d+\.\d+(?=\u0000)""")
+    // A version as a text of its own in a binary, such as `3.54.1`: no letter before it, and the end of the text after it.
+    private val SQLITE_VERSION = Regex("""(?<![ -~])3\.\d+\.\d+(?=\u0000)""")
+    private val LIBTOMCRYPT_VERSION = Regex("""(?<![ -~])1\.\d+\.\d+(?=\u0000)""")
 
     val PARTS = listOf(
         Part(
@@ -33,7 +34,7 @@ object NativeParts {
             "libsqlcipher.so",
             "sqlite",
             "3.54.1",
-            versionOfLine(3),
+            SQLITE_VERSION,
             mapOf("id" to "blessing"),
             "sqlite:sqlite",
         ),
@@ -42,7 +43,7 @@ object NativeParts {
             "libsqlcipher.so",
             "libtomcrypt",
             "1.18.2",
-            versionOfLine(1),
+            LIBTOMCRYPT_VERSION,
             mapOf("name" to "Public domain"),
             "libtom:libtomcrypt",
         ),
