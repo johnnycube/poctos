@@ -23,6 +23,7 @@ allprojects {
 
 tasks.named("check") {
     dependsOn(gradle.includedBuild("build-logic").task(":check"))
+    dependsOn("ktlintCheck")
 }
 
 // ktlint runs from its Maven Central artifact (covered by gradle/verification-metadata.xml), not through a third-party
