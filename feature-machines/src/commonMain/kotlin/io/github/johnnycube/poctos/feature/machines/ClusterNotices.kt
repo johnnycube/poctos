@@ -91,7 +91,7 @@ object NoticeTags {
     fun finding(index: Int): String = "$FINDING$index"
 
     /**
-     * What the line of [finding] about the machine [id] is remembered by: findings sort worst first, so after a refresh its index
+     * What the line of [finding] about the machine [id] is remembered by, [id] the key of its row: findings sort worst first, so after a refresh its index
      * may be another's. A saved name, so it holds no word of the machine.
      */
     internal fun place(finding: HealthFinding, id: String): String = "$FINDING${finding::class.simpleName}-$id"
@@ -141,7 +141,7 @@ internal fun ClusterNotices(
         if (state.versionSkew.isNotEmpty()) {
             NoticeLine(HealthState.WARNING, versionSkewText(state.versionSkew), Modifier.testTag(NoticeTags.SKEW))
         }
-        if (health != null) HealthBlock(health, state.rows.map { it.member }, onOpen)
+        if (health != null) HealthBlock(health, state, onOpen)
         state.shownBridge?.let { Pock8sBridgeBlock(it, onOpenPock8s) }
     }
 }
@@ -204,7 +204,7 @@ internal fun healthVerdict(state: MembersState): Verdict {
 }
 
 @Composable
-internal fun HealthBlock(health: ClusterHealthReport, members: List<ClusterMember>, onOpen: (ClusterMember, String) -> Unit) {
+internal fun HealthBlock(health: ClusterHealthReport, state: MembersState, onOpen: (ClusterMember, String) -> Unit) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag(NoticeTags.HEALTH), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
@@ -236,12 +236,13 @@ internal fun HealthBlock(health: ClusterHealthReport, members: List<ClusterMembe
         val shown = if (showAll) health.findings else health.findings.take(FINDINGS_SHOWN)
         shown.forEachIndexed { index, finding ->
             // Two machines of one name: the finding does not say which, so it opens neither.
-            val member = finding.machine?.let { name -> members.filter { it.hostname == name }.singleOrNull() }
+            val row = finding.machine?.let { name -> state.rows.indices.filter { state.rows[it].member.hostname == name }.singleOrNull() }
             val tag = NoticeTags.finding(index)
-            if (member == null) {
+            if (row == null) {
                 NoticeLine(finding.state, findingText(finding), Modifier.testTag(tag))
             } else {
-                val place = NoticeTags.place(finding, member.id)
+                val member = state.rows[row].member
+                val place = NoticeTags.place(finding, state.rowKeys[row])
                 NoticeLine(finding.state, findingText(finding), Modifier.focusPlace(tag, key = place)) { onOpen(member, place) }
             }
         }

@@ -116,6 +116,18 @@ data class MembersState(
      */
     val health: ClusterHealthReport? by lazy(LazyThreadSafetyMode.PUBLICATION) { judge() }
 
+    /**
+     * What each of [rows] is known by in the list and as the place the focus comes back to. The id is a node's text: it may be there
+     * twice, or be the name of another item of the list. Two machines of one id are told apart by what opens them, not by their
+     * order, which a refresh or the sort changes.
+     */
+    val rowKeys: List<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val ids = rows.groupingBy { it.member.id }.eachCount()
+        uniqueKeys(rows) { (member) ->
+            "member:${member.id}" + if (ids.getValue(member.id) > 1) "/${member.node}/${member.hostname}" else ""
+        }
+    }
+
     /** The Talos versions when the members run more than one, from what discovery says of each. Once, as [health]. */
     val versionSkew: List<VersionShare> by lazy(LazyThreadSafetyMode.PUBLICATION) { VersionSkew.of(rows.map { it.member }) }
 

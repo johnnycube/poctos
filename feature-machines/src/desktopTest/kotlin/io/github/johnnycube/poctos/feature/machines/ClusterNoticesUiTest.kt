@@ -77,7 +77,7 @@ class ClusterNoticesUiTest {
         )
         assertEquals(listOf(null, null, "twin"), report.findings.map { it.machine })
         val twins = MachineSamples.members.rows.take(2).map { it.copy(member = it.member.copy(hostname = "twin")) }
-        setContent { PoctosTheme { HealthBlock(report, twins.map { it.member }) { _, _ -> } } }
+        setContent { PoctosTheme { HealthBlock(report, MembersState(rows = twins)) { _, _ -> } } }
         report.findings.indices.forEach { onNodeWithTag(NoticeTags.finding(it)).assertHasNoClickAction() }
     }
 

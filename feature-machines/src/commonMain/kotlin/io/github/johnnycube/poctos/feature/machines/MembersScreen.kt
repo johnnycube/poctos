@@ -394,12 +394,11 @@ private fun MemberList(
     val rowFocus = remember { RowFocus() }
     val notices = state.certificates.isNotEmpty() || state.unaskableNodes.isNotEmpty() || state.versionSkew.isNotEmpty() ||
         state.health != null || state.shownBridge != null
-    val keys = remember(state.rows) { uniqueKeys(state.rows) { "member:${it.member.id}" } }
     val header = columns.isNotEmpty() && state.rows.isNotEmpty()
     PlacesInList(listState) { key ->
         if (key.startsWith(NoticeTags.FINDING)) return@PlacesInList (if (state.failure != null) 1 else 0).takeIf { state.health != null }
         val above = listOf(state.failure != null, notices, header).count { it }
-        state.rows.indexOfFirst { it.member.id == key }.takeIf { it >= 0 }?.let { above + it }
+        state.rowKeys.indexOf(key).takeIf { it >= 0 }?.let { above + it }
     }
     ShowsItsFailure(state.failure != null, listState)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -462,16 +461,16 @@ private fun MemberList(
                     }
                 }
             }
-            // The id is a node's text: it may be there twice, or be the name of an item above.
-            itemsIndexed(state.rows, key = { index, _ -> keys[index] }) { index, row ->
+            itemsIndexed(state.rows, key = { index, _ -> state.rowKeys[index] }) { index, row ->
+                val place = state.rowKeys[index]
                 val selected = row.member.node == state.selectedNode
                 val open = {
-                    leaving(row.member.id)
+                    leaving(place)
                     onIntent(MembersIntent.Open(row.member))
                 }
                 val target = Modifier
-                    .focusPlace(MembersTags.member(row.member.hostname), key = row.member.id)
-                    .onFocusChanged { rowFocus.set(row.member.id, it.isFocused) }
+                    .focusPlace(MembersTags.member(row.member.hostname), key = place)
+                    .onFocusChanged { rowFocus.set(place, it.isFocused) }
                 // The arrow keys move between rows, as between the lines of any list, and stop at its ends; Tab goes on.
                 val ends = RowEnds(first = index == 0, last = index == state.rows.lastIndex)
                 Column(Modifier.onPreviewKeyEvent { event -> arrowMovesFocus(event, focus, ends, rowFocus) }) {
@@ -512,8 +511,8 @@ private class RowFocus {
     private var row: String? = null
     val onRow: Boolean get() = row != null
 
-    fun set(id: String, focused: Boolean) {
-        if (focused) row = id else if (row == id) row = null
+    fun set(key: String, focused: Boolean) {
+        if (focused) row = key else if (row == key) row = null
     }
 }
 

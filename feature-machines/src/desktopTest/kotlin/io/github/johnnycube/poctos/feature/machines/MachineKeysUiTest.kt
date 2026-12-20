@@ -128,6 +128,47 @@ class MachineKeysUiTest {
         }
     }
 
+    /** Discovery may list one id twice: Back goes to the machine that was opened, also when a refresh turned the list around. */
+    @Test
+    fun backFromOneOfTwoMachinesWithOneIdGoesToTheSameMachine() {
+        val twins = MachineSamples.members.rows.take(2).map { it.copy(member = it.member.copy(id = "twin")) }
+        for (opened in hosts.take(2)) {
+            var state by mutableStateOf(MachineSamples.members.copy(rows = twins + MachineSamples.members.rows.drop(2)))
+            var screens by mutableStateOf(listOf("members"))
+            val machines = mutableListOf<String>()
+            val open = { intent: MembersIntent ->
+                if (intent is MembersIntent.Open) {
+                    machines += MembersTags.member(intent.member.hostname)
+                    screens = listOf("members", "machine")
+                }
+            }
+            val own = ScreenKeys()
+            ScreenshotMatrix.render(
+                ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK),
+                content = {
+                    KeyHost(own, screens = screens) {
+                        if (screens.size == 1) {
+                            KeyPane(0, screen = "members") { MembersScreen(state, open) }
+                        } else {
+                            KeyPane(1, screen = "machine") { Machine(WriteSamples.open) }
+                        }
+                    }
+                },
+            ) {
+                tabTo(opened)
+                press(Key.Enter)
+                runOnIdle {
+                    state = state.copy(rows = state.rows.reversed())
+                    screens = listOf("members")
+                }
+                waitForIdle()
+                assertEquals(opened, focusedControl())
+                press(Key.Enter)
+                assertEquals(listOf(opened, opened), machines)
+            }
+        }
+    }
+
     /** A list that fails takes its rows away: the keys still work, and Tab starts again at the top. */
     @Test
     fun aListThatFailsLeavesTheFocusOnTheScreen() {
