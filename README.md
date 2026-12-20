@@ -22,7 +22,7 @@ poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Lab
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="feature-shell/screenshots/home/compact-dark.png">
-    <img src="feature-shell/screenshots/home/compact-light.png" alt="Clusters: basement can change machines and its certificate expires soon, edge-admin can reset the cluster and its certificate has expired, homelab is read-only" width="30%">
+    <img src="feature-shell/screenshots/home/compact-light.png" alt="Clusters: basement can change machines and its certificate expires soon, garage-admin can reset the cluster and its certificate has expired, homelab is read-only" width="30%">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="feature-machines/screenshots/members/compact-dark.png">

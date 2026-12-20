@@ -164,11 +164,11 @@ internal object MachineSamples {
     val troubledWorker = homelab[4].copy(failures = mapOf(TalosCall.MEMORY to TalosFailure.PermissionDenied("not authorized")))
         .let { MachineState(route(it), loading = false, detail = detail(it, controlPlane = false)) }
 
-    /** The edge control plane with an etcd alarm, and a refused etcd member list. */
-    val etcdTrouble = DemoTalos.edgeMachines()[0].let { machine ->
+    /** The garage control plane with an etcd alarm, and a refused etcd member list. */
+    val etcdTrouble = DemoTalos.garageMachines()[0].let { machine ->
         val failing = machine.copy(failures = mapOf(TalosCall.ETCD_MEMBERS to TalosFailure.PermissionDenied("not authorized")))
         MachineState(
-            Route.Machine(DemoTalos.edge.id, machine.member.node, machine.member.hostname, controlPlane = true),
+            Route.Machine(DemoTalos.garage.id, machine.member.node, machine.member.hostname, controlPlane = true),
             loading = false,
             detail = detail(failing, controlPlane = true),
         )

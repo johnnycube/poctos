@@ -28,7 +28,7 @@ class KeystoreReauthVerifierTest {
     private val key = SoftwareWrappingKey().apply { createCipher() }
     private val verifier = KeystoreReauthVerifier(key, authenticator, time, EmptyCoroutineContext, { AuthPrompt("Confirm") })
     private val openLab = ReauthPurpose.OpenWriteWindow(ClusterId("lab"))
-    private val openEdge = ReauthPurpose.OpenWriteWindow(ClusterId("edge"))
+    private val openGarage = ReauthPurpose.OpenWriteWindow(ClusterId("garage"))
 
     private suspend fun proof(purpose: ReauthPurpose): ReauthProof = (verifier.authenticate(purpose) as Outcome.Success).value
 
@@ -39,7 +39,7 @@ class KeystoreReauthVerifierTest {
         assertFalse(verifier.redeem(proof, openLab))
 
         val other = proof(openLab)
-        assertFalse(verifier.redeem(other, openEdge))
+        assertFalse(verifier.redeem(other, openGarage))
         assertFalse(verifier.redeem(other, openLab), "a proof offered for the wrong purpose is spent")
     }
 
@@ -132,7 +132,7 @@ class KeystoreReauthVerifierTest {
     @Test
     fun `the prompt names the purpose`() = runTest {
         val described = KeystoreReauthVerifier(key, authenticator, time, EmptyCoroutineContext, { AuthPrompt("$it") })
-        described.authenticate(openEdge)
-        assertEquals(openEdge.toString(), authenticator.prompts.single().title)
+        described.authenticate(openGarage)
+        assertEquals(openGarage.toString(), authenticator.prompts.single().title)
     }
 }

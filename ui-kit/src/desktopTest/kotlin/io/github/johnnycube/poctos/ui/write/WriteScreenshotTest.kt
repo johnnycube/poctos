@@ -37,9 +37,9 @@ import kotlin.time.Duration.Companion.seconds
 class WriteScreenshotTest {
     private val reboot = plan(MachineActionKind.REBOOT)
     private val shutdown = plan(MachineActionKind.SHUTDOWN)
-    private val open = ClusterBadge(ClusterId("edge"), "edge-admin", RoleAdvice.ADMIN, listOf("os:admin"), writeWindowLeft = 9.minutes + 41.seconds)
+    private val open = ClusterBadge(ClusterId("garage"), "garage-admin", RoleAdvice.ADMIN, listOf("os:admin"), writeWindowLeft = 9.minutes + 41.seconds)
     private val ending = ClusterBadge(ClusterId("lab"), "basement-operator", RoleAdvice.MORE_THAN_READ, listOf("os:operator"), writeWindowLeft = 4.seconds)
-    private val node = NodeBadge("10.40.0.21", "edge-worker-1", controlPlane = false)
+    private val node = NodeBadge("10.40.0.21", "garage-worker-1", controlPlane = false)
 
     @Test
     fun confirmations() = ScreenshotMatrix.capture("write-confirmation", height = 420) {

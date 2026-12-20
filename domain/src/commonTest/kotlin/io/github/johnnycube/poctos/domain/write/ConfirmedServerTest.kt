@@ -96,7 +96,7 @@ class ConfirmedServerTest {
         // The same host at https's port, as a URL without a port is dialled: another address, but the same host.
         val otherPort = Fixtures.cluster(id = "lab-443", endpoints = listOf("https://cp-2.lab/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
         val atAnotherPort = Fixtures.cluster(id = "lab-50001", endpoints = listOf("CP-1.LAB.:50001")).copy(caFingerprint = CaFingerprint("01".repeat(32)))
-        val other = Fixtures.cluster(id = "edge", endpoints = listOf("cp-1.edge", "cp-3.lab:50000")).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
+        val other = Fixtures.cluster(id = "garage", endpoints = listOf("cp-1.garage", "cp-3.lab:50000")).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
         assertTrue(ConfirmedServer.sameServer(lab, lab))
         assertTrue(ConfirmedServer.sameServer(lab, sameCa))
         assertTrue(ConfirmedServer.sameServer(lab, sameEndpoint))

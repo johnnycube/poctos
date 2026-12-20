@@ -80,13 +80,13 @@ import kotlin.test.Test
 
 class DesignSystemScreenshotTest {
     private val homelab = ClusterBadge(ClusterId("homelab"), "homelab", RoleAdvice.READ_ONLY, listOf("os:reader"))
-    private val edge = ClusterBadge(ClusterId("edge"), "edge-admin", RoleAdvice.ADMIN, listOf("os:admin"))
+    private val garage = ClusterBadge(ClusterId("garage"), "garage-admin", RoleAdvice.ADMIN, listOf("os:admin"))
     private val basement = ClusterBadge(ClusterId("basement"), "basement-operator", RoleAdvice.MORE_THAN_READ, listOf("os:operator"))
     private val odd = ClusterBadge(ClusterId("odd"), "a-rather-long-context-name-from-a-talosconfig", RoleAdvice.NO_ROLE, emptyList())
 
     private val bars = listOf(
         ContextBarState(homelab, NodeBadge("192.168.10.11", "talos-cp-1", controlPlane = true)),
-        ContextBarState(edge, NodeBadge("10.40.0.21", "edge-worker-with-a-long-hostname-01", controlPlane = false)),
+        ContextBarState(garage, NodeBadge("10.40.0.21", "garage-worker-with-a-long-hostname-01", controlPlane = false)),
         ContextBarState(basement),
         ContextBarState(odd, NodeBadge("10.0.0.5", "w5", controlPlane = false)),
         ContextBarState(),
@@ -111,7 +111,7 @@ class DesignSystemScreenshotTest {
             Row(Modifier.fillMaxSize()) {
                 ContextRail(
                     bars[0],
-                    RailState(listOf(homelab, edge, basement, odd)),
+                    RailState(listOf(homelab, garage, basement, odd)),
                     ContextBarActions(),
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -194,7 +194,7 @@ class DesignSystemScreenshotTest {
                 )
                 Text("homelab", style = MaterialTheme.typography.titleMedium)
                 Checkbox(checked = false, onCheckedChange = null)
-                Text("edge-admin", style = MaterialTheme.typography.titleMedium)
+                Text("garage-admin", style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -267,10 +267,10 @@ class DesignSystemScreenshotTest {
         height = 360,
         sizes = listOf(ScreenshotSize.EXPANDED),
         themes = ScreenshotTheme.entries,
-        interact = { onNodeWithTag(ContextTags.railCluster(edge.name)).performSemanticsAction(SemanticsActions.RequestFocus) },
+        interact = { onNodeWithTag(ContextTags.railCluster(garage.name)).performSemanticsAction(SemanticsActions.RequestFocus) },
     ) {
         Row(Modifier.fillMaxSize()) {
-            ContextRail(bars[0], RailState(listOf(homelab, edge, basement)), ContextBarActions())
+            ContextRail(bars[0], RailState(listOf(homelab, garage, basement)), ContextBarActions())
         }
     }
 
@@ -404,7 +404,7 @@ class DesignSystemScreenshotTest {
         Box(Modifier.fillMaxSize()) {
             Text("Content behind the overlay", Modifier.padding(24.dp), style = MaterialTheme.typography.titleLarge)
             Overlay("Context", OverlayPlacement.forPicker(variant.layoutClass), onDismiss = {}) {
-                listOf("homelab", "edge-admin", "basement").forEach {
+                listOf("homelab", "garage-admin", "basement").forEach {
                     Text(it, style = PoctosTheme.type.mono, modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
                 }
             }

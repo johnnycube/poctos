@@ -15,17 +15,17 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The demo's edge cluster plays a write out, so the progress view can be seen without a cluster. */
+/** The demo's garage cluster plays a write out, so the progress view can be seen without a cluster. */
 class DemoWritesTest {
     private val sessions = FakeClusterSessions(script = DemoTalos::script)
-    private val session = sessions.session(DemoTalos.edge.id)
+    private val session = sessions.session(DemoTalos.garage.id)
     private val node = "10.30.0.6"
 
     private suspend fun TestScope.followed(action: MachineAction): List<FollowState> {
         session.writes.onAccepted(MachineWrite(node, action))
         val holds = MachineHolds(FakeActionLog(), TestTime(), testScheduler.timeSource)
         val follow = FollowMachineWrite(sessions, testScheduler.timeSource, SeenLeaving(), TestTime(), holds)
-        return follow(DemoTalos.edge.id, node, follow.start(action.kind)).toList()
+        return follow(DemoTalos.garage.id, node, follow.start(action.kind)).toList()
     }
 
     @Test

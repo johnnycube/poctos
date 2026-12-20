@@ -16,9 +16,9 @@ import io.github.johnnycube.poctos.domain.model.UnmetCondition
 
 /**
  * The demo clusters of debug builds and the content of screenshot tests: a healthy-looking homelab with three control
- * plane nodes and two workers, one of them in trouble; an edge cluster with an admin certificate whose second node is
+ * plane nodes and two workers, one of them in trouble; a garage cluster with an admin certificate whose second node is
  * upgrading, already on the new release, so the two run different versions; and a cluster that never answers.
- * The homelab names its Kubernetes endpoint; the edge cluster does not, so its API server stands for it.
+ * The homelab names its Kubernetes endpoint; the garage cluster does not, so its API server stands for it.
  * Endpoints are under `.invalid`, which never resolves (RFC 6761), so nothing can reach a real machine by accident.
  */
 object DemoTalos {
@@ -30,10 +30,10 @@ object DemoTalos {
         roles = Fixtures.roles(TalosRole.READER),
     )
 
-    val edge: TalosCluster = Fixtures.cluster(
-        id = "demo-edge",
-        name = "edge-admin",
-        endpoints = listOf("edge.invalid:50000"),
+    val garage: TalosCluster = Fixtures.cluster(
+        id = "demo-garage",
+        name = "garage-admin",
+        endpoints = listOf("garage.invalid:50000"),
         nodes = listOf("10.30.0.5"),
         roles = Fixtures.roles(TalosRole.ADMIN),
     )
@@ -46,14 +46,14 @@ object DemoTalos {
         roles = Fixtures.roles(TalosRole.OPERATOR),
     )
 
-    val clusters: List<TalosCluster> = listOf(homelab, edge, offline)
+    val clusters: List<TalosCluster> = listOf(homelab, garage, offline)
 
     /** Fills a session of a demo cluster with its machines; unknown clusters stay empty. */
     fun script(cluster: ClusterId, session: FakeClusterSession) {
         when (cluster) {
             homelab.id -> homelabMachines().forEach { session.machines[it.member.node] = it }
-            edge.id -> {
-                edgeMachines().forEach { session.machines[it.member.node] = it }
+            garage.id -> {
+                garageMachines().forEach { session.machines[it.member.node] = it }
                 session.writes.onAccepted = { write -> playOut(session, write) }
             }
             offline.id -> TalosCall.entries.forEach { session.failures[it] = TalosFailure.Unreachable("connection refused") }
@@ -129,11 +129,11 @@ object DemoTalos {
         return controlPlanes + workers
     }
 
-    fun edgeMachines(): List<FakeMachine> {
-        val etcd = listOf(Fixtures.etcdMember(0x51u, "edge-cp", "10.30.0.5"))
+    fun garageMachines(): List<FakeMachine> {
+        val etcd = listOf(Fixtures.etcdMember(0x51u, "garage-cp", "10.30.0.5"))
         return listOf(
             FakeMachine(
-                member = Fixtures.member("edge-cp", "10.30.0.5", MachineType.INIT, version = "v1.14.6"),
+                member = Fixtures.member("garage-cp", "10.30.0.5", MachineType.INIT, version = "v1.14.6"),
                 version = Fixtures.version("v1.14.6"),
                 services = Fixtures.controlPlaneServices(),
                 memory = Fixtures.memory(totalGib = 2.0, availableGib = 0.7),
@@ -141,7 +141,7 @@ object DemoTalos {
                 etcdStatus = Fixtures.etcdStatus(0x51u, 0x51u, errors = listOf("NOSPACE")),
             ),
             FakeMachine(
-                member = Fixtures.member("edge-worker", "10.30.0.6", version = "v1.14.7"),
+                member = Fixtures.member("garage-worker", "10.30.0.6", version = "v1.14.7"),
                 version = Fixtures.version("v1.14.7"),
                 status = MachineStatus(MachineStage.UPGRADING, ready = false, unmetConditions = emptyList()),
                 failures = mapOf(TalosCall.SERVICES to TalosFailure.Unreachable("node is rebooting")),

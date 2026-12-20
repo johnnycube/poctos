@@ -84,7 +84,7 @@ class HomeUiTest {
         setContent { PoctosTheme { HomeScreen(rows, ready = true, onIntent = {}) } }
         onNodeWithText("Certificate valid until", substring = true).assertDoesNotExist()
         onNodeWithText("Certificate expired on", substring = true).assertDoesNotExist()
-        onNodeWithText("edge-admin").assertExists()
+        onNodeWithText("garage-admin").assertExists()
 
         rows = ShellSamples.rows
         waitForIdle()
@@ -151,7 +151,7 @@ class HomeUiTest {
             val done = onNodeWithTag(HomeTags.MANAGE).fetchSemanticsNode().config
             assertNull(done.getOrNull(SemanticsProperties.LiveRegion))
             assertEquals("Managing: every cluster shows Remove", done.getOrNull(SemanticsProperties.StateDescription))
-            onNodeWithTag(HomeTags.remove("edge-admin")).assert(hasContentDescription("Remove edge-admin"))
+            onNodeWithTag(HomeTags.remove("garage-admin")).assert(hasContentDescription("Remove garage-admin"))
         }
     }
 
@@ -259,8 +259,8 @@ class HomeUiTest {
         var managing by mutableStateOf(true)
         var rows by mutableStateOf(ShellSamples.rows)
         setContent { PoctosTheme { HomeScreen(rows, ready = true, onIntent = {}, managing = managing) } }
-        tabTo(HomeTags.remove("edge-admin"))
-        runOnIdle { rows = rows.filterNot { it.badge.name == "edge-admin" } }
+        tabTo(HomeTags.remove("garage-admin"))
+        runOnIdle { rows = rows.filterNot { it.badge.name == "garage-admin" } }
         onNodeWithTag(HomeTags.MANAGE).assertIsFocused()
 
         tabTo(HomeTags.remove("homelab"))
@@ -299,12 +299,12 @@ class HomeUiTest {
     fun theFocusGoesToManageAfterARemovalThroughTheQuestion() {
         val shell = RemovingShell()
         ScreenshotMatrix.render(compact, content = { ShellScreen(shell.state, shell::onIntent) }) {
-            tabTo(HomeTags.remove("edge-admin"))
+            tabTo(HomeTags.remove("garage-admin"))
             onRoot().performKeyInput { pressKey(Key.Enter) }
             tabTo(HomeTags.CONFIRM_REMOVAL)
             onRoot().performKeyInput { pressKey(Key.Enter) }
             runOnIdle { shell.finishRemoval() }
-            onNodeWithTag(HomeTags.remove("edge-admin")).assertDoesNotExist()
+            onNodeWithTag(HomeTags.remove("garage-admin")).assertDoesNotExist()
             onNodeWithTag(HomeTags.MANAGE).assertIsFocused()
         }
     }
@@ -315,9 +315,9 @@ class HomeUiTest {
         var state by mutableStateOf(ShellSamples.managing)
         ScreenshotMatrix.render(expanded, content = { ShellScreen(state, {}) }) {
             tabTo(HomeTags.remove("homelab"))
-            tabTo(ContextTags.railCluster("edge-admin"))
+            tabTo(ContextTags.railCluster("garage-admin"))
             runOnIdle { state = state.copy(managing = false) }
-            onNodeWithTag(ContextTags.railCluster("edge-admin")).assertIsFocused()
+            onNodeWithTag(ContextTags.railCluster("garage-admin")).assertIsFocused()
             onNodeWithTag(HomeTags.MANAGE).assertIsNotFocused()
         }
     }
@@ -327,13 +327,13 @@ class HomeUiTest {
     fun aCancelledQuestionDoesNotPullTheFocusLater() {
         val shell = RemovingShell()
         ScreenshotMatrix.render(expanded, content = { ShellScreen(shell.state, shell::onIntent) }) {
-            tabTo(HomeTags.remove("edge-admin"))
+            tabTo(HomeTags.remove("garage-admin"))
             onRoot().performKeyInput { pressKey(Key.Enter) }
             tabTo(HomeTags.CONFIRM_REMOVAL)
             onNodeWithText("Cancel").performSemanticsAction(SemanticsActions.OnClick)
             tabTo(ContextTags.railCluster("basement"))
-            runOnIdle { shell.state = shell.state.copy(clusters = shell.state.clusters.filter { it.badge.name != "edge-admin" }) }
-            onNodeWithTag(HomeTags.remove("edge-admin")).assertDoesNotExist()
+            runOnIdle { shell.state = shell.state.copy(clusters = shell.state.clusters.filter { it.badge.name != "garage-admin" }) }
+            onNodeWithTag(HomeTags.remove("garage-admin")).assertDoesNotExist()
             onNodeWithTag(ContextTags.railCluster("basement")).assertIsFocused()
         }
     }
@@ -344,7 +344,7 @@ class HomeUiTest {
         val shell = RemovingShell()
         ScreenshotMatrix.render(expanded, content = { ShellScreen(shell.state, shell::onIntent) }) {
             tabTo(ContextTags.railCluster("basement"))
-            onNodeWithTag(HomeTags.remove("edge-admin")).performSemanticsAction(SemanticsActions.OnClick)
+            onNodeWithTag(HomeTags.remove("garage-admin")).performSemanticsAction(SemanticsActions.OnClick)
             onNodeWithTag(ContextTags.railCluster("basement")).assertIsNotFocused()
             onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performSemanticsAction(SemanticsActions.OnClick)
             runOnIdle { shell.finishRemoval() }
@@ -424,7 +424,7 @@ class HomeUiTest {
     fun removalAsksBeforeItDeletes() {
         val intents = mutableListOf<ShellIntent>()
         ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.managing, intents::add) }) {
-            onNodeWithTag(HomeTags.remove("edge-admin")).performClick()
+            onNodeWithTag(HomeTags.remove("garage-admin")).performClick()
         }
         ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.removal, intents::add) }) {
             onNodeWithText("Remove homelab?").assertExists()
@@ -432,7 +432,7 @@ class HomeUiTest {
             mainClock.advanceTimeBy(400)
             onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performClick()
         }
-        assertEquals(listOf(ShellIntent.RequestRemoval(ClusterId("edge")), ShellIntent.ConfirmRemoval), intents)
+        assertEquals(listOf(ShellIntent.RequestRemoval(ClusterId("garage")), ShellIntent.ConfirmRemoval), intents)
     }
 
     /**
@@ -516,7 +516,7 @@ class HomeUiTest {
     fun everyActionOfHomeHasATouchTargetOf48Dp() {
         ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.removal, {}) }) {
             val minimum = with(density) { Dimensions.MinTouchTarget.toPx() }
-            val tags = listOf(ContextTags.ADD, HomeTags.MANAGE, HomeTags.remove("edge-admin"), HomeTags.remove("homelab"), HomeTags.CONFIRM_REMOVAL)
+            val tags = listOf(ContextTags.ADD, HomeTags.MANAGE, HomeTags.remove("garage-admin"), HomeTags.remove("homelab"), HomeTags.CONFIRM_REMOVAL)
             tags.forEach { tag ->
                 val target = onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
                 assertTrue(target.width >= minimum && target.height >= minimum, "$tag has a target of ${target.size}")
@@ -625,12 +625,12 @@ class HomeUiTest {
     fun theRailOpensAClusterInOneTapAndTheChipGoesBackToItsMachines() {
         val intents = mutableListOf<ShellIntent>()
         ScreenshotMatrix.render(expanded, content = { ShellScreen(ShellSamples.members, intents::add) }) {
-            onNodeWithTag(ContextTags.railCluster("edge-admin")).performClick()
+            onNodeWithTag(ContextTags.railCluster("garage-admin")).performClick()
             onNodeWithTag(ContextTags.CLUSTER).performClick()
             onNodeWithTag(ContextTags.HOME).performClick()
         }
         assertEquals(
-            listOf(ShellIntent.OpenCluster(ClusterId("edge")), ShellIntent.OpenCluster(ClusterId("homelab")), ShellIntent.GoHome),
+            listOf(ShellIntent.OpenCluster(ClusterId("garage")), ShellIntent.OpenCluster(ClusterId("homelab")), ShellIntent.GoHome),
             intents,
         )
     }

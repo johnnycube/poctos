@@ -40,7 +40,7 @@ has the room, as on a larger tablet or a desktop window.
 
 {{< screenshot src="feature-machines/members-and-machine/expanded-dark.png" alt="A tablet with the member list on the left, talos-worker-2 marked, and the machine talos-worker-2 on the right in two columns: status, version, memory and load beside the services" caption="The machine beside the member list" >}}
 
-{{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout: a rail with Home, the clusters basement, edge-admin and homelab, and Add cluster; the cluster list with role advice, certificate expiry and endpoints" caption="The rail on a tablet" >}}
+{{< screenshot src="feature-shell/home/expanded-dark.png" alt="Tablet layout: a rail with Home, the clusters basement, garage-admin and homelab, and Add cluster; the cluster list with role advice, certificate expiry and endpoints" caption="The rail on a tablet" >}}
 
 A log opens beside its machine in the same way: the machine moves to the left, with the row of the open log marked,
 and the log takes the right. Back returns to the machine beside the member list. A machine's disks, mounts and

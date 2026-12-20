@@ -183,10 +183,10 @@ class AddClusterUiTest {
         ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.contexts, intents::add, {}, {}) }) {
             onNodeWithText("The private key does not belong to the certificate.").assertExists()
             onNodeWithTag(AddClusterTags.context("old-laptop")).performScrollTo().performClick()
-            onNodeWithTag(AddClusterTags.context("edge-admin")).performScrollTo().performClick()
+            onNodeWithTag(AddClusterTags.context("garage-admin")).performScrollTo().performClick()
             onNodeWithTag(AddClusterTags.REVIEW).performScrollTo().performClick()
         }
-        assertEquals(listOf(AddClusterIntent.Toggle("edge-admin"), AddClusterIntent.Continue), intents)
+        assertEquals(listOf(AddClusterIntent.Toggle("garage-admin"), AddClusterIntent.Continue), intents)
     }
 
     /**
@@ -349,7 +349,7 @@ class AddClusterUiTest {
             onNodeWithText("stored only some of the clusters. For the others, import the talosconfig again", substring = true).assertExists()
             val stored = onNodeWithText("Stored", useUnmergedTree = true).getUnclippedBoundsInRoot()
             val notStored = onNodeWithText("Not stored", useUnmergedTree = true).getUnclippedBoundsInRoot()
-            listOf("homelab", "edge-admin").forEach {
+            listOf("homelab", "garage-admin").forEach {
                 val name = onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot()
                 assertTrue(name.top >= stored.bottom && name.bottom <= notStored.top, it)
             }

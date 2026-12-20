@@ -319,10 +319,10 @@ class TalosWritesTest {
     @Test
     fun aTicketOfAnotherClusterIsRefusedAndSpent() = runBlocking<Unit> {
         val lab = cluster("lab", TalosRole.ADMIN)
-        val edge = cluster("edge", TalosRole.ADMIN)
+        val garage = cluster("garage", TalosRole.ADMIN)
         openWindow(lab.id)
         val ticket = keptTicket(lab)
-        gateway(edge).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(ticket)) }
+        gateway(garage).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(ticket)) }
         gateway(lab).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(ticket)) }
         assertTrue(apid.requests.isEmpty())
     }

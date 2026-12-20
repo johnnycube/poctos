@@ -19,12 +19,12 @@ class ListSortStoreTest {
     @Test
     fun `an order is kept per cluster and replaced by the next one`() = runTest {
         clusters.save(Fixtures.cluster(id = "lab"))
-        clusters.save(Fixtures.cluster(id = "edge", name = "edge"))
+        clusters.save(Fixtures.cluster(id = "garage", name = "garage"))
         store.save(lab, SortedList.MEMBERS, ListSort("HOSTNAME", descending = false))
-        store.save(ClusterId("edge"), SortedList.MEMBERS, ListSort("STATUS", descending = true))
+        store.save(ClusterId("garage"), SortedList.MEMBERS, ListSort("STATUS", descending = true))
         store.save(lab, SortedList.MEMBERS, ListSort("HOSTNAME", descending = true))
         assertEquals(ListSort("HOSTNAME", true), store.find(lab, SortedList.MEMBERS))
-        assertEquals(ListSort("STATUS", true), store.find(ClusterId("edge"), SortedList.MEMBERS))
+        assertEquals(ListSort("STATUS", true), store.find(ClusterId("garage"), SortedList.MEMBERS))
         assertEquals(2, db.rows("list_sort"))
     }
 

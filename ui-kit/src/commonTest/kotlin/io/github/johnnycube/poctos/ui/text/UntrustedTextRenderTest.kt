@@ -32,8 +32,8 @@ class UntrustedTextRenderTest {
     /** A host or an address wraps after a dot or a colon, not inside a label, when it is longer than its line. */
     @Test
     fun aHostMayBreakAfterItsDotsAndColons() {
-        val rendered = render(UntrustedString.of("edge.example.invalid:50000"), SpanStyle(), omitted = null)
-        assertEquals("\u2068edge.\u200Bexample.\u200Binvalid:\u200B50000\u2069", rendered.text)
+        val rendered = render(UntrustedString.of("garage.example.invalid:50000"), SpanStyle(), omitted = null)
+        assertEquals("\u2068garage.\u200Bexample.\u200Binvalid:\u200B50000\u2069", rendered.text)
     }
 
     /** A list keeps its spaces as the only breaks, so an address is not split while a space would do. */

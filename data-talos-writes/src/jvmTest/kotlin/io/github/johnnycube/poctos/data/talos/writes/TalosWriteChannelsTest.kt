@@ -283,7 +283,7 @@ class TalosWriteChannelsTest {
     @Test
     fun aTicketForAnotherClusterIdGoesNowhere() = runTest {
         val connection = FakeConnection(talos)
-        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket(), connection, ClusterId("edge")))
+        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket(), connection, ClusterId("garage")))
         assertEquals(0, connection.reads)
         assertTrue(calls.isEmpty())
     }

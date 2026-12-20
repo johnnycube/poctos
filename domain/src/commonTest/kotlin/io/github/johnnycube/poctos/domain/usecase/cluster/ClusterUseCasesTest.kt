@@ -123,7 +123,7 @@ class ImportClustersTest {
                 vault.put(ref, secret).also { written.await() }
         }
         val import = ImportClusters(ClusterStore(clusters, slowVault), SequentialIds(), time)
-        val running = launch { import(listOf(Fixtures.context("lab"), Fixtures.context("edge"))) }
+        val running = launch { import(listOf(Fixtures.context("lab"), Fixtures.context("garage"))) }
         runCurrent()
         running.cancel()
         written.complete(Unit)
@@ -166,7 +166,7 @@ class PreviewTalosconfigTest {
     @Test
     fun marksContextsThatAreAlreadyStored() = runTest {
         val reader = FakeTalosconfigReader(
-            Outcome.Success(TalosconfigPreview("lab", listOf(Fixtures.context(name = "lab"), Fixtures.context(name = "edge")))),
+            Outcome.Success(TalosconfigPreview("lab", listOf(Fixtures.context(name = "lab"), Fixtures.context(name = "garage")))),
         )
         val preview = PreviewTalosconfig(reader, FakeClusterRepository(listOf(Fixtures.cluster(name = "lab"))))
         val result = (preview(TalosconfigText(SecretValue("yaml"))) as Outcome.Success).value

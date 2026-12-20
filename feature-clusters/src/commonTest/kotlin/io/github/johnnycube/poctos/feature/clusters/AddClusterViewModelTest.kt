@@ -212,14 +212,14 @@ class AddClusterViewModelTest {
     @Test
     fun anImportThatALockCutShortSaysWhatItStored() = runTest {
         val slow = SlowVault(vault, "id-2", first = false)
-        val add = importing(slow, "lab", "edge", "attic")
+        val add = importing(slow, "lab", "garage", "attic")
         lock()
         slow.go.complete(Unit)
-        assertEquals(AddClusterState(importCut = ImportCut(listOf("lab", "edge"), listOf("attic"))), add.state.value)
-        assertEquals(listOf("edge", "lab"), clusters.all.map { it.name })
+        assertEquals(AddClusterState(importCut = ImportCut(listOf("lab", "garage"), listOf("attic"))), add.state.value)
+        assertEquals(listOf("garage", "lab"), clusters.all.map { it.name })
         assertTrue(navigator.stack.value.routes.last() == Route.AddCluster, "nothing navigates")
         vault.unlock()
-        assertEquals(ImportCut(listOf("lab", "edge"), listOf("attic")), add.state.value.importCut, "there after the unlock")
+        assertEquals(ImportCut(listOf("lab", "garage"), listOf("attic")), add.state.value.importCut, "there after the unlock")
         vault.lock()
         assertEquals(AddClusterState(), add.state.value, "it was there to read: the next lock takes it away")
     }
@@ -228,11 +228,11 @@ class AddClusterViewModelTest {
     @Test
     fun aPutTheLockOvertookIsNotStored() = runTest {
         val slow = SlowVault(vault, "id-2", first = true)
-        val add = importing(slow, "lab", "edge")
+        val add = importing(slow, "lab", "garage")
         lock()
         slow.go.complete(Unit)
         vault.unlock()
-        assertEquals(AddClusterState(importCut = ImportCut(listOf("lab"), listOf("edge"))), add.state.value)
+        assertEquals(AddClusterState(importCut = ImportCut(listOf("lab"), listOf("garage"))), add.state.value)
         assertEquals(1, vault.entries.size)
     }
 
@@ -272,13 +272,13 @@ class AddClusterViewModelTest {
             override suspend fun put(ref: VaultRef, secret: VaultSecret): Outcome<Unit> =
                 if ("id-2" in ref.value) Outcome.Failure(TalosFailure.VaultLocked) else vault.put(ref, secret)
         }
-        reader.result = Outcome.Success(TalosconfigPreview(null, listOf(Fixtures.context("lab"), Fixtures.context("edge"))))
+        reader.result = Outcome.Success(TalosconfigPreview(null, listOf(Fixtures.context("lab"), Fixtures.context("garage"))))
         val add = viewModel(early)
         add.onIntent(AddClusterIntent.Loaded(text))
-        listOf("lab", "edge").forEach { add.onIntent(AddClusterIntent.Toggle(it)) }
+        listOf("lab", "garage").forEach { add.onIntent(AddClusterIntent.Toggle(it)) }
         add.onIntent(AddClusterIntent.Continue)
         add.onIntent(AddClusterIntent.Import)
-        val cut = ImportCut(listOf("lab"), listOf("edge"))
+        val cut = ImportCut(listOf("lab"), listOf("garage"))
         assertEquals(cut, add.state.value.importCut)
         heard.value = VaultState.Locked
         assertEquals(cut, add.state.value.importCut)
@@ -319,7 +319,7 @@ class AddClusterViewModelTest {
     @Test
     fun anImportTheUserLeftSaysNothing() = runTest {
         val slow = SlowVault(vault, "id-1", first = false)
-        val add = importing(slow, "lab", "edge")
+        val add = importing(slow, "lab", "garage")
         navigator.navigate(Route.Home)
         slow.go.complete(Unit)
         assertEquals(AddClusterState(), add.state.value)

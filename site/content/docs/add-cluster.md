@@ -132,7 +132,7 @@ A context that cannot work says why and cannot be chosen:
 - it signs in through Omni, names a cluster for Omni to route to, or signs in another way than with a client
   certificate: see [Omni](#omni).
 
-{{< screenshot src="feature-clusters/add-contexts/compact-dark.png" alt="Choose contexts: four contexts, homelab chosen as read-only, edge-admin can reset the cluster, old-laptop blocked because its private key does not belong to the certificate, basement can change machines with an expired certificate" caption="Choose contexts" >}}
+{{< screenshot src="feature-clusters/add-contexts/compact-dark.png" alt="Choose contexts: four contexts, homelab chosen as read-only, garage-admin can reset the cluster, old-laptop blocked because its private key does not belong to the certificate, basement can change machines with an expired certificate" caption="Choose contexts" >}}
 
 ## Review before import
 
@@ -235,7 +235,7 @@ To remove a cluster, tap **Manage** on Home: every cluster then shows **Remove**
 the cluster and its client certificate and key from the phone. The cluster itself is not touched. **Done**, or Back,
 returns Home to its normal list, where a tap opens a cluster.
 
-{{< screenshot src="feature-shell/home-managing/compact-dark.png" alt="Home while managing: the title with Done, and the clusters basement, edge-admin and homelab, each with a Remove button" caption="Manage shows Remove on every cluster" >}}
+{{< screenshot src="feature-shell/home-managing/compact-dark.png" alt="Home while managing: the title with Done, and the clusters basement, garage-admin and homelab, each with a Remove button" caption="Manage shows Remove on every cluster" >}}
 
 ## What is stored
 

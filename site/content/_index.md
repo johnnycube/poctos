@@ -124,8 +124,8 @@ screens:
     shot: feature-shell/home/expanded
     ratio: "1280/400"
     alt: >-
-      Tablet layout: a rail on the left with the clusters basement, edge-admin and homelab, and the cluster list with
-      the role of each certificate and its endpoints: basement can change machines, edge-admin can reset the cluster
+      Tablet layout: a rail on the left with the clusters basement, garage-admin and homelab, and the cluster list with
+      the role of each certificate and its endpoints: basement can change machines, garage-admin can reset the cluster
       and its certificate has expired, homelab is read-only
     caption: >-
       Home on a tablet. Each cluster shows what its certificate could do and, where the app knows the date, when it
@@ -153,7 +153,7 @@ screens:
       caption: Review before import
     - shot: feature-shell/home/compact
       alt: >-
-        Clusters on Home: basement can change machines, edge-admin can reset the cluster and has an expired
+        Clusters on Home: basement can change machines, garage-admin can reset the cluster and has an expired
         certificate, homelab is read-only
       caption: Home, with the role of each certificate
 

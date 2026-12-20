@@ -675,7 +675,7 @@ class MembersViewModelTest {
 
     @Test
     fun aClusterOnTwoVersionsNamesBoth() = runTest {
-        val skew = viewModel(DemoTalos.edge.id).state.value.versionSkew
+        val skew = viewModel(DemoTalos.garage.id).state.value.versionSkew
         assertEquals(listOf(VersionShare("v1.14.6", 1), VersionShare("v1.14.7", 1)), skew)
     }
 

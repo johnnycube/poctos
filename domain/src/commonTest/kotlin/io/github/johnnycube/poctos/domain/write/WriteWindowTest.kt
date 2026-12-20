@@ -28,7 +28,7 @@ class WriteWindowTest {
     private val authority = TestWriteAuthority(time, clusters = clusters)
     private val window = authority.window
     private val lab = ClusterId("lab")
-    private val edge = ClusterId("edge")
+    private val garage = ClusterId("garage")
     private val target = WriteTarget("10.0.0.1", "talos-worker-1", controlPlane = false)
     private val reboot = MachineWrite("10.0.0.1", MachineAction.Reboot)
 
@@ -70,7 +70,7 @@ class WriteWindowTest {
     @Test
     fun windowsArePerCluster() {
         open(lab)
-        assertFalse(window.isOpen(edge))
+        assertFalse(window.isOpen(garage))
         window.close(lab)
         assertFalse(window.isOpen(lab))
     }
@@ -86,7 +86,7 @@ class WriteWindowTest {
     @Test
     fun closeAllClosesEveryWindow() {
         open(lab)
-        open(edge)
+        open(garage)
         window.closeAll()
         assertTrue(window.windows.value.isEmpty())
     }
@@ -149,7 +149,7 @@ class WriteWindowTest {
         open()
         clusters.save(Fixtures.cluster(id = "lab", roles = Fixtures.roles(TalosRole.READER)))
         assertEquals(NotSentReason.NOT_ALLOWED, window.mint().reason())
-        assertEquals(NotSentReason.SESSION, window.mint(cluster = edge).reason(), "a cluster the window does not know")
+        assertEquals(NotSentReason.SESSION, window.mint(cluster = garage).reason(), "a cluster the window does not know")
     }
 
     @Test
@@ -180,7 +180,7 @@ class WriteWindowTest {
             "another node" to confirmed(machine = target.copy(node = "10.0.0.2")),
             "another hostname" to confirmed(machine = target.copy(hostname = "talos-worker-2"), text = target.hostname),
             "another type" to confirmed(machine = target.copy(controlPlane = true)),
-            "another registration" to confirmed(cluster = edge),
+            "another registration" to confirmed(cluster = garage),
         )
         for ((what, other) in others) assertEquals(NotSentReason.NOT_CONFIRMED, window.mint(confirmation = other).reason(), what)
         val shutdown = others.getValue("the other action")
@@ -249,6 +249,6 @@ class WriteWindowTest {
         stored.endpoints.forEach { assertTrue(ticket.server.admits(ConfirmedServer.normalised(it)!!), it) }
         assertFalse(ticket.server.admits("10.9.9.9:50000"))
         // A forged ticket for a cluster its window does not know goes nowhere.
-        stored.endpoints.forEach { assertFalse(TestWriteAuthority(time).ticket(edge, reboot).server.admits(ConfirmedServer.normalised(it)!!)) }
+        stored.endpoints.forEach { assertFalse(TestWriteAuthority(time).ticket(garage, reboot).server.admits(ConfirmedServer.normalised(it)!!)) }
     }
 }

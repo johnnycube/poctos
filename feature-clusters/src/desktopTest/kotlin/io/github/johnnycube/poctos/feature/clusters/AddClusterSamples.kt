@@ -8,7 +8,7 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 
 internal object AddClusterSamples {
     private val homelab = Fixtures.context("homelab", endpoints = listOf("192.168.10.11", "192.168.10.12", "192.168.10.13"))
-    private val admin = Fixtures.context("edge-admin", roles = Fixtures.roles(TalosRole.ADMIN), endpoints = listOf("edge.example.invalid"))
+    private val admin = Fixtures.context("garage-admin", roles = Fixtures.roles(TalosRole.ADMIN), endpoints = listOf("garage.example.invalid"))
     private val operator = Fixtures.context(
         "basement",
         roles = Fixtures.roles(TalosRole.OPERATOR, TalosRole.READER),
@@ -29,7 +29,7 @@ internal object AddClusterSamples {
     val sourceFailed = AddClusterState(failure = TalosFailure.InvalidTalosconfig("expected a mapping at line 1"))
 
     /** What a lock left of an import of three. */
-    val importCutSome = AddClusterState(importCut = ImportCut(stored = listOf("homelab", "edge-admin"), notStored = listOf("basement")))
+    val importCutSome = AddClusterState(importCut = ImportCut(stored = listOf("homelab", "garage-admin"), notStored = listOf("basement")))
     val importCutNone = AddClusterState(importCut = ImportCut(stored = emptyList(), notStored = listOf("homelab")))
     val importCutAll = AddClusterState(importCut = ImportCut(stored = listOf("homelab"), notStored = emptyList()))
 
@@ -72,7 +72,7 @@ internal object AddClusterSamples {
     val reviewMixed = AddClusterState(
         step = AddClusterStep.REVIEW,
         contexts = listOf(admin, operator, noRole),
-        selected = setOf("edge-admin", "basement", "custom"),
+        selected = setOf("garage-admin", "basement", "custom"),
     )
 
     /** A role of Talos 1.15 that may write, and one poctos does not know, each beside os:reader. */

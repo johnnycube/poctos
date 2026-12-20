@@ -33,7 +33,7 @@ class OpenWriteWindowTest {
 
     @Test
     fun aProofForAnotherClusterOpensNothing() = runTest {
-        assertEquals(OpenWriteWindow.Result.ProofRejected, open(lab, proof(ClusterId("edge"))))
+        assertEquals(OpenWriteWindow.Result.ProofRejected, open(lab, proof(ClusterId("garage"))))
         assertFalse(window.isOpen(lab))
     }
 

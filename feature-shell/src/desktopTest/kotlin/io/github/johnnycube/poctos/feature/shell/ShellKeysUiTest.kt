@@ -245,7 +245,7 @@ class ShellKeysUiTest {
     /** What is saved of the focus names a cluster by its id, in Home's rows and in the rail. */
     @Test
     fun noNameOfAClusterIsSavedWithTheFocus() {
-        val name = "edge-admin"
+        val name = "garage-admin"
         for (place in listOf(HomeTags.cluster(name), HomeTags.remove(name), ContextTags.railCluster(name))) {
             val state = if (place == HomeTags.remove(name)) ShellSamples.managing else ShellSamples.home
             runDesktopComposeUiTest(width = 1280, height = 800) {
@@ -260,7 +260,7 @@ class ShellKeysUiTest {
                 }
                 while (focusedControl() != place) press(Key.Tab)
                 val saved = tester.savedText()
-                assertTrue("edge" in saved, "the place is not saved at all: $saved")
+                assertTrue("garage" in saved, "the place is not saved at all: $saved")
                 assertFalse(name in saved, "$place: $saved")
             }
         }

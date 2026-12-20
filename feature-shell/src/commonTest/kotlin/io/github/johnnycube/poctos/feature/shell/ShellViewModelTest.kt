@@ -47,8 +47,8 @@ import kotlin.time.Instant
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShellViewModelTest {
     private val lab = Fixtures.cluster(id = "lab", name = "homelab")
-    private val edge = Fixtures.cluster(id = "edge", name = "edge", roles = Fixtures.roles(TalosRole.ADMIN))
-    private val clusters = FakeClusterRepository(listOf(lab, edge))
+    private val garage = Fixtures.cluster(id = "garage", name = "garage", roles = Fixtures.roles(TalosRole.ADMIN))
+    private val clusters = FakeClusterRepository(listOf(lab, garage))
     private val vault = FakeCredentialVault()
     private val sessions = FakeClusterSessions()
     private val time = TestTime(Instant.parse("2026-12-05T10:00:00Z"))
@@ -77,7 +77,7 @@ class ShellViewModelTest {
         val shell = viewModel()
         val state = shell.state.value
         assertTrue(state.ready)
-        assertEquals(listOf("edge", "homelab"), state.clusters.map { it.badge.name })
+        assertEquals(listOf("garage", "homelab"), state.clusters.map { it.badge.name })
         assertEquals(listOf(RoleAdvice.ADMIN, RoleAdvice.READ_ONLY), state.clusters.map { it.badge.advice })
         assertEquals(listOf("os:reader"), state.clusters[1].badge.roles)
         assertEquals(emptyList(), state.clusters[1].certificateNotices)
@@ -209,7 +209,7 @@ class ShellViewModelTest {
 
         shell.onIntent(ShellIntent.RequestRemoval(lab.id))
         shell.onIntent(ShellIntent.ConfirmRemoval)
-        assertEquals(listOf(edge.id), clusters.all.map { it.id })
+        assertEquals(listOf(garage.id), clusters.all.map { it.id })
         assertTrue(lab.vaultRef in vault.deleted)
         assertEquals(DrillStack(Route.Home), shell.state.value.stack)
     }
@@ -219,7 +219,7 @@ class ShellViewModelTest {
     fun noScreenOfAClusterRemovedElsewhereStaysOpen() = runTest {
         val shell = viewModel()
         shell.onIntent(ShellIntent.OpenCluster(lab.id))
-        clusters.remove(edge.id)
+        clusters.remove(garage.id)
         assertEquals(Route.Members(lab.id), shell.state.value.stack.top, "another cluster's end leaves it open")
         clusters.remove(lab.id)
         assertEquals(DrillStack(Route.Home), shell.state.value.stack)
@@ -274,10 +274,10 @@ class ShellViewModelTest {
         shell.onIntent(ShellIntent.StartManaging)
         shell.onIntent(ShellIntent.RequestRemoval(lab.id))
         shell.onIntent(ShellIntent.ConfirmRemoval)
-        assertEquals(listOf("edge"), shell.state.value.clusters.map { it.badge.name })
+        assertEquals(listOf("garage"), shell.state.value.clusters.map { it.badge.name })
         assertTrue(shell.state.value.managing, "the next cluster can be removed without starting again")
 
-        shell.onIntent(ShellIntent.RequestRemoval(edge.id))
+        shell.onIntent(ShellIntent.RequestRemoval(garage.id))
         shell.onIntent(ShellIntent.ConfirmRemoval)
         assertTrue(shell.state.value.clusters.isEmpty())
         assertFalse(shell.state.value.managing, "nothing is left to manage")
@@ -327,11 +327,11 @@ class ShellViewModelTest {
         val first = viewModel(saved)
         first.onIntent(ShellIntent.OpenCluster(lab.id))
         first.navigator.drill(Route.Machine(lab.id, "192.168.10.11", "talos-cp-1", controlPlane = true))
-        first.onIntent(ShellIntent.RequestRemoval(edge.id))
+        first.onIntent(ShellIntent.RequestRemoval(garage.id))
 
         val restored = viewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
         assertEquals(first.state.value.stack, restored.state.value.stack)
-        assertEquals(edge.id, restored.state.value.confirmRemoval?.badge?.id)
+        assertEquals(garage.id, restored.state.value.confirmRemoval?.badge?.id)
     }
 
     @Test
@@ -372,16 +372,16 @@ class ShellViewModelTest {
     @Test
     fun anOpenWriteWindowCountsDownOnItsCluster() = runTest {
         val shell = viewModel()
-        assertNull(shell.state.value.rail.clusters.first { it.id == edge.id }.writeWindowLeft)
-        val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(edge.id)) as Outcome.Success).value
-        authority().openWriteWindow(edge.id, proof)
-        shell.onIntent(ShellIntent.OpenCluster(edge.id))
+        assertNull(shell.state.value.rail.clusters.first { it.id == garage.id }.writeWindowLeft)
+        val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(garage.id)) as Outcome.Success).value
+        authority().openWriteWindow(garage.id, proof)
+        shell.onIntent(ShellIntent.OpenCluster(garage.id))
         assertEquals(10.minutes, shell.state.value.bar.cluster?.writeWindowLeft)
-        assertEquals(10.minutes, shell.state.value.clusters.first { it.badge.id == edge.id }.badge.writeWindowLeft)
+        assertEquals(10.minutes, shell.state.value.clusters.first { it.badge.id == garage.id }.badge.writeWindowLeft)
         assertNull(shell.state.value.clusters.first { it.badge.id == lab.id }.badge.writeWindowLeft)
         testScheduler.advanceTimeBy(61.seconds)
         testScheduler.runCurrent()
-        assertEquals(10.minutes - 61.seconds, shell.state.value.rail.clusters.first { it.id == edge.id }.writeWindowLeft)
+        assertEquals(10.minutes - 61.seconds, shell.state.value.rail.clusters.first { it.id == garage.id }.writeWindowLeft)
         testScheduler.advanceTimeBy(9.minutes)
         testScheduler.runCurrent()
         assertNull(shell.state.value.bar.cluster?.writeWindowLeft)

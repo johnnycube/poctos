@@ -19,9 +19,9 @@ internal object ShellSamples {
         nodes = listOf("192.168.10.11"),
         certificateNotAfter = Instant.parse("2027-12-01T09:00:00Z"),
     )
-    private val edge = ClusterRow(
-        ClusterBadge(ClusterId("edge"), "edge-admin", RoleAdvice.ADMIN, listOf("os:admin")),
-        endpoints = listOf("edge.example.invalid:50000"),
+    private val garage = ClusterRow(
+        ClusterBadge(ClusterId("garage"), "garage-admin", RoleAdvice.ADMIN, listOf("os:admin")),
+        endpoints = listOf("garage.example.invalid:50000"),
         nodes = listOf("10.40.0.11"),
         certificateNotAfter = Instant.parse("2026-11-30T09:00:00Z"),
         certificateNotices = listOf(
@@ -36,7 +36,7 @@ internal object ShellSamples {
         certificateNotAfter = Instant.parse("2026-12-20T09:00:00Z"),
         certificateNotices = listOf(CertificateNotice(CertificateKind.CLIENT, Instant.parse("2026-12-20T09:00:00Z"), expired = false)),
     )
-    val rows = listOf(basement, edge, homelab)
+    val rows = listOf(basement, garage, homelab)
 
     /** Endpoints written as URLs, shown as the addresses dialled, the port of each one added. */
     val behindProxy = ClusterRow(

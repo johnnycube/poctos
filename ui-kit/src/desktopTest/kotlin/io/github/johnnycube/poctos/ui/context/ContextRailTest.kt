@@ -25,7 +25,7 @@ class ContextRailTest {
      */
     @Test
     fun theFocusStaysOnItsClusterWhenOneAboveIsRemoved() = runDesktopComposeUiTest(width = 400, height = 800) {
-        var clusters by mutableStateOf(listOf("homelab", "edge", "lab", "staging").map(::badge))
+        var clusters by mutableStateOf(listOf("homelab", "garage", "lab", "staging").map(::badge))
         setContent {
             PoctosTheme { ContextRail(ContextBarState(), RailState(clusters), ContextBarActions()) }
         }
