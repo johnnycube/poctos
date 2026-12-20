@@ -290,19 +290,25 @@ adb shell rm /sdcard/Download/reader-talosconfig.yaml
 
 The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
-Last run: 19 December 2026, for 0.7.0, built against talos-kmp `v0.7.0`. `verifyMinifiedIsRelease` passed, executed, not restored
-from the cache. API 37 emulator, Talos v1.14.7 in docker with one control plane and one worker. The build was installed over 0.6.0
-with an `os:reader` and an `os:admin` import of the cluster: one prompt, both were still there and loaded. Members with the
-cluster health, the control plane machine with etcd, and the kernel log and a service log loaded and followed, also after a lock
-with the log open. The QR import read the talosconfig from the emulator's camera, which was given a picture, and its machines
-loaded. A reboot and a shutdown of the worker were confirmed by typing the hostname and by touch: one write each, counted in the
-node's log and refused, as Talos does in docker. Six wrong, partial or longer names sent nothing. With TalkBack, two refreshes 1.2
-seconds or more apart were each said, at one second or less only one; a write window closed and opened again within about three
-seconds was said with its new time; a followed kernel log left TalkBack on its line for two minutes. After the screen lock was
-removed, **Reset vault** left no cluster, and a new import worked. The `grep` printed nothing. The app's log held three of Bouncy
-Castle's `internal_error(80)` alerts with `SocketException: Software caused connection abort`, and no address, host name or
-certificate. Not run this time: Talos 1.15, the copy and the camera after the power key, a write by Enter, by Space or with
-TalkBack; the run for 0.6.0 on 15 and 16 December 2026 had them.
+Last run: 20 December 2026, for 0.8.0, built against talos-kmp `v0.7.0`. `verifyMinifiedIsRelease` passed, executed, not restored
+from the cache. API 37 emulator, Talos v1.14.7 in docker with one control plane and one worker. The full walk ran on commit
+b6fc65a8, a shorter one on d65fbb10, installed over it, and the turns of the device on a24d1f90; the release adds only texts to
+that. On b6fc65a8: installed over 0.7.0 with an `os:reader` and an `os:admin` import, one prompt, both were still there and
+loaded. Members with the cluster health, the control plane machine with etcd, and a service log and the kernel log loaded and
+followed, also after a lock with the log open. The QR import read the talosconfig from the emulator's camera, which was given a
+picture. A reboot and a shutdown of the worker were confirmed by typing the hostname: one write each, counted in the node's log
+and refused, as Talos does in docker. Seven wrong, partial, longer or empty names sent nothing, nor did the death of the process
+with the sheet open. With TalkBack the member list and the sheet were read, and the age of the answers was not said by itself in
+100 seconds. On d65fbb10: the clusters loaded after the update, the kernel log followed through a lock, one reboot was one write,
+a wrong name sent nothing, and a cluster was removed. A talosconfig with two addresses in one entry of `nodes` was refused with
+the entry named, and a cluster stored with one by 0.7.0, which crashed there, opened with a warning. A worker with a comma in its
+hostname was listed and opened. After the screen lock was removed, **Reset vault** left no cluster, and a new import worked. On
+a24d1f90: in 7 of 7 turns with a half-typed hostname the keyboard, the cursor and the text stayed, and a reboot confirmed after a
+turn was one write. The start screen was looked at in light and dark on an earlier build with the same theme. The `grep` found no
+crash of 0.8.0, only those of the test tool and the one of 0.7.0 above. The app's log held six of Bouncy Castle's
+`internal_error(80)` alerts with `SocketException: Software caused connection abort`, and no address, host name or certificate.
+Not run this time: Talos 1.15, a machine with an empty hostname or no usable address, removing a cluster while its write is
+followed, and TalkBack after the last change.
 
 The same walk was done for every release since 0.1.1. What the earlier ones showed beside that: a copy made in another app is
 left alone, a QR code that holds no talosconfig is refused, and each lock by screen off, also right after a tap on Refresh and
