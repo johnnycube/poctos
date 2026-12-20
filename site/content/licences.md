@@ -5,7 +5,7 @@ description: The licence of poctos and the licences of the software and fonts th
 
 poctos and this website are licensed under the
 [Apache License 2.0](/licenses/Apache-2.0.txt) (full text).
-The source will be published with poctos 1.0.
+The source is on [GitHub](https://github.com/johnnycube/poctos).
 
 poctos is provided as is, without warranty. It is developed with the best intentions and with security in mind, but
 no guarantees are given.

@@ -75,15 +75,13 @@ None of these is part of 1.0, and some may never come:
 
 ## Distribution and signing
 
-The repository becomes public with 1.0.0; until then it stays private.
-
 | Channel | When | Signed with |
 | --- | --- | --- |
 | GitHub Releases, followed by Obtainium | Today; Obtainium is not tried yet | poctos's release key (`docs/RELEASING.md`). It is not pock8s's key |
-| F-Droid | Once the repository is public. Not part of 1.0 | The same release key. With a reproducible build (`docs/RELEASING.md`, "Reproduce a release") F-Droid can build the app from source and ship the APK that carries the same signature |
+| F-Droid | After 1.0 | The same release key. With a reproducible build (`docs/RELEASING.md`, "Reproduce a release") F-Droid can build the app from source and ship the APK that carries the same signature |
 | Google Play | Not part of 1.0. It can follow later | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
 
-GitHub Releases with Obtainium are the first-class channel today, and F-Droid joins it once the repository is public.
+GitHub Releases with Obtainium are the first-class channel today, and F-Droid is to join it after 1.0.
 Both carry the same signature.
 
 Google Play is not part of 1.0. If it follows, it gets its own signing key; the release key is never handed to

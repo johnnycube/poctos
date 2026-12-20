@@ -134,11 +134,10 @@ builds strip the app's log calls. See [Privacy](/privacy/).
 ## Report a vulnerability
 
 Please report vulnerabilities privately, through the contact on the
-[imprint page](https://johanneskueber.com/imprint/). The repository is private for now, so GitHub's private
-vulnerability reporting is not open to you. Say in the first message that it is a security report and keep the
+[imprint page](https://johanneskueber.com/imprint/). Say in the first message that it is a security report and keep the
 details to the reply.
 {{% source-public %}}
-Once the source is public, you can also use GitHub's private vulnerability reporting: open the repository's
+You can also use GitHub's private vulnerability reporting: open the repository's
 **Security** tab and choose **Report a vulnerability**
 ([github.com/johnnycube/poctos/security/advisories/new](https://github.com/johnnycube/poctos/security/advisories/new)).
 The full policy is in

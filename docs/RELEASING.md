@@ -5,7 +5,7 @@ follow. The maintainer builds, signs and publishes the APK on their own computer
 publishes one, and the signing key is not on GitHub. `.github/workflows/verify-release.yml`, started by hand, builds a tag
 again and compares the result with the published APK. Nothing is published to a store.
 
-F-Droid is not part of 1.0: it follows once the repository is public, and then carries the same signature as the GitHub
+F-Droid is not part of 1.0: it is to follow later, and then carries the same signature as the GitHub
 releases, through reproducible builds (`docs/ROADMAP.md`, "Distribution and signing"). Google Play is not part of 1.0. If
 it follows later, it gets its own key, Play App Signing with a key that Google generates plus a separate upload key; the
 release key below is never uploaded to Google.
@@ -79,20 +79,10 @@ uninstall, which deletes the vault and all imported clusters. A leaked key lets 
   signing lineage that the v3 scheme carries lets installed apps accept updates signed with the new key. A lost key
   cannot be recovered or rotated.
 
-## The one secret
+## No secret
 
-The workflows know one secret (Settings, Secrets and variables, Actions), and only while talos-kmp is private:
-`TALOS_KMP_DEPLOY_KEY`, the private half of a read-only deploy key of johnnycube/talos-kmp. `ci.yml` and
-`verify-release.yml` check the library out with it. A pull request from a fork does not get it ("CI").
-
-```
-ssh-keygen -t ed25519 -N "" -C "poctos CI, read-only" -f talos-kmp-deploy
-gh repo deploy-key add talos-kmp-deploy.pub --repo johnnycube/talos-kmp --title "poctos CI (read-only)"
-gh secret set TALOS_KMP_DEPLOY_KEY --repo johnnycube/poctos < talos-kmp-deploy
-shred -u talos-kmp-deploy talos-kmp-deploy.pub
-```
-
-`gh repo deploy-key add` creates a read-only key unless `--allow-write` is given; do not give it.
+The workflows know no secret. Both repositories are public, so a workflow's own token reads everything it needs, and the release key
+is not on GitHub.
 
 ## Release steps
 
@@ -246,8 +236,7 @@ cd poctos
 tools/compare-apks.py "<the downloaded>/poctos-$V.apk" .
 ```
 
-Both repositories must be open to you, and they are private until 1.0. The last line must print
-`IDENTICAL apart from the signature`. `tools/compare-apks.py` (Python 3, nothing else) takes two APKs, or a checkout
+The last line must print `IDENTICAL apart from the signature`. `tools/compare-apks.py` (Python 3, nothing else) takes two APKs, or a checkout
 with one release APK built in it, and otherwise names each file that differs: in content, compression, time, mode,
 order or alignment. It leaves out the signing block, the zeros that align it and the offset it moves, and refuses a
 signing block that holds anything but signatures. It does not check who signed: that is `apksigner verify` under
@@ -482,15 +471,14 @@ is no GitHub release for it.
 
 1. Write `docs/releases/v1.0.0.md`. It is the website's first release page, so it says what poctos 1.0.0 does and nothing of
    0.x. The home page links to it, and `site/check-offline.sh` fails after the cut without it.
-2. Change what is said of a private repository; the list is below.
-3. Read `site/content` for what else stops being true, above all `docs/not-yet.md` ("What was tested, and how"),
+2. Read `site/content` for what else stops being true, above all `docs/not-yet.md` ("What was tested, and how"),
    `docs/roadmap.md` (the Talos versions and their date), `accessibility.md` and the rows of `_index.md`:
 
    ```
    grep -rnE '[Nn]ot yet|not been tried|\b0\.[0-9]|\b1\.0|[Pp]lanned|2026' site/content
    ```
 
-4. Cut, remove the preview's layouts of the time before 1.0.0, check, and add everything:
+3. Cut, remove the preview's layouts of the time before 1.0.0, check, and add everything:
 
    ```
    site/shared/versions.py cut 1.0.0
@@ -505,38 +493,7 @@ host had. The workflow refuses the tag when the cut is missing: then cut, push t
 hand, as a tag is never moved. Between the release commit and the tag it deploys nothing, also not by hand; `versions.py
 labels` then says "there is no tag v1.0.0 yet".
 
-The website follows the tag by itself, and its links to GitHub work only once the repository is public.
-
-**What is said of a private repository.** It stays until 1.0.0. All of it, found with
-
-```
-grep -rnEi 'private (repo|for now)|(is|are|stay) private|private until|still private|sourcePublic|source-public|(will be|is) published|(repository|source) (is|goes|becomes) public|be open to you' \
-  --exclude-dir=releases \
-  site/content site/layouts site/hugo.yaml README.md SECURITY.md CONTRIBUTING.md docs .github feature-shell/src/commonMain/composeResources
-```
-
-| Where | What | On the day |
-| --- | --- | --- |
-| `site/hugo.yaml`, `params.sourcePublic` | `false`, with its comments | `true`: shows the `source-public` blocks, the footer's link and the source in `llms.txt` |
-| `site/hugo.yaml`, `menu.main` | The GitHub entry, kept in the comment at `sourcePublic` | Restore it |
-| `site/hugo.yaml`, `params.seo` | "While the source is private ... add codeRepository" | Add `codeRepository` to `software`, remove the sentence |
-| `site/layouts/_partials/custom/footer.html` | "The source will be published with poctos 1.0." | Remove it. `AboutTextTest` reads this file, so run `./gradlew build` |
-| `site/content/licences.md`, first paragraph | "The source will be published with poctos 1.0." | Link to the repository |
-| `site/content/docs/app-licences.md`, "The licences" | "its source will be published with poctos 1.0" | The same |
-| `site/content/docs/install.md`, "Obtainium" | The note that Obtainium needs a GitHub token | Remove it |
-| `site/content/security.md`, "Report a vulnerability" | "The repository is private for now, so ... is not open to you", and "Once the source is public" in the `source-public` block | Remove the first; begin the second with "You can also use" |
-| `site/content/_index.md`, row "Store listing" | "F-Droid follows once the repository is public", "F-Droid after the repository is public" | "F-Droid is to follow" |
-| `site/content/docs/roadmap.md`, "Where to get it" | "F-Droid is to follow once the repository is public" | The same |
-| `site/content/accessibility.md`, `security.md` | `source-public` blocks | Nothing: they show by themselves |
-| `licences_intro` in `feature-shell`'s `strings.xml` | "The source is published with poctos 1.0." | True from that day; say it without the version if you like. Its goldens change with it |
-| `README.md`, "What it does not do yet", "Build", "License" | F-Droid; "Both repositories are private until 1.0."; "The source will be published with poctos 1.0." | Change all three |
-| This document | F-Droid at the top; talos-kmp's deploy key in "The one secret" and "CI"; "Both repositories must be open to you" in "Reproduce a release"; this section | Change them; the deploy key goes when talos-kmp is public |
-| `docs/ROADMAP.md`, "Distribution and signing"; `docs/spec.md`, "Decided for later versions" and "Open in pock8s" (the repositories are private) | Until when the repository is private | Change them. |
-| `.github/workflows/ci.yml`, `verify-release.yml` | talos-kmp's deploy key: the `ssh-key` line in both, and the step "Check whether talos-kmp can be read" in `ci.yml` | Remove them once talos-kmp is public, with the secret and the deploy key. Public first: without the key the checkout needs a public library |
-| `.github/ISSUE_TEMPLATE/`, `CONTRIBUTING.md` | Nothing of a private repository; their links work from that day | Nothing |
-
-`SECURITY.md` is written for a public repository already: GitHub's private vulnerability reporting has to be turned on in
-the repository's settings for it to be true.
+The website follows the tag by itself.
 
 **When the tags are pushed to a new repository,** switch Actions off there before the first push, and on again only when all
 tags are there. GitHub takes a workflow from the commit that was pushed, and the tags up to v0.6.0 hold an older workflow that
@@ -574,15 +531,11 @@ A push to `main` also builds against the library's `main`, in a job of its own t
 release would break here, and fails no run. A manual run can name any branch, tag or commit of the library in its `talos-kmp-ref`
 input. The job summary records the library commit. `verify-release.yml` builds against the tag in `.github/talos-kmp-ref` only.
 
-A pull request from a fork gets no secret, so the build needs none. While talos-kmp is private, though, a workflow's own
-token cannot read it, and `ci.yml`, `verify-release.yml` and `vulnerabilities.yml` check it out with the read-only deploy key `TALOS_KMP_DEPLOY_KEY`. Without that
-secret `ci.yml` looks whether the library can be read without a key: if so it builds, and if not it stops with a message that
-says why, and that the change is not at fault. Once talos-kmp is public, delete the secret, the deploy key and the `ssh-key`
-lines. If Dependabot is enabled before that, add the deploy key as a Dependabot secret of the same name.
+No job needs a secret, so a pull request from a fork or from a bot is built like any other.
 
 `vulnerabilities.yml` looks up what the app ships and what the build uses, on pull requests and every Wednesday (`CONTRIBUTING.md`,
-"Dependencies"). `codeql.yml` reads the workflows and the scripts for faults; it starts by itself once the repository is public, since
-GitHub offers it there.
+"Dependencies"). `codeql.yml` reads the workflows and the scripts for faults; GitHub offers it for public
+repositories, and it skips a private copy.
 
 The workflows run on Linux only. Their permissions are `contents: read`, but CodeQL's, which may write its results. Every action is
 pinned to a commit with its release in a comment, the same pin in every workflow, checkouts do not persist credentials, and `setup-gradle` validates the wrapper jars. Gradle checks every dependency

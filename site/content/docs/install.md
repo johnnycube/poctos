@@ -37,10 +37,6 @@ https://github.com/johnnycube/poctos
 
 Each release has exactly one APK, so Obtainium needs no filter. Releases are never marked as prereleases.
 
-{{< callout type="info" >}}
-While the repository is private, Obtainium needs a GitHub token that can read it.
-{{< /callout >}}
-
 ## Verify the APK
 
 Check the signature before you install. Every poctos release is signed with the same key. It is poctos's own key,

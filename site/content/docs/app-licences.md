@@ -36,7 +36,8 @@ is cleared as described in [Lock and vault](../app-lock/).
 
 ## The licences
 
-poctos is licensed under the Apache License 2.0, and its source will be published with poctos 1.0. It carries fonts,
+poctos is licensed under the Apache License 2.0, and its source is on
+[GitHub](https://github.com/johnnycube/poctos). It carries fonts,
 glyph sets and libraries of other authors. The app lists them all with their licences and shows each full text, without
 a network.
 

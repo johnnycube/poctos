@@ -46,7 +46,7 @@ supported yet.
 
 ## Where to get it
 
-Each release is one signed APK on GitHub Releases. F-Droid is to follow once the repository is public. Both will carry the
+Each release is one signed APK on GitHub Releases. F-Droid is to follow. Both will carry the
 same signature, the project's own.
 
 Google Play is not part of 1.0 and may follow later. A version there would be signed with another key, because the project's release key is

@@ -112,9 +112,9 @@ rows:
     linkText: Not yet, in full
   - state: notyet
     name: Store listing
-    text: No Play Store or F-Droid listing. The APK is attached to each GitHub Release. F-Droid follows once the repository is public.
+    text: No Play Store or F-Droid listing. The APK is attached to each GitHub Release. F-Droid is to follow.
     link: docs/roadmap/#where-to-get-it
-    linkText: F-Droid after the repository is public
+    linkText: Where to get poctos
 
 screens:
   intro: >-

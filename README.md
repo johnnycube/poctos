@@ -108,7 +108,7 @@ What it does not do yet:
 - No sign-in through Omni; a talosconfig with a client certificate works.
 - No iOS, desktop or web app. The shared modules are Kotlin Multiplatform and build for Android and the JVM, where their
   tests and screenshots run.
-- No store listing. The APK is attached to each GitHub Release; F-Droid follows once the repository is public.
+- No store listing. The APK is attached to each GitHub Release; F-Droid is to follow.
 
 The road to 1.0, version by version, is in [docs/ROADMAP.md](docs/ROADMAP.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 says on one page how the app is put together, [docs/spec.md](docs/spec.md) has the whole design.
@@ -125,7 +125,7 @@ three demo clusters until you import your own.
 ## Build
 
 Check out this repository and [talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library, side by
-side; the app builds the library from `../talos-kmp`. Both repositories are private until 1.0. On Linux, with JDK 27 and the
+side; the app builds the library from `../talos-kmp`. On Linux, with JDK 27 and the
 Android SDK:
 
 ```
@@ -147,7 +147,6 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 ## License
 
 Copyright 2026 Johannes Küber. Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
-The source will be published with poctos 1.0.
 
 ## Trademarks
 
