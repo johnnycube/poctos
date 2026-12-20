@@ -15,7 +15,7 @@ A fork signs with a key of its own and has to change the application id, the cer
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
 (for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`, for
-0.6.0: `v0.4.2`, for 0.7.0 and 0.8.0: `v0.7.0`), never against a branch.
+0.6.0: `v0.4.2`, for 0.7.0 and 0.8.0: `v0.7.0`, since then: `v0.8.0`), never against a branch.
 
 ## The release key
 
