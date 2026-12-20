@@ -1360,14 +1360,14 @@ class WriteGateArchitectureTest {
             "app-android/build.gradle.kts: variant.sources.assets?.addGeneratedSourceDirectory(copy, LicenceAssets::outputDir)",
             "app-android/build.gradle.kts: appNotice.set(rootProject.layout.projectDirectory.file(\"NOTICE\"))",
             "app-android/build.gradle.kts: libraryNotice.from(rootProject.layout.projectDirectory.file(\"../talos-kmp/NOTICE\"))",
-            // The app's verification tasks (manifest, licences, minified build, signing) run with check, assemble and
+            // The app's verification tasks (manifest, licences, SBOM, minified build, signing) run with check, assemble and
             // releaseApk.
             "app-android/build.gradle.kts: .configureEach { dependsOn(verify) }",
-            "app-android/build.gradle.kts: tasks.matching { it.name == \"check\" }.configureEach { dependsOn(verify, index) }",
+            "app-android/build.gradle.kts: tasks.matching { it.name == \"check\" }.configureEach { dependsOn(verify, index, verifySbom) }",
             "app-android/build.gradle.kts: tasks.matching { it.name == \"check\" || it.name == \"assembleMinified\" }.configureEach { dependsOn(verifyMinified) }",
             "app-android/build.gradle.kts: tasks.matching { it.name == \"packageRelease\" }.configureEach { dependsOn(checkSigning) }",
             "app-android/build.gradle.kts: dependsOn(requireKey, \"verify\${variant.name.replaceFirstChar { it.uppercase() }}Manifest\")",
-            "app-android/build.gradle.kts: dependsOn(\"verifyReleaseLicences\", \"verifyLicenceIndex\")",
+            "app-android/build.gradle.kts: dependsOn(\"verifyReleaseLicences\", \"verifyLicenceIndex\", \"verifySbom\")",
             // The signing check refuses releaseApk without its key once the task graph is known, in its own actions;
             // releaseApk's own action writes the APK's SHA-256. They switch no task off and touch no task of the check.
             "app-android/build.gradle.kts: gradle.taskGraph.whenReady {",

@@ -43,7 +43,6 @@ kotlin {
             implementation(libs.compose.components.resources)
             implementation(libs.lifecycle.viewmodel)
             implementation(libs.lifecycle.viewmodel.savedstate)
-            implementation(libs.lifecycle.runtime.compose)
         }
         commonTest.dependencies {
             implementation(project(":domain-testing"))

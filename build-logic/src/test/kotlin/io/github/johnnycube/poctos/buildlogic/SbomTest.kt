@@ -1,0 +1,119 @@
+package io.github.johnnycube.poctos.buildlogic
+
+import groovy.json.JsonSlurper
+import org.gradle.api.GradleException
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class SbomTest {
+    private val index = listOf(
+        LicenceIndex.Entry("poctos", "app", emptyList(), emptyList(), "poctos", "Apache License 2.0"),
+        LicenceIndex.Entry("mono", "fonts", emptyList(), emptyList(), "JetBrains Mono", "SIL OFL 1.1 and MIT"),
+        LicenceIndex.Entry("bouncycastle", "libraries", emptyList(), listOf("org.bouncycastle:*"), "Bouncy Castle", "MIT License"),
+        LicenceIndex.Entry(
+            "talos-kmp",
+            "libraries",
+            emptyList(),
+            listOf("io.github.johnnycube:talos-kmp-client"),
+            "talos-kmp",
+            "Apache License 2.0",
+        ),
+        LicenceIndex.Entry(
+            "talos-protos",
+            "protocol",
+            emptyList(),
+            emptyList(),
+            "Talos protocol definitions",
+            "Mozilla Public License 2.0",
+        ),
+    )
+    private val libraries = listOf(
+        ShippedLibrary("io.github.johnnycube:talos-kmp-client", "0.8.0", null, listOf("org.bouncycastle:bcprov")),
+        ShippedLibrary("org.bouncycastle:bcprov", "1.87", "ab12", emptyList()),
+    )
+
+    @Suppress("UNCHECKED_CAST")
+    private fun document() =
+        JsonSlurper().parseText(
+            Sbom.document("1.2.3", libraries, listOf("io.github.johnnycube:talos-kmp-client"), index),
+        ) as Map<String, Any>
+
+    @Test
+    fun `the list names every library with version, sum and licence, and what the index has beside them`() {
+        val components = (document()["components"] as List<*>).map { it as Map<*, *> }
+        assertEquals(listOf("talos-kmp-client", "bcprov", "JetBrains Mono", "Talos protocol definitions"), components.map { it["name"] })
+        val castle = components[1]
+        assertEquals("pkg:maven/org.bouncycastle/bcprov@1.87", castle["purl"])
+        assertEquals(listOf(mapOf("alg" to "SHA-256", "content" to "ab12")), castle["hashes"])
+        assertEquals(listOf(mapOf("license" to mapOf("id" to "MIT"))), castle["licenses"])
+        // Built from source: there is no file to take the sum of.
+        assertFalse("hashes" in components[0])
+        // The index says more than the name of a licence: its words, not an id.
+        assertEquals(listOf(mapOf("license" to mapOf("name" to "SIL OFL 1.1 and MIT"))), components[2]["licenses"])
+    }
+
+    @Test
+    fun `the list is that of the app's version and says what leads to what`() {
+        val document = document()
+        val app = (document["metadata"] as Map<*, *>)["component"] as Map<*, *>
+        assertEquals("1.2.3", app["version"])
+        val dependencies = (document["dependencies"] as List<*>).map { it as Map<*, *> }.associate { it["ref"] to it["dependsOn"] }
+        assertEquals(
+            listOf("pkg:maven/io.github.johnnycube/talos-kmp-client@0.8.0", "licence-index:mono", "licence-index:talos-protos"),
+            dependencies[app["bom-ref"]],
+        )
+        assertEquals(
+            listOf("pkg:maven/org.bouncycastle/bcprov@1.87"),
+            dependencies["pkg:maven/io.github.johnnycube/talos-kmp-client@0.8.0"],
+        )
+    }
+
+    @Test
+    fun `the versions an APK names are read, those of the coroutines too`() {
+        val apk = File.createTempFile("sbom", ".apk")
+        try {
+            ZipOutputStream(apk.outputStream()).use { zip ->
+                mapOf(
+                    "META-INF/androidx.core_core-ktx.version" to "1.18.0\n",
+                    "META-INF/kotlinx_coroutines_core.version" to "1.11.0",
+                    "META-INF/LICENSE.md" to "a text",
+                    "classes.dex" to "code",
+                ).forEach { (name, text) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(text.toByteArray())
+                    zip.closeEntry()
+                }
+            }
+            assertEquals(
+                mapOf("androidx.core:core-ktx" to "1.18.0", "org.jetbrains.kotlinx:kotlinx-coroutines-core" to "1.11.0"),
+                Sbom.versionsIn(apk),
+            )
+        } finally {
+            apk.delete()
+        }
+    }
+
+    @Test
+    fun `a file that a build file names by its path is refused`() {
+        Sbom.refuse(emptyList())
+        assertTrue("x.jar" in assertFailsWith<GradleException> { Sbom.refuse(listOf("x.jar")) }.message.orEmpty())
+    }
+
+    @Test
+    fun `a library that the APK names and the list lacks, or has in another version, is reported`() {
+        assertEquals(emptyList(), Sbom.problems(mapOf("org.bouncycastle:bcprov" to "1.87"), libraries))
+        assertEquals(
+            listOf("The APK holds a:b, which the list lacks.", "The APK holds org.bouncycastle:bcprov 1.86, the list 1.87."),
+            Sbom.problems(mapOf("org.bouncycastle:bcprov" to "1.86", "a:b" to "1"), libraries),
+        )
+        // As androidx.arch.core:core-runtime 2.2.0 says it.
+        assertEquals(emptyList(), Sbom.problems(mapOf("org.bouncycastle:bcprov" to "task 'x' property 'version'"), libraries))
+        assertEquals(1, Sbom.problems(emptyMap(), libraries).size)
+    }
+}

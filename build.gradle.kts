@@ -133,6 +133,69 @@ gradle.taskGraph.whenReady {
     while (next < modelReads.size) modelReads[next++].takeFor(graph)
 }
 
+// Every library and module that a build file declares for main code has to be named by a class of that module, as Android
+// compiles it, or for the JVM where a module has no Android target. The classes decide, so what only generated code, the manifest
+// or a service loader needs is listed here, with the reason.
+val unusedButNeeded = mapOf(
+    // Dispatchers.Main finds Android's main thread through it.
+    "data-vault" to setOf("org.jetbrains.kotlinx:kotlinx-coroutines-android"),
+    "app-android" to setOf(
+        "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+        // CameraX loads it by the name in its own manifest.
+        "androidx.camera:camera-camera2",
+    ),
+    // Skia's native library, for the screenshots.
+    "ui-testing" to setOf("org.jetbrains.compose.desktop:desktop-jvm-*"),
+)
+subprojects {
+    val module = this
+    val unused = tasks.register<io.github.johnnycube.poctos.buildlogic.CheckUnusedDependencies>("checkUnusedDependencies") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Fails if the main code of this module uses nothing of a library or module it declares."
+        accepted.set(unusedButNeeded[module.name].orEmpty())
+        report.set(layout.buildDirectory.file("reports/unused-dependencies.txt"))
+    }
+    tasks.matching { it.name == LifecycleBasePlugin.CHECK_TASK_NAME }.configureEach { dependsOn(unused) }
+    fun reads(compilation: org.jetbrains.kotlin.gradle.plugin.KotlinCompilation<*>) {
+        val android = compilation.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.androidJvm
+        val taken = modelRead(listOf("$path:checkUnusedDependencies")) {
+            val libraries = (compilation.compileTaskProvider.get() as org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool).libraries
+            // The Android plugin compiles the app's Kotlin itself, and the compilation then knows no folder of its classes.
+            val classes =
+                files(
+                    compilation.compileTaskProvider.flatMap {
+                        (it as org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile).destinationDirectory
+                    },
+                )
+            Triple(configurations.getByName(compilation.compileDependencyConfigurationName), libraries, classes)
+        }
+        unused.configure {
+            compiled.from(provider { taken.take().third })
+            classpath.from(provider { taken.take().second })
+            declared.set(provider { io.github.johnnycube.poctos.buildlogic.DependencyUse.declared(taken.taken().first, android) })
+            names.set(declared.map { it.keys })
+            nameless.set(provider { io.github.johnnycube.poctos.buildlogic.DependencyUse.nameless(taken.taken().first) })
+        }
+    }
+    pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+        afterEvaluate {
+            val targets = extensions.getByType<org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension>().targets
+            val jvm = targets.filter { it.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.jvm }
+            val android = targets.filter { it.platformType == org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.androidJvm }
+            reads(android.ifEmpty { jvm }.single().compilations.getByName("main"))
+        }
+    }
+    pluginManager.withPlugin("com.android.application") {
+        afterEvaluate {
+            reads(
+                extensions.getByType<org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension>().target.compilations.getByName(
+                    "release",
+                ),
+            )
+        }
+    }
+}
+
 // Golden screenshots are inputs of the tests that compare against them (ui-testing's ScreenshotMatrix): a changed or
 // deleted golden reruns the comparison instead of reusing a cached pass.
 subprojects {
