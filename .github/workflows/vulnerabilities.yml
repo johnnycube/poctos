@@ -27,8 +27,17 @@ jobs:
   osv:
     name: OSV-Scanner and Grype
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      # Only the tools named below: `mise exec` would otherwise install every tool of mise.toml at its first call.
+      MISE_EXEC_AUTO_INSTALL: 'false'
     steps:
+      # As ci.yml does: the toolchains this job never uses make room for Gradle's downloads and Grype's database.
+      - name: Make room on the disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+          df -h / "$RUNNER_TEMP"
+
       - name: Check out poctos
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,7 +48,6 @@ jobs:
         id: library
         run: printf 'ref=%s\n' "$(python3 poctos/tools/library-ref.py)" >> "$GITHUB_OUTPUT"
 
-      # As in ci.yml, which says why there is a key.
       - name: Check out talos-kmp
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

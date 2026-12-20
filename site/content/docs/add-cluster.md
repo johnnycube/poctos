@@ -196,7 +196,7 @@ for Omni to route to is refused with its own reason, as poctos routes nothing th
 
 A context that signs in with a user name and password, or in a way poctos does not know, has a reason of its own too:
 "This context signs in without a client certificate. poctos needs a talosconfig with a CA, a client certificate and
-its key." Signing in through Omni is not planned; see the [Roadmap](../roadmap/#not-planned).
+its key." Signing in through Omni may come after 1.0, or never; see the [Roadmap](../roadmap/#not-planned).
 
 {{< screenshot src="feature-clusters/add-contexts-omni/compact-dark.png" alt="Choose contexts: example-omni-cluster with its Omni URL cannot be chosen and says that it signs in through Omni and that poctos needs a talosconfig with a client certificate; homelab beside it is chosen" caption="An Omni context says why it cannot be imported" >}}
 

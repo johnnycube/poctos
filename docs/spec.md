@@ -571,7 +571,7 @@ reader), then a sentence, the action, or both:
 | pock8s on the device | Address known | Address unknown |
 | --- | --- | --- |
 | Takes an address | **Open in pock8s** | **Open pock8s**, which carries nothing |
-| Too old to take one (every release so far) | "This version of pock8s cannot be told which cluster to open. Choose the cluster there." and **Open pock8s**, which starts it as its icon does | the same |
+| Too old to take one (before 0.4.0) | "This version of pock8s cannot be told which cluster to open. Choose the cluster there." and **Open pock8s**, which starts it as its icon does | the same |
 | Signed by someone else | "The installed pock8s is not signed by its developer.", no action, nothing sent | the same |
 | Not installed, or switched off | "pock8s, the Kubernetes app of the same developer, is not installed.", no action and no link, since pock8s's repository is private | the same |
 

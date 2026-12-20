@@ -72,7 +72,7 @@ What it does:
   endpoint whose name the node's certificate lacks is named, with what to add to `machine.certSANs`.
 - **Open in pock8s:** the member list shows the address of the cluster's Kubernetes API and hands it, and nothing
   else, to a pock8s its developer signed, when you tap. pock8s 0.4.0 and newer open the cluster with that address;
-  an older pock8s is opened without one.
+  an older pock8s is opened without one. pock8s cannot be downloaded by everybody yet.
 - **More to read:** disks, mounts, network links and addresses of a machine as `talosctl get` shows them; the
   cluster's health above the member list, with etcd's quorum; warnings for client certificates and CAs that run out
   and for machines on different Talos versions.
@@ -147,6 +147,9 @@ Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
 ## License
 
 Copyright 2026 Johannes Küber. Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+poctos is provided as is, without warranty. It is developed with the best intentions and with security in mind, but no guarantees
+are given.
 
 ## Trademarks
 

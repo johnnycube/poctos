@@ -101,8 +101,8 @@ rows:
   - state: notyet
     name: Tried on many devices
     text: >-
-      A signed release ran on one phone with Android 17; most other checks ran on emulators. Not tried yet: a reboot
-      sent from a phone to a real machine, and a real tablet.
+      A signed release ran on one phone with Android 17, and 0.8.1 on a real tablet; most other checks ran on
+      emulators. Not tried yet: a reboot sent from a phone to a real machine.
     link: docs/not-yet/#what-was-tested-and-how
     linkText: What was tested, and how
   - state: notyet
@@ -192,8 +192,8 @@ install:
     - title: Download the APK
       text: >-
         Get `poctos-{version}.apk` from [GitHub Releases](https://github.com/johnnycube/poctos/releases).
-        [Obtainium](https://github.com/ImranR98/Obtainium) can follow such a page, but this has not been tried with
-        poctos yet.
+        [Obtainium](https://github.com/ImranR98/Obtainium) can follow such a page. It installed an earlier release, 0.6.0, on a
+        phone; an update through it is not on record yet.
     - title: Check the signature
       text: >-
         Every release is signed with the same key, poctos's own. Run

@@ -34,7 +34,7 @@ None of these is being worked on. Some may come one day, others never:
 - **Bootstrap and etcd operations:** snapshot, defragmentation, removing a member.
 - **A client key held by the Android Keystore.** Today the key is sealed in the vault; see
   [Lock and vault](../app-lock/).
-- **Signing in through Omni.** It would need a second way to trust a server. See [Omni](../add-cluster/#omni).
+- **Signing in through Omni:** after 1.0 or never. It would need a second way to trust a server. See [Omni](../add-cluster/#omni).
 - **A desktop app.**
 
 ## Talos versions

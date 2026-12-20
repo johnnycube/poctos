@@ -29,7 +29,8 @@ get around it: uninstalling deletes your clusters, and an APK with another signa
 ## Obtainium
 
 [Obtainium](https://github.com/ImranR98/Obtainium) installs apps from their release pages and keeps them up to date.
-This has not been tried with poctos yet. Add this address as the source:
+An earlier signed release of poctos, 0.6.0, was installed with it on a phone; an update through it is not on record yet. Add this
+address as the source:
 
 ```
 https://github.com/johnnycube/poctos

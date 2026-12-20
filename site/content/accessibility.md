@@ -31,7 +31,7 @@ This is about poctos {{< version >}}.
 - **Touch targets.** The design system sets 48 dp as the smallest touch target.
 - **Reduced motion.** With animations turned off in Android, the activity bar and the spinner stand still and stay
   visible.
-- **Typeface.** Atkinson Hyperlegible Next and Mono keep `0` and `O`, and `1`, `l` and `I`, apart.
+- **Typeface.** Text is set in Atkinson Hyperlegible Next, addresses, logs and other values in JetBrains Mono.
 
 ### Known not to work yet
 
@@ -45,7 +45,7 @@ This is known from reading the code. A repair is planned; no version is set for 
 - A walk through the app with TalkBack, large fonts, split screen and rotation was done on emulators of a phone and a
   tablet. What it found is repaired; the repairs were checked by automated tests only.
 - TalkBack has not been tried on a real phone or tablet.
-- A signed release has run on one real phone. No real tablet has been tried.
+- A signed release has run on one real phone, and 0.8.1 on a real tablet, by the maintainer.
 
 ## This website
 

@@ -12,7 +12,7 @@ release.
 | Version | Theme | What ships | State |
 | --- | --- | --- | --- |
 | 0.1 | Read-only browser | Talosconfig import with role advice, vault and app lock, members, the machine screen with services and etcd, refresh, the tablet layouts | Released |
-| 0.2 | Proven on a phone | The release build checked on a real device with a hardware-backed Keystore. Narrower Bouncy Castle keep rules, so a smaller APK. Obtainium set up and tried | Open: the whole checklist of `docs/RELEASING.md`, "Check a release on a phone", and Obtainium |
+| 0.2 | Proven on a phone | The release build checked on a real device with a hardware-backed Keystore. Narrower Bouncy Castle keep rules, so a smaller APK. Obtainium set up and tried | Open: the whole checklist of `docs/RELEASING.md`, "Check a release on a phone". The signed 0.6.0 was installed through Obtainium on a phone; an update through it is not on record. 0.8.1 ran on a real tablet, by the maintainer |
 | 0.3 | Logs | Logs and dmesg of a machine and of a service: follow, pause, filter, a bounded buffer | Released in 0.2.0 |
 | 0.4 | More to read | Disks, mounts and network of a machine as `talosctl get` shows them. Cluster health, certificate warnings and the version skew on the member list. "Every 30 s" keeps asking through connection failures | Released in 0.2.0 |
 | 0.5 | Bridges | Open the same cluster in pock8s. QR import of a talosconfig. An Omni context is refused with its reason, endpoints behind a proxy that passes TCP through work, and a name missing from the node's certificate is said as such | Released in 0.5.0 |
@@ -77,7 +77,7 @@ None of these is part of 1.0, and some may never come:
 
 | Channel | When | Signed with |
 | --- | --- | --- |
-| GitHub Releases, followed by Obtainium | Today; Obtainium is not tried yet | poctos's release key (`docs/RELEASING.md`). It is not pock8s's key |
+| GitHub Releases, followed by Obtainium | Today. The signed 0.6.0 was installed through Obtainium on a phone; an update through it is not on record | poctos's release key (`docs/RELEASING.md`). It is not pock8s's key |
 | F-Droid | After 1.0 | The same release key. With a reproducible build (`docs/RELEASING.md`, "Reproduce a release") F-Droid can build the app from source and ship the APK that carries the same signature |
 | Google Play | Not part of 1.0. It can follow later | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
 

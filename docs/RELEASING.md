@@ -447,7 +447,8 @@ Last run, not all of it: 16 December 2026, 0.6.0 as published, on a current flag
 version before kept the clusters, and poctos unlocked with the fingerprint and with the PIN. The links of About opened in the
 browser. The QR code of a cluster made with Talos 1.15 was read. A cold start came up 20 times out of 20, in 501 ms at the
 median and 542 ms at the worst. The other steps were not run as a checklist. Not tried on a phone yet: **Open in pock8s**, a
-hardware keyboard, TalkBack, and a mid-range phone of 2024.
+hardware keyboard, TalkBack, and a mid-range phone of 2024. 0.8.1 runs on that phone and on a real tablet, tried by the
+maintainer, not as this checklist.
 
 ## The website
 

@@ -1,11 +1,11 @@
 # Contributing to poctos
 
 poctos is an Android app that reads Talos Linux clusters from a phone or a tablet, and reboots or shuts down one machine
-behind a write window. It is Kotlin Multiplatform with Compose Multiplatform, under the Apache License 2.0. This file says
-how to build and test it, how to send a change, and which rules the code follows. The [README](README.md) says what the app
-does, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) on one page how it is put together, [docs/spec.md](docs/spec.md) how and why
-in full (it is the source of truth), [docs/ROADMAP.md](docs/ROADMAP.md) what is
-planned and what is not, and [docs/decisions/](docs/decisions/) why some things are as they are.
+behind a write window. It is Kotlin Multiplatform with Compose Multiplatform, under the Apache License 2.0, and provided as is,
+without warranty. This file says how to build and test it, how to send a change, and which rules the code follows. The
+[README](README.md) says what the app does, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) on one page how it is put together,
+[docs/spec.md](docs/spec.md) how and why in full (it is the source of truth), [docs/ROADMAP.md](docs/ROADMAP.md) what is planned
+and what is not, and [docs/decisions/](docs/decisions/) why some things are as they are.
 
 The sibling app [pock8s](https://pock8s.johanneskueber.com/) shows Kubernetes, poctos the machines underneath. Both keep the
 same security model and the same design language, so a rule that names pock8s holds in both.
