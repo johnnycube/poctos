@@ -30,6 +30,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 /**
@@ -80,7 +83,7 @@ class FocusMemory private constructor(
     private val typedAsItWent: Boolean get() = typing || closed?.let { it.elapsedNow() < WENT_TOGETHER } == true
 
     internal fun keyboard(open: Boolean) {
-        if (!open && keyboardDue) return
+        if (!open && (keyboardDue || comingBack)) return
         keyboardDue = false
         if (typing && !open) closed = clock.markNow()
         typing = open
@@ -96,6 +99,37 @@ class FocusMemory private constructor(
 
     /** From then until [settle] is done nobody chose what has the focus. */
     private var settling = restored
+
+    /**
+     * This window follows one in which a field was being typed into, as after a turn, and the keyboard is not back for good
+     * ([bringKeyboardBack]). Until then one that closes says nothing about the user.
+     */
+    private var comingBack = restored && typing
+
+    /** The text field that got the focus last. */
+    private var field: FocusPlace? = null
+
+    /**
+     * In a window that follows one in which a field was typed into, from when it has the focus: asks for the on-screen keyboard
+     * again until it is [open] for [STAYS_OPEN]. Android starts the keyboard for the new window before a field takes input. Held
+     * sideways the keyboard app then covers the whole screen, and closes itself when the field comes, right after it opened for
+     * it. What closes later was closed by the user.
+     */
+    internal suspend fun bringKeyboardBack(open: Flow<Boolean>, show: () -> Unit) {
+        open.takeWhile { comingBack }.collectLatest { isOpen ->
+            if (isOpen) {
+                delay(STAYS_OPEN)
+            } else {
+                repeat(KEYBOARD_ASKS) {
+                    // It may be on its way, for the field or since the last asking.
+                    delay(KEYBOARD_OPENS)
+                    if (field?.focus?.active == true) show()
+                }
+            }
+            comingBack = false
+            keyboard(isOpen)
+        }
+    }
 
     /** The window's content goes, as at a lock, and its keyboard with it: what was typed into then counts. */
     internal fun windowGoes() {
@@ -186,6 +220,7 @@ class FocusMemory private constructor(
 
     internal fun focusedAt(place: FocusPlace) {
         at = place.key
+        if (place.field) field = place
         // By its own choice the user opens the keyboard; by ours, or the new window's, it stays as it was.
         val chosenByUs = place === given || settling
         given = null
@@ -194,6 +229,7 @@ class FocusMemory private constructor(
 
     /** As [focusedAt] for a field in a sheet, which is no place the screens come back to: only the keyboard is of interest. */
     internal fun focusedInSheet(place: FocusPlace) {
+        field = place
         val chosenByUs = place === given || settling
         given = null
         keptClosed = place.takeIf { !typing && chosenByUs }
@@ -256,8 +292,9 @@ class FocusMemory private constructor(
             // A screen that is closed is opened anew the next time.
             left.keys.retainAll(screens.toSet())
             // The keyboard that is still due belonged to the field of the screen that was left.
-            if (keyboardDue) {
+            if (keyboardDue || comingBack) {
                 keyboardDue = false
+                comingBack = false
                 typing = false
             }
         }
@@ -528,6 +565,11 @@ fun Modifier.screenTitle(part: Any? = null): Modifier {
 
 private val READER_KNOWS = 300.milliseconds
 private val WENT_TOGETHER = 1.seconds
+
+/** See `bringKeyboardBack`: after that an open keyboard is open for good; how long it may take to open, and how often it is asked. */
+private val STAYS_OPEN = 1.5.seconds
+private val KEYBOARD_OPENS = 500.milliseconds
+private const val KEYBOARD_ASKS = 10
 
 /** After this a screen reader that goes somewhere was sent by the user. */
 private val READER_CAME = 5.seconds

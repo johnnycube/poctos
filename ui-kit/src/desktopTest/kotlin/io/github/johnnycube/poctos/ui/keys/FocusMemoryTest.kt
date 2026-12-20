@@ -267,6 +267,8 @@ class FocusMemoryTest {
         onNodeWithTag("filter").assertIsFocused()
         keyboard = 300
         settle()
+        // One that closes sooner closed itself (`bringKeyboardBack`).
+        settle()
         onNodeWithTag("filter").assertIsFocused()
         // Closed by the user: nothing is typed any more, and the next turn opens no keyboard.
         keyboard = 0
@@ -335,8 +337,11 @@ class FocusMemoryTest {
 
     private class FakeKeyboard : SoftwareKeyboardController {
         var hidden = 0
+        var shown = 0
 
-        override fun show() = Unit
+        override fun show() {
+            shown++
+        }
 
         override fun hide() {
             hidden++
@@ -445,6 +450,56 @@ class FocusMemoryTest {
                         assertTrue("talos" !in tester.savedText(), case)
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Held sideways the keyboard app closes itself right after it opened in the new window: it is asked for again. One that was
+     * open for longer was closed by the user and stays closed, as does one that was closed before the turn.
+     */
+    @Test
+    fun aKeyboardThatClosesItselfAfterATurnIsAskedForAgain() {
+        for ((typing, openFor, asked) in listOf(Triple(true, 300L, true), Triple(true, 2_000L, false), Triple(false, 0L, false))) {
+            runDesktopComposeUiTest(width = 800, height = 600) {
+                val tester = RecreationTester(this)
+                var keyboard by mutableStateOf(0)
+                val controller = FakeKeyboard()
+                tester.setContent {
+                    CompositionLocalProvider(
+                        LocalInputModeManager provides Touch,
+                        LocalSoftwareKeyboardController provides controller,
+                    ) {
+                        val memory = rememberFocusMemory()
+                        PoctosTheme {
+                            FakeInsets(keyboard = keyboard) {
+                                KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("machine")) {
+                                    Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) {
+                                        BasicTextField("", {}, Modifier.testTag("hostname").keepsFocusInSheet())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                settle()
+                onNodeWithTag("hostname").performClick()
+                if (typing) keyboard = 300
+                settle()
+                tester.recreate { keyboard = 0 }
+                mainClock.advanceTimeBy(200)
+                if (openFor > 0) {
+                    keyboard = 300
+                    waitForIdle()
+                    mainClock.advanceTimeBy(openFor)
+                }
+                controller.shown = 0
+                keyboard = 0
+                waitForIdle()
+                mainClock.advanceTimeBy(2_000)
+                waitForIdle()
+                assertEquals(asked, controller.shown > 0, "typing $typing, open for $openFor ms")
+                onNodeWithTag("hostname").assertIsFocused()
             }
         }
     }

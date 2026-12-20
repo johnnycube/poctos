@@ -886,7 +886,8 @@ returns it to the row one came from, and a rotation, another layout or a lock in
   when the device is turned and its on-screen keyboard comes back later than the window, and so does one in a sheet
   (`keepsFocusInSheet`), the typed hostname for one: saved is that it had the focus, never its text. A field that gets the focus back
   opens the on-screen keyboard only where it was open before; a turn closes it first, so one that closed within the second
-  before the window went counts as open.
+  before the window went counts as open. Held sideways the keyboard app may open for the new window before the field takes input, and
+  then closes itself: one that closes within 1.5 seconds of opening there is asked for again.
 - A list draws only what is in sight: a row out of sight in the new window is scrolled to, then gets the focus
   (`PlacesInList`).
 - A sheet takes the focus without giving it to a button, keeps Tab inside, also the first one after a click, and gives

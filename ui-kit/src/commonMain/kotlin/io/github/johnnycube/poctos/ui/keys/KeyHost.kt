@@ -67,6 +67,10 @@ fun KeyHost(
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     LaunchedEffect(ime, density) { snapshotFlow { ime.getBottom(density) > 0 }.collect(keys.memory::keyboard) }
+    val keyboard by rememberUpdatedState(LocalSoftwareKeyboardController.current)
+    LaunchedEffect(ime, density, inFront) {
+        if (inFront) keys.memory.bringKeyboardBack(snapshotFlow { ime.getBottom(density) > 0 }) { keyboard?.show() }
+    }
     DisposableEffect(keys) { onDispose { keys.memory.windowGoes() } }
     LaunchedEffect(screens.lastOrNull()) { keys.memory.settle(screens, rule, keys::covered) }
     LaunchedEffect(keys.hasFocus) {
