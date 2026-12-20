@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
@@ -126,7 +127,10 @@ class WriteConfirmationTest {
                     FakeInsets(keyboard = keyboard) {
                         KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("machine")) {
                             KeyPane(0, screen = "machine") {}
-                            Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) { WriteConfirmation(plan, typed, "Keep running", {}, {}) }
+                            // As the shell shows every screen; see the same turn in `FocusMemoryTest`.
+                            rememberSaveableStateHolder().SaveableStateProvider("machine") {
+                                Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) { WriteConfirmation(plan, typed, "Keep running", {}, {}) }
+                            }
                         }
                     }
                 }

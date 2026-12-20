@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
@@ -395,7 +396,11 @@ class FocusMemoryTest {
         }
     }
 
-    /** The hostname typed into a sheet, as any field: the focus and the keyboard outlast a turn, and a second one right after. */
+    /**
+     * The hostname typed into a sheet, as any field: the focus and the keyboard outlast a turn, and a second one right after. In
+     * a `SaveableStateHolder`, as the shell shows every screen: it hands Android its own map, and writes into it again while the
+     * old window goes, when the field has lost the focus.
+     */
     @Test
     fun aFieldInASheetKeepsTheFocusAndTheKeyboardThroughATurn() {
         for (reader in listOf(false, true)) {
@@ -415,8 +420,10 @@ class FocusMemoryTest {
                                 FakeInsets(keyboard = keyboard) {
                                     KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("machine")) {
                                         KeyPane(0, screen = "machine") {}
-                                        Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) {
-                                            BasicTextField("talos", {}, Modifier.testTag("hostname").keepsFocusInSheet())
+                                        rememberSaveableStateHolder().SaveableStateProvider("machine") {
+                                            Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) {
+                                                BasicTextField("talos", {}, Modifier.testTag("hostname").keepsFocusInSheet())
+                                            }
                                         }
                                     }
                                 }
@@ -440,6 +447,35 @@ class FocusMemoryTest {
                 }
             }
         }
+    }
+
+    /** The user left the field for another control of the sheet: a turn does not bring the focus back to the field. */
+    @Test
+    fun aFieldInASheetThatWasLeftGetsNoFocusBack() = runDesktopComposeUiTest(width = 800, height = 600) {
+        val tester = RecreationTester(this)
+        tester.setContent {
+            CompositionLocalProvider(LocalInputModeManager provides Touch) {
+                val memory = rememberFocusMemory()
+                PoctosTheme {
+                    KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("machine")) {
+                        rememberSaveableStateHolder().SaveableStateProvider("machine") {
+                            Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) {
+                                BasicTextField("", {}, Modifier.testTag("hostname").keepsFocusInSheet())
+                                BasicTextField("", {}, Modifier.testTag("other"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        settle()
+        onNodeWithTag("hostname").performClick()
+        settle()
+        onNodeWithTag("other").performClick()
+        settle()
+        tester.recreate()
+        settle()
+        onNodeWithTag("hostname").assertIsNotFocused()
     }
 
     /** A field in a sheet that did not have the focus gets none, so no keyboard opens by itself. */

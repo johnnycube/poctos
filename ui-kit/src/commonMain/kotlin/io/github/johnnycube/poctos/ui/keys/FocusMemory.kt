@@ -10,6 +10,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +30,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Where the focus belongs, for a keyboard and a screen reader alike (spec, "Keys and pointer"). One rule:
@@ -423,12 +425,25 @@ fun Modifier.keepsFocusInSheet(): Modifier {
         if (typed.had && rule.reader) memory.readerComes()
     }
     val modifier = remember(memory, place) { place.focus.modifier { memory.focusedInSheet(place) } }
-    return then(modifier).onFocusChanged { if (!typed.due) typed.had = it.isFocused }
+    val scope = rememberCoroutineScope()
+    return then(modifier).onFocusChanged {
+        when {
+            typed.due -> Unit
+            it.isFocused -> typed.had = true
+            // A frame later the field is still there, and the user left it. If its window went, this is cancelled with it.
+            else -> scope.launch {
+                withFrameNanos {}
+                typed.had = place.focus.active
+            }
+        }
+    }
 }
 
 /**
- * Whether a field in a sheet [had] the focus. Saved by value: the field loses the focus while its window goes, and a state that is
- * saved as such would change after it was saved.
+ * Whether a field in a sheet [had] the focus. A window that goes takes the focus from the field before the field itself goes, and
+ * that loss must not count: `SaveableStateHolder`, in which the shell shows its screens, gives Android its own map and saves into
+ * it once more as each screen goes, after Android saved, so on a turn the last value is the one that comes back. Saved by value
+ * for the same reason: a state saved as such would change after it was saved.
  */
 private class TypedInto(var had: Boolean) {
     /** From a new window on until the field has it again, in which the field says no, and a second turn may come. */
