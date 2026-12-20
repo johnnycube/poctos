@@ -59,6 +59,17 @@ class FailureTextTest {
         ).assertExists()
     }
 
+    /** Names the endpoint last, so that a long one hides nothing of what to do. */
+    @Test
+    fun anEndpointThatIsNoAddressIsNamedWithTheWayOut() = runComposeUiTest(testTimeout = 5.minutes) {
+        setContent { Text(failureText(TalosFailure.InvalidEndpoint("cp..lab"))) }
+
+        onNodeWithText(
+            "poctos cannot connect to this cluster: one of its endpoints is neither an address nor a hostname. Import a corrected " +
+                "talosconfig, then remove this cluster. The endpoint is “cp..lab”.",
+        ).assertExists()
+    }
+
     /** Where the failure is the whole screen, the three that meet a user away from home say what to do; the others as ever. */
     @Test
     fun theFailureOfAScreenSaysWhatToDo() = runComposeUiTest(testTimeout = 5.minutes) {

@@ -53,6 +53,13 @@ class FailureTest {
         assertFalse(TalosFailure.UnknownResourceType("Disks.block.talos.dev").isConnectivity)
     }
 
+    /** A setup to fix: the cluster's own list of endpoints, which no network heals. */
+    @Test
+    fun anEndpointThatIsNoAddressRepeatsUntilFixed() {
+        assertTrue(TalosFailure.InvalidEndpoint("cp..lab").repeatsUntilFixed)
+        assertFalse(TalosFailure.InvalidEndpoint("cp..lab").isConnectivity)
+    }
+
     /** Nobody was asked: unknown, not failed; and asking again every 30 seconds names the machine no better. */
     @Test
     fun aMachineWithoutANameGaveNoAnswerAndNeverWill() {

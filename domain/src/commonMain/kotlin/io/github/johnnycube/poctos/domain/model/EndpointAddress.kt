@@ -36,14 +36,13 @@ class EndpointAddress private constructor(
 
         private const val MAX_PORT = 65535
         private const val HTTPS = "https://"
-        private val NAME_CHARACTERS = (('a'..'z') + ('A'..'Z') + ('0'..'9') + listOf('.', '-', '_')).toSet()
-        private val ADDRESS_CHARACTERS = (('a'..'f') + ('A'..'F') + ('0'..'9') + listOf(':', '.')).toSet()
 
         /**
          * The address [text] is dialled at, or null where the library refuses it: a leading `https://` (in lower case
          * only) and trailing slashes go, `[v6]` and `[v6]:port` keep their brackets apart, one colon is `host:port`, more
-         * than one a bare IPv6 address. A port is ASCII digits alone. A name has ASCII letters, digits, `.`, `-` and `_`, an
-         * IPv6 address hex digits, `:` and `.` and no zone: anything else could be dialled as another host than it names.
+         * than one a bare IPv6 address. A port is ASCII digits alone. The host is a name of labels with ASCII letters, digits,
+         * `-` and `_`, an IPv4 address of four decimal numbers, or an IPv6 address without a zone ([isHost]): anything else is no
+         * host (`a..b`, `::::`) or could be dialled as another one than it names (`10.1`).
          */
         fun parse(text: String): EndpointAddress? {
             val trimmed = text.trim()
@@ -64,8 +63,7 @@ class EndpointAddress private constructor(
                     else -> value to defaultPort
                 }
             }
-            val allowed = if (':' in host) ADDRESS_CHARACTERS else NAME_CHARACTERS
-            if (host.isEmpty() || host.any { it !in allowed } || port !in 1..MAX_PORT) return null
+            if (!isHost(host) || port !in 1..MAX_PORT) return null
             return EndpointAddress(host, port, url)
         }
 

@@ -6,6 +6,7 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.failure_auth_cancelled
 import io.github.johnnycube.poctos.ui.resources.failure_client_key
+import io.github.johnnycube.poctos.ui.resources.failure_invalid_endpoint
 import io.github.johnnycube.poctos.ui.resources.failure_invalid_talosconfig
 import io.github.johnnycube.poctos.ui.resources.failure_local_network
 import io.github.johnnycube.poctos.ui.resources.failure_local_network_blocked
@@ -44,7 +45,7 @@ import io.github.johnnycube.poctos.ui.resources.machine_no_name
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * One sentence per failure, the same on every screen. Server-supplied parts (gRPC status messages, a host from the
+ * One sentence per failure, the same on every screen. Server-supplied parts (gRPC status messages, a host or an endpoint from the
  * talosconfig, the names of a server's certificate) are included as they are, so the result must be drawn with
  * `UntrustedText`.
  */
@@ -79,6 +80,7 @@ fun failureText(failure: TalosFailure): String = when (failure) {
     is TalosFailure.Server -> stringResource(Res.string.failure_server, failure.status, failure.message)
     is TalosFailure.Protocol -> stringResource(Res.string.failure_protocol, failure.message)
     is TalosFailure.UnknownCluster -> stringResource(Res.string.failure_unknown_cluster)
+    is TalosFailure.InvalidEndpoint -> stringResource(Res.string.failure_invalid_endpoint, failure.endpoint)
     is TalosFailure.InvalidTalosconfig -> stringResource(Res.string.failure_invalid_talosconfig, failure.reason)
     is TalosFailure.Unexpected -> stringResource(Res.string.failure_unexpected, failure.message)
 }

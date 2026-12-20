@@ -41,6 +41,19 @@ class ScreenFailureUiTest {
         onNodeWithText("Retry").performScrollTo().assertIsDisplayed()
     }
 
+    /** A cluster stored with an endpoint that is no address opens its screen, which names the endpoint. */
+    @Test
+    fun theMemberListNamesAnEndpointThatIsNoAddress() = ScreenshotMatrix.render(
+        phone,
+        height = 560,
+        width = 320,
+        fontScale = 2f,
+        content = { MembersScreen(MembersState(loading = false, failure = TalosFailure.InvalidEndpoint("cp..lab")), {}) },
+    ) {
+        onNodeWithText("The endpoint is “cp..lab”.", substring = true).assertExists()
+        onNodeWithText("Retry").performScrollTo().assertIsDisplayed()
+    }
+
     @Test
     fun theMachineScrollsToTheEndOfItsFailure() = ScreenshotMatrix.render(
         phone,

@@ -124,6 +124,7 @@ class MachineUseCasesTest {
             TalosFailure.VaultLocked,
             TalosFailure.AuthenticationCancelled,
             TalosFailure.ClientKeyUnreadable,
+            TalosFailure.InvalidEndpoint("cp..lab"),
         ).forEach { refusal ->
             session.calls.clear()
             dead("10.20.0.11", failure = refusal)

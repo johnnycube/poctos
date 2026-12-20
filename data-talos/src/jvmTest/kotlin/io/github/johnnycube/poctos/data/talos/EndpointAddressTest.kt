@@ -2,9 +2,11 @@ package io.github.johnnycube.poctos.data.talos
 
 import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The domain's reading of an endpoint is the library's: the screens show, and the write fence compares, the
@@ -18,6 +20,7 @@ class EndpointAddressTest {
             "10.0.0.10", "10.0.0.10:50001", "CP-1.Lab", " cp-1.lab ", "cp-1.lab:50000", "cp-1.lab:50000//", "fd00::1", "[FD00::1]",
             "[fd00::1]:6443", "cp_1.lab:0443", "xn--bcher-kva.example", "https://cp-1.lab", "https://cp-1.lab/", "https://cp-1.lab:8443/", "https://cp-1.lab:50000",
             "https://[fd00::1]/", "https://[fd00::1]:50000", "https://fd00::1", "https://[::1]", "https://10.0.0.10//",
+            "cp-1.lab.", "cp-1.lab.:50001", "::ffff:10.0.0.1", "[1:2:3:4:5:6:7::]:50001", "1.cp",
         )
         forms.forEach { form ->
             val library = TalosEndpoint.parse(form)
@@ -34,9 +37,35 @@ class EndpointAddressTest {
             "user@cp-1.lab", ":50000", "cp-1.lab/v1", "cp-1.lab?x", "cp-1.lab#x", "http://cp-1.lab", "HTTPS://cp-1.lab", "cp 1.lab",
             "cp-1.lab\\good.example", "10.0.0.1%32", "fe80::1%eth0", "[fe80::1%eth0]", "cp-1.läb", "[fd00::1]443", "cp-1.lab:+443", "cp-1.lab:٤٤٣",
             "[cp-1.lab]x:1", "https://[fd00::1]443",
+            "a..b", ".a", "::::", "10.0.0", "10.1", "010.0.0.1", "10.0.0.256", "0x7f.1", "[1:2:3]:50000", "https://[::10.0.0.256]",
         ).forEach { form ->
             assertNull(runCatching { TalosEndpoint.parse(form) }.getOrNull(), "the library reads $form")
             assertNull(EndpointAddress.parse(form), form)
         }
+    }
+
+    /** Which hosts there are is a rule of many parts, so it is compared over many texts, right ones and nearly right ones. */
+    @Test
+    fun theDomainAndTheLibraryTakeTheSameHosts() {
+        val random = Random(SEED)
+        val names = listOf(".", ".", "a", "B", "-", "_", "0", "9", "255", "256", "0x7f", "x".repeat(62), "y".repeat(63), "%", "ö")
+        val groups = listOf("", "", "0", "1", "ab", "ffff", "12345", "g", "10.0.0.1", "10.0.0.256", "01.2.3.4", "1.2.3")
+        val hosts = List(ROUNDS) { List(random.nextInt(1, 9)) { names.random(random) }.joinToString("") } +
+            List(ROUNDS) { List(4) { listOf("0", "1", "10", "010", "255", "256", "0x1").random(random) }.joinToString(".") } +
+            List(ROUNDS) { List(random.nextInt(2, 10)) { groups.random(random) }.joinToString(":") }
+        var taken = 0
+        hosts.forEach { host ->
+            listOf(host, "https://$host/", "[$host]:50001").forEach { form ->
+                val library = runCatching { TalosEndpoint.parse(form) }.getOrNull()
+                assertEquals(library?.toString(), EndpointAddress.parse(form)?.toString(), form)
+                if (library != null) taken++
+            }
+        }
+        assertTrue(taken in ROUNDS / 10..hosts.size * 2, "$taken of ${hosts.size * 3} texts are endpoints")
+    }
+
+    private companion object {
+        const val SEED = 20261220
+        const val ROUNDS = 10_000
     }
 }

@@ -81,6 +81,23 @@ class DefaultClusterSessionsTest {
         assertTrue(sessions.open(lan.id) is Outcome.Success)
     }
 
+    /**
+     * A cluster from before the import refused such an endpoint: it stays, says which one is wrong, and nobody is asked: not the
+     * resolver, which would look `10.1` up as another address, nor the user for the local network, nor the vault.
+     */
+    @Test
+    fun aClusterWithAnEndpointThatIsNoAddressSaysWhichAndTheOthersOpen() = runTest {
+        for (endpoint in listOf("cp..lab", "::::", "10.1", "https://10.0.0.256")) {
+            val old = Fixtures.cluster(id = "old", endpoints = listOf("192.168.10.11", endpoint))
+            clusters.save(old)
+            assertEquals(Outcome.Failure(TalosFailure.InvalidEndpoint(endpoint)), sessions.open(old.id))
+            assertEquals(old, clusters.find(old.id))
+        }
+        assertEquals(0, vault.reads)
+        assertTrue(factory.created.isEmpty())
+        assertTrue(sessions.open(remote.id) is Outcome.Success)
+    }
+
     @Test
     fun betweenDisposeAllAndResumeNothingOpensEvenWithTheVaultOpen() = runTest {
         val session = (sessions.open(remote.id) as Outcome.Success).value

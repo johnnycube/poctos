@@ -1,0 +1,12 @@
+<!--
+  Draft for the next release. Rename to v<version>.md when the release is cut; the site and
+  tools/check-release.py read only v*.md.
+-->
+
+## Changed
+
+- The import refuses an endpoint that no host can have, such as `cp..lab`, `::::` or `10.0.0.256`, and an IPv4 address in a short or
+  old form, such as `10.1` or `010.0.0.1`, which the system may read as another address than is written. It shows the entry, as for
+  other wrong ones. Write the address in full, `10.0.0.1`.
+- A cluster you imported earlier with such an endpoint stays in the list, but poctos no longer connects to it, even when its other
+  endpoints are right. Its screens name the wrong endpoint. Import a corrected talosconfig, then remove the old cluster.

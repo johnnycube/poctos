@@ -343,6 +343,16 @@ class TalosSessionTest {
         assertEquals(Outcome.Failure(TalosFailure.VaultLocked), result)
     }
 
+    /** Stored before the import refused it. One wrong endpoint fails the cluster, as at the import, and the key is not read for it. */
+    @Test
+    fun aStoredEndpointThatIsNoAddressIsNamedAndNothingIsDialled() = runBlocking<Unit> {
+        for (endpoint in listOf("cp..lab", "::::", "10.1", "010.0.0.1", "1:2:3:4:5:6:7::1")) {
+            val stored = Fixtures.cluster(endpoints = listOf(apid.endpoint, endpoint)).copy(caPem = TestPki.pem(pki.ca))
+            assertEquals(Outcome.Failure(TalosFailure.InvalidEndpoint(endpoint)), factory.create(stored) { error("the key was read") })
+        }
+        assertTrue(apid.requests.isEmpty())
+    }
+
     @Test
     fun anUnusableStoredIdentityFailsWithoutDescribingIt() = runBlocking<Unit> {
         val broken = VaultSecret.TalosIdentity(

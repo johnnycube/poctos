@@ -109,10 +109,12 @@ class TalosSessionFactory internal constructor(
         cluster: TalosCluster,
         identity: suspend () -> Outcome<VaultSecret.TalosIdentity>,
     ): Outcome<ManagedClusterSession> {
-        val endpoints = try {
-            cluster.endpoints.map(TalosEndpoint::parse)
-        } catch (_: IllegalArgumentException) {
-            return Outcome.Failure(TalosFailure.InvalidTalosconfig("an endpoint of the cluster is invalid"))
+        val endpoints = cluster.endpoints.map { text ->
+            try {
+                TalosEndpoint.parse(text)
+            } catch (_: IllegalArgumentException) {
+                return Outcome.Failure(TalosFailure.InvalidEndpoint(text))
+            }
         }
         val pem = when (val read = identity()) {
             is Outcome.Failure -> return read

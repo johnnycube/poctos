@@ -96,6 +96,14 @@ class ShellViewModelTest {
         assertEquals(listOf("cp-1.lab:443", "[fd00::1]:50000", "10.0.0.3"), row.endpoints)
     }
 
+    /** A cluster stored with an endpoint that is no address, before the import refused it, keeps its row and shows it as stored. */
+    @Test
+    fun homeKeepsAClusterWhoseEndpointIsNoAddress() = runTest {
+        clusters.save(Fixtures.cluster(id = "old", name = "old", endpoints = listOf("cp..lab", "https://::::", "10.1")))
+        val row = viewModel().state.value.clusters.single { it.badge.name == "old" }
+        assertEquals(listOf("cp..lab", "https://::::", "10.1"), row.endpoints)
+    }
+
     /** The notices are worked out apart from the rows; until then a row has none, not "none to say". */
     @Test
     fun aRowHasNoNoticesUntilTheyAreKnown() = runTest {

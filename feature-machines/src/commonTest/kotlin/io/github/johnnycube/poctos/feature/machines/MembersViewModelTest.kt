@@ -703,6 +703,17 @@ class MembersViewModelTest {
         assertEquals(listOf(CertificateKind.CLIENT), state.certificates.map { it.kind })
     }
 
+    /** No session opens for a cluster stored with an endpoint that is no address: its list says so, and nothing polls. */
+    @Test
+    fun aClusterWithAnEndpointThatIsNoAddressSaysSo() = runTest {
+        harness.sessions.failures[DemoTalos.homelab.id] = TalosFailure.InvalidEndpoint("cp..lab")
+        val members = viewModel()
+        members.onIntent(MembersIntent.AutoRefresh(true))
+        assertEquals(TalosFailure.InvalidEndpoint("cp..lab"), members.state.value.failure)
+        assertFalse(members.state.value.loading)
+        assertFalse(members.state.value.polls)
+    }
+
     /** Out of reach polls on; refused for the certificate or for TLS on every endpoint pauses. */
     @Test
     fun theListPausesOnlyOnWhatRepeatsUntilFixed() = runTest {
