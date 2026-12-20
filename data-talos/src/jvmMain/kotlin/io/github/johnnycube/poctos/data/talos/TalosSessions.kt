@@ -110,14 +110,16 @@ class TalosSessionFactory internal constructor(
         identity: suspend () -> Outcome<VaultSecret.TalosIdentity>,
     ): Outcome<ManagedClusterSession> {
         cluster.withoutUsableEndpoint?.let { return Outcome.Failure(it) }
-        val endpoints = cluster.usableEndpoints.map { text ->
+        // The library refuses one kind of name that the domain takes (see HostSyntax.kt): left out like any other unusable one, and
+        // named when nothing else is there. Passed on, it would fail the client and look like a fault of the identity.
+        val endpoints = cluster.usableEndpoints.mapNotNull { text ->
             try {
                 TalosEndpoint.parse(text)
             } catch (_: IllegalArgumentException) {
-                // Only if the domain's rule were not the library's, which EndpointAddressTest rules out: say so, not crash.
-                return Outcome.Failure(TalosFailure.InvalidEndpoint(text))
+                null
             }
         }
+        if (endpoints.isEmpty()) return Outcome.Failure(TalosFailure.InvalidEndpoint(cluster.usableEndpoints.first()))
         val pem = when (val read = identity()) {
             is Outcome.Failure -> return read
             is Outcome.Success -> read.value

@@ -1214,11 +1214,14 @@ cluster stored when it was dialled at 50000 shows the change. Stored clusters ar
 note says to import the talosconfig again with `https://host:50000` or `host` to keep apid's port.
 
 **A stored endpoint that is no address** (`TalosFailure.InvalidEndpoint`). The import refuses a context with an endpoint that no
-host can be (`a..b`, `::::`, `10.0.0.256`) or that the system would dial as another address than is written (`10.1`); until 0.8.0 it
-took these. A cluster stored with one keeps its row on Home, with the endpoint as stored, and connects through its other endpoints in
+host can be (`a..b`, `::::`, `10.0.0.256`) or that the system would dial as another address than is written (`10.1`, or `xn--127-.0.0.1`, which OkHttp decodes to 127.0.0.1), or an `xn--` label that
+does not decode; until 0.8.0 it took these. A cluster stored with one keeps its row on Home, with the endpoint as stored, and connects through its other endpoints in
 their order: an update must not take away a cluster that works, perhaps during an outage. The session gate with its local network
-check, the gateway and the write fence (`ConfirmedServer`, the same-server rule) read one list, `TalosCluster.usableEndpoints`, so the
-wrong endpoint is never dialled, looked up or asked a permission for, and no write is admitted to it.
+check, the gateway and the write fence (`ConfirmedServer.of`) read one list, `TalosCluster.usableEndpoints`, so the
+wrong endpoint is never dialled, looked up or asked a permission for, and no write is admitted to it. The same-server rule alone
+also counts the unusable ones. One kind of name only talos-kmp refuses, an `xn--` label whose text is not in Unicode's composed form
+(`xn--e-xbb`), since the domain has no Unicode tables: `TalosSessionFactory` leaves it out without a notice, or names it as
+`InvalidEndpoint` when no other endpoint is left.
 The notice above the member list names it. Only when none is usable the
 screens say "poctos cannot connect to this cluster: none of its endpoints is a hostname or a full address. Import a corrected
 talosconfig, then remove this cluster." and name the first; the vault is not read then, and "Every 30 s" pauses.
@@ -1385,7 +1388,7 @@ button was held for a second, and a hold let go just before its second could sti
 
 A write gets the strictest friction of every registration of the same server, so a second registration of a cluster, say
 a read-only one beside an admin one, can never be a weaker way to write. Two registrations are the same server when they
-share the CA fingerprint, the trust anchor of a Talos cluster, or an endpoint's host read as talos-kmp reads it, in any
+share the CA fingerprint, the trust anchor of a Talos cluster, or the text of an endpoint's host, usable or not, in any
 case, without a trailing dot and whatever the port (`ConfirmedServer.sameServer`; the port does not count, erring
 strict, so `https://host` at 443 and `host` at 50000 still pair when their CA bundles differ, such as the same CAs in
 another order). The sheet, the window and the send all take it from `WriteDecisions.friction(kind, target, cluster,

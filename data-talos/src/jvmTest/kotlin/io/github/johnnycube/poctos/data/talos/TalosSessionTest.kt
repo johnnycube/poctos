@@ -369,6 +369,21 @@ class TalosSessionTest {
         assertEquals(Outcome.Failure(TalosFailure.InvalidEndpoint("1:2:3:4:5:6:7::1")), result)
     }
 
+    /** Names OkHttp cannot dial, the second one known to the library alone: the failure names them and not the identity. */
+    @Test
+    fun aPunycodeNameThatCannotBeDialledIsNamedOrLeftOut() = runBlocking<Unit> {
+        for (name in listOf("xn--c.lab", "xn--e-xbb.lab")) {
+            val alone = factory.create(Fixtures.cluster(endpoints = listOf(name))) { error("the key was read") }
+            assertEquals(Outcome.Failure(TalosFailure.InvalidEndpoint(name)), alone)
+            val beside = Fixtures.cluster(endpoints = listOf(name, apid.endpoint)).copy(caPem = TestPki.pem(pki.ca))
+            val (key, certificate) = pki.client()
+            val identity = VaultSecret.TalosIdentity(TestPki.pem(certificate), SecretValue(TestPki.pem(key)))
+            val opened = factory.create(beside) { Outcome.Success(identity) }
+            assertTrue(opened is Outcome.Success, "$name: $opened")
+            opened.value.close()
+        }
+    }
+
     @Test
     fun anUnusableStoredIdentityFailsWithoutDescribingIt() = runBlocking<Unit> {
         val broken = VaultSecret.TalosIdentity(

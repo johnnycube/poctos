@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.domain.write
 
 import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.poctos.domain.model.TalosCluster
+import io.github.johnnycube.poctos.domain.session.DefaultClusterSessions
 
 /**
  * Where a ticket's write may go: the confirmed cluster's endpoints and the CA its client must
@@ -47,16 +48,19 @@ data class ConfirmedServer private constructor(
          * cluster (an imported context of the same cluster carries the same CA, as `EtcdRisk` counts them), or an
          * endpoint's host ([hostOf]), whatever the port. Both, so neither another CA on the same address nor another
          * address with the same CA is a weaker way in. The port does not count (erring strict): `https://host`
-         * (443) and `host` (50000) still pair when their CA bundles differ, such as the same CAs in another order.
+         * (443) and `host` (50000) still pair when their CA bundles differ, such as the same CAs in another order. Nor does it
+         * count whether the endpoint is usable: two registrations with the same text for a host mean one server, even where poctos
+         * dials neither.
          */
         fun sameServer(a: TalosCluster, b: TalosCluster): Boolean {
             if (a.id == b.id || a.caFingerprint.sha256Hex.equals(b.caFingerprint.sha256Hex, ignoreCase = true)) return true
-            val mine = a.usableEndpoints.mapNotNull(::hostOf).toSet()
-            return b.usableEndpoints.mapNotNull(::hostOf).any { it in mine }
+            val mine = a.endpoints.mapNotNull(::hostOf).toSet()
+            return b.endpoints.mapNotNull(::hostOf).any { it in mine }
         }
 
-        /** The host of [endpoint] as [EndpointAddress.parse] reads it, lower-cased and without a trailing dot; null when none. */
-        private fun hostOf(endpoint: String): String? = EndpointAddress.parse(endpoint)?.host?.lowercase()?.removeSuffix(".")
+        /** The text of [endpoint]'s host, be it usable or not, lower-cased and without a trailing dot; null when it has none. */
+        private fun hostOf(endpoint: String): String? =
+            DefaultClusterSessions.hostOf(endpoint).lowercase().removeSuffix(".").ifEmpty { null }
 
         /** For a ticket whose cluster the window does not know (a test's forged ticket): admits nothing. */
         val NOWHERE: ConfirmedServer = ConfirmedServer(null, null)

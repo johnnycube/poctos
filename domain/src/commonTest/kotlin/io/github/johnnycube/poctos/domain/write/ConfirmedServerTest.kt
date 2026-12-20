@@ -53,7 +53,7 @@ class ConfirmedServerTest {
         listOf(
             "", " ", "https://", "/", "cp-1.lab:port", "cp-1.lab:70000", "cp-1.lab:0", "[fd00::1", "[fd00::1]x", "[]", "[]:50000",
             "user@cp-1.lab", ":50000", "cp-1.lab/v1", "cp-1.lab?x", "cp-1.lab#x", "http://cp-1.lab", "HTTPS://cp-1.lab", "cp 1.lab",
-            "[fd00::1]50001", "cp-1.lab:+443", "cp-1.lab\\good.example", "10.0.0.1%32",
+            "[fd00::1]50001", "cp-1.lab:+443", "xn--127-.0.0.1", "xn--evil-.example", "xn--c.lab", "cp-1.lab\\good.example", "10.0.0.1%32",
         ).forEach { assertNull(ConfirmedServer.normalised(it), it) }
         assertFalse(ConfirmedServer.NOWHERE.admits("cp-1.lab:50000"))
     }
@@ -69,15 +69,18 @@ class ConfirmedServerTest {
         listOf("10.1:50000", "10.0.0.1:50000", "cp..lab:50000", "").forEach { assertFalse(none.admits(it), it) }
     }
 
-    /** What is never dialled makes no two registrations one server; a usable endpoint beside it does. */
+    /** Erring strict: the same text for a host means one server, also where poctos dials neither. */
     @Test
-    fun anEndpointThatIsNoAddressPairsNothing() {
-        val old = Fixtures.cluster(id = "old", endpoints = listOf("10.1", "cp-1.lab")).copy(caFingerprint = ca)
-        val sameBad = Fixtures.cluster(id = "bad", endpoints = listOf("10.1")).copy(caFingerprint = CaFingerprint("01".repeat(32)))
-        val sameGood = Fixtures.cluster(id = "good", endpoints = listOf("cp..lab", "cp-1.lab")).copy(caFingerprint = CaFingerprint("02".repeat(32)))
-        assertFalse(ConfirmedServer.sameServer(old, sameBad))
-        assertTrue(ConfirmedServer.sameServer(old, sameGood))
-        assertTrue(ConfirmedServer.sameServer(sameGood, old))
+    fun registrationsThatShareAnUnusableEndpointAreOneServer() {
+        fun other(id: String, vararg endpoints: String) =
+            Fixtures.cluster(id = id, endpoints = endpoints.toList()).copy(caFingerprint = CaFingerprint(id.repeat(32)))
+        val old = other("01", "xn--Evil-.lab", "cp-1.lab")
+        for (same in listOf("xn--evil-.lab", "https://XN--evil-.lab:50001/", "xn--evil-.lab.", "cp-1.lab")) {
+            assertTrue(ConfirmedServer.sameServer(old, other("02", "10.0.0.5", same)), same)
+            assertTrue(ConfirmedServer.sameServer(other("02", same), old), same)
+        }
+        assertFalse(ConfirmedServer.sameServer(old, other("03", "evil.lab", "10.1", "")))
+        assertFalse(ConfirmedServer.sameServer(other("04", "", "https://"), other("05", "/", " ")), "no host is no shared one")
     }
 
     /**

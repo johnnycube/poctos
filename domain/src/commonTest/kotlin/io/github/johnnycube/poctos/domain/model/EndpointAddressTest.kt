@@ -61,15 +61,16 @@ class EndpointAddressTest {
     fun whatNoHostCanBeIsNoAddress() {
         val names = listOf("cp..lab", ".lab", ".", "cp-1.lab..", "x".repeat(64) + ".lab", List(127) { "a" }.joinToString(".") + ".a")
         val numbers = listOf("10.0.0", "10.1", "1", "010.0.0.1", "10.0.0.256", "10.0.0.1.", "1.2.3.4.5", "0x7f.1")
+        val punycode = listOf("xn--127-.0.0.1", "xn--evil-.example", "XN--localhost-", "xn--", "a.xn--", "xn---abc", "xn--c.lab")
         val v6 = listOf("::::", ":::", "1::2::3", "1:2:3", "1:2:3:4:5:6:7:8:9", "1:2:3:4:5:6:7::8", "12345::1", "::10.0.0.256", "::10.0.0.1:1")
-        (names + numbers).forEach { host -> listOf(host, "$host:50000", "https://$host").forEach { assertNull(EndpointAddress.parse(it), it) } }
+        (names + numbers + punycode).forEach { host -> listOf(host, "$host:50000", "https://$host").forEach { assertNull(EndpointAddress.parse(it), it) } }
         v6.forEach { host -> listOf(host, "[$host]", "[$host]:50000", "https://[$host]").forEach { assertNull(EndpointAddress.parse(it), it) } }
     }
 
     @Test
     fun whatAHostCanBeStaysAnAddress() {
         assertEquals("cp-1.lab.:50000", dialled("cp-1.lab."), "one dot may end a name")
-        listOf("node_1", "1.cp", "0xg", "xn--bcher-kva.example", "x".repeat(63) + ".lab", "10.0.0.1", "0.0.0.0").forEach {
+        listOf("node_1", "1.cp", "0xg", "xn--bcher-kva.example", "XN--P1AI", "xn--ls8h.lab", "x".repeat(63) + ".lab", "10.0.0.1", "0.0.0.0").forEach {
             assertEquals("$it:50000", dialled(it))
         }
         listOf("::", "::1", "fe80::1", "0:0:0:0:0:0:0:1", "1:2:3:4:5:6:7::", "::ffff:10.0.0.1", "1:2:3:4:5:6:10.0.0.1").forEach {
