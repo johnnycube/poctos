@@ -173,3 +173,8 @@ release signing and the build's supply chain.
 Out of scope: vulnerabilities in Android, Talos Linux or third-party dependencies themselves. Report those upstream,
 but do tell the project if poctos uses a dependency in a way that makes it exploitable. Attacks that need root access
 to the device or a debuggable build are out of scope too.
+
+## Warranty
+
+poctos is provided as is, without warranty. It is developed with the best intentions and with security in mind, but
+no guarantees are given.

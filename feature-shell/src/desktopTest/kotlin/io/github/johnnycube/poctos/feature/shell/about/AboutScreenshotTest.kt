@@ -22,16 +22,16 @@ class AboutScreenshotTest {
 
     /** The whole page at compact width, past what one phone screen shows. */
     @Test
-    fun wholePage() = ScreenshotMatrix.capture("about-page", listOf(ScreenshotSize.COMPACT), height = 1130) {
+    fun wholePage() = ScreenshotMatrix.capture("about-page", listOf(ScreenshotSize.COMPACT), height = 1180) {
         AboutScreen(state, onIntent = {})
     }
 
     @Test
-    fun notOpened() = ScreenshotMatrix.capture("about-not-opened", listOf(ScreenshotSize.COMPACT), height = 1130) {
+    fun notOpened() = ScreenshotMatrix.capture("about-not-opened", listOf(ScreenshotSize.COMPACT), height = 1180) {
         AboutScreen(state.copy(notOpened = WebLink.SOURCE), onIntent = {})
     }
 
     /** Font scale 2 at 320 dp: every line and every address wraps, nothing is cut. */
     @Test
-    fun largeFont() = ScreenshotMatrix.captureLargeFont("about", height = 3800) { AboutScreen(state, onIntent = {}) }
+    fun largeFont() = ScreenshotMatrix.captureLargeFont("about", height = 4200) { AboutScreen(state, onIntent = {}) }
 }

@@ -11,3 +11,6 @@
   other wrong ones. Write the address in full, `10.0.0.1`.
 - A cluster you imported earlier with such an endpoint goes on through its other endpoints, and poctos no longer tries the
   wrong one; a warning above its machines names it. If no other is left, its screens say so and name the first. Import a corrected talosconfig, then remove the old cluster.
+
+- **About** and the introduction of the licences say that poctos is provided as is: developed with the best intentions and
+  with security in mind, but without guarantees.

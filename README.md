@@ -15,7 +15,7 @@ Android first. Kotlin Multiplatform, Compose Multiplatform.
 > [!WARNING]
 > poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production
 > cluster first, and use a read-only (os:reader) talosconfig unless you need more. poctos is provided as is, without
-> warranty.
+> warranty. It is developed with the best intentions and with security in mind, but no guarantees are given.
 
 poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Labs or the Kubernetes project.
 

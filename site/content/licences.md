@@ -7,6 +7,9 @@ poctos and this website are licensed under the
 [Apache License 2.0](/licenses/Apache-2.0.txt) (full text).
 The source will be published with poctos 1.0.
 
+poctos is provided as is, without warranty. It is developed with the best intentions and with security in mind, but
+no guarantees are given.
+
 ## What this website contains
 
 The pages of this site contain software and fonts that the project did not write. This site serves the text of

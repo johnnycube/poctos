@@ -1265,6 +1265,8 @@ the thanks to the makers of Talos Linux and the line that poctos is unofficial, 
 links, and **Licences**. The text is the same on the website (`site/content/about.md`, without the version and the row of the
 licences). The warning also stands on the website's front page and in the README, the line that poctos is unofficial in
 the footer of every page of the website and in the README. The website has both only in `site/hugo.yaml`.
+The warning ends with the two sentences that poctos is provided as is. They also stand at the top of the app's licences, at
+the foot of `SECURITY.md` and on the website's security and licences pages.
 `AboutTextTest` compares what the screen draws with these files, word for word, so none can change alone.
 
 The links are poctos's first way out to the web. What they may do:

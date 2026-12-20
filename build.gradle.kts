@@ -549,11 +549,15 @@ val repositoryFiles = fileTree(rootDir) {
 }
 val licenceFiles = files("NOTICE", "LICENSE", "../talos-kmp/NOTICE", "ui-kit/licenses", "app-android/licenses")
 // The About text stands in the app and on the website, its warning and its line that poctos is unofficial also in the
-// README; AboutTextTest of feature-shell compares them.
+// README, and that poctos is provided as is also in SECURITY.md and on two more pages; AboutTextTest of feature-shell
+// compares them.
 val aboutTextFiles = files(
     "README.md",
+    "SECURITY.md",
     "site/hugo.yaml",
     "site/content/about.md",
+    "site/content/licences.md",
+    "site/content/security.md",
     "site/layouts/home.html",
     "site/layouts/_partials/custom/footer.html",
 )

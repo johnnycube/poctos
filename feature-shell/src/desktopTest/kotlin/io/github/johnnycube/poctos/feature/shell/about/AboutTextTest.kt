@@ -72,4 +72,20 @@ class AboutTextTest {
         assertContains(readme, warning)
         assertContains(readme, independent)
     }
+
+    /** The end of the warning, that poctos is provided as is, also stands where the licence and the security are the subject. */
+    @Test
+    fun thatPoctosIsProvidedAsIsStandsBesideTheLicenceAndTheSecurity() {
+        val asIs = "poctos is provided as is, " + warning.substringAfter(" poctos is provided as is, ", missingDelimiterValue = "")
+        assertEquals(
+            "poctos is provided as is, without warranty. It is developed with the best intentions and with security in mind, " +
+                "but no guarantees are given.",
+            asIs,
+        )
+        for (file in listOf("../SECURITY.md", "../site/content/security.md", "../site/content/licences.md")) {
+            assertContains(plain(File(file).readText()), asIs, file)
+        }
+        val strings = File("src/commonMain/composeResources/values/strings.xml").readText()
+        assertContains(strings.substringAfter("<string name=\"licences_intro\">").substringBefore("</string>"), asIs)
+    }
 }

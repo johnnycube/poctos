@@ -27,11 +27,12 @@
     <string name="home_about">About</string>
 
     <!-- About. The text is also the website's About page. The warning is also on its front page and in the README, the line
-         that poctos is unofficial in its footer and in the README. AboutTextTest holds them to the same words. -->
+         that poctos is unofficial in its footer and in the README. AboutTextTest holds them to the same words. The warning's last two sentences,
+         that poctos is provided as is, are also in licences_intro, in SECURITY.md and on the website's security and licences pages. -->
     <string name="about_title">About</string>
     <string name="about_name">poctos</string>
     <string name="about_tagline">A phone app for looking after Talos Linux clusters.</string>
-    <string name="about_warning">poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production cluster first, and use a read-only (os:reader) talosconfig unless you need more. poctos is provided as is, without warranty.</string>
+    <string name="about_warning">poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production cluster first, and use a read-only (os:reader) talosconfig unless you need more. poctos is provided as is, without warranty. It is developed with the best intentions and with security in mind, but no guarantees are given.</string>
     <string name="about_why_title">Why poctos exists</string>
     <string name="about_why_body">poctos is built on open source software, and so is the homelab it came from. This app is a way to give something back to that community. It is free and licensed under Apache 2.0. It has no ads and no tracking.</string>
     <string name="about_why_kudos">Kudos to the creators of Talos Linux at Sidero Labs and to everyone who contributes to it. Without their work there would be no poctos.</string>
@@ -50,7 +51,7 @@
     <!-- Licences. -->
     <string name="licences_title">Licences</string>
     <string name="licences_back">Back</string>
-    <string name="licences_intro">poctos is licensed under the Apache License 2.0. The source is published with poctos 1.0. These are the fonts, glyph sets and libraries inside poctos, each with its licence. Tap one to read it. Every text is part of the app; nothing is loaded from the network.</string>
+    <string name="licences_intro">poctos is licensed under the Apache License 2.0. The source is published with poctos 1.0. poctos is provided as is, without warranty. It is developed with the best intentions and with security in mind, but no guarantees are given. These are the fonts, glyph sets and libraries inside poctos, each with its licence. Tap one to read it. Every text is part of the app; nothing is loaded from the network.</string>
     <string name="licences_group_app">This app</string>
     <string name="licences_group_fonts">Fonts</string>
     <string name="licences_group_glyphs">Glyph sets in the monospace font</string>

@@ -100,7 +100,7 @@ params:
 
   # The warning, on the home page and on About, and the line that poctos is unofficial, on About and in the footer. The
   # site has these words only here; AboutTextTest of feature-shell holds them to the app's and the README's.
-  warning: "poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production cluster first, and use a read-only (os:reader) talosconfig unless you need more. poctos is provided as is, without warranty."
+  warning: "poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production cluster first, and use a read-only (os:reader) talosconfig unless you need more. poctos is provided as is, without warranty. It is developed with the best intentions and with security in mind, but no guarantees are given."
   independent: "poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Labs or the Kubernetes project."
 
   # The imprint page, one for the websites of pock8s and poctos. The footer links to it.
