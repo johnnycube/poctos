@@ -1,43 +1,61 @@
-# .fleetlint.yaml: https://github.com/fleetlint/fleetlint
+# The setup of this repository is checked with fleetlint (https://fleetlint.org): `mise exec -- fleetlint check`.
 version: 1
 extends:
   - fleetlint:recommended
 facts:
   tier: 1
-# artifacts: none detected. When a publish step hides in a reusable workflow, list it under `facts.artifacts`
-# as `{kind, name, workflows}`.
-scopes:   # each directory is checked as a project of the stacks listed, as detected at init
-  - path: .
-    stacks: [kotlin]
-  - path: app-android
-    stacks: [kotlin]
-  - path: data-db
-    stacks: [kotlin]
-  - path: data-talos
-    stacks: [kotlin]
-  - path: data-talos-writes
-    stacks: [kotlin]
-  - path: data-vault
-    stacks: [kotlin]
-  - path: domain
-    stacks: [kotlin]
-  - path: domain-testing
-    stacks: [kotlin]
-  - path: feature-clusters
-    stacks: [kotlin]
-  - path: feature-logs
-    stacks: [kotlin]
-  - path: feature-machines
-    stacks: [kotlin]
-  - path: feature-shell
-    stacks: [kotlin]
-  - path: navigation
-    stacks: [kotlin]
-  - path: ui-kit
-    stacks: [kotlin]
-  - path: ui-testing
-    stacks: [kotlin]
-# discovered: forge=github visibility=unknown tier=1 (configured) layout=workspace release=yes taskrunner=gradle container=none
-# The stacks and artifacts listed above are what fleetlint checks: the lists replace detection, and `fleetlint check`
-# notes what detection finds beyond them. Everything else is re-detected on every run; pin tier or visibility under
-# `facts:` when detection is wrong.
+  artifacts:   # the APK is built, signed and published by hand; this workflow verifies the published one
+    - kind: android-app
+      workflows: [.github/workflows/verify-release.yml]
+scopes: []   # one Gradle build: the root's rules read every module's build file
+overrides:
+  ci/check-workflow:
+    accept:
+      - name: gradle-build
+        expr: 'workflows().exists(w, "pull_request" in triggers(w) && steps(w).exists(s, s.run.matches(r"\./gradlew build(\s|$)") && !s.run.matches(r"\s(-x|--exclude-task)\s")))'
+  release/checksums:
+    accept:
+      - name: checksum-of-the-published-apk-is-verified
+        expr: 'artifact_workflows("android-app").exists(w, steps(w).exists(s, s.run.contains("gh release download") && s.run.contains("sha256sum -c \"$apk.sha256\"")))'
+  # Our own tasks do what these rules look for a Gradle plugin for, see docs/decisions/0002-tools-without-plugins.md.
+  release/sbom/android-app:
+    accept:
+      - name: published-sbom-is-verified
+        expr: 'artifact_workflows("android-app").exists(w, steps(w).exists(s, s.run.contains(":app-android:writeSbom") && s.run.contains("cmp \"../published/$list\"")))'
+  lint/configured/kotlin:
+    accept:
+      - name: detekt-from-maven-central
+        expr: 'grep("build.gradle.kts", "dev.detekt.cli.Main").size() > 0 && grep(".github/workflows/ci.yml", "gradlew build detektCheck").size() > 0'
+  deps/license-check/kotlin:
+    accept:
+      - name: verify-licence-index-task
+        expr: 'grep("app-android/build.gradle.kts", "it.name == \"check\".*dependsOn\\(verify, index,").size() > 0'
+  deps/unused-check/kotlin:
+    accept:
+      - name: check-unused-dependencies-task
+        expr: 'grep("build.gradle.kts", "CHECK_TASK_NAME.*dependsOn\\(unused\\)").size() > 0'
+exceptions:
+  - rule: changelog/present
+    reason: "one notes file per version in docs/releases/, which is also the text of the GitHub release"
+  - rule: changelog/generator-configured
+    reason: "the notes in docs/releases/ are written by hand for the reader, not generated from commits"
+  - rule: release/changelog-in-release
+    reason: "the only workflow a tag starts deploys the website; the release by hand passes docs/releases/<tag>.md with --notes-file"
+  - rule: release/provenance/android-app
+    reason: "no workflow builds the published APK, so none can attest that it did; verify-release.yml builds the tag again and compares, see docs/RELEASING.md, What can be attested"
+  - rule: ci/actions-pinned
+    match: "re:uses: johnny/build/"
+    reason: "own reusable workflow on the own Gitea server; whoever can move its tag can already change the server"
+    until: 2027-06-30
+  - rule: hooks/conventional-commits
+    reason: "commit messages here are plain sentences; nothing generates a version or a changelog from them"
+  - rule: hooks/pre-push-check
+    reason: "the full build takes a quarter of an hour; CI runs it on every pull request, and CONTRIBUTING.md asks for it before"
+  - rule: lint/strict/kotlin
+    reason: "detekt looks for faults only; how long or nested code is, and which exception is caught, is judged in the review"
+  - rule: quality/duplication-gate/kotlin
+    reason: "tried on 2026-12-20: PMD CPD finds no duplicate of 100 tokens in the app's code, two smaller ones, and one of 124 between a check of the build and the test that holds it"
+  - rule: quality/mutation-gate/kotlin
+    reason: "tried on 2026-12-20 on the write path of domain, 6 minutes: pitest 1.31 also changes what Kotlin generates for suspend functions, and 421 of 1068 mutants went undetected, too many of them there to sort on every change; two read closely, in WriteWindow, are checks that cover for each other"
+  - rule: repo/codeowners
+    reason: "one maintainer, who sees every pull request anyway"
