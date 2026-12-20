@@ -192,7 +192,9 @@ abstract class VerifyLicenceIndex : DefaultTask() {
             LicenceIndex.LIBRARY_NOTICES.values.single() to libraryNotice.files.firstOrNull { it.isFile }?.readBytes(),
         )
         val problems = LicenceIndex.problems(entries, modules.get(), texts, notices) +
-            LicenceIndex.licenceProblems(entries, pomLicences.get())
+            LicenceIndex.licenceProblems(entries, pomLicences.get()) +
+            entries.filter { Licences.ids(it.licence) == null }
+                .map { "The licence of entry ${it.id}, \"${it.licence}\", has a part that Licences has no name of SPDX for." }
         val reportFile: File = report.get().asFile
         reportFile.parentFile.mkdirs()
         reportFile.writeText(

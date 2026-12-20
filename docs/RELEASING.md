@@ -162,9 +162,18 @@ the workflow "Vulnerabilities". `./gradlew writeSbom` writes it, the same for th
 resolved, and the licences from the index of the licences screen, so there is no second list to keep. R8 leaves out code that nothing
 calls, so little of a library may be left in the APK.
 
+The native libraries contain code of other projects, which no POM names: SQLite and LibTomCrypt in SQLCipher's, libyuv in CameraX's.
+`NativeParts` in build-logic lists them, and they are components inside their library, SQLite and LibTomCrypt with version and CPE.
+CameraX does not say which libyuv it has, and the binary does not either, so that one has no version.
+
+**The scan of the workflow "Vulnerabilities" does not cover these three.** OSV-Scanner reads them and passes over them, because its
+database has no such packages; it covers the libraries from Maven. A scanner that goes by CPE can look up SQLite and LibTomCrypt.
+Before a release, read <https://www.sqlite.org/cves.html> for the version of SQLite in the list; a fix comes with a new SQLCipher.
+
 Two checks of every build hold it: `verifyLicenceIndex` (each library is on the licences screen, and its own POM names that licence)
-and `verifySbom` (each library that names itself in the APK, as AndroidX does, is in the list with that version). Releases up to
-0.8.0 have no such file.
+and `verifySbom` (each library that names itself in the APK, as AndroidX does, is in the list with that version). `verifySbom` also
+reads the versions of SQLite and LibTomCrypt from every `libsqlcipher.so` of the APK, and fails for a native library that nobody has
+looked into. Releases up to 0.8.0 have no such file.
 
 ### What can be attested
 

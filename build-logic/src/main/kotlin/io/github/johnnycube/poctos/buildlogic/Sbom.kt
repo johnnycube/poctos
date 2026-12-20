@@ -38,6 +38,7 @@ data class ShippedLibrary(val module: String, val version: String, val sha256: S
  *
  * - every module of the release runtime classpath that is not poctos's own, with version and checksum. R8 removes code that
  *   nothing calls, so little of a library may be left in the APK;
+ * - inside the libraries with native code the projects that code is from ([NativeParts]);
  * - what the licence index names beside the libraries: the fonts, their glyph sets and the Talos protocol definitions.
  *
  * The licences are those of the index, which [LicenceIndex] holds against what each library says of itself. Nothing of the
@@ -110,9 +111,9 @@ object Sbom {
     fun document(version: String, libraries: List<ShippedLibrary>, direct: List<String>, index: List<LicenceIndex.Entry>): String {
         val versions = libraries.associate { it.module to it.version }
         fun purl(module: String) = "pkg:maven/${module.replace(':', '/')}@${versions.getValue(module)}"
-        fun licences(entry: LicenceIndex.Entry) = Licences.ids(entry.licence)
-            ?.map { mapOf("license" to mapOf("id" to it)) }
-            ?: listOf(mapOf("license" to mapOf("name" to entry.licence)))
+        fun licences(entry: LicenceIndex.Entry) =
+            (Licences.ids(entry.licence) ?: throw GradleException("SPDX has no name for the licence of the entry ${entry.id}."))
+                .map { mapOf("license" to mapOf("id" to it)) }
         val app = index.single { it.id == LicenceIndex.APP_ID }
         val appRef = "pkg:github/johnnycube/poctos@v$version"
         val modules = libraries.map { library ->
@@ -127,6 +128,7 @@ object Sbom {
                 library.sha256?.let { put("hashes", listOf(mapOf("alg" to "SHA-256", "content" to it))) }
                 put("licenses", entries.flatMap(::licences).distinct())
                 put("purl", purl(library.module))
+                NativeParts.components(library.module, purl(library.module)).takeIf { it.isNotEmpty() }?.let { put("components", it) }
             }
         }
         val others = index.filter { it.id != LicenceIndex.APP_ID && it.modules.isEmpty() }
@@ -235,7 +237,10 @@ abstract class WriteSbom : DefaultTask() {
     }
 }
 
-/** Fails unless every library that the release APK names is in the list of [WriteSbom], in the same version. */
+/**
+ * Fails unless every library that the release APK names is in the list of [WriteSbom], in the same version, and the code in its
+ * native libraries is what [NativeParts] says.
+ */
 @CacheableTask
 abstract class VerifySbom : DefaultTask() {
     @get:InputDirectory
@@ -253,7 +258,8 @@ abstract class VerifySbom : DefaultTask() {
         val apks = apkDirectory.get().asFile.listFiles { file -> file.extension == "apk" }.orEmpty()
         if (apks.isEmpty()) throw GradleException("No APK in ${apkDirectory.get().asFile}.")
         val named = apks.map { Sbom.versionsIn(it) }
-        val problems = named.flatMap { Sbom.problems(it, libraries.get()) }
+        val problems = named.flatMap { Sbom.problems(it, libraries.get()) } +
+            apks.flatMap { NativeParts.problems(NativeParts.librariesIn(it)) }
         val file = report.get().asFile
         file.parentFile.mkdirs()
         file.writeText(

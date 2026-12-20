@@ -54,8 +54,7 @@ class SbomTest {
         assertEquals(listOf(mapOf("license" to mapOf("id" to "MIT"))), castle["licenses"])
         // Built from source: there is no file to take the sum of.
         assertFalse("hashes" in components[0])
-        // The index says more than the name of a licence: its words, not an id.
-        assertEquals(listOf(mapOf("license" to mapOf("name" to "SIL OFL 1.1 and MIT"))), components[2]["licenses"])
+        assertEquals(listOf("OFL-1.1", "MIT").map { mapOf("license" to mapOf("id" to it)) }, components[2]["licenses"])
     }
 
     @Test
@@ -97,6 +96,33 @@ class SbomTest {
         } finally {
             apk.delete()
         }
+    }
+
+    @Test
+    fun `what is in a native library is inside its library, with a version where one is known`() {
+        val sqlcipher = NativeParts.components("net.zetetic:sqlcipher-android", "pkg:maven/net.zetetic/sqlcipher-android@4.21.0")
+        assertEquals(listOf("sqlite", "libtomcrypt"), sqlcipher.map { it["name"] })
+        assertEquals("cpe:2.3:a:sqlite:sqlite:${sqlcipher[0]["version"]}:*:*:*:*:*:*:*", sqlcipher[0]["cpe"])
+        val yuv = NativeParts.components("androidx.camera:camera-core", "camera").single()
+        assertEquals("pkg:generic/libyuv", yuv["purl"])
+        assertFalse("version" in yuv || "cpe" in yuv)
+        assertEquals(emptyList(), NativeParts.components("org.bouncycastle:bcprov", "castle"))
+    }
+
+    @Test
+    fun `another version in a native library, an unknown library and a missing one are each reported`() {
+        fun cipher(vararg texts: String) = texts.joinToString("\u0000", "\u0000", "\u0000").toByteArray()
+        val (sqlite, crypt) = NativeParts.PARTS.mapNotNull { it.version }
+        val apk = listOf("libimage_processing_util_jni.so", "libsurface_util_jni.so", "libandroidx.graphics.path.so")
+            .associate { "lib/x86/$it" to ByteArray(0) } + ("lib/x86/libsqlcipher.so" to cipher(sqlite, crypt, "4.21.0"))
+        assertEquals(emptyList(), NativeParts.problems(apk))
+        assertEquals(
+            listOf("lib/arm64-v8a/libsqlcipher.so holds sqlite [3.99.0], NativeParts says $sqlite."),
+            NativeParts.problems(apk + ("lib/arm64-v8a/libsqlcipher.so" to cipher("3.99.0", crypt))),
+        )
+        assertEquals(1, NativeParts.problems(apk + ("lib/x86/libsqlcipher.so" to cipher(crypt))).size)
+        assertEquals(1, NativeParts.problems(apk + ("lib/x86/libnew.so" to ByteArray(0))).size)
+        assertEquals(1, NativeParts.problems(apk - "lib/x86/libsurface_util_jni.so").size)
     }
 
     @Test

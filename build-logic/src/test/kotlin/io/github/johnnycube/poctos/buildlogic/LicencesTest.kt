@@ -24,6 +24,17 @@ class LicencesTest {
     }
 
     @Test
+    fun `an entry with several licences has the SPDX name of each, and an unknown one has none`() {
+        assertEquals(
+            listOf("BSD-3-Clause", "Apache-2.0"),
+            Licences.ids("BSD 3-Clause License; Android's database code: Apache License 2.0"),
+        )
+        assertEquals(listOf("CC-BY-4.0", "OFL-1.1"), Licences.ids("CC BY 4.0 (icons), SIL OFL 1.1 (font)"))
+        assertEquals(listOf("OFL-1.1", "MIT"), Licences.ids("SIL OFL 1.1 and MIT"))
+        assertEquals(null, Licences.ids("MIT License; the rest: Some Licence"))
+    }
+
+    @Test
     fun `code of another project in a library needs an entry of its own`() {
         val camera = LicenceIndex.Entry("androidx", "libraries", emptyList(), listOf("androidx.*:*"), licence = "Apache License 2.0")
         val yuv =

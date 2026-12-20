@@ -27,6 +27,8 @@ object Licences {
         BSD to "BSD-3-Clause",
         "Mozilla Public License 2.0" to "MPL-2.0",
         "SIL Open Font License 1.1" to "OFL-1.1",
+        "SIL OFL 1.1" to "OFL-1.1",
+        "MIT" to "MIT",
         "CC BY 4.0" to "CC-BY-4.0",
         "The Unlicense" to "Unlicense",
     )
@@ -44,8 +46,14 @@ object Licences {
         "The MIT License" to MIT,
     )
 
-    /** SPDX's names for what the index says of an entry, or null when it says more than names. */
-    fun ids(licence: String): List<String>? = SPDX[licence]?.let { listOf(it) }
+    /**
+     * SPDX's names for what the index says of an entry, or null when one has none. An entry with several says them as
+     * "A and B", "A (icons), B (font)" or "A; the part: B".
+     */
+    fun ids(licence: String): List<String>? {
+        val names = licence.split("; ", ", ", " and ").map { it.substringAfterLast(": ").substringBefore(" (") }
+        return names.map { SPDX[it] ?: return null }.distinct()
+    }
 
     /** The names of the licences in the POM of each of [modules], or of its nearest parent that names any. */
     fun ofPoms(project: Project, modules: Collection<ModuleComponentIdentifier>): Map<String, List<String>> =
