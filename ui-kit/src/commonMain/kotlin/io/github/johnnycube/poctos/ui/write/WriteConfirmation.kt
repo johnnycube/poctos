@@ -17,6 +17,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -42,6 +43,8 @@ import io.github.johnnycube.poctos.ui.chips.AnswerGap
 import io.github.johnnycube.poctos.ui.chips.DestructiveButton
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
+import io.github.johnnycube.poctos.ui.input.cursorAtEnd
+import io.github.johnnycube.poctos.ui.input.cursorSaver
 import io.github.johnnycube.poctos.ui.keys.keepsFocusInSheet
 import io.github.johnnycube.poctos.ui.overlay.LocalSheetRoom
 import io.github.johnnycube.poctos.ui.resources.Res
@@ -83,8 +86,12 @@ fun WriteConfirmation(
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(NameGap)) {
             when (val friction = plan.friction) {
                 is WriteFriction.TypedHostname -> {
-                    // Never in saved state: after the process died the name would stand there again, and the button be ready.
-                    var text by remember { mutableStateOf(typed.of(plan.shown)) }
+                    // Never in saved state: after the process died the name would stand there again, and the button be ready. Only
+                    // the cursor is, so the typing goes on where it was after a turn.
+                    var field by rememberSaveable(stateSaver = cursorSaver(typed.of(plan.shown))) {
+                        mutableStateOf(cursorAtEnd(typed.of(plan.shown)))
+                    }
+                    val text = field.text
                     var typing by remember { mutableStateOf(false) }
                     var nameHeight by remember { mutableIntStateOf(0) }
                     var answerHeight by remember { mutableIntStateOf(0) }
@@ -125,10 +132,10 @@ fun WriteConfirmation(
                         },
                     ) {
                         OutlinedTextField(
-                            value = text,
+                            value = field,
                             onValueChange = {
-                                text = it
-                                typed.type(plan.shown, it)
+                                field = it
+                                typed.type(plan.shown, it.text)
                             },
                             label = { Text(stringResource(Res.string.write_type_label)) },
                             singleLine = true,

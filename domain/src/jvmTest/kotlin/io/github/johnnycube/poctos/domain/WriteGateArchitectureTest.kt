@@ -631,7 +631,7 @@ class WriteGateArchitectureTest {
     fun onlyTheConfirmationSheetsFieldFillsTheTypedText() {
         val repository = module.canonicalFile.parentFile
         assertEquals(
-            listOf("$CONFIRMATION_DOMAIN: fun type(sheet: ShownWrite, text: String) {", "$CONFIRMATION_SHEET: typed.type(plan.shown, it)"),
+            listOf("$CONFIRMATION_DOMAIN: fun type(sheet: ShownWrite, text: String) {", "$CONFIRMATION_SHEET: typed.type(plan.shown, it.text)"),
             linesWith(TYPED_TEXT_FILLED, mainSources(repository, except = emptySet()), repository),
         )
         assertEquals(
@@ -639,12 +639,20 @@ class WriteGateArchitectureTest {
             linesWith(Regex("""\bKept\s*\("""), repository.resolve(CONFIRMATION_DOMAIN)),
         )
         val sheet = repository.resolve(CONFIRMATION_SHEET)
-        assertEquals(listOf("text = it"), linesWith(Regex("""\btext\s*=(?!=)"""), sheet))
+        assertEquals(listOf("val text = field.text", "field = it"), linesWith(Regex("""\b(text|field)\s*=(?!=)"""), sheet))
         val flat = code(sheet.readText()).replace(Regex("""\s+"""), " ")
         listOf(
-            "var text by remember { mutableStateOf(typed.of(plan.shown)) }",
-            "value = text, onValueChange = { text = it typed.type(plan.shown, it) },",
+            "var field by rememberSaveable(stateSaver = cursorSaver(typed.of(plan.shown))) { " +
+                "mutableStateOf(cursorAtEnd(typed.of(plan.shown))) } val text = field.text",
+            "value = field, onValueChange = { field = it typed.type(plan.shown, it.text) },",
         ).forEach { assertTrue(it in flat, it) }
+        // What gives the field its first text passes on what it got, and saves no text.
+        val start = code(repository.resolve(CURSOR_SAVER).readText()).replace(Regex("""\s+"""), " ")
+        listOf(
+            "save = { listOf(it.selection.start, it.selection.end) }, " +
+                "restore = { (start, end) -> TextFieldValue(text, TextRange(start, end)) }, )",
+            "fun cursorAtEnd(text: String): TextFieldValue = TextFieldValue(text, TextRange(text.length))",
+        ).forEach { assertTrue(it in start, it) }
         listOf("t.type(s, name)", "t?.type (s, name)", "with(t) { type(s, name) }", "t::type", "TypedText::type", "t.`type`(s, name)")
             .forEach { assertTrue(TYPED_TEXT_FILLED.containsMatchIn(code(it)), it) }
         listOf("PoctosTheme.type.code", "val type = 1", "t.of(s)", "// t.type(s, name)")
@@ -1229,6 +1237,9 @@ class WriteGateArchitectureTest {
         const val CONFIRMATIONS = "Typed"
         const val CONFIRMATION_DOMAIN = "domain/src/commonMain/kotlin/io/github/johnnycube/$APP/domain/write/WriteDecisions.kt"
         const val CONFIRMATION_SHEET = "ui-kit/src/commonMain/kotlin/io/github/johnnycube/poctos/ui/write/WriteConfirmation.kt"
+
+        /** What gives the field of that sheet its first text. */
+        const val CURSOR_SAVER = "ui-kit/src/commonMain/kotlin/io/github/johnnycube/poctos/ui/input/CursorSaver.kt"
 
         /** The Java classes main code uses today ([mainCodeUsesOnlyTheAllowedJavaClasses]), none of them reflective. */
         val ALLOWED_JAVA = setOf(

@@ -24,8 +24,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextRange
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.WriteTarget
@@ -144,6 +146,27 @@ class WriteConfirmationTest {
         tester.recreate { keyboard = 0 }
         settle()
         onNodeWithTag(TYPED_FIELD_TAG).assertIsFocused().assert(hasText("talos-w"))
+        assertTrue("talos-w" !in tester.savedText())
+    }
+
+    /** The next letter goes where the cursor was, at the end or within the name; saved is the place, never the text. */
+    @Test
+    fun aTurnKeepsTheCursorWhereItWas() = runDesktopComposeUiTest(width = 400, height = 900) {
+        val plan = plan()
+        val tester = RecreationTester(this)
+        tester.setContent {
+            PoctosTheme(ThemeVariant.DARK) { WriteConfirmation(plan, typed, "Keep running", {}, {}) }
+        }
+        val field = onNode(hasSetTextAction())
+        field.performTextInput("talos-wor")
+        tester.recreate()
+        field.performTextInput("er-2")
+        field.assert(hasText("talos-worer-2"))
+        field.performTextInputSelection(TextRange("talos-wor".length))
+        tester.recreate()
+        field.performTextInput("k")
+        actionButton().assertIsEnabled()
+        assertEquals("talos-worker-2", typed.of(plan.shown))
         assertTrue("talos-w" !in tester.savedText())
     }
 

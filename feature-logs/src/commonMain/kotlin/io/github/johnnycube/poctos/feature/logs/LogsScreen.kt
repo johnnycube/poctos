@@ -32,8 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -50,7 +48,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,6 +98,8 @@ import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.failure.machineName
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
+import io.github.johnnycube.poctos.ui.input.cursorAtEnd
+import io.github.johnnycube.poctos.ui.input.cursorSaver
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.offersKeys
@@ -185,7 +184,7 @@ fun LogsScreen(
     // The field keeps its own text so typing never waits for the ViewModel. It starts with the ViewModel's, which is the
     // one that is saved: of the field only the cursor is.
     var field by rememberSaveable(stateSaver = cursorSaver(typedFilter)) {
-        mutableStateOf(TextFieldValue(typedFilter, TextRange(typedFilter.length)))
+        mutableStateOf(cursorAtEnd(typedFilter))
     }
     val filter = field.text
     val setFilter: (TextFieldValue) -> Unit = { next ->
@@ -271,12 +270,6 @@ fun LogsScreen(
         state.selected?.let { LineSheet(it, onIntent, onCopy) }
     }
 }
-
-/** Saves where the cursor stands and no text: [text] is what the field starts with. */
-private fun cursorSaver(text: String): Saver<TextFieldValue, Any> = listSaver(
-    save = { listOf(it.selection.start, it.selection.end) },
-    restore = { (start, end) -> TextFieldValue(text, TextRange(start, end)) },
-)
 
 /**
  * Says what the filter left, once the typing rested for [FILTER_RESTED_MILLIS]: a screen reader stays in the field and

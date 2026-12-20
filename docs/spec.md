@@ -1531,7 +1531,7 @@ the user sees, and never sending a write twice.
   | Shutdown | Sheet that says the machine stays off until someone powers it on, the full hostname typed |
 
   Both sheets have the same field and the same rules. What was typed is saved nowhere: it stays while the phone is turned and
-  goes with the sheet, a lock and the process. Enter in the field confirms nothing. A press on the button that Android took away
+  goes with the sheet, a lock and the process. Saved is only where the cursor stands, so the typing goes on there after a turn. Enter in the field confirms nothing. A press on the button that Android took away
   (a canceled release) sends nothing; see "Keys and pointer". A machine without a hostname gets neither a reboot nor a
   shutdown, and the sheet says so. The hostname to type is the name as the sheet and
   the machine list show it, with its domain when the node has one (`talos-worker-2.lan`). It must match exactly, and a
