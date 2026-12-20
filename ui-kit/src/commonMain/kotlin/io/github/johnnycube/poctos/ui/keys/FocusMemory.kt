@@ -106,19 +106,24 @@ class FocusMemory private constructor(
      */
     private var comingBack = restored && typing
 
+    /** When the keyboard opened first in this window. */
+    private var cameBack: TimeMark? = null
+
     /** The text field that got the focus last. */
     private var field: FocusPlace? = null
 
     /**
      * In a window that follows one in which a field was typed into, from when it has the focus: asks for the on-screen keyboard
-     * again until it is [open] for [STAYS_OPEN]. Android starts the keyboard for the new window before a field takes input. Held
-     * sideways the keyboard app then covers the whole screen, and closes itself when the field comes, right after it opened for
-     * it. What closes later was closed by the user.
+     * again until it is [open] for good. Android starts the keyboard for the new window before a field takes input. Held sideways
+     * the keyboard app then covers the whole screen, and closes itself when the field comes. The app hears of that late, on a busy
+     * device seconds after the keyboard counted as open, and it may open and close in between. So one is open for good after
+     * [STAYS_OPEN], but not before [CLOSES_ITSELF] went by since the first opening. What closes later was closed by the user.
      */
     internal suspend fun bringKeyboardBack(open: Flow<Boolean>, show: () -> Unit) {
         open.takeWhile { comingBack }.collectLatest { isOpen ->
             if (isOpen) {
-                delay(STAYS_OPEN)
+                val first = cameBack ?: clock.markNow().also { cameBack = it }
+                delay(maxOf(STAYS_OPEN, CLOSES_ITSELF - first.elapsedNow()))
             } else {
                 repeat(KEYBOARD_ASKS) {
                     // It may be on its way, for the field or since the last asking.
@@ -567,6 +572,7 @@ private val READER_KNOWS = 300.milliseconds
 private val WENT_TOGETHER = 1.seconds
 
 /** See `bringKeyboardBack`: after that an open keyboard is open for good; how long it may take to open, and how often it is asked. */
+private val CLOSES_ITSELF = 5.seconds
 private val STAYS_OPEN = 1.5.seconds
 private val KEYBOARD_OPENS = 500.milliseconds
 private const val KEYBOARD_ASKS = 10

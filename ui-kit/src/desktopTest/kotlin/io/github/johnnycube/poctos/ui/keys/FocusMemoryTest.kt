@@ -49,6 +49,7 @@ import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
@@ -268,7 +269,7 @@ class FocusMemoryTest {
         keyboard = 300
         settle()
         // One that closes sooner closed itself (`bringKeyboardBack`).
-        settle()
+        repeat(5) { settle() }
         onNodeWithTag("filter").assertIsFocused()
         // Closed by the user: nothing is typed any more, and the next turn opens no keyboard.
         keyboard = 0
@@ -455,22 +456,34 @@ class FocusMemoryTest {
     }
 
     /**
-     * Held sideways the keyboard app closes itself right after it opened in the new window: it is asked for again. One that was
-     * open for longer was closed by the user and stays closed, as does one that was closed before the turn.
+     * Held sideways the keyboard app closes itself after it opened in the new window, on a busy device seconds later and not only
+     * once: it is asked for again. One that closes after that was closed by the user and stays closed, as does one that was closed
+     * before the turn.
      */
     @Test
     fun aKeyboardThatClosesItselfAfterATurnIsAskedForAgain() {
-        for ((typing, openFor, asked) in listOf(Triple(true, 300L, true), Triple(true, 2_000L, false), Triple(false, 0L, false))) {
+        val cases = listOf(
+            Triple(true, listOf(300L), true),
+            Triple(true, listOf(3_000L), true),
+            Triple(true, listOf(6_000L), false),
+            Triple(true, listOf(300L, 2_000L), true),
+            Triple(true, listOf(4_000L, 1_000L), true),
+            Triple(true, listOf(4_000L, 2_000L), false),
+            Triple(false, emptyList(), false),
+        )
+        for ((typing, openFor, asked) in cases) {
             runDesktopComposeUiTest(width = 800, height = 600) {
                 val tester = RecreationTester(this)
                 var keyboard by mutableStateOf(0)
                 val controller = FakeKeyboard()
+                val clock = TestTimeSource()
                 tester.setContent {
                     CompositionLocalProvider(
                         LocalInputModeManager provides Touch,
                         LocalSoftwareKeyboardController provides controller,
                     ) {
                         val memory = rememberFocusMemory()
+                        memory.clock = clock
                         PoctosTheme {
                             FakeInsets(keyboard = keyboard) {
                                 KeyHost(remember(memory) { ScreenKeys(memory = memory) }, screens = listOf("machine")) {
@@ -488,16 +501,19 @@ class FocusMemoryTest {
                 settle()
                 tester.recreate { keyboard = 0 }
                 mainClock.advanceTimeBy(200)
-                if (openFor > 0) {
+                openFor.forEach { millis ->
                     keyboard = 300
                     waitForIdle()
-                    mainClock.advanceTimeBy(openFor)
+                    mainClock.advanceTimeBy(millis)
+                    clock += millis.milliseconds
+                    controller.shown = 0
+                    keyboard = 0
+                    waitForIdle()
+                    // Asked for at 500 ms.
+                    mainClock.advanceTimeBy(700)
+                    clock += 700.milliseconds
+                    waitForIdle()
                 }
-                controller.shown = 0
-                keyboard = 0
-                waitForIdle()
-                mainClock.advanceTimeBy(2_000)
-                waitForIdle()
                 assertEquals(asked, controller.shown > 0, "typing $typing, open for $openFor ms")
                 onNodeWithTag("hostname").assertIsFocused()
             }
