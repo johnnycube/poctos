@@ -59,7 +59,7 @@ class SiblingContractTest {
         assertEquals(16.sp to 24.sp, type.command.sizeAndLine())
     }
 
-    /** Different on purpose: petrol is poctos's own hue. pock8s has violet, and gets Kubernetes blue (decided). */
+    /** Different on purpose: petrol is poctos's own hue. pock8s has Kubernetes blue. */
     @Test
     fun theAccentIsPetrol() {
         assertEquals(Color(0xFF00687A), PoctosColors.Light.accent)
@@ -67,7 +67,7 @@ class SiblingContractTest {
         assertEquals(Color(0xFF56C7D9), PoctosColors.TrueBlack.accent)
     }
 
-    /** Different today: the chrome of poctos has no tint, that of pock8s is a cool slate until it takes these greys (decided). */
+    /** Shared: the chrome of both apps has no tint. */
     @Test
     fun theNeutralsHaveNoTint() {
         ThemeVariant.entries.map(PoctosColors::of).forEach { colors ->
@@ -77,9 +77,9 @@ class SiblingContractTest {
         }
     }
 
-    /** Different on purpose: pock8s's light Healthy, 1B7F50, is 4.46:1 on the canvas F2F2F2, below 4.5:1 as status text. */
+    /** Shared: dark enough for status text, 4.72:1, on the canvas F2F2F2 that both apps have. */
     @Test
-    fun lightHealthyIsDarkerThanPock8sForTheGreyCanvas() {
+    fun healthyIsTheGreenOfPock8s() {
         assertEquals(Color(0xFF157B4D), PoctosColors.Light.status(HealthState.HEALTHY))
         assertEquals(Color(0xFF4FC48C), PoctosColors.Dark.status(HealthState.HEALTHY))
     }

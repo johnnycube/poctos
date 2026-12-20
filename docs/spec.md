@@ -968,10 +968,9 @@ difference says something, and nowhere else.
   the primary button and of a log's button back to the newest line, a selected row, tile or context, a switched-on
   chip, a ticked checkbox, the focus ring, a field with the focus, the cursor and selected text, the matches of a
   log's filter, and progress. Text actions, links, **Show all** and the memory bar are ink. Nothing that shows a state
-  takes petrol, so the other colours on a screen are the states of its machines. pock8s gets Kubernetes blue in the
-  same places (`2B55CC` light, `8FA8FF` dark); that is decided (19 December 2026) and comes with its own change.
-- Greys without a tint (canvas `191919` dark, `F2F2F2` light). Until 0.7 they were a warm graphite and the accent was the
-  ink. pock8s gets the same greys with its blue; they are then shared.
+  takes petrol, so the other colours on a screen are the states of its machines. pock8s has Kubernetes blue in the
+  same places (`2B55CC` light, `8FA8FF` dark), on its `main` since 20 December 2026. The greys without a tint (canvas
+  `191919` dark, `F2F2F2` light) are shared with it.
 - Squared forms: radii of 2 dp (marks), 4 dp (controls) and 8 dp (cards, sheets), where pock8s is rounder (8 to 14 dp
   and pills).
 - Actions told apart by form, not by colour: a primary action is a petrol edge with a faint petrol tint and a semibold
@@ -993,15 +992,13 @@ at ab9df73.
 
 | What | poctos | pock8s | Why |
 | --- | --- | --- | --- |
-| Accent | petrol: `00687A` light, `56C7D9` dark | violet, Kubernetes blue decided | each app has one hue of its own, and they are told apart by it |
-| Neutrals | grey without a tint (canvas `F2F2F2`, `191919`) | cool slate, the greys of poctos decided | temporary: shared again when pock8s takes them |
+| Accent | petrol: `00687A` light, `56C7D9` dark | Kubernetes blue: `2B55CC` light, `8FA8FF` dark | each app has one hue of its own, and they are told apart by it |
 | Radii | 2, 4, 8 dp | 8 to 14 dp and pills | squared forms tell the apps apart beside the hue |
 | List row minimum | 72 dp (`Dimensions.ListRowMinHeight`) | 64 dp on Home | a poctos row holds three lines: name, address and version, status |
 | Mono sizes | `mono` 14/22, `monoSmall` 12/18, `code` 14/20, `command` 16/24 sp | 15/22, 13/18, 15/20, 17/24 sp | JetBrains Mono has a larger x-height than Atkinson Hyperlegible Mono, so one sp less gives the same visual size. Temporary: shared again when pock8s takes the same face |
 | `fingerprint` style | 13/20 sp | none | pock8s shows no CA fingerprint |
-| Healthy, light theme | `157B4D` | `1B7F50` | `1B7F50` is 4.46:1 on the canvas `F2F2F2`, under the 4.5:1 that status text needs; `157B4D` is 4.72:1. The dark Healthy, `4FC48C`, is the same in both |
 | Focus ring | 2 dp of petrol, 4 dp outside the control | none of its own | Material's focus tint is too faint to see |
-| Action forms | told apart by form (above) | Material's filled, outlined and text buttons, the filled and text ones in violet | a rank that is said by form needs no colour to be read |
+| Action forms | told apart by form (above) | Material's filled, outlined and text buttons, the filled ones in blue, the text ones underlined ink | a rank that is said by form needs no colour to be read |
 | `terminal` style | 12 sp on a whole-pixel cell | none | box drawing and TUIs in logs need cells that meet without seams |
 | When a list is a table | by the list's own width: 520 dp for the table, 840 dp for every column, both times the font scale | by the window size class and whether the detail pane is open | poctos's list beside a machine is narrower than pock8s's (38 % against 58 %); four columns at 450 dp broke every hostname, and so did a table at twice the font size |
 | When a detail has two columns | from 640 dp of its own, times the font scale | from 840 dp of its own | poctos's parts are short; on a 1280 dp tablet the machine beside the list has about 740 dp, so 840 dp would never show the columns |
