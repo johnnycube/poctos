@@ -26,9 +26,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -193,24 +196,50 @@ class RemoveClusterTest {
         assertFalse(cluster.vaultRef in vault.entries)
     }
 
+    private val lab = Fixtures.cluster(endpoints = listOf("talos.example.com"))
+    private val stored = FakeClusterRepository(listOf(lab))
+    private val kept = FakeCredentialVault().apply { entries[lab.vaultRef] = Fixtures.identity() }
+    private val factory = FakeClusterSessionFactory()
+    private val registry = DefaultClusterSessions(factory, stored, kept, CheckLocalNetwork(FakeLocalNetworkAccess()))
+
+    /** Removes [lab] while something opens it again in the middle, before its vault entry is deleted by [ending]. */
+    private suspend fun removeWhileOpened(ending: suspend (VaultRef) -> Unit) {
+        registry.resume()
+        registry.open(lab.id)
+        val vault = object : CredentialVault by kept {
+            override suspend fun delete(ref: VaultRef) {
+                assertTrue(registry.open(lab.id) is Outcome.Success)
+                ending(ref)
+            }
+        }
+        RemoveCluster(stored, vault, registry)(lab.id)
+    }
+
+    private fun assertNoClientIsLeft() {
+        assertEquals(2, factory.created.size)
+        assertTrue(factory.created.all { it.closed })
+        assertTrue(registry.live.value.isEmpty())
+    }
+
     /** What follows a write or polls may open the cluster again between two steps: no client may outlive the removal with the key. */
     @Test
     fun aSessionOpenedDuringTheRemovalIsClosedToo() = runTest {
-        val cluster = Fixtures.cluster(endpoints = listOf("talos.example.com"))
-        val clusters = FakeClusterRepository(listOf(cluster))
-        val kept = FakeCredentialVault().apply { entries[cluster.vaultRef] = Fixtures.identity() }
-        val factory = FakeClusterSessionFactory()
-        val sessions = DefaultClusterSessions(factory, clusters, kept, CheckLocalNetwork(FakeLocalNetworkAccess())).apply { resume() }
-        val vault = object : CredentialVault by kept {
-            override suspend fun delete(ref: VaultRef) {
-                assertTrue(sessions.open(cluster.id) is Outcome.Success)
-                kept.delete(ref)
-            }
-        }
-        sessions.open(cluster.id)
-        RemoveCluster(clusters, vault, sessions)(cluster.id)
+        removeWhileOpened(kept::delete)
+        assertNoClientIsLeft()
+    }
+
+    @Test
+    fun aSessionOpenedDuringARemovalThatFailsIsClosedToo() = runTest {
+        assertFailsWith<IllegalStateException> { removeWhileOpened { error("no space left") } }
+        assertNoClientIsLeft()
+    }
+
+    @Test
+    fun aSessionOpenedDuringARemovalThatIsCancelledIsClosedToo() = runTest {
+        val removal = launch { removeWhileOpened { awaitCancellation() } }
+        runCurrent()
         assertEquals(2, factory.created.size)
-        assertTrue(factory.created.all { it.closed })
-        assertTrue(sessions.live.value.isEmpty())
+        removal.cancelAndJoin()
+        assertNoClientIsLeft()
     }
 }

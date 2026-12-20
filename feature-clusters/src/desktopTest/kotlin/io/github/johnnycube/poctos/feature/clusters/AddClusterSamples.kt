@@ -48,7 +48,6 @@ internal object AddClusterSamples {
         contexts = listOf(admin, homelab, broken, operator),
         selected = setOf("homelab"),
     )
-    /** An Omni talosconfig with a context that has a client certificate beside it. */
     /** Two addresses in one entry of `nodes`, as `talosctl -n` takes them. */
     val contextsBadNode = AddClusterState(
         step = AddClusterStep.CONTEXTS,
@@ -58,6 +57,7 @@ internal object AddClusterSamples {
         ),
         selected = setOf("homelab"),
     )
+    /** An Omni talosconfig with a context that has a client certificate beside it. */
     val contextsOmni = AddClusterState(
         step = AddClusterStep.CONTEXTS,
         contexts = listOf(Fixtures.omniContext(), homelab),

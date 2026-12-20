@@ -329,4 +329,12 @@ class MachineUseCasesTest {
         assertEquals(5, membersOf(listOf("10.20.0.12,10.20.0.13")).first.getOrNull()?.size)
         assertEquals(listOf("10.20.0.11", null), askedForMembers())
     }
+
+    /** The bound is for nodes that may be silent: entries that name nobody leave the good one behind them its turn. */
+    @Test
+    fun entriesThatNameNoMachineDoNotUseUpTheBound() = runTest {
+        val bad = (1..LoadMembers.NODES_ASKED).map { "10.0.0.$it,10.0.1.$it" }
+        assertEquals(5, membersOf(bad + "10.20.0.12").first.getOrNull()?.size)
+        assertEquals(listOf<String?>("10.20.0.12"), askedForMembers())
+    }
 }

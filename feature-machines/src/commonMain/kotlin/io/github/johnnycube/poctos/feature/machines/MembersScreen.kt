@@ -251,7 +251,7 @@ fun MembersScreen(
                 val failure = state.failure
                 when {
                     // Scrolls: a long failure at a large font size is taller than a phone, and it is shown whole.
-                    // The certificate notices stay below it: an expired certificate is often why the list failed.
+                    // The notices about the talosconfig stay below it: an expired certificate is often why the list failed.
                     // Not allowed is no fault to retry away and no empty list: its own block says so, as pock8s's
                     // forbidden list does, with the role that reads and the server's words.
                     failure is TalosFailure.PermissionDenied && state.rows.isEmpty() ->
@@ -262,7 +262,7 @@ fun MembersScreen(
                                 verticalArrangement = Arrangement.Center,
                             ) {
                                 Forbidden(failure, retrying = state.refreshing, onRetry = refresh)
-                                if (state.certificates.isNotEmpty()) ClusterNotices(state)
+                                if (state.certificates.isNotEmpty() || state.unaskableNodes.isNotEmpty()) ClusterNotices(state)
                             }
                         }
                     failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -273,7 +273,7 @@ fun MembersScreen(
                             modifier = Modifier.padding(Dimensions.ScreenInset),
                             retrying = state.refreshing,
                         )
-                        if (state.certificates.isNotEmpty()) ClusterNotices(state)
+                        if (state.certificates.isNotEmpty() || state.unaskableNodes.isNotEmpty()) ClusterNotices(state)
                     }
                     state.loading -> MembersSkeleton()
                     // An empty list stays live while it asks again: its Refresh shows the progress.

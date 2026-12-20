@@ -257,4 +257,21 @@ class ClusterNoticesUiTest {
         setContent { PoctosTheme { MembersScreen(state, {}) } }
         ids.indices.forEach { onNodeWithTag(MembersTags.member("cp-$it")).performScrollTo() }
     }
+
+    /** Also where nothing else stands above the machines, and where the list failed: the entry may be why. */
+    @Test
+    fun anEntryThatCannotBeAskedIsNamedWithoutAnyOtherNotice() = runDesktopComposeUiTest(width = 400, height = 1400) {
+        var failure by mutableStateOf<TalosFailure?>(null)
+        setContent {
+            PoctosTheme {
+                MembersScreen(MembersState(loading = false, failure = failure, unaskableNodes = listOf("10.0.0.2,10.0.0.3")), {})
+            }
+        }
+        for (shown in listOf(null, TalosFailure.Timeout, TalosFailure.PermissionDenied("not authorized"))) {
+            runOnIdle { failure = shown }
+            waitForIdle()
+            onNodeWithTag(NoticeTags.UNASKABLE_NODES).assertExists("$shown")
+            onNodeWithText("10.0.0.2,10.0.0.3", substring = true).assertExists()
+        }
+    }
 }
