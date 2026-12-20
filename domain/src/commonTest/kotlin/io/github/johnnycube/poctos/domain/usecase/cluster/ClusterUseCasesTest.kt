@@ -13,12 +13,15 @@ import io.github.johnnycube.poctos.domain.model.VaultRef
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSessionFactory
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
+import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.port.CredentialVault
+import io.github.johnnycube.poctos.domain.session.DefaultClusterSessions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -184,9 +187,30 @@ class RemoveClusterTest {
         val vault = FakeCredentialVault(unlocked = false).apply { entries[cluster.vaultRef] = Fixtures.identity() }
         val sessions = FakeClusterSessions()
         RemoveCluster(clusters, vault, sessions)(cluster.id)
-        assertEquals(listOf(cluster.id), sessions.disposed)
+        assertEquals(setOf(cluster.id), sessions.disposed.toSet())
         assertEquals(listOf(cluster.vaultRef), vault.deleted)
         assertNull(clusters.find(cluster.id))
         assertFalse(cluster.vaultRef in vault.entries)
+    }
+
+    /** What follows a write or polls may open the cluster again between two steps: no client may outlive the removal with the key. */
+    @Test
+    fun aSessionOpenedDuringTheRemovalIsClosedToo() = runTest {
+        val cluster = Fixtures.cluster(endpoints = listOf("talos.example.com"))
+        val clusters = FakeClusterRepository(listOf(cluster))
+        val kept = FakeCredentialVault().apply { entries[cluster.vaultRef] = Fixtures.identity() }
+        val factory = FakeClusterSessionFactory()
+        val sessions = DefaultClusterSessions(factory, clusters, kept, CheckLocalNetwork(FakeLocalNetworkAccess())).apply { resume() }
+        val vault = object : CredentialVault by kept {
+            override suspend fun delete(ref: VaultRef) {
+                assertTrue(sessions.open(cluster.id) is Outcome.Success)
+                kept.delete(ref)
+            }
+        }
+        sessions.open(cluster.id)
+        RemoveCluster(clusters, vault, sessions)(cluster.id)
+        assertEquals(2, factory.created.size)
+        assertTrue(factory.created.all { it.closed })
+        assertTrue(sessions.live.value.isEmpty())
     }
 }

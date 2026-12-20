@@ -2150,7 +2150,8 @@ action log". `list_sort` (migration `2.sqm`): the sort of a list per cluster, it
 direction, removed with its cluster (`ON DELETE CASCADE`); a row for a cluster that is not stored is not written.
 Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per
 cluster: the client certificate PEM and the private key PEM. Removing a cluster disposes its session, deletes its
-vault entry, then its row.
+vault entry, then its row, and disposes at last a session that something opened meanwhile: without the row none is opened again,
+and no client outlives the removal with the key.
 
 ### When a key or a file does not open
 

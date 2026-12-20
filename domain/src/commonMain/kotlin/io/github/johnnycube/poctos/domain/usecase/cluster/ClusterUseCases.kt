@@ -12,9 +12,11 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.TalosconfigReader
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /** The stored clusters, by name. */
 @Inject
@@ -59,6 +61,9 @@ class ObserveVaultState(private val vault: CredentialVault) {
 /**
  * Removes a cluster and everything that belongs to it: its session first (no connection may outlive it), then its
  * vault entry, then its row. Works while the vault is locked, because deleting a vault entry needs no key.
+ *
+ * What polls or follows a write may open the cluster once more before its row is gone, and that client would keep the key in
+ * memory. So its session is closed again at the end, also when the removal fails or is cancelled: without the row nothing opens it.
  */
 @Inject
 class RemoveCluster(
@@ -68,7 +73,11 @@ class RemoveCluster(
 ) {
     suspend operator fun invoke(id: ClusterId) {
         sessions.dispose(id)
-        clusters.find(id)?.let { vault.delete(it.vaultRef) }
-        clusters.remove(id)
+        try {
+            clusters.find(id)?.let { vault.delete(it.vaultRef) }
+            clusters.remove(id)
+        } finally {
+            withContext(NonCancellable) { sessions.dispose(id) }
+        }
     }
 }
