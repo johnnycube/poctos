@@ -15,7 +15,7 @@ A fork signs with a key of its own and has to change the application id, the cer
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
 (for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`, for
-0.6.0: `v0.4.2`, for 0.7.0 and 0.8.0: `v0.7.0`, since then: `v0.8.0`), never against a branch.
+0.6.0: `v0.4.2`, for 0.7.0 and 0.8.0: `v0.7.0`, for 0.8.1: `v0.8.0`), never against a branch.
 
 ## The release key
 
@@ -333,7 +333,20 @@ adb shell rm /sdcard/Download/reader-talosconfig.yaml
 
 The `grep` must print nothing. Destroy the cluster and its directory afterwards.
 
-Last run: 20 December 2026, for 0.8.0, built against talos-kmp `v0.7.0`. `verifyMinifiedIsRelease` passed, executed, not restored
+Last run: 20 December 2026, for 0.8.1, the short walk on commit 3a8b3f49. It was built against talos-kmp 6414240, whose shipped code
+differs from `v0.8.0`, with which 0.8.1 is built, in the name of one variable. After it came only the list and the licences screen's
+words on two libraries of LLVM, and the version. `verifyMinifiedIsRelease` passed, executed, not restored from the cache. API 37
+emulator, Talos v1.14.7 in docker with one control plane and one worker. Installed over 0.8.0 with an `os:reader` and an `os:admin`
+import: one prompt, both were still there and loaded. A cluster stored with one usable endpoint and one that is no address connected
+and named the other; one with none said so, and the import refused both. With Guava 33.7.2 the scanner read the talosconfig from the
+emulator's camera, refused a foreign code, asked again after a refused permission, and was opened five times in a row and turned; each
+time Android's log shows the camera released. All 34 licence entries opened. Members, the control plane machine with etcd, and a
+service log and the kernel log loaded and followed, also after a lock. Seven wrong or empty names sent nothing, and one confirmed
+reboot was one write in the node's log. **Reset vault** left no cluster, and a new import worked. The `grep` found only crashes of the
+test tool; the app's log held no address, host name or certificate. Not run: shutdown, TalkBack, turns while typing, process death and
+Talos 1.15.
+
+The full walk before it: 20 December 2026, for 0.8.0, built against talos-kmp `v0.7.0`. `verifyMinifiedIsRelease` passed, executed, not restored
 from the cache. API 37 emulator, Talos v1.14.7 in docker with one control plane and one worker. The full walk ran on commit
 b6fc65a8, a shorter one on d65fbb10, installed over it, and the turns of the device on a24d1f90; the release adds only texts to
 that. On b6fc65a8: installed over 0.7.0 with an `os:reader` and an `os:admin` import, one prompt, both were still there and
@@ -541,7 +554,7 @@ change the guide in a patch.
 and equals the tag without the `v`. `versionCode` starts at 1 for 0.1.0 and grows by one with every published
 release; a code is never reused, because Android refuses to install a lower one over a higher one. A version name
 can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
-0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, and there was no 0.4.0.
+0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, and there was no 0.4.0.
 
 ## CI
 
