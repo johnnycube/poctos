@@ -6,8 +6,8 @@ checks. It is the same directory, byte for byte, in every repository that has su
 it to the others:
 
 ```sh
-site/shared/sync.sh ../one-site ../another-site …           # copy
-site/shared/sync.sh --check ../one-site ../another-site …   # compare
+site/shared/sync.sh ../other-site ../another-site …           # copy
+site/shared/sync.sh --check ../other-site ../another-site …   # compare
 ```
 
 A file at the same place in the site's own `layouts/` or `assets/` wins over the one here, so a site that needs
