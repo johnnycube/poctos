@@ -9,7 +9,7 @@ on:
     - cron: '17 5 * * 3'
   workflow_dispatch:
 
-# Every job only reads. The one secret is the key to the library while that is private, as in ci.yml.
+# Every job only reads, and none needs a secret.
 permissions:
   contents: read
 
@@ -46,7 +46,6 @@ jobs:
           repository: johnnycube/talos-kmp
           ref: ${{ steps.library.outputs.ref }}
           path: talos-kmp
-          ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
           persist-credentials: false
 
       - name: Set up the JDK and the scanners of mise.toml

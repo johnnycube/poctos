@@ -31,8 +31,7 @@ defaults:
 # resolve the new release tag to its commit, dereference an annotated tag, and run actionlint and zizmor on this file.
 #
 # The app includes the client library as a composite build from ../talos-kmp, so the library is checked out beside the
-# app. While talos-kmp is private the checkout uses the read-only deploy key in the secret TALOS_KMP_DEPLOY_KEY, which a
-# pull request from a fork does not get. Once talos-kmp is public no secret is needed (docs/RELEASING.md, "CI").
+# app. It is public, so no job needs a secret, also not for a pull request from a fork (docs/RELEASING.md, "CI").
 # CI builds against the library this repository names (tools/library-ref.py): the tag in .github/talos-kmp-ref, which a
 # release ships with, or the commit in .github/talos-kmp-dev-ref while the app needs a library change that has no release yet.
 # So a change of the library's main turns no pull request red. What its main would break shows in an advisory job of its own,
@@ -78,22 +77,6 @@ jobs:
       matrix:
         library: ${{ fromJSON(github.event_name == 'push' && '["named", "main"]' || '["named"]') }}
     steps:
-      # With the key, or with a library that anyone can read, the build goes on. Otherwise it stops here and says why,
-      # rather than at a checkout that finds no repository.
-      - name: Check whether talos-kmp can be read
-        env:
-          HAS_DEPLOY_KEY: ${{ secrets.TALOS_KMP_DEPLOY_KEY != '' }}
-          GIT_TERMINAL_PROMPT: '0'
-        run: |
-          if [[ "$HAS_DEPLOY_KEY" == "true" ]]; then
-            echo "talos-kmp is checked out with the deploy key."
-          elif git ls-remote --exit-code https://github.com/johnnycube/talos-kmp HEAD > /dev/null 2>&1; then
-            echo "talos-kmp is public; no key is needed."
-          else
-            echo "::error title=This is not a fault of your change::poctos builds with the library talos-kmp, which is still private, and a pull request from a fork or from Dependabot gets no key for it. The maintainer builds the change instead. See docs/RELEASING.md, CI."
-            exit 1
-          fi
-
       - name: Check out poctos
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,8 +101,6 @@ jobs:
           repository: johnnycube/talos-kmp
           ref: ${{ steps.library.outputs.ref }}
           path: talos-kmp
-          # Empty without the secret: then the checkout uses the workflow's own token, which can read a public repository.
-          ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
           persist-credentials: false
 
       - name: Show the talos-kmp commit

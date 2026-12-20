@@ -83,8 +83,6 @@ jobs:
           repository: johnnycube/talos-kmp
           ref: refs/tags/${{ steps.talos.outputs.ref }}
           path: talos-kmp
-          # Needed while talos-kmp is private. Empty without the secret: then the workflow's own token reads the public one.
-          ssh-key: ${{ secrets.TALOS_KMP_DEPLOY_KEY }}
           persist-credentials: false
 
       # The JDK is the one the release was built with, as its mise.toml names it: its zlib shows in the APK. Releases up to
