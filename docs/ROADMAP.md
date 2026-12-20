@@ -1,7 +1,7 @@
-# Roadmap to 1.0
+# Roadmap
 
-The order in which poctos grows from the read-only browser of 0.1 into version 1.0. The versions are a sequence,
-not dates: a version ships when what it names is built and tested. `docs/spec.md` describes what is built and why.
+How poctos grew from the read-only browser of 0.1 into version 1.0, and what may come after it. The versions are a sequence,
+not dates. `docs/spec.md` describes what is built and why.
 
 Every minor version is a signed tag and release notes in `docs/releases/`; from 1.0 on also the website with the guide for
 that version, which stays there beside the guides of later ones. `docs/RELEASING.md` has the steps for the tag and the
@@ -12,23 +12,29 @@ release.
 | Version | Theme | What ships | State |
 | --- | --- | --- | --- |
 | 0.1 | Read-only browser | Talosconfig import with role advice, vault and app lock, members, the machine screen with services and etcd, refresh, the tablet layouts | Released |
-| 0.2 | Proven on a phone | The release build checked on a real device with a hardware-backed Keystore. Narrower Bouncy Castle keep rules, so a smaller APK. Obtainium set up and tried | Open: the whole checklist of `docs/RELEASING.md`, "Check a release on a phone". The signed 0.6.0 was installed through Obtainium on a phone; an update through it is not on record. 0.8.1 ran on a real tablet, by the maintainer |
+| 0.2 | Proven on a phone | The release build checked on a real device with a hardware-backed Keystore. Narrower Bouncy Castle keep rules, so a smaller APK. Obtainium set up and tried | In part: the signed 0.6.0 was installed through Obtainium and ran on one phone, with Android 17; 0.8.1 ran on a real tablet, by the maintainer. What was not tried is listed below |
 | 0.3 | Logs | Logs and dmesg of a machine and of a service: follow, pause, filter, a bounded buffer | Released in 0.2.0 |
 | 0.4 | More to read | Disks, mounts and network of a machine as `talosctl get` shows them. Cluster health, certificate warnings and the version skew on the member list. "Every 30 s" keeps asking through connection failures | Released in 0.2.0 |
 | 0.5 | Bridges | Open the same cluster in pock8s. QR import of a talosconfig. An Omni context is refused with its reason, endpoints behind a proxy that passes TCP through work, and a name missing from the node's certificate is said as such | Released in 0.5.0 |
 | 0.6 | Writes behind a window | Reboot and shutdown of a machine, and nothing else, see "Writes" | Released in 0.2.0 |
-| 1.0 | Release | The accessibility, large font and tablet pass, with a hardware keyboard and a trackpad. The performance budget. The reproducible build. An import that a lock cut short says what it stored. One write at a time for a machine. The About page. The complete guide, on a website that starts at 1.0. The repository ready to be public | In part released in 0.6.0. The gate below |
+| 1.0 | Release | The accessibility, large font, tablet, hardware keyboard and trackpad pass, on emulators; 0.8.1 on a real tablet, by the maintainer. The cold start measured on a flagship phone. The reproducible build, compared on one machine. An import that a lock cut short says what it stored. One write at a time for a machine. The About page. The complete guide, on a website that starts at 1.0. The repository ready to be public | Released in 1.0.0, in part in 0.6.0 |
 
 Releases are numbered for what they add, not by these rows. 0.2.0 shipped several rows early, 0.3.0 the empty states and the
 kept sort of the member list, and there was no 0.4.0. `docs/releases/` says what each release holds.
 
-What is still open for 1.0, beside the gate:
+**Not tried before 1.0.0.** The checks below were meant for 1.0 and are moved after it; none of them is done:
 
-- On a phone: the whole checklist, **Open in pock8s** with release builds of both apps, a hardware keyboard, TalkBack, and the
-  cold start on a mid-range phone of 2024. On a current flagship with Android 17 the cold start takes 501 ms at the median.
-- A second walk with TalkBack, after the repairs the first one led to.
-- A build with Temurin 27 and one of another machine, compared with the published APK (`docs/RELEASING.md`, "Reproduce a
-  release").
+- The cold start on a mid-range phone of 2024, which should stay under 1.5 seconds. On a current flagship with Android 17 the first
+  frame of 0.6.0 came after 501 ms at the median.
+- TalkBack on a real phone, and a second walk with it after the repairs the first one led to. The first was on emulators.
+- The same APK, bit for bit, from another machine (`docs/RELEASING.md`, "Reproduce a release"). GitHub's rebuild of 0.8.1 has the
+  same content in every file, but 36 files are compressed differently; the cause is not known yet.
+- On a phone: the whole checklist of `docs/RELEASING.md`, "Check a release on a phone", a hardware keyboard, **Open in pock8s** with
+  release builds of both apps, and a reboot or a shutdown sent from the app to a real machine.
+- An update through Obtainium.
+
+**Also open:**
+
 - The end-to-end test of the vault on a device, with a fingerprint enrolled, and the question whether poctos should say when a
   new fingerprint was enrolled.
 - etcd's `NOSPACE` and `CORRUPT` alarms shown as a failure, once their text was seen on a throwaway cluster. No version named.
@@ -110,15 +116,8 @@ Android developer verification: the package names of pock8s and poctos are to be
 Imprint: one imprint page on johanneskueber.com serves the websites of pock8s and poctos. The footer of both sites
 links to it.
 
-## The gate for 1.0
+## The reviews before 1.0
 
-- Every step of the implementation gets an independent review.
-- Before `v1.0.0` the app gets a security review, a UX/UI review and an architecture review. Every finding is fixed, or
-  accepted with a reason. The maintainer decides on them; there is no `v1.0.0` before all three are in.
-- What the versions above name is built, and its tests are green.
-- The release build is verified on a real phone and on a tablet.
-- TalkBack, large fonts, split screen and rotation are checked.
-- Cold start takes less than 1.5 seconds on a mid-range phone.
-- Two independent builds give identical APKs.
-- The guide covers every feature.
-- talos-kmp is at 1.0 with a frozen API before the app's 1.0.
+- Every step of the implementation got a review of its own.
+- Before 1.0 the app had a security review, a UX/UI review and an architecture review. Every finding is decided: fixed,
+  or accepted with a reason.

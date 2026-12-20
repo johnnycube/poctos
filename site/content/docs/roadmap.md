@@ -40,7 +40,7 @@ None of these is being worked on. Some may come one day, others never:
 ## Talos versions
 
 Which Talos versions poctos can talk to follows its client library, talos-kmp. The library aims at the three newest
-Talos minors: 1.12, 1.13 and 1.14 as of 15 December 2026. Older minors may work; nothing is promised for them. Talos 1.15
+Talos minors: 1.12, 1.13 and 1.14 as of 20 December 2026. Older minors may work; nothing is promised for them. Talos 1.15
 had only prereleases on that day. The library and poctos were tried with one of them, v1.15.0-rc.0, but 1.15 is not
 supported yet.
 

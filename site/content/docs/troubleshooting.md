@@ -83,7 +83,7 @@ cluster's addresses from it.
 
 The message ends with the first endpoint as it is in the talosconfig you imported. Either no machine can have it, such as `cp..lab` or
 `10.0.0.256`, or it is an address in a short form, such as `10.1`, which the system may read as another address than is written.
-Versions up to 0.8.0 took such an endpoint; now poctos leaves it out, connects through the others, and a warning above the machines names it. This message means that no
+poctos leaves such an endpoint out, connects through the others, and a warning above the machines names it. This message means that no
 other is left. Correct the endpoints in the talosconfig, import it again ([Add a cluster](../add-cluster/)) and remove the old cluster.
 Your other clusters are not affected.
 

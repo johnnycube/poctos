@@ -1,6 +1,0 @@
-{{- /* Before the first released version of the guide: nothing for anyone to read yet, and no release to call the latest. */ -}}
-# {{ site.Title }}
-
-> {{ site.Params.description }}
-
-No version of these docs is published yet.

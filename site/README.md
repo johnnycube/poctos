@@ -101,40 +101,20 @@ The site keeps the guide of every minor release. The newest one is at the root o
 | `versions/versions.json` | The versions, with the newest patch release of each and its date. `layouts/` reads the release number from here, also for the home page and for `{{< version >}}` |
 | `hugo.yaml`, between `versions:begin` and `end` and between `version-mounts:begin` and `end`; `config/production/` | Written by `shared/versions.py` from that list, never by hand |
 
-### Before 1.0.0
-
-The website starts with 1.0.0: there is no guide of a 0.x version. Until `cut 1.0.0`, `versions/versions.json` is an empty
-list, `hugo.yaml` has only `next` between its markers, and the built site has no page. Only in this state are those two
-blocks written by hand; `shared/versions.py` stops on an empty list.
-
-- `hugo server` works as ever, with the guide under `/next/`. The files in `unreleased/layouts/` replace four shared ones
-  for it: no version picker, a notice that nothing is published yet, and no release called the latest.
-- `check-offline.sh` builds that state, makes sure that the built site has no page, then copies the site with what it mounts
-  into a temporary directory, cuts 1.0.0 there and runs all the checks on that copy. So `content/` is checked as 1.0.0
-  would publish it. `public/` is not built.
-- `docs/releases/v0.*.md` get no page, and `/next/` speaks of 1.0.0 as the release it describes.
-- The workflow checks a `v0.*` tag and deploys nothing. Started by hand it stops in `versions.py labels`. The host keeps what
-  was deployed last.
-
-`cut 1.0.0` writes the blocks anew, without `unreleased/layouts`; remove `unreleased/` in the same commit. From then on the
-rest of this page holds.
-
-### From 1.0.0 on
-
 `content/releases/` and `content/versions.md` are about all versions and are not copied. The home page, the security and
 the privacy page at the root are those of the newest release, from `versions/vX.Y/content/`.
 
 **A new minor or major release** needs its docs in the release commit, before the tag:
 
 ```
-site/shared/versions.py cut 1.0.0          # content/ becomes versions/v1.0/, the version at the root of the site
+site/shared/versions.py cut 1.1.0          # content/ becomes versions/v1.1/, the version at the root of the site
 A11Y=require site/check-offline.sh
 git add site
 ```
 
 **A patch release** needs nothing: the deploy reads its number and date from the tag. Its notes appear on their own once
 `docs/releases/v<version>.md` exists. When a patch changed what the guide says, change the page in
-`versions/vX.Y/content/` as well as in `content/`; `shared/versions.py cut 1.0.1 --docs` copies all of `content/` again,
+`versions/vX.Y/content/` as well as in `content/`; `shared/versions.py cut 1.1.1 --docs` copies all of `content/` again,
 which is right only as long as it describes nothing that comes later.
 
 **To correct a page of a released version**, change it in `versions/vX.Y/content/`, and in `content/` where it says the

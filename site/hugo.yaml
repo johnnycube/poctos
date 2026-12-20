@@ -8,12 +8,10 @@ enableRobotsTXT: true
 enableGitInfo: false
 disableKinds: [taxonomy, term, rss]
 
-# versions:begin (the state before the first release, by hand; `shared/versions.py cut 1.0.0` writes it from then on)
-# No version of the guide is released: the coming one is all there is, in `hugo server` at /next/, and the built site has
-# no page. README.md, "Versions", says how the site is checked and deployed until then.
-defaultContentVersion: next
-defaultContentVersionInSubdir: true
+# versions:begin (written by shared/versions.py, do not edit)
+defaultContentVersion: v1.0 # the latest release, at the root of the site
 versions:
+  v1.0: { weight: 1 }
   next: { weight: 1000 }
 # versions:end
 
@@ -30,10 +28,11 @@ module:
     - path: github.com/imfing/hextra
   mounts:
     # Adding any mount replaces Hugo's default mounts, so the project's own folders are listed too.
-    # version-mounts:begin (the state before the first release, by hand; `shared/versions.py cut 1.0.0` writes it then)
-    - { source: content, target: content, sites: { matrix: { versions: [next] } } }
-    # Before `layouts` and `shared/layouts`, so these win: no version picker, and nothing that calls a release the latest.
-    - { source: unreleased/layouts, target: layouts }
+    # version-mounts:begin (written by shared/versions.py, do not edit)
+    - { source: content, target: content, files: ["! releases/**", "! versions.md"], sites: { matrix: { versions: [next] } } }
+    - { source: versions/v1.0/content, target: content, sites: { matrix: { versions: [v1.0] } } }
+    - { source: content/releases, target: content/releases, sites: { matrix: { versions: [v1.0] } } }
+    - { source: content/versions.md, target: content/versions.md, sites: { matrix: { versions: [v1.0] } } }
     # version-mounts:end
     # shared/ is what every docs site has (shared/README.md). Where both have a file, the site's own one must win: of two
     # mounts Hugo takes the first for layouts and the last for assets.

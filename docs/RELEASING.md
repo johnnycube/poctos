@@ -15,7 +15,7 @@ A fork signs with a key of its own and has to change the application id, the cer
 
 talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
 (for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`, for
-0.6.0: `v0.4.2`, for 0.7.0 and 0.8.0: `v0.7.0`, for 0.8.1: `v0.8.0`), never against a branch.
+0.6.0: `v0.4.2`, for 0.7.0 and 0.8.0: `v0.7.0`, for 0.8.1: `v0.8.0`, for 1.0.0: `v1.0.0`), never against a branch.
 
 ## The release key
 
@@ -90,8 +90,8 @@ is not on GitHub.
    (see "Versions"), `docs/releases/v<version>.md` holds the release notes, `README.md` says what the release contains, and `.github/talos-kmp-ref` names the talos-kmp tag the app was tested
    against.
 
-   From 1.0.0 on, a new minor or major version also needs its guide on the website, in the same commit: see "The
-   website" below. A 0.x release needs nothing there.
+   A new minor or major version also needs its guide on the website, in the same commit: see "The website" below. A patch
+   release needs nothing there.
 
 2. **talos-kmp.** If the release needs a talos-kmp change, release talos-kmp first (bump its `version` in
    `build.gradle.kts`, push a signed `v<version>` tag there), put the tag into `.github/talos-kmp-ref` and its version into
@@ -192,7 +192,11 @@ GitHub Release for the tag, it downloads its APK, checks the checksum and that t
 the two with `tools/compare-apks.py`, and then the published SBOM with the one it writes; the run fails if they differ, and the result
 stands in its summary. If there is none yet,
 the summary says so. It has read permission only, signs nothing and publishes nothing. It runs no test: that is `ci.yml`.
-It has not run on GitHub yet. A release that was not built with Temurin, such as 0.6.0, will differ ("Reproduce a release").
+Its first run on GitHub, for v0.8.1 on 21 December 2026 (run 50771942371), found the published APK signed by the release key
+alone and every one of its 509 files with the same content as the rebuild. It still failed: 36 files were compressed
+differently and one entry, `res/-B.png`, had another header before it. Both builds used Temurin 27.0.1.1+4, whose zlib is
+its own, so the cause is not known yet ("Reproduce a release"). A release that was not built with Temurin, such as 0.6.0,
+will differ too.
 
 ### Verify
 
@@ -268,8 +272,9 @@ Pacific/Kiritimati, the language Turkish, umask 077, two processors instead of t
 build with Temurin 25 differed in the 58 files and the two profiles above, only in how they are compressed. A
 fourth with a strip tool in the place of the NDK's (LLVM 22, not the NDK's own) was the same bit for bit. The tag
 v0.6.0, rebuilt the second way with Homebrew's JDK and a `.git` file as in a worktree, is identical to the published
-0.6.0 apart from the signature. Not done yet: Temurin 27, another machine, and a run of
-`verify-release.yml`.
+0.6.0 apart from the signature. On another machine, GitHub's, with Temurin 27 (`verify-release.yml` for v0.8.1, run
+50771942371): the same content in all 509 files, but 36 compressed differently and one header that differs, so not
+the same bit for bit. Why, with the same JDK, is open.
 
 ### The minified check
 
@@ -455,56 +460,50 @@ maintainer, not as this checklist.
 <https://poctos.johanneskueber.com> covers poctos from 1.0.0 on. A workflow of its own, `.gitea/workflows/deploy.yml`, builds
 and deploys it on a Gitea server that mirrors this repository; GitHub ignores that folder and has no part in it. `site/README.md`, "Versions", has the details.
 
-**A 0.x release changes nothing on the website.** The workflow runs on its tag and checks `site/content` as 1.0.0 would
-publish it, so a mistake there shows now, but it deploys nothing, and the host keeps what was deployed last. Started by
-hand before 1.0.0 is cut, the workflow stops with "versions/versions.json lists no version": there is no released guide
-to deploy. Never start it by hand from the tag v0.5.1 or an older one: their workflow has no such check and would
-deploy the old website, also over the one of 1.0.0. `docs/releases/v<version>.md` is needed as for every release, for the
-GitHub release; the website gives the notes of 0.x no page.
+**The old website must not come back.** Never start the workflow by hand from a tag before v1.0.0: up to v0.5.1 it
+deploys the old website, over the one of today, and later ones have no guide to deploy. The website gives the notes of
+0.x no page.
 
-**A prerelease tag changes nothing either.** On a tag with a hyphen, such as `v1.0.0-rc1` or `v1.1.0-rc1`, the workflow
+**A prerelease tag changes nothing.** On a tag with a hyphen, such as `v1.0.0-rc1` or `v1.1.0-rc1`, the workflow
 checks and deploys nothing, and started by hand on such a tag it stops in `versions.py labels`. A prerelease is never cut,
 never the version the website shows, and its notes get no page. `tools/check-release.py` refuses such a tag, so there
 is no GitHub release for it.
 
-**1.0.0 starts it.** Everything here belongs into the release commit, before the tag, in this order. `cut` publishes
-`site/content` as it is, and after it a correction must be made twice, in `site/content` and in `site/versions/v1.0/content`:
+**A new minor or major version** brings its guide. Everything here belongs into the release commit, before the tag, in
+this order. `cut` publishes `site/content` as it is, and after it a correction must be made twice, in `site/content` and
+in `site/versions/vX.Y/content`:
 
-1. Write `docs/releases/v1.0.0.md`. It is the website's first release page, so it says what poctos 1.0.0 does and nothing of
-   0.x. The home page links to it, and `site/check-offline.sh` fails after the cut without it.
-2. Read `site/content` for what else stops being true, above all `docs/not-yet.md` ("What was tested, and how"),
-   `docs/roadmap.md` (the Talos versions and their date), `accessibility.md` and the rows of `_index.md`:
-
-   ```
-   grep -rnE '[Nn]ot yet|not been tried|\b0\.[0-9]|\b1\.0|[Pp]lanned|2026' site/content
-   ```
-
-3. Cut, remove the preview's layouts of the time before 1.0.0, check, and add everything:
+1. Write `docs/releases/v1.1.0.md`. The website makes a page of it, and the home page links to it:
+   `site/check-offline.sh` fails after the cut without it.
+2. Read `docs/ROADMAP.md` (the states, and what was not tried) and `docs/spec.md` for what contradicts the tag, and
+   `site/content` for what stops being true, above all `docs/not-yet.md` ("What was tested, and how"), `docs/roadmap.md`
+   (the Talos versions and their date), `accessibility.md` and the rows of `_index.md`:
 
    ```
-   site/shared/versions.py cut 1.0.0
-   git rm -r site/unreleased
+   grep -rnE '[Nn]ot yet|not been tried|\b1\.[0-9]|[Pp]lanned|20[0-9][0-9]' site/content
+   ```
+
+3. Cut, check, and add everything:
+
+   ```
+   site/shared/versions.py cut 1.1.0
    A11Y=require site/check-offline.sh
-   git add site docs/releases/v1.0.0.md
+   git add site docs/releases/v1.1.0.md
    ```
 
-`cut` copies `site/content`, the guide of the coming release, to `site/versions/v1.0`, with the goldens it shows, and
-makes it the version at the root of the site. Pushing the tag `v1.0.0` then deploys it and replaces everything that the
-host had. The workflow refuses the tag when the cut is missing: then cut, push to `main` and start the workflow there by
-hand, as a tag is never moved. Between the release commit and the tag it deploys nothing, also not by hand; `versions.py
-labels` then says "there is no tag v1.0.0 yet".
+`cut` copies `site/content`, the guide of the coming release, to `site/versions/v1.1`, with the goldens it shows, and
+makes it the version at the root of the site; the guides of the older minors stay under `/vX.Y/`. Pushing the tag then
+deploys it. The workflow refuses the tag when the cut is missing: then cut, push to `main` and start the workflow there
+by hand, as a tag is never moved. Between the release commit and the tag it deploys nothing, also not by hand;
+`versions.py labels` then says that there is no such tag yet.
 
-The website follows the tag by itself.
+**A patch release** needs no cut: the website reads its number and date from the tag, and its notes get their page from
+`docs/releases/`. `site/README.md`, "Versions", says how to change the guide in a patch.
 
 **When the tags are pushed to a new repository,** switch Actions off there before the first push, and on again only when all
 tags are there. GitHub takes a workflow from the commit that was pushed, and the tags up to v0.6.0 hold an older workflow that
 builds, signs and publishes at every `v*` tag. For the same reason a ruleset should keep `v*` tags to the maintainer: whoever
 may push a tag also chooses the workflows that run for it.
-
-**After 1.0.0,** every new minor or major version is cut the same way (`cut 1.1.0`, the check, `git add site`), with its notes
-in `docs/releases/`, and the guides of the older minors stay under `/vX.Y/`. A patch release needs no cut: the website reads
-its number and date from the tag, and its notes get their page from `docs/releases/`. `site/README.md`, "From 1.0.0 on", says how to
-change the guide in a patch.
 
 ## Versions
 
@@ -512,7 +511,7 @@ change the guide in a patch.
 and equals the tag without the `v`. `versionCode` starts at 1 for 0.1.0 and grows by one with every published
 release; a code is never reused, because Android refuses to install a lower one over a higher one. A version name
 can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
-0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, and there was no 0.4.0.
+0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, and there was no 0.4.0.
 
 ## CI
 

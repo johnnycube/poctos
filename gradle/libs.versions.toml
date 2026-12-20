@@ -11,7 +11,7 @@ compose-material3 = "1.13.0"
 metro = "1.6.1"                  # supports Kotlin 2.5.0
 sqldelight = "2.4.1"
 turbine = "1.2.1"                # latest stable on Maven Central, 5 December 2026
-talos-kmp = "0.8.0"              # the tag in .github/talos-kmp-ref (tools/library-ref.py); built from ../talos-kmp
+talos-kmp = "1.0.0"              # the tag in .github/talos-kmp-ref (tools/library-ref.py); built from ../talos-kmp
 # Bouncy Castle for reading talosconfig certificates in data-talos: the release talos-kmp uses for its TLS.
 bouncycastle = "1.87"
 # MockWebServer for the fake apid of the data-talos tests; the release talos-kmp tests with.

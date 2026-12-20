@@ -31,7 +31,7 @@
 #    those named; and markup a browser repairs in ways neither pass reads (broken tags or quotes).
 #
 # Before the first release (versions/versions.json lists no version) it does this in a temporary copy in which content/ is
-# cut as 1.0.0, and leaves no public/: the built site has no page until then. README.md, "Before 1.0.0".
+# cut as 1.0.0, and leaves no public/: the built site has no page until then.
 #
 # Usage: ./check-offline.sh                 (from any directory; needs hugo, python3, perl and grep with -P; node and
 #                                           chromium for the accessibility checks, which are skipped without them)

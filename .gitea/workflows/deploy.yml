@@ -7,8 +7,8 @@
 # publishes what is not kept per version, as it is on main then: hugo.yaml, layouts/, assets/ and the release notes.
 # versions.py labels stops a run that does not fit the tags: a tag whose minor has no pages in site/versions/, main
 # between a release commit and its tag, and a tag on a checkout without the newest docs (a patch of an older minor).
-# The website starts with 1.0.0: a v0.* tag is checked and never deployed, and until 1.0.0 is cut a manual run stops in
-# versions.py labels, because no version is released. So the host keeps what it has until the tag v1.0.0.
+# The website starts with 1.0.0: a v0.* tag is checked and never deployed. Never start a run by hand on a tag before v1.0.0:
+# up to v0.5.1 their workflow would deploy the old website.
 # A prerelease tag, such as v1.1.0-rc1 (a tag with a hyphen), is checked and never deployed: the site shows releases only.
 # versions.py labels stops a run by hand on such a tag, too.
 # See docs/RELEASING.md, "The website", and site/shared/README.md. The deploy job is a shared workflow of the same server: it

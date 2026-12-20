@@ -3,7 +3,7 @@
 poctos is an admin browser for Talos Linux clusters on a phone, read-only but for two writes behind a write window. It
 is the sibling of pock8s and inherits its security model, its design language and its engineering rules. What poctos
 takes over from there is written down here. This document describes the app as built and the decisions behind it.
-`docs/ROADMAP.md` says what comes in which version on the way to 1.0.
+`docs/ROADMAP.md` says what came in which version up to 1.0, and what may come after it.
 
 ## Summary and decision log
 
@@ -1382,9 +1382,9 @@ Each of these decisions lives in one place in the code:
 | --- | --- | --- |
 | One write window per cluster, or one for the app? | Per cluster | `WriteWindow`, keyed by cluster |
 | The friction per action | Reboot and shutdown: the full hostname typed, with its domain, as the list shows it | `WriteDecisions.friction` |
-| The upgrade | Not in the app before 1.0. It can go badly wrong, and more experience with writes comes first | `MachineAction` has no upgrade; only the write channel compiles against talos-kmp's writes, which have no upgrade in 1.0, and its `TicketCheck` refuses every action but the confirmed one before it leaves |
+| The upgrade | Not in the app in 1.0. It can go badly wrong, and more experience with writes comes first | `MachineAction` has no upgrade; only the write channel compiles against talos-kmp's writes, which have no upgrade in 1.0, and its `TicketCheck` refuses every action but the confirmed one before it leaves |
 | A write that takes etcd below quorum, or the only control plane node | Refused, with the reason and nothing to confirm; also when poctos cannot tell. Allowing them after a warning waits for after 1.0 | `EtcdRisk.of` and `EtcdRisk.refused`, in `PlanMachineWrite` and again in `SendMachineWrite` |
-| Force, staged upgrade, power cycle | None before 1.0: the library's defaults are sent | `MachineAction` has no such field; `TicketCheck` refuses any write but the library's defaults before it leaves |
+| Force, staged upgrade, power cycle | None in 1.0: the library's defaults are sent | `MachineAction` has no such field; `TicketCheck` refuses any write but the library's defaults before it leaves |
 
 Typing the hostname is the only way to confirm a reboot too. Until 0.5.1 its
 button was held for a second, and a hold let go just before its second could still send the reboot.
@@ -2262,11 +2262,11 @@ within the deletion of the database's own files, its main file went first, and S
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
 SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import (CameraX's camera-core brings two native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the four ABIs, beside SQLCipher's and androidx.graphics's; the first contains libyuv, which has its own entry on the licences screen). talos-kmp as an included build, with Wire,
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
-0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 for 0.5.0, v0.4.1 for 0.5.1, v0.4.2 for 0.6.0, v0.7.0 for 0.7.0 and 0.8.0; v0.8.0 for 0.8.1). minSdk 30, targetSdk 37.
+0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 for 0.5.0, v0.4.1 for 0.5.1, v0.4.2 for 0.6.0, v0.7.0 for 0.7.0 and 0.8.0, v0.8.0 for 0.8.1, v1.0.0 for 1.0.0). minSdk 30, targetSdk 37.
 
 ## Decided for later versions
 
-`docs/ROADMAP.md` has the versions, the distribution plan and the gate for
+`docs/ROADMAP.md` has the versions, the distribution plan and what is left open after
 1.0. Nothing in this section is built; each item gets its own section in this spec when it is.
 
 - **The bridges of 0.5** are built on poctos's side: the link to pock8s, QR import and Omni and proxy

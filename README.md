@@ -34,7 +34,7 @@ poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Lab
   </picture>
 </p>
 
-## Status: 0.8.1
+## Status: 1.0.0
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
 window. Signed APKs are attached to the [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium
@@ -103,14 +103,14 @@ What it does:
 
 What it does not do yet:
 
-- No upgrade, reset or apply config; upgrading waits until after 1.0.
+- No upgrade, reset or apply config; upgrading Talos may come later.
 - No Kubernetes view; that is pock8s, which the member list opens.
 - No sign-in through Omni; a talosconfig with a client certificate works.
 - No iOS, desktop or web app. The shared modules are Kotlin Multiplatform and build for Android and the JVM, where their
   tests and screenshots run.
 - No store listing. The APK is attached to each GitHub Release; F-Droid is to follow.
 
-The road to 1.0, version by version, is in [docs/ROADMAP.md](docs/ROADMAP.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+What may come next is in [docs/ROADMAP.md](docs/ROADMAP.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 says on one page how the app is put together, [docs/spec.md](docs/spec.md) has the whole design.
 
 The user guide is on the website, <https://poctos.johanneskueber.com>.
