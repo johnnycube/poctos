@@ -262,7 +262,7 @@ fun MembersScreen(
                                 verticalArrangement = Arrangement.Center,
                             ) {
                                 Forbidden(failure, retrying = state.refreshing, onRetry = refresh)
-                                if (state.certificates.isNotEmpty() || state.unaskableNodes.isNotEmpty()) ClusterNotices(state)
+                                if (state.certificates.isNotEmpty() || state.unusableEntries.isNotEmpty()) ClusterNotices(state)
                             }
                         }
                     failure != null && state.rows.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -273,7 +273,7 @@ fun MembersScreen(
                             modifier = Modifier.padding(Dimensions.ScreenInset),
                             retrying = state.refreshing,
                         )
-                        if (state.certificates.isNotEmpty() || state.unaskableNodes.isNotEmpty()) ClusterNotices(state)
+                        if (state.certificates.isNotEmpty() || state.unusableEntries.isNotEmpty()) ClusterNotices(state)
                     }
                     state.loading -> MembersSkeleton()
                     // An empty list stays live while it asks again: its Refresh shows the progress.
@@ -392,7 +392,7 @@ private fun MemberList(
     val columns = presentation.columns
     val focus = LocalFocusManager.current
     val rowFocus = remember { RowFocus() }
-    val notices = state.certificates.isNotEmpty() || state.unaskableNodes.isNotEmpty() || state.versionSkew.isNotEmpty() ||
+    val notices = state.certificates.isNotEmpty() || state.unusableEntries.isNotEmpty() || state.versionSkew.isNotEmpty() ||
         state.health != null || state.shownBridge != null
     val header = columns.isNotEmpty() && state.rows.isNotEmpty()
     PlacesInList(listState) { key ->

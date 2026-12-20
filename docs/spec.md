@@ -394,7 +394,7 @@ every log, and the write channel before it builds a writer. It does not catch `I
 visible; only a log's blank id, which a node may list, is caught where the log is asked for. A machine is asked by its first address that can be named, else by its hostname. One without either keeps its row, unknown,
 "This machine has no name poctos can ask."; its screen says why, without Retry, logs or writes, and "Every 30 s" pauses there. An empty
 hostname reads "(no hostname)". Entries of `nodes` that cannot be named are passed over in the search above; a notice above the
-rows names them (`LoadUnaskableNodes`), since only a cluster from before the import refused them has any.
+rows names them, and the endpoints that are left out (`LoadUnusableEntries`), since only a cluster from before the import refused them has any.
 
 The list can be sorted by any column: a tap on a header sorts by it ascending, a second tap turns it around. Above the
 rows a **Sort** action, its direction as a chevron after the label, offers a sheet with the same columns, where the
@@ -1218,7 +1218,8 @@ host can be (`a..b`, `::::`, `10.0.0.256`) or that the system would dial as anot
 took these. A cluster stored with one keeps its row on Home, with the endpoint as stored, and connects through its other endpoints in
 their order: an update must not take away a cluster that works, perhaps during an outage. The session gate with its local network
 check, the gateway and the write fence (`ConfirmedServer`, the same-server rule) read one list, `TalosCluster.usableEndpoints`, so the
-wrong endpoint is never dialled, looked up or asked a permission for, and no write is admitted to it. Only when none is usable the
+wrong endpoint is never dialled, looked up or asked a permission for, and no write is admitted to it.
+The notice above the member list names it. Only when none is usable the
 screens say "poctos cannot connect to this cluster: none of its endpoints is a hostname or a full address. Import a corrected
 talosconfig, then remove this cluster." and name the first; the vault is not read then, and "Every 30 s" pauses.
 

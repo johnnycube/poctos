@@ -92,8 +92,8 @@ data class MembersState(
     val noLeader: NoLeaderWatch = NoLeaderWatch(),
     /** The client certificate or the CA of the talosconfig inside the warning period or expired. */
     val certificates: List<CertificateNotice> = emptyList(),
-    /** Entries of the stored talosconfig's `nodes` that name no machine, which an older import let through. Untrusted text. */
-    val unaskableNodes: List<String> = emptyList(),
+    /** Entries of the stored talosconfig's `endpoints` and `nodes` that name no machine, which an older import let through. Untrusted text. */
+    val unusableEntries: List<String> = emptyList(),
     /**
      * How old the answers on the screen are: when the list came of which every machine and etcd answered or failed since, so
      * no status without a mark of its own ([MemberRow.outdated]) is older. Null before the first list.
@@ -307,9 +307,9 @@ class MembersViewModel(
     private suspend fun load() {
         useCases.whileUnlocked {
             val certificates = useCases.loadCertificateNotices(cluster)
-            val unaskable = useCases.loadUnaskableNodes(cluster)
+            val unusable = useCases.loadUnusableEntries(cluster)
             // Also with no rows: Refresh and Retry on an empty or refused list show that they ask.
-            mutableState.update { it.copy(refreshing = !it.loading, certificates = certificates, unaskableNodes = unaskable) }
+            mutableState.update { it.copy(refreshing = !it.loading, certificates = certificates, unusableEntries = unusable) }
             when (val members = useCases.loadMembers(cluster)) {
                 is Outcome.Failure -> mutableState.update {
                     it.copy(

@@ -9,4 +9,4 @@
   old form, such as `10.1` or `010.0.0.1`, which the system may read as another address than is written. It shows the entry, as for
   other wrong ones. Write the address in full, `10.0.0.1`.
 - A cluster you imported earlier with such an endpoint goes on through its other endpoints, and poctos no longer tries the
-  wrong one. If no other is left, its screens say so and name the first. Import a corrected talosconfig, then remove the old cluster.
+  wrong one; a warning above its machines names it. If no other is left, its screens say so and name the first. Import a corrected talosconfig, then remove the old cluster.

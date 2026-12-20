@@ -1017,7 +1017,7 @@ class MembersViewModelTest {
     fun aStoredEntryThatNamesNoMachineIsSaid() = runTest {
         harness.clusters.save(DemoTalos.homelab.copy(nodes = listOf("10.20.0.12,10.20.0.13", "10.20.0.11")))
         val state = viewModel().state.value
-        assertEquals(listOf("10.20.0.12,10.20.0.13"), state.unaskableNodes)
+        assertEquals(listOf("10.20.0.12,10.20.0.13"), state.unusableEntries)
         assertEquals(5, state.rows.size)
         assertNull(state.failure)
     }

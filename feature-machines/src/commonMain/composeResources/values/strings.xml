@@ -89,7 +89,7 @@
     <string name="notice_ca_expires">The CA of this cluster expires on %1$s.</string>
     <string name="notice_ca_expired">The CA of this cluster expired on %1$s. Nodes cannot prove who they are with it.</string>
     <!-- A cluster imported with an entry of nodes that names no machine; the entries stand last, so a long one hides no advice. -->
-    <string name="notice_unaskable_nodes">poctos cannot ask some nodes of this cluster's talosconfig: each entry must name one machine. Write one entry per machine, such as [10.0.0.2, 10.0.0.3], import the talosconfig again, then remove this cluster: Home, Manage. Not usable: %1$s</string>
+    <string name="notice_unusable_entries">poctos leaves out some entries of this cluster's talosconfig. Each must name one machine, by hostname or full address. Correct them, import it again, then remove this cluster: Home, Manage. Left out: %1$s</string>
     <!-- "The machines run more than one Talos version: v1.14.6 on 1, v1.14.7 on 3." -->
     <string name="notice_version_skew">The machines run more than one Talos version: %1$s.</string>
     <string name="notice_version_skew_item">%1$s on %2$s</string>

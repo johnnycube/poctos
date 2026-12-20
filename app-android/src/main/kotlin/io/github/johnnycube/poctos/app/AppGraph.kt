@@ -61,7 +61,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
-import io.github.johnnycube.poctos.domain.usecase.cluster.LoadUnaskableNodes
+import io.github.johnnycube.poctos.domain.usecase.cluster.LoadUnusableEntries
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
@@ -180,7 +180,7 @@ interface AppGraph {
         loadEtcdStatus: LoadEtcdStatus,
         loadEtcdMembers: LoadEtcdMembers,
         loadCertificateNotices: LoadCertificateNotices,
-        loadUnaskableNodes: LoadUnaskableNodes,
+        loadUnusableEntries: LoadUnusableEntries,
         loadDisks: LoadDisks,
         loadNetwork: LoadNetwork,
         loadMounts: LoadMounts,
@@ -199,7 +199,7 @@ interface AppGraph {
         loadEtcdStatus,
         loadEtcdMembers,
         loadCertificateNotices,
-        loadUnaskableNodes,
+        loadUnusableEntries,
         loadDisks,
         loadNetwork,
         loadMounts,

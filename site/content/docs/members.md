@@ -64,9 +64,9 @@ Above the rows the list says what it found about the cluster as a whole. It scro
   imported; poctos asks no node for them. The certificates of the machines are not checked: the `os:reader` role may
   not read them. Home shows the same notices on the cluster's row. The notice stays when the list cannot be loaded,
   since an expired certificate is often why.
-- **Nodes that cannot be asked.** When `nodes` of the stored talosconfig has an entry that does not name one machine, such as
-  `10.0.0.2,10.0.0.3`, a warning names it. poctos asks the other nodes and the endpoint. Write one entry per machine, import the
-  talosconfig again and remove the old cluster.
+- **Entries poctos leaves out.** When `endpoints` or `nodes` of the stored talosconfig has an entry that does not name one machine,
+  such as `10.0.0.2,10.0.0.3`, or an endpoint that is no full address, such as `10.1`, a warning names it. poctos uses the other
+  entries. Write one entry per machine, import the talosconfig again and remove the old cluster.
 - **Version skew.** When the machines run more than one Talos version, one warning names each version and how many
   machines run it, for example "The machines run more than one Talos version: v1.14.6 on 1, v1.14.7 on 4." Every
   difference counts, a patch release too: it is normal during an upgrade and worth seeing when it lasts. The versions

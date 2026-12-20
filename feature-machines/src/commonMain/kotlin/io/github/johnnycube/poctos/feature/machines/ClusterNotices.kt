@@ -58,7 +58,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.notice_ca_expired
 import io.github.johnnycube.poctos.feature.machines.resources.notice_ca_expires
 import io.github.johnnycube.poctos.feature.machines.resources.notice_certificate_expired
 import io.github.johnnycube.poctos.feature.machines.resources.notice_certificate_expires
-import io.github.johnnycube.poctos.feature.machines.resources.notice_unaskable_nodes
+import io.github.johnnycube.poctos.feature.machines.resources.notice_unusable_entries
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew_item
 import io.github.johnnycube.poctos.ui.chips.TextAction
@@ -79,7 +79,7 @@ import org.jetbrains.compose.resources.stringResource
 object NoticeTags {
     const val NOTICES = "members-notices"
     const val HEALTH = "members-health"
-    const val UNASKABLE_NODES = "members-unaskable-nodes"
+    const val UNUSABLE_ENTRIES = "members-unusable-entries"
     const val SKEW = "members-version-skew"
     const val SHOW_ALL_FINDINGS = "members-health-show-all"
 
@@ -130,12 +130,12 @@ internal fun ClusterNotices(
                 Modifier.testTag(NoticeTags.certificate(notice.kind)),
             )
         }
-        if (state.unaskableNodes.isNotEmpty()) {
-            val entries = state.unaskableNodes.joinToString(", ") { "“$it”" }
+        if (state.unusableEntries.isNotEmpty()) {
+            val entries = state.unusableEntries.joinToString(", ") { "“$it”" }
             NoticeLine(
                 HealthState.WARNING,
-                stringResource(Res.string.notice_unaskable_nodes, entries),
-                Modifier.testTag(NoticeTags.UNASKABLE_NODES),
+                stringResource(Res.string.notice_unusable_entries, entries),
+                Modifier.testTag(NoticeTags.UNUSABLE_ENTRIES),
             )
         }
         if (state.versionSkew.isNotEmpty()) {

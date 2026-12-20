@@ -204,7 +204,7 @@ internal object MachineSamples {
 
     /**
      * Discovery lists machines that no call can name, one without a hostname, beside two that answer; and the talosconfig was stored
-     * with two nodes in one entry.
+     * with an endpoint in a short form and two nodes in one entry.
      */
     val membersUnaskable = MembersState(
         loading = false,
@@ -212,7 +212,7 @@ internal object MachineSamples {
             listOf("", "knöten", "a,b").map { row(oddlyNamed("odd-$it", it), NodeStatus.Failed(TalosFailure.UnaskableNode)) },
         etcd = mapOf(homelab[0].member.node to Outcome.Success(homelab[0].etcdStatus!!)),
         etcdMembers = homelab[0].member to Outcome.Success(homelab[0].etcdMembers.take(1)),
-        unaskableNodes = listOf("10.20.0.12,10.20.0.13"),
+        unusableEntries = listOf("10.20.256", "10.20.0.12,10.20.0.13"),
     )
 
     /** A machine without a hostname and an address: nothing can be asked of it. */

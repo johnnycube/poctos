@@ -12,7 +12,7 @@ import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
 import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
-import io.github.johnnycube.poctos.domain.usecase.cluster.LoadUnaskableNodes
+import io.github.johnnycube.poctos.domain.usecase.cluster.LoadUnusableEntries
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
 import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
@@ -55,7 +55,7 @@ class Harness {
         LoadEtcdStatus(sessions),
         LoadEtcdMembers(sessions),
         LoadCertificateNotices(clusters, CheckCertificates(caDates, time)),
-        LoadUnaskableNodes(clusters),
+        LoadUnusableEntries(clusters),
         LoadDisks(sessions),
         LoadNetwork(sessions),
         LoadMounts(sessions),

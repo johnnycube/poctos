@@ -264,13 +264,13 @@ class ClusterNoticesUiTest {
         var failure by mutableStateOf<TalosFailure?>(null)
         setContent {
             PoctosTheme {
-                MembersScreen(MembersState(loading = false, failure = failure, unaskableNodes = listOf("10.0.0.2,10.0.0.3")), {})
+                MembersScreen(MembersState(loading = false, failure = failure, unusableEntries = listOf("10.0.0.2,10.0.0.3")), {})
             }
         }
         for (shown in listOf(null, TalosFailure.Timeout, TalosFailure.PermissionDenied("not authorized"))) {
             runOnIdle { failure = shown }
             waitForIdle()
-            onNodeWithTag(NoticeTags.UNASKABLE_NODES).assertExists("$shown")
+            onNodeWithTag(NoticeTags.UNUSABLE_ENTRIES).assertExists("$shown")
             onNodeWithText("10.0.0.2,10.0.0.3", substring = true).assertExists()
         }
     }
