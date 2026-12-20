@@ -10,6 +10,7 @@ import kotlin.math.roundToLong
 internal object Format {
     private val units = listOf("B", "KiB", "MiB", "GiB", "TiB", "PiB")
     private const val STEP = 1024.0
+    private const val NO_NUMBER = "–"
 
     /** `3.2 GiB`, `512 B`. One decimal from KiB up. */
     fun bytes(value: Long): String {
@@ -44,9 +45,11 @@ internal object Format {
     fun load(value: Double): String = decimals(value, 2)
 
     /** `37 %`, rounded. */
-    fun percent(fraction: Double): String = "${(fraction * 100).roundToLong()} %"
+    fun percent(fraction: Double): String = if (fraction.isFinite()) "${(fraction * 100).roundToLong()} %" else NO_NUMBER
 
+    /** [value] is a node's, which can send one that is no number: rounding that throws. */
     fun decimals(value: Double, places: Int): String {
+        if (!value.isFinite()) return NO_NUMBER
         var factor = 1L
         repeat(places) { factor *= 10 }
         val scaled = (abs(value) * factor).roundToLong()

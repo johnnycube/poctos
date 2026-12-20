@@ -246,4 +246,12 @@ class AreaViewModelTest {
         assertTrue(viewModel(MachineArea.DISKS, savedState).state.value.autoRefresh)
         assertEquals(setOf("area.autoRefresh"), savedState.keys())
     }
+
+    /** The number a second key gets may be a key of the node's own. */
+    @Test
+    fun noTwoItemsShareAKeyWhateverTheNodeLists() {
+        val keys = uniqueKeys(listOf("a", "a", "a#1", "a#1", "a")) { it }
+        assertEquals(keys.size, keys.toSet().size, "$keys")
+        assertEquals("a", keys.first())
+    }
 }

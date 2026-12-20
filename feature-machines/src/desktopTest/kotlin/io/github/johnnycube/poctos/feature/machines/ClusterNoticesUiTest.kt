@@ -246,4 +246,15 @@ class ClusterNoticesUiTest {
     }
 
     private fun stateIs(word: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, word)
+
+    /** A lazy list ends the app on a key it has twice, and discovery's ids are whatever a node says. */
+    @Test
+    fun idsThatAreTheListsOwnKeysOrTwiceThereEndNothing() = runDesktopComposeUiTest(width = 400, height = 3000) {
+        val ids = listOf("header", "notices", "failure", "empty", "twice", "twice", "", "")
+        val row = MachineSamples.members.rows.first()
+        val rows = ids.mapIndexed { index, id -> row.copy(member = row.member.copy(id = id, hostname = "cp-$index")) }
+        val state = MachineSamples.membersNotices.copy(rows = rows, failure = TalosFailure.Timeout)
+        setContent { PoctosTheme { MembersScreen(state, {}) } }
+        ids.indices.forEach { onNodeWithTag(MembersTags.member("cp-$it")).performScrollTo() }
+    }
 }

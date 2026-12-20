@@ -20,6 +20,14 @@ class FormatTest {
         assertEquals("60 %", Format.percent(0.6))
     }
 
+    /** A node can send any double; one that is no number cannot be rounded. */
+    @Test
+    fun aLoadThatIsNoNumberIsADash() {
+        assertEquals("–", Format.load(Double.NaN))
+        assertEquals("–", Format.load(Double.POSITIVE_INFINITY))
+        assertEquals("–", Format.load(Double.NEGATIVE_INFINITY))
+    }
+
     @Test
     fun memberIdsAreHex() {
         assertEquals("1a2b3c00", Format.memberId(0x1a2b3c00u))

@@ -77,7 +77,7 @@ class FailedRefreshUiTest {
         shown(400) {
             onRoot().performTouchInput { swipeUp(startY = bottom - 10, endY = top + 200) }
             waitForIdle()
-            val row = "talos-" + list.layoutInfo.visibleItemsInfo[2].key
+            val row = "talos-" + list.layoutInfo.visibleItemsInfo[2].key.toString().removePrefix("member:")
             val before = onNodeWithText(row).getUnclippedBoundsInRoot().top
             val header = onNodeWithTag(MembersTags.SORT).getUnclippedBoundsInRoot().top
             refreshFails()

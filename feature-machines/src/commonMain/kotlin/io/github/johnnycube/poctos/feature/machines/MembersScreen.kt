@@ -394,6 +394,7 @@ private fun MemberList(
     val rowFocus = remember { RowFocus() }
     val notices = state.certificates.isNotEmpty() || state.unaskableNodes.isNotEmpty() || state.versionSkew.isNotEmpty() ||
         state.health != null || state.shownBridge != null
+    val keys = remember(state.rows) { uniqueKeys(state.rows) { "member:${it.member.id}" } }
     val header = columns.isNotEmpty() && state.rows.isNotEmpty()
     PlacesInList(listState) { key ->
         if (key.startsWith(NoticeTags.FINDING)) return@PlacesInList (if (state.failure != null) 1 else 0).takeIf { state.health != null }
@@ -461,7 +462,8 @@ private fun MemberList(
                     }
                 }
             }
-            itemsIndexed(state.rows, key = { _, row -> row.member.id }) { index, row ->
+            // The id is a node's text: it may be there twice, or be the name of an item above.
+            itemsIndexed(state.rows, key = { index, _ -> keys[index] }) { index, row ->
                 val selected = row.member.node == state.selectedNode
                 val open = {
                     leaving(row.member.id)

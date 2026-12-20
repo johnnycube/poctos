@@ -39,16 +39,25 @@ data class Shown<T>(val items: List<T>, val keys: List<String>, val notShown: In
     companion object {
         fun <T> of(all: List<T>, key: (T) -> String, limit: Int = AREA_ITEMS_SHOWN): Shown<T> {
             val items = all.take(limit)
-            // A node may list a key twice (one address on two links); the lazy list needs each once.
-            val seen = HashMap<String, Int>()
-            val keys = items.map { item ->
-                val base = key(item)
-                val count = seen.getOrElse(base) { 0 }
-                seen[base] = count + 1
-                if (count == 0) base else "$base#$count"
-            }
-            return Shown(items, keys, (all.size - limit).coerceAtLeast(0))
+            return Shown(items, uniqueKeys(items, key), (all.size - limit).coerceAtLeast(0))
         }
+    }
+}
+
+/**
+ * A key per item for a lazy list, which ends the app on one it has twice. A node may list a key twice (one address on two links);
+ * the second gets a number, and not one that another item is named by.
+ */
+internal fun <T> uniqueKeys(items: List<T>, key: (T) -> String): List<String> {
+    val taken = HashSet<String>()
+    val next = HashMap<String, Int>()
+    return items.map { item ->
+        val base = key(item)
+        var count = next.getOrElse(base) { 0 }
+        var unique = if (count == 0) base else "$base#$count"
+        while (!taken.add(unique)) unique = "$base#${++count}"
+        next[base] = count + 1
+        unique
     }
 }
 

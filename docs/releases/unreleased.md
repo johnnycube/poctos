@@ -58,3 +58,4 @@
   (`nodes: ["10.0.0.2,10.0.0.3"]`), closed the app. Such a machine now stays in the list and says that it has no name poctos can
   ask, and the import names such an entry and what to write instead. A cluster imported with one opens and says so.
 - A cluster removed while something still asked its machines could leave its client key in memory until poctos was closed.
+- A machine in the list under an unusual id, or a load average that is no number, closed the app.
