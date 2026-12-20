@@ -133,6 +133,7 @@ object LogsTags {
     const val COPIED = "logs-copied"
     const val STOPPED = "logs-stopped"
     const val FAILURE = "logs-failure"
+
     /** The empty state of a log: no line yet, none that matches, or ended without one. */
     const val EMPTY = "logs-empty"
 }
@@ -226,7 +227,12 @@ fun LogsScreen(
                 )
                 CopiedNotice(state.copied, onIntent)
                 // Said, not drawn: the service id goes through the same escaping as the text on screen.
-                val opening = stringResource(Res.string.logs_opening, spoken(sourceName(state.route.source)), spoken(machineName(state.route.hostname)))
+                val opening =
+                    stringResource(
+                        Res.string.logs_opening,
+                        spoken(sourceName(state.route.source)),
+                        spoken(machineName(state.route.hostname)),
+                    )
                 ActivityBar(state.opening && !quiet, opening)
                 HorizontalDivider(color = PoctosTheme.colors.line)
                 if (state.stoppedWithLines) StoppedBanner(state, onIntent, bannerMax)

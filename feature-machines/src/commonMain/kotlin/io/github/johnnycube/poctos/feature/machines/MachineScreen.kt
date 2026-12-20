@@ -185,7 +185,14 @@ fun MachineScreen(
     }
     val down = state.detail?.let { wholeFailure(it) }
     val verdict = (state.failure ?: state.detail?.parts?.failureOfAll())?.let { failedVerdict(it) } ?: Verdict("", null)
-    RefreshAnswer(asked, announcer, state.loading || state.refreshing, state.answers, verdict, stringResource(Res.string.machine_refreshing))
+    RefreshAnswer(
+        asked,
+        announcer,
+        state.loading || state.refreshing,
+        state.answers,
+        verdict,
+        stringResource(Res.string.machine_refreshing),
+    )
     val route = state.route
     // Both columns keep their scroll position; the first is also the one column's ([PartsPlace] has the place over a resize).
     val firstScroll = rememberScrollState()
@@ -197,7 +204,13 @@ fun MachineScreen(
         // A machine of which nothing answered has nothing to put beside its failure.
         val twoColumns = down == null && machineHasTwoColumns(maxWidth, fontScale)
         val place = rememberPartsPlace(
-            columns = if (state.detail == null || down != null) 0 else if (twoColumns) 2 else 1,
+            columns = if (state.detail == null || down != null) {
+                0
+            } else if (twoColumns) {
+                2
+            } else {
+                1
+            },
             first = firstScroll,
             second = secondScroll,
         )
@@ -231,7 +244,8 @@ fun MachineScreen(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         below = {
                             // On its own line, so the node address is never cut off by the actions beside the hostname.
-                            val kind = stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
+                            val kind =
+                                stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
                             UntrustedText(
                                 listOf(kind, route.node).filter { it.isNotBlank() }.joinToString(" · "),
                                 style = PoctosTheme.type.monoSmall,
@@ -283,10 +297,14 @@ fun MachineScreen(
                             }
                         }
                         val parts: @Composable (List<MachinePart>) -> Unit = { parts ->
-                            parts.filter { (it != MachinePart.ETCD || detail.etcd != null) && (it != MachinePart.ACTIONS || actions != null) }
+                            parts.filter {
+                                (it != MachinePart.ETCD || detail.etcd != null) && (it != MachinePart.ACTIONS || actions != null)
+                            }
                                 .forEach { part ->
                                     // By its name, so the sections of a column keep their state when one comes or goes.
-                                    key(part) { PlacedPart(part, place) { MachineSection(part, detail, state, onIntent, leaving, actions) } }
+                                    key(part) {
+                                        PlacedPart(part, place) { MachineSection(part, detail, state, onIntent, leaving, actions) }
+                                    }
                                 }
                         }
                         if (down != null) {

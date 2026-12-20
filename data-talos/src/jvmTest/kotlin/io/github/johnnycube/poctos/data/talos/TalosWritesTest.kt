@@ -100,7 +100,12 @@ class TalosWritesTest {
     }
 
     private fun cluster(id: String, stored: TalosRole) =
-        Fixtures.cluster(id = id, name = id, endpoints = listOf(apid.endpoint), roles = Fixtures.roles(stored)).trusting(TestPki.pem(pki.ca))
+        Fixtures.cluster(
+            id = id,
+            name = id,
+            endpoints = listOf(apid.endpoint),
+            roles = Fixtures.roles(stored),
+        ).trusting(TestPki.pem(pki.ca))
 
     private fun identity(vararg roles: String): VaultSecret.TalosIdentity {
         val (keys, certificate) = pki.client(*roles)
@@ -115,7 +120,12 @@ class TalosWritesTest {
     ): ClusterSessions {
         val gateway = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(window), callTimeout)
         val factory = ClusterSessionFactory { cluster, _ -> gateway.create(cluster) { Outcome.Success(identity(*certificateRoles)) } }
-        return DefaultClusterSessions(factory, FakeClusterRepository(clusters), FakeCredentialVault(), CheckLocalNetwork(FakeLocalNetworkAccess()))
+        return DefaultClusterSessions(
+            factory,
+            FakeClusterRepository(clusters),
+            FakeCredentialVault(),
+            CheckLocalNetwork(FakeLocalNetworkAccess()),
+        )
             .apply { resume() }
     }
 
@@ -135,7 +145,10 @@ class TalosWritesTest {
         openWindow(cluster.id)
         return try {
             authority.sendMachineWrite(clusters, sessions, log, SeenLeaving(), time, SequentialIds())(
-                cluster.id, target, action, typed(cluster.id, target, action),
+                cluster.id,
+                target,
+                action,
+                typed(cluster.id, target, action),
             )
         } finally {
             sessions.disposeAll()
@@ -220,7 +233,14 @@ class TalosWritesTest {
         val unknown = log.all.lastOrNull { it.ca == cluster.caFingerprint && it.node == target.node && it.outcome == ActionOutcome.UNKNOWN }
         val confirmation = typed(cluster.id, target, MachineAction.Reboot, acknowledgedUnknown = unknown?.attempt)
         clusters.save(cluster)
-        authority.sendMachineWrite(clusters, fakes, log, SeenLeaving(), time, SequentialIds())(cluster.id, target, MachineAction.Reboot, confirmation)
+        authority.sendMachineWrite(
+            clusters,
+            fakes,
+            log,
+            SeenLeaving(),
+            time,
+            SequentialIds(),
+        )(cluster.id, target, MachineAction.Reboot, confirmation)
         return fakes.session(cluster.id).writes.kept.single()
     }
 
@@ -263,7 +283,9 @@ class TalosWritesTest {
             assertEquals(WriteResult.NotSent(NotSentReason.SERVER_CHANGED), it.writes.send(otherCa))
         }
         clusters.save(lab)
-        gateway(lab).use { assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(moved), "and the ticket is spent") }
+        gateway(lab).use {
+            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), it.writes.send(moved), "and the ticket is spent")
+        }
         assertTrue(apid.requests.isEmpty())
         // The cluster as confirmed sends.
         gateway(lab).use { assertIs<WriteResult.Accepted>(it.writes.send(keptTicket(lab))) }
@@ -342,7 +364,10 @@ class TalosWritesTest {
         val fakes = FakeClusterSessions { _, session -> DemoTalos.homelabMachines().forEach { session.machines[it.member.node] = it } }
         fakes.session(lab.id).writes.keepTickets = true
         second.sendMachineWrite(second.clusters, fakes, log, SeenLeaving(), time, SequentialIds())(
-            lab.id, target, MachineAction.Reboot, typed(lab.id, target, MachineAction.Reboot),
+            lab.id,
+            target,
+            MachineAction.Reboot,
+            typed(lab.id, target, MachineAction.Reboot),
         )
         val minted = fakes.session(lab.id).writes.kept.single()
         assertTrue(minted.issuedBy(second.window) && !minted.issuedBy(window))

@@ -62,7 +62,8 @@ class TextFieldMenuTest {
 
         val keys = toolbar.components().map { it.key }.toSet()
         assertTrue(TextContextMenuKeys.CopyKey in keys, keys.toString())
-        val standard = setOf(TextContextMenuKeys.CutKey, TextContextMenuKeys.CopyKey, TextContextMenuKeys.PasteKey, TextContextMenuKeys.SelectAllKey)
+        val standard =
+            setOf(TextContextMenuKeys.CutKey, TextContextMenuKeys.CopyKey, TextContextMenuKeys.PasteKey, TextContextMenuKeys.SelectAllKey)
         assertEquals(emptySet(), keys - standard, "nothing but cut, copy, paste and select all")
     }
 

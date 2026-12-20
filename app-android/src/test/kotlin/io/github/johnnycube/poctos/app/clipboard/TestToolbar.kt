@@ -41,7 +41,9 @@ class TestToolbar : TextContextMenuProvider {
 
     /** What the menu shows, separators left out. */
     fun components(): List<TextContextMenuComponent> =
-        assertNotNull(menu, "the long press selected text and opened the toolbar").data().components.filterNot { it is TextContextMenuSeparator }
+        assertNotNull(menu, "the long press selected text and opened the toolbar").data().components.filterNot {
+            it is TextContextMenuSeparator
+        }
 
     fun tapCopy() {
         val copy = components().filterIsInstance<TextContextMenuItem>().single { it.key == TextContextMenuKeys.CopyKey }

@@ -94,7 +94,12 @@ class ActionLogTest {
         log.append(row("a4", node = "10.20.0.22", hostname = "talos-worker-2"))
         log.append(row("a5", cluster = ClusterId("garage"), ca = garageCa))
         assertEquals(
-            listOf("a1" to ActionOutcome.STARTED, "a1" to ActionOutcome.ACCEPTED, "a2" to ActionOutcome.STARTED, "a2" to ActionOutcome.REFUSED),
+            listOf(
+                "a1" to ActionOutcome.STARTED,
+                "a1" to ActionOutcome.ACCEPTED,
+                "a2" to ActionOutcome.STARTED,
+                "a2" to ActionOutcome.REFUSED,
+            ),
             log.sentSince(machine(), early).map { it.attempt to it.outcome },
         )
         assertEquals(emptyList(), log.sentSince(machine(), at))

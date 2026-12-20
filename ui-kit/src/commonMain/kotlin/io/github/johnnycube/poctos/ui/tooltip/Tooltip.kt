@@ -36,8 +36,8 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 fun tooltipTag(text: String): String = "tooltip:$text"
 

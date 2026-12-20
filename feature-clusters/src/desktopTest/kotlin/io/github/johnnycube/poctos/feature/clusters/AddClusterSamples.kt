@@ -8,7 +8,11 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 
 internal object AddClusterSamples {
     private val homelab = Fixtures.context("homelab", endpoints = listOf("192.168.10.11", "192.168.10.12", "192.168.10.13"))
-    private val admin = Fixtures.context("garage-admin", roles = Fixtures.roles(TalosRole.ADMIN), endpoints = listOf("garage.example.invalid"))
+    private val admin = Fixtures.context(
+        "garage-admin",
+        roles = Fixtures.roles(TalosRole.ADMIN),
+        endpoints = listOf("garage.example.invalid"),
+    )
     private val operator = Fixtures.context(
         "basement",
         roles = Fixtures.roles(TalosRole.OPERATOR, TalosRole.READER),
@@ -48,6 +52,7 @@ internal object AddClusterSamples {
         contexts = listOf(admin, homelab, broken, operator),
         selected = setOf("homelab"),
     )
+
     /** Two addresses in one entry of `nodes`, as `talosctl -n` takes them. */
     val contextsBadNode = AddClusterState(
         step = AddClusterStep.CONTEXTS,
@@ -57,6 +62,7 @@ internal object AddClusterSamples {
         ),
         selected = setOf("homelab"),
     )
+
     /** An Omni talosconfig with a context that has a client certificate beside it. */
     val contextsOmni = AddClusterState(
         step = AddClusterStep.CONTEXTS,
@@ -64,6 +70,7 @@ internal object AddClusterSamples {
         selected = setOf("homelab"),
     )
     val reviewReader = AddClusterState(step = AddClusterStep.REVIEW, contexts = listOf(homelab), selected = setOf("homelab"))
+
     /** Endpoints written as URLs, one without a port (443) and one with apid's, beside a plain one. */
     val reviewUrlEndpoint = Fixtures.context(
         "behind-proxy",

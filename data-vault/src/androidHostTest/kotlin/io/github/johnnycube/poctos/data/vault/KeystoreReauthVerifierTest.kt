@@ -24,6 +24,7 @@ import kotlin.time.Duration.Companion.seconds
 class KeystoreReauthVerifierTest {
     private val time = TestTime()
     private val authenticator = FakeAuthenticator()
+
     /** The vault made it at the first unlock; the verifier itself must not. */
     private val key = SoftwareWrappingKey().apply { createCipher() }
     private val verifier = KeystoreReauthVerifier(key, authenticator, time, EmptyCoroutineContext, { AuthPrompt("Confirm") })

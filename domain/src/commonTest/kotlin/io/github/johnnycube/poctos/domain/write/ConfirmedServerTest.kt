@@ -15,7 +15,9 @@ import kotlin.test.assertTrue
 class ConfirmedServerTest {
     private val ca = CaFingerprint("ab".repeat(32))
 
-    private fun server(vararg endpoints: String) = ConfirmedServer.of(Fixtures.cluster(endpoints = endpoints.toList()).copy(caFingerprint = ca))
+    private fun server(vararg endpoints: String) = ConfirmedServer.of(
+        Fixtures.cluster(endpoints = endpoints.toList()).copy(caFingerprint = ca),
+    )
 
     @Test
     fun theSameEndpointWrittenDifferentlyIsTheSame() {
@@ -92,11 +94,23 @@ class ConfirmedServerTest {
     fun registrationsOfTheSameServerShareTheCaOrAnEndpointsHost() {
         val lab = Fixtures.cluster(id = "lab", endpoints = listOf("cp-1.lab", "cp-2.lab")).copy(caFingerprint = ca)
         val sameCa = Fixtures.cluster(id = "lab-vip", endpoints = listOf("10.0.0.5")).copy(caFingerprint = CaFingerprint("AB".repeat(32)))
-        val sameEndpoint = Fixtures.cluster(id = "lab-old", endpoints = listOf("https://CP-2.lab:50000/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
+        val sameEndpoint = Fixtures.cluster(
+            id = "lab-old",
+            endpoints = listOf("https://CP-2.lab:50000/"),
+        ).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
         // The same host at https's port, as a URL without a port is dialled: another address, but the same host.
-        val otherPort = Fixtures.cluster(id = "lab-443", endpoints = listOf("https://cp-2.lab/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
-        val atAnotherPort = Fixtures.cluster(id = "lab-50001", endpoints = listOf("CP-1.LAB.:50001")).copy(caFingerprint = CaFingerprint("01".repeat(32)))
-        val other = Fixtures.cluster(id = "garage", endpoints = listOf("cp-1.garage", "cp-3.lab:50000")).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
+        val otherPort = Fixtures.cluster(
+            id = "lab-443",
+            endpoints = listOf("https://cp-2.lab/"),
+        ).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
+        val atAnotherPort = Fixtures.cluster(
+            id = "lab-50001",
+            endpoints = listOf("CP-1.LAB.:50001"),
+        ).copy(caFingerprint = CaFingerprint("01".repeat(32)))
+        val other = Fixtures.cluster(
+            id = "garage",
+            endpoints = listOf("cp-1.garage", "cp-3.lab:50000"),
+        ).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
         assertTrue(ConfirmedServer.sameServer(lab, lab))
         assertTrue(ConfirmedServer.sameServer(lab, sameCa))
         assertTrue(ConfirmedServer.sameServer(lab, sameEndpoint))
@@ -114,9 +128,15 @@ class ConfirmedServerTest {
     @Test
     fun anIpv6HostPairsAtAnyPort() {
         val v6 = Fixtures.cluster(id = "v6", endpoints = listOf("[FD00::11]:50000")).copy(caFingerprint = ca)
-        val url = Fixtures.cluster(id = "v6-url", endpoints = listOf("https://[fd00::11]/")).copy(caFingerprint = CaFingerprint("01".repeat(32)))
+        val url = Fixtures.cluster(
+            id = "v6-url",
+            endpoints = listOf("https://[fd00::11]/"),
+        ).copy(caFingerprint = CaFingerprint("01".repeat(32)))
         val bare = Fixtures.cluster(id = "v6-bare", endpoints = listOf("fd00::11")).copy(caFingerprint = CaFingerprint("02".repeat(32)))
-        val another = Fixtures.cluster(id = "v6-other", endpoints = listOf("[fd00::12]:50000")).copy(caFingerprint = CaFingerprint("03".repeat(32)))
+        val another = Fixtures.cluster(
+            id = "v6-other",
+            endpoints = listOf("[fd00::12]:50000"),
+        ).copy(caFingerprint = CaFingerprint("03".repeat(32)))
         assertTrue(ConfirmedServer.sameServer(v6, url))
         assertTrue(ConfirmedServer.sameServer(url, bare))
         assertFalse(ConfirmedServer.sameServer(v6, another))

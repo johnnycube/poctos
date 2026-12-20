@@ -609,7 +609,11 @@ class FocusMemoryTest {
         memory.bringReader = { broughtFrom.add(it) }
         var sheet by mutableStateOf(false)
         setContent {
-            CompositionLocalProvider(LocalScreenReader provides true, LocalInputModeManager provides Touch, LocalScreenKeys provides ScreenKeys(memory = memory)) {
+            CompositionLocalProvider(
+                LocalScreenReader provides true,
+                LocalInputModeManager provides Touch,
+                LocalScreenKeys provides ScreenKeys(memory = memory),
+            ) {
                 PoctosTheme {
                     TextButton({ sheet = true }, Modifier.focusPlace("opener").focusAfter(sheet)) { Text("open") }
                     if (sheet) Overlay("Log line", OverlayPlacement.BOTTOM_SHEET, { sheet = false }) { Text("inside") }
@@ -644,7 +648,11 @@ class FocusMemoryTest {
         memory.bringReader = { broughtFrom.add(it) }
         memory.readerIsThere = { true }
         setContent {
-            CompositionLocalProvider(LocalScreenReader provides true, LocalInputModeManager provides Touch, LocalScreenKeys provides ScreenKeys(memory = memory)) {
+            CompositionLocalProvider(
+                LocalScreenReader provides true,
+                LocalInputModeManager provides Touch,
+                LocalScreenKeys provides ScreenKeys(memory = memory),
+            ) {
                 PoctosTheme { Overlay("Log line", OverlayPlacement.BOTTOM_SHEET, {}) { Text("inside") } }
             }
         }
@@ -661,7 +669,11 @@ class FocusMemoryTest {
         memory.bringReader = { broughtFrom.add(it) }
         runDesktopComposeUiTest(width = 800, height = 600) {
             setContent {
-                CompositionLocalProvider(LocalScreenReader provides true, LocalInputModeManager provides Touch, LocalScreenKeys provides ScreenKeys(memory = memory)) {
+                CompositionLocalProvider(
+                    LocalScreenReader provides true,
+                    LocalInputModeManager provides Touch,
+                    LocalScreenKeys provides ScreenKeys(memory = memory),
+                ) {
                     PoctosTheme { Overlay("Log line", OverlayPlacement.BOTTOM_SHEET, {}) { Text("inside") } }
                 }
             }

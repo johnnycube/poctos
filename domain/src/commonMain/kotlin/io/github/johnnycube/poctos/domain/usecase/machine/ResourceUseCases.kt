@@ -60,5 +60,8 @@ class LoadEtcdStatus(private val sessions: ClusterSessions) {
 /** The etcd members as one control plane [node] sees them, for the cluster's health. */
 @Inject
 class LoadEtcdMembers(private val sessions: ClusterSessions) {
-    suspend operator fun invoke(cluster: ClusterId, node: String): Outcome<List<EtcdMember>> = sessions.ask(cluster) { it.etcdMembers(node) }
+    suspend operator fun invoke(
+        cluster: ClusterId,
+        node: String,
+    ): Outcome<List<EtcdMember>> = sessions.ask(cluster) { it.etcdMembers(node) }
 }

@@ -62,19 +62,19 @@ import io.github.johnnycube.poctos.feature.machines.resources.notice_unusable_en
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew_item
 import io.github.johnnycube.poctos.ui.chips.TextAction
+import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.failure.machineName
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusPlace
-import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.status.statusWord
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
-import kotlin.time.Instant
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 object NoticeTags {
     const val NOTICES = "members-notices"
@@ -265,7 +265,11 @@ private fun findingText(finding: HealthFinding): String = when (finding) {
     is HealthFinding.MachineNotReady ->
         stringResource(Res.string.health_machine, machineName(finding.hostname), finding.verdict.reason ?: statusWord(finding.state))
     is HealthFinding.MachineUnreachable -> stringResource(Res.string.health_machine_unreachable, machineName(finding.hostname))
-    is HealthFinding.MachineNotAsked -> stringResource(Res.string.health_machine, machineName(finding.hostname), failureText(finding.failure))
+    is HealthFinding.MachineNotAsked -> stringResource(
+        Res.string.health_machine,
+        machineName(finding.hostname),
+        failureText(finding.failure),
+    )
     is HealthFinding.EtcdNotHealthy -> finding.verdict.reason?.let {
         stringResource(Res.string.health_etcd_not_healthy, machineName(finding.hostname), it)
     } ?: stringResource(Res.string.health_etcd_learner, machineName(finding.hostname))
@@ -275,7 +279,11 @@ private fun findingText(finding: HealthFinding): String = when (finding) {
     )
     is HealthFinding.EtcdMemberNotSeen -> stringResource(Res.string.health_etcd_member_not_seen, finding.name)
     HealthFinding.NoControlPlane -> stringResource(Res.string.health_no_control_plane)
-    is HealthFinding.EtcdNotAsked -> stringResource(Res.string.health_etcd_not_asked, machineName(finding.hostname), failureText(finding.failure))
+    is HealthFinding.EtcdNotAsked -> stringResource(
+        Res.string.health_etcd_not_asked,
+        machineName(finding.hostname),
+        failureText(finding.failure),
+    )
     is HealthFinding.EtcdMembersNotAsked ->
         stringResource(Res.string.health_etcd_members_not_asked, machineName(finding.hostname), failureText(finding.failure))
     is HealthFinding.EtcdQuorumLost -> if (finding.notAnswered > 0) {

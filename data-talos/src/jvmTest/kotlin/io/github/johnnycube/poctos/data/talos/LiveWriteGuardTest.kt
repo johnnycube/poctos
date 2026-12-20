@@ -87,7 +87,12 @@ class LiveWriteGuardTest {
         assertEquals(CONNECTING_TESTS + CLIENT_FAKES, connectors(sources))
         // The write channel's test names the client's type for a fake of its own, and builds no real one.
         for (path in CLIENT_FAKES) {
-            assertTrue(!Regex("""\b(TalosClients|TalosSessionFactory|TalosconfigImport)\b""").containsMatchIn(KotlinSource.code(sources.getValue(path))), path)
+            assertTrue(
+                !Regex(
+                    """\b(TalosClients|TalosSessionFactory|TalosconfigImport)\b""",
+                ).containsMatchIn(KotlinSource.code(sources.getValue(path))),
+                path,
+            )
         }
         for (path in CONNECTING_TESTS) {
             val code = KotlinSource.code(sources.getValue(path))
@@ -150,7 +155,11 @@ class LiveWriteGuardTest {
         val ways = mapOf(
             "a session without the guard" to changed(LIVE_VM_CLUSTER, "Outcome.Success(GuardedSession(made.value))", "made"),
             "a second gateway" to
-                changed(LIVE_VM_CLUSTER, "        private val planWrite", "        val other = TalosSessionFactory(x, y)\n        private val planWrite"),
+                changed(
+                    LIVE_VM_CLUSTER,
+                    "        private val planWrite",
+                    "        val other = TalosSessionFactory(x, y)\n        private val planWrite",
+                ),
             "the channel taken past the guard" to
                 changed(LIVE_VM_CLUSTER, "channel = session.writes", "channel = session.writes.also { it.send(ticket) }"),
             "a session that keeps its own write port" to
@@ -173,7 +182,11 @@ class LiveWriteGuardTest {
             "facts from another endpoint" to
                 changed(LIVE_VM_CLUSTER, "client(checkNotNull(server.endpoints), ", "client(setOf(\"127.0.0.1:${"$"}{run.port}\"), "),
             "a port that is no relay's" to
-                changed(LIVE_VM_CLUSTER, "doors = { relays.map { it.port }.toSet() }", "doors = { relays.map { it.port }.toSet() + 50000 }"),
+                changed(
+                    LIVE_VM_CLUSTER,
+                    "doors = { relays.map { it.port }.toSet() }",
+                    "doors = { relays.map { it.port }.toSet() + 50000 }",
+                ),
             "a relay to somewhere else" to changed(LIVE_VM_CLUSTER, "Relay(run().port)", "Relay(50000)"),
             "a relay that leaves this computer" to changed(RELAY, "Socket(\"127.0.0.1\", target)", "Socket(\"192.168.10.10\", target)"),
             "a process that is what the run file says" to
@@ -201,14 +214,22 @@ class LiveWriteGuardTest {
         )) {
             assertNotNull(LiveCluster.vmProblem(wrong, node, reader), "$wrong")
         }
-        for (wrong in listOf(emptyList(), listOf("10.0.2.15"), node + "192.168.10.10")) assertNotNull(LiveCluster.vmProblem(endpoint, wrong, reader), "$wrong")
+        for (wrong in listOf(
+            emptyList(),
+            listOf("10.0.2.15"),
+            node + "192.168.10.10",
+        )) {
+            assertNotNull(LiveCluster.vmProblem(endpoint, wrong, reader), "$wrong")
+        }
         for (wrong in listOf(emptySet(), setOf(TalosRole.OPERATOR), setOf(TalosRole.READER, TalosRole.ADMIN))) {
             assertNotNull(LiveCluster.vmProblem(endpoint, node, TalosRoles(wrong)), "$wrong")
         }
         // It is asked before anything is read from the machine.
         val code = KotlinSource.code(File("..").canonicalFile.resolve(LIVE_CLUSTER).readText())
         assertTrue(
-            Regex("""val problem = vmProblem\(context\.endpoints, context\.nodes, context\.roles\)\s*check\(problem == null\)[^}]*}\s*return Vm\(""")
+            Regex(
+                """val problem = vmProblem\(context\.endpoints, context\.nodes, context\.roles\)\s*check\(problem == null\)[^}]*}\s*return Vm\(""",
+            )
                 .containsMatchIn(code),
         )
     }
@@ -231,7 +252,8 @@ class LiveWriteGuardTest {
             // (b) The environment read in a helper, the write in another file.
             "${elsewhere}ReviewProbeLiveConfig.kt" to """internal object C { val path: String get() = System.getenv("X").orEmpty() }""",
             // (c) A write the earlier scan did not know, through `with`.
-            "${elsewhere}ReviewProbeWith.kt" to """suspend fun go(client: TalosClient) { val p = System.getenv("X"); with(client) { reboot(p) } }""",
+            "${elsewhere}ReviewProbeWith.kt" to
+                """suspend fun go(client: TalosClient) { val p = System.getenv("X"); with(client) { reboot(p) } }""",
             "${elsewhere}Imported.kt" to "import java.lang.System.getenv\nfun p() = getenv(\"X\")",
             "${elsewhere}Reference.kt" to "val read = System::getenv",
             "${elsewhere}Spelled.kt" to "val p = java.lang.System.`getenv`(\"X\")",
@@ -273,10 +295,13 @@ class LiveWriteGuardTest {
             return helper.replace(from, to)
         }
         val ways = mapOf(
-            "a guard input of its own" to changed("LiveWriteGuard.refusal(versions)", "LiveWriteGuard.refusal(mapOf(\"x\" to Fixtures.version()))"),
-            "versions not read from the cluster" to changed("associateWith { (session.version(it)", "associateWith { (Outcome.Success(Fixtures.version())"),
+            "a guard input of its own" to
+                changed("LiveWriteGuard.refusal(versions)", "LiveWriteGuard.refusal(mapOf(\"x\" to Fixtures.version()))"),
+            "versions not read from the cluster" to
+                changed("associateWith { (session.version(it)", "associateWith { (Outcome.Success(Fixtures.version())"),
             "no yes required" to changed("assumeTrue(\"no write sent: \$refusal\", refusal == null)", "println(refusal)"),
-            "a second way in" to changed("    private suspend fun context(", "    fun raw() = System.getenv(\"Y\")\n\n    private suspend fun context("),
+            "a second way in" to
+                changed("    private suspend fun context(", "    fun raw() = System.getenv(\"Y\")\n\n    private suspend fun context("),
             "sessions before the yes" to changed(
                 "            val refusal = LiveWriteGuard",
                 "            Guarded(cluster, repository, sessions, members)\n            val refusal = LiveWriteGuard",
@@ -318,11 +343,15 @@ class LiveWriteGuardTest {
         once("the write port is the guard's", """override val writes = VmPairWrites\(\s*channel = session\.writes,""")
         once("a session's write port is named", """\.writes\b(?!\.TalosWriteChannels)""")
         once("a write is sent", """\bsendWrite\(""")
-        once("the judged target is the sent one", """ConfirmedMachine\(target, action\)\)\s*\{\s*sendWrite\(ClusterId\(id\), target, action,""")
+        once(
+            "the judged target is the sent one",
+            """ConfirmedMachine\(target, action\)\)\s*\{\s*sendWrite\(ClusterId\(id\), target, action,""",
+        )
         if (Regex("""\.\s*(reboot|shutdown|writer)\s*\(""").containsMatchIn(cluster)) problems += "the client writes"
         val guard = code.getValue(VM_PAIR_GUARD)
         if (Regex("""\bchannel\.send\(""").findAll(guard).count() != 1) problems += "a ticket is handed on other than once"
-        val judged = """val refusals = judge\([^\n]*\)\s*if \(refusals\.isNotEmpty\(\)\) \{\s*refused \+= refusals\s*return WriteResult\.NotSent\([^\n]*\)\s*}\s*onLeaving\(\)\s*return channel\.send\(ticket\)"""
+        val judged = """val refusals = judge\([^\n]*\)\s*if \(refusals\.isNotEmpty\(\)\) \{\s*refused \+= refusals\s*""" +
+            """return WriteResult\.NotSent\([^\n]*\)\s*}\s*onLeaving\(\)\s*return channel\.send\(ticket\)"""
         if (!Regex(judged).containsMatchIn(guard)) problems += "a ticket is handed on without its judgement"
         for ((path, text) in VM_INPUTS) {
             val pinned = KotlinSource.withoutComments(text).spaced()
@@ -374,7 +403,9 @@ class LiveWriteGuardTest {
         if (guards.size != 1) return problems + "the guard is asked other than once"
         val guard = guards.single().range.last + 1
         if (!Regex("""\s*versions\s*\)""").matchesAt(code, guard)) problems += "the guard is not asked on the versions read"
-        if (!Regex("""\bversions\s*=\s*members\.map\s*\{\s*it\.node\s*}\s*\.distinct\(\)\s*\.associateWith\s*\{\s*\(\s*session\.version\(it\)""")
+        if (!Regex(
+                """\bversions\s*=\s*members\.map\s*\{\s*it\.node\s*}\s*\.distinct\(\)\s*\.associateWith\s*\{\s*\(\s*session\.version\(it\)""",
+            )
                 .containsMatchIn(code)
         ) {
             problems += "the versions are not the cluster's own answers"
@@ -438,7 +469,7 @@ class LiveWriteGuardTest {
                     hostname = answer { talos.hostname(node) },
                     uuid = answer {
                         val spec = talos.resource("hardware", "SystemInformations.hardware.talos.dev", "systeminformation", node).yamlSpec
-                        Regex(${Q}(?m)^uuid: (\S+)${D}${Q}).findAll(spec).singleOrNull()?.groupValues?.get(1)
+                        Regex($Q(?m)^uuid: (\S+)${D}$Q).findAll(spec).singleOrNull()?.groupValues?.get(1)
                     },
                     version = answer { talos.version(node) },
                 )

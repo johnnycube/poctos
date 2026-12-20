@@ -1,7 +1,7 @@
 package io.github.johnnycube.poctos.data.talos.writes
 
-import java.io.File
 import io.github.johnnycube.taloskmp.writes.TalosWriter
+import java.io.File
 import java.lang.classfile.Attributes
 import java.lang.classfile.ClassFile
 import java.lang.classfile.ClassModel
@@ -61,7 +61,9 @@ class WriterBytecodeTest {
         } else {
             JarFile(root).use { jar -> jar.entries().asSequence().map { it.name }.toList() }
         }
-        entries.filter { it.endsWith(".class") && !it.startsWith("META-INF/") && it != "module-info.class" }.map { it.removeSuffix(".class") }.toSet()
+        entries.filter {
+            it.endsWith(".class") && !it.startsWith("META-INF/") && it != "module-info.class"
+        }.map { it.removeSuffix(".class") }.toSet()
     }
 
     /** The module's committed ABI dump: what other modules may use. */
@@ -84,7 +86,13 @@ class WriterBytecodeTest {
     fun exactlyOneCallBuildsAWriterInWriterFor() {
         val builds = classes.values.flatMap { owner -> owner.invocations().map { (method, call) -> Triple(owner, method, call) } }
             .filter { (_, _, call) -> buildsAWriter(call) }
-        assertEquals(1, builds.size, builds.joinToString { (o, m, c) -> "${o.thisClass().asInternalName()}.${m.methodName()}: ${c.owner().asInternalName()}.${c.name()}" })
+        assertEquals(
+            1,
+            builds.size,
+            builds.joinToString { (o, m, c) ->
+                "${o.thisClass().asInternalName()}.${m.methodName()}: ${c.owner().asInternalName()}.${c.name()}"
+            },
+        )
         val (owner, method, call) = builds.single()
         assertEquals("$CHANNEL/TalosMachineWrites", owner.thisClass().asInternalName())
         assertEquals("writerFor", method.methodName().stringValue())
@@ -96,8 +104,16 @@ class WriterBytecodeTest {
         val writerFor = classes.getValue("$CHANNEL/TalosMachineWrites").methods().single { it.methodName().stringValue() == "writerFor" }
         val code = writerFor.code().orElseThrow().elementList()
         val news = code.withIndex().filter { (_, e) -> e is NewObjectInstruction }
-        assertEquals(listOf("$CHANNEL/TicketCheck", "$CHANNEL/TalosMachineWrites\$Armed"), news.map { (it.value as NewObjectInstruction).className().asInternalName() })
-        val built = code.withIndex().first { (_, e) -> e is InvokeInstruction && e.owner().asInternalName() == "$CHANNEL/TicketCheck" && e.name().stringValue() == "<init>" }
+        assertEquals(
+            listOf("$CHANNEL/TicketCheck", "$CHANNEL/TalosMachineWrites\$Armed"),
+            news.map {
+                (it.value as NewObjectInstruction).className().asInternalName()
+            },
+        )
+        val built = code.withIndex().first { (_, e) ->
+            e is InvokeInstruction && e.owner().asInternalName() == "$CHANNEL/TicketCheck" &&
+                e.name().stringValue() == "<init>"
+        }
         val stored = assertIs<StoreInstruction>(code[built.index + 1], "the check is held in a local")
         assertEquals(1, code.count { it is StoreInstruction && it.slot() == stored.slot() }, "the check's local is written once")
         val call = code.indexOfFirst { it is InvokeInstruction && buildsAWriter(it) }
@@ -106,18 +122,28 @@ class WriterBytecodeTest {
         val cast = code[call - 1] as? TypeCheckInstruction
         assertTrue(cast == null || cast.type().asInternalName() == SEND_CHECK, "only the cast to SendCheck: $cast")
         val argument = code[if (cast == null) call - 1 else call - 2]
-        assertTrue(argument is LoadInstruction && argument.slot() == stored.slot(), "the writer's check is the TicketCheck built here, not $argument")
+        assertTrue(
+            argument is LoadInstruction && argument.slot() == stored.slot(),
+            "the writer's check is the TicketCheck built here, not $argument",
+        )
     }
 
     @Test
     fun theTicketCheckIsTheOnlyCheckAndFinal() {
-        val checks = classes.values.filter { model -> model.interfaces().any { it.asInternalName() == SEND_CHECK } }.map { it.thisClass().asInternalName() }
+        val checks = classes.values.filter { model ->
+            model.interfaces().any { it.asInternalName() == SEND_CHECK }
+        }.map { it.thisClass().asInternalName() }
         assertEquals(listOf("$CHANNEL/TicketCheck"), checks)
         val check = classes.getValue("$CHANNEL/TicketCheck")
         assertTrue(check.flags().has(AccessFlag.FINAL), "TicketCheck is final")
         assertEquals("java/lang/Object", check.superclass().orElseThrow().asInternalName())
         val constructors = check.methods().filter { it.methodName().stringValue() == "<init>" }
-        assertEquals(listOf("(L$DOMAIN/write/WriteTicket;L$DOMAIN/model/MachineWrite;)V"), constructors.map { it.methodType().stringValue() })
+        assertEquals(
+            listOf("(L$DOMAIN/write/WriteTicket;L$DOMAIN/model/MachineWrite;)V"),
+            constructors.map {
+                it.methodType().stringValue()
+            },
+        )
         classes.values.forEach { model ->
             assertTrue(model.superclass().map { it.asInternalName() != "$CHANNEL/TicketCheck" }.orElse(true), "nothing extends the check")
         }
@@ -158,7 +184,10 @@ class WriterBytecodeTest {
                 method.code().ifPresent { code ->
                     code.elementList().filterIsInstance<InvokeDynamicInstruction>().forEach { indy ->
                         val made = indy.typeSymbol().returnType().descriptorString()
-                        assertTrue(made !in setOf("L$SEND_CHECK;", "L$WRITER;", "L$WRITER_PROVIDER;"), "$name.${method.methodName()} makes $made")
+                        assertTrue(
+                            made !in setOf("L$SEND_CHECK;", "L$WRITER;", "L$WRITER_PROVIDER;"),
+                            "$name.${method.methodName()} makes $made",
+                        )
                     }
                 }
             }
@@ -173,7 +202,11 @@ class WriterBytecodeTest {
      */
     @Test
     fun noPublicDeclarationNamesATypeOfTheWritesArtifact() {
-        assertTrue("io/github/johnnycube/taloskmp/writes/RebootMode" in artifact && "io/github/johnnycube/taloskmp/writes/WriteAccepted" in artifact, "$artifact")
+        assertTrue(
+            "io/github/johnnycube/taloskmp/writes/RebootMode" in artifact &&
+                "io/github/johnnycube/taloskmp/writes/WriteAccepted" in artifact,
+            "$artifact",
+        )
         assertTrue(WRITER in artifact && SEND_CHECK in artifact, "$artifact")
         assertTrue(dump.any { it.startsWith("public abstract interface class $CHANNEL/WriteConnection") }, "the dump is read: $dump")
         assertEquals(emptyList(), dump.filter { line -> artifact.any { names(line, it) } })
@@ -195,7 +228,12 @@ class WriterBytecodeTest {
             }
             listOf("${model.thisClass().asInternalName()}.$name: $signature")
         }
-        assertTrue(signatures.any { it.startsWith("$CHANNEL/WriteConnection.getClosed: ") && "StateFlow<Ljava/lang/Boolean;>" in it }, "$signatures")
+        assertTrue(
+            signatures.any {
+                it.startsWith("$CHANNEL/WriteConnection.getClosed: ") && "StateFlow<Ljava/lang/Boolean;>" in it
+            },
+            "$signatures",
+        )
         assertEquals(emptyList(), signatures.filter { line -> artifact.any { names(line, it) } })
     }
 

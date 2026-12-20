@@ -10,7 +10,9 @@ class LicenceFilesTest {
     fun theIndexParsesAndHasBouncyCastleWireAndTheTalosProtocolDefinitions() {
         val ids = LicenceFiles.entries.map { it.id }
         assertEquals(ids.distinct(), ids)
-        listOf("bouncycastle", "wire", "talos-protos", "talos-kmp", "sqlcipher", "okhttp", "zxing").forEach { assertTrue(it in ids, "$it is not in the index") }
+        listOf("bouncycastle", "wire", "talos-protos", "talos-kmp", "sqlcipher", "okhttp", "zxing").forEach {
+            assertTrue(it in ids, "$it is not in the index")
+        }
         assertEquals("Mozilla Public License 2.0", LicenceFiles.entry("talos-protos").licence)
         assertEquals(LicenceGroup.PROTOCOL, LicenceFiles.entry("talos-protos").group)
     }
@@ -19,7 +21,10 @@ class LicenceFilesTest {
     @Test
     fun everyNoticeOpensFromTheScreenAndTheCopiesEqualTheirOriginals() {
         val named = LicenceFiles.entries.flatMap { it.texts }.filter { it.endsWith("-NOTICE.txt") }
-        assertTrue(named.containsAll(listOf("poctos-NOTICE.txt", "talos-kmp-NOTICE.txt", "JetBrainsMonoNerdFont-NOTICE.txt")), named.toString())
+        assertTrue(
+            named.containsAll(listOf("poctos-NOTICE.txt", "talos-kmp-NOTICE.txt", "JetBrainsMonoNerdFont-NOTICE.txt")),
+            named.toString(),
+        )
         named.forEach { assertTrue(LicenceFiles.files.any { file -> file.name == it }, "$it is not a bundled file") }
         fun bytes(name: String) = LicenceFiles.files.first { it.name == name }.readBytes().toList()
         assertEquals(java.io.File("../NOTICE").readBytes().toList(), bytes("poctos-NOTICE.txt"))
@@ -30,7 +35,13 @@ class LicenceFilesTest {
     @Test
     fun theAppEntryComesFirstAndTheLibrariesNameWhatTheyCarry() {
         assertEquals(LicenceGroup.APP, LicenceFiles.entries.first().group)
-        assertEquals("talos-kmp", LicenceFiles.entries.first { it.group == LicenceGroup.LIBRARIES }.id, "The library of this project comes first")
+        assertEquals(
+            "talos-kmp",
+            LicenceFiles.entries.first {
+                it.group == LicenceGroup.LIBRARIES
+            }.id,
+            "The library of this project comes first",
+        )
         assertTrue("MPL-2.0.txt" in LicenceFiles.entry("okhttp").texts)
         assertTrue("Public Suffix List" in LicenceFiles.entry("okhttp").note)
         assertTrue("LibTomCrypt" in LicenceFiles.entry("sqlcipher").note)
@@ -53,7 +64,9 @@ class LicenceFilesTest {
             .filter { it.startsWith("  ") && !it.startsWith("   ") }.map { it.trim().split(Regex(" {2,}")).first() }
         assertTrue(sets.size >= 13, "Glyph sets read from the notice: $sets")
         val glyphs = LicenceFiles.entries.filter { it.group == LicenceGroup.GLYPHS }.map { it.name }
-        sets.forEach { set -> assertTrue(glyphs.any { it.startsWith(set.substringBefore(",")) || set.startsWith(it) }, "No entry for $set in $glyphs") }
+        sets.forEach { set ->
+            assertTrue(glyphs.any { it.startsWith(set.substringBefore(",")) || set.startsWith(it) }, "No entry for $set in $glyphs")
+        }
         assertEquals(sets.size, glyphs.size)
     }
 
@@ -62,7 +75,13 @@ class LicenceFilesTest {
     fun theScreenShowsEveryWordOfEveryTextInOrder() {
         LicenceFiles.files.filter { it.name != "index.json" }.forEach { file ->
             val shown = LicenceBlocks.of(file.readText()).joinToString(" ") { it.text }
-            assertEquals(file.readText().split(Regex("\\s+")).filter { it.isNotEmpty() }, shown.split(Regex("\\s+")).filter { it.isNotEmpty() }, file.name)
+            assertEquals(
+                file.readText().split(Regex("\\s+")).filter {
+                    it.isNotEmpty()
+                },
+                shown.split(Regex("\\s+")).filter { it.isNotEmpty() },
+                file.name,
+            )
         }
     }
 }

@@ -512,7 +512,11 @@ private class RowFocus {
     val onRow: Boolean get() = row != null
 
     fun set(key: String, focused: Boolean) {
-        if (focused) row = key else if (row == key) row = null
+        if (focused) {
+            row = key
+        } else if (row == key) {
+            row = null
+        }
     }
 }
 
@@ -668,7 +672,11 @@ private fun TableRow(
             Box(Modifier.weight(weightOf(column, columns)).padding(horizontal = CellGap / 2).clearAndSetSemantics {}) {
                 when (column) {
                     MemberColumn.STATUS -> StatusCell(row.status, outdated, reasonLines = NAME_LINES)
-                    MemberColumn.HOSTNAME -> UntrustedText(machineName(member.hostname), style = PoctosTheme.type.mono, maxLines = NAME_LINES)
+                    MemberColumn.HOSTNAME -> UntrustedText(
+                        machineName(member.hostname),
+                        style = PoctosTheme.type.mono,
+                        maxLines = NAME_LINES,
+                    )
                     MemberColumn.ROLE -> Text(machineTypeText(member.machineType), style = MaterialTheme.typography.bodyMedium)
                     MemberColumn.ADDRESSES -> Column {
                         member.addresses.forEach { UntrustedText(it, style = PoctosTheme.type.monoSmall, maxLines = NAME_LINES) }

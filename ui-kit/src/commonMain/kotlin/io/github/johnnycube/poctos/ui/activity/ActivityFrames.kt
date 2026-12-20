@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.ui.activity
 
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 
 /**
  * The geometry of every activity animation as pure functions of a phase in `[0, 1)`, so a frame is a value: tests check

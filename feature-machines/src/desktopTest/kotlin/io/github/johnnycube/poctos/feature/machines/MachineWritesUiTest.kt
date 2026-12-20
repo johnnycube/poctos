@@ -227,7 +227,11 @@ class MachineWritesUiTest {
         var now by mutableStateOf(at + 3.minutes)
         var state by mutableStateOf(WriteSamples.lastAccepted)
         setContent {
-            val clock = remember(now) { object : Clock { override fun now(): Instant = now } }
+            val clock = remember(now) {
+                object : Clock {
+                    override fun now(): Instant = now
+                }
+            }
             CompositionLocalProvider(LocalClock provides clock) {
                 PoctosTheme(ThemeVariant.DARK) {
                     MachineActions(state, {})
@@ -239,14 +243,18 @@ class MachineWritesUiTest {
         now = at + 41.days
         state = WriteSamples.afterUnknown
         waitForIdle()
-        onNodeWithText("Last write to this machine: reboot 41 days ago, outcome unknown. Check the machine before you send another.").assertExists()
+        onNodeWithText(
+            "Last write to this machine: reboot 41 days ago, outcome unknown. Check the machine before you send another.",
+        ).assertExists()
         onNodeWithText(
             "poctos does not know whether the last reboot, 41 days ago, reached talos-worker-2. Check the machine before you send another.",
         ).assertExists()
         now = at - 1.days
         waitForIdle()
         onNodeWithText("Last write to this machine: reboot, outcome unknown. Check the machine before you send another.").assertExists()
-        onNodeWithText("poctos does not know whether the last reboot reached talos-worker-2. Check the machine before you send another.").assertExists()
+        onNodeWithText(
+            "poctos does not know whether the last reboot reached talos-worker-2. Check the machine before you send another.",
+        ).assertExists()
     }
 
     /** The risk in words where one more failure stops etcd; the numbers alone where it does not. */
@@ -292,7 +300,13 @@ class MachineWritesUiTest {
         state = with { it.copy(action = MachineActionKind.SHUTDOWN) }
         waitForIdle()
         onNodeWithText("No answer. poctos checks whether it stays off.").assertExists()
-        for (unsure in listOf(with { it.copy(late = true) }, with { it.copy(failure = TalosFailure.Unauthenticated) }, WriteSamples.unknown)) {
+        for (unsure in listOf(
+            with {
+                it.copy(late = true)
+            },
+            with { it.copy(failure = TalosFailure.Unauthenticated) },
+            WriteSamples.unknown,
+        )) {
             state = unsure
             waitForIdle()
             onNodeWithText("Out of reach").assertExists()
@@ -326,7 +340,12 @@ class MachineWritesUiTest {
         val live = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
         fun spoken() = onAllNodes(live).fetchSemanticsNodes().map { it.id to it.config.getOrNull(SemanticsProperties.Text)?.joinToString() }
         val first = spoken()
-        assertEquals(listOf("A reboot was sent to this machine. No other write until poctos has seen the machine back."), first.map { it.second })
+        assertEquals(
+            listOf("A reboot was sent to this machine. No other write until poctos has seen the machine back."),
+            first.map {
+                it.second
+            },
+        )
         state = WriteSamples.leavingHidden
         waitForIdle()
         onNodeWithText("Sent 3 min ago. This lasts 7 min more at most.").assertExists()

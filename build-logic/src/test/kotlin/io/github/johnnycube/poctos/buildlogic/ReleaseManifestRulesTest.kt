@@ -18,7 +18,12 @@ class ReleaseManifestRulesTest {
         </manifest>
     """.trimIndent()
 
-    private fun violations(xml: String) = ReleaseManifestRules.violations(xml, setOf(launcher), setOf("android.permission.DUMP"), setOf(pock8s))
+    private fun violations(xml: String) = ReleaseManifestRules.violations(
+        xml,
+        setOf(launcher),
+        setOf("android.permission.DUMP"),
+        setOf(pock8s),
+    )
 
     @Test
     fun `the hardened launcher passes`() {

@@ -1,8 +1,8 @@
 package io.github.johnnycube.poctos.data.vault
 
-import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.VaultRef
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.model.VaultState

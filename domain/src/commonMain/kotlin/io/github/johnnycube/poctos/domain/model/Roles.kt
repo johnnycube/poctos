@@ -46,8 +46,10 @@ private fun trimmedAsTalosDoes(organization: String): String = organization.trim
 
 /** Go's `unicode.IsSpace`: Unicode's White_Space. */
 private val GO_WHITE_SPACE: Set<Char> =
-    (('\u0009'..'\u000D') + '\u0020' + '\u0085' + '\u00A0' + '\u1680' + ('\u2000'..'\u200A') +
-        '\u2028' + '\u2029' + '\u202F' + '\u205F' + '\u3000')
+    (
+        ('\u0009'..'\u000D') + '\u0020' + '\u0085' + '\u00A0' + '\u1680' + ('\u2000'..'\u200A') +
+            '\u2028' + '\u2029' + '\u202F' + '\u205F' + '\u3000'
+        )
         .toSet()
 
 /** What poctos recommends about a certificate's roles, from best to worst for everyday browsing. */

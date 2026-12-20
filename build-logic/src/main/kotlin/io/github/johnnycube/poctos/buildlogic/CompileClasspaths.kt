@@ -163,8 +163,13 @@ object CompileClasspathRules {
 
     /** The Android library outputs, under `build/intermediates/<kind>/<variant>/`, that hold a module's main classes. */
     val ANDROID_OUTPUTS = setOf(
-        "compile_library_classes_jar", "runtime_library_classes_jar", "runtime_library_classes_dir", "full_jar",
-        "aar_main_jar", "compile_r_class_jar", "compile_and_runtime_not_namespaced_r_class_jar",
+        "compile_library_classes_jar",
+        "runtime_library_classes_jar",
+        "runtime_library_classes_dir",
+        "full_jar",
+        "aar_main_jar",
+        "compile_r_class_jar",
+        "compile_and_runtime_not_namespaced_r_class_jar",
     )
 
     /** What [compilations] of the module [module] break, in [context]. */
@@ -175,7 +180,9 @@ object CompileClasspathRules {
                 .map { "${compilation.name} is a main compilation with the test fixtures' opt-in: $it" }
             val confirmation = compilation.arguments
                 .filter { compilation.main && module != context.confirmationModule && context.confirmationMarker in it }
-                .map { "${compilation.name} opts in to making confirmations ($it): only ${context.confirmationModule}'s confirmation sheet may" }
+                .map {
+                    "${compilation.name} opts in to making confirmations ($it): only ${context.confirmationModule}'s confirmation sheet may"
+                }
             val output = if (compilation.main) unexplained(module, compilation, context) else emptyList()
             argumentViolations(compilation, context.suppressionFlag) + channel + fixture + confirmation + output
         }.distinct()
@@ -211,7 +218,10 @@ object CompileClasspathRules {
 
     /** A file of the writes artifact's own project folder, in whatever build it lies (`…/talos-kmp-writes/build/…`). */
     private fun isWritesProjectOutput(file: File): Boolean =
-        file.invariantSeparatorsPath.split('/').zipWithNext().any { (folder, next) -> next == "build" && ModuleDependencyRules.isWritesArtifact(folder) }
+        file.invariantSeparatorsPath.split('/').zipWithNext().any { (folder, next) ->
+            next == "build" &&
+                ModuleDependencyRules.isWritesArtifact(folder)
+        }
 
     private fun describe(module: ResolvedModule): String =
         listOfNotNull(
@@ -231,7 +241,10 @@ object CompileClasspathRules {
                 "(${it.capabilities.joinToString()}): not one of its main variants with its own capability"
         }
         val artifacts = compilation.artifacts
-            .filter { it.component.isNotEmpty() && (it.project == null || (it.build != ":" && variantName(it.variant) in context.mainVariants)) }
+            .filter {
+                it.component.isNotEmpty() &&
+                    (it.project == null || (it.build != ":" && variantName(it.variant) in context.mainVariants))
+            }
             .map { File(it.file).absoluteFile.normalize() }
         val outputs = context.mainOutputs.filterKeys { it in dependedOn }.values.flatten().map { it.absoluteFile.normalize() }
         val archives = context.mainArchives.filterKeys { it in dependedOn }.values.flatten().map { it.absoluteFile.normalize() }.toSet()
@@ -239,9 +252,13 @@ object CompileClasspathRules {
         val builds = context.modules.filterKeys { it in dependedOn }.values.map { it.absoluteFile.normalize().resolve("build") }
         val roots = context.platformRoots.map { it.absoluteFile.normalize() }
         val files = compilation.files.map { File(it).absoluteFile.normalize() }.filterNot { file ->
-            artifacts.any { file.startsWith(it) } || outputs.any { file.startsWith(it) } || file in archives || isPlatformFile(file, roots) ||
+            artifacts.any {
+                file.startsWith(it)
+            } || outputs.any { file.startsWith(it) } || file in archives || isPlatformFile(file, roots) ||
                 (own != null && isOwnBuildOutput(file, own)) || builds.any { isAndroidOutput(file, it) }
-        }.map { "${compilation.name} compiles against ${it.path}, which is no resolved artifact and no main output of a module it depends on" }
+        }.map {
+            "${compilation.name} compiles against ${it.path}, which is no resolved artifact and no main output of a module it depends on"
+        }
         return notMain + files
     }
 
@@ -303,7 +320,14 @@ object PackageContent {
         val metadata = "package_$dotted"
         val found = when {
             file.isDirectory -> file.resolve(slashed).isDirectory || file.walkTopDown().maxDepth(4).any { it.name == metadata }
-            file.isFile -> runCatching { ZipFile(file).use { zip -> zip.entries().asSequence().any { slashed in it.name || metadata in it.name } } }
+            file.isFile -> runCatching {
+                ZipFile(file).use { zip ->
+                    zip.entries().asSequence().any {
+                        slashed in it.name ||
+                            metadata in it.name
+                    }
+                }
+            }
                 .getOrDefault(false)
             else -> false
         }
@@ -411,8 +435,12 @@ abstract class CheckCompileClasspaths : DefaultTask() {
                     "compilation ${compilation.name} (${if (compilation.main) "main" else "test"}): " +
                         "${compilation.modules.size} modules, ${compilation.artifacts.size} artifacts, ${compilation.files.size} files\n" +
                         "  arguments: ${compilation.arguments.joinToString(" ")}\n" +
-                        "  projects: ${compilation.modules.filter { it.project != null }.joinToString(" ") { "${it.build}${it.project}=${it.variants.joinToString("+")}" }}\n" +
-                        "  project artifacts: ${compilation.artifacts.filter { it.project != null }.map { it.variant }.distinct().sorted().joinToString(" | ")}\n"
+                        "  projects: ${compilation.modules.filter {
+                            it.project != null
+                        }.joinToString(" ") { "${it.build}${it.project}=${it.variants.joinToString("+")}" }}\n" +
+                        "  project artifacts: ${compilation.artifacts.filter {
+                            it.project != null
+                        }.map { it.variant }.distinct().sorted().joinToString(" | ")}\n"
                 } +
                 violations.joinToString("") { "VIOLATION $it\n" }.ifEmpty { "$REPORT_OK\n" },
         )

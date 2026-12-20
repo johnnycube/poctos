@@ -19,9 +19,6 @@ import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.StorageUnavailableException
 import io.github.johnnycube.poctos.data.vault.WrappingKeyInvalidatedException
 import io.github.johnnycube.poctos.domain.model.DatabaseState
-import java.security.KeyStoreException
-import java.security.UnrecoverableKeyException
-import kotlin.test.assertContentEquals
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -32,14 +29,17 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.Key
+import java.security.KeyStoreException
 import java.security.KeyStoreSpi
 import java.security.Provider
 import java.security.Security
+import java.security.UnrecoverableKeyException
 import java.security.cert.Certificate
 import java.util.Collections
 import java.util.Date
 import java.util.Enumeration
 import javax.crypto.spec.SecretKeySpec
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse

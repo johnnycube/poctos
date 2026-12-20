@@ -17,9 +17,9 @@ import io.github.johnnycube.poctos.data.vault.KeystoreCredentialVault
 import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
 import io.github.johnnycube.poctos.data.vault.UserAuthenticator
-import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.VaultRef
 import io.github.johnnycube.poctos.domain.model.VaultSecret
 import io.github.johnnycube.poctos.domain.model.VaultState

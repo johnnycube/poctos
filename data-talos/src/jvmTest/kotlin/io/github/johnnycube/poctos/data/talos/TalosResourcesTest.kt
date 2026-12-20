@@ -41,7 +41,8 @@ import dev.talos.api.resource.definitions.block.MountStatusSpec as BlockMountSta
 class TalosResourcesTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)
-    private val factory = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window), callTimeout = 5.seconds)
+    private val factory =
+        TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window), callTimeout = 5.seconds)
 
     @AfterTest
     fun stop() = apid.close()
@@ -80,7 +81,10 @@ class TalosResourcesTest {
         val answer = session().use { it.disks("10.5.0.2") }
         assertEquals(
             listOf(
-                Disk("sda", "/dev/sda", 512_110_190_592, "Samsung SSD 870", "S6PN", "sata", readOnly = false, rotational = false, cdrom = false),
+                Disk(
+                    "sda", "/dev/sda", 512_110_190_592, "Samsung SSD 870", "S6PN", "sata",
+                    readOnly = false, rotational = false, cdrom = false,
+                ),
                 Disk("sr0", "/dev/sr0", 1, "", "", "sata", readOnly = true, rotational = true, cdrom = true),
             ),
             answer.getOrNull(),
@@ -110,8 +114,13 @@ class TalosResourcesTest {
                     "network",
                     "LinkStatuses.net.talos.dev",
                     "tunl0",
-                    LinkStatusSpec(index = 4, type = NethelpersLinkType.LINK_TUNNEL, kind = "ipip", mtu = 1480,
-                        operational_state = NethelpersOperationalState.OPER_STATE_DOWN),
+                    LinkStatusSpec(
+                        index = 4,
+                        type = NethelpersLinkType.LINK_TUNNEL,
+                        kind = "ipip",
+                        mtu = 1480,
+                        operational_state = NethelpersOperationalState.OPER_STATE_DOWN,
+                    ),
                 ),
             ),
         )

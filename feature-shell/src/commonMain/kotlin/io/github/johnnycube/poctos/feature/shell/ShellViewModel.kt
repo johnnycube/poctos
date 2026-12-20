@@ -3,9 +3,9 @@ package io.github.johnnycube.poctos.feature.shell
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.ClusterId
+import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.navigation.ClusterRoute
 import io.github.johnnycube.poctos.navigation.MachineChild
@@ -23,13 +23,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlin.time.Duration
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.time.Duration
 
 /**
  * State of the adaptive shell: the clusters for Home and the rail, the chrome's cluster and machine, and the drill
@@ -182,7 +182,9 @@ class ShellViewModel(
     private fun row(cluster: TalosCluster, notices: List<CertificateNotice>?, windowLeft: Duration?): ClusterRow = ClusterRow(
         badge = badgeOf(cluster).copy(writeWindowLeft = windowLeft),
         // An endpoint written as a URL goes to its port or 443, not apid's 50000: its address says so.
-        endpoints = cluster.endpoints.map { endpoint -> EndpointAddress.parse(endpoint)?.takeIf { it.writtenAsUrl }?.toString() ?: endpoint },
+        endpoints = cluster.endpoints.map { endpoint ->
+            EndpointAddress.parse(endpoint)?.takeIf { it.writtenAsUrl }?.toString() ?: endpoint
+        },
         nodes = cluster.nodes,
         certificateNotAfter = cluster.identity.notAfter,
         certificateNotices = notices,

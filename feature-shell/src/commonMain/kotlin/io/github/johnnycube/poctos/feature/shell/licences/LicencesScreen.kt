@@ -248,7 +248,10 @@ fun LicenceTextScreen(state: LicenceTextState, onIntent: (LicenceTextIntent) -> 
                 is LicenceTextState.Ready -> {
                     item(key = "title") { Title(state.entry.name, onBack, LicencesTags.TEXT_BACK) }
                     item(key = "licence") {
-                        Column(Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(
+                            Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
                             Text(state.entry.licence, style = MaterialTheme.typography.titleSmall)
                             if (state.entry.note.isNotEmpty()) {
                                 Text(state.entry.note, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)

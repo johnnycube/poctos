@@ -79,7 +79,13 @@ class PoctosColorsContrastTest {
         // As the spans themselves are drawn, so a change of what stands on a tint is measured too. A match never covers an
         // escape (UntrustedTextRenderTest), so the two tints never lie on each other.
         val escape = escapeSpan(TextStyle(), c)
-        (grounds + ("a selected row" to selectedRow) + ("a selected rail tile" to c.selected.compositeOver(c.raised))).forEach { (name, ground) ->
+        (
+            grounds + ("a selected row" to selectedRow) + (
+                "a selected rail tile" to c.selected.compositeOver(
+                    c.raised,
+                )
+                )
+            ).forEach { (name, ground) ->
             add(TokenPair("an escape on its tint over $name", escape.color, escape.background.compositeOver(ground), TEXT))
         }
         add(TokenPair("text on a filter match", c.text, c.match.compositeOver(c.canvas), TEXT))

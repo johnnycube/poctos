@@ -176,7 +176,8 @@ class CheckCompileClasspathsTest {
     fun `a renamed project that substitutes the writes artifact fails by what was requested`() {
         setUp(
             dataTalos = """testImplementation("io.github.johnnycube:talos-kmp-writes:0.3.0")""",
-            substitution = """{ dependencySubstitution { substitute(module("io.github.johnnycube:talos-kmp-writes")).using(project(":w")) } }""",
+            substitution = """{ dependencySubstitution {
+                substitute(module("io.github.johnnycube:talos-kmp-writes")).using(project(":w")) } }""",
         )
 
         val result = runner("checkCompileClasspaths").buildAndFail()
@@ -205,7 +206,8 @@ class CheckCompileClasspathsTest {
     fun `a jar packed from test output or a folder outside the build on a main classpath fails`() {
         val outside = File(folder, "elsewhere/test-classes").apply { mkdirs() }
         setUp(
-            domain = """tasks.register<Jar>("helpersJar") { from(project.the<SourceSetContainer>()["test"].output); archiveFileName.set("domain-helpers.jar") }""",
+            domain = """tasks.register<Jar>("helpersJar") {
+                from(project.the<SourceSetContainer>()["test"].output); archiveFileName.set("domain-helpers.jar") }""",
             dataTalos = """
                 implementation(project(":domain"))
                 compileOnly(files("../domain/build/libs/domain-helpers.jar").builtBy(":domain:helpersJar"))

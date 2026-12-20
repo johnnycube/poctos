@@ -9,10 +9,10 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
 import io.github.johnnycube.poctos.domain.model.TalosconfigText
-import org.bouncycastle.asn1.x500.X500NameBuilder
-import org.bouncycastle.asn1.x500.style.BCStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import org.bouncycastle.asn1.x500.X500NameBuilder
+import org.bouncycastle.asn1.x500.style.BCStyle
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -264,7 +264,14 @@ class TalosconfigImportTest {
 
     @Test
     fun anotherSignInIsRefusedWithItsOwnReason() = runTest {
-        val basic = TestPki.Context("basic", listOf("10.0.0.1"), ca = null, crt = null, key = null, auth = "basic:\n  username: u\n  password: p")
+        val basic = TestPki.Context(
+            "basic",
+            listOf("10.0.0.1"),
+            ca = null,
+            crt = null,
+            key = null,
+            auth = "basic:\n  username: u\n  password: p",
+        )
         val other = pki.context("other", "10.0.0.1").copy(auth = "token:\n  value: t")
         // The sign-in is the reason, a cluster to route to beside it or not.
         val basicRouted = basic.copy(name = "basic-routed", cluster = "lab")

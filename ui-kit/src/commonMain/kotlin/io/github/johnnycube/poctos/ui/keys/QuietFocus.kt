@@ -51,7 +51,13 @@ internal class AskedFocus(private val only: Boolean = false) {
             if (!it.isFocused && active) keeps = only
             active = it.isFocused
         }
-        .focusProperties { if (asked || (active && keeps)) canFocus = true else if (only) canFocus = false }
+        .focusProperties {
+            if (asked || (active && keeps)) {
+                canFocus = true
+            } else if (only) {
+                canFocus = false
+            }
+        }
 }
 
 /**

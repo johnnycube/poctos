@@ -33,10 +33,10 @@ import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** How often a screen refreshes by itself while auto refresh is on and the screen is composed. */
 val AutoRefreshPeriod: Duration = 30.seconds

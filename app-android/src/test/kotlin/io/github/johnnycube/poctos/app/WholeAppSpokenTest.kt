@@ -43,14 +43,6 @@ import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.ui.activity.ACTIVITY_BAR_TAG
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
-import java.time.Duration
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +51,14 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The whole app as Android hands it to a screen reader: what the nodes say and where the focus goes while TalkBack's

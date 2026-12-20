@@ -22,6 +22,7 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.Minted
+import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
@@ -35,7 +36,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
-import io.github.johnnycube.poctos.domain.write.WriteWindow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -150,7 +150,9 @@ class SendMachineWriteTest {
      */
     @Test
     fun aSecondRegistrationOfTheServerAsksTheSameFriction() = runTest {
-        kit.clusters.save(kit.cluster.copy(id = ClusterId("lab-reader"), identity = kit.cluster.identity.copy(roles = Fixtures.roles(TalosRole.READER))))
+        kit.clusters.save(
+            kit.cluster.copy(id = ClusterId("lab-reader"), identity = kit.cluster.identity.copy(roles = Fixtures.roles(TalosRole.READER))),
+        )
         kit.openWindow()
         val notConfirmed = WriteResult.NotSent(NotSentReason.NOT_CONFIRMED)
         val other = typed(kit.cluster.id, WriteKit.worker, MachineAction.Shutdown, "talos-worker-2")
@@ -186,7 +188,9 @@ class SendMachineWriteTest {
         val lowered = FakeClusterRepository(listOf(reader.cluster.copy(identity = kit.cluster.identity)))
         val rogue = reader.send(clusters = lowered)
         val shutdown = rogue(
-            reader.cluster.id, WriteKit.worker, MachineAction.Shutdown,
+            reader.cluster.id,
+            WriteKit.worker,
+            MachineAction.Shutdown,
             typed(reader.cluster.id, WriteKit.worker, MachineAction.Shutdown),
         )
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_ALLOWED), shutdown)
@@ -463,14 +467,18 @@ class SendMachineWriteTest {
         assertEquals(ActionOutcome.UNKNOWN to "TIMEOUT", kit.log.all.last().let { it.outcome to it.detail })
     }
 
-
     /** Whatever the sender throws, the started row gets its outcome and nothing escapes. */
     @Test
     fun anExceptionFromTheSenderIsAnUnknownOutcome() = runTest {
         kit.openWindow()
         writes.answer = { throw IllegalStateException("boom after the request left") }
         assertEquals(WriteResult.Unknown(SendMachineWrite.EXCEPTION), reboot())
-        assertEquals(listOf(ActionOutcome.STARTED to null, ActionOutcome.UNKNOWN to "EXCEPTION"), kit.log.all.map { it.outcome to it.detail })
+        assertEquals(
+            listOf(ActionOutcome.STARTED to null, ActionOutcome.UNKNOWN to "EXCEPTION"),
+            kit.log.all.map {
+                it.outcome to it.detail
+            },
+        )
     }
 
     @Test
@@ -585,7 +593,10 @@ class SendMachineWriteTest {
     /** The log keeps a fixed word per failure, never the server's words; a name missing from a certificate has its own. */
     @Test
     fun aFailureIsLoggedAsAFixedWord() {
-        assertEquals("NAME_MISMATCH", SendMachineWrite.detailOf(TalosFailure.ServerNameMismatch("lb.lab", listOf("cp-1"), everyEndpoint = true)))
+        assertEquals(
+            "NAME_MISMATCH",
+            SendMachineWrite.detailOf(TalosFailure.ServerNameMismatch("lb.lab", listOf("cp-1"), everyEndpoint = true)),
+        )
         assertEquals("TLS_VERSION", SendMachineWrite.detailOf(TalosFailure.TlsVersionUnsupported(everyEndpoint = true)))
         assertEquals("PERMISSION_DENIED", SendMachineWrite.detailOf(TalosFailure.PermissionDenied("not authorized")))
     }

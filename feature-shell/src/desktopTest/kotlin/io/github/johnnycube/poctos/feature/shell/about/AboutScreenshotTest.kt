@@ -17,7 +17,8 @@ class AboutScreenshotTest {
     @Test
     fun about() = ScreenshotMatrix.capture("about") {
         val stack = DrillStack(Route.Home).push(Route.About)
-        ShellScreen(ShellState(ready = true, clusters = ShellSamples.rows, stack = stack), onIntent = {}) { AboutScreen(state, onIntent = {}) }
+        ShellScreen(ShellState(ready = true, clusters = ShellSamples.rows, stack = stack), onIntent = {
+        }) { AboutScreen(state, onIntent = {}) }
     }
 
     /** The whole page at compact width, past what one phone screen shows. */

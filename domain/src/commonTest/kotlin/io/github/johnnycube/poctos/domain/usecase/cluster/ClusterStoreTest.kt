@@ -52,7 +52,13 @@ class ClusterStoreTest {
 
     @Test
     fun aSaveThatFailsAfterItWroteLeavesNoRowWithoutAKey() = runTest {
-        val store = ClusterStore(repository { clusters.save(it); error("after the write") }, vault)
+        val store = ClusterStore(
+            repository {
+                clusters.save(it)
+                error("after the write")
+            },
+            vault,
+        )
         assertIs<Outcome.Failure>(store.store(lab, Fixtures.identity()))
         assertTrue(vault.entries.isEmpty())
         assertTrue(clusters.all.isEmpty())
@@ -166,7 +172,13 @@ class ClusterStoreTest {
     @Test
     fun theSweepNeverTakesTheKeyOfAnImportBetweenItsHalves() = runTest {
         val saving = CompletableDeferred<Unit>()
-        val store = ClusterStore(repository { saving.await(); clusters.save(it) }, vault)
+        val store = ClusterStore(
+            repository {
+                saving.await()
+                clusters.save(it)
+            },
+            vault,
+        )
         launch { store.store(lab, Fixtures.identity()) }
         runCurrent()
         assertEquals(setOf(lab.vaultRef), vault.entries.keys, "the first half")

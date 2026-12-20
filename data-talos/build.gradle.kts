@@ -1,5 +1,5 @@
-import java.io.ByteArrayOutputStream
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.ByteArrayOutputStream
 
 // The Talos gateway: the only module that knows talos-kmp. It reads talosconfigs for the import review and builds the
 // cluster sessions behind the domain's MachineApi. JVM only: talos-kmp's transport (OkHttp, Bouncy Castle's JSSE) is a

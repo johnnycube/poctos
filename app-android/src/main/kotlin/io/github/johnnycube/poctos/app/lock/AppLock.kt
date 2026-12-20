@@ -1,7 +1,7 @@
 package io.github.johnnycube.poctos.app.lock
 
-import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.VaultState
 import io.github.johnnycube.poctos.domain.usecase.lock.LockApp
 import io.github.johnnycube.poctos.domain.usecase.lock.UnlockApp

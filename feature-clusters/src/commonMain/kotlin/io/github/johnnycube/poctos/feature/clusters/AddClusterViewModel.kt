@@ -129,7 +129,13 @@ class AddClusterViewModel(
                 it.copy(reading = false, readingFile = false, failure = null, clipboardEmpty = false, scanNotice = intent.notice)
             }
             AddClusterIntent.CameraAllowed -> mutableState.update {
-                if (it.scanNotice == ScanNotice.CAMERA_DENIED || it.scanNotice == ScanNotice.CAMERA_SETTINGS) it.copy(scanNotice = null) else it
+                if (it.scanNotice == ScanNotice.CAMERA_DENIED ||
+                    it.scanNotice == ScanNotice.CAMERA_SETTINGS
+                ) {
+                    it.copy(scanNotice = null)
+                } else {
+                    it
+                }
             }
             is AddClusterIntent.Toggle -> mutableState.update { state ->
                 val context = state.contexts.firstOrNull { it.name == intent.context }

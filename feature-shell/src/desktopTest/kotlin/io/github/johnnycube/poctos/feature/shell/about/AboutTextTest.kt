@@ -44,7 +44,9 @@ class AboutTextTest {
     @Test
     fun theWebsitesPageHasTheWordsOfTheScreenInItsOrder() {
         val version = "version-of-the-build"
-        ScreenshotMatrix.render(ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK), content = { AboutScreen(AboutState(version), {}) }) {
+        ScreenshotMatrix.render(ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK), content = {
+            AboutScreen(AboutState(version), {})
+        }) {
             // The page's title is in its front matter; the version and the way to the licences are the app's alone.
             val screen = textsInOrder()
             assertEquals(screen.first(), title)
@@ -64,7 +66,10 @@ class AboutTextTest {
     fun theWarningAndTheLineThatPoctosIsUnofficialAreTheSameEverywhere() {
         assertContains(page, "\n> $warning\n")
         assertContains(page, "\n> $independent\n")
-        assertContains(File("../site/layouts/home.html").readText(), "{{- with site.Params.warning }}\n          <p class=\"poc-note\">{{ . }}</p>")
+        assertContains(
+            File("../site/layouts/home.html").readText(),
+            "{{- with site.Params.warning }}\n          <p class=\"poc-note\">{{ . }}</p>",
+        )
         assertContains(File("../site/layouts/_partials/custom/footer.html").readText(), "<p>{{ site.Params.independent }}</p>")
         val markdown = File("../README.md").readText()
         assertContains(markdown, "\n\n> [!WARNING]\n> ")

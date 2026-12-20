@@ -140,7 +140,8 @@ class EtcdRiskTest {
         rebootFirst()
         kit.time.advanceBy(10.seconds)
         val follow = FollowMachineWrite(kit.sessions, kit.time, kit.seen, kit.time, kit.holds)
-        kit.session.statusScript[WriteKit.controlPlane.node] = ArrayDeque(listOf(Outcome.Success(MachineStatus(MachineStage.REBOOTING, false, emptyList()))))
+        kit.session.statusScript[WriteKit.controlPlane.node] =
+            ArrayDeque(listOf(Outcome.Success(MachineStatus(MachineStage.REBOOTING, false, emptyList()))))
         follow(kit.cluster.id, WriteKit.controlPlane.node, follow.start(MachineActionKind.REBOOT)).first()
         kit.session.statusScript.remove(WriteKit.controlPlane.node)
         kit.time.advanceBy(2.minutes)
@@ -251,7 +252,8 @@ class EtcdRiskTest {
     fun aControlPlaneNodeThatIsNotRunningDoesNotCount() = runTest {
         kit.openWindow()
         val machines = kit.session.machines
-        machines["10.20.0.13"] = machines.getValue("10.20.0.13").copy(status = MachineStatus(MachineStage.SHUTTING_DOWN, false, emptyList()))
+        machines["10.20.0.13"] =
+            machines.getValue("10.20.0.13").copy(status = MachineStatus(MachineStage.SHUTTING_DOWN, false, emptyList()))
         assertEquals(
             WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1)),
             plan(kit.cluster.id, WriteKit.controlPlane, MachineActionKind.REBOOT),
@@ -272,7 +274,10 @@ class EtcdRiskTest {
 
     private fun led(i: Int): Outcome<EtcdMemberStatus> = Outcome.Success(Fixtures.etcdStatus(i.toULong(), 1UL))
     private val gone: Outcome<EtcdMemberStatus> = Outcome.Failure(TalosFailure.Unreachable("x"))
-    private fun other(i: Int, status: Outcome<EtcdMemberStatus> = led(i)) = EtcdRisk.Other("10.0.0.$i", status, running = true, away = false)
+    private fun other(
+        i: Int,
+        status: Outcome<EtcdMemberStatus> = led(i),
+    ) = EtcdRisk.Other("10.0.0.$i", status, running = true, away = false)
     private val three = (1..3).map { member(it) }
 
     @Test
@@ -357,7 +362,15 @@ class EtcdRiskTest {
         kit.session.machines[node] = if (step.stage == null) {
             machine.copy(failures = TalosCall.entries.associateWith { unreachable })
         } else {
-            val etcd = step.etcd?.let { if (it.lastHealthChange == Instant.DISTANT_PAST) it.copy(lastHealthChange = kit.time.now() - 5.seconds) else it }
+            val etcd = step.etcd?.let {
+                if (it.lastHealthChange ==
+                    Instant.DISTANT_PAST
+                ) {
+                    it.copy(lastHealthChange = kit.time.now() - 5.seconds)
+                } else {
+                    it
+                }
+            }
             machine.copy(
                 failures = emptyMap(),
                 status = MachineStatus(step.stage, step.ready, emptyList()),

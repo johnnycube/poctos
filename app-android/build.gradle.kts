@@ -7,9 +7,9 @@ import io.github.johnnycube.poctos.buildlogic.VerifyApkLicences
 import io.github.johnnycube.poctos.buildlogic.VerifyLicenceIndex
 import io.github.johnnycube.poctos.buildlogic.VerifyReleaseManifest
 import io.github.johnnycube.poctos.buildlogic.VerifySameCode
-import java.security.MessageDigest
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -218,7 +218,8 @@ androidComponents {
         val taskName = "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest"
         val verify = tasks.register<VerifyReleaseManifest>(taskName) {
             group = "verification"
-            description = "Fails if the merged ${variant.name} manifest is debuggable, exports more than the launcher or sees more than pock8s."
+            description =
+                "Fails if the merged ${variant.name} manifest is debuggable, exports more than the launcher or sees more than pock8s."
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             allowedExported.set(setOf("io.github.johnnycube.poctos.app.MainActivity"))
             // Only the system and the shell hold DUMP; the profile installer receiver of androidx uses it.

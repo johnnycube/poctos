@@ -23,7 +23,8 @@ class EndpointAddressTest {
     fun theDomainDialsWhatTheLibraryDials() {
         val forms = listOf(
             "10.0.0.10", "10.0.0.10:50001", "CP-1.Lab", " cp-1.lab ", "cp-1.lab:50000", "cp-1.lab:50000//", "fd00::1", "[FD00::1]",
-            "[fd00::1]:6443", "cp_1.lab:0443", "xn--bcher-kva.example", "https://cp-1.lab", "https://cp-1.lab/", "https://cp-1.lab:8443/", "https://cp-1.lab:50000",
+            "[fd00::1]:6443", "cp_1.lab:0443", "xn--bcher-kva.example", "https://cp-1.lab", "https://cp-1.lab/", "https://cp-1.lab:8443/",
+            "https://cp-1.lab:50000",
             "https://[fd00::1]/", "https://[fd00::1]:50000", "https://fd00::1", "https://[::1]", "https://10.0.0.10//",
             "cp-1.lab.", "cp-1.lab.:50001", "::ffff:10.0.0.1", "[1:2:3:4:5:6:7::]:50001", "1.cp",
             NAME_OF_253, "XN--BCHER-KVA.example", "xn--p1ai", "xn--fiqs8s", "xn--mgbaam7a8h", "xn--ls8h.lab",
@@ -41,7 +42,8 @@ class EndpointAddressTest {
         listOf(
             "", " ", "https://", "/", "cp-1.lab:port", "cp-1.lab:70000", "cp-1.lab:0", "[fd00::1", "[fd00::1]x", "[]", "[]:50000",
             "user@cp-1.lab", ":50000", "cp-1.lab/v1", "cp-1.lab?x", "cp-1.lab#x", "http://cp-1.lab", "HTTPS://cp-1.lab", "cp 1.lab",
-            "cp-1.lab\\good.example", "10.0.0.1%32", "fe80::1%eth0", "[fe80::1%eth0]", "cp-1.läb", "[fd00::1]443", "cp-1.lab:+443", "cp-1.lab:٤٤٣",
+            "cp-1.lab\\good.example", "10.0.0.1%32", "fe80::1%eth0", "[fe80::1%eth0]", "cp-1.läb", "[fd00::1]443", "cp-1.lab:+443",
+            "cp-1.lab:٤٤٣",
             "[cp-1.lab]x:1", "https://[fd00::1]443",
             "a..b", ".a", "::::", "10.0.0", "10.1", "010.0.0.1", "10.0.0.256", "0x7f.1", "[1:2:3]:50000", "https://[::10.0.0.256]",
             "0X7f", "1:2:3:4:5:6:7::8", NAME_OF_253 + "a", "xn--127-.0.0.1", "xn--evil-.example", "XN--localhost-", "xn--", "a.xn--",
@@ -57,13 +59,27 @@ class EndpointAddressTest {
     @Test
     fun theDomainAndTheLibraryTakeTheSameHosts() {
         val random = Random(SEED)
-        val names = listOf(".", ".", "a", "B", "-", "_", "0", "9", "255", "256", "0x7f", "x".repeat(62), "y".repeat(63), "%", "ö", "xn--", "xn--bcher-kva")
+        val names =
+            listOf(
+                ".", ".", "a", "B", "-", "_", "0", "9", "255", "256", "0x7f",
+                "x".repeat(
+                    62,
+                ),
+                "y".repeat(63), "%", "ö", "xn--", "xn--bcher-kva",
+            )
         val groups = listOf("", "", "0", "1", "ab", "ffff", "12345", "g", "10.0.0.1", "10.0.0.256", "01.2.3.4", "1.2.3")
         val hosts = List(ROUNDS) { List(random.nextInt(1, 9)) { names.random(random) }.joinToString("") } +
             List(ROUNDS) { List(4) { listOf("0", "1", "10", "010", "255", "256", "0x1").random(random) }.joinToString(".") } +
             List(ROUNDS) { List(random.nextInt(2, 10)) { groups.random(random) }.joinToString(":") } +
-            List(ROUNDS) { "xn--" + List(random.nextInt(0, 9)) { ("abcdefghijklmnopqrstuvwxyz0123456789" + "-----").random(random) }.joinToString("") } +
-            List(ROUNDS) { "xn--bcher-kva.xn--mgbaam7a8h".let { it.replaceRange(random.nextInt(it.length).let { at -> at..at }, "abz019-_.".random(random).toString()) } }
+            List(ROUNDS) {
+                "xn--" +
+                    List(random.nextInt(0, 9)) { ("abcdefghijklmnopqrstuvwxyz0123456789" + "-----").random(random) }.joinToString("")
+            } +
+            List(ROUNDS) {
+                "xn--bcher-kva.xn--mgbaam7a8h".let {
+                    it.replaceRange(random.nextInt(it.length).let { at -> at..at }, "abz019-_.".random(random).toString())
+                }
+            }
         var taken = 0
         var notComposed = 0
         hosts.forEach { host ->

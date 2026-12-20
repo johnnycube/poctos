@@ -56,7 +56,13 @@ class LicencesInShellUiTest {
                             LicencesState(LicenceFiles.list.list, (stack.top as? Route.LicenceText)?.entry),
                             { intent -> if (intent is LicencesIntent.Open) open(intent.id) else onIntent(ShellIntent.Back) },
                         )
-                        is Route.LicenceText -> LicenceTextScreen(LicenceFiles.text(route.entry), { if (it == LicenceTextIntent.Back) onIntent(ShellIntent.Back) })
+                        is Route.LicenceText -> LicenceTextScreen(LicenceFiles.text(route.entry), {
+                            if (it ==
+                                LicenceTextIntent.Back
+                            ) {
+                                onIntent(ShellIntent.Back)
+                            }
+                        })
                         else -> Unit
                     }
                 }

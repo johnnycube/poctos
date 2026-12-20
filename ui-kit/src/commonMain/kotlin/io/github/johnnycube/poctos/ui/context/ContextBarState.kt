@@ -17,8 +17,8 @@ import io.github.johnnycube.poctos.ui.resources.role_advice_reader
 import io.github.johnnycube.poctos.ui.resources.role_advice_unknown
 import io.github.johnnycube.poctos.ui.resources.write_window_description
 import io.github.johnnycube.poctos.ui.text.UntrustedString
-import kotlin.time.Duration
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration
 
 /**
  * A cluster as the chrome shows it: the context name and what its identity may do. Built from the domain's

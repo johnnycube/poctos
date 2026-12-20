@@ -177,17 +177,23 @@ class RefreshSpokenUiTest {
             val machine = sample.copy(detail = detail)
             assertEquals(
                 listOf(sentence),
-                spokenAfterARefreshOf({ runs, answers -> MachineScreen(machine.copy(refreshing = runs, answers = answers), {}) }, MachineTags.REFRESH),
+                spokenAfterARefreshOf({ runs, answers ->
+                    MachineScreen(machine.copy(refreshing = runs, answers = answers), {})
+                }, MachineTags.REFRESH),
             )
             val disks = MachineSamples.disks.copy(content = AreaContent.Disks(no))
             assertEquals(
                 listOf(sentence),
-                spokenAfterARefreshOf({ runs, answers -> AreaScreen(disks.copy(refreshing = runs, answers = answers), {}) }, AreaTags.REFRESH),
+                spokenAfterARefreshOf({ runs, answers ->
+                    AreaScreen(disks.copy(refreshing = runs, answers = answers), {})
+                }, AreaTags.REFRESH),
             )
             val list = healthy.copy(failure = failure)
             assertEquals(
                 listOf(sentence),
-                spokenAfterARefreshOf({ runs, answers -> MembersScreen(list.copy(refreshing = runs, answers = answers), {}) }, MembersTags.REFRESH),
+                spokenAfterARefreshOf({ runs, answers ->
+                    MembersScreen(list.copy(refreshing = runs, answers = answers), {})
+                }, MembersTags.REFRESH),
             )
         }
     }
@@ -206,7 +212,9 @@ class RefreshSpokenUiTest {
     /** A Talos without the area's type answered, and the area says what it lacks: nothing failed. */
     @Test
     fun aTypeTheNodeDoesNotHaveIsAnAnswer() {
-        val mounts = MachineSamples.mounts.copy(content = AreaContent.Mounts(Outcome.Failure(TalosFailure.UnknownResourceType("MountStatuses"))))
+        val mounts = MachineSamples.mounts.copy(
+            content = AreaContent.Mounts(Outcome.Failure(TalosFailure.UnknownResourceType("MountStatuses"))),
+        )
         assertEquals(
             listOf("Refreshed"),
             spokenAfterARefreshOf({ runs, answers -> AreaScreen(mounts.copy(refreshing = runs, answers = answers), {}) }, AreaTags.REFRESH),

@@ -159,11 +159,11 @@ abstract class VerifySameCode : DefaultTask() {
         // A signed and an unsigned release APK may lie side by side, one of them from an earlier run: each is compared.
         val problems = SameCode.ownSourceProblems(minifiedSources.get().asFile) +
             SameCode.releaseSourceProblems(releaseSources.get().asFile) + apks(releaseApk).flatMap { release ->
-            val expected = SameCode.digests(release)
-            apks(minifiedApk).flatMap { minified ->
-                SameCode.differences(expected, SameCode.digests(minified)).map { "${minified.name} against ${release.name}: $it" }
+                val expected = SameCode.digests(release)
+                apks(minifiedApk).flatMap { minified ->
+                    SameCode.differences(expected, SameCode.digests(minified)).map { "${minified.name} against ${release.name}: $it" }
+                }
             }
-        }
         val reportFile = report.get().asFile
         reportFile.parentFile.mkdirs()
         reportFile.writeText(problems.joinToString(separator = "\n", postfix = "\n").ifBlank { "OK\n" })

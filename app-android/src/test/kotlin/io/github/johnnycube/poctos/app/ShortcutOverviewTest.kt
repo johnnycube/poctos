@@ -24,14 +24,14 @@ import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.KeyHost
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
 import io.github.johnnycube.poctos.ui.keys.offersKeys
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /** Android's overview of the shortcuts: what works on the present screen, and nothing from a locked app. */
 @RunWith(RobolectricTestRunner::class)

@@ -32,6 +32,7 @@ import kotlin.time.Instant
 /** The demo clusters behind real use cases, with every fake reachable for scripting and checks. */
 class Harness {
     val clusters = FakeClusterRepository(DemoTalos.clusters)
+
     /** Every session, also one opened again after a lock, answers as the demo clusters do. */
     val sessions = FakeClusterSessions(script = DemoTalos::script)
     val network = FakeLocalNetworkAccess()

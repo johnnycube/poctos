@@ -188,7 +188,8 @@ class LiveWriteChannelTest {
                             // The lock closes the session under the waiting write: the send ends without knowing, or
                             // with nothing sent; either way the second endpoint saw nothing.
                             assertTrue(
-                                result == WriteResult.Unknown(SendMachineWrite.SESSION_CLOSED) || result == WriteResult.NotSent(NotSentReason.SESSION),
+                                result == WriteResult.Unknown(SendMachineWrite.SESSION_CLOSED) ||
+                                    result == WriteResult.NotSent(NotSentReason.SESSION),
                                 "$stop: $result",
                             )
                             assertEquals(0, second.accepted.get(), "$stop: the second endpoint was reached")
@@ -217,8 +218,17 @@ class LiveWriteChannelTest {
         val otherCa = TestPki.pem(TestPki().ca)
         val edits = listOf(
             Edit("another cluster's address", original.copy(endpoints = listOf("192.0.2.10:50000")), changed = true),
-            Edit("the same host on another port", original.copy(endpoints = listOf("${endpoint.host}:${endpoint.port + 1}")), changed = true),
-            Edit("another address of the same node", original.copy(endpoints = listOf(controlPlane.node)), changed = endpoint.host != controlPlane.node),
+            Edit(
+                "the same host on another port",
+                original.copy(endpoints = listOf("${endpoint.host}:${endpoint.port + 1}")),
+                changed = true,
+            ),
+            Edit(
+                "another address of the same node",
+                original.copy(endpoints = listOf(controlPlane.node)),
+                changed =
+                endpoint.host != controlPlane.node,
+            ),
             Edit("another CA", original.trusting(otherCa), changed = true),
             Edit("one more CA certificate", original.copy(caPem = original.caPem + otherCa), changed = true),
             Edit("another CA first, then the confirmed one", original.copy(caPem = otherCa + original.caPem), changed = true),
@@ -296,7 +306,14 @@ class LiveWriteChannelTest {
         val log = FakeActionLog()
         private val seen = SeenLeaving()
         val plan = PlanMachineWrite(guarded.repository, guarded.sessions, window, log, seen, Clock.System)
-        val sendMachineWrite = guarded.authority.sendMachineWrite(guarded.repository, guarded.sessions, log, seen, Clock.System, SequentialIds())
+        val sendMachineWrite = guarded.authority.sendMachineWrite(
+            guarded.repository,
+            guarded.sessions,
+            log,
+            seen,
+            Clock.System,
+            SequentialIds(),
+        )
 
         suspend fun openWindow() {
             val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(cluster)) as Outcome.Success).value
@@ -311,7 +328,10 @@ class LiveWriteChannelTest {
         }
 
         suspend fun ready(member: ClusterMember, kind: MachineActionKind): WritePlan.Ready =
-            assertIs<WritePlan.Ready>(plan(cluster, WriteTarget(member.node, member.hostname, controlPlane = true), kind), "${member.hostname} $kind")
+            assertIs<WritePlan.Ready>(
+                plan(cluster, WriteTarget(member.node, member.hostname, controlPlane = true), kind),
+                "${member.hostname} $kind",
+            )
 
         suspend fun send(ready: WritePlan.Ready): WriteResult = actionOf(ready.action).let { action ->
             sendMachineWrite(cluster, ready.target, action, typed(cluster, ready.target, action))
@@ -352,7 +372,9 @@ class LiveWriteChannelTest {
                 val default = if (url) URL_PORT else APID_PORT
                 val value = endpoint.trim().removePrefix("https://").trimEnd('/')
                 return when {
-                    value.startsWith("[") -> HostPort(value.substring(1, value.indexOf(']')), value.substringAfter("]:", "$default").toInt())
+                    value.startsWith(
+                        "[",
+                    ) -> HostPort(value.substring(1, value.indexOf(']')), value.substringAfter("]:", "$default").toInt())
                     value.count { it == ':' } == 1 -> HostPort(value.substringBefore(':'), value.substringAfter(':').toInt())
                     else -> HostPort(value, default)
                 }

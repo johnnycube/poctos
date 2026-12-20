@@ -51,7 +51,8 @@ class EndpointAddressTest {
         listOf(
             "", " ", "https://", "/", "cp-1.lab:port", "cp-1.lab:70000", "cp-1.lab:0", "[fd00::1", "[fd00::1]x", "[]", "[]:50000",
             "user@cp-1.lab", ":50000", "cp-1.lab/v1", "cp-1.lab?x", "cp-1.lab#x", "http://cp-1.lab", "HTTPS://cp-1.lab", "cp 1.lab",
-            "cp-1.lab\\good.example", "10.0.0.1%32", "fe80::1%eth0", "[fe80::1%eth0]", "cp-1.läb", "[fd00::1]443", "cp-1.lab:+443", "cp-1.lab:٤٤٣",
+            "cp-1.lab\\good.example", "10.0.0.1%32", "fe80::1%eth0", "[fe80::1%eth0]", "cp-1.läb", "[fd00::1]443", "cp-1.lab:+443",
+            "cp-1.lab:٤٤٣",
             "[cp-1.lab]x:1", "https://[fd00::1]443",
         ).forEach { assertNull(EndpointAddress.parse(it), it) }
     }
@@ -64,15 +65,26 @@ class EndpointAddressTest {
         val punycode = listOf("xn--127-.0.0.1", "xn--evil-.example", "XN--localhost-", "xn--", "a.xn--", "xn---abc", "xn--c.lab") +
             // A number beyond every code point, which would run over, and the halves of a surrogate pair, alone and after an "a".
             listOf("xn--a-999999999999999999a", "xn--ib9b", "xn--a-qo7g")
-        val v6 = listOf("::::", ":::", "1::2::3", "1:2:3", "1:2:3:4:5:6:7:8:9", "1:2:3:4:5:6:7::8", "12345::1", "::10.0.0.256", "::10.0.0.1:1")
-        (names + numbers + punycode).forEach { host -> listOf(host, "$host:50000", "https://$host").forEach { assertNull(EndpointAddress.parse(it), it) } }
-        v6.forEach { host -> listOf(host, "[$host]", "[$host]:50000", "https://[$host]").forEach { assertNull(EndpointAddress.parse(it), it) } }
+        val v6 =
+            listOf("::::", ":::", "1::2::3", "1:2:3", "1:2:3:4:5:6:7:8:9", "1:2:3:4:5:6:7::8", "12345::1", "::10.0.0.256", "::10.0.0.1:1")
+        (names + numbers + punycode).forEach { host ->
+            listOf(host, "$host:50000", "https://$host").forEach { assertNull(EndpointAddress.parse(it), it) }
+        }
+        v6.forEach { host ->
+            listOf(host, "[$host]", "[$host]:50000", "https://[$host]").forEach { assertNull(EndpointAddress.parse(it), it) }
+        }
     }
 
     @Test
     fun whatAHostCanBeStaysAnAddress() {
         assertEquals("cp-1.lab.:50000", dialled("cp-1.lab."), "one dot may end a name")
-        listOf("node_1", "1.cp", "0xg", "xn--bcher-kva.example", "XN--P1AI", "xn--ls8h.lab", "x".repeat(63) + ".lab", "10.0.0.1", "0.0.0.0").forEach {
+        listOf(
+            "node_1", "1.cp", "0xg", "xn--bcher-kva.example", "XN--P1AI", "xn--ls8h.lab",
+            "x".repeat(
+                63,
+            ) + ".lab",
+            "10.0.0.1", "0.0.0.0",
+        ).forEach {
             assertEquals("$it:50000", dialled(it))
         }
         listOf("::", "::1", "fe80::1", "0:0:0:0:0:0:0:1", "1:2:3:4:5:6:7::", "::ffff:10.0.0.1", "1:2:3:4:5:6:10.0.0.1").forEach {

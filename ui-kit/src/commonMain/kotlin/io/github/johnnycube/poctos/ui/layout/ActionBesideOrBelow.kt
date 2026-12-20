@@ -24,7 +24,10 @@ fun ActionBesideOrBelow(
     gap: Dp = Gap,
     text: @Composable () -> Unit,
 ) {
-    Layout(content = { text(); action() }, modifier = modifier) { (textPart, actionPart), constraints ->
+    Layout(content = {
+        text()
+        action()
+    }, modifier = modifier) { (textPart, actionPart), constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val placedAction = actionPart.measure(loose)
         val gapPx = gap.roundToPx()

@@ -185,7 +185,14 @@ class KubernetesAddressTest {
             "endpoints:\nother:\n    - host: a\n      port: 1\n",
             "endpoints:\n    nested:\n        - host: a\n          port: 1\n",
         ).forEach { assertNull(firstEndpointOf(it), it.take(80)) }
-        listOf("", "controlPlane:\n", "controlPlane: null\n", "controlPlane:\nport: 1\n", "controlPlane:\n    port: a\n", "port: 1\n").forEach {
+        listOf(
+            "",
+            "controlPlane:\n",
+            "controlPlane: null\n",
+            "controlPlane:\nport: 1\n",
+            "controlPlane:\n    port: a\n",
+            "port: 1\n",
+        ).forEach {
             assertNull(apiServerPortOf(it), it)
         }
     }

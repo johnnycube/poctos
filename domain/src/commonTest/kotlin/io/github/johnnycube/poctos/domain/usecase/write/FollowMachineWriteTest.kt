@@ -40,12 +40,27 @@ class FollowMachineWriteTest {
     fun aRebootIsFollowedUntilTheMachineIsBack() = runTest {
         val kit = WriteKit(timeSource = testScheduler.timeSource)
         kit.session.statusScript[node] = ArrayDeque(
-            listOf(running, status(MachineStage.REBOOTING), gone, gone, status(MachineStage.BOOTING), status(MachineStage.RUNNING), running),
+            listOf(
+                running,
+                status(MachineStage.REBOOTING),
+                gone,
+                gone,
+                status(MachineStage.BOOTING),
+                status(MachineStage.RUNNING),
+                running,
+            ),
         )
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).toList()
         assertEquals(
-            listOf(FollowStep.WAITING, FollowStep.LEAVING, FollowStep.OUT_OF_REACH, FollowStep.OUT_OF_REACH, FollowStep.BOOTING, FollowStep.BOOTING) +
+            listOf(
+                FollowStep.WAITING,
+                FollowStep.LEAVING,
+                FollowStep.OUT_OF_REACH,
+                FollowStep.OUT_OF_REACH,
+                FollowStep.BOOTING,
+                FollowStep.BOOTING,
+            ) +
                 List(5) { FollowStep.SETTLING } + FollowStep.BACK,
             states.map { it.step },
         )
@@ -66,7 +81,9 @@ class FollowMachineWriteTest {
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val states = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).toList()
         assertEquals(
-            listOf(FollowStep.WAITING, FollowStep.OUT_OF_REACH, FollowStep.OUT_OF_REACH, FollowStep.BOOTING) + List(5) { FollowStep.SETTLING } + FollowStep.BACK,
+            listOf(FollowStep.WAITING, FollowStep.OUT_OF_REACH, FollowStep.OUT_OF_REACH, FollowStep.BOOTING) +
+                List(5) { FollowStep.SETTLING } +
+                FollowStep.BACK,
             states.map { it.step },
         )
         assertTrue(states.last().done)
@@ -275,7 +292,6 @@ class FollowMachineWriteTest {
         assertFalse(state.noRestartSeen)
     }
 
-
     @Test
     fun aRefusedPollKeepsTheStepAndSaysWhy() {
         val kit = WriteKit()
@@ -330,7 +346,8 @@ class FollowMachineWriteTest {
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
         val steps = follow(kit.cluster.id, node, follow.start(MachineActionKind.REBOOT)).toList().map { it.step }
         assertEquals(
-            listOf(FollowStep.LEAVING, FollowStep.SETTLING) + List(5) { FollowStep.BOOTING } + List(5) { FollowStep.SETTLING } + FollowStep.BACK,
+            listOf(FollowStep.LEAVING, FollowStep.SETTLING) + List(5) { FollowStep.BOOTING } + List(5) { FollowStep.SETTLING } +
+                FollowStep.BACK,
             steps,
         )
     }
@@ -339,8 +356,13 @@ class FollowMachineWriteTest {
     @Test
     fun anyBreakStartsTheFifteenSecondsAgain() {
         val breaks = listOf(
-            status(MachineStage.RUNNING), status(MachineStage.REBOOTING), status(MachineStage.BOOTING), status(MachineStage.MAINTENANCE),
-            status(MachineStage.UNKNOWN, ready = true), gone, Outcome.Failure(TalosFailure.PermissionDenied("no")),
+            status(MachineStage.RUNNING),
+            status(MachineStage.REBOOTING),
+            status(MachineStage.BOOTING),
+            status(MachineStage.MAINTENANCE),
+            status(MachineStage.UNKNOWN, ready = true),
+            gone,
+            Outcome.Failure(TalosFailure.PermissionDenied("no")),
         )
         for (between in breaks) {
             val kit = WriteKit()
@@ -420,15 +442,17 @@ class FollowMachineWriteTest {
     @Test
     fun aMachineThatNeverGivesTheNameEndsUnconfirmedOnceTheHoldEnded() {
         val answers = listOf(says("talos-other"), says(""), Outcome.Failure(TalosFailure.PermissionDenied("not authorized")))
-        for (answer in answers) runTest {
-            val (states, asked) = followed(leavesAt = 1.minutes) { answer }
-            val (at, last) = states.last()
-            assertEquals(FollowStep.UNCONFIRMED, last.step, "$answer")
-            assertTrue(last.done && last.late)
-            assertTrue(at in FollowMachineWrite.LATE_AFTER..(FollowMachineWrite.LATE_AFTER + FollowMachineWrite.POLL), "$at")
-            val before = states.dropLast(1).filter { (at, _) -> at >= 1.minutes }
-            assertEquals(setOf(FollowStep.SETTLING), before.map { (_, state) -> state.step }.toSet())
-            assertEquals(asked, 1 + before.count { (at, _) -> at >= 1.minutes + FollowMachineWrite.READY_FOR })
+        for (answer in answers) {
+            runTest {
+                val (states, asked) = followed(leavesAt = 1.minutes) { answer }
+                val (at, last) = states.last()
+                assertEquals(FollowStep.UNCONFIRMED, last.step, "$answer")
+                assertTrue(last.done && last.late)
+                assertTrue(at in FollowMachineWrite.LATE_AFTER..(FollowMachineWrite.LATE_AFTER + FollowMachineWrite.POLL), "$at")
+                val before = states.dropLast(1).filter { (at, _) -> at >= 1.minutes }
+                assertEquals(setOf(FollowStep.SETTLING), before.map { (_, state) -> state.step }.toSet())
+                assertEquals(asked, 1 + before.count { (at, _) -> at >= 1.minutes + FollowMachineWrite.READY_FOR })
+            }
         }
     }
 

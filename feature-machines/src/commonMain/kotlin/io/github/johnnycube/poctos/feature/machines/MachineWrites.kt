@@ -153,18 +153,18 @@ import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.UntrustedText
-import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.text.roleNamesText
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.time.ageAgo
 import io.github.johnnycube.poctos.ui.write.WriteConfirmation
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 object WriteTags {
     const val OPEN_WINDOW = "write-open-window"
@@ -420,7 +420,8 @@ private fun LastWriteLine(last: LastWrite?) {
         },
     )
     Text(
-        age?.let { stringResource(Res.string.write_last_aged, action, it, outcome) } ?: stringResource(Res.string.write_last, action, outcome),
+        age?.let { stringResource(Res.string.write_last_aged, action, it, outcome) }
+            ?: stringResource(Res.string.write_last, action, outcome),
         style = MaterialTheme.typography.bodySmall,
         color = colors.textMuted,
     )
@@ -605,7 +606,10 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
                     allowLineBreaks = true,
                 )
             }
-            is WriteResult.Accepted -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            is WriteResult.Accepted -> Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 StatusGlyph(HealthState.HEALTHY)
                 UntrustedText(
                     stringResource(Res.string.write_progress_started, progressWord(progress.action), host),
@@ -635,7 +639,11 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
                         modifier = Modifier.size(22.dp.scaledLikeText()),
                         tint = colors.status(HealthState.WARNING),
                     )
-                    Text(stringResource(Res.string.write_progress_unknown_title), SaidWhenItComes, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(Res.string.write_progress_unknown_title),
+                        SaidWhenItComes,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                 }
                 UntrustedText(
                     stringResource(Res.string.write_progress_unknown, host, kindWord(progress.action)),
@@ -645,7 +653,10 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
                     allowLineBreaks = true,
                 )
             }
-            is WriteResult.NotSent -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            is WriteResult.NotSent -> Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 StatusGlyph(HealthState.SUSPENDED)
                 Text(notSentText(progress.action, result.reason), SaidWhenItComes, style = MaterialTheme.typography.bodyLarge)
             }

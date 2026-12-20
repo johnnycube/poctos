@@ -46,6 +46,16 @@ import io.github.johnnycube.poctos.domain.write.SeenLeaving
 import io.github.johnnycube.poctos.domain.write.ShownWrite
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.navigation.Route
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -57,21 +67,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MachineWritesViewModelTest {
     private val worker = Route.Machine(DemoTalos.homelab.id, "10.20.0.21", "talos-worker-1", controlPlane = false)
     private val controlPlane = Route.Machine(DemoTalos.homelab.id, "10.20.0.12", "talos-cp-2", controlPlane = true)
+
     /** [worker] through a second import of its cluster. */
     private val workerAgain = worker.copy(cluster = ClusterId("homelab-again"))
     private val scopes = mutableListOf<CoroutineScope>()
@@ -248,7 +249,8 @@ class MachineWritesViewModelTest {
     @Test
     fun aRebootIsSentOnceAndFollowedUntilTheMachineIsBack() = runWrites {
         val kit = Kit(this)
-        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING), Outcome.Failure(TalosFailure.Timeout), running()))
+        kit.session.statusScript[worker.node] =
+            ArrayDeque(listOf(stage(MachineStage.REBOOTING), Outcome.Failure(TalosFailure.Timeout), running()))
         val vm = kit.viewModel()
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
@@ -291,7 +293,8 @@ class MachineWritesViewModelTest {
     @Test
     fun anAcceptedWriteIsUnderWayUntilTheMachineIsBack() = runWrites {
         val kit = Kit(this)
-        kit.session.statusScript[worker.node] = ArrayDeque(listOf(stage(MachineStage.REBOOTING), Outcome.Failure(TalosFailure.Timeout), running()))
+        kit.session.statusScript[worker.node] =
+            ArrayDeque(listOf(stage(MachineStage.REBOOTING), Outcome.Failure(TalosFailure.Timeout), running()))
         val vm = kit.viewModel()
         vm.onIntent(WriteIntent.OpenWindow)
         vm.onIntent(WriteIntent.Start(MachineActionKind.REBOOT))
@@ -520,7 +523,8 @@ class MachineWritesViewModelTest {
     /** Refused, not sent or unknown behind a closed view: the result waits to be opened and holds nothing. */
     @Test
     fun aResultBehindAClosedViewHoldsNothing() = runWrites {
-        val results = listOf(WriteResult.Refused(TalosFailure.Timeout), WriteResult.NotSent(NotSentReason.LAPSED), WriteResult.Unknown("TIMEOUT"))
+        val results =
+            listOf(WriteResult.Refused(TalosFailure.Timeout), WriteResult.NotSent(NotSentReason.LAPSED), WriteResult.Unknown("TIMEOUT"))
         for (result in results) {
             val kit = Kit(this)
             kit.session.writes.hold = CompletableDeferred()
@@ -582,7 +586,6 @@ class MachineWritesViewModelTest {
         assertIs<WriteResult.Accepted>(vm.state.value.progress?.result)
         assertEquals(2, kit.session.writes.sent.size)
     }
-
 
     @Test
     fun aControlPlaneSheetSaysWhatRemainsOfEtcd() = runWrites {

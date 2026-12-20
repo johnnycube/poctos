@@ -39,15 +39,15 @@ import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
 import io.github.johnnycube.poctos.data.vault.UserAuthenticator
 import io.github.johnnycube.poctos.data.vault.WrappingKey
 import io.github.johnnycube.poctos.domain.port.ActionLog
-import io.github.johnnycube.poctos.domain.port.ListSortStore
 import io.github.johnnycube.poctos.domain.port.CertificateDates
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
-import io.github.johnnycube.poctos.domain.port.LicenceTexts
-import io.github.johnnycube.poctos.domain.port.LocalDatabase
 import io.github.johnnycube.poctos.domain.port.CredentialVault
 import io.github.johnnycube.poctos.domain.port.IdGenerator
+import io.github.johnnycube.poctos.domain.port.LicenceTexts
+import io.github.johnnycube.poctos.domain.port.ListSortStore
+import io.github.johnnycube.poctos.domain.port.LocalDatabase
 import io.github.johnnycube.poctos.domain.port.LocalNetworkAccess
 import io.github.johnnycube.poctos.domain.port.Pock8sApp
 import io.github.johnnycube.poctos.domain.port.TalosconfigReader
@@ -108,12 +108,12 @@ import io.github.johnnycube.poctos.feature.machines.MachineWritesUseCases
 import io.github.johnnycube.poctos.feature.shell.ShellUseCases
 import io.github.johnnycube.poctos.feature.shell.about.AboutUseCases
 import io.github.johnnycube.poctos.feature.shell.licences.LicencesUseCases
-import java.util.UUID
-import kotlin.time.Clock
-import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 /**
  * Singletons of the app: clocks, the persistence, vault and gateway adapters behind the domain's ports, the app lock,

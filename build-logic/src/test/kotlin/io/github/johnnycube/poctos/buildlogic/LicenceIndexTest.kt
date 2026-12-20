@@ -18,14 +18,21 @@ class LicenceIndexTest {
     """.trimIndent()
     private val entries = LicenceIndex.parse(json)
     private val modules = setOf(
-        "io.github.johnnycube:talos-kmp-protocol", "io.github.johnnycube:talos-kmp-client", "org.bouncycastle:bcprov-jdk18on",
-        "com.squareup.wire:wire-runtime", "androidx.core:core",
+        "io.github.johnnycube:talos-kmp-protocol",
+        "io.github.johnnycube:talos-kmp-client",
+        "org.bouncycastle:bcprov-jdk18on",
+        "com.squareup.wire:wire-runtime",
+        "androidx.core:core",
     )
     private val app = "poctos\nCopyright\n".toByteArray()
     private val kube = "talos-kmp\nCopyright\n".toByteArray()
     private val texts = mapOf(
-        "Apache-2.0.txt" to "a".toByteArray(), "MPL-2.0.txt" to "m".toByteArray(), "BC.txt" to "s".toByteArray(),
-        "poctos-NOTICE.txt" to app, "talos-kmp-NOTICE.txt" to kube, "index.json" to json.toByteArray(),
+        "Apache-2.0.txt" to "a".toByteArray(),
+        "MPL-2.0.txt" to "m".toByteArray(),
+        "BC.txt" to "s".toByteArray(),
+        "poctos-NOTICE.txt" to app,
+        "talos-kmp-NOTICE.txt" to kube,
+        "index.json" to json.toByteArray(),
     )
     private val notices = mapOf("poctos-NOTICE.txt" to app, "talos-kmp-NOTICE.txt" to kube)
 
@@ -62,7 +69,11 @@ class LicenceIndexTest {
 
     @Test
     fun `a library without an entry, a stale pattern, a missing text and an unnamed text are each reported`() {
-        val result = problems(modules = modules + "org.new:lib" - "org.bouncycastle:bcprov-jdk18on", texts = texts - "BC.txt" + ("Orphan.txt" to ByteArray(0)))
+        val result = problems(
+            modules = modules + "org.new:lib" - "org.bouncycastle:bcprov-jdk18on",
+            texts =
+            texts - "BC.txt" + ("Orphan.txt" to ByteArray(0)),
+        )
         assertEquals(
             listOf(
                 "Entry bouncycastle names BC.txt, which is in no licence folder.",
@@ -77,7 +88,13 @@ class LicenceIndexTest {
     @Test
     fun `Bouncy Castle, Wire, talos-kmp and the Talos protocol definitions must be listed`() {
         val without = entries.filter { it.id == "androidx" || it.id == "poctos" }
-        val missing = problems(without, setOf("androidx.core:core"), mapOf("Apache-2.0.txt" to ByteArray(0), "poctos-NOTICE.txt" to app)).filter { it.endsWith("is missing.") }
+        val missing = problems(
+            without,
+            setOf("androidx.core:core"),
+            mapOf("Apache-2.0.txt" to ByteArray(0), "poctos-NOTICE.txt" to app),
+        ).filter {
+            it.endsWith("is missing.")
+        }
         assertEquals(LicenceIndex.REQUIRED.map { "Entry $it is missing." }, missing)
     }
 

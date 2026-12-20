@@ -53,9 +53,14 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
         notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
         keys: KeyPair = serverEd25519(),
-    ): Pair<KeyPair, X509Certificate> {
-        return keys to issue(X500Name("CN=talos-cp-1"), keys, caKeys, serverIp = ip, notBefore = notBefore, notAfter = notAfter)
-    }
+    ): Pair<KeyPair, X509Certificate> = keys to issue(
+        X500Name("CN=talos-cp-1"),
+        keys,
+        caKeys,
+        serverIp = ip,
+        notBefore = notBefore,
+        notAfter = notAfter,
+    )
 
     fun client(
         vararg roles: String = arrayOf("os:reader"),
@@ -96,7 +101,10 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
             context.ca?.let { appendLine("    ca: ${b64(it)}") }
             context.crt?.let { appendLine("    crt: ${b64(it)}") }
             context.key?.let { appendLine("    key: ${b64(it)}") }
-            context.auth?.let { auth -> appendLine("    auth:"); auth.lines().forEach { appendLine("      $it") } }
+            context.auth?.let { auth ->
+                appendLine("    auth:")
+                auth.lines().forEach { appendLine("      $it") }
+            }
             context.cluster?.let { appendLine("    cluster: $it") }
         }
     }
@@ -130,7 +138,18 @@ internal class TestPki(val caKeys: KeyPair = ed25519(), private val caSignature:
         notBefore: Instant = Instant.now().minus(1, ChronoUnit.HOURS),
         notAfter: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
     ): X509Certificate = JcaX509CertificateConverter().setProvider(BouncyCastleProvider())
-        .getCertificate(build(subject, SubjectPublicKeyInfo.getInstance(subjectKeys.public.encoded), issuerKeys, ca, serverIp, client, notBefore, notAfter))
+        .getCertificate(
+            build(
+                subject,
+                SubjectPublicKeyInfo.getInstance(subjectKeys.public.encoded),
+                issuerKeys,
+                ca,
+                serverIp,
+                client,
+                notBefore,
+                notAfter,
+            ),
+        )
 
     private fun build(
         subject: X500Name,

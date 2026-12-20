@@ -131,7 +131,8 @@ class WriteConfirmationTest {
                             KeyPane(0, screen = "machine") {}
                             // As the shell shows every screen; see the same turn in `FocusMemoryTest`.
                             rememberSaveableStateHolder().SaveableStateProvider("machine") {
-                                Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {}) { WriteConfirmation(plan, typed, "Keep running", {}, {}) }
+                                Overlay("Reboot", OverlayPlacement.BOTTOM_SHEET, {
+                                }) { WriteConfirmation(plan, typed, "Keep running", {}, {}) }
                             }
                         }
                     }

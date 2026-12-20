@@ -178,7 +178,9 @@ class ShellKeysUiTest {
             // The normal windows, and short ones, where the empty Home has no button of its own.
             for ((size, height) in listOf(ScreenshotSize.COMPACT, ScreenshotSize.EXPANDED).flatMap { listOf(it to it.height, it to 300) }) {
                 val add = if (start.clusters.isEmpty() && height > 300) HomeTags.IMPORT else ContextTags.ADD
-                ScreenshotMatrix.render(variant(size), height, windowed = true, content = { ShellScreen(state, onIntent) { Text("import") } }) {
+                ScreenshotMatrix.render(variant(size), height, windowed = true, content = {
+                    ShellScreen(state, onIntent) { Text("import") }
+                }) {
                     while (focusedControl() != add) press(Key.Tab)
                     press(Key.Enter)
                     onNodeWithText("import").assertExists()

@@ -19,10 +19,10 @@ import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * "Every 30 s" on a machine whose parts failed and on a member list that failed. A network failure may heal, so the

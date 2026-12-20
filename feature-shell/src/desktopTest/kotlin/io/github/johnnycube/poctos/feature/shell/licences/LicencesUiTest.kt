@@ -10,8 +10,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollToNode
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -57,7 +57,10 @@ class LicencesUiTest {
     fun theHeadingsAreHeadingsForAScreenReader() {
         ScreenshotMatrix.render(compact, content = { LicencesScreen(LicenceFiles.list, {}) }) {
             val headings = onAllHeadings()
-            assertTrue(headings.containsAll(listOf("Licences", "This app", "Fonts", "Glyph sets in the monospace font")), headings.toString())
+            assertTrue(
+                headings.containsAll(listOf("Licences", "This app", "Fonts", "Glyph sets in the monospace font")),
+                headings.toString(),
+            )
         }
     }
 
@@ -65,7 +68,15 @@ class LicencesUiTest {
     fun aTextIsShownWholeFromItsFirstLineToItsLast() {
         ScreenshotMatrix.render(compact, content = { LicenceTextScreen(LicenceFiles.text("talos-protos"), {}) }) {
             onNodeWithText("Mozilla Public License Version 2.0", substring = true).assertIsDisplayed()
-            onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey("block-MPL-2.0.txt-" + (LicenceBlocks.of(LicenceFiles.files.first { it.name == "MPL-2.0.txt" }.readText()).size - 1))
+            onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey(
+                "block-MPL-2.0.txt-" + (
+                    LicenceBlocks.of(
+                        LicenceFiles.files.first {
+                            it.name == "MPL-2.0.txt"
+                        }.readText(),
+                    ).size - 1
+                    ),
+            )
             onNodeWithText("This Source Code Form is \"Incompatible With Secondary Licenses\"", substring = true).assertExists()
         }
     }
@@ -98,7 +109,9 @@ class LicencesUiTest {
     fun aRowReadsNameNoteThenLicence() {
         ScreenshotMatrix.render(compact, content = { LicencesScreen(LicenceFiles.list, {}) }) {
             onNodeWithTag(LicencesTags.LIST).performScrollToKey("entry-atkinson-next")
-            val texts = onNodeWithTag(LicencesTags.row("atkinson-next")).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+            val texts = onNodeWithTag(LicencesTags.row("atkinson-next")).fetchSemanticsNode().config[SemanticsProperties.Text].map {
+                it.text
+            }
             assertEquals(listOf("Atkinson Hyperlegible Next", "The text face of the app.", "SIL Open Font License 1.1"), texts)
         }
     }
@@ -144,7 +157,9 @@ class LicencesUiTest {
             onNodeWithTag(LicencesTags.LIST).performScrollToKey("entry-bouncycastle")
             onNodeWithTag(LicencesTags.row("bouncycastle")).assertIsDisplayed()
         }
-        ScreenshotMatrix.render(compact, height = 900, width = 320, fontScale = 2f, content = { LicenceTextScreen(LicenceFiles.text("jetbrains-mono"), {}) }) {
+        ScreenshotMatrix.render(compact, height = 900, width = 320, fontScale = 2f, content = {
+            LicenceTextScreen(LicenceFiles.text("jetbrains-mono"), {})
+        }) {
             onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey("file-NerdFonts-LICENSE.txt")
             onNodeWithTag(LicencesTags.file("NerdFonts-LICENSE.txt")).assertIsDisplayed()
             onNodeWithTag(LicencesTags.TEXT_LIST).performScrollToKey("file-JetBrainsMonoNerdFont-NOTICE.txt")

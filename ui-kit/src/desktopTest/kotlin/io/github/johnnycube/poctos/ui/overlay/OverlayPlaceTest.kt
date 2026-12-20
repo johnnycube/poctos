@@ -46,7 +46,11 @@ class OverlayPlaceTest {
         for (dock in listOf(0, 80)) {
             var ready by mutableStateOf(false)
             ScreenshotMatrix.render(
-                phone, 860, 411, 1f, windowed = true,
+                phone,
+                860,
+                411,
+                1f,
+                windowed = true,
                 content = {
                     Column {
                         Box(Modifier.weight(1f)) {
@@ -77,12 +81,17 @@ class OverlayPlaceTest {
         for (dock in listOf(0, 80)) {
             var keyboard by mutableIntStateOf(0)
             ScreenshotMatrix.render(
-                phone, 860, 411, 1f, windowed = true,
+                phone,
+                860,
+                411,
+                1f,
+                windowed = true,
                 content = {
                     FakeInsets(keyboard = keyboard) {
                         Column {
                             Box(Modifier.weight(1f)) {
-                                Overlay("Reboot machine", OverlayPlacement.BOTTOM_SHEET, {}, Modifier.testTag(SHEET), heightFraction = 0.9f) {
+                                Overlay("Reboot machine", OverlayPlacement.BOTTOM_SHEET, {
+                                }, Modifier.testTag(SHEET), heightFraction = 0.9f) {
                                     Box(Modifier.fillMaxWidth().height(200.dp))
                                 }
                             }
@@ -120,7 +129,11 @@ class OverlayPlaceTest {
     private fun aboveADock(dock: () -> Dp, keyboard: Int, content: @Composable () -> Unit, block: DesktopComposeUiTest.() -> Unit) {
         drawnAt.clear()
         ScreenshotMatrix.render(
-            phone, 860, 411, 1f, windowed = true,
+            phone,
+            860,
+            411,
+            1f,
+            windowed = true,
             content = {
                 FakeInsets(keyboard = keyboard) {
                     Column {

@@ -65,7 +65,9 @@ object ApkLicences {
             when {
                 entry !in packaged -> "$entry is missing."
                 entry !in expected -> "$entry is not in ${SOURCES.joinToString(" or ")}."
-                !packaged.getValue(entry).contentEquals(expected.getValue(entry)) -> "$entry differs from its source in ${SOURCES.joinToString(" or ")}."
+                !packaged.getValue(
+                    entry,
+                ).contentEquals(expected.getValue(entry)) -> "$entry differs from its source in ${SOURCES.joinToString(" or ")}."
                 else -> null
             }
         }

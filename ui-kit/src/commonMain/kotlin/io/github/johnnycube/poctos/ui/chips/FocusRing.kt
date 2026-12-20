@@ -30,7 +30,8 @@ import androidx.compose.ui.unit.dp
  * The ring is [FocusRingWidth] wide and its outer edge lies [outset] outside the bounds: controls keep a gap between
  * their own edge and the ring; rows, which meet their neighbours, pass 0 dp and draw the ring inside.
  */
-fun Modifier.focusRing(color: Color, shape: Shape, outset: Dp = FocusRingOutset): Modifier = this then FocusRingElement(color, shape, outset)
+fun Modifier.focusRing(color: Color, shape: Shape, outset: Dp = FocusRingOutset): Modifier =
+    this then FocusRingElement(color, shape, outset)
 
 /** Width of the focus ring. */
 val FocusRingWidth: Dp = 2.dp
@@ -56,7 +57,8 @@ private data class FocusRingElement(val color: Color, val shape: Shape, val outs
     }
 }
 
-private class FocusRingNode(var color: Color, var shape: Shape, var outset: Dp) : Modifier.Node(),
+private class FocusRingNode(var color: Color, var shape: Shape, var outset: Dp) :
+    Modifier.Node(),
     FocusEventModifierNode,
     DrawModifierNode,
     CompositionLocalConsumerModifierNode {

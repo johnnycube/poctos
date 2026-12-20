@@ -192,14 +192,21 @@ abstract class CheckWriteFence : DefaultTask() {
         val answers = mutableMapOf<String, String>()
         if (problems.isEmpty()) {
             sources.forEach { source ->
-                val copy = source.copyTo(work.resolve("${source.nameWithoutExtension}/src/${source.nameWithoutExtension}.kt"), overwrite = true)
+                val copy = source.copyTo(
+                    work.resolve("${source.nameWithoutExtension}/src/${source.nameWithoutExtension}.kt"),
+                    overwrite = true,
+                )
                 val out = work.resolve("${source.nameWithoutExtension}/out")
                 val expected = FenceDiagnostics.expected(copy.name, source.readText())
                 val (output, exitCode) = compile(
                     compilerArguments.get() + listOf(
-                        "-Xrender-internal-diagnostic-names", "-no-stdlib", "-no-reflect",
-                        "-classpath", moduleClasspath.files.joinToString(File.pathSeparator) { it.path },
-                        "-d", out.path,
+                        "-Xrender-internal-diagnostic-names",
+                        "-no-stdlib",
+                        "-no-reflect",
+                        "-classpath",
+                        moduleClasspath.files.joinToString(File.pathSeparator) { it.path },
+                        "-d",
+                        out.path,
                         copy.path,
                     ),
                 )
@@ -222,7 +229,11 @@ abstract class CheckWriteFence : DefaultTask() {
                 problems.joinToString("") { "VIOLATION $it\n" }.ifEmpty { "$REPORT_OK\n" },
         )
         if (problems.isNotEmpty()) {
-            throw GradleException("The ${title.get()}'s canary failed (build-logic WriteFence.kt):\n" + problems.joinToString("\n") { "  - $it" })
+            throw GradleException(
+                "The ${title.get()}'s canary failed (build-logic WriteFence.kt):\n" + problems.joinToString("\n") {
+                    "  - $it"
+                },
+            )
         }
     }
 

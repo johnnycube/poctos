@@ -40,7 +40,8 @@ import kotlin.time.Duration.Companion.seconds
 class TalosLogTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)
-    private val factory = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window), callTimeout = 5.seconds)
+    private val factory =
+        TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window), callTimeout = 5.seconds)
 
     @AfterTest
     fun stop() = apid.close()
@@ -104,7 +105,10 @@ class TalosLogTest {
                 val (events, end) = collect(session.log("10.20.0.21", LogSource.Kernel, tailLines = tail))
                 val stream = streams.next()
                 stream.send(data("kern:    info: [2026-12-08T09:13:43.118021000Z]: virtio_net virtio1 eth0: renamed\n SUBSYSTEM=net\n"))
-                assertEquals("kern:    info: [2026-12-08T09:13:43.118021000Z]: virtio_net virtio1 eth0: renamed", (events.next() as LogEvent.Line).line.text)
+                assertEquals(
+                    "kern:    info: [2026-12-08T09:13:43.118021000Z]: virtio_net virtio1 eth0: renamed",
+                    (events.next() as LogEvent.Line).line.text,
+                )
                 assertEquals(" SUBSYSTEM=net", (events.next() as LogEvent.Line).line.text)
                 end.cancelAndJoin()
             }

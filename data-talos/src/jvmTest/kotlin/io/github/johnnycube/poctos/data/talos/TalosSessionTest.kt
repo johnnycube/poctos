@@ -49,13 +49,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.TimeSource
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import cosi.resource.Metadata as CosiMetadata
 import dev.talos.api.machine.ServiceHealth as ProtoServiceHealth
 import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
@@ -64,7 +64,8 @@ import dev.talos.api.resource.definitions.enums.MachineType as ProtoMachineType
 class TalosSessionTest {
     private val pki = TestPki()
     private val apid = FakeApid(pki)
-    private val factory = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window), callTimeout = 5.seconds)
+    private val factory =
+        TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window), callTimeout = 5.seconds)
 
     /** Holds the answer of a call that the test lets the server keep open. */
     private val answer = CountDownLatch(1)
@@ -442,11 +443,12 @@ class TalosSessionTest {
         val building = CountDownLatch(1)
         val built = CompletableDeferred<FakeTalosClient>()
         val release = CountDownLatch(1)
-        val factory = TalosSessionFactory(Dispatchers.IO, 5.seconds, TalosWriteChannels.forTests(TestWriteAuthority().window)) { _, _, _, _ ->
-            building.countDown()
-            release.await(10, TimeUnit.SECONDS)
-            FakeTalosClient().also { built.complete(it) }
-        }
+        val factory =
+            TalosSessionFactory(Dispatchers.IO, 5.seconds, TalosWriteChannels.forTests(TestWriteAuthority().window)) { _, _, _, _ ->
+                building.countDown()
+                release.await(10, TimeUnit.SECONDS)
+                FakeTalosClient().also { built.complete(it) }
+            }
         val cluster = Fixtures.cluster(endpoints = listOf(apid.endpoint)).copy(caPem = TestPki.pem(pki.ca))
         val open = launch(Dispatchers.Default) { factory.create(cluster) { Outcome.Success(identity()) } }
         assertTrue(building.await(10, TimeUnit.SECONDS))
@@ -463,8 +465,14 @@ class TalosSessionTest {
         session().use { session ->
             for (node in listOf("", "knöten", "a,b", "10.0.0.2,10.0.0.3", "a b")) {
                 val answers = listOf(
-                    session.members(node), session.version(node), session.identity(node), session.machineStatus(node), session.services(node),
-                    session.memory(node), session.loadAverage(node), session.etcdMembers(node), session.etcdStatus(node), session.disks(node),
+                    session.members(
+                        node,
+                    ),
+                    session.version(node), session.identity(node), session.machineStatus(node), session.services(node),
+                    session.memory(
+                        node,
+                    ),
+                    session.loadAverage(node), session.etcdMembers(node), session.etcdStatus(node), session.disks(node),
                     session.networkLinks(node), session.networkAddresses(node), session.mounts(node), session.kubernetesEndpoint(node),
                     session.apiServerPort(node, "cp-1"),
                 )

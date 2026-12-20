@@ -16,8 +16,14 @@ import kotlin.test.assertEquals
 class WriteDecisionsTest {
     private val target = WriteTarget("10.0.0.21", "talos-worker-1.lab", controlPlane = false)
     private val lab = Fixtures.cluster(id = "lab", endpoints = listOf("cp-1.lab")).copy(caFingerprint = CaFingerprint("ab".repeat(32)))
-    private val labAgain = Fixtures.cluster(id = "lab-2", endpoints = listOf("https://cp-1.lab:50000/")).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
-    private val garage = Fixtures.cluster(id = "garage", endpoints = listOf("cp-1.garage")).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
+    private val labAgain = Fixtures.cluster(
+        id = "lab-2",
+        endpoints = listOf("https://cp-1.lab:50000/"),
+    ).copy(caFingerprint = CaFingerprint("cd".repeat(32)))
+    private val garage = Fixtures.cluster(
+        id = "garage",
+        endpoints = listOf("cp-1.garage"),
+    ).copy(caFingerprint = CaFingerprint("ef".repeat(32)))
 
     /** A read-only registration next to an admin one of the same server: a write through either asks what both ask. */
     @Test
@@ -43,8 +49,16 @@ class WriteDecisionsTest {
         MachineActionKind.entries.forEach { kind ->
             val own = WriteDecisions.friction(kind, target)
             assertEquals(own, WriteDecisions.friction(kind, target, lab, emptyList()), "$kind, the cluster alone")
-            assertEquals(own, WriteDecisions.friction(kind, target, lab, listOf(lab, labAgain, garage)), "$kind, with a second registration")
-            assertEquals(own, WriteDecisions.friction(kind, target, labAgain, listOf(lab, labAgain, garage)), "$kind, through the second one")
+            assertEquals(
+                own,
+                WriteDecisions.friction(kind, target, lab, listOf(lab, labAgain, garage)),
+                "$kind, with a second registration",
+            )
+            assertEquals(
+                own,
+                WriteDecisions.friction(kind, target, labAgain, listOf(lab, labAgain, garage)),
+                "$kind, through the second one",
+            )
         }
     }
 

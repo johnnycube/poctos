@@ -369,7 +369,20 @@ class AppLockTest {
     @Test
     fun `a lock cancels the requests in flight before it closes their session`() = runTest {
         val immediate = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
-        val lock = AppLock(UnlockApp(vault, sessions), LockApp(sessions, vault, TestWriteAuthority().window), vault.state, time, immediate, TestWriteAuthority().window, {})
+        val lock =
+            AppLock(
+                UnlockApp(
+                    vault,
+                    sessions,
+                ),
+                LockApp(sessions, vault, TestWriteAuthority().window),
+                vault.state,
+                time,
+                immediate,
+                TestWriteAuthority().window,
+                {
+                },
+            )
         lock.unlock()
         assertEquals(LockState.Unlocked, lock.state.value)
         val prod = ClusterId("prod")
@@ -404,7 +417,20 @@ class AppLockTest {
                 return vault.unlock()
             }
         }
-        val lock = AppLock(UnlockApp(slowVault, sessions), LockApp(sessions, vault, TestWriteAuthority().window), vault.state, time, backgroundScope, TestWriteAuthority().window, {})
+        val lock =
+            AppLock(
+                UnlockApp(
+                    slowVault,
+                    sessions,
+                ),
+                LockApp(sessions, vault, TestWriteAuthority().window),
+                vault.state,
+                time,
+                backgroundScope,
+                TestWriteAuthority().window,
+                {
+                },
+            )
         lock.unlock()
         runCurrent()
         assertEquals(LockState.Unlocking, lock.state.value)
@@ -438,7 +464,20 @@ class AppLockTest {
                 return vault.unlock()
             }
         }
-        val lock = AppLock(UnlockApp(counting, slowSessions), LockApp(slowSessions, vault, TestWriteAuthority().window), vault.state, time, backgroundScope, TestWriteAuthority().window, {})
+        val lock =
+            AppLock(
+                UnlockApp(
+                    counting,
+                    slowSessions,
+                ),
+                LockApp(slowSessions, vault, TestWriteAuthority().window),
+                vault.state,
+                time,
+                backgroundScope,
+                TestWriteAuthority().window,
+                {
+                },
+            )
         lock.unlock()
         runCurrent()
         assertEquals(LockState.Unlocked, lock.state.value)
@@ -490,7 +529,20 @@ class AppLockTest {
                 return vault.unlock()
             }
         }
-        val lock = AppLock(UnlockApp(counting, sessions), LockApp(sessions, vault, TestWriteAuthority().window), vault.state, time, backgroundScope, TestWriteAuthority().window, {})
+        val lock =
+            AppLock(
+                UnlockApp(
+                    counting,
+                    sessions,
+                ),
+                LockApp(sessions, vault, TestWriteAuthority().window),
+                vault.state,
+                time,
+                backgroundScope,
+                TestWriteAuthority().window,
+                {
+                },
+            )
         vault.unlockResult = Outcome.Failure(TalosFailure.AuthenticationCancelled)
         lock.unlockOnResume()
         runCurrent()

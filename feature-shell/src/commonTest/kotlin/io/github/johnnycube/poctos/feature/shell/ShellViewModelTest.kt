@@ -91,7 +91,9 @@ class ShellViewModelTest {
      */
     @Test
     fun homeShowsTheAddressDialledForAnEndpointWrittenAsAUrl() = runTest {
-        clusters.save(Fixtures.cluster(id = "urls", name = "urls", endpoints = listOf("https://cp-1.lab", "https://[fd00::1]:50000/", "10.0.0.3")))
+        clusters.save(
+            Fixtures.cluster(id = "urls", name = "urls", endpoints = listOf("https://cp-1.lab", "https://[fd00::1]:50000/", "10.0.0.3")),
+        )
         val row = viewModel().state.value.clusters.single { it.badge.name == "urls" }
         assertEquals(listOf("cp-1.lab:443", "[fd00::1]:50000", "10.0.0.3"), row.endpoints)
     }

@@ -42,10 +42,12 @@ fun PoctosTheme(variant: ThemeVariant = ThemeVariant.DARK, content: @Composable 
 
 object PoctosTheme {
     val colors: PoctosColors
-        @Composable @ReadOnlyComposable get() = LocalPoctosColors.current
+        @Composable @ReadOnlyComposable
+        get() = LocalPoctosColors.current
 
     val type: PoctosType
-        @Composable @ReadOnlyComposable get() = LocalPoctosType.current
+        @Composable @ReadOnlyComposable
+        get() = LocalPoctosType.current
 }
 
 /**

@@ -35,7 +35,13 @@ class TalosIdentityTest {
         val (keys, certificate) = pki.client("os:operator")
         val identity = VaultSecret.TalosIdentity(TestPki.pem(certificate), SecretValue(TestPki.goEd25519KeyPem(keys)))
         val cluster = Fixtures.cluster(endpoints = listOf(apid.endpoint)).copy(caPem = TestPki.pem(pki.ca))
-        val created = TalosSessionFactory(Dispatchers.IO, TalosWriteChannels.forTests(TestWriteAuthority().window), callTimeout = 5.seconds).create(cluster) { Outcome.Success(identity) }
+        val created = TalosSessionFactory(
+            Dispatchers.IO,
+            TalosWriteChannels.forTests(TestWriteAuthority().window),
+            callTimeout = 5.seconds,
+        ).create(cluster) {
+            Outcome.Success(identity)
+        }
         return (created as Outcome.Success).value
     }
 

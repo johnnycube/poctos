@@ -29,7 +29,9 @@ class WriteFenceReportsTest {
         val bad = modules.flatMap { name ->
             val lines = report(name, "compile-classpaths.txt")
             val expected = System.getProperty("$APP.fence.compilations.$name").orEmpty().split(',').filter { it.isNotEmpty() }.sorted()
-            val judged = lines.filter { it.startsWith("compilation ") }.map { it.removePrefix("compilation ").substringBefore(' ') }.sorted()
+            val judged = lines.filter {
+                it.startsWith("compilation ")
+            }.map { it.removePrefix("compilation ").substringBefore(' ') }.sorted()
             buildList {
                 when {
                     lines.firstOrNull() != "build-id: $id" -> add("$name: no report of this build")
@@ -39,7 +41,12 @@ class WriteFenceReportsTest {
             }
         }
         assertEquals(emptyList(), bad)
-        assertTrue(modules.count { System.getProperty("$APP.fence.compilations.$it").orEmpty().isNotEmpty() } > MIN_MODULES, "modules that compile code")
+        assertTrue(
+            modules.count {
+                System.getProperty("$APP.fence.compilations.$it").orEmpty().isNotEmpty()
+            } > MIN_MODULES,
+            "modules that compile code",
+        )
     }
 
     /**

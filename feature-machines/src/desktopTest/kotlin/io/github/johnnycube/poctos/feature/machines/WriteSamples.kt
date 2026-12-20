@@ -21,9 +21,9 @@ import io.github.johnnycube.poctos.domain.write.TypedText
 import io.github.johnnycube.poctos.domain.write.WriteFriction
 import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.navigation.Route
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 
@@ -39,13 +39,17 @@ object WriteSamples {
     private val controlPlaneTarget = WriteTarget(controlPlane.node, controlPlane.hostname, controlPlane.controlPlane)
 
     val closed = MachineWritesState(worker, access = WriteAccess(DemoTalos.homelab.name, listOf("os:admin"), everything, windowLeft = null))
+
     /** Nothing can be sent to this machine, whatever the role. */
     val unaskable = closed.copy(route = MachineSamples.unaskable.route)
     val open = closed.copy(access = closed.access!!.copy(windowLeft = 9.minutes + 12.seconds))
-    val reader = MachineWritesState(worker, access = WriteAccess(DemoTalos.homelab.name, listOf("os:reader"), emptySet(), windowLeft = null))
+    val reader =
+        MachineWritesState(worker, access = WriteAccess(DemoTalos.homelab.name, listOf("os:reader"), emptySet(), windowLeft = null))
     val promptFailed = closed.copy(windowNotice = WindowRequest.Failed(TalosFailure.VaultKeyInvalidated))
 
-    private val unknownReboot = LastWrite("attempt-1", Instant.parse("2026-12-08T14:02:00Z"), MachineActionKind.REBOOT, ActionOutcome.UNKNOWN, "TIMEOUT")
+    private val unknownReboot =
+        LastWrite("attempt-1", Instant.parse("2026-12-08T14:02:00Z"), MachineActionKind.REBOOT, ActionOutcome.UNKNOWN, "TIMEOUT")
+
     /** Three minutes after [unknownReboot]. */
     val clock = object : Clock {
         override fun now(): Instant = Instant.parse("2026-12-08T14:05:00Z")
@@ -81,16 +85,21 @@ object WriteSamples {
         access = open.access,
         sheet = WriteSheet(MachineActionKind.REBOOT, ready(MachineActionKind.REBOOT, controlPlaneTarget, EtcdRisk.Remaining(3, 2))),
     )
+
     /** One of three members is down already, so a second one may not go. */
     val controlPlaneQuorum = controlPlaneReboot.copy(
         sheet = WriteSheet(MachineActionKind.SHUTDOWN, WritePlan.Refused(EtcdRisk.Remaining(voting = 3, remaining = 1))),
     )
-    val onlyControlPlane = controlPlaneReboot.copy(sheet = WriteSheet(MachineActionKind.REBOOT, WritePlan.Refused(EtcdRisk.OnlyControlPlane)))
+    val onlyControlPlane = controlPlaneReboot.copy(
+        sheet = WriteSheet(MachineActionKind.REBOOT, WritePlan.Refused(EtcdRisk.OnlyControlPlane)),
+    )
+
     /** A member went down between the sheet and the send. */
     val etcdNotSent = controlPlaneReboot.copy(
         sheet = null,
         progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.ETCD_QUORUM)),
     )
+
     /** The address now answers as another machine. */
     val otherMachine = open.copy(
         sheet = WriteSheet(MachineActionKind.SHUTDOWN, WritePlan.OtherMachine(worker.node, worker.hostname, "talos-cp-1")),
@@ -109,7 +118,12 @@ object WriteSamples {
         sheet = WriteSheet(MachineActionKind.REBOOT, ready(MachineActionKind.REBOOT, previousUnknown = unknownReboot)),
     )
 
-    private fun following(kind: MachineActionKind, step: FollowStep, stage: MachineStage? = null, failure: TalosFailure? = null) = FollowState(
+    private fun following(
+        kind: MachineActionKind,
+        step: FollowStep,
+        stage: MachineStage? = null,
+        failure: TalosFailure? = null,
+    ) = FollowState(
         action = kind,
         startedAt = mark,
         step = step,
@@ -123,11 +137,41 @@ object WriteSamples {
     private val away = TalosFailure.Unreachable("connection refused")
 
     val sending = open.copy(progress = WriteProgress(MachineActionKind.REBOOT))
-    val leaving = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = accepted, follow = following(MachineActionKind.REBOOT, FollowStep.LEAVING, MachineStage.REBOOTING)))
-    val outOfReach = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = accepted, follow = following(MachineActionKind.REBOOT, FollowStep.OUT_OF_REACH, failure = away)))
-    val settling = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = accepted, follow = following(MachineActionKind.REBOOT, FollowStep.SETTLING, MachineStage.RUNNING)))
-    val back = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = accepted, follow = following(MachineActionKind.REBOOT, FollowStep.BACK, MachineStage.RUNNING)))
-    val off = open.copy(progress = WriteProgress(MachineActionKind.SHUTDOWN, result = accepted, follow = following(MachineActionKind.SHUTDOWN, FollowStep.OFF, failure = away)))
+    val leaving = open.copy(
+        progress = WriteProgress(
+            MachineActionKind.REBOOT,
+            result = accepted,
+            follow = following(MachineActionKind.REBOOT, FollowStep.LEAVING, MachineStage.REBOOTING),
+        ),
+    )
+    val outOfReach = open.copy(
+        progress = WriteProgress(
+            MachineActionKind.REBOOT,
+            result = accepted,
+            follow = following(MachineActionKind.REBOOT, FollowStep.OUT_OF_REACH, failure = away),
+        ),
+    )
+    val settling = open.copy(
+        progress = WriteProgress(
+            MachineActionKind.REBOOT,
+            result = accepted,
+            follow = following(MachineActionKind.REBOOT, FollowStep.SETTLING, MachineStage.RUNNING),
+        ),
+    )
+    val back = open.copy(
+        progress = WriteProgress(
+            MachineActionKind.REBOOT,
+            result = accepted,
+            follow = following(MachineActionKind.REBOOT, FollowStep.BACK, MachineStage.RUNNING),
+        ),
+    )
+    val off = open.copy(
+        progress = WriteProgress(
+            MachineActionKind.SHUTDOWN,
+            result = accepted,
+            follow = following(MachineActionKind.SHUTDOWN, FollowStep.OFF, failure = away),
+        ),
+    )
     val maybeOff = open.copy(
         progress = WriteProgress(
             MachineActionKind.SHUTDOWN,
@@ -177,10 +221,16 @@ object WriteSamples {
     )
     val backHidden = hidden(back)
     val lateHidden = hidden(noRestartSeen)
-    val refused = open.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.Refused(TalosFailure.PermissionDenied("not authorized"))))
+    val refused = open.copy(
+        progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.Refused(TalosFailure.PermissionDenied("not authorized"))),
+    )
     val unknown = open.copy(
         lastWrite = unknownReboot,
-        progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.Unknown("TIMEOUT"), follow = following(MachineActionKind.REBOOT, FollowStep.OUT_OF_REACH, failure = away)),
+        progress = WriteProgress(
+            MachineActionKind.REBOOT,
+            result = WriteResult.Unknown("TIMEOUT"),
+            follow = following(MachineActionKind.REBOOT, FollowStep.OUT_OF_REACH, failure = away),
+        ),
     )
     val notSent = closed.copy(progress = WriteProgress(MachineActionKind.REBOOT, result = WriteResult.NotSent(NotSentReason.WINDOW_CLOSED)))
     val serverChanged = open.copy(

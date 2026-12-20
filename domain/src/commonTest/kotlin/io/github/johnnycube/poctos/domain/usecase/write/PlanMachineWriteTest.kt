@@ -51,7 +51,10 @@ class PlanMachineWriteTest {
         assertEquals(EtcdRisk.Remaining(voting = 3, remaining = 2), ready.etcd)
         val cps = listOf("10.20.0.11", "10.20.0.12", "10.20.0.13")
         assertEquals(
-            setOf<Pair<TalosCall, String?>>(TalosCall.IDENTITY to WriteKit.controlPlane.node, TalosCall.MEMBERS to WriteKit.controlPlane.node) +
+            setOf<Pair<TalosCall, String?>>(
+                TalosCall.IDENTITY to WriteKit.controlPlane.node,
+                TalosCall.MEMBERS to WriteKit.controlPlane.node,
+            ) +
                 cps.map { TalosCall.ETCD_STATUS to it } + cps.drop(1).map { TalosCall.MACHINE_STATUS to it } +
                 (TalosCall.ETCD_MEMBERS to WriteKit.controlPlane.node),
             kit.session.calls.toSet(),
@@ -155,7 +158,10 @@ class PlanMachineWriteTest {
 
     private fun down(node: String) {
         kit.session.machines[node] = kit.session.machines.getValue(node).copy(
-            failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host"), TalosCall.ETCD_MEMBERS to TalosFailure.Unreachable("no route to host")),
+            failures = mapOf(
+                TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host"),
+                TalosCall.ETCD_MEMBERS to TalosFailure.Unreachable("no route to host"),
+            ),
         )
     }
 
@@ -172,7 +178,8 @@ class PlanMachineWriteTest {
         val machines = kit.session.machines
         machines.remove("10.20.0.12")
         machines.remove("10.20.0.13")
-        machines[WriteKit.controlPlane.node] = machines.getValue(WriteKit.controlPlane.node).let { it.copy(etcdMembers = it.etcdMembers.take(1)) }
+        machines[WriteKit.controlPlane.node] =
+            machines.getValue(WriteKit.controlPlane.node).let { it.copy(etcdMembers = it.etcdMembers.take(1)) }
     }
 
     /** Without a session the node cannot be asked who it is, so there is no sheet to confirm. */
@@ -290,7 +297,10 @@ class PlanMachineWriteTest {
 
     @Test
     fun anUnknownClusterFails() = runTest {
-        assertEquals(WritePlan.Failed(TalosFailure.UnknownCluster(ClusterId("x"))), plan(ClusterId("x"), WriteKit.worker, MachineActionKind.REBOOT))
+        assertEquals(
+            WritePlan.Failed(TalosFailure.UnknownCluster(ClusterId("x"))),
+            plan(ClusterId("x"), WriteKit.worker, MachineActionKind.REBOOT),
+        )
     }
 
     @Test
@@ -298,7 +308,13 @@ class PlanMachineWriteTest {
         kit.openWindow()
         val at = Instant.parse("2026-12-08T14:02:00Z")
         kit.log.append(
-            ActionLogEntry(at, "a1", kit.cluster.id, "homelab", listOf("os:admin"), WriteKit.worker.node, "talos-worker-1", MachineActionKind.REBOOT, ActionOutcome.STARTED, null),
+            ActionLogEntry(
+                at, "a1", kit.cluster.id, "homelab",
+                listOf(
+                    "os:admin",
+                ),
+                WriteKit.worker.node, "talos-worker-1", MachineActionKind.REBOOT, ActionOutcome.STARTED, null,
+            ),
         )
         val ready = assertIs<WritePlan.Ready>(plan(kit.cluster.id, WriteKit.worker, MachineActionKind.REBOOT))
         assertEquals("a1", ready.previousUnknown?.attempt)

@@ -35,7 +35,9 @@ class LicenceCatalogueTest {
         assertNull(LicenceCatalogue.parse("not json"))
         assertNull(LicenceCatalogue.parse("{}"))
         assertNull(LicenceCatalogue.parse("""{"entries": [{"id": "x"}]}"""))
-        assertNull(LicenceCatalogue.parse("""{"entries": [{"id": "x", "group": "other", "name": "X", "licence": "L", "texts": ["a.txt"]}]}"""))
+        assertNull(
+            LicenceCatalogue.parse("""{"entries": [{"id": "x", "group": "other", "name": "X", "licence": "L", "texts": ["a.txt"]}]}"""),
+        )
         assertNull(LicenceCatalogue.parse("""{"entries": [{"id": "x", "group": "fonts", "name": "X", "licence": "L", "texts": []}]}"""))
     }
 

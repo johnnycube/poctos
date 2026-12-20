@@ -130,7 +130,9 @@ class AddClusterScreenshotTest {
 
     /** After a scan the contexts step says first to close the QR code. */
     @Test
-    fun contextsScanned() = ScreenshotMatrix.capture("add-contexts-scanned") { AddClusterScreen(AddClusterSamples.contextsScanned, {}, {}, {}) }
+    fun contextsScanned() = ScreenshotMatrix.capture("add-contexts-scanned") {
+        AddClusterScreen(AddClusterSamples.contextsScanned, {}, {}, {})
+    }
 
     /** After the unlock, what a lock left of the import. */
     @Test

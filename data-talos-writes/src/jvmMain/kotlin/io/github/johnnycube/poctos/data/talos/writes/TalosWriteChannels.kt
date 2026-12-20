@@ -72,7 +72,9 @@ interface WriteConnection {
  * What the user sees when talos-kmp's path guard refused to send a write (`TalosFenceRefusedException`, a fault of the
  * library): nothing went out.
  */
-internal val LIBRARY_REFUSED: TalosFailure = TalosFailure.Unexpected("talos-kmp refused to send the write, a fault of the library; nothing was sent")
+internal val LIBRARY_REFUSED: TalosFailure = TalosFailure.Unexpected(
+    "talos-kmp refused to send the write, a fault of the library; nothing was sent",
+)
 
 /** The action log's word for [LIBRARY_REFUSED]. */
 internal const val LIBRARY_REFUSED_DETAIL = "LIBRARY_REFUSED"

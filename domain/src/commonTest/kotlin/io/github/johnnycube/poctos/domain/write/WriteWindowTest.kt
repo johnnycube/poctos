@@ -249,6 +249,8 @@ class WriteWindowTest {
         stored.endpoints.forEach { assertTrue(ticket.server.admits(ConfirmedServer.normalised(it)!!), it) }
         assertFalse(ticket.server.admits("10.9.9.9:50000"))
         // A forged ticket for a cluster its window does not know goes nowhere.
-        stored.endpoints.forEach { assertFalse(TestWriteAuthority(time).ticket(garage, reboot).server.admits(ConfirmedServer.normalised(it)!!)) }
+        stored.endpoints.forEach {
+            assertFalse(TestWriteAuthority(time).ticket(garage, reboot).server.admits(ConfirmedServer.normalised(it)!!))
+        }
     }
 }

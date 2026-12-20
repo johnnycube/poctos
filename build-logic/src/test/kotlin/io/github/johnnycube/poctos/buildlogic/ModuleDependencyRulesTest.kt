@@ -154,10 +154,20 @@ class ModuleDependencyRulesTest {
 
     @Test
     fun `the write channel depends on the domain alone among the app's modules`() {
-        assertEquals(emptyList(), ModuleDependencyRules.violations(":data-talos-writes", listOf(project("commonMainImplementation", ":domain"))))
-        assertEquals(emptyList(), ModuleDependencyRules.violations(":data-talos-writes", listOf(project("jvmTestImplementation", ":domain-testing"))))
+        assertEquals(
+            emptyList(),
+            ModuleDependencyRules.violations(":data-talos-writes", listOf(project("commonMainImplementation", ":domain"))),
+        )
+        assertEquals(
+            emptyList(),
+            ModuleDependencyRules.violations(":data-talos-writes", listOf(project("jvmTestImplementation", ":domain-testing"))),
+        )
         listOf(":data-talos", ":data-db", ":ui-kit", ":navigation", ":feature-machines").forEach {
-            assertEquals(1, ModuleDependencyRules.violations(":data-talos-writes", listOf(project("commonMainImplementation", it))).size, it)
+            assertEquals(
+                1,
+                ModuleDependencyRules.violations(":data-talos-writes", listOf(project("commonMainImplementation", it))).size,
+                it,
+            )
         }
     }
 
@@ -165,8 +175,19 @@ class ModuleDependencyRulesTest {
     fun `only the write channel declares the writes artifact, in no configuration of any other module`() {
         val writes = external("commonMainImplementation", "io.github.johnnycube:talos-kmp-writes")
         assertEquals(emptyList(), ModuleDependencyRules.violations(":data-talos-writes", listOf(writes)))
-        assertEquals(emptyList(), ModuleDependencyRules.violations(":data-talos-writes", listOf(external("jvmMainImplementation", "io.github.johnnycube:talos-kmp-client"))))
-        listOf("commonMainImplementation", "jvmTestImplementation", "commonTestImplementation", "jvmMainCompileOnly").forEach { configuration ->
+        assertEquals(
+            emptyList(),
+            ModuleDependencyRules.violations(
+                ":data-talos-writes",
+                listOf(external("jvmMainImplementation", "io.github.johnnycube:talos-kmp-client")),
+            ),
+        )
+        listOf(
+            "commonMainImplementation",
+            "jvmTestImplementation",
+            "commonTestImplementation",
+            "jvmMainCompileOnly",
+        ).forEach { configuration ->
             val violations = ModuleDependencyRules.violations(":data-talos", listOf(writes.copy(configuration = configuration)))
             assertEquals(1, violations.size, configuration)
             assertTrue("Only data-talos-writes may use talos-kmp's writes" in violations.single(), violations.single())
@@ -174,7 +195,9 @@ class ModuleDependencyRulesTest {
         val platform = external("jvmMainImplementation", "io.github.johnnycube:talos-kmp-writes-jvm")
         assertEquals(1, ModuleDependencyRules.violations(":data-talos", listOf(platform)).size)
         assertEquals(1, ModuleDependencyRules.violations(":app-android", listOf(writes.copy(configuration = "implementation"))).size)
-        assertTrue(ModuleDependencyRules.isWritesArtifact("talos-kmp-writes") && !ModuleDependencyRules.isWritesArtifact("talos-kmp-writesx"))
+        assertTrue(
+            ModuleDependencyRules.isWritesArtifact("talos-kmp-writes") && !ModuleDependencyRules.isWritesArtifact("talos-kmp-writesx"),
+        )
     }
 
     @Test

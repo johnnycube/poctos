@@ -181,9 +181,13 @@ class SendMachineWrite private constructor(
                 }
             }
             // In time or not at all: another write's turn, a log that hangs and slow nodes together outlast no ticket.
-            val risk = if (!target.controlPlane) null else withTimeoutOrNull(JUDGE_BOUND) {
-                turn.take()
-                EtcdRisk.of(session, target, log, seen, machine.cluster, clock.now())
+            val risk = if (!target.controlPlane) {
+                null
+            } else {
+                withTimeoutOrNull(JUDGE_BOUND) {
+                    turn.take()
+                    EtcdRisk.of(session, target, log, seen, machine.cluster, clock.now())
+                }
             }
             if (target.controlPlane && risk?.refused != false) {
                 return withContext(NonCancellable) {

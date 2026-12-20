@@ -233,7 +233,8 @@ class DesignSystemScreenshotTest {
                             RowAction(onClick = {}, label = colors.textMuted, modifier = focused) { Text("Remove") }
                         }
                         "row" -> SampleRow("talos-cp-1", "10.20.0.11", rowModifier = focused) {}
-                        "chip" -> ContextChip(description = "homelab", onClick = {}, modifier = focused) { Text("homelab", style = PoctosTheme.type.code) }
+                        "chip" -> ContextChip(description = "homelab", onClick = {
+                        }, modifier = focused) { Text("homelab", style = PoctosTheme.type.code) }
                         "destructive" -> DestructiveButton(onClick = {}, modifier = focused) { Text("Remove") }
                         else -> IconAction(PoctosIcons.Refresh, "Refresh", onClick = {}, modifier = focused)
                     }

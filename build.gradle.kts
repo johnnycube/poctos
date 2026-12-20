@@ -120,7 +120,8 @@ class ModelRead<T : Any>(private val users: List<String>, private val read: () -
     }
 
     /** At execution time: the value taken, never a read of the model. */
-    fun taken(): T = value.get() ?: throw GradleException("The build's model was not read before the tasks ran: the root build file's wiring is broken")
+    fun taken(): T =
+        value.get() ?: throw GradleException("The build's model was not read before the tasks ran: the root build file's wiring is broken")
 }
 val modelReads = mutableListOf<ModelRead<*>>()
 fun <T : Any> modelRead(users: List<String>, read: () -> T): ModelRead<T> = ModelRead(users, read).also { modelReads += it }
@@ -157,8 +158,12 @@ subprojects {
 // is reviewed by hand.
 val thisBuild = java.util.UUID.randomUUID().toString()
 val kotlinOrAndroid = listOf(
-    "org.jetbrains.kotlin.multiplatform", "org.jetbrains.kotlin.jvm", "org.jetbrains.kotlin.android",
-    "com.android.application", "com.android.library", "com.android.kotlin.multiplatform.library",
+    "org.jetbrains.kotlin.multiplatform",
+    "org.jetbrains.kotlin.jvm",
+    "org.jetbrains.kotlin.android",
+    "com.android.application",
+    "com.android.library",
+    "com.android.kotlin.multiplatform.library",
 )
 // What the main compilations of each module that compiles code read, by module folder and reader: the same providers
 // the module's check gets, held here, where no module reaches them.
@@ -342,6 +347,7 @@ val fenceMainOutputs = sortedMapOf<String, MutableList<FileCollection>>()
 // The archives each module's main targets pack from that output: a target's own artifact task (`jvmJar`) and an Android
 // AAR bundle not named like a test. A project's resolved artifact explains a file only as one of these or a main output.
 val fenceMainArchives = sortedMapOf<String, () -> List<File>>()
+
 // All three as one module reads them, by module: taken on the build's thread when the graph is ready, as plain paths,
 // because a check reads every module's and must not reach into another module's tasks while tasks run. Reading them
 // realises every module's main compile and archive tasks there, so each path is the one the build uses.
@@ -367,7 +373,10 @@ val fencePlatformRoots = run {
 val moduleFolders = subprojects.associate { it.name to it.projectDir.absolutePath }
 val fenceCompilations = sortedMapOf<String, MutableList<String>>()
 val fenceChecks = mutableListOf<String>()
-val gatewayModules = subprojects.filter { io.github.johnnycube.poctos.buildlogic.ModuleKind.of(it.name) in io.github.johnnycube.poctos.buildlogic.ModuleKind.GATEWAYS }.map { it.name }.sorted()
+val gatewayModules = subprojects.filter {
+    io.github.johnnycube.poctos.buildlogic.ModuleKind.of(it.name) in
+        io.github.johnnycube.poctos.buildlogic.ModuleKind.GATEWAYS
+}.map { it.name }.sorted()
 subprojects {
     val module = this
     val kind = io.github.johnnycube.poctos.buildlogic.ModuleKind.of(name)
@@ -394,9 +403,12 @@ subprojects {
     // `debugAndroidTest`); every other one, a variant, a shared set's metadata or the desktop's `dev`, is judged as main.
     fun isTest(compilation: org.jetbrains.kotlin.gradle.plugin.KotlinCompilation<*>): Boolean =
         io.github.johnnycube.poctos.buildlogic.CompileClasspathRules.isTestNamed(compilation.name)
+
     // A compilation's compiler arguments, every marker it enables spelled as a flag, from its task and its source sets,
     // and the typed option that silences warnings as the flag it stands for.
-    fun argumentsOf(compilation: org.jetbrains.kotlin.gradle.plugin.KotlinCompilation<*>): List<String> = compilation.compileTaskProvider.get().compilerOptions.let { options ->
+    fun argumentsOf(
+        compilation: org.jetbrains.kotlin.gradle.plugin.KotlinCompilation<*>,
+    ): List<String> = compilation.compileTaskProvider.get().compilerOptions.let { options ->
         val silenced = listOfNotNull("-nowarn".takeIf { options.suppressWarnings.get() })
         val optIns = options.optIn.get() + compilation.allKotlinSourceSets.flatMap { it.languageSettings.optInAnnotationsInUse }
         silenced + options.freeCompilerArgs.get() + optIns.map { "-opt-in=$it" }
@@ -404,7 +416,13 @@ subprojects {
     val ownMainOutputs = fenceMainOutputs.getOrPut(name) { mutableListOf() }
     fenceMainArchives[name] = {
         tasks.withType<org.gradle.api.tasks.bundling.AbstractArchiveTask>()
-            .filter { it.name in mainArchiveTasks || (Regex("bundle\\w*Aar").matches(it.name) && !io.github.johnnycube.poctos.buildlogic.CompileClasspathRules.isTestNamed(it.name)) }
+            .filter {
+                it.name in mainArchiveTasks ||
+                    (
+                        Regex("bundle\\w*Aar").matches(it.name) &&
+                            !io.github.johnnycube.poctos.buildlogic.CompileClasspathRules.isTestNamed(it.name)
+                        )
+            }
             .map { it.archiveFile.get().asFile }
     }
     val classpaths = tasks.register<io.github.johnnycube.poctos.buildlogic.CheckCompileClasspaths>("checkCompileClasspaths") {
@@ -457,7 +475,8 @@ subprojects {
                         val incoming = resolved.incoming
                         val graph = incoming.resolutionResult.allComponents.filterNot { component ->
                             val id = component.id
-                            id is org.gradle.api.artifacts.component.ProjectComponentIdentifier && id.build.buildPath == ":" && id.projectPath == module.path
+                            id is org.gradle.api.artifacts.component.ProjectComponentIdentifier && id.build.buildPath == ":" &&
+                                id.projectPath == module.path
                         }.map { component ->
                             val id = component.id as? org.gradle.api.artifacts.component.ProjectComponentIdentifier
                             io.github.johnnycube.poctos.buildlogic.ResolvedModule(
@@ -465,7 +484,9 @@ subprojects {
                                 build = id?.build?.buildPath,
                                 project = id?.projectPath,
                                 variants = component.variants.map { it.displayName },
-                                capabilities = component.variants.flatMap { variant -> variant.capabilities.map { "${it.group}:${it.name}" } },
+                                capabilities = component.variants.flatMap { variant ->
+                                    variant.capabilities.map { "${it.group}:${it.name}" }
+                                },
                                 requested = component.dependents.map { it.requested.displayName }.distinct().sorted(),
                             )
                         }
@@ -474,7 +495,10 @@ subprojects {
                         val classes = org.gradle.api.attributes.Attribute.of("artifactType", String::class.java)
                         val views = listOfNotNull(
                             incoming.artifactView { isLenient = true },
-                            incoming.artifactView { isLenient = true; attributes { attribute(classes, "android-classes-jar") } }.takeIf { android },
+                            incoming.artifactView {
+                                isLenient = true
+                                attributes { attribute(classes, "android-classes-jar") }
+                            }.takeIf { android },
                         )
                         val artifacts = views.flatMap { it.artifacts.artifacts }.map { artifact ->
                             val id = artifact.id.componentIdentifier
@@ -483,7 +507,8 @@ subprojects {
                                 file = artifact.file.absolutePath,
                                 component = when (id) {
                                     is org.gradle.api.artifacts.component.ModuleComponentIdentifier -> "${id.group}:${id.module}"
-                                    is org.gradle.api.artifacts.component.ProjectComponentIdentifier -> "${id.build.buildPath} ${id.projectPath}"
+                                    is org.gradle.api.artifacts.component.ProjectComponentIdentifier ->
+                                        "${id.build.buildPath} ${id.projectPath}"
                                     else -> ""
                                 },
                                 build = project?.build?.buildPath,

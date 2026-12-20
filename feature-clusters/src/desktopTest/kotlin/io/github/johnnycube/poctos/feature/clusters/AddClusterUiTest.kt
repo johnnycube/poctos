@@ -46,11 +46,11 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.assertWhole
 import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import kotlinx.coroutines.Dispatchers
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.Dispatchers
 
 class AddClusterUiTest {
     private val compact = ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK)
@@ -199,7 +199,9 @@ class AddClusterUiTest {
             "the machines directly and needs a talosconfig with a client certificate. Ask the Omni admin for one, or use a " +
             "cluster you reach directly."
         val intents = mutableListOf<AddClusterIntent>()
-        ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.contextsOmni, intents::add, {}, {}) }) {
+        ScreenshotMatrix.render(compact, height = 1600, content = {
+            AddClusterScreen(AddClusterSamples.contextsOmni, intents::add, {}, {})
+        }) {
             onNodeWithText(reason).assertExists()
             onNodeWithText("The context has no CA.").assertDoesNotExist()
             onNodeWithText("break-glass", substring = true, ignoreCase = true).assertDoesNotExist()
@@ -219,7 +221,10 @@ class AddClusterUiTest {
     fun aContextRoutedThroughOmniSaysSoInOneReason() {
         val reason = "This context names an Omni cluster to route through. poctos connects to the machines directly, so it cannot " +
             "use this context. Ask for a talosconfig without Omni routing."
-        val routed = Fixtures.omniContext(name = "routed", endpoints = listOf("omni.invalid:443")).copy(issues = listOf(ImportIssue.ROUTES_THROUGH_OMNI))
+        val routed = Fixtures.omniContext(
+            name = "routed",
+            endpoints = listOf("omni.invalid:443"),
+        ).copy(issues = listOf(ImportIssue.ROUTES_THROUGH_OMNI))
         val state = AddClusterSamples.contextsOmni.copy(contexts = listOf(routed) + AddClusterSamples.contextsOmni.contexts.drop(1))
         ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(state, {}, {}, {}) }) {
             onNodeWithText(reason).assertExists()
@@ -346,7 +351,10 @@ class AddClusterUiTest {
     @Test
     fun anImportALockCutShortSaysWhatWasStored() {
         ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(AddClusterSamples.importCutSome, {}, {}, {}) }) {
-            onNodeWithText("stored only some of the clusters. For the others, import the talosconfig again", substring = true).assertExists()
+            onNodeWithText(
+                "stored only some of the clusters. For the others, import the talosconfig again",
+                substring = true,
+            ).assertExists()
             val stored = onNodeWithText("Stored", useUnmergedTree = true).getUnclippedBoundsInRoot()
             val notStored = onNodeWithText("Not stored", useUnmergedTree = true).getUnclippedBoundsInRoot()
             listOf("homelab", "garage-admin").forEach {
@@ -428,7 +436,10 @@ class AddClusterUiTest {
         val intents = mutableListOf<AddClusterIntent>()
         val state = AddClusterSamples.contextsHandMade
         ScreenshotMatrix.render(compact, height = 1600, content = { AddClusterScreen(state, intents::add, {}, {}) }) {
-            onNodeWithText("A role in the client certificate has a line break or a null character in its name.", substring = true).assertExists()
+            onNodeWithText(
+                "A role in the client certificate has a line break or a null character in its name.",
+                substring = true,
+            ).assertExists()
             onNodeWithTag(AddClusterTags.context("line-break")).performScrollTo().performClick()
         }
         assertEquals(emptyList(), intents)

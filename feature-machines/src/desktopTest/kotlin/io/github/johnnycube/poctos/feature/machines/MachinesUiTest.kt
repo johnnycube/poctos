@@ -343,7 +343,8 @@ class MachinesUiTest {
                     if (on) toggle.assertIsSelected() else toggle.assertIsNotSelected()
                     toggle.assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
                     assertEquals(Role.Checkbox, toggle.fetchSemanticsNode().config[SemanticsProperties.Role])
-                    found = listOf(toggle, onNodeWithTag(MembersTags.REFRESH), onNodeWithText("Machines")).map { it.getUnclippedBoundsInRoot() }
+                    found =
+                        listOf(toggle, onNodeWithTag(MembersTags.REFRESH), onNodeWithText("Machines")).map { it.getUnclippedBoundsInRoot() }
                 }
                 found
             }

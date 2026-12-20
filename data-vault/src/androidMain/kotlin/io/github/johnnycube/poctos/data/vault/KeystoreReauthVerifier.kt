@@ -2,9 +2,9 @@ package io.github.johnnycube.poctos.data.vault
 
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
+import io.github.johnnycube.poctos.domain.write.ReauthPrompt
 import io.github.johnnycube.poctos.domain.write.ReauthProof
 import io.github.johnnycube.poctos.domain.write.ReauthProofVerifier
-import io.github.johnnycube.poctos.domain.write.ReauthPrompt
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive

@@ -18,11 +18,11 @@ import io.github.johnnycube.poctos.feature.machines.resources.refresh_error
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_failed
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_rejected
 import io.github.johnnycube.poctos.ui.spoken.Announcer
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The refreshes of a screen that the user asked for; those of "Every 30 s" are not among them and say nothing. */
 @Stable

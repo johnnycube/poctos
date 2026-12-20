@@ -86,7 +86,10 @@ object Fixtures {
      * A context that signs in through Omni, as the reader previews it: Omni's URL, no CA, certificate or key, and
      * the one reason.
      */
-    fun omniContext(name: String = "example-omni-cluster", endpoints: List<String> = listOf("https://example.omni.invalid")): ContextPreview =
+    fun omniContext(
+        name: String = "example-omni-cluster",
+        endpoints: List<String> = listOf("https://example.omni.invalid"),
+    ): ContextPreview =
         ContextPreview(
             name = name,
             endpoints = endpoints,
@@ -171,12 +174,22 @@ object Fixtures {
         when (id) {
             "kubelet" -> when (index % 4) {
                 0 -> "I1208 $time.118213    1873 kubelet.go:2412] \"SyncLoop (PLEG): event for pod\" pod=\"kube-system/kube-proxy-7xk2p\""
-                1 -> "I1208 $time.204551    1873 prober.go:107] \"Probe succeeded\" probeType=\"Readiness\" pod=\"kube-system/coredns-5d78c9869d-q2xlm\""
-                2 -> "E1208 $time.310922    1873 kubelet_node_status.go:549] \"Error updating node status, will retry\" err=\"Unauthorized\""
-                else -> "I1208 $time.415870    1873 kubelet.go:2448] \"SyncLoop UPDATE\" source=\"api\" pods=[\"monitoring/node-exporter-ws4tq\"]"
+                1 ->
+                    "I1208 $time.204551    1873 prober.go:107] " +
+                        "\"Probe succeeded\" probeType=\"Readiness\" pod=\"kube-system/coredns-5d78c9869d-q2xlm\""
+                2 ->
+                    "E1208 $time.310922    1873 kubelet_node_status.go:549] " +
+                        "\"Error updating node status, will retry\" err=\"Unauthorized\""
+                else ->
+                    "I1208 $time.415870    1873 kubelet.go:2448] " +
+                        "\"SyncLoop UPDATE\" source=\"api\" pods=[\"monitoring/node-exporter-ws4tq\"]"
             }
-            "etcd" -> "{\"level\":\"info\",\"ts\":\"2026-12-08T$time.118Z\",\"caller\":\"mvcc/index.go:214\",\"msg\":\"compact tree index\",\"revision\":${1_204_000 + index}}"
-            "containerd", "cri" -> "time=\"2026-12-08T$time.118Z\" level=info msg=\"ImageCreate event name:\\\"registry.k8s.io/pause:3.10\\\"\""
+            "etcd" ->
+                "{\"level\":\"info\",\"ts\":\"2026-12-08T$time.118Z\",\"caller\":\"mvcc/index.go:214\"," +
+                    "\"msg\":\"compact tree index\",\"revision\":${1_204_000 + index}}"
+            "containerd", "cri" ->
+                "time=\"2026-12-08T$time.118Z\" level=info " +
+                    "msg=\"ImageCreate event name:\\\"registry.k8s.io/pause:3.10\\\"\""
             else -> "2026/12/08 $time $id: [talos] service[$id](Running): Health check successful"
         }
     }

@@ -134,7 +134,13 @@ object KotlinSource {
                     char == '$' && at + 1 < text.length && (text[at + 1] == '`' || text[at + 1].isIdentifierStart()) -> {
                         at++
                         out.append(' ')
-                        if (text[at] == '`') backticked() else while (at < text.length && text[at].isIdentifierPart()) out.append(text[at++])
+                        if (text[at] ==
+                            '`'
+                        ) {
+                            backticked()
+                        } else {
+                            while (at < text.length && text[at].isIdentifierPart()) out.append(text[at++])
+                        }
                         out.append(' ')
                     }
                     else -> at++

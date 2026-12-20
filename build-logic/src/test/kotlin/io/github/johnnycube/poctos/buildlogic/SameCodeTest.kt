@@ -68,7 +68,11 @@ class SameCodeTest {
     fun `a changed, a missing and an added file are named`() {
         val release = apk("release.apk", "classes.dex" to "one", "lib/x86_64/a.so" to "two")
         assertEquals(
-            listOf("assets/extra.bin is not in the release APK.", "classes.dex differs from the release APK.", "lib/x86_64/a.so is missing."),
+            listOf(
+                "assets/extra.bin is not in the release APK.",
+                "classes.dex differs from the release APK.",
+                "lib/x86_64/a.so is missing.",
+            ),
             SameCode.differences(release, apk("minified.apk", "classes.dex" to "other", "assets/extra.bin" to "three")),
         )
     }
@@ -76,7 +80,10 @@ class SameCodeTest {
     @Test
     fun `a release without code proves nothing`() {
         assertEquals(listOf("The release APK holds no dex file."), SameCode.differences(emptyMap(), emptyMap()))
-        assertEquals(listOf("The release APK holds no dex file."), SameCode.differences(mapOf("res/a.xml" to "1"), mapOf("res/a.xml" to "1")))
+        assertEquals(
+            listOf("The release APK holds no dex file."),
+            SameCode.differences(mapOf("res/a.xml" to "1"), mapOf("res/a.xml" to "1")),
+        )
     }
 
     private val manifest = """
@@ -98,13 +105,19 @@ class SameCodeTest {
         </resources>
     """.trimIndent()
 
-    private fun sources(vararg files: Pair<String, String>): File = Files.createTempDirectory(directory.toPath(), "minified").toFile().also {
+    private fun sources(vararg files: Pair<String, String>): File = Files.createTempDirectory(
+        directory.toPath(),
+        "minified",
+    ).toFile().also {
         for ((path, content) in files) File(it, path).apply { parentFile.mkdirs() }.writeText(content)
     }
 
     @Test
     fun `the minified sources may hold the debuggable flag and the app's name`() {
-        assertEquals(emptyList(), SameCode.ownSourceProblems(sources("AndroidManifest.xml" to manifest, "res/values/strings.xml" to strings)))
+        assertEquals(
+            emptyList(),
+            SameCode.ownSourceProblems(sources("AndroidManifest.xml" to manifest, "res/values/strings.xml" to strings)),
+        )
         assertEquals(emptyList(), SameCode.ownSourceProblems(sources()))
     }
 
@@ -130,7 +143,10 @@ class SameCodeTest {
         val more = listOf(
             manifest.replace("android:debuggable=\"true\"", "android:debuggable=\"true\" android:usesCleartextTraffic=\"true\""),
             manifest.replace("</manifest>", "<uses-permission android:name=\"android.permission.READ_LOGS\" /></manifest>"),
-            manifest.replace("tools:ignore=\"HardcodedDebugMode\" />", ">\n<activity android:name=\".Extra\" android:exported=\"true\" /></application>"),
+            manifest.replace(
+                "tools:ignore=\"HardcodedDebugMode\" />",
+                ">\n<activity android:name=\".Extra\" android:exported=\"true\" /></application>",
+            ),
             manifest.replace("<manifest ", "<manifest android:sharedUserId=\"a.b\" "),
             // The manifest merger takes orders from this namespace: it would drop what the release manifest sets.
             manifest.replace("tools:ignore=\"HardcodedDebugMode\"", "tools:remove=\"android:networkSecurityConfig\""),

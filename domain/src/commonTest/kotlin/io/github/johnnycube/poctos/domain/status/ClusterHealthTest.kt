@@ -114,7 +114,12 @@ class ClusterHealthTest {
     @Test
     fun noControlPlaneNodeReachableCannotJudgeTheQuorum() {
         val down = Outcome.Failure(TalosFailure.Unreachable("no route to host"))
-        val health = report(machines = members.associate { it.node to down }, etcd = cps.associate { it.node to down }, list = cps[0] to down)
+        val health = report(
+            machines = members.associate { it.node to down },
+            etcd = cps.associate { it.node to down },
+            list =
+            cps[0] to down,
+        )
         assertTrue(HealthFinding.EtcdQuorumUnknown(notAnswered = 3, controlPlanes = 3) in health.findings)
         assertEquals(HealthState.UNKNOWN, health.state)
     }
@@ -256,7 +261,8 @@ class ClusterHealthTest {
         assertTrue(ClusterHealth.noMemberHasALeader(cps, etcd))
         val health = ClusterHealth.of(members, allReady(), etcd, cps[0] to Outcome.Success(etcdMembers), noLeaderLasting = true)
         assertEquals(
-            listOf<HealthFinding>(HealthFinding.EtcdQuorumLost(answered = 3)) + cps.map { HealthFinding.EtcdNoLeader(it.hostname, lasting = true) },
+            listOf<HealthFinding>(HealthFinding.EtcdQuorumLost(answered = 3)) +
+                cps.map { HealthFinding.EtcdNoLeader(it.hostname, lasting = true) },
             health.findings,
         )
         assertEquals(HealthState.FAILED, health.state)

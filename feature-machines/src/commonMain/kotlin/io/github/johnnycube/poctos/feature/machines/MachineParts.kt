@@ -24,7 +24,15 @@ import kotlin.math.roundToInt
  * the machine, and the writes last, after everything that reads.
  */
 internal enum class MachinePart {
-    STATUS, SERVICES, ETCD, RESOURCES, VERSION, AREAS, LOGS, ACTIONS;
+    STATUS,
+    SERVICES,
+    ETCD,
+    RESOURCES,
+    VERSION,
+    AREAS,
+    LOGS,
+    ACTIONS,
+    ;
 
     companion object {
         /** In two columns: what the machine is, and beside it what runs on it, which is in sight there anyway. */

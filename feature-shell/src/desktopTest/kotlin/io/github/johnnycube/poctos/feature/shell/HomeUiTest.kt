@@ -33,9 +33,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -475,10 +475,15 @@ class HomeUiTest {
     fun theDockAddsAClusterAtEveryFontSize() {
         val intents = mutableListOf<ShellIntent>()
         listOf(1f, 2f).forEach { fontScale ->
-            ScreenshotMatrix.render(compact, width = 320, fontScale = fontScale, content = { ShellScreen(ShellSamples.home, intents::add) }) {
+            ScreenshotMatrix.render(compact, width = 320, fontScale = fontScale, content = {
+                ShellScreen(ShellSamples.home, intents::add)
+            }) {
                 val minimum = with(density) { Dimensions.MinTouchTarget.toPx() }
                 val add = onNodeWithTag(ContextTags.ADD).assertIsDisplayed().fetchSemanticsNode()
-                assertTrue(add.touchBoundsInRoot.height >= minimum && add.boundsInRoot.right <= 320 * density.density, "${add.boundsInRoot}")
+                assertTrue(
+                    add.touchBoundsInRoot.height >= minimum && add.boundsInRoot.right <= 320 * density.density,
+                    "${add.boundsInRoot}",
+                )
                 onNodeWithTag(ContextTags.ADD).performClick()
             }
         }
@@ -516,7 +521,14 @@ class HomeUiTest {
     fun everyActionOfHomeHasATouchTargetOf48Dp() {
         ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.removal, {}) }) {
             val minimum = with(density) { Dimensions.MinTouchTarget.toPx() }
-            val tags = listOf(ContextTags.ADD, HomeTags.MANAGE, HomeTags.remove("garage-admin"), HomeTags.remove("homelab"), HomeTags.CONFIRM_REMOVAL)
+            val tags =
+                listOf(
+                    ContextTags.ADD,
+                    HomeTags.MANAGE,
+                    HomeTags.remove("garage-admin"),
+                    HomeTags.remove("homelab"),
+                    HomeTags.CONFIRM_REMOVAL,
+                )
             tags.forEach { tag ->
                 val target = onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
                 assertTrue(target.width >= minimum && target.height >= minimum, "$tag has a target of ${target.size}")
@@ -551,7 +563,11 @@ class HomeUiTest {
     @Test
     fun everyEndpointIsShownWholeWithItsPort() {
         val state = ShellSamples.home.copy(clusters = listOf(ShellSamples.behindProxy))
-        listOf(Triple(compact, 320, 2f), Triple(compact, 360, 1f), Triple(expanded, ScreenshotSize.EXPANDED.width, 1f)).forEach { (variant, width, fontScale) ->
+        listOf(
+            Triple(compact, 320, 2f),
+            Triple(compact, 360, 1f),
+            Triple(expanded, ScreenshotSize.EXPANDED.width, 1f),
+        ).forEach { (variant, width, fontScale) ->
             ScreenshotMatrix.render(variant, width = width, fontScale = fontScale, content = { ShellScreen(state, {}) }) {
                 assertWholeContaining("talos-api.example.invalid:443", "talos-vip.example.invalid:443", "10.20.0.11")
             }
@@ -562,7 +578,9 @@ class HomeUiTest {
     @Test
     fun atTwiceTheFontSizeTheRemovalSheetReachesItsButtons() {
         val intents = mutableListOf<ShellIntent>()
-        ScreenshotMatrix.render(compact, height = 640, width = 320, fontScale = 2f, content = { ShellScreen(ShellSamples.removal, intents::add) }) {
+        ScreenshotMatrix.render(compact, height = 640, width = 320, fontScale = 2f, content = {
+            ShellScreen(ShellSamples.removal, intents::add)
+        }) {
             onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performScrollTo().assertIsDisplayed()
             // A finger presses it only once it stood there for a moment.
             mainClock.advanceTimeBy(400)

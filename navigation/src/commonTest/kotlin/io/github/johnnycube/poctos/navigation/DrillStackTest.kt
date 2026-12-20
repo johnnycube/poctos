@@ -103,7 +103,10 @@ class DrillStackTest {
     fun aboutAndTheLicenceRoutesAreSavedAsTheirIdAndNothingElse() {
         val stack = DrillStack(Route.Home).push(Route.About).push(Route.Licences).push(Route.LicenceText("bouncycastle"))
         val json = Json.encodeToString(DrillStack.serializer(), stack)
-        assertEquals("""{"root":{"type":"home"},"above":[{"type":"about"},{"type":"licences"},{"type":"licence","entry":"bouncycastle"}]}""", json)
+        assertEquals(
+            """{"root":{"type":"home"},"above":[{"type":"about"},{"type":"licences"},{"type":"licence","entry":"bouncycastle"}]}""",
+            json,
+        )
         assertEquals(stack, Json.decodeFromString(DrillStack.serializer(), json))
     }
 }

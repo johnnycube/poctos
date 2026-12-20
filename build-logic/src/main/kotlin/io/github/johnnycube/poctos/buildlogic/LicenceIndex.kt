@@ -71,7 +71,12 @@ object LicenceIndex {
      * folders and the notices agree. [notices] are the files the notices must equal, by text name; a missing file is a
      * problem of its own.
      */
-    fun problems(entries: List<Entry>, modules: Set<String>, texts: Map<String, ByteArray>, notices: Map<String, ByteArray?>): List<String> {
+    fun problems(
+        entries: List<Entry>,
+        modules: Set<String>,
+        texts: Map<String, ByteArray>,
+        notices: Map<String, ByteArray?>,
+    ): List<String> {
         val problems = mutableListOf<String>()
         entries.groupBy { it.id }.filterValues { it.size > 1 }.keys.forEach { problems += "Entry id $it is used twice." }
         REQUIRED.filter { id -> entries.none { it.id == id } }.forEach { problems += "Entry $it is missing." }
@@ -144,7 +149,9 @@ abstract class VerifyLicenceIndex : DefaultTask() {
         val reportFile: File = report.get().asFile
         reportFile.parentFile.mkdirs()
         reportFile.writeText(
-            problems.joinToString(separator = "\n", postfix = "\n").ifBlank { "OK: ${entries.size} entries, ${modules.get().size} modules\n" },
+            problems.joinToString(separator = "\n", postfix = "\n").ifBlank {
+                "OK: ${entries.size} entries, ${modules.get().size} modules\n"
+            },
         )
         if (problems.isNotEmpty()) {
             throw GradleException("The licence index:\n" + problems.joinToString(separator = "\n") { "  - $it" })

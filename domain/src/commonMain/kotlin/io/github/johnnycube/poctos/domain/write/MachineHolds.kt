@@ -92,7 +92,16 @@ class MachineHolds(
         fun hold(): WriteHold {
             val ago = since.elapsedNow().coerceIn(Duration.ZERO, AT_MOST)
             val minutes = ago.inWholeMinutes.minutes
-            return WriteHold(attempt, action, HeldMachine(node, hostname), phase == Phase.ACCEPTED, since, seenLeaving, minutes, AT_MOST - minutes)
+            return WriteHold(
+                attempt,
+                action,
+                HeldMachine(node, hostname),
+                phase == Phase.ACCEPTED,
+                since,
+                seenLeaving,
+                minutes,
+                AT_MOST - minutes,
+            )
         }
     }
 

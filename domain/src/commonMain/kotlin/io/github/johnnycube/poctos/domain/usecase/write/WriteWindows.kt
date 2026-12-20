@@ -56,7 +56,13 @@ class RequestWriteWindow(
         val proof = when (val answer = prompt.authenticate(ReauthPurpose.OpenWriteWindow(cluster))) {
             is Outcome.Success -> answer.value
             is Outcome.Failure ->
-                return if (answer.failure == TalosFailure.AuthenticationCancelled) WindowRequest.Cancelled else WindowRequest.Failed(answer.failure)
+                return if (answer.failure ==
+                    TalosFailure.AuthenticationCancelled
+                ) {
+                    WindowRequest.Cancelled
+                } else {
+                    WindowRequest.Failed(answer.failure)
+                }
         }
         return when (val opened = openWriteWindow(cluster, proof, epoch)) {
             is OpenWriteWindow.Result.Opened -> WindowRequest.Opened(opened.window.remaining())
@@ -95,7 +101,9 @@ class ObserveWriteAccess(private val clusters: ClusterRepository, private val wi
         clusters.observeAll().map { all -> all.firstOrNull { it.id == cluster } },
         countdown(window).map { it[cluster] },
     ) { stored, left ->
-        stored?.let { WriteAccess(it.name, it.identity.roles.names, MachineActionKind.entries.filter(it.identity.roles::allows).toSet(), left) }
+        stored?.let {
+            WriteAccess(it.name, it.identity.roles.names, MachineActionKind.entries.filter(it.identity.roles::allows).toSet(), left)
+        }
     }.distinctUntilChanged()
 }
 

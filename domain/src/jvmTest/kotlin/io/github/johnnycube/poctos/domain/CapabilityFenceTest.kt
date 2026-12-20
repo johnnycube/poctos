@@ -84,7 +84,13 @@ class CapabilityFenceTest {
         }
     }
 
-    private fun arguments(file: File): List<String> = if (file.isFile) file.readLines().map { it.trim() }.filter { it.isNotEmpty() } else emptyList()
+    private fun arguments(file: File): List<String> = if (file.isFile) {
+        file.readLines().map {
+            it.trim()
+        }.filter { it.isNotEmpty() }
+    } else {
+        emptyList()
+    }
 
     private fun compile(files: List<File>, flags: List<String>, work: File): List<Diagnostic> {
         val output = ByteArrayOutputStream()
@@ -94,7 +100,9 @@ class CapabilityFenceTest {
         ) + flags + files.map { it.path }
         val type = compiler.loadClass("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler")
         val exec = type.getMethod("exec", PrintStream::class.java, Array<String>::class.java)
-        PrintStream(output, true, Charsets.UTF_8).use { stream -> exec.invoke(type.getConstructor().newInstance(), stream, arguments.toTypedArray()) }
+        PrintStream(output, true, Charsets.UTF_8).use { stream ->
+            exec.invoke(type.getConstructor().newInstance(), stream, arguments.toTypedArray())
+        }
         val text = output.toString(Charsets.UTF_8)
         return ERROR.findAll(text).map { match ->
             Diagnostic(File(match.groupValues[1]).name + ".txt", match.groupValues[2].toInt(), match.groupValues[3])

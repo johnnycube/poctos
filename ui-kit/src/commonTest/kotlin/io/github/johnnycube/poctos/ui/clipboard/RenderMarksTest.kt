@@ -22,7 +22,12 @@ class RenderMarksTest {
     /** Why removing them is safe: the same characters in machine text are drawn as markers, never as themselves. */
     @Test
     fun machineTextNeverShowsTheseCharactersRaw() {
-        for (codePoint in RENDER_MARKS) assertTrue(UntrustedString.mustEscape(codePoint, allowLineBreaks = true), "U+" + codePoint.toString(HEX))
+        for (codePoint in RENDER_MARKS) {
+            assertTrue(
+                UntrustedString.mustEscape(codePoint, allowLineBreaks = true),
+                "U+" + codePoint.toString(HEX),
+            )
+        }
     }
 
     private companion object {

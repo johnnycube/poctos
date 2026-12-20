@@ -91,7 +91,14 @@ private fun DrawScope.triangle(color: Color, cutout: Color) {
         close()
     }
     drawPath(shape, color)
-    mark(cutout, Path().apply { moveTo(8f * unit, 5.6f * unit); lineTo(8f * unit, 9.6f * unit) }, width = 2f)
+    mark(
+        cutout,
+        Path().apply {
+            moveTo(8f * unit, 5.6f * unit)
+            lineTo(8f * unit, 9.6f * unit)
+        },
+        width = 2f,
+    )
     drawCircle(cutout, radius = 1.15f * unit, center = Offset(8f * unit, 12.2f * unit))
 }
 
@@ -106,8 +113,22 @@ private fun DrawScope.crossInOctagon(color: Color, cutout: Color) {
         close()
     }
     drawPath(octagon, color)
-    mark(cutout, Path().apply { moveTo(5.4f * unit, 5.4f * unit); lineTo(10.6f * unit, 10.6f * unit) }, width = 2f)
-    mark(cutout, Path().apply { moveTo(10.6f * unit, 5.4f * unit); lineTo(5.4f * unit, 10.6f * unit) }, width = 2f)
+    mark(
+        cutout,
+        Path().apply {
+            moveTo(5.4f * unit, 5.4f * unit)
+            lineTo(10.6f * unit, 10.6f * unit)
+        },
+        width = 2f,
+    )
+    mark(
+        cutout,
+        Path().apply {
+            moveTo(10.6f * unit, 5.4f * unit)
+            lineTo(5.4f * unit, 10.6f * unit)
+        },
+        width = 2f,
+    )
 }
 
 private fun DrawScope.pause(color: Color) {

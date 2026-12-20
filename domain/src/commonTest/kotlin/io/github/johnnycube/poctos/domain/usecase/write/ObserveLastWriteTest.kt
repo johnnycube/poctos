@@ -8,13 +8,13 @@ import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.WriteResult
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 
 class ObserveLastWriteTest {
     private val kit = WriteKit()
@@ -79,7 +79,9 @@ class ObserveLastWriteTest {
         assertEquals("a1", ready.previousUnknown?.attempt)
         suspend fun reboot(acknowledged: String?) =
             kit.send()(
-                kit.cluster.id, WriteKit.worker, MachineAction.Reboot,
+                kit.cluster.id,
+                WriteKit.worker,
+                MachineAction.Reboot,
                 typed(kit.cluster.id, WriteKit.worker, MachineAction.Reboot, acknowledgedUnknown = acknowledged),
             )
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(null))
@@ -113,7 +115,9 @@ class ObserveLastWriteTest {
         assertEquals("unknown", ready.previousUnknown?.attempt)
         suspend fun reboot(acknowledged: String?) =
             kit.send()(
-                kit.cluster.id, WriteKit.worker, MachineAction.Reboot,
+                kit.cluster.id,
+                WriteKit.worker,
+                MachineAction.Reboot,
                 typed(kit.cluster.id, WriteKit.worker, MachineAction.Reboot, acknowledgedUnknown = acknowledged),
             )
         assertEquals(WriteResult.NotSent(NotSentReason.NOT_CONFIRMED), reboot(null))

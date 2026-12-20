@@ -73,7 +73,11 @@ class ClusterNoticesUiTest {
                 HealthFinding.EtcdMemberNotSeen("talos-cp-9"),
                 HealthFinding.MachineUnreachable("twin", TalosFailure.Timeout),
             ),
-            asking = 0, ready = 1, machines = 2, etcdHealthy = 1, etcdVoting = 3,
+            asking = 0,
+            ready = 1,
+            machines = 2,
+            etcdHealthy = 1,
+            etcdVoting = 3,
         )
         assertEquals(listOf(null, null, "twin"), report.findings.map { it.machine })
         val twins = MachineSamples.members.rows.take(2).map { it.copy(member = it.member.copy(hostname = "twin")) }
@@ -234,7 +238,15 @@ class ClusterNoticesUiTest {
     @Test
     fun moreThanThreeFindingsFoldAndShowAllSurvivesARecreation() = runDesktopComposeUiTest(width = 400, height = 1600) {
         val down = TalosFailure.Unreachable("no route to host")
-        val rows = MachineSamples.members.rows.mapIndexed { index, row -> if (index == 0) row else row.copy(status = NodeStatus.Failed(down)) }
+        val rows = MachineSamples.members.rows.mapIndexed { index, row ->
+            if (index ==
+                0
+            ) {
+                row
+            } else {
+                row.copy(status = NodeStatus.Failed(down))
+            }
+        }
         val state = MachineSamples.members.copy(rows = rows)
         val recreation = RecreationTester(this)
         recreation.setContent { PoctosTheme { MembersScreen(state, {}) } }

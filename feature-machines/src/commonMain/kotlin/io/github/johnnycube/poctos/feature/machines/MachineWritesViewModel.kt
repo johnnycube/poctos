@@ -157,13 +157,16 @@ class MachineWritesViewModel(
 ) : ViewModel(scope) {
     private val mutableState = MutableStateFlow(MachineWritesState(route, checkingHold = true))
     val state: StateFlow<MachineWritesState> = mutableState.asStateFlow()
+
     /** The machine as the screen shows it, from discovery. The plan asks the node whether it is this machine. */
     private val shown = WriteTarget(route.node, route.hostname, route.controlPlane)
     private var planJob: Job? = null
     private var followJob: Job? = null
 
     init {
-        viewModelScope.launch { useCases.observeWriteAccess(route.cluster).collect { access -> mutableState.update { it.copy(access = access) } } }
+        viewModelScope.launch {
+            useCases.observeWriteAccess(route.cluster).collect { access -> mutableState.update { it.copy(access = access) } }
+        }
         viewModelScope.launch {
             useCases.observeLastWrite(route.cluster, shown).collect { last -> mutableState.update { it.copy(lastWrite = last) } }
         }

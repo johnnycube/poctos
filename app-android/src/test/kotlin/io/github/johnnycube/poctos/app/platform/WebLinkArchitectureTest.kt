@@ -19,7 +19,8 @@ class WebLinkArchitectureTest {
 
     private val ways = Regex(
         "ACTION_VIEW|ACTION_DEFAULT|ACTION_WEB_SEARCH|CATEGORY_APP_BROWSER|android\\.intent\\.action\\.(?:VIEW|WEB_SEARCH)|" +
-            "parseUri|\\bUri\\.parse|\\btoUri\\(|UriHandler|openUri|LinkAnnotation\\.Url|UrlAnnotation|URLSpan|Linkify|CustomTabs|WebView|fromHtml|" +
+            "parseUri|\\bUri\\.parse|\\btoUri\\(|UriHandler|openUri|LinkAnnotation\\.Url|UrlAnnotation|" +
+            "URLSpan|Linkify|CustomTabs|WebView|fromHtml|" +
             "\\bURL\\(|openConnection|URLConnection|openStream|DownloadManager|OkHttpClient|HttpClient\\b|Request\\.Builder",
     )
     private val starts = Regex("(?i)startActivit|startIntentSender|PendingIntent")

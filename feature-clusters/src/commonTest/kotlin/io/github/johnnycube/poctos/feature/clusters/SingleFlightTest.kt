@@ -18,7 +18,12 @@ class SingleFlightTest {
         val flight = SingleFlight()
         val running = CompletableDeferred<Unit>()
         var runs = 0
-        assertTrue(flight.start(this) { runs++; running.await() })
+        assertTrue(
+            flight.start(this) {
+                runs++
+                running.await()
+            },
+        )
         assertFalse(flight.start(this) { runs++ })
         runCurrent()
         assertEquals(1, runs)
@@ -36,7 +41,12 @@ class SingleFlightTest {
         var runs = 0
         // A scope of its own, as the ViewModel's that a cleared activity cancels.
         val scope = CoroutineScope(coroutineContext + Job())
-        assertTrue(flight.start(scope) { runs++; never.await() })
+        assertTrue(
+            flight.start(scope) {
+                runs++
+                never.await()
+            },
+        )
         runCurrent()
         scope.cancel()
         runCurrent()
@@ -51,7 +61,15 @@ class SingleFlightTest {
         val flight = SingleFlight()
         val never = CompletableDeferred<Unit>()
         var ended = false
-        assertTrue(flight.start(this) { try { never.await() } finally { ended = true } })
+        assertTrue(
+            flight.start(this) {
+                try {
+                    never.await()
+                } finally {
+                    ended = true
+                }
+            },
+        )
         runCurrent()
         flight.cancel()
         runCurrent()

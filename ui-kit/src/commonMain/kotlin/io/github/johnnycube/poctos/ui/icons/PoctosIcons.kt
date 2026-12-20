@@ -37,6 +37,7 @@ object PoctosIcons {
     val Cluster: ImageVector by lazy {
         outline("cluster", "M12 3.5 L20 7.8 L12 12 L4 7.8 Z", "M4 12.2 L12 16.5 L20 12.2", "M4 16.5 L12 20.8 L20 16.5")
     }
+
     /** A machine: a server with two drive bays. */
     val Node: ImageVector by lazy {
         outline(
@@ -49,10 +50,12 @@ object PoctosIcons {
             "M11 16.2 H16.5",
         )
     }
+
     /** Paste from the clipboard. */
     val Paste: ImageVector by lazy {
         outline("paste", "M8 5 H6 V20.5 H18 V5 H16", "M9 3.5 H15 V6.5 H9 Z", "M9 11 H15", "M9 14.5 H15", "M9 18 H12.5")
     }
+
     /** Open a file. */
     val File: ImageVector by lazy { outline("file", "M6 3.5 H14 L18.5 8 V20.5 H6 Z", "M14 3.5 V8 H18.5") }
 
@@ -73,6 +76,7 @@ object PoctosIcons {
     val Refresh: ImageVector by lazy { outline("refresh", "M19.2 12 A7.2 7.2 0 1 1 16.6 6.4", "M17.2 3.2 V7 H13.4") }
     val Add: ImageVector by lazy { outline("add", "M12 5 V19", "M5 12 H19") }
     val Check: ImageVector by lazy { outline("check", "M5 12.5 L10 17.5 L19 7") }
+
     /** The info zone of a list row: opens the detail. */
     val Info: ImageVector by lazy {
         outline("info", "M12 3.8 A8.2 8.2 0 1 0 12 20.2 A8.2 8.2 0 1 0 12 3.8 Z", "M12 11 V16.5", "M12 7.6 V7.7")
@@ -95,7 +99,6 @@ object PoctosIcons {
 
     /** A write: the power symbol, for reboot and shutdown alike. */
     val Power: ImageVector by lazy { outline("power", "M12 3.5 V11.5", "M7.4 6.6 A7.5 7.5 0 1 0 16.6 6.6") }
-
 
     private const val STAR = "M12 3.5 L14.6 9 L20.5 9.6 L16 13.6 L17.3 19.5 L12 16.5 L6.7 19.5 L8 13.6 L3.5 9.6 L9.4 9 Z"
 

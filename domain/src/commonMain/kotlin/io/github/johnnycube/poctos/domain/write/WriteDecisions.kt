@@ -39,7 +39,11 @@ object WriteDecisions {
         ofServer(cluster, registrations) { friction(kind, target) }
 
     /** The strictest friction [frictionOf] gives any registration in [registrations] of the same server as [cluster]. */
-    internal fun ofServer(cluster: TalosCluster, registrations: List<TalosCluster>, frictionOf: (TalosCluster) -> WriteFriction): WriteFriction =
+    internal fun ofServer(
+        cluster: TalosCluster,
+        registrations: List<TalosCluster>,
+        frictionOf: (TalosCluster) -> WriteFriction,
+    ): WriteFriction =
         strictest((registrations.filter { ConfirmedServer.sameServer(cluster, it) } + cluster).map(frictionOf))
 
     /** The strictest of [frictions]. There is one kind today; another one needs its rank here. */

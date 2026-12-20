@@ -9,8 +9,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
-import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.NetworkDetail
+import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
@@ -42,10 +42,16 @@ class AreasPerformanceTest {
         ScreenshotMatrix.render(compact, height = 900, content = { AreaScreen(shown, {}) }) {
             // The theme, the fonts and the first frame are ready; from here on only the answer and the scrolling count.
             fun measure(all: List<NetworkLink>, more: Boolean, runs: Int = 2): Duration {
-                shown = MachineSamples.network.copy(content = AreaContent.Network.of(NetworkDetail(Outcome.Success(all), Outcome.Success(Fixtures.addresses()))))
+                shown =
+                    MachineSamples.network.copy(
+                        content = AreaContent.Network.of(NetworkDetail(Outcome.Success(all), Outcome.Success(Fixtures.addresses()))),
+                    )
                 waitForIdle()
                 assertComposesOnScreenOnly("link-", all.size)
-                return Budget.bestOf(runs = runs, between = { shown = MachineSamples.network; waitForIdle() }) {
+                return Budget.bestOf(runs = runs, between = {
+                    shown = MachineSamples.network
+                    waitForIdle()
+                }) {
                     val content = AreaContent.Network.of(NetworkDetail(Outcome.Success(all), Outcome.Success(Fixtures.addresses())))
                     shown = MachineSamples.network.copy(content = content)
                     waitForIdle()

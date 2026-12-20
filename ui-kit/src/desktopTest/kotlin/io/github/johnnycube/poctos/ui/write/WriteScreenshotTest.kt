@@ -37,8 +37,16 @@ import kotlin.time.Duration.Companion.seconds
 class WriteScreenshotTest {
     private val reboot = plan(MachineActionKind.REBOOT)
     private val shutdown = plan(MachineActionKind.SHUTDOWN)
-    private val open = ClusterBadge(ClusterId("garage"), "garage-admin", RoleAdvice.ADMIN, listOf("os:admin"), writeWindowLeft = 9.minutes + 41.seconds)
-    private val ending = ClusterBadge(ClusterId("lab"), "basement-operator", RoleAdvice.MORE_THAN_READ, listOf("os:operator"), writeWindowLeft = 4.seconds)
+    private val open = ClusterBadge(
+        ClusterId("garage"),
+        "garage-admin",
+        RoleAdvice.ADMIN,
+        listOf("os:admin"),
+        writeWindowLeft =
+        9.minutes + 41.seconds,
+    )
+    private val ending =
+        ClusterBadge(ClusterId("lab"), "basement-operator", RoleAdvice.MORE_THAN_READ, listOf("os:operator"), writeWindowLeft = 4.seconds)
     private val node = NodeBadge("10.40.0.21", "garage-worker-1", controlPlane = false)
 
     @Test
@@ -68,10 +76,25 @@ class WriteScreenshotTest {
     fun openWindowOnTheChip() = ScreenshotMatrix.capture("write-window-chip", height = 260) { variant ->
         Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf(ContextBarState(open, node), ContextBarState(ending)).forEach { bar ->
-                if (variant.layoutClass == LayoutClass.EXPANDED) ContextBreadcrumb(bar, ContextBarActions()) else ContextDock(bar, ContextBarActions())
+                if (variant.layoutClass ==
+                    LayoutClass.EXPANDED
+                ) {
+                    ContextBreadcrumb(bar, ContextBarActions())
+                } else {
+                    ContextDock(bar, ContextBarActions())
+                }
             }
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(PoctosIcons.OutcomeUnknown, contentDescription = null, Modifier.size(22.dp), tint = PoctosTheme.colors.status(HealthState.WARNING))
+            Row(
+                Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    PoctosIcons.OutcomeUnknown,
+                    contentDescription = null,
+                    Modifier.size(22.dp),
+                    tint = PoctosTheme.colors.status(HealthState.WARNING),
+                )
                 Text("Outcome unknown")
             }
         }

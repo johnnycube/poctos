@@ -124,7 +124,10 @@ class EmptyStatesUiTest {
             val retry = onNode(hasText("Retry") and hasClickAction()).getBoundsInRoot()
             // Across: the button sits under the middle of the pane. Down: the block's middle is near the pane's, not at the top.
             assertTrue(((retry.left + retry.right) / 2 - (root.left + root.right) / 2).value in -2f..2f, "centred across")
-            assertTrue(((block.top + block.bottom) / 2).value in (root.bottom - root.top).value * 0.4f..(root.bottom - root.top).value * 0.65f, "centred down: $block in $root")
+            assertTrue(
+                ((block.top + block.bottom) / 2).value in (root.bottom - root.top).value * 0.4f..(root.bottom - root.top).value * 0.65f,
+                "centred down: $block in $root",
+            )
         }
     }
 

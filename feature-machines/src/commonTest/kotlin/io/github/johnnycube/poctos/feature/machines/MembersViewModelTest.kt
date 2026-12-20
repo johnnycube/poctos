@@ -544,7 +544,8 @@ class MembersViewModelTest {
     fun aPhoneCutOffFromTwoControlPlanesSeesTheQuorumThroughTheThird() = runTest {
         controlPlanes.drop(1).forEach { node ->
             val machine = harness.homelab.machines.getValue(node)
-            harness.homelab.machines[node] = machine.copy(failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host")))
+            harness.homelab.machines[node] =
+                machine.copy(failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host")))
         }
         val members = viewModel()
         repeat(3) {
@@ -561,7 +562,8 @@ class MembersViewModelTest {
     fun onlyALearnerReachableCannotJudgeTheQuorum() = runTest {
         controlPlanes.drop(1).forEach { node ->
             val machine = harness.homelab.machines.getValue(node)
-            harness.homelab.machines[node] = machine.copy(failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host")))
+            harness.homelab.machines[node] =
+                machine.copy(failures = mapOf(TalosCall.ETCD_STATUS to TalosFailure.Unreachable("no route to host")))
         }
         val cp1 = harness.homelab.machines.getValue(controlPlanes[0])
         harness.homelab.machines[controlPlanes[0]] = cp1.copy(etcdStatus = cp1.etcdStatus!!.copy(isLearner = true))

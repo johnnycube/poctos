@@ -20,7 +20,14 @@ import java.security.MessageDigest
 object ShippedSources {
     /** The test source sets of the modules, as they are named today; the same names in both apps. */
     val TEST_SETS: Set<String> = setOf(
-        "commonTest", "jvmTest", "desktopTest", "androidHostTest", "androidDeviceTest", "androidTest", "test", "testDebug",
+        "commonTest",
+        "jvmTest",
+        "desktopTest",
+        "androidHostTest",
+        "androidDeviceTest",
+        "androidTest",
+        "test",
+        "testDebug",
     )
 
     /**

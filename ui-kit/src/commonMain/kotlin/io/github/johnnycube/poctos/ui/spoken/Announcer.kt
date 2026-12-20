@@ -21,8 +21,8 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.johnnycube.poctos.ui.activity.ActivityBarHeight
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 /** Test tag of what an [AnnouncerHost] says, while it says it. */
 const val ANNOUNCEMENT_TAG: String = "announcement"

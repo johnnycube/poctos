@@ -2,12 +2,12 @@ package io.github.johnnycube.poctos.app
 
 import android.os.Build
 import android.view.KeyEvent
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** The rule alone; `WholeAppKeysTest` holds it on the app's window. */
 @RunWith(RobolectricTestRunner::class)

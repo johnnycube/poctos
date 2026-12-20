@@ -4,12 +4,12 @@ import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.Disk
 import io.github.johnnycube.poctos.domain.model.EtcdDetail
+import io.github.johnnycube.poctos.domain.model.KubernetesApi
+import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.LocalNetworkPermission
 import io.github.johnnycube.poctos.domain.model.MachineDetail
 import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkDetail
-import io.github.johnnycube.poctos.domain.model.KubernetesApi
-import io.github.johnnycube.poctos.domain.model.KubernetesServer
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.Pock8sState
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -89,11 +89,13 @@ internal object MachineSamples {
     }
     val membersLoading = MembersState()
     val membersFailed = MembersState(loading = false, failure = TalosFailure.Unreachable("connection refused"))
+
     /** As long as the sentence gets: every node the talosconfig may name for the list, and the advice. */
     val membersNoNodeAnswered = MembersState(
         loading = false,
         failure = TalosFailure.NoNodeAnswered((11..15).map { "10.20.0.$it" }, TalosFailure.Unreachable("no route to host")),
     )
+
     /** The rows of the answer before, with one machine in trouble. */
     val membersRefreshFailed = members.copy(failure = TalosFailure.Unreachable("connection refused"), bridge = bridge)
     val membersTlsVersion = MembersState(
@@ -103,6 +105,7 @@ internal object MachineSamples {
             detail = "10.20.0.11:50000 does not speak TLS 1.3, the only version this client accepts",
         ),
     )
+
     /** The endpoint is a load balancer whose name apid's certificate lacks; the names come from the certificate. */
     val membersNameMismatch = MembersState(
         loading = false,
@@ -155,7 +158,9 @@ internal object MachineSamples {
     val longHostname = controlPlane.copy(route = controlPlane.route.copy(hostname = LONG_HOSTNAME))
 
     /** No hyphen and no dot to break at: the line breaks where it is full. */
-    val unbrokenHostname = controlPlane.copy(route = controlPlane.route.copy(hostname = "ip10020030040computeeucentral1internalexamplecloudnode"))
+    val unbrokenHostname = controlPlane.copy(
+        route = controlPlane.route.copy(hostname = "ip10020030040computeeucentral1internalexamplecloudnode"),
+    )
 
     /** More than the title's ten lines hold on a phone: the name of a machine is whatever the machine says. */
     val endlessHostname = controlPlane.copy(route = controlPlane.route.copy(hostname = "node-" + "0123456789abcdef-".repeat(18)))
@@ -234,14 +239,23 @@ internal object MachineSamples {
     val troubledWorkerNetworkOpen = troubledWorker.copy(openArea = MachineArea.NETWORK)
 
     private val workerArea = { area: MachineArea -> Route.Area.of(troubledWorker.route, area) }
-    val disks = AreaState(workerArea(MachineArea.DISKS), loading = false, content = AreaContent.Disks(Outcome.Success(Shown.of(homelab[4].disks, Disk::id))))
+    val disks =
+        AreaState(
+            workerArea(MachineArea.DISKS),
+            loading = false,
+            content = AreaContent.Disks(Outcome.Success(Shown.of(homelab[4].disks, Disk::id))),
+        )
     val network = AreaState(
         workerArea(MachineArea.NETWORK),
         loading = false,
         content = AreaContent.Network.of(NetworkDetail(Outcome.Success(homelab[4].links), Outcome.Success(homelab[4].addresses))),
     )
     val mounts =
-        AreaState(workerArea(MachineArea.MOUNTS), loading = false, content = AreaContent.Mounts(Outcome.Success(Shown.of(homelab[4].mounts, Mount::id))))
+        AreaState(
+            workerArea(MachineArea.MOUNTS),
+            loading = false,
+            content = AreaContent.Mounts(Outcome.Success(Shown.of(homelab[4].mounts, Mount::id))),
+        )
 
     /** The addresses refused for the certificate's roles: the links still show. */
     val networkAddressesRefused = network.copy(

@@ -47,7 +47,12 @@ class MachineOrderUiTest {
     @Test
     fun onAPhoneTheServicesFollowTheStatusAndTheActionsAreLast() = machine {
         val order = listOf(
-            MachineTags.STATUS, MachineTags.SERVICES, MachineTags.ETCD, MachineTags.RESOURCES, MachineTags.AREAS, MachineTags.KERNEL_LOG,
+            MachineTags.STATUS,
+            MachineTags.SERVICES,
+            MachineTags.ETCD,
+            MachineTags.RESOURCES,
+            MachineTags.AREAS,
+            MachineTags.KERNEL_LOG,
             MachineTags.ACTIONS,
         )
         assertEquals(order, order.sortedBy { top(it) })

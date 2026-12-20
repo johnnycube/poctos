@@ -1,9 +1,9 @@
 package io.github.johnnycube.poctos.app.clusters
 
 import android.app.Application
-import android.os.Build
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import io.github.johnnycube.poctos.app.clipboard.pasteTalosconfig
 import io.github.johnnycube.poctos.domain.model.SecretValue

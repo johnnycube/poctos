@@ -276,7 +276,16 @@ internal class TalosClusterSession(
 
     override suspend fun networkLinks(node: String?): Outcome<List<NetworkLink>> = call(node) {
         networkLinks(node).map {
-            NetworkLink(it.id, it.hardwareType, it.kind, it.hardwareAddress, it.mtu, it.operationalState.toDomain(), it.carrier, it.speedMegabits)
+            NetworkLink(
+                it.id,
+                it.hardwareType,
+                it.kind,
+                it.hardwareAddress,
+                it.mtu,
+                it.operationalState.toDomain(),
+                it.carrier,
+                it.speedMegabits,
+            )
         }
     }
 
@@ -475,5 +484,13 @@ internal object TalosFailures {
             .flatMap { it.suppressed.asSequence() }
             .all { it is T }
 
-    private fun cap(message: String?, max: Int = MAX_MESSAGE): String = message.orEmpty().let { if (it.length > max) it.take(max) + "…" else it }
+    private fun cap(message: String?, max: Int = MAX_MESSAGE): String = message.orEmpty().let {
+        if (it.length >
+            max
+        ) {
+            it.take(max) + "…"
+        } else {
+            it
+        }
+    }
 }

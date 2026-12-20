@@ -25,7 +25,9 @@ class FailureTextTest {
         onNodeWithText("The node answered UNAVAILABLE: etcd is not running").assertExists()
         onNodeWithText("The node did not answer in time.").assertExists()
         onNodeWithText("The node rejected the client certificate.").assertExists()
-        onNodeWithText("poctos cannot read the client key of this cluster. Remove the cluster and import its talosconfig again.").assertExists()
+        onNodeWithText(
+            "poctos cannot read the client key of this cluster. Remove the cluster and import its talosconfig again.",
+        ).assertExists()
     }
 
     /**

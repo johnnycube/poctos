@@ -6,13 +6,13 @@ import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
 import io.github.johnnycube.poctos.domain.port.ManagedClusterSession
-import io.github.johnnycube.poctos.domain.testing.FakeClusterSession
-import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSession
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessionFactory
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckLocalNetwork
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch

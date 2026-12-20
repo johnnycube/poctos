@@ -23,7 +23,11 @@ import kotlin.test.Test
 class WritesScreenshotTest {
     private val phone = listOf(ScreenshotSize.COMPACT)
 
-    private fun actions(name: String, state: MachineWritesState, height: Int = 420) = ScreenshotMatrix.capture(name, phone, height = height) {
+    private fun actions(name: String, state: MachineWritesState, height: Int = 420) = ScreenshotMatrix.capture(
+        name,
+        phone,
+        height = height,
+    ) {
         AtSampleTime { Column(Modifier.padding(16.dp)) { MachineActions(state, {}) } }
     }
 
@@ -31,7 +35,12 @@ class WritesScreenshotTest {
     @Composable
     private fun AtSampleTime(content: @Composable () -> Unit) = CompositionLocalProvider(LocalClock provides WriteSamples.clock, content)
 
-    private fun over(name: String, state: MachineWritesState, sizes: List<ScreenshotSize> = ScreenshotSize.entries, machine: MachineState = WriteSamples.workerState) =
+    private fun over(
+        name: String,
+        state: MachineWritesState,
+        sizes: List<ScreenshotSize> = ScreenshotSize.entries,
+        machine: MachineState = WriteSamples.workerState,
+    ) =
         ScreenshotMatrix.capture(name, sizes) {
             AtSampleTime { MachineScreenWithWrites(machine.copy(route = state.route), {}, state, {}) }
         }
@@ -128,7 +137,12 @@ class WritesScreenshotTest {
     fun quorumSheet() = over("write-sheet-quorum", WriteSamples.controlPlaneQuorum, phone, machine = MachineSamples.controlPlane)
 
     @Test
-    fun onlyControlPlaneSheet() = over("write-sheet-only-control-plane", WriteSamples.onlyControlPlane, phone, machine = MachineSamples.controlPlane)
+    fun onlyControlPlaneSheet() = over(
+        "write-sheet-only-control-plane",
+        WriteSamples.onlyControlPlane,
+        phone,
+        machine = MachineSamples.controlPlane,
+    )
 
     @Test
     fun sheetAfterUnknown() = over("write-sheet-after-unknown", WriteSamples.afterUnknown)
@@ -188,7 +202,12 @@ class WritesScreenshotTest {
     fun progressNotSent() = over("write-progress-not-sent", WriteSamples.notSent, phone)
 
     @Test
-    fun progressNotSentForEtcd() = over("write-progress-not-sent-etcd", WriteSamples.etcdNotSent, phone, machine = MachineSamples.controlPlane)
+    fun progressNotSentForEtcd() = over(
+        "write-progress-not-sent-etcd",
+        WriteSamples.etcdNotSent,
+        phone,
+        machine = MachineSamples.controlPlane,
+    )
 
     @Test
     fun progressLargeFont() {

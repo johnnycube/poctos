@@ -18,9 +18,9 @@ import io.github.johnnycube.poctos.ui.resources.atkinson_next_regular
 import io.github.johnnycube.poctos.ui.resources.atkinson_next_semibold
 import io.github.johnnycube.poctos.ui.resources.jetbrains_mono_nf_regular
 import io.github.johnnycube.poctos.ui.resources.jetbrains_mono_nf_semibold
+import org.jetbrains.compose.resources.Font
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import org.jetbrains.compose.resources.Font
 
 /**
  * Monospace styles for what the cluster names: identifiers, kind short names, cluster codes, YAML and logs.

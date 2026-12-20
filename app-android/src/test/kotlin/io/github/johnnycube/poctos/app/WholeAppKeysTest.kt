@@ -119,12 +119,6 @@ import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.feature.shell.lock.LockTags
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
-import java.time.Duration
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
-import kotlin.time.Instant
-import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +131,12 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowViewRootImpl
+import java.time.Duration
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlin.time.TestTimeSource
 
 /**
  * The whole app behind its lock, on demo machines: what Esc and Back do to everything that opens over a screen, how the
@@ -450,7 +450,11 @@ class WholeAppKeysTest {
     @Test
     fun `a key held over the unlock does nothing in the app`() {
         openMembers()
-        for ((code, meta) in listOf(KeyEvent.KEYCODE_ENTER to 0, KeyEvent.KEYCODE_R to KeyEvent.META_CTRL_ON, KeyEvent.KEYCODE_ESCAPE to 0)) {
+        for ((code, meta) in listOf(
+            KeyEvent.KEYCODE_ENTER to 0,
+            KeyEvent.KEYCODE_R to KeyEvent.META_CTRL_ON,
+            KeyEvent.KEYCODE_ESCAPE to 0,
+        )) {
             compose.runOnUiThread { lock.lockNow() }
             settle()
             var calls = 0
@@ -557,7 +561,9 @@ class WholeAppKeysTest {
         assertFalse(shown(HomeTags.cluster(name)))
     }
 
-    private fun typed() = compose.onNodeWithTag(TYPED_FIELD_TAG).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
+    private fun typed() = compose.onNodeWithTag(
+        TYPED_FIELD_TAG,
+    ).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text
 
     private fun recreate() {
         compose.activityRule.scenario.recreate()
@@ -645,7 +651,9 @@ class WholeAppKeysTest {
             compose.runOnUiThread { taken = compose.activity.window.decorView.dispatchKeyEventPreIme(event) }
             when {
                 taken -> Unit
-                filter().getOrNull(SemanticsProperties.Focused) != true -> compose.runOnUiThread { compose.activity.dispatchKeyEvent(event) }
+                filter().getOrNull(SemanticsProperties.Focused) != true -> compose.runOnUiThread {
+                    compose.activity.dispatchKeyEvent(event)
+                }
                 action == KeyEvent.ACTION_DOWN -> compose.onNodeWithTag(LogsTags.FILTER).performTextInput("/")
             }
             settle()
@@ -662,7 +670,11 @@ class WholeAppKeysTest {
         compose.onNodeWithTag(LogsTags.FILTER).assertIsFocused()
         assertEquals("", filter().getOrNull(SemanticsProperties.EditableText)?.text)
         hold()
-        assertEquals("////", filter().getOrNull(SemanticsProperties.EditableText)?.text, "pressed in the filter it is a character that repeats")
+        assertEquals(
+            "////",
+            filter().getOrNull(SemanticsProperties.EditableText)?.text,
+            "pressed in the filter it is a character that repeats",
+        )
     }
 
     @Test

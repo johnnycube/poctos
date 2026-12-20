@@ -50,7 +50,9 @@ class KubernetesServerTest {
     /** Other spellings of an IPv4 address, which some resolvers read as one, are neither an address nor a name. */
     @Test
     fun aNumberIsNoName() {
-        listOf("127.1", "2130706433", "0x7f.1", "0x7f000001", "10.0.0.256", "10.0.0.01", "10.0.0", "1.2.3.4.5", "k8s.1", "k8s.0x1f").forEach {
+        listOf(
+            "127.1", "2130706433", "0x7f.1", "0x7f000001", "10.0.0.256", "10.0.0.01", "10.0.0", "1.2.3.4.5", "k8s.1", "k8s.0x1f",
+        ).forEach {
             assertNull(url(it), it)
         }
     }
@@ -58,7 +60,8 @@ class KubernetesServerTest {
     @Test
     fun onlyAHostIsAHost() {
         listOf(
-            "https://k8s.example", "k8s.example/path", "k8s.example/", "user@k8s.example", "k8s.example:6443", "k8s.example?x", "k8s.example#x",
+            "https://k8s.example", "k8s.example/path", "k8s.example/", "user@k8s.example", "k8s.example:6443", "k8s.example?x",
+            "k8s.example#x",
             " k8s.example", "k8s.example ", "k8s example", "k8s.example\n", "k8s\u0000.example", "k8s\t.example", "k8s\u007f.example",
             "[fd00::1]", "[fd00::1", "fd00::1]", "fe80::1%eth0", "fe80::1%25eth0", "k8s%2eexample", "k8s\\example",
             "k8s_api.example", "-k8s.example", "k8s-.example", "k8s..example", ".k8s.example",

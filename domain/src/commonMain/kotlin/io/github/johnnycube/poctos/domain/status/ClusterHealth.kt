@@ -267,7 +267,12 @@ object ClusterHealth {
         if (controlPlanes.isEmpty() || !controlPlanes.all { it.node in etcd }) return null
         val voters = controlPlanes.mapNotNull { etcd[it.node]?.getOrNull() }.filter { !it.isLearner }
         return when {
-            voters.isEmpty() -> HealthFinding.EtcdQuorumUnknown(controlPlanes.count { etcd[it.node] is Outcome.Failure }, controlPlanes.size)
+            voters.isEmpty() -> HealthFinding.EtcdQuorumUnknown(
+                controlPlanes.count {
+                    etcd[it.node] is Outcome.Failure
+                },
+                controlPlanes.size,
+            )
             voters.any { it.leaderId != 0UL } -> null
             lasting -> HealthFinding.EtcdQuorumLost(voters.size, controlPlanes.count { etcd[it.node] is Outcome.Failure })
             else -> null

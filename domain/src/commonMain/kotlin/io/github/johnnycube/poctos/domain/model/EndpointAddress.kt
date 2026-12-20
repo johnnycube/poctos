@@ -54,7 +54,8 @@ class EndpointAddress private constructor(
                 val close = value.indexOf(']')
                 if (close <= 1) return null
                 val rest = value.substring(close + 1)
-                value.substring(1, close) to (if (rest.isEmpty()) defaultPort else port(rest.substringAfter(':', "").takeIf { rest[0] == ':' }) ?: return null)
+                value.substring(1, close) to
+                    (if (rest.isEmpty()) defaultPort else port(rest.substringAfter(':', "").takeIf { rest[0] == ':' }) ?: return null)
             } else {
                 when (value.count { it == ':' }) {
                     0 -> value to defaultPort

@@ -86,7 +86,15 @@ class OneWriteAtATimeTest {
 
     /** The app after its process ended: what was in memory is gone, the log and the registrations are not. */
     private fun restarted(): SendMachineWrite =
-        kit.authority.sendMachineWrite(kit.clusters, kit.sessions, kit.log, kit.seen, kit.time, kit.ids, MachineHolds(kit.log, kit.time, kit.time))
+        kit.authority.sendMachineWrite(
+            kit.clusters,
+            kit.sessions,
+            kit.log,
+            kit.seen,
+            kit.time,
+            kit.ids,
+            MachineHolds(kit.log, kit.time, kit.time),
+        )
 
     /** The machine at [from] answers at [at] too, and says its name is [hostname]. */
     private fun answersAt(at: String, hostname: String, from: String = worker.node, id: ClusterId = kit.cluster.id): WriteTarget {
@@ -182,7 +190,11 @@ class OneWriteAtATimeTest {
     @Test
     fun aWriteThatLeftNothingUnderWayHoldsNothing() = runTest {
         openWindow()
-        for (result in listOf(WriteResult.Refused(TalosFailure.Timeout), WriteResult.NotSent(NotSentReason.LAPSED), WriteResult.Unknown("TIMEOUT"))) {
+        for (result in listOf(
+            WriteResult.Refused(TalosFailure.Timeout),
+            WriteResult.NotSent(NotSentReason.LAPSED),
+            WriteResult.Unknown("TIMEOUT"),
+        )) {
             kit.session.writes.answer = { result }
             assertEquals(result, send.reboot())
         }
@@ -434,7 +446,13 @@ class OneWriteAtATimeTest {
     fun aCancellationFromElsewhereBeforeTheSendIsNotSent() = runTest {
         openWindow()
         val stopped = kit.authority.sendMachineWrite(
-            kit.clusters, kit.sessions, kit.log, kit.seen, kit.time, { throw CancellationException("closed") }, kit.holds,
+            kit.clusters,
+            kit.sessions,
+            kit.log,
+            kit.seen,
+            kit.time,
+            { throw CancellationException("closed") },
+            kit.holds,
         )
         assertEquals(WriteResult.NotSent(NotSentReason.CANCELLED), stopped.reboot())
         kit.log.onAppend = { if (it.outcome == ActionOutcome.STARTED) throw CancellationException("the database closed") }
@@ -473,7 +491,10 @@ class OneWriteAtATimeTest {
             kit.session.writes.release()
             sending.join()
             val held = assertNotNull(awaitItem())
-            assertEquals(listOf(MachineActionKind.SHUTDOWN, true, Duration.ZERO, 10.minutes), listOf(held.action, held.accepted, held.sentAgo, held.left))
+            assertEquals(
+                listOf(MachineActionKind.SHUTDOWN, true, Duration.ZERO, 10.minutes),
+                listOf(held.action, held.accepted, held.sentAgo, held.left),
+            )
             for (minute in 1..9) {
                 val next = assertNotNull(awaitItem())
                 assertEquals(minute.minutes to (10 - minute).minutes, next.sentAgo to next.left)
@@ -499,7 +520,9 @@ class OneWriteAtATimeTest {
         assertIs<WriteResult.Accepted>(reboot())
         kit.session.statusScript[worker.node] = ArrayDeque(listOf(rebooting, running))
         val follow = FollowMachineWrite(kit.sessions, testScheduler.timeSource, kit.seen, kit.time, kit.holds)
-        val followed = backgroundScope.launch { follow(kit.cluster.id, worker.node, follow.start(kit.cluster.id, worker.node, MachineActionKind.REBOOT)).toList() }
+        val followed = backgroundScope.launch {
+            follow(kit.cluster.id, worker.node, follow.start(kit.cluster.id, worker.node, MachineActionKind.REBOOT)).toList()
+        }
         advanceTimeBy(FollowMachineWrite.POLL + FollowMachineWrite.READY_FOR - 1.seconds)
         assertEquals(earlier, reboot(), "ready, but not for long enough")
         advanceTimeBy(2.seconds)

@@ -52,7 +52,9 @@ class FenceDiagnosticsTest {
         assertEquals(2, differences.size, "$differences")
         assertTrue(differences.any { it.startsWith("reported, but not expected: Direct.kt:4 ARGUMENT_TYPE_MISMATCH") }, "$differences")
         val compilerItself = "error: source entry is not a Kotlin file: /work/src/A.txt"
-        assertTrue(FenceDiagnostics.differences(emptyList(), compilerItself).single().startsWith("the compiler failed outside the snippets"))
+        assertTrue(
+            FenceDiagnostics.differences(emptyList(), compilerItself).single().startsWith("the compiler failed outside the snippets"),
+        )
     }
 
     @Test
@@ -72,7 +74,9 @@ class FenceDiagnosticsTest {
         assertEquals(emptyList(), FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 0, classFiles = 2))
         // A positive control that failed, or wrote nothing; a negative one the compiler accepted.
         assertEquals(1, FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 1, classFiles = 0).size)
-        assertTrue("wrote no class file" in FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 0, classFiles = 0).single())
+        assertTrue(
+            "wrote no class file" in FenceDiagnostics.verdict("Control.snippet", emptyList(), "", exitCode = 0, classFiles = 0).single(),
+        )
         assertTrue("exited with 0" in FenceDiagnostics.verdict("Direct.snippet", expected, errors, exitCode = 0, classFiles = 0).first())
         // In a corpus that must fail, a snippet that names no error is no control, even if it
         // fails; one that names its errors passes as before.

@@ -269,7 +269,10 @@ class QrDecodeTest {
         assertEquals(QrDecoded.Oversized, QrFrameDecoder().decode(frame(digits, 1920, 1080, fill = 0.9), 1920, 1920, 1080))
         assertIs<QrDecoded.Text>(QrFrameDecoder.classify(Result("7".repeat(QR_MAX_BYTES), null, null, BarcodeFormat.QR_CODE)))
         // Multi-byte characters count as their UTF-8 bytes.
-        assertEquals(QrDecoded.Oversized, QrFrameDecoder.classify(Result("ä".repeat(QR_MAX_BYTES / 2 + 1), null, null, BarcodeFormat.QR_CODE)))
+        assertEquals(
+            QrDecoded.Oversized,
+            QrFrameDecoder.classify(Result("ä".repeat(QR_MAX_BYTES / 2 + 1), null, null, BarcodeFormat.QR_CODE)),
+        )
     }
 
     @Test

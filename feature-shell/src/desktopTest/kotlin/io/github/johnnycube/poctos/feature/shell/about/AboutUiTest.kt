@@ -96,7 +96,9 @@ class AboutUiTest {
                 listOf("About", "poctos", "1.0.0", "Why poctos exists", "The library", "Who makes it", "Links", "Licences"),
                 textsInOrder().filter { it.length < 20 },
             )
-            val headings = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().map { it.texts().joinToString(" ") }
+            val headings = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).fetchSemanticsNodes().map {
+                it.texts().joinToString(" ")
+            }
             assertEquals(listOf("About", "poctos 1.0.0", "Why poctos exists", "The library", "Who makes it", "Links"), headings)
         }
     }

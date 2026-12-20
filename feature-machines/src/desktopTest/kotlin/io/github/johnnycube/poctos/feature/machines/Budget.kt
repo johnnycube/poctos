@@ -76,7 +76,10 @@ internal object Budget {
         val base = maxOf(reference, FLOOR)
         val ratio = measured / base
         println("BUDGET $what: reference=$reference measured=$measured ratio=${"%.2f".format(ratio)} limit=$maxRatio")
-        assertTrue(ratio <= maxRatio, "$what: $measured of CPU is ${"%.1f".format(ratio)} times the $reference of the small input (limit $maxRatio)")
+        assertTrue(
+            ratio <= maxRatio,
+            "$what: $measured of CPU is ${"%.1f".format(ratio)} times the $reference of the small input (limit $maxRatio)",
+        )
         assertTrue(measured < ceiling, "$what took $measured of CPU, over the ceiling of $ceiling")
     }
 

@@ -50,7 +50,11 @@ import kotlin.test.assertTrue
 class TalosWriteChannelsTest {
     private val time = TestTime()
     private val reauth = FakeReauth()
-    private val lab = Fixtures.cluster(id = "lab", endpoints = listOf("10.0.0.10", "cp-2.lab:50000"), roles = Fixtures.roles(TalosRole.ADMIN))
+    private val lab = Fixtures.cluster(
+        id = "lab",
+        endpoints = listOf("10.0.0.10", "cp-2.lab:50000"),
+        roles = Fixtures.roles(TalosRole.ADMIN),
+    )
     private val urls =
         Fixtures.cluster(id = "urls", endpoints = listOf("https://cp-1.lab/", "cp-2.lab:50000/"), roles = Fixtures.roles(TalosRole.ADMIN))
     private val clusters = FakeClusterRepository(listOf(lab, urls))
@@ -436,7 +440,11 @@ class TalosWriteChannelsTest {
 
     /** A registration of [lab]'s endpoints under another id with [caPem], stored where the window reads it. */
     private suspend fun registered(caPem: String): io.github.johnnycube.poctos.domain.model.TalosCluster {
-        val cluster = Fixtures.cluster(id = "bundle-${clusters.observeAll().first().size}", endpoints = lab.endpoints, roles = Fixtures.roles(TalosRole.ADMIN))
+        val cluster = Fixtures.cluster(
+            id = "bundle-${clusters.observeAll().first().size}",
+            endpoints = lab.endpoints,
+            roles = Fixtures.roles(TalosRole.ADMIN),
+        )
             .copy(caPem = caPem)
         clusters.save(cluster)
         return cluster

@@ -45,8 +45,22 @@ import kotlin.time.Duration
 
 /** The read calls of the Talos API, as names, so a test can make one call of one node fail. */
 enum class TalosCall {
-    MEMBERS, VERSION, IDENTITY, MACHINE_STATUS, SERVICES, MEMORY, LOAD, ETCD_MEMBERS, ETCD_STATUS, DISKS, LINKS, ADDRESSES, MOUNTS, LOG,
-    KUBERNETES_ENDPOINT, API_SERVER_PORT,
+    MEMBERS,
+    VERSION,
+    IDENTITY,
+    MACHINE_STATUS,
+    SERVICES,
+    MEMORY,
+    LOAD,
+    ETCD_MEMBERS,
+    ETCD_STATUS,
+    DISKS,
+    LINKS,
+    ADDRESSES,
+    MOUNTS,
+    LOG,
+    KUBERNETES_ENDPOINT,
+    API_SERVER_PORT,
 }
 
 /** What one machine answers. Every part may be replaced; [failures] overrides single calls. */
@@ -267,8 +281,12 @@ class FakeClusterSession(
         if (latency > Duration.ZERO) delay(latency)
         val machine = if (node == null) machines.values.firstOrNull() else machines[node]
         val failure = failures[TalosCall.LOG]
-            ?: if (machine == null) TalosFailure.NotFound("node $node not found") else machine.failures[TalosCall.LOG]
-            ?: if (source in machine.logs) null else unknownLog(source)
+            ?: if (machine == null) {
+                TalosFailure.NotFound("node $node not found")
+            } else {
+                machine.failures[TalosCall.LOG]
+                    ?: if (source in machine.logs) null else unknownLog(source)
+            }
         val stream = FakeLogStream(node, source, tailLines).also { logStreams += it }
         val refused = if (closed) TalosFailure.Unreachable("the client was closed") else failure
         if (refused != null) {

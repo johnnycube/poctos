@@ -85,29 +85,37 @@ class AnswerPlacesTest {
 
     @Test
     fun theButtonOfAWriteNeverStandsWhereKeepRunningWas() {
-        for (window in windows) for (scale in scales) for (host in listOf("w1", HOST, LONG_HOST)) {
-            var keyboard by mutableIntStateOf(0)
-            ScreenshotMatrix.render(
-                variant(window.size), window.height, window.width, scale, windowed = true,
-                content = {
-                    FakeInsets(keyboard = keyboard) {
-                        Overlay("Reboot machine", placement(window.size), onDismiss = {}, heightFraction = 0.9f) {
-                            Column(Modifier.padding(20.dp)) {
-                                Text("Its pods stop and it restarts; it is usually back in a few minutes.")
-                                plan(hostname = host).let { WriteConfirmation(it, typedFor(it), OUT, {}, {}) }
+        for (window in windows) {
+            for (scale in scales) {
+                for (host in listOf("w1", HOST, LONG_HOST)) {
+                    var keyboard by mutableIntStateOf(0)
+                    ScreenshotMatrix.render(
+                        variant(window.size),
+                        window.height,
+                        window.width,
+                        scale,
+                        windowed = true,
+                        content = {
+                            FakeInsets(keyboard = keyboard) {
+                                Overlay("Reboot machine", placement(window.size), onDismiss = {}, heightFraction = 0.9f) {
+                                    Column(Modifier.padding(20.dp)) {
+                                        Text("Its pods stop and it restarts; it is usually back in a few minutes.")
+                                        plan(hostname = host).let { WriteConfirmation(it, typedFor(it), OUT, {}, {}) }
+                                    }
+                                }
                             }
+                        },
+                    ) {
+                        val places = (0..window.height * 3 / 4 step 20).map {
+                            keyboard = it
+                            waitForIdle()
+                            onNodeWithTag(TYPED_FIELD_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
+                            waitForIdle()
+                            place(OUT) to place("Reboot")
                         }
+                        assertApart("$host in ${window.width} x ${window.height} at $scale", places)
                     }
-                },
-            ) {
-                val places = (0..window.height * 3 / 4 step 20).map {
-                    keyboard = it
-                    waitForIdle()
-                    onNodeWithTag(TYPED_FIELD_TAG).performSemanticsAction(SemanticsActions.RequestFocus)
-                    waitForIdle()
-                    place(OUT) to place("Reboot")
                 }
-                assertApart("$host in ${window.width} x ${window.height} at $scale", places)
             }
         }
     }
@@ -115,26 +123,31 @@ class AnswerPlacesTest {
     /** The question before a cluster is removed has the same two columns, at every height of the window. */
     @Test
     fun theOtherQuestionsKeepTheirPlacesToo() {
-        for (window in windows) for (scale in scales) {
-            var top by mutableIntStateOf(0)
-            ScreenshotMatrix.render(
-                variant(window.size), window.height, window.width, scale,
-                content = {
-                    Box(Modifier.fillMaxSize().offset(y = top.dp)) {
-                        WayOutAndAct(
-                            out = { TextAction("Cancel", {}) },
-                            act = { DestructiveButton({}) { Text("Remove this cluster") } },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
+        for (window in windows) {
+            for (scale in scales) {
+                var top by mutableIntStateOf(0)
+                ScreenshotMatrix.render(
+                    variant(window.size),
+                    window.height,
+                    window.width,
+                    scale,
+                    content = {
+                        Box(Modifier.fillMaxSize().offset(y = top.dp)) {
+                            WayOutAndAct(
+                                out = { TextAction("Cancel", {}) },
+                                act = { DestructiveButton({}) { Text("Remove this cluster") } },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                        }
+                    },
+                ) {
+                    val places = (0..window.height step 20).map {
+                        top = it
+                        waitForIdle()
+                        place("Cancel") to place("Remove")
                     }
-                },
-            ) {
-                val places = (0..window.height step 20).map {
-                    top = it
-                    waitForIdle()
-                    place("Cancel") to place("Remove")
+                    assertApart("${window.width} at $scale", places)
                 }
-                assertApart("${window.width} at $scale", places)
             }
         }
     }
@@ -142,7 +155,11 @@ class AnswerPlacesTest {
     /** With the keyboard open the name, what is typed and the whole button are in sight on a phone held upright. */
     @Test
     fun theWholeNameStandsOnTheButtonAtTwiceTheFontSize() = ScreenshotMatrix.render(
-        variant(ScreenshotSize.COMPACT), 860, 411, 2f, windowed = true,
+        variant(ScreenshotSize.COMPACT),
+        860,
+        411,
+        2f,
+        windowed = true,
         content = {
             FakeInsets(keyboard = 300) {
                 Overlay("Reboot machine", OverlayPlacement.BOTTOM_SHEET, onDismiss = {}, heightFraction = 0.9f) {

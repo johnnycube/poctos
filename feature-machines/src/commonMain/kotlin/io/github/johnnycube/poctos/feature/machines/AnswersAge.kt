@@ -15,13 +15,13 @@ import io.github.johnnycube.poctos.feature.machines.resources.answers_from
 import io.github.johnnycube.poctos.ui.layout.TitleNote
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.time.ageAgo
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
 
 const val ANSWERS_AGE_TAG = "answers-age"
 

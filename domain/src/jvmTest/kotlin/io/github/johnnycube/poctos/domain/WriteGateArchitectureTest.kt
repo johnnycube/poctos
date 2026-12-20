@@ -328,7 +328,10 @@ class WriteGateArchitectureTest {
         val naming = ShippedSources.files(repository, setOf("kt", "kts", "properties"), tests = true)
             .filter { MARKERS.containsMatchIn(it.readText()) }
             .map { it.relativeTo(repository).invariantSeparatorsPath }
-            .filterNot { path -> MARKER_HOMES.any { path.startsWith(it) } || path == "domain/src/jvmTest/kotlin/io/github/johnnycube/$APP/domain/WriteGateArchitectureTest.kt" }
+            .filterNot { path ->
+                MARKER_HOMES.any { path.startsWith(it) } ||
+                    path == "domain/src/jvmTest/kotlin/io/github/johnnycube/$APP/domain/WriteGateArchitectureTest.kt"
+            }
             .toList()
         assertEquals(emptyList(), naming)
     }
@@ -347,7 +350,10 @@ class WriteGateArchitectureTest {
         val naming = ShippedSources.files(repository, setOf("kt", "kts", "properties"), tests = true)
             .filter { CONFIRMATION_MARKER_NAMED.containsMatchIn(it.readText()) }
             .map { it.relativeTo(repository).invariantSeparatorsPath }
-            .filterNot { it in CONFIRMATION_MARKER_HOMES || it == "domain/src/jvmTest/kotlin/io/github/johnnycube/$APP/domain/WriteGateArchitectureTest.kt" }
+            .filterNot {
+                it in CONFIRMATION_MARKER_HOMES ||
+                    it == "domain/src/jvmTest/kotlin/io/github/johnnycube/$APP/domain/WriteGateArchitectureTest.kt"
+            }
             .toSet()
         assertEquals(emptySet(), naming)
         CONFIRMATION_MARKER_HOMES.forEach { home ->
@@ -379,7 +385,10 @@ class WriteGateArchitectureTest {
         val naming = ShippedSources.files(repository, setOf("kt", "kts", "properties"), tests = true)
             .filter { Regex("""\b$WRITE_MARKER\b""").containsMatchIn(it.readText()) }
             .map { it.relativeTo(repository).invariantSeparatorsPath }
-            .filterNot { it in WRITE_MARKER_HOMES || it == "domain/src/jvmTest/kotlin/io/github/johnnycube/$APP/domain/WriteGateArchitectureTest.kt" }
+            .filterNot {
+                it in WRITE_MARKER_HOMES ||
+                    it == "domain/src/jvmTest/kotlin/io/github/johnnycube/$APP/domain/WriteGateArchitectureTest.kt"
+            }
             .toList()
         assertEquals(emptyList(), naming)
         assertTrue(WRITE_MARKER in repository.resolve("build.gradle.kts").readText(), "the root build file hands the marker to the check")
@@ -488,9 +497,17 @@ class WriteGateArchitectureTest {
     @Test
     fun theGatewaysNameOnlyTheAllowedPackages() {
         val repository = module.canonicalFile.parentFile
-        val scanned = mainSources(repository, except = emptySet()).filter { it.relativeTo(repository).invariantSeparatorsPath.substringBefore('/') in GATEWAY_MODULES }.toList()
+        val scanned = mainSources(repository, except = emptySet()).filter {
+            it.relativeTo(repository).invariantSeparatorsPath.substringBefore('/') in
+                GATEWAY_MODULES
+        }.toList()
         assertTrue(scanned.size > 2, "scanned ${scanned.size} files of the gateways")
-        val named = scanned.flatMap { file -> gatewayNames(code(file.readText())).map { it to file.relativeTo(repository).invariantSeparatorsPath } }
+        val named = scanned.flatMap { file ->
+            gatewayNames(code(file.readText())).map {
+                it to
+                    file.relativeTo(repository).invariantSeparatorsPath
+            }
+        }
             .groupBy({ it.first }, { it.second })
         assertEquals(emptyMap(), named.filterKeys { !allowedInGateway(it) }, "names outside the gateways' list")
         assertEquals(emptyList(), GATEWAY_NAMES.filter { entry -> named.keys.none { allowedBy(entry, it) } }, "allowed, but no longer used")
@@ -631,7 +648,10 @@ class WriteGateArchitectureTest {
     fun onlyTheConfirmationSheetsFieldFillsTheTypedText() {
         val repository = module.canonicalFile.parentFile
         assertEquals(
-            listOf("$CONFIRMATION_DOMAIN: fun type(sheet: ShownWrite, text: String) {", "$CONFIRMATION_SHEET: typed.type(plan.shown, it.text)"),
+            listOf(
+                "$CONFIRMATION_DOMAIN: fun type(sheet: ShownWrite, text: String) {",
+                "$CONFIRMATION_SHEET: typed.type(plan.shown, it.text)",
+            ),
             linesWith(TYPED_TEXT_FILLED, mainSources(repository, except = emptySet()), repository),
         )
         assertEquals(
@@ -1231,6 +1251,7 @@ class WriteGateArchitectureTest {
         val WINDOW_OPENERS = setOf("write/Reauthentication.kt")
         val WRITE_PORT_USERS = setOf("usecase/write/SendMachineWrite.kt")
         const val WRITE_PORT_TYPE = "MachineWrites"
+
         // The gate reaches the port through the session's `writes` and names its type nowhere.
         val WRITE_PORT_TYPE_NAMERS = setOf("port/Sessions.kt")
         val WRITE_PORT_DECLARATION = Triple("port/Sessions.kt", "interface MachineWrites", "\n}\n")
@@ -1295,6 +1316,7 @@ class WriteGateArchitectureTest {
 
         /** Each type the graph alone builds, and the modules that declare and use it, which the scan leaves out. */
         val GATEWAY_TYPES = mapOf(GATEWAY to GATEWAY_MODULES, WRITE_CHANNEL to setOf("data-talos-writes"))
+
         /**
          * The graph's lines that build them: the gateway by its factory; the write channel by Metro, from its private
          * `@Inject` constructor, so the graph names it only as a type.
@@ -1506,6 +1528,7 @@ class WriteGateArchitectureTest {
                 while (at < code.length && (code[at].isLetterOrDigit() || code[at] == '_')) at++
                 return code.substring(start, at)
             }
+
             // Past a balanced bracket or parenthesis that starts at [at]; false if it never closes.
             fun skipBalanced(): Boolean {
                 var depth = 0
@@ -1723,7 +1746,8 @@ class WriteGateArchitectureTest {
         }
 
         /** The top-level package names a library on a gateway's classpath starts with, by import or fully qualified. */
-        private val QUALIFIED = Regex("""(?<!\.\s{0,20})\b(io|okhttp3|okio|com|org|net|dev|kotlinx|kotlin|android|androidx)(\s*\.\s*\w+)+(\s*\.\s*\*)?""")
+        private val QUALIFIED =
+            Regex("""(?<!\.\s{0,20})\b(io|okhttp3|okio|com|org|net|dev|kotlinx|kotlin|android|androidx)(\s*\.\s*\w+)+(\s*\.\s*\*)?""")
 
         private val IMPORT = Regex("""^\s*import\s+(\w+(\s*\.\s*\w+)*(\s*\.\s*\*)?)""", RegexOption.MULTILINE)
 
@@ -1738,7 +1762,9 @@ class WriteGateArchitectureTest {
                 return (if (type < 0) parts else parts.take(type + 1)).joinToString(".")
             }
             val imports = IMPORT.findAll(code).map { name(it.groupValues[1]) }
-            val body = code.lines().filterNot { it.trimStart().startsWith("import ") || it.trimStart().startsWith("package ") }.joinToString("\n")
+            val body = code.lines().filterNot {
+                it.trimStart().startsWith("import ") || it.trimStart().startsWith("package ")
+            }.joinToString("\n")
             return (imports + QUALIFIED.findAll(body).map { name(it.value) })
                 .filterNot { it.startsWith("java.") || it.startsWith("javax.") || it.startsWith("com.sun.") }
                 .toSet()
@@ -1805,7 +1831,8 @@ class WriteGateArchitectureTest {
         val MARKERS = Regex("""\b(SecondWriteAuthority|WriteAuthorityFixture)\b""")
 
         /** Where [MARKERS] may be named: the domain and `domain-testing` (sources and build file) and the root build file. */
-        val MARKER_HOMES = listOf("domain/src/commonMain/", "domain-testing/src/commonMain/", "domain-testing/build.gradle.kts", "build.gradle.kts")
+        val MARKER_HOMES =
+            listOf("domain/src/commonMain/", "domain-testing/src/commonMain/", "domain-testing/build.gradle.kts", "build.gradle.kts")
 
         /** In the root build file only, once: every Kotlin compilation fails on a suppressed error. */
         const val ERROR_SUPPRESSION_IS_AN_ERROR = "\"-Xwarning-level=ERROR_SUPPRESSION:error\""
@@ -1872,7 +1899,8 @@ class WriteGateArchitectureTest {
 
         /** A backticked `Suppress` in the code, a string template's included, but not in a comment or a string. */
         private fun backtickedSuppress(text: String): Boolean =
-            BACKTICKED_SUPPRESS.containsMatchIn(text) && BACKTICKED_MARK in KotlinSource.code(text.replace(BACKTICKED_SUPPRESS, BACKTICKED_MARK))
+            BACKTICKED_SUPPRESS.containsMatchIn(text) &&
+                BACKTICKED_MARK in KotlinSource.code(text.replace(BACKTICKED_SUPPRESS, BACKTICKED_MARK))
 
         /** A `Suppress` in [code] that is not the start of `@Suppress(` or `@file:Suppress(`. */
         private fun otherSuppress(code: String): Boolean = SUPPRESS_TOKEN.findAll(code).any { token ->
