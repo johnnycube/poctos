@@ -31,6 +31,8 @@ class ResetApp(
     suspend operator fun invoke(): Outcome<Unit> = withContext(NonCancellable) {
         writeWindow.closeAll()
         sessions.disposeAll()
+        // detekt: inside NonCancellable, so a cancellation here is a store's own, and the reset is incomplete.
+        @Suppress("SuspendFunSwallowedCancellation")
         try {
             store.whileNothingIsStored {
                 database.delete()

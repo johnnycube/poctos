@@ -156,12 +156,14 @@ class KeystoreCredentialVault internal constructor(
             val sealed = document.entries[ref.value] ?: return@withContext Outcome.Failure(TalosFailure.ClientKeyUnreadable)
             val plaintext = try {
                 Aead.open(key, sealed, VaultAad.entry(ref))
-            } catch (e: GeneralSecurityException) {
+            } catch (@Suppress("SwallowedException") e: GeneralSecurityException) {
+                // detekt: the entry does not open, and how it failed is for nobody to read.
                 return@withContext Outcome.Failure(TalosFailure.ClientKeyUnreadable)
             }
             try {
                 Outcome.Success(secret(SecretCodec.decode(plaintext)))
-            } catch (e: IllegalArgumentException) {
+            } catch (@Suppress("SwallowedException") e: IllegalArgumentException) {
+                // detekt: the text of the decoder may quote the key.
                 Outcome.Failure(TalosFailure.Unexpected("a vault entry cannot be read"))
             } finally {
                 plaintext.fill(0)

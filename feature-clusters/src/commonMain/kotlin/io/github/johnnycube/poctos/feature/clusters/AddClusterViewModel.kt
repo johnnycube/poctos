@@ -272,6 +272,8 @@ class AddClusterViewModel(
         importRun = run
         mutableState.update { it.copy(importing = true, failure = null) }
         work = viewModelScope.launch {
+            // detekt: the cancellation goes on, once the screen says what was stored.
+            @Suppress("SuspendFunSwallowedCancellation")
             val result = try {
                 importClusters(state.chosen, onStored = { run.stored += it })
             } catch (e: CancellationException) {

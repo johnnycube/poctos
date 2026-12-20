@@ -125,6 +125,8 @@ class TalosSessionFactory internal constructor(
             is Outcome.Success -> read.value
         }
         var built: TalosClient? = null
+        // detekt: the cancellation goes on, once the client is closed.
+        @Suppress("SuspendFunSwallowedCancellation")
         return try {
             withContext(ioContext) {
                 built = newClient(endpoints, cluster.caPem, TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()), callTimeout)

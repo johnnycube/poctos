@@ -39,6 +39,8 @@ class UnlockedWork(unlocked: Boolean) {
     suspend fun run(work: suspend CoroutineScope.() -> Unit) {
         val current = period.value
         if (!current.isActive) return
+        // detekt: the caller's cancellation goes on, and so does any other but the lock's, which ended this period.
+        @Suppress("SuspendFunSwallowedCancellation")
         try {
             coroutineScope {
                 // Called by end() itself, on its thread, so the cancellation is in place when end() returns.

@@ -1,15 +1,13 @@
 # The rules of `./gradlew detektCheck`: only what is listed here runs. They look for faults. How code looks is ktlint's, how
 # long or nested it is the review's, and what is deprecated the compiler says. The same rules as in talos-kmp.
 #
-# detekt-baseline.xml beside it has the findings that are no faults. Those of 20 December 2026 are cancellations that a suspend
-# function tells apart on purpose (its caller's goes on, a lock's becomes an answer) or that cannot come, inside NonCancellable;
-# failures that are turned into a TalosFailure without their cause, whose text may quote a key or a row; two `!!`
-# behind a check of the same value; a secret whose hash is the same for all, so that it gives nothing away; a frame whose shape
-# the scanner refuses without a message; two properties used only in an anonymous object, which detekt overlooks; and a parameter
-# that only the debug build's twin uses. A new finding is fixed. One that is no fault goes there with
-# `./gradlew detektCheck --args=--create-baseline`, and the commit says why. But an entry there holds for a whole class and would hide
-# the next fault of its kind. So in the code that sends writes (SendMachineWrite, TalosMachineWrites) the place itself has a
-# @Suppress and the reason, and the baseline names none of it.
+# detekt-baseline.xml beside it has the findings that are no faults: two `!!` behind a check of the same value; a secret whose hash
+# is the same for all, so that it gives nothing away; a frame whose shape the scanner refuses without a message; two properties used
+# only in an anonymous object, which detekt overlooks; and a parameter that only the debug build's twin uses. A new finding is fixed.
+# One that is no fault goes there with `./gradlew detektCheck --args=--create-baseline`, and the commit says why. But an entry there
+# holds for a whole class and would hide the next fault of its kind. So a cancellation that a suspend function tells apart on purpose,
+# and a failure that is told without its cause, whose text may quote a key or a row, have a @Suppress at the place, and the reason:
+# above all in the code that sends writes and in what handles identities, the vault and the lock. The baseline names none of them.
 #
 # detekt reads the code of all modules as one and says that this makes compiler errors, some 1,750: nearly all are the generated
 # texts (`Res`), which are internal to their modules. -Xfriend-paths would open them, but WriteGateArchitectureTest rightly refuses

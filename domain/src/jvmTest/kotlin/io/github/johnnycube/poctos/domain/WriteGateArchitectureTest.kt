@@ -1878,7 +1878,13 @@ class WriteGateArchitectureTest {
          * case, is the name of a compiler diagnostic: they have no underscore.
          */
         private val OTHER_TOOLS_NAMES =
-            setOf("MagicNumber", "CyclomaticComplexMethod", "SuspendFunSwallowedCancellation", "SwallowedException")
+            setOf(
+                "MagicNumber",
+                "CyclomaticComplexMethod",
+                "SuspendFunSwallowedCancellation",
+                "SwallowedException",
+                "SuspendFunInFinallySection",
+            )
                 .map { "\"$it\"" }
                 .toSet()
 

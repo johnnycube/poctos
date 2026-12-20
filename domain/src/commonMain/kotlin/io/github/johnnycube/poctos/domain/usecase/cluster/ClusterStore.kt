@@ -53,6 +53,8 @@ class ClusterStore(private val clusters: ClusterRepository, private val vault: C
             } catch (_: Exception) {
                 Outcome.Failure(TalosFailure.Unexpected("the cluster could not be stored"))
             } finally {
+                // detekt: all of this runs inside NonCancellable, so a cancelled caller does not keep it from suspending.
+                @Suppress("SuspendFunInFinallySection")
                 if (!whole) takeBack(cluster)
             }
         }
@@ -70,6 +72,8 @@ class ClusterStore(private val clusters: ClusterRepository, private val vault: C
     }
 
     /** Removes the row. A database that refuses that, being full, may still say that there is none. An error counts as no answer. */
+    // detekt: called inside NonCancellable only, so a cancellation here is the database's own and is no answer either.
+    @Suppress("SuspendFunSwallowedCancellation")
     private suspend fun isWithoutRow(cluster: TalosCluster): Boolean = try {
         clusters.remove(cluster.id)
         true
@@ -94,6 +98,8 @@ class ClusterStore(private val clusters: ClusterRepository, private val vault: C
         }
     }
 
+    // detekt: ensureActive() throws the caller's cancellation again, before anything else.
+    @Suppress("SuspendFunSwallowedCancellation")
     private suspend fun quietly(block: suspend () -> Unit) {
         try {
             block()
