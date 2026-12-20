@@ -3,9 +3,13 @@ package io.github.johnnycube.poctos.data.talos
 import io.github.johnnycube.poctos.domain.model.EndpointAddress
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.internal.idn.Punycode
+import java.text.Normalizer
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -42,6 +46,7 @@ class EndpointAddressTest {
             "a..b", ".a", "::::", "10.0.0", "10.1", "010.0.0.1", "10.0.0.256", "0x7f.1", "[1:2:3]:50000", "https://[::10.0.0.256]",
             "0X7f", "1:2:3:4:5:6:7::8", NAME_OF_253 + "a", "xn--127-.0.0.1", "xn--evil-.example", "XN--localhost-", "xn--", "a.xn--",
             "xn---abc", "xn--c.lab", "xn--a_b-kva", "xn--99999999",
+            "xn--a-999999999999999999a", "xn--ib9b", "xn--a-qo7g",
         ).forEach { form ->
             assertNull(runCatching { TalosEndpoint.parse(form) }.getOrNull(), "the library reads $form")
             assertNull(EndpointAddress.parse(form), form)
@@ -66,7 +71,9 @@ class EndpointAddressTest {
                 val library = runCatching { TalosEndpoint.parse(form) }.getOrNull()
                 val domain = EndpointAddress.parse(form)
                 if (library == null && domain != null && "xn--" in host.lowercase()) {
-                    // The rule the domain lacks: a name OkHttp does not dial at all, so none under another name.
+                    // The one rule the domain lacks: the name decodes, but not to the composed form. OkHttp does not dial it at all.
+                    val decoded = assertNotNull(Punycode.decode(host.lowercase()), form)
+                    assertFalse(Normalizer.isNormalized(decoded, Normalizer.Form.NFC), form)
                     assertNull("https://$host/".toHttpUrlOrNull(), form)
                     notComposed++
                 } else {

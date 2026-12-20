@@ -1221,7 +1221,8 @@ check, the gateway and the write fence (`ConfirmedServer.of`) read one list, `Ta
 wrong endpoint is never dialled, looked up or asked a permission for, and no write is admitted to it. The same-server rule alone
 also counts the unusable ones. One kind of name only talos-kmp refuses, an `xn--` label whose text is not in Unicode's composed form
 (`xn--e-xbb`), since the domain has no Unicode tables: `TalosSessionFactory` leaves it out without a notice, or names it as
-`InvalidEndpoint` when no other endpoint is left.
+`InvalidEndpoint` when no other endpoint is left. It is never dialled, but it is in `usableEndpoints`, so the local network check
+before the session still looks it up and may ask for the permission for it.
 The notice above the member list names it. Only when none is usable the
 screens say "poctos cannot connect to this cluster: none of its endpoints is a hostname or a full address. Import a corrected
 talosconfig, then remove this cluster." and name the first; the vault is not read then, and "Every 30 s" pauses.

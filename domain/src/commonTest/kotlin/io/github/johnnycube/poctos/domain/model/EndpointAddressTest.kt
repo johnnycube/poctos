@@ -61,7 +61,9 @@ class EndpointAddressTest {
     fun whatNoHostCanBeIsNoAddress() {
         val names = listOf("cp..lab", ".lab", ".", "cp-1.lab..", "x".repeat(64) + ".lab", List(127) { "a" }.joinToString(".") + ".a")
         val numbers = listOf("10.0.0", "10.1", "1", "010.0.0.1", "10.0.0.256", "10.0.0.1.", "1.2.3.4.5", "0x7f.1")
-        val punycode = listOf("xn--127-.0.0.1", "xn--evil-.example", "XN--localhost-", "xn--", "a.xn--", "xn---abc", "xn--c.lab")
+        val punycode = listOf("xn--127-.0.0.1", "xn--evil-.example", "XN--localhost-", "xn--", "a.xn--", "xn---abc", "xn--c.lab") +
+            // A number beyond every code point, which would run over, and the halves of a surrogate pair, alone and after an "a".
+            listOf("xn--a-999999999999999999a", "xn--ib9b", "xn--a-qo7g")
         val v6 = listOf("::::", ":::", "1::2::3", "1:2:3", "1:2:3:4:5:6:7:8:9", "1:2:3:4:5:6:7::8", "12345::1", "::10.0.0.256", "::10.0.0.1:1")
         (names + numbers + punycode).forEach { host -> listOf(host, "$host:50000", "https://$host").forEach { assertNull(EndpointAddress.parse(it), it) } }
         v6.forEach { host -> listOf(host, "[$host]", "[$host]:50000", "https://[$host]").forEach { assertNull(EndpointAddress.parse(it), it) } }
