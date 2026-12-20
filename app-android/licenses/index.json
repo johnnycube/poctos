@@ -259,6 +259,7 @@
       "note": "Encrypts the local database. Its classes and its native library contain database code of the Android Open Source Project, changed by the SQLite developers and Zetetic, under the Apache License 2.0. The native library also bundles LibTomCrypt and SQLite, both public domain. No OpenSSL is in it.",
       "texts": [
         "SQLCipher-BSD-3-Clause.txt",
+        "SQLCipherAndroid-BSD-3-Clause.txt",
         "Apache-2.0.txt"
       ],
       "modules": [
