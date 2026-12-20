@@ -1,6 +1,6 @@
 ---
 title: Privacy
-description: What poctos and this website collect. In short, nothing.
+description: "What poctos and this website collect: the app nothing about you, the website's server a shortened IP address, kept for 30 days."
 ---
 
 ## The app
@@ -53,6 +53,9 @@ serves the files under [GitHub's own privacy statement](https://docs.github.com/
 
 ## This website
 
+- The server that delivers this site logs your IP address only in a shortened form: the last two of its four numbers are
+  replaced by 0, so 203.0.113.44 is stored as 203.0.0.0. The log keeps it for 30 days. Nothing else about you is
+  collected.
 - It sets no cookies.
 - It has no analytics, no tracking, no comments and no embedded content from other sites.
 - Fonts, scripts, images and the search index are served from this site. Nothing is loaded from another server.
