@@ -109,6 +109,7 @@ import io.github.johnnycube.poctos.ui.chips.opensBeside
 import io.github.johnnycube.poctos.ui.empty.EmptyState
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureShort
+import io.github.johnnycube.poctos.ui.failure.machineName
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.PlacesInList
@@ -550,7 +551,7 @@ private fun MemberLine(row: MemberRow, outdated: Boolean, selected: Boolean, tar
             // The hostname is what tells the rows apart: it wraps whole, and the machine type goes to the next line
             // when the two do not fit side by side.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                UntrustedText(member.hostname, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
+                UntrustedText(machineName(member.hostname), style = PoctosTheme.type.mono, maxLines = NAME_LINES)
                 Text(machineTypeText(member.machineType), style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
             }
             UntrustedText(
@@ -666,7 +667,7 @@ private fun TableRow(
             Box(Modifier.weight(weightOf(column, columns)).padding(horizontal = CellGap / 2).clearAndSetSemantics {}) {
                 when (column) {
                     MemberColumn.STATUS -> StatusCell(row.status, outdated, reasonLines = NAME_LINES)
-                    MemberColumn.HOSTNAME -> UntrustedText(member.hostname, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
+                    MemberColumn.HOSTNAME -> UntrustedText(machineName(member.hostname), style = PoctosTheme.type.mono, maxLines = NAME_LINES)
                     MemberColumn.ROLE -> Text(machineTypeText(member.machineType), style = MaterialTheme.typography.bodyMedium)
                     MemberColumn.ADDRESSES -> Column {
                         member.addresses.forEach { UntrustedText(it, style = PoctosTheme.type.monoSmall, maxLines = NAME_LINES) }
@@ -700,7 +701,7 @@ private fun rowSentence(row: MemberRow, outdated: Boolean): String {
     }
     val status = if (outdated && row.status.isAnswer) stringResource(Res.string.members_last_answer, now) else now
     return listOfNotNull(
-        spoken(member.hostname),
+        spoken(machineName(member.hostname)),
         status,
         machineTypeText(member.machineType),
         member.addresses.takeIf { it.isNotEmpty() }?.joinToString(", ") { spoken(it) },
@@ -832,7 +833,7 @@ private fun StatusCell(status: NodeStatus, outdated: Boolean, reasonLines: Int =
 /** In few words, as the machine's own screen says the rest; what a server adds folds, the app's own few words never do. */
 @Composable
 private fun NodeFailure(failure: TalosFailure) =
-    FailureLine(failure, collapsedLines = if (failure.isConnectivity) null else 2, text = failureShort(failure))
+    FailureLine(failure, collapsedLines = if (failure.gaveNoAnswer) null else 2, text = failureShort(failure))
 
 /**
  * A status from before a refresh that failed: the words of that answer, said to be old, with the glyph of what is not known,

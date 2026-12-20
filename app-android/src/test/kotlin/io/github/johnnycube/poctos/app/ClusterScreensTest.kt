@@ -9,6 +9,7 @@ import android.os.Parcel
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -24,7 +25,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ApplicationProvider
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.MachineType
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
+import io.github.johnnycube.poctos.domain.testing.FakeMachine
+import io.github.johnnycube.poctos.domain.testing.Fixtures
+import io.github.johnnycube.poctos.feature.machines.MachineTags
 import io.github.johnnycube.poctos.feature.machines.MachineWritesViewModel
 import io.github.johnnycube.poctos.feature.machines.MembersTags
 import io.github.johnnycube.poctos.feature.machines.MembersViewModel
@@ -137,6 +142,30 @@ class ClusterScreensTest {
         assertSame(otherList, members(other.id))
         val left = screens().of(homelab.id).viewModelStore.keys().map { it.toString() }
         assertTrue(left.none { it == "members" || it.startsWith("machine:") || it.startsWith("writes:") }, "nothing made one anew: $left")
+    }
+
+    /** Names that talos-kmp refuses to send, from discovery: each machine keeps its row and the app goes on. */
+    @Test
+    fun `machines with names poctos cannot ask by are listed and open`() {
+        val names = listOf("", "knöten", "a,b")
+        names.forEachIndexed { index, name ->
+            val member = Fixtures.member(name, "", MachineType.WORKER).copy(id = "odd-$index", addresses = emptyList())
+            demo.homelab.machines[name] = FakeMachine(member)
+        }
+        unlock()
+        tap(HomeTags.cluster(homelab.name))
+        (names + "talos-cp-1").forEach { assertTrue(shown(MembersTags.member(it)), "the row of \"$it\"") }
+        val said = compose.onAllNodesWithText("This machine has no name poctos can ask.", substring = true, useUnmergedTree = true)
+        assertTrue(said.fetchSemanticsNodes().size >= names.size)
+        names.forEach { name ->
+            tap(MembersTags.member(name))
+            assertTrue(shown(MachineTags.DOWN), "the machine \"$name\"")
+            assertFalse(shown(WriteTags.OPEN_WINDOW), "no write to a machine that cannot be asked")
+            assertTrue(compose.onAllNodesWithText("Retry").fetchSemanticsNodes().isEmpty())
+            back()
+        }
+        tap(MembersTags.member("talos-cp-1"))
+        assertFalse(shown(MachineTags.DOWN))
     }
 
     /** **Reset vault** removes the clusters behind the lock, where no screen is drawn: the ViewModels go all the same. */

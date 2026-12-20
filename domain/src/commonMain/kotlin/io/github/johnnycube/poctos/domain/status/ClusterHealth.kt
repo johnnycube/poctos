@@ -31,7 +31,7 @@ sealed interface HealthFinding {
         override val state: HealthState get() = HealthState.UNKNOWN
     }
 
-    /** A machine that was reached and did not answer: refused, or answered something else. */
+    /** A machine that was reached and did not answer, as it refused or answered something else, or that has no name to ask it by. */
     data class MachineNotAsked(val hostname: String, val failure: TalosFailure) : HealthFinding {
         override val machine: String get() = hostname
         override val state: HealthState get() = stateOf(failure)
@@ -100,11 +100,11 @@ sealed interface HealthFinding {
 
     private companion object {
         /**
-         * A part that could not be asked is not known: out of reach, or refused for the certificate's role, which
+         * A part that could not be asked is not known: out of reach, without a name to ask by, or refused for the certificate's role, which
          * `os:reader` may be. Anything else the node answered instead is a failure.
          */
         fun stateOf(failure: TalosFailure): HealthState =
-            if (failure.isConnectivity || failure is TalosFailure.PermissionDenied) HealthState.UNKNOWN else HealthState.FAILED
+            if (failure.gaveNoAnswer || failure is TalosFailure.PermissionDenied) HealthState.UNKNOWN else HealthState.FAILED
     }
 }
 
@@ -193,7 +193,7 @@ object ClusterHealth {
         val coveredIds = mutableSetOf<ULong>()
         val coveredMachines = mutableListOf<ClusterMember>()
         for (member in controlPlanes) {
-            val unreachable = machines[member.node].isUnreachable()
+            val silent = machines[member.node].gaveNoAnswer()
             when (val answer = etcd[member.node]) {
                 null -> coveredMachines += member
                 is Outcome.Success -> {
@@ -209,7 +209,7 @@ object ClusterHealth {
                 is Outcome.Failure -> {
                     coveredMachines += member
                     // Said once: a machine out of reach is not reached for etcd either.
-                    if (!(unreachable && answer.failure.isConnectivity)) {
+                    if (!(silent && answer.failure.gaveNoAnswer)) {
                         findings += HealthFinding.EtcdNotAsked(member.hostname, answer.failure)
                     }
                 }
@@ -222,7 +222,7 @@ object ClusterHealth {
             is Outcome.Failure -> {
                 val from = etcdMembers.first
                 // Folded as the etcd status is: a node out of reach answers no member list either.
-                if (!(machines[from.node].isUnreachable() && list.failure.isConnectivity)) {
+                if (!(machines[from.node].gaveNoAnswer() && list.failure.gaveNoAnswer)) {
                     findings += HealthFinding.EtcdMembersNotAsked(from.hostname, list.failure)
                 }
             }
@@ -288,4 +288,4 @@ object ClusterHealth {
     }
 }
 
-private fun Outcome<HealthVerdict>?.isUnreachable(): Boolean = this?.failureOrNull()?.isConnectivity == true
+private fun Outcome<HealthVerdict>?.gaveNoAnswer(): Boolean = this?.failureOrNull()?.gaveNoAnswer == true

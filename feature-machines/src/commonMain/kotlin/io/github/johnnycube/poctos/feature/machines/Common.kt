@@ -138,7 +138,7 @@ fun FailureLine(
     collapsedLines: Int? = null,
     text: String = failureText(failure),
 ) {
-    val state = if (failure.isConnectivity) HealthState.UNKNOWN else HealthState.FAILED
+    val state = if (failure.gaveNoAnswer) HealthState.UNKNOWN else HealthState.FAILED
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(state, Modifier.padding(top = 2.dp))
         val style = MaterialTheme.typography.bodyMedium

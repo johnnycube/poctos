@@ -23,6 +23,8 @@ import io.github.johnnycube.poctos.ui.resources.failure_timeout_advice
 import io.github.johnnycube.poctos.ui.resources.failure_timeout_short
 import io.github.johnnycube.poctos.ui.resources.failure_tls_version
 import io.github.johnnycube.poctos.ui.resources.failure_too_many_tries
+import io.github.johnnycube.poctos.ui.resources.failure_unaskable
+import io.github.johnnycube.poctos.ui.resources.failure_unaskable_advice
 import io.github.johnnycube.poctos.ui.resources.failure_unauthenticated
 import io.github.johnnycube.poctos.ui.resources.failure_unauthenticated_advice
 import io.github.johnnycube.poctos.ui.resources.failure_unexpected
@@ -38,6 +40,7 @@ import io.github.johnnycube.poctos.ui.resources.failure_vault_damaged
 import io.github.johnnycube.poctos.ui.resources.failure_vault_file
 import io.github.johnnycube.poctos.ui.resources.failure_vault_invalidated
 import io.github.johnnycube.poctos.ui.resources.failure_vault_locked
+import io.github.johnnycube.poctos.ui.resources.machine_no_name
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -67,6 +70,7 @@ fun failureText(failure: TalosFailure): String = when (failure) {
     }
     TalosFailure.Timeout -> stringResource(Res.string.failure_timeout)
     is TalosFailure.NoNodeAnswered -> noNodeAnswered(failure, failureText(failure.failure))
+    TalosFailure.UnaskableNode -> stringResource(Res.string.failure_unaskable)
     TalosFailure.Unauthenticated -> stringResource(Res.string.failure_unauthenticated)
     is TalosFailure.PermissionDenied -> stringResource(Res.string.failure_permission_denied, failure.message)
     is TalosFailure.NotFound -> stringResource(Res.string.failure_not_found, failure.message)
@@ -87,6 +91,7 @@ fun failureText(failure: TalosFailure): String = when (failure) {
 fun failureAdvice(failure: TalosFailure): String = when (failure) {
     is TalosFailure.Unreachable -> stringResource(Res.string.failure_unreachable_advice)
     TalosFailure.Timeout -> stringResource(Res.string.failure_timeout_advice)
+    TalosFailure.UnaskableNode -> stringResource(Res.string.failure_unaskable_advice)
     TalosFailure.Unauthenticated -> stringResource(Res.string.failure_unauthenticated_advice)
     is TalosFailure.NoNodeAnswered -> noNodeAnswered(failure, failureAdvice(failure.failure))
     else -> failureText(failure)
@@ -99,6 +104,10 @@ fun failureShort(failure: TalosFailure): String = when (failure) {
     TalosFailure.Timeout -> stringResource(Res.string.failure_timeout_short)
     else -> failureText(failure)
 }
+
+/** A machine's hostname as a screen names it; an empty one says so, or the row and the title would name nothing. Untrusted text. */
+@Composable
+fun machineName(hostname: String): String = hostname.ifBlank { stringResource(Res.string.machine_no_name) }
 
 @Composable
 private fun noNodeAnswered(failure: TalosFailure.NoNodeAnswered, why: String): String =

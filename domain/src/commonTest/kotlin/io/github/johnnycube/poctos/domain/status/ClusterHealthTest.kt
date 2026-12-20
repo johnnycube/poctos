@@ -438,4 +438,19 @@ class ClusterHealthTest {
         val health = report(machines = allReady() + (cps[0].node to Outcome.Success(warning)) + (worker.node to failed))
         assertEquals(listOf(HealthState.FAILED, HealthState.WARNING), health.findings.map { it.state })
     }
+
+    /** Said once, as unknown: the machine was never asked, for its etcd neither. */
+    @Test
+    fun aMachineWithoutANameIsOneUnknownFinding() {
+        val nameless = cps[2].copy(hostname = "", addresses = emptyList())
+        val failure = Outcome.Failure(TalosFailure.UnaskableNode)
+        val health = ClusterHealth.of(
+            cps.take(2) + nameless,
+            mapOf(cps[0].node to ready, cps[1].node to ready, nameless.node to failure),
+            etcdHealthy() - cps[2].node + (nameless.node to failure),
+            cps[0] to Outcome.Success(etcdMembers.take(2)),
+        )
+        assertEquals(listOf<HealthFinding>(HealthFinding.MachineNotAsked("", TalosFailure.UnaskableNode)), health.findings)
+        assertEquals(HealthState.UNKNOWN, health.state)
+    }
 }

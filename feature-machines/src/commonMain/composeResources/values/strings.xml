@@ -191,6 +191,7 @@
     <string name="write_reboot">Reboot</string>
     <string name="write_shutdown">Shut down</string>
     <string name="write_keep_running">Keep running</string>
+    <string name="write_unaskable">poctos cannot reboot or shut down a machine it cannot ask.</string>
     <string name="write_window_closed">Open a write window to reboot or shut down. It asks for your fingerprint or screen lock, and closes after 10 minutes, or at once when you leave poctos.</string>
     <string name="write_window_open">Write window open, %1$s left.</string>
     <string name="write_window_open_action">Open write window</string>

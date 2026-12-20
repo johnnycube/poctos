@@ -87,6 +87,12 @@ sealed interface TalosFailure {
      */
     data class NoNodeAnswered(val nodes: List<String>, val failure: TalosFailure) : TalosFailure
 
+    /**
+     * The machine has no name a call could give apid ([NodeName]): no usable address, and a hostname that is empty or has a character
+     * that cannot be sent. Nothing was sent, and asking again cannot help: only another name in discovery or the talosconfig does.
+     */
+    data object UnaskableNode : TalosFailure
+
     /** apid did not accept the client certificate: expired, revoked by a new CA, or from another cluster. */
     data object Unauthenticated : TalosFailure
 
@@ -132,12 +138,16 @@ sealed interface TalosFailure {
 
     /**
      * True for failures that asking again repeats until something outside the app changes: every endpoint refused for
-     * the TLS version, every endpoint's certificate lacks its name, or the node refused the client certificate. "Every
-     * 30 s" pauses on them and on nothing else that a call answers; an endpoint out of reach, such as a node that
+     * the TLS version, every endpoint's certificate lacks its name, the node refused the client certificate, or the machine has
+     * no name to ask it by. "Every 30 s" pauses on them and on nothing else that a call answers; an endpoint out of reach, such as a node that
      * reboots, may answer again soon.
      */
     val repeatsUntilFixed: Boolean
-        get() = (this is TlsVersionUnsupported && everyEndpoint) || (this is ServerNameMismatch && everyEndpoint) || this == Unauthenticated
+        get() = (this is TlsVersionUnsupported && everyEndpoint) || (this is ServerNameMismatch && everyEndpoint) ||
+            this == Unauthenticated || this == UnaskableNode
+
+    /** True when the machine itself said nothing, so its state is unknown, not failed: out of reach, or never asked. */
+    val gaveNoAnswer: Boolean get() = isConnectivity || this == UnaskableNode
 }
 
 /**

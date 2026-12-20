@@ -15,6 +15,7 @@ import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkAddress
 import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.NodeIdentity
+import io.github.johnnycube.poctos.domain.model.NodeName
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ReportedServer
 import io.github.johnnycube.poctos.domain.model.ServiceStatus
@@ -95,7 +96,7 @@ class FakeLogStream(val node: String?, val source: LogSource, val tailLines: Int
 /**
  * A live session over scripted machines. The member list is what [memberSource] (null: the endpoint) answers: every
  * machine's member entry, or [FakeMachine.discovered]. A node that is not scripted answers every call with `NotFound`, as apid does for an unknown
- * node. [latency] delays every call, for loading states. Every call is recorded with its node.
+ * node; one that cannot be named at all answers as the gateway does, and no call is recorded. [latency] delays every call, for loading states. Every call is recorded with its node.
  *
  * [hold] keeps every call open until [release], as a server that has not answered yet: a closed session then fails
  * the calls still waiting with `Unreachable`, as the gateway's client does. A cancelled call ends at once and is
@@ -166,6 +167,7 @@ class FakeClusterSession(
     }
 
     private suspend fun <T> answer(call: TalosCall, node: String?, value: (FakeMachine) -> T?): Outcome<T> {
+        if (node != null && !NodeName.isAskable(node)) return Outcome.Failure(TalosFailure.UnaskableNode)
         calls += call to node
         if (latency > Duration.ZERO) delay(latency)
         held?.takeIf { call in heldCalls && heldNodes.let { it == null || node in it } }?.let { wait ->
@@ -257,6 +259,10 @@ class FakeClusterSession(
      * whatever the test sends into the stream's [FakeLogStream.events], until an end or the collector's cancellation.
      */
     override fun log(node: String?, source: LogSource, tailLines: Int): Flow<LogEvent> = flow {
+        if (node != null && !NodeName.isAskable(node)) {
+            emit(LogEvent.Failed(TalosFailure.UnaskableNode))
+            return@flow
+        }
         calls += TalosCall.LOG to node
         if (latency > Duration.ZERO) delay(latency)
         val machine = if (node == null) machines.values.firstOrNull() else machines[node]

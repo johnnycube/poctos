@@ -98,6 +98,12 @@ poctos asks the nodes of your talosconfig one after the other for the list, and 
 answers with an error, you see that error instead. Here none of them could be reached, so the phone most likely does not reach the cluster's network. The sentence after it is the failure of the first node:
 see the sections above.
 
+## "This machine has no name poctos can ask."
+
+poctos names a machine by its address, or else by its hostname. Cluster discovery lists no usable address for this one, and its
+hostname is empty or has a comma, a space or a character outside ASCII, such as `ö`. Check the machine's network and its hostname in
+the machine config. The other machines are not affected.
+
 ## "The certificate's roles do not allow this: …"
 
 Talos refused one call for the roles in your certificate. Only the part of the screen that made this call shows the

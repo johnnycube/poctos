@@ -106,6 +106,20 @@ class TalosWriteChannelsTest {
         assertEquals("reboot(10.0.0.21) at cp-2.lab:50000", calls.last())
     }
 
+    /** The domain asks such a machine who it is and never gets here; the channel refuses all the same, and the ticket is spent. */
+    @Test
+    fun aMachineThatCannotBeNamedIsNotSentAnything() = runTest {
+        for (node in listOf("", "knöten", "10.0.0.21,10.0.0.22")) {
+            open()
+            val ticket = authority.ticket(lab.id, MachineWrite(node, MachineAction.Reboot))
+            val connection = FakeConnection(talos)
+            assertEquals(WriteResult.NotSent(NotSentReason.UNVERIFIED, TalosFailure.UnaskableNode), send(ticket, connection), node)
+            assertEquals(0, connection.reads, "refused before the client is read")
+            assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket), "and the ticket is spent")
+        }
+        assertTrue(calls.isEmpty())
+    }
+
     @Test
     fun aTicketOfASecondWindowSendsNothing() = runTest {
         val secondReauth = FakeReauth()

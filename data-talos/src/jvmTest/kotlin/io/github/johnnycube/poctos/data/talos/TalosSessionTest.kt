@@ -17,8 +17,11 @@ import dev.talos.api.resource.definitions.enums.RuntimeMachineStage
 import dev.talos.api.resource.definitions.runtime.MachineStatusSpec
 import dev.talos.api.resource.definitions.runtime.MachineStatusStatus
 import io.github.johnnycube.poctos.data.talos.writes.TalosWriteChannels
+import io.github.johnnycube.poctos.domain.model.LogEvent
+import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.MachineStage
 import io.github.johnnycube.poctos.domain.model.MachineType
+import io.github.johnnycube.poctos.domain.model.NodeName
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.ServiceHealth
@@ -30,10 +33,12 @@ import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.taloskmp.client.TalosClients
 import io.github.johnnycube.taloskmp.client.TalosEndpoint
 import io.github.johnnycube.taloskmp.client.TalosException
+import io.github.johnnycube.taloskmp.client.TalosIdentity
 import io.github.johnnycube.taloskmp.testing.FakeTalosClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -45,6 +50,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
@@ -408,6 +414,51 @@ class TalosSessionTest {
         open.join()
         val client = withTimeout(5.seconds) { built.await() }
         assertTrue(client.isClosed)
+    }
+
+    /** The library throws on such a name, before any call; it came from a node or a talosconfig, and must not end the app. */
+    @Test
+    fun aNodeThatCannotBeNamedFailsEveryCallOnItsOwnAndAsksNobody() = runBlocking<Unit> {
+        session().use { session ->
+            for (node in listOf("", "knöten", "a,b", "10.0.0.2,10.0.0.3", "a b")) {
+                val answers = listOf(
+                    session.members(node), session.version(node), session.identity(node), session.machineStatus(node), session.services(node),
+                    session.memory(node), session.loadAverage(node), session.etcdMembers(node), session.etcdStatus(node), session.disks(node),
+                    session.networkLinks(node), session.networkAddresses(node), session.mounts(node), session.kubernetesEndpoint(node),
+                    session.apiServerPort(node, "cp-1"),
+                )
+                answers.forEach { assertEquals(Outcome.Failure(TalosFailure.UnaskableNode), it, node) }
+                for (source in listOf(LogSource.Kernel, LogSource.Service("kubelet"))) {
+                    assertEquals(listOf(LogEvent.Failed(TalosFailure.UnaskableNode)), session.log(node, source, 10).toList(), node)
+                }
+            }
+        }
+        assertEquals(0, apid.requests.size)
+    }
+
+    /**
+     * The domain keeps a copy of the library's rule ([NodeName]), because it has no library: what it lets through never throws there,
+     * and what it refuses the library would not have sent.
+     */
+    @Test
+    fun theDomainAsksByEveryNameTheLibraryTakesAndByNoOther() = runBlocking<Unit> {
+        val pem = identity()
+        val nobody = TalosEndpoint.parse("127.0.0.1:${ServerSocket(0).use { it.localPort }}")
+        val client = TalosClients.create(
+            listOf(nobody),
+            TestPki.pem(pki.ca),
+            TalosIdentity.Pem(pem.certificatePem, pem.privateKeyPem.reveal()),
+        )
+        val names = listOf("", "a b", "a,b", "knöten", "fd00::1", "fe80::1%eth0", "talos-cp-1.lan") + (0..0x100).map { "a${it.toChar()}" }
+        client.use {
+            for (name in names) {
+                if (NodeName.isAskable(name)) {
+                    assertFailsWith<TalosException>(name) { client.version(name) }
+                } else {
+                    assertFailsWith<IllegalArgumentException>(name) { client.version(name) }
+                }
+            }
+        }
     }
 
     private inline fun <T> ManagedClusterSession.use(block: (ManagedClusterSession) -> T): T = try {

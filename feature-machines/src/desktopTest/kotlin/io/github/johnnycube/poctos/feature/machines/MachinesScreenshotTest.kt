@@ -395,4 +395,9 @@ class MachinesScreenshotTest {
             AreaScreen(MachineSamples.network, {})
         }
     }
+
+    @Test
+    fun machineUnaskable() = ScreenshotMatrix.capture("machine-unaskable", sizes = listOf(ScreenshotSize.COMPACT)) {
+        MachineScreen(MachineSamples.unaskable, {}, actions = { MachineActions(WriteSamples.unaskable, {}) })
+    }
 }

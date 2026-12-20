@@ -159,4 +159,11 @@ class FindKubernetesApiTest {
         job.join()
         assertNull(answer)
     }
+
+    @Test
+    fun aControlPlaneThatCannotBeAskedIsPassedOver() = runTest {
+        machine(cp1) { copy(member = member.copy(hostname = "", addresses = listOf("a,b"))) }
+        assertEquals(KubernetesApi.ClusterEndpoint(KubernetesServer.of("k8s.homelab.invalid", 6443)!!), find())
+        assertEquals(listOf<String?>(cp2), asked(TalosCall.KUBERNETES_ENDPOINT))
+    }
 }

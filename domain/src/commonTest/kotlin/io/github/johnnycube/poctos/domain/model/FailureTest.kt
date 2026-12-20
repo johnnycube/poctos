@@ -52,4 +52,12 @@ class FailureTest {
     fun anUnknownResourceTypeIsNotConnectivity() {
         assertFalse(TalosFailure.UnknownResourceType("Disks.block.talos.dev").isConnectivity)
     }
+
+    /** Nobody was asked: unknown, not failed; and asking again every 30 seconds names the machine no better. */
+    @Test
+    fun aMachineWithoutANameGaveNoAnswerAndNeverWill() {
+        assertTrue(TalosFailure.UnaskableNode.gaveNoAnswer)
+        assertTrue(TalosFailure.UnaskableNode.repeatsUntilFixed)
+        assertFalse(TalosFailure.UnaskableNode.isConnectivity)
+    }
 }

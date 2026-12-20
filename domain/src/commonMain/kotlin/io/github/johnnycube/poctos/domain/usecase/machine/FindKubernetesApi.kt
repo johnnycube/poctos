@@ -5,6 +5,7 @@ import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.KubernetesApi
 import io.github.johnnycube.poctos.domain.model.KubernetesServer
+import io.github.johnnycube.poctos.domain.model.NodeName
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.port.ClusterSession
@@ -38,7 +39,7 @@ class FindKubernetesApi(private val sessions: ClusterSessions) {
             val reported = when (val answer = kubernetesEndpoint(asked.node)) {
                 is Outcome.Success -> answer.value
                 is Outcome.Failure -> when {
-                    answer.failure.isConnectivity -> continue
+                    answer.failure.gaveNoAnswer -> continue
                     answer.failure.meansNoList -> null
                     else -> return KubernetesApi.Unknown
                 }
@@ -55,7 +56,7 @@ class FindKubernetesApi(private val sessions: ClusterSessions) {
 
     /** The node that answered, so the address shown is one that was just in reach. */
     private suspend fun ClusterSession.apiServer(controlPlane: ClusterMember?): KubernetesApi {
-        val address = controlPlane?.addresses?.firstOrNull() ?: return KubernetesApi.Unknown
+        val address = controlPlane?.addresses?.firstOrNull(NodeName::isAskable) ?: return KubernetesApi.Unknown
         val port = apiServerPort(controlPlane.node, controlPlane.id).getOrNull() ?: return KubernetesApi.Unknown
         return KubernetesServer.of(address, port)?.let(KubernetesApi::ApiServer) ?: KubernetesApi.Unknown
     }

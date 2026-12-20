@@ -321,4 +321,12 @@ class MachineUseCasesTest {
         assertTrue(answers.isEmpty(), "answered: $answers")
         assertFalse(callers.children.any { it.isActive })
     }
+
+    /** An older import let such an entry through: the others are asked, at last the endpoint, and nobody waits for it. */
+    @Test
+    fun anEntryThatNamesNoMachineIsNotAsked() = runTest {
+        assertEquals(5, membersOf(listOf("10.20.0.12,10.20.0.13", "10.20.0.11")).first.getOrNull()?.size)
+        assertEquals(5, membersOf(listOf("10.20.0.12,10.20.0.13")).first.getOrNull()?.size)
+        assertEquals(listOf("10.20.0.11", null), askedForMembers())
+    }
 }

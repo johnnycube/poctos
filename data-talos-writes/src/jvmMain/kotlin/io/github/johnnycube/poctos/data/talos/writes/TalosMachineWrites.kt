@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.data.talos.writes
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineWrite
+import io.github.johnnycube.poctos.domain.model.NodeName
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.WriteResult
@@ -22,7 +23,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * (`checkCompileClasspaths`), and in it only [writerFor] builds a writer, always with a [TicketCheck] (`WriterBytecodeTest`).
  *
  * Before anything else it refuses a ticket the window the app's graph gave it did not issue, then takes the write once
- * and refuses one for another cluster. It asks the ticket once more right before it builds the writer. The library then
+ * and refuses one for another cluster, and one for a node the library cannot name ([NodeName]), which nothing could ask
+ * who it is either ([NotSentReason.UNVERIFIED]). It asks the ticket once more right before it builds the writer. The library then
  * asks the [TicketCheck] right before every endpoint attempt: an endpoint the user did not confirm sends nothing and
  * says so ([NotSentReason.SERVER_CHANGED]); a write other than the confirmed one sends nothing either
  * ([NotSentReason.TICKET_REFUSED]), nor does a ticket that lapsed after the take ([NotSentReason.LAPSED]: a lock, the
@@ -50,6 +52,7 @@ internal class TalosMachineWrites(
         // Taken first: a ticket for another cluster is spent too, so it cannot be tried on the right one afterwards.
         val write = ticket.takeSend() ?: return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
         if (ticket.cluster != clusterId) return WriteResult.NotSent(NotSentReason.TICKET_REFUSED)
+        if (!NodeName.isAskable(write.node)) return WriteResult.NotSent(NotSentReason.UNVERIFIED, TalosFailure.UnaskableNode)
         val client = connection.client
         // Asked here too, without taking the ticket again; talos-kmp asks it once more right before each attempt leaves.
         if (!ticket.stillAllowed()) return WriteResult.NotSent(NotSentReason.LAPSED)
@@ -83,9 +86,6 @@ internal class TalosMachineWrites(
             } else {
                 WriteResult.Refused(connection.failure(e))
             }
-        } catch (e: IllegalArgumentException) {
-            // The library refuses a node it cannot name before any call: nothing left.
-            WriteResult.Refused(TalosFailure.Unexpected(e.message.orEmpty().take(MAX_MESSAGE)))
         } catch (e: TalosFenceRefusedException) {
             // talos-kmp's path guard refused the request: a fault of the library, nothing sent, not tried again.
             WriteResult.Refused(LIBRARY_REFUSED, LIBRARY_REFUSED_DETAIL)
@@ -109,6 +109,5 @@ internal class TalosMachineWrites(
     private companion object {
         /** The library could not tell: a timeout, a call that broke after its request left, or an answer not to trust. */
         const val NO_ANSWER = "NO_ANSWER"
-        const val MAX_MESSAGE = 300
     }
 }

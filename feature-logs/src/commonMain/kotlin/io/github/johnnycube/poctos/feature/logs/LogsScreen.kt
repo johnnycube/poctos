@@ -98,6 +98,7 @@ import io.github.johnnycube.poctos.ui.empty.EmptyPane
 import io.github.johnnycube.poctos.ui.failure.FailureAction
 import io.github.johnnycube.poctos.ui.failure.failureAdvice
 import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.failure.machineName
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
 import io.github.johnnycube.poctos.ui.keys.AppKey
@@ -226,7 +227,7 @@ fun LogsScreen(
                 )
                 CopiedNotice(state.copied, onIntent)
                 // Said, not drawn: the service id goes through the same escaping as the text on screen.
-                val opening = stringResource(Res.string.logs_opening, spoken(sourceName(state.route.source)), spoken(state.route.hostname))
+                val opening = stringResource(Res.string.logs_opening, spoken(sourceName(state.route.source)), spoken(machineName(state.route.hostname)))
                 ActivityBar(state.opening && !quiet, opening)
                 HorizontalDivider(color = PoctosTheme.colors.line)
                 if (state.stoppedWithLines) StoppedBanner(state, onIntent, bannerMax)
@@ -366,9 +367,9 @@ private fun Header(state: LogsState, copyInTitle: Boolean, copy: () -> Unit) {
     )
     // At a large font the kind of log goes, so the machine takes a line less and the log keeps its room.
     val subtitle = when {
-        copyInTitle -> stringResource(Res.string.logs_subtitle_machine, route.hostname, route.node)
-        route.source is LogSource.Service -> stringResource(Res.string.logs_subtitle_service, route.hostname, route.node)
-        else -> stringResource(Res.string.logs_subtitle_kernel, route.hostname, route.node)
+        copyInTitle -> stringResource(Res.string.logs_subtitle_machine, machineName(route.hostname), route.node)
+        route.source is LogSource.Service -> stringResource(Res.string.logs_subtitle_service, machineName(route.hostname), route.node)
+        else -> stringResource(Res.string.logs_subtitle_kernel, machineName(route.hostname), route.node)
     }
     UntrustedText(
         subtitle,
@@ -583,7 +584,7 @@ private fun StoppedBanner(state: LogsState, onIntent: (LogsIntent) -> Unit, maxH
 /** The failure sentence with its glyph; a connectivity failure is unknown, not failed, as on the machine screen. */
 @Composable
 private fun FailureSentence(failure: TalosFailure, modifier: Modifier = Modifier, text: String = failureText(failure)) {
-    val state = if (failure.isConnectivity) HealthState.UNKNOWN else HealthState.FAILED
+    val state = if (failure.gaveNoAnswer) HealthState.UNKNOWN else HealthState.FAILED
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(state, Modifier.padding(top = 2.dp))
         UntrustedText(

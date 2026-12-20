@@ -44,6 +44,9 @@ its own:
 - or the failure of that one node, for example **Cannot be reached or verified** or **No answer in time**. Tap the row for the
   whole message.
 
+A machine that discovery lists without a usable address and with an empty or unusual hostname says **This machine has no name poctos
+can ask.** It stays in the list, but poctos can show nothing else of it, and offers no reboot or shutdown.
+
 A node that fails never hides the others. Status is never shown by colour alone: every state has its own glyph and
 word, from the same six states as pock8s (Ready, Progressing, Warning, Failed, Suspended, Unknown). A machine that
 boots, installs, upgrades or reboots shows as progressing; one in maintenance mode, without a configuration, as

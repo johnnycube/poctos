@@ -54,11 +54,11 @@ sealed interface NodeStatus {
         get() = when (this) {
             Loading -> null
             is Known -> verdict.state
-            is Failed -> if (failure.isConnectivity) HealthState.UNKNOWN else HealthState.FAILED
+            is Failed -> if (failure.gaveNoAnswer) HealthState.UNKNOWN else HealthState.FAILED
         }
 
     /** Whether the machine said something; a refusal is an answer too. */
-    val isAnswer: Boolean get() = this is Known || (this is Failed && !failure.isConnectivity)
+    val isAnswer: Boolean get() = this is Known || (this is Failed && !failure.gaveNoAnswer)
 }
 
 /** [outdated]: a refresh of the list failed since [status] came, and this machine has not answered again. */

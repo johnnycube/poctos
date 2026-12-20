@@ -387,6 +387,14 @@ node lists any, the screen shows what a node said of itself if one did, else the
 names who was asked: "poctos asked 10.20.0.11 and the cluster's endpoint for the list of machines. None of them answered.", then the
 first one's failure (`NoNodeAnswered`).
 
+**A machine no call can name** (`TalosFailure.UnaskableNode`). Names come from discovery and from the talosconfig, and can be anything. A
+call carries a name only when it is printable ASCII without a space or a comma (`NodeName`, talos-kmp's rule, which a test of the
+gateway holds it to); the library throws on any other, which would end the app. So the gateway asks the rule before every call and
+every log, and the write channel before it builds a writer. It does not catch `IllegalArgumentException`, so a fault of our own stays
+visible; only a log's blank id, which a node may list, is caught where the log is asked for. A machine is asked by its first address that can be named, else by its hostname. One without either keeps its row, unknown,
+"This machine has no name poctos can ask."; its screen says why, without Retry, logs or writes, and "Every 30 s" pauses there. An empty
+hostname reads "(no hostname)". Entries of `nodes` that cannot be named are passed over in the search above.
+
 The list can be sorted by any column: a tap on a header sorts by it ascending, a second tap turns it around. Above the
 rows a **Sort** action, its direction as a chevron after the label, offers a sheet with the same columns, where the
 chosen one says its direction and that choosing it again turns it around; the sheet stays when a resize shows the
@@ -752,8 +760,8 @@ last one still runs (`ScreenLoad`): nodes that do not answer can take longer tha
 would never end and leave the answer from before the outage. A refresh by hand, an unlock and a route opened again do start
 anew. The timer also pauses on
 what asking again repeats until something outside the app changes (`TalosFailure.repeatsUntilFixed`):
-`TlsVersionUnsupported` or `ServerNameMismatch` on every endpoint (`everyEndpoint`), or `Unauthenticated`, the client
-certificate refused.
+`TlsVersionUnsupported` or `ServerNameMismatch` on every endpoint (`everyEndpoint`), `Unauthenticated`, the client
+certificate refused, or `UnaskableNode`, a machine without a name to ask it by.
 Every screen follows the same rule: the member list pauses when its list failed that way; a machine or an area when
 it could not be asked at all for that reason, or when every one of its parts failed that way. Anything else polls on: a node out of reach or slow, such as one
 that reboots, comes back, and a part that answered may answer again. A pause is never silent: the toggle stays on, says "Paused" to
@@ -1727,8 +1735,8 @@ tried again. The channel catches what the call ends with in this order, as pock8
    cut short, even before its request left.
 4. Any other `TalosException`: refused, through the gateway's mapping (`WriteConnection.failure`), but
    `TalosException.Unavailable` from a closed session is "not sent" (`NotSentReason.SESSION`): talos-kmp gives it for
-   a client closed before an attempt, with nothing sent. An `IllegalArgumentException`, a node the library cannot name
-   before any call, is refused too.
+   a client closed before an attempt, with nothing sent. A node the library cannot name never gets here: the send's question
+   who the machine is fails first, and the channel refuses it before it builds a writer, both "not sent" (`UNVERIFIED`).
 5. `TalosFenceRefusedException`: talos-kmp's path guard refused a request its writer should not have made, a fault of
    the library with nothing sent: refused, "talos-kmp refused to send the write, a fault of the library; nothing was
    sent", logged as `LIBRARY_REFUSED`, and not tried again. Any other `IllegalStateException` is not caught: the

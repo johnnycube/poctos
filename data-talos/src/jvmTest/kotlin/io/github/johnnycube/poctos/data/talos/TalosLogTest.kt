@@ -187,7 +187,7 @@ class TalosLogTest {
     @Test
     fun anInvalidNodeIsRefusedBeforeAnyCallWithoutNamingIt() = runBlocking<Unit> {
         val events = session().use { it.log("not a node", LogSource.Service("kubelet"), 10).toList() }
-        assertEquals(listOf(LogEvent.Failed(TalosFailure.Unexpected("this log cannot be asked for"))), events)
+        assertEquals(listOf(LogEvent.Failed(TalosFailure.UnaskableNode)), events)
         assertEquals(0, apid.requests.size)
     }
 

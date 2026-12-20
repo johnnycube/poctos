@@ -62,6 +62,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.notice_version_ske
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew_item
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.failure.machineName
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.chips.focusRing
@@ -251,21 +252,21 @@ internal fun HealthBlock(health: ClusterHealthReport, members: List<ClusterMembe
 @Composable
 private fun findingText(finding: HealthFinding): String = when (finding) {
     is HealthFinding.MachineNotReady ->
-        stringResource(Res.string.health_machine, finding.hostname, finding.verdict.reason ?: statusWord(finding.state))
-    is HealthFinding.MachineUnreachable -> stringResource(Res.string.health_machine_unreachable, finding.hostname)
-    is HealthFinding.MachineNotAsked -> stringResource(Res.string.health_machine, finding.hostname, failureText(finding.failure))
+        stringResource(Res.string.health_machine, machineName(finding.hostname), finding.verdict.reason ?: statusWord(finding.state))
+    is HealthFinding.MachineUnreachable -> stringResource(Res.string.health_machine_unreachable, machineName(finding.hostname))
+    is HealthFinding.MachineNotAsked -> stringResource(Res.string.health_machine, machineName(finding.hostname), failureText(finding.failure))
     is HealthFinding.EtcdNotHealthy -> finding.verdict.reason?.let {
-        stringResource(Res.string.health_etcd_not_healthy, finding.hostname, it)
-    } ?: stringResource(Res.string.health_etcd_learner, finding.hostname)
+        stringResource(Res.string.health_etcd_not_healthy, machineName(finding.hostname), it)
+    } ?: stringResource(Res.string.health_etcd_learner, machineName(finding.hostname))
     is HealthFinding.EtcdNoLeader -> stringResource(
         if (finding.lasting) Res.string.health_etcd_no_leader_lasting else Res.string.health_etcd_no_leader,
-        finding.hostname,
+        machineName(finding.hostname),
     )
     is HealthFinding.EtcdMemberNotSeen -> stringResource(Res.string.health_etcd_member_not_seen, finding.name)
     HealthFinding.NoControlPlane -> stringResource(Res.string.health_no_control_plane)
-    is HealthFinding.EtcdNotAsked -> stringResource(Res.string.health_etcd_not_asked, finding.hostname, failureText(finding.failure))
+    is HealthFinding.EtcdNotAsked -> stringResource(Res.string.health_etcd_not_asked, machineName(finding.hostname), failureText(finding.failure))
     is HealthFinding.EtcdMembersNotAsked ->
-        stringResource(Res.string.health_etcd_members_not_asked, finding.hostname, failureText(finding.failure))
+        stringResource(Res.string.health_etcd_members_not_asked, machineName(finding.hostname), failureText(finding.failure))
     is HealthFinding.EtcdQuorumLost -> if (finding.notAnswered > 0) {
         stringResource(Res.string.health_etcd_quorum_partial, finding.answered.toString(), finding.notAnswered.toString())
     } else {

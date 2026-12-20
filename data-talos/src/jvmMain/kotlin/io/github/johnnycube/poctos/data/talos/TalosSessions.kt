@@ -21,6 +21,7 @@ import io.github.johnnycube.poctos.domain.model.Mount
 import io.github.johnnycube.poctos.domain.model.NetworkAddress
 import io.github.johnnycube.poctos.domain.model.NetworkLink
 import io.github.johnnycube.poctos.domain.model.NodeIdentity
+import io.github.johnnycube.poctos.domain.model.NodeName
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.ReportedServer
@@ -189,15 +190,25 @@ internal class TalosClusterSession(
 
     override fun close() = connection.close()
 
-    private suspend fun <T> call(block: suspend TalosClient.() -> T): Outcome<T> = try {
-        Outcome.Success(withContext(ioContext) { client.block() })
-    } catch (e: TalosException) {
-        Outcome.Failure(TalosFailures.of(e))
+    /**
+     * Every call but a log goes through here. A [node] the library cannot name is refused first: it would throw an
+     * `IllegalArgumentException`, which is not caught, so a fault of our own in [block] stays visible.
+     */
+    private suspend fun <T> call(node: String?, block: suspend TalosClient.() -> T): Outcome<T> {
+        if (!isAskable(node)) return Outcome.Failure(TalosFailure.UnaskableNode)
+        return try {
+            Outcome.Success(withContext(ioContext) { client.block() })
+        } catch (e: TalosException) {
+            Outcome.Failure(TalosFailures.of(e))
+        }
     }
 
-    override suspend fun members(node: String?): Outcome<List<ClusterMember>> = call { clusterMembers(node).map { it.toDomain() } }
+    /** Without a node the endpoint answers for itself. */
+    private fun isAskable(node: String?): Boolean = node == null || NodeName.isAskable(node)
 
-    override suspend fun version(node: String?): Outcome<TalosVersion> = call {
+    override suspend fun members(node: String?): Outcome<List<ClusterMember>> = call(node) { clusterMembers(node).map { it.toDomain() } }
+
+    override suspend fun version(node: String?): Outcome<TalosVersion> = call(node) {
         version(node).let { TalosVersion(it.tag, it.sha, it.os, it.arch, it.platform) }
     }
 
@@ -208,7 +219,7 @@ internal class TalosClusterSession(
      * YAML spec is the type's name (`controlplane`, `worker`, `init`); a name it does not know is [MachineType.UNKNOWN].
      * A `HostnameStatus` that cannot be read is a failure, never a guess.
      */
-    override suspend fun identity(node: String?): Outcome<NodeIdentity> = call {
+    override suspend fun identity(node: String?): Outcome<NodeIdentity> = call(node) {
         val status = resource(HOSTNAME_STATUS_NAMESPACE, HOSTNAME_STATUS_TYPE, HOSTNAME_STATUS_ID, node).yamlSpec
         val type = resource(MACHINE_TYPE_NAMESPACE, MACHINE_TYPE_TYPE, MACHINE_TYPE_ID, node).yamlSpec.trim().trim('"')
         nameOf(status) to machineTypeOf(type)
@@ -216,29 +227,29 @@ internal class TalosClusterSession(
         if (name == null) Outcome.Failure(TalosFailure.Protocol("unreadable HostnameStatus")) else Outcome.Success(NodeIdentity(name, type))
     }
 
-    override suspend fun machineStatus(node: String?): Outcome<MachineStatus> = call {
+    override suspend fun machineStatus(node: String?): Outcome<MachineStatus> = call(node) {
         machineStatus(node).let { status ->
             MachineStatus(status.stage.toDomain(), status.ready, status.unmetConditions.map { UnmetCondition(it.name, it.reason) })
         }
     }
 
-    override suspend fun services(node: String?): Outcome<List<ServiceStatus>> = call {
+    override suspend fun services(node: String?): Outcome<List<ServiceStatus>> = call(node) {
         services(node).map { ServiceStatus(it.id, it.state, it.health.toDomain(), it.healthMessage, it.lastHealthChange) }
     }
 
-    override suspend fun memory(node: String?): Outcome<MemoryUsage> = call {
+    override suspend fun memory(node: String?): Outcome<MemoryUsage> = call(node) {
         memory(node).let { MemoryUsage(it.totalBytes, it.availableBytes, it.freeBytes) }
     }
 
-    override suspend fun loadAverage(node: String?): Outcome<LoadAverage> = call {
+    override suspend fun loadAverage(node: String?): Outcome<LoadAverage> = call(node) {
         loadAverage(node).let { LoadAverage(it.load1, it.load5, it.load15) }
     }
 
-    override suspend fun etcdMembers(node: String?): Outcome<List<EtcdMember>> = call {
+    override suspend fun etcdMembers(node: String?): Outcome<List<EtcdMember>> = call(node) {
         etcdMembers(node).map { EtcdMember(it.id, it.hostname, it.isLearner, it.peerUrls, it.clientUrls) }
     }
 
-    override suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus> = call {
+    override suspend fun etcdStatus(node: String?): Outcome<EtcdMemberStatus> = call(node) {
         etcdStatus(node).let {
             EtcdMemberStatus(
                 it.memberId,
@@ -253,32 +264,32 @@ internal class TalosClusterSession(
         }
     }
 
-    override suspend fun disks(node: String?): Outcome<List<Disk>> = call {
+    override suspend fun disks(node: String?): Outcome<List<Disk>> = call(node) {
         disks(node).map { Disk(it.id, it.devPath, it.sizeBytes, it.model, it.serial, it.transport, it.readOnly, it.rotational, it.cdrom) }
     }
 
-    override suspend fun networkLinks(node: String?): Outcome<List<NetworkLink>> = call {
+    override suspend fun networkLinks(node: String?): Outcome<List<NetworkLink>> = call(node) {
         networkLinks(node).map {
             NetworkLink(it.id, it.hardwareType, it.kind, it.hardwareAddress, it.mtu, it.operationalState.toDomain(), it.carrier, it.speedMegabits)
         }
     }
 
-    override suspend fun networkAddresses(node: String?): Outcome<List<NetworkAddress>> = call {
+    override suspend fun networkAddresses(node: String?): Outcome<List<NetworkAddress>> = call(node) {
         networkAddresses(node).map { NetworkAddress(it.address, it.linkName, it.scope.toDomain()) }
     }
 
-    override suspend fun mounts(node: String?): Outcome<List<Mount>> = call {
+    override suspend fun mounts(node: String?): Outcome<List<Mount>> = call(node) {
         mounts(node).map { Mount(it.id, it.source, it.target, it.filesystem, it.volumeId, it.readOnly, it.encrypted) }
     }
 
-    override suspend fun kubernetesEndpoint(node: String?): Outcome<ReportedServer?> = call {
+    override suspend fun kubernetesEndpoint(node: String?): Outcome<ReportedServer?> = call(node) {
         resources(KUBERNETES_NAMESPACE, KUBERNETES_ENDPOINTS_TYPE, node)
             .firstOrNull { it.metadata.id == KUBERNETES_ENDPOINTS_ID }
             ?.let { firstEndpointOf(it.yamlSpec) }
     }
 
     // talos-kmp's typed member has no port. The list, not one resource by its id: the id is a node's text, and may be blank.
-    override suspend fun apiServerPort(node: String?, member: String): Outcome<Long?> = call {
+    override suspend fun apiServerPort(node: String?, member: String): Outcome<Long?> = call(node) {
         resources(MEMBERS_NAMESPACE, MEMBERS_TYPE, node).firstOrNull { it.metadata.id == member }?.let { apiServerPortOf(it.yamlSpec) }
     }
 
@@ -289,13 +300,14 @@ internal class TalosClusterSession(
      * the CRI writes. Every failure ends the flow as [LogEvent.Failed]; a cancellation is never caught.
      */
     override fun log(node: String?, source: LogSource, tailLines: Int): Flow<LogEvent> {
+        if (!isAskable(node)) return flowOf(LogEvent.Failed(TalosFailure.UnaskableNode))
         val lines = try {
             when (source) {
                 is LogSource.Service -> client.logs(source.id, node, follow = true, tailLines = tailLines)
                 LogSource.Kernel -> client.dmesg(node, follow = true, onlyNew = tailLines == 0)
             }
         } catch (_: IllegalArgumentException) {
-            // A blank id, a negative tail or an invalid node, refused before any call. Its message may name the node.
+            // A blank id, which a node may list, or a negative tail, refused before any call.
             return flowOf(LogEvent.Failed(TalosFailure.Unexpected("this log cannot be asked for")))
         }
         return lines

@@ -6,6 +6,7 @@ import io.github.johnnycube.poctos.domain.model.ClusterMember
 import io.github.johnnycube.poctos.domain.model.EtcdDetail
 import io.github.johnnycube.poctos.domain.model.MachineDetail
 import io.github.johnnycube.poctos.domain.model.MachineStatus
+import io.github.johnnycube.poctos.domain.model.NodeName
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
@@ -35,7 +36,7 @@ internal suspend fun <T> Outcome<T>.forActiveCaller(): Outcome<T> = also { curre
  * The machines of a cluster, as discovery lists them on whichever node answers first: every node has the same list. Sorted
  * control plane first, then by hostname, so the list reads the same on every refresh.
  *
- * Asked are the nodes of the talosconfig in their order, at most [NODES_ASKED] of them, then the endpoint itself, which
+ * Asked are the nodes of the talosconfig in their order that can be named ([NodeName]), at most [NODES_ASKED] of them, then the endpoint itself, which
  * answers when every node named is gone. The next one is asked when the one before is out of reach, failed in a way that says
  * nothing of the others, or has said nothing for [WAITS]; it is still waited for, so a slow first node loses nothing, and one
  * that answers is the only one asked. A node that just booted may know nobody yet: an empty list is the answer only when
@@ -49,7 +50,8 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
             is Outcome.Failure -> return opened
             is Outcome.Success -> opened.value
         }
-        return when (val members = session.membersFromAny(config.nodes.distinct().take(NODES_ASKED) + null)) {
+        val nodes = config.nodes.distinct().filter(NodeName::isAskable).take(NODES_ASKED)
+        return when (val members = session.membersFromAny(nodes + null)) {
             is Outcome.Failure -> members
             is Outcome.Success -> Outcome.Success(
                 members.value.sortedWith(compareBy<ClusterMember> { !it.machineType.isControlPlane }.thenBy { it.hostname }),
@@ -123,7 +125,7 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
             TalosFailure.NoScreenLock, TalosFailure.TooManyTries, TalosFailure.PromptClosed, TalosFailure.ResetIncomplete,
             is TalosFailure.LocalNetworkDenied, is TalosFailure.UnknownCluster, is TalosFailure.InvalidTalosconfig,
             -> true
-            is TalosFailure.Unreachable, TalosFailure.Timeout, is TalosFailure.NoNodeAnswered -> false
+            is TalosFailure.Unreachable, TalosFailure.Timeout, is TalosFailure.NoNodeAnswered, TalosFailure.UnaskableNode -> false
             is TalosFailure.Server, is TalosFailure.Protocol, is TalosFailure.Unexpected, is TalosFailure.NotFound,
             is TalosFailure.UnknownResourceType,
             -> false

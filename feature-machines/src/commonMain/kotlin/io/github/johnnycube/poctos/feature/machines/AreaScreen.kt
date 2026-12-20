@@ -100,6 +100,7 @@ import io.github.johnnycube.poctos.ui.activity.ActivityBar
 import io.github.johnnycube.poctos.ui.activity.Skeleton
 import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.empty.EmptyState
+import io.github.johnnycube.poctos.ui.failure.machineName
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.focusPlace
@@ -201,7 +202,7 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         below = {
                             UntrustedText(
-                                stringResource(Res.string.area_machine, route.hostname, route.node),
+                                stringResource(Res.string.area_machine, machineName(route.hostname), route.node),
                                 style = PoctosTheme.type.monoSmall,
                                 color = PoctosTheme.colors.textMuted,
                                 maxLines = detailLines(),

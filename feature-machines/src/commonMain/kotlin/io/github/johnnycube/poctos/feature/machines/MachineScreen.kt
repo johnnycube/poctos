@@ -97,6 +97,7 @@ import io.github.johnnycube.poctos.ui.activity.SkeletonLine
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.chips.opensBeside
 import io.github.johnnycube.poctos.ui.failure.failureText
+import io.github.johnnycube.poctos.ui.failure.machineName
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.focusPlace
@@ -209,7 +210,7 @@ fun MachineScreen(
                     TitleWithActions(
                         title = {
                             UntrustedText(
-                                route.hostname,
+                                machineName(route.hostname),
                                 style = MaterialTheme.typography.headlineSmall,
                                 maxLines = HOSTNAME_LINES,
                                 overflow = TextOverflow.Ellipsis,
@@ -217,7 +218,7 @@ fun MachineScreen(
                             )
                         },
                         actions = {
-                            val of = UntrustedString.of(route.hostname).visibleText
+                            val of = UntrustedString.of(machineName(route.hostname)).visibleText
                             AutoRefreshToggle(
                                 state.autoRefresh,
                                 { onIntent(MachineIntent.AutoRefresh(it)) },
@@ -232,7 +233,7 @@ fun MachineScreen(
                             // On its own line, so the node address is never cut off by the actions beside the hostname.
                             val kind = stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
                             UntrustedText(
-                                "$kind · ${route.node}",
+                                listOf(kind, route.node).filter { it.isNotBlank() }.joinToString(" · "),
                                 style = PoctosTheme.type.monoSmall,
                                 color = PoctosTheme.colors.textMuted,
                                 maxLines = detailLines(),
@@ -296,7 +297,8 @@ fun MachineScreen(
                                     onResolve = { onIntent(MachineIntent.Resolve) },
                                     modifier = Modifier.padding(Dimensions.ScreenInset).testTag(MachineTags.DOWN),
                                 )
-                                LogsSection(state.openLog, onIntent, leaving, withServices = false)
+                                // No log of a machine that nothing can be asked of.
+                                if (down != TalosFailure.UnaskableNode) LogsSection(state.openLog, onIntent, leaving, withServices = false)
                                 ActionsSection(actions)
                             }
                         } else if (twoColumns) {

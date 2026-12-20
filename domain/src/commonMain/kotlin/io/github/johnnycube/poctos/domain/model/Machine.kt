@@ -28,8 +28,11 @@ data class ClusterMember(
     /** For example `Talos (v1.14.7)`. */
     val operatingSystem: String,
 ) {
-    /** What the `node` metadata names when poctos asks this machine: its first address, else its hostname. */
-    val node: String get() = addresses.firstOrNull() ?: hostname
+    /**
+     * What the `node` metadata names when poctos asks this machine: its first address that can be named ([NodeName]), else its
+     * hostname. The hostname may be one that cannot be named either: every call then fails with [TalosFailure.UnaskableNode].
+     */
+    val node: String get() = addresses.firstOrNull(NodeName::isAskable) ?: hostname
 }
 
 /** A node's own answer to who it is: `talosctl get hostnamestatus` and `talosctl get machinetype`. */

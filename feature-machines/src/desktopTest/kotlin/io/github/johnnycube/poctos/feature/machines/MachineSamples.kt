@@ -199,6 +199,15 @@ internal object MachineSamples {
         MachineState(route(failing), loading = false, detail = detail(failing, controlPlane = true), autoRefresh = true)
     }
 
+    private fun oddlyNamed(id: String, hostname: String) =
+        FakeMachine(homelab[4].member.copy(id = id, hostname = hostname, addresses = emptyList()), status = homelab[3].status)
+
+    /** A machine without a hostname and an address: nothing can be asked of it. */
+    val unaskable = oddlyNamed("odd", "").let { machine ->
+        val failing = machine.copy(failures = TalosCall.entries.associateWith { TalosFailure.UnaskableNode })
+        MachineState(route(failing), loading = false, detail = detail(failing, controlPlane = false))
+    }
+
     /** A control plane node that is off: its calls end in both ways a connection does, each with its own detail. */
     val down = homelab[0].let { machine ->
         val failures = TalosCall.entries.withIndex().associate { (index, call) ->

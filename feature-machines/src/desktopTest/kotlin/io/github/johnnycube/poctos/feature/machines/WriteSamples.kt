@@ -39,6 +39,8 @@ object WriteSamples {
     private val controlPlaneTarget = WriteTarget(controlPlane.node, controlPlane.hostname, controlPlane.controlPlane)
 
     val closed = MachineWritesState(worker, access = WriteAccess(DemoTalos.homelab.name, listOf("os:admin"), everything, windowLeft = null))
+    /** Nothing can be sent to this machine, whatever the role. */
+    val unaskable = closed.copy(route = MachineSamples.unaskable.route)
     val open = closed.copy(access = closed.access!!.copy(windowLeft = 9.minutes + 12.seconds))
     val reader = MachineWritesState(worker, access = WriteAccess(DemoTalos.homelab.name, listOf("os:reader"), emptySet(), windowLeft = null))
     val promptFailed = closed.copy(windowNotice = WindowRequest.Failed(TalosFailure.VaultKeyInvalidated))

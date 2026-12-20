@@ -83,6 +83,10 @@
     <string name="failure_timeout">The node did not answer in time.</string>
     <!-- The list of the machines, which any node can give: "poctos asked 10.20.0.11, 10.20.0.12 and the cluster's endpoint …". -->
     <string name="failure_no_node_answered">poctos asked %1$s and the cluster's endpoint for the list of machines. None of them answered. %2$s</string>
+    <string name="failure_unaskable">This machine has no name poctos can ask.</string>
+    <string name="failure_unaskable_advice">This machine has no name poctos can ask. Cluster discovery lists no usable address for it, and its hostname is empty or has a comma, a space or a character outside ASCII. Check its network and its hostname in the machine config.</string>
+    <!-- In place of an empty hostname. -->
+    <string name="machine_no_name">(no hostname)</string>
     <string name="failure_unauthenticated">The node rejected the client certificate.</string>
     <string name="failure_permission_denied">The certificate's roles do not allow this: %1$s</string>
     <string name="failure_not_found">Not found: %1$s</string>

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
 import io.github.johnnycube.poctos.domain.model.LastWrite
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
+import io.github.johnnycube.poctos.domain.model.NodeName
 import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -125,6 +126,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_step_out_of_
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_settling
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_unconfirmed
 import io.github.johnnycube.poctos.feature.machines.resources.write_step_waiting
+import io.github.johnnycube.poctos.feature.machines.resources.write_unaskable
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_close_action
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_closed
 import io.github.johnnycube.poctos.feature.machines.resources.write_window_failed
@@ -177,7 +179,7 @@ object WriteTags {
 
 /**
  * The machine's Actions (spec, "Before the write"): the write window, the two writes and the last write to this
- * machine. Without the role, one line says so and there is no window to open. Outside the window the writes are shown
+ * machine. For a machine that nothing can be sent to ([NodeName]) one line says so. Without the role, one line says so and there is no window to open. Outside the window the writes are shown
  * disabled with the reason; while a write to this machine is under way, too, whichever screen, registration or run of the
  * app sent it, and when its view is closed, a button opens it.
  */
@@ -192,6 +194,11 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
         modifier.fillMaxWidth().keepsFocusOffWrites(open = access.windowLeft != null, covered = covered),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (!NodeName.isAskable(state.route.node)) {
+            Text(stringResource(Res.string.write_unaskable), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+            LastWriteLine(state.lastWrite)
+            return@Column
+        }
         if (!access.any) {
             Text(roleLine(access.roles, null), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
             LastWriteLine(state.lastWrite)

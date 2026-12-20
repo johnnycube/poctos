@@ -30,6 +30,8 @@ fun FailureAction(
     modifier: Modifier = Modifier,
     retrying: Boolean = false,
 ) {
+    // Asking again cannot help, and the screen's refresh asks anyway: no button that promises something.
+    if (failure == TalosFailure.UnaskableNode) return
     if (failure is TalosFailure.LocalNetworkDenied) {
         // The one primary action: the explanation above it is the rationale, the tap shows the system dialog.
         PrimaryButton(onClick = onResolve, modifier = modifier) {
