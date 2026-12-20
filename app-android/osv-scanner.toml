@@ -1,9 +1,2 @@
-# Vulnerabilities accepted in what the app ships (the list of `./gradlew writeSbom`). Each entry ends, and is then looked at again.
+# Vulnerabilities accepted in what the app ships (the list of `./gradlew writeSbom`): none. An entry ends, and is then looked at again.
 # Accept one only when the code at fault is not in the APK or cannot be reached, and say how that was seen.
-
-# Guava comes with CameraX, which needs its ListenableFuture. The mapping of the release build (20 December 2026, after 0.8.0) has
-# that interface and nothing else of Guava: R8 leaves out the collections whose reading of serialized data is at fault.
-[[IgnoredVulns]]
-id = "GHSA-xxph-c9ww-hj94"
-ignoreUntil = 2027-01-31
-reason = "the collections at fault are not in the APK"

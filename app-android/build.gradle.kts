@@ -373,6 +373,8 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
+    // CameraX's API has Guava's ListenableFuture, and the version it asks for has a known fault (GHSA-xxph-c9ww-hj94).
+    constraints { implementation(libs.guava.android) }
 
     // The demo clusters of debug builds are served by the hand-written fakes (src/debug). Release never sees them;
     // build-logic fails any release configuration that reaches domain-testing.

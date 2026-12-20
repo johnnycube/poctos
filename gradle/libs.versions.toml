@@ -119,6 +119,8 @@ robolectric-android-all-sdk36 = { module = "org.robolectric:android-all-instrume
 detekt-cli = { module = "dev.detekt:detekt-cli", version.ref = "detekt" }
 # Newer than what detekt and Kover ask for, see build.gradle.kts.
 guava = { module = "com.google.guava:guava", version = "33.7.2-jre" }
+# Newer than what CameraX asks for, see app-android/build.gradle.kts. The same release as the one above, for Android.
+guava-android = { module = "com.google.guava:guava", version = "33.7.2-android" }
 freemarker = { module = "org.freemarker:freemarker", version = "2.3.35" }
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 

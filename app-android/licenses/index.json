@@ -382,7 +382,6 @@
       ],
       "modules": [
         "com.google.guava:*",
-        "com.google.code.findbugs:*",
         "com.google.errorprone:*",
         "com.google.j2objc:*",
         "com.google.auto.value:*"
@@ -402,19 +401,6 @@
         "com.google.dagger:*",
         "javax.inject:*",
         "jakarta.inject:*"
-      ]
-    },
-    {
-      "id": "checker-qual",
-      "group": "libraries",
-      "name": "Checker Framework qualifiers",
-      "licence": "MIT License",
-      "note": "Nullness and other annotations.",
-      "texts": [
-        "CheckerFramework-MIT.txt"
-      ],
-      "modules": [
-        "org.checkerframework:*"
       ]
     },
     {
