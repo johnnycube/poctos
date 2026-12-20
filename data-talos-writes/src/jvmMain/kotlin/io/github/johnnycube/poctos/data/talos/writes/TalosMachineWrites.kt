@@ -65,8 +65,8 @@ internal class TalosMachineWrites(
                 MachineAction.Shutdown -> armed.writer.shutdown(write.node)
             }
             WriteResult.Accepted(accepted.actorId)
-        } catch (e: TalosException.NotSent) {
-            // Certainly nothing was sent, and nothing is tried again.
+        } catch (@Suppress("SwallowedException") e: TalosException.NotSent) {
+            // Certainly nothing was sent, and nothing is tried again. detekt: the check says why, the exception no more.
             val reason = when (armed.check.refusal) {
                 TicketCheck.Refusal.SERVER -> NotSentReason.SERVER_CHANGED
                 TicketCheck.Refusal.LAPSED -> NotSentReason.LAPSED
@@ -86,8 +86,9 @@ internal class TalosMachineWrites(
             } else {
                 WriteResult.Refused(connection.failure(e))
             }
-        } catch (e: TalosFenceRefusedException) {
-            // talos-kmp's path guard refused the request: a fault of the library, nothing sent, not tried again.
+        } catch (@Suppress("SwallowedException") e: TalosFenceRefusedException) {
+            // talos-kmp's path guard refused the request: a fault of the library, nothing sent, not tried again. detekt: its text is
+            // for the library's developers, and LIBRARY_REFUSED_DETAIL says what the user needs.
             WriteResult.Refused(LIBRARY_REFUSED, LIBRARY_REFUSED_DETAIL)
         }
     }

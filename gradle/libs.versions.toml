@@ -49,6 +49,8 @@ robolectric = "4.18.1"
 robolectric-android-all-sdk30 = "11-robolectric-6757853-i7"
 robolectric-android-all-sdk36 = "16-robolectric-13921718-2-i7"
 ktlint = "1.8.0"                # also in mise.toml
+detekt = "2.0.0-alpha.8"         # the first that reads this Kotlin
+kover = "0.9.11"
 android-compile-sdk-major = "37"
 android-compile-sdk-minor = "2"
 android-build-tools = "37.0.0"
@@ -114,6 +116,10 @@ junit4 = { module = "junit:junit", version.ref = "junit4" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 robolectric-android-all-sdk30 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectric-android-all-sdk30" }
 robolectric-android-all-sdk36 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectric-android-all-sdk36" }
+detekt-cli = { module = "dev.detekt:detekt-cli", version.ref = "detekt" }
+# Newer than what detekt and Kover ask for, see build.gradle.kts.
+guava = { module = "com.google.guava:guava", version = "33.7.2-jre" }
+freemarker = { module = "org.freemarker:freemarker", version = "2.3.35" }
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 
 [plugins]
@@ -126,3 +132,4 @@ android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version
 metro = { id = "dev.zacsweers.metro", version.ref = "metro" }
 sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }

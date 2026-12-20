@@ -1,4 +1,12 @@
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
+
+buildscript {
+    dependencies {
+        // Kover makes its HTML report with it. The version Kover asks for has known faults.
+        constraints { classpath(libs.freemarker) }
+    }
+}
 
 plugins {
     // Root lifecycle tasks, so `./gradlew build` also runs the checks of the build logic itself.
@@ -14,6 +22,7 @@ plugins {
     alias(libs.plugins.metro) apply false
     alias(libs.plugins.sqldelight) apply false
     alias(libs.plugins.roborazzi) apply false
+    alias(libs.plugins.kover) apply false
 }
 
 allprojects {
@@ -76,6 +85,117 @@ tasks.register<JavaExec>("ktlintFormat") {
     maxHeapSize = "1g"
     workingDir = rootDir
     args(listOf("--relative", "--format") + ktlintPatterns)
+}
+
+// The percentage of its lines that the tests of a module have to run (`./gradlew koverVerify`, part of `check`): a little below
+// what they ran on 20 December 2026. Raise one when the tests got better; lower none without a reason in the commit. The modules
+// that decide about a write or send one come first. data-vault and app-android are Android's own code, which tests on the JVM
+// reach in part; the instrumented tests on an emulator do not count here.
+val coverage = mapOf(
+    "domain" to 94,
+    "data-talos-writes" to 96,
+    "data-talos" to 89,
+    "data-db" to 86,
+    "data-vault" to 78,
+    "navigation" to 95,
+    "ui-kit" to 86,
+    "feature-shell" to 95,
+    "feature-clusters" to 93,
+    "feature-machines" to 96,
+    "feature-logs" to 95,
+    "app-android" to 86,
+)
+
+subprojects {
+    val bound = coverage[name] ?: return@subprojects
+    apply(plugin = "org.jetbrains.kotlinx.kover")
+    extensions.configure<KoverProjectExtension> {
+        // The classes of the libraries run as they are: looking at them too costs every test seconds.
+        currentProject.instrumentation.includedClasses.add("io.github.johnnycube.poctos.*")
+        reports {
+            // What Compose, SQLDelight and Metro generate is not what the tests are for.
+            filters.excludes.classes("*.resources.*", "*ComposableSingletons*")
+            total.verify.rule { minBound(bound) }
+        }
+    }
+}
+
+// detekt looks for faults, with the rules of config/detekt.yml. It runs as ktlint does, from its Maven Central artifact, once
+// over the code that ships, with its classpath: most of its rules need the types. That takes a while, so `check` leaves it out;
+// CI runs `./gradlew build detektCheck`. It is a task of app-android, whose release classpath holds every other module.
+val detektCli = libs.detekt.cli
+val detektGuava = libs.guava
+// Their code ships; the fakes and the screenshot tools do not.
+val shippedModules = subprojects.filter { it.name !in setOf("domain-testing", "ui-testing") }.map { it.projectDir }
+project(":app-android") {
+    val detekt: Configuration = configurations.create("detekt") {
+        isCanBeConsumed = false
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+            attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+            attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
+        }
+    }
+    dependencies {
+        detekt(detektCli)
+        // The versions detekt's Kotlin analysis asks for have known faults: guava is raised, and lz4 is not needed here.
+        constraints { detekt(detektGuava) }
+    }
+    detekt.exclude(group = "org.lz4", module = "lz4-java")
+    pluginManager.withPlugin("com.android.application") {
+        val components = extensions.getByType<com.android.build.api.variant.ApplicationAndroidComponentsExtension>()
+        components.onVariants(components.selector().withName("release")) { variant ->
+            tasks.register<JavaExec>("detektCheck") {
+                group = LifecycleBasePlugin.VERIFICATION_GROUP
+                description = "Looks for faults in the code that ships with detekt."
+                // Of two actuals of one declaration only Android's: the other one is for the tests.
+                val sources = files(
+                    shippedModules.flatMap { folder ->
+                        val sets = listOf("commonMain", "androidMain", "main", "release").map { folder.resolve("src/$it/kotlin") }
+                        if (sets[1].isDirectory) sets else sets + folder.resolve("src/jvmMain/kotlin")
+                    }.filter { it.isDirectory },
+                )
+                val config = rootProject.layout.projectDirectory.file("config/detekt.yml")
+                val baseline = rootProject.layout.projectDirectory.file("config/detekt-baseline.xml")
+                val report = layout.buildDirectory.file("reports/detekt/detekt.md")
+                // Everything that ships, as the compiler reads it: Android strips from the jars it packs what names the top-level
+                // functions in them.
+                val apiUsage = objects.named<Usage>(Usage.JAVA_API)
+                val forAndroid = objects.named<TargetJvmEnvironment>(TargetJvmEnvironment.ANDROID)
+                val jars = variant.runtimeConfiguration.incoming.artifactView {
+                    withVariantReselection()
+                    attributes {
+                        attribute(Usage.USAGE_ATTRIBUTE, apiUsage)
+                        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, forAndroid)
+                        attribute(Attribute.of("artifactType", String::class.java), "android-classes-jar")
+                    }
+                }.files
+                val libraries = files(jars, components.sdkComponents.bootClasspath)
+                inputs.files(sources).withPathSensitivity(PathSensitivity.RELATIVE)
+                inputs.files(config, baseline).withPathSensitivity(PathSensitivity.NAME_ONLY)
+                inputs.files(libraries).withNormalizer(ClasspathNormalizer::class.java)
+                outputs.file(report)
+                outputs.cacheIf { true }
+                classpath = detekt
+                mainClass.set("dev.detekt.cli.Main")
+                // detekt embeds the Kotlin compiler, which still uses sun.misc.Unsafe.
+                jvmArgs("--sun-misc-unsafe-memory-access=allow")
+                maxHeapSize = "2g"
+                workingDir = rootDir
+                argumentProviders.add(
+                    CommandLineArgumentProvider {
+                        listOf("--input", sources.joinToString(":"), "--config", config.asFile.path, "--baseline", baseline.asFile.path) +
+                            listOf("--analysis-mode", "full", "--classpath", libraries.asPath, "--jvm-target", "17") +
+                            listOf("--base-path", rootDir.path, "--report", "markdown:${report.get().asFile}") +
+                            // For the compiler: the common and the Android code are one module here.
+                            listOf("--", "-Xmulti-platform")
+                    },
+                )
+            }
+        }
+    }
 }
 
 // Suppressing a visibility error (INVISIBLE_REFERENCE and its kin) would let a module call another's internals, the

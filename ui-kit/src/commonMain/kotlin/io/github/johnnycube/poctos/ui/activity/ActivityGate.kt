@@ -63,7 +63,7 @@ sealed interface ActivityPhase {
  * The timing rule as a pure state machine, so it is unit tested with a fake clock. Call [next] whenever the activity
  * changes and again at [wakeAt]; the composable driver (`rememberActivityShown`) does both on the frame clock.
  */
-class ActivityGate(private val timing: ActivityTiming) {
+class ActivityGate(timing: ActivityTiming) {
     private val delay = timing.showAfter.inWholeMilliseconds
     private val minimum = timing.minimumShown.inWholeMilliseconds
 

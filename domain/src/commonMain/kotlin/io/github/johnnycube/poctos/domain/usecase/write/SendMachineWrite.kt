@@ -100,6 +100,8 @@ class SendMachineWrite private constructor(
     /** Whether this use case claims its machines in [holds], by identity: for the app's graph test. */
     fun claimsIn(holds: MachineHolds): Boolean = this.holds === holds
 
+    // detekt: ensureActive() throws the caller's cancellation again, before anything else.
+    @Suppress("SuspendFunSwallowedCancellation")
     suspend operator fun invoke(
         cluster: ClusterId,
         target: WriteTarget,
@@ -160,6 +162,8 @@ class SendMachineWrite private constructor(
         record: Record,
         turn: EtcdTurn,
     ): WriteResult {
+        // detekt: the cancellation goes on, but the log gets its row first.
+        @Suppress("SuspendFunSwallowedCancellation")
         val session = try {
             val session = when (val opened = sessions.open(record.cluster.id)) {
                 is Outcome.Success -> opened.value
@@ -247,6 +251,8 @@ class SendMachineWrite private constructor(
     }
 
     /** From here the request may have left: whatever ends the send without the sender's answer is an unknown outcome. */
+    // detekt: called inside NonCancellable only, so a cancellation here is the sender's, not the caller's.
+    @Suppress("SuspendFunSwallowedCancellation")
     private suspend fun bounded(session: ClusterSession, ticket: WriteTicket): WriteResult = try {
         withTimeoutOrNull(SEND_BOUND) { sendWhileOpen(session, ticket) } ?: WriteResult.Unknown(TIMEOUT)
     } catch (_: Throwable) {
@@ -260,6 +266,8 @@ class SendMachineWrite private constructor(
     }
 
     /** What the log answers, or null when it cannot: it must neither hold the write up for good nor let it pass unread. */
+    // detekt: ensureActive() throws the caller's cancellation again, before anything else.
+    @Suppress("SuspendFunSwallowedCancellation")
     private suspend fun <T : Any> reading(read: suspend () -> T): T? = try {
         withTimeoutOrNull(LOG_TIMEOUT) { read() }
     } catch (_: CancellationException) {
@@ -292,6 +300,8 @@ class SendMachineWrite private constructor(
             WriteResult.Unknown(SESSION_CLOSED)
         }
         val sent = async {
+            // detekt: the cancellation of this send goes on; one that the sender threw itself is an unknown outcome.
+            @Suppress("SuspendFunSwallowedCancellation")
             try {
                 session.writes.send(ticket)
             } catch (cancelled: CancellationException) {
@@ -330,6 +340,8 @@ class SendMachineWrite private constructor(
         val attempt: String,
     ) {
         /** False when the log did not take the row in time. A log that hangs must not hold the write up for good. */
+        // detekt: ensureActive() throws the caller's cancellation again, before anything else.
+        @Suppress("SuspendFunSwallowedCancellation")
         suspend fun append(outcome: ActionOutcome, detail: String?): Boolean = try {
             withTimeoutOrNull(LOG_TIMEOUT) {
                 log.append(entry(outcome, detail))

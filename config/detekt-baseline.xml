@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>EqualsWithHashCodeUseSameFields:Cluster.kt:SecretValue</ID>
+    <ID>SuspendFunInFinallySection:ClusterStore.kt:ClusterStore$takeBack</ID>
+    <ID>SuspendFunSwallowedCancellation:AddClusterViewModel.kt:AddClusterViewModel$catch (e: CancellationException) { cutShort(run) throw e }</ID>
+    <ID>SuspendFunSwallowedCancellation:ClusterStore.kt:ClusterStore$catch (_: Exception) { // What is left behind goes with the next unlock's removeLeftBehind. Only the caller's own end goes on. currentCoroutineContext().ensureActive() }</ID>
+    <ID>SuspendFunSwallowedCancellation:ClusterStore.kt:ClusterStore$catch (_: Throwable) { false }</ID>
+    <ID>SuspendFunSwallowedCancellation:ClusterStore.kt:ClusterStore$catch (_: Throwable) { try { clusters.find(cluster.id) == null } catch (_: Throwable) { false } }</ID>
+    <ID>SuspendFunSwallowedCancellation:ResetApp.kt:ResetApp$catch (_: Exception) { Outcome.Failure(TalosFailure.ResetIncomplete) }</ID>
+    <ID>SuspendFunSwallowedCancellation:TalosSessions.kt:TalosSessionFactory$catch (e: CancellationException) { // A lock cancelled the open while the client was built: nobody would close it, and it holds the key. built?.close() throw e }</ID>
+    <ID>SuspendFunSwallowedCancellation:UnlockedWork.kt:UnlockedWork$catch (e: CancellationException) { currentCoroutineContext().ensureActive() if (current.isActive) throw e }</ID>
+    <ID>SwallowedException:KeystoreCredentialVault.kt:KeystoreCredentialVault$e: GeneralSecurityException</ID>
+    <ID>SwallowedException:KeystoreCredentialVault.kt:KeystoreCredentialVault$e: IllegalArgumentException</ID>
+    <ID>ThrowingExceptionsWithoutMessageOrCause:QrDecoding.kt:QrFrameDecoder$IllegalArgumentException()</ID>
+    <ID>UnsafeCallOnNullableType:Kubernetes.kt:KubernetesServer.Companion$ipv4(it)!!</ID>
+    <ID>UnsafeCallOnNullableType:MembersScreen.kt:status.shownState!!</ID>
+    <ID>UnusedParameter:BuildVariant.kt:BuildVariant$application: PoctosApplication</ID>
+    <ID>UnusedPrivateProperty:LockTriggers.kt:LockTriggers$val</ID>
+  </CurrentIssues>
+</SmellBaseline>
