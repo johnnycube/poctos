@@ -43,10 +43,6 @@ exceptions:
     reason: "the only workflow a tag starts deploys the website; the release by hand passes docs/releases/<tag>.md with --notes-file"
   - rule: release/provenance/android-app
     reason: "no workflow builds the published APK, so none can attest that it did; verify-release.yml builds the tag again and compares, see docs/RELEASING.md, What can be attested"
-  - rule: ci/actions-pinned
-    match: "re:uses: johnny/build/"
-    reason: "own reusable workflow on the own Gitea server; whoever can move its tag can already change the server"
-    until: 2027-06-30
   - rule: hooks/conventional-commits
     reason: "commit messages here are plain sentences; nothing generates a version or a changelog from them"
   - rule: hooks/pre-push-check
