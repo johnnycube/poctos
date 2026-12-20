@@ -162,18 +162,25 @@ the workflow "Vulnerabilities". `./gradlew writeSbom` writes it, the same for th
 resolved, and the licences from the index of the licences screen, so there is no second list to keep. R8 leaves out code that nothing
 calls, so little of a library may be left in the APK.
 
-The native libraries contain code of other projects, which no POM names: SQLite and LibTomCrypt in SQLCipher's, libyuv in CameraX's.
+The native libraries contain code of other projects, which no POM names: SQLite, LibTomCrypt and LLVM's libunwind and libc++abi
+in SQLCipher's, libyuv in CameraX's.
 `NativeParts` in build-logic lists them, and they are components inside their library, SQLite and LibTomCrypt with version and CPE.
 CameraX does not say which libyuv it has, and the binary does not either, so that one has no version.
 
-The workflow "Vulnerabilities" scans the list twice. OSV-Scanner covers the libraries from Maven and has no data for these three.
+The workflow "Vulnerabilities" scans the list twice. OSV-Scanner covers the libraries from Maven and has no data for these five.
 Grype goes by CPE and so covers SQLite and LibTomCrypt; a fix comes with a new SQLCipher. **No scan covers libyuv**, as its version is
-not known. Before a release, read <https://www.sqlite.org/cves.html> too: what SQLite's authors say of a CVE is often more exact.
+not known, nor libunwind and libc++abi. Before a release, read <https://www.sqlite.org/cves.html> too: what SQLite's authors say of a CVE is often more exact.
 
 Two checks of every build hold it: `verifyLicenceIndex` (each library is on the licences screen, and its own POM names that licence)
 and `verifySbom` (each library that names itself in the APK, as AndroidX does, is in the list with that version). `verifySbom` also
 reads the versions of SQLite and LibTomCrypt from every `libsqlcipher.so` of the APK, and fails for a native library that nobody has
 looked into. Releases up to 0.8.0 have no such file.
+
+libunwind and libc++abi come with the compiler, clang 14.0.7: the library has no symbols for them, but their own error messages
+("libunwind: ...", "__cxa_guard_acquire detected recursive initialization") on all four processors, and the compiler's version in its
+section `.comment`. `verifySbom` looks for these texts in every native library; no other has them. Their licence, Apache-2.0 WITH
+LLVM-exception, asks for no notice for what a compiler put into a compiled program, so the licences screen names them without a text
+of their own.
 
 ### What can be attested
 

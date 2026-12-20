@@ -101,7 +101,10 @@ class SbomTest {
     @Test
     fun `what is in a native library is inside its library, with a version where one is known`() {
         val sqlcipher = NativeParts.components("net.zetetic:sqlcipher-android", "pkg:maven/net.zetetic/sqlcipher-android@4.21.0")
-        assertEquals(listOf("sqlite", "libtomcrypt"), sqlcipher.map { it["name"] })
+        assertEquals(listOf("sqlite", "libtomcrypt", "libunwind", "libcxxabi"), sqlcipher.map { it["name"] })
+        assertEquals(listOf(mapOf("license" to mapOf("id" to "blessing"))), sqlcipher[0]["licenses"])
+        assertEquals(listOf(mapOf("expression" to "Apache-2.0 WITH LLVM-exception")), sqlcipher[2]["licenses"])
+        assertFalse("cpe" in sqlcipher[2])
         assertEquals("cpe:2.3:a:sqlite:sqlite:${sqlcipher[0]["version"]}:*:*:*:*:*:*:*", sqlcipher[0]["cpe"])
         val yuv = NativeParts.components("androidx.camera:camera-core", "camera").single()
         assertEquals("pkg:generic/libyuv", yuv["purl"])
@@ -111,8 +114,10 @@ class SbomTest {
 
     @Test
     fun `another version in a native library, an unknown library and a missing one are each reported`() {
-        fun cipher(vararg texts: String) = texts.joinToString("\u0000", "\u0000", "\u0000").toByteArray()
-        val (sqlite, crypt) = NativeParts.PARTS.mapNotNull { it.version }
+        val (sqlite, crypt, clang) = NativeParts.PARTS.mapNotNull { it.version }
+        val llvm = NativeParts.PARTS.mapNotNull { it.mark }.map { it + "and more" } + "Android clang version $clang (https://x)"
+        fun cipher(vararg texts: String, runtime: List<String> = llvm) =
+            (texts.toList() + runtime).joinToString("\u0000", "\u0000", "\u0000").toByteArray()
         val apk = listOf("libimage_processing_util_jni.so", "libsurface_util_jni.so", "libandroidx.graphics.path.so")
             .associate { "lib/x86/$it" to ByteArray(0) } + ("lib/x86/libsqlcipher.so" to cipher(sqlite, crypt, "4.21.0"))
         assertEquals(emptyList(), NativeParts.problems(apk))
@@ -123,6 +128,16 @@ class SbomTest {
         assertEquals(1, NativeParts.problems(apk + ("lib/x86/libsqlcipher.so" to cipher(crypt))).size)
         assertEquals(1, NativeParts.problems(apk + ("lib/x86/libnew.so" to ByteArray(0))).size)
         assertEquals(1, NativeParts.problems(apk - "lib/x86/libsurface_util_jni.so").size)
+        assertEquals(
+            listOf("lib/x86/libsqlcipher.so holds no libunwind any more, which NativeParts names."),
+            NativeParts.problems(apk + ("lib/x86/libsqlcipher.so" to cipher(sqlite, crypt, runtime = llvm.drop(1)))),
+        )
+        assertEquals(
+            listOf("lib/x86/libsurface_util_jni.so holds libunwind, which NativeParts does not say."),
+            NativeParts.problems(apk + ("lib/x86/libsurface_util_jni.so" to llvm.first().toByteArray())),
+        )
+        val newer = llvm.dropLast(1) + "clang version 99.0.1 (x)"
+        assertEquals(2, NativeParts.problems(apk + ("lib/x86/libsqlcipher.so" to cipher(sqlite, crypt, runtime = newer))).size)
     }
 
     @Test
