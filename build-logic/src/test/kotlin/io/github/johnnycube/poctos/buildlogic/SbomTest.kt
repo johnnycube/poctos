@@ -100,6 +100,15 @@ class SbomTest {
     }
 
     @Test
+    fun `a library with code of another project has the licences of both entries`() {
+        val both =
+            index + LicenceIndex.Entry("other", "libraries", emptyList(), listOf("org.bouncycastle:bcprov"), "Other", "Apache License 2.0")
+        val text = Sbom.document("1.2.3", libraries, emptyList(), both)
+        val castle = ((JsonSlurper().parseText(text) as Map<*, *>)["components"] as List<*>).map { it as Map<*, *> }[1]
+        assertEquals(listOf("MIT", "Apache-2.0").map { mapOf("license" to mapOf("id" to it)) }, castle["licenses"])
+    }
+
+    @Test
     fun `a file that a build file names by its path is refused`() {
         Sbom.refuse(emptyList())
         assertTrue("x.jar" in assertFailsWith<GradleException> { Sbom.refuse(listOf("x.jar")) }.message.orEmpty())

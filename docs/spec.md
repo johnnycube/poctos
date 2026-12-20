@@ -2260,7 +2260,7 @@ within the deletion of the database's own files, its main file went first, and S
 ## Tech stack
 
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
-SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import (CameraX's camera-core brings two native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the four ABIs, beside SQLCipher's and androidx.graphics's). talos-kmp as an included build, with Wire,
+SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import (CameraX's camera-core brings two native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the four ABIs, beside SQLCipher's and androidx.graphics's; the first contains libyuv, which has its own entry on the licences screen). talos-kmp as an included build, with Wire,
 OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
 0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 for 0.5.0, v0.4.1 for 0.5.1, v0.4.2 for 0.6.0, v0.7.0 for 0.7.0 and 0.8.0; v0.8.0 since). minSdk 30, targetSdk 37.
 

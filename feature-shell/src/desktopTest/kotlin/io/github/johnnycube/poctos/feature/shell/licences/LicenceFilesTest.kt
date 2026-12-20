@@ -45,6 +45,8 @@ class LicenceFilesTest {
         assertTrue("MPL-2.0.txt" in LicenceFiles.entry("okhttp").texts)
         assertTrue("Public Suffix List" in LicenceFiles.entry("okhttp").note)
         assertTrue("LibTomCrypt" in LicenceFiles.entry("sqlcipher").note)
+        assertTrue("Apache-2.0.txt" in LicenceFiles.entry("sqlcipher").texts, "SQLCipher has code of Android in it")
+        assertEquals(listOf("libyuv-BSD-3-Clause.txt"), LicenceFiles.entry("libyuv").texts)
         assertTrue("Sidero Labs" in LicenceFiles.entry("talos-protos").note && "status.proto" in LicenceFiles.entry("talos-protos").note)
     }
 

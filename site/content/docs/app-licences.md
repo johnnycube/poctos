@@ -58,7 +58,8 @@ text replaces the first. The list keeps its place when a text closes, and a text
   Weather Icons, Pomicons, Font Logos and Codicons.
 - **Libraries**: the open-source libraries that are in the app, among them talos-kmp, Bouncy Castle, Wire and
   SQLCipher. Where a library brings a notice, it is shown with its licence. OkHttp carries the Public Suffix List, which is
-  under the Mozilla Public License 2.0; that text is listed with it.
+  under the Mozilla Public License 2.0; that text is listed with it. libyuv, which is part of the camera library, has its own
+  row.
 - **Protocol definitions**: the Talos API definitions, under the Mozilla Public License 2.0.
 
 Each row says the name, what the part is for, and its licence. A tap opens the full text. An entry with several texts,

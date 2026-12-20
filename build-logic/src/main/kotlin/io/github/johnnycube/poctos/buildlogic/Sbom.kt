@@ -116,7 +116,8 @@ object Sbom {
         val app = index.single { it.id == LicenceIndex.APP_ID }
         val appRef = "pkg:github/johnnycube/poctos@v$version"
         val modules = libraries.map { library ->
-            val entry = index.first { entry -> entry.modules.any { LicenceIndex.matches(it, library.module) } }
+            val entries = LicenceIndex.covering(index, library.module)
+            check(entries.isNotEmpty()) { "No entry of the licence index covers ${library.module}." }
             buildMap {
                 put("type", "library")
                 put("bom-ref", purl(library.module))
@@ -124,7 +125,7 @@ object Sbom {
                 put("name", library.module.substringAfter(':'))
                 put("version", library.version)
                 library.sha256?.let { put("hashes", listOf(mapOf("alg" to "SHA-256", "content" to it))) }
-                put("licenses", licences(entry))
+                put("licenses", entries.flatMap(::licences).distinct())
                 put("purl", purl(library.module))
             }
         }

@@ -24,6 +24,19 @@ class LicencesTest {
     }
 
     @Test
+    fun `code of another project in a library needs an entry of its own`() {
+        val camera = LicenceIndex.Entry("androidx", "libraries", emptyList(), listOf("androidx.*:*"), licence = "Apache License 2.0")
+        val yuv =
+            LicenceIndex.Entry("libyuv", "libraries", emptyList(), listOf("androidx.camera:camera-core"), licence = "BSD 3-Clause License")
+        val poms = mapOf("androidx.camera:camera-core" to listOf("Apache-2.0", "BSD-3-Clause"))
+        assertEquals(emptyList(), LicenceIndex.licenceProblems(listOf(camera, yuv), poms))
+        assertEquals(
+            listOf("androidx.camera:camera-core is under the BSD 3-Clause License, its entry androidx says Apache License 2.0."),
+            LicenceIndex.licenceProblems(listOf(camera), poms),
+        )
+    }
+
+    @Test
     fun `a licence that poctos does not allow, another one than the entry says and none at all are each reported`() {
         val poms = mapOf(
             "com.squareup.okhttp3:okhttp" to listOf("GPL-3.0"),

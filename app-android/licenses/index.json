@@ -198,6 +198,19 @@
       ]
     },
     {
+      "id": "libyuv",
+      "group": "libraries",
+      "name": "libyuv",
+      "licence": "BSD 3-Clause License",
+      "note": "Converts and turns camera pictures. It is part of CameraX's native library.",
+      "texts": [
+        "libyuv-BSD-3-Clause.txt"
+      ],
+      "modules": [
+        "androidx.camera:camera-core"
+      ]
+    },
+    {
       "id": "compose",
       "group": "libraries",
       "name": "Compose Multiplatform",
@@ -242,10 +255,11 @@
       "id": "sqlcipher",
       "group": "libraries",
       "name": "SQLCipher for Android",
-      "licence": "BSD 3-Clause License",
-      "note": "Encrypts the local database. Its native library bundles LibTomCrypt and SQLite, both public domain. No OpenSSL is in it.",
+      "licence": "BSD 3-Clause License; Android's database code: Apache License 2.0",
+      "note": "Encrypts the local database. Its classes and its native library contain database code of the Android Open Source Project, changed by the SQLite developers and Zetetic, under the Apache License 2.0. The native library also bundles LibTomCrypt and SQLite, both public domain. No OpenSSL is in it.",
       "texts": [
-        "SQLCipher-BSD-3-Clause.txt"
+        "SQLCipher-BSD-3-Clause.txt",
+        "Apache-2.0.txt"
       ],
       "modules": [
         "net.zetetic:*"

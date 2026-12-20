@@ -42,12 +42,6 @@ object LicenceIndex {
     /** A library of this project whose repository's `NOTICE` the index carries, by entry id. */
     val LIBRARY_NOTICES = mapOf("talos-kmp" to "talos-kmp-NOTICE.txt")
 
-    /**
-     * Licences of a POM that the index does not name yet. CameraX has libyuv, under the BSD 3-Clause License, in its native
-     * library; the screen owes it an entry with that text. Add nothing here: complete the index.
-     */
-    private val UNSAID = setOf("androidx.camera:camera-core" to "BSD 3-Clause License")
-
     /** [name] and [licence] are the words of the screen. */
     data class Entry(
         val id: String,
@@ -85,6 +79,10 @@ object LicenceIndex {
         }
     }
 
+    /** The [entries] that cover [module], `group:artifact`. */
+    fun covering(entries: List<Entry>, module: String): List<Entry> =
+        entries.filter { entry -> entry.modules.any { matches(it, module) } }
+
     /**
      * One line per disagreement; empty when the index, the classpath [modules] (`group:artifact`), the [texts] of the
      * folders and the notices agree. [notices] are the files the notices must equal, by text name; a missing file is a
@@ -116,20 +114,20 @@ object LicenceIndex {
     }
 
     /**
-     * One line per library whose POM names a licence that its entry does not, or that poctos does not allow ([Licences]).
+     * One line per library whose POM names a licence that its entry does not, or that poctos does not allow ([Licences]). A
+     * library with another project's code in it has two entries, as CameraX's camera-core has that of libyuv.
      * [pomLicences] has the names of the licences in the POM of each module that comes from a repository.
      */
     fun licenceProblems(entries: List<Entry>, pomLicences: Map<String, List<String>>): List<String> =
         pomLicences.toSortedMap().flatMap { (module, names) ->
-            val entry = entries.firstOrNull { entry -> entry.modules.any { matches(it, module) } }
+            val covering = covering(entries, module)
             if (names.isEmpty()) return@flatMap listOf("The POM of $module names no licence.")
             names.mapNotNull { name ->
                 val licence = Licences.BY_POM[name]
                 when {
-                    module to licence in UNSAID -> null
                     licence == null -> "$module is under \"$name\", which build-logic's Licences does not allow."
-                    entry != null && licence !in entry.licence ->
-                        "$module is under the $licence, its entry ${entry.id} says ${entry.licence}."
+                    covering.isNotEmpty() && covering.none { licence in it.licence } ->
+                        "$module is under the $licence, its entry ${covering.joinToString { "${it.id} says ${it.licence}" }}."
                     else -> null
                 }
             }

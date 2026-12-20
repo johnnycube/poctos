@@ -14,3 +14,5 @@
 
 - **About** and the introduction of the licences say that poctos is provided as is: developed with the best intentions and
   with security in mind, but without guarantees.
+- **Licences** has a row for libyuv, which is part of the camera library, with its BSD licence, and the row of SQLCipher says that it
+  contains database code of Android, under the Apache License 2.0. Both were missing.
