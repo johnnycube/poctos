@@ -44,7 +44,7 @@
 - A line of the cluster's health that is about one machine opens that machine.
 - The machines, a machine and its disks, mounts and network say under their title how old their answers are, from one minute on.
 - The sign of an unknown outcome grows with the font size, as the other signs do.
-- Turning the device while you type the name of the machine keeps the keyboard open and the cursor in the field.
+- Turning the device while you type the name of the machine keeps the keyboard open and the cursor where it was.
 - A paused log keeps its place when poctos locks. The line a screen reader or the keyboard is on stays when the log is full.
 - The QR scanner has a **Close** button, and after 15 seconds without a code it says what helps.
 
