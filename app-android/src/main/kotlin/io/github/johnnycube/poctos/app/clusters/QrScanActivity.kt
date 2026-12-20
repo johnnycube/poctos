@@ -157,6 +157,8 @@ class QrScanActivity : ComponentActivity() {
             setText(R.string.qr_scan_close)
             isAllCaps = false
             minimumHeight = (CLOSE_HEIGHT_DP * resources.displayMetrics.density).roundToInt()
+            // The theme's button shows no sign that a keyboard is on it.
+            foreground = context.getDrawable(R.drawable.qr_scan_close_ring)
             setOnClickListener { if (done.compareAndSet(false, true)) finishWith(RESULT_CANCELED) }
         }
         // Windows are edge to edge: keep the hint clear of the status bar and the camera cutout.

@@ -34,7 +34,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -144,6 +146,16 @@ class QrScanActivityTest {
         idle()
         other.shows(R.string.qr_scan_close)!!.performClick()
         assertEquals(Activity.RESULT_OK, shadowOf(other.get()).resultCode, "a code that was read stays read")
+    }
+
+    /** A keyboard's focus on Close is seen: the theme's button looks the same with it and without. */
+    @Test
+    fun `close shows a ring while it has the focus`() {
+        val ring = scanning().shows(R.string.qr_scan_close)!!.foreground
+        ring.state = intArrayOf()
+        assertNull(ring.current)
+        ring.state = intArrayOf(android.R.attr.state_focused)
+        assertNotNull(ring.current)
     }
 
     private fun scanningAgain(): ActivityController<QrScanActivity> {

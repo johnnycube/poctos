@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inside the button, because around it the camera may show the white page of the code. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <inset android:inset="8dp">
+            <shape android:shape="rectangle">
+                <stroke android:width="2dp" android:color="#FFFFFFFF" />
+                <corners android:radius="2dp" />
+            </shape>
+        </inset>
+    </item>
+</selector>
