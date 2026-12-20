@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's canvas (PoctosColors), for what Android draws before the first frame. StartScreenTest compares the two. -->
+    <color name="canvas">#F2F2F2</color>
+    <bool name="dark_bar_icons">true</bool>
+</resources>

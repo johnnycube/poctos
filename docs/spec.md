@@ -980,6 +980,8 @@ difference says something, and nowhere else.
   takes petrol, so the other colours on a screen are the states of its machines. pock8s has Kubernetes blue in the
   same places (`2B55CC` light, `8FA8FF` dark), on its `main` since 20 December 2026. The greys without a tint (canvas
   `191919` dark, `F2F2F2` light) are shared with it.
+- Android's start screen and the window before the first frame have that canvas too, light or dark as the system is, with the
+  icons of the system bars to match (`Theme.Poctos.Main`). The scanner keeps the plain dark theme.
 - Squared forms: radii of 2 dp (marks), 4 dp (controls) and 8 dp (cards, sheets), where pock8s is rounder (8 to 14 dp
   and pills).
 - Actions told apart by form, not by colour: a primary action is a petrol edge with a faint petrol tint and a semibold

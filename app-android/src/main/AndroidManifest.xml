@@ -47,6 +47,7 @@
             android:name=".app.MainActivity"
             android:exported="true"
             android:taskAffinity=""
+            android:theme="@style/Theme.Poctos.Main"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

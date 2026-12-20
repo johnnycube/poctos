@@ -2,4 +2,12 @@
 <resources>
     <!-- Window theme only. Compose draws everything else with MaterialTheme. -->
     <style name="Theme.Poctos" parent="android:Theme.Material.NoActionBar" />
+
+    <!-- The main window before Compose draws in it: Android's start screen takes its colour from the background and the icons
+         of the system bars from here too. Both follow the system's light or dark setting, as PoctosApp does. -->
+    <style name="Theme.Poctos.Main">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:windowLightStatusBar">@bool/dark_bar_icons</item>
+        <item name="android:windowLightNavigationBar">@bool/dark_bar_icons</item>
+    </style>
 </resources>
