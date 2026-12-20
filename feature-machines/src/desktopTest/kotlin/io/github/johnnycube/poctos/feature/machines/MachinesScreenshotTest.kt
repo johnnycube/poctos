@@ -396,6 +396,12 @@ class MachinesScreenshotTest {
         }
     }
 
+    /** Names no call can carry: every machine is listed, each says why it is not asked, and the stored entry is named. */
+    @Test
+    fun membersUnaskable() = ScreenshotMatrix.capture("members-unaskable", height = 1300, sizes = listOf(ScreenshotSize.COMPACT)) {
+        MembersScreen(MachineSamples.membersUnaskable, {})
+    }
+
     @Test
     fun machineUnaskable() = ScreenshotMatrix.capture("machine-unaskable", sizes = listOf(ScreenshotSize.COMPACT)) {
         MachineScreen(MachineSamples.unaskable, {}, actions = { MachineActions(WriteSamples.unaskable, {}) })

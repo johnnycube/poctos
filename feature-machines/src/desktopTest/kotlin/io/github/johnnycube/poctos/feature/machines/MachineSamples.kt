@@ -202,6 +202,19 @@ internal object MachineSamples {
     private fun oddlyNamed(id: String, hostname: String) =
         FakeMachine(homelab[4].member.copy(id = id, hostname = hostname, addresses = emptyList()), status = homelab[3].status)
 
+    /**
+     * Discovery lists machines that no call can name, one without a hostname, beside two that answer; and the talosconfig was stored
+     * with two nodes in one entry.
+     */
+    val membersUnaskable = MembersState(
+        loading = false,
+        rows = listOf(row(homelab[0]), row(homelab[3])) +
+            listOf("", "knöten", "a,b").map { row(oddlyNamed("odd-$it", it), NodeStatus.Failed(TalosFailure.UnaskableNode)) },
+        etcd = mapOf(homelab[0].member.node to Outcome.Success(homelab[0].etcdStatus!!)),
+        etcdMembers = homelab[0].member to Outcome.Success(homelab[0].etcdMembers.take(1)),
+        unaskableNodes = listOf("10.20.0.12,10.20.0.13"),
+    )
+
     /** A machine without a hostname and an address: nothing can be asked of it. */
     val unaskable = oddlyNamed("odd", "").let { machine ->
         val failing = machine.copy(failures = TalosCall.entries.associateWith { TalosFailure.UnaskableNode })

@@ -288,6 +288,18 @@ class TalosconfigImportTest {
         assertEquals(emptyList(), preview.contexts[1].issues)
     }
 
+    /** One entry per node: the library can name no other, and would throw at the first call. */
+    @Test
+    fun aNodeThatCannotBeNamedIsRefused() = runTest {
+        for (node in listOf("10.0.0.2,10.0.0.3", "knöten", "a b")) {
+            val context = pki.context("lab", "10.0.0.1").copy(nodes = listOf("10.0.0.1", "\"$node\""))
+            val preview = read(pki.talosconfig(null, context)).contexts.single()
+            assertEquals(listOf(ImportIssue.BAD_ENDPOINT), preview.issues, node)
+            assertEquals(listOf(node), preview.badEntries)
+            assertFalse(preview.importable)
+        }
+    }
+
     /** An endpoint written as a URL with a certificate is an ordinary context; it is dialled at 443. */
     @Test
     fun aContextWithAUrlEndpointImports() = runTest {

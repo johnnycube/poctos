@@ -155,7 +155,7 @@ Issues found by the reader (`ImportIssue`):
 
 | Blocks the import | Warns only |
 | --- | --- |
-| no endpoints, an endpoint or node that is not a host, no CA or an unreadable CA, no certificate or an unreadable one, no key, an unsupported or encrypted key, a key that does not belong to the certificate, a certificate not issued by the context's CA, a role whose name has a line break or a null character; alone and instead of all these, a sign-in through Omni or another sign-in than the client certificate (see "Omni and proxy endpoints") | expired, not yet valid, a cluster with this name and CA already imported |
+| no endpoints, an endpoint that is not a host or an entry of `nodes` that names no machine or several (`NodeName`), named with what to write instead, no CA or an unreadable CA, no certificate or an unreadable one, no key, an unsupported or encrypted key, a key that does not belong to the certificate, a certificate not issued by the context's CA, a role whose name has a line break or a null character; alone and instead of all these, a sign-in through Omni or another sign-in than the client certificate (see "Omni and proxy endpoints") | expired, not yet valid, a cluster with this name and CA already imported |
 
 Role advice (`RoleAdvice`), from the certificate's subject organizations:
 
@@ -393,7 +393,8 @@ gateway holds it to); the library throws on any other, which would end the app. 
 every log, and the write channel before it builds a writer. It does not catch `IllegalArgumentException`, so a fault of our own stays
 visible; only a log's blank id, which a node may list, is caught where the log is asked for. A machine is asked by its first address that can be named, else by its hostname. One without either keeps its row, unknown,
 "This machine has no name poctos can ask."; its screen says why, without Retry, logs or writes, and "Every 30 s" pauses there. An empty
-hostname reads "(no hostname)". Entries of `nodes` that cannot be named are passed over in the search above.
+hostname reads "(no hostname)". Entries of `nodes` that cannot be named are passed over in the search above; a notice above the
+rows names them (`LoadUnaskableNodes`), since only a cluster from before the import refused them has any.
 
 The list can be sorted by any column: a tap on a header sorts by it ascending, a second tap turns it around. Above the
 rows a **Sort** action, its direction as a chevron after the label, offers a sheet with the same columns, where the

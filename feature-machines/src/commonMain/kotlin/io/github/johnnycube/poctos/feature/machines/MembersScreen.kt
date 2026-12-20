@@ -392,8 +392,8 @@ private fun MemberList(
     val columns = presentation.columns
     val focus = LocalFocusManager.current
     val rowFocus = remember { RowFocus() }
-    val notices = state.certificates.isNotEmpty() || state.versionSkew.isNotEmpty() || state.health != null ||
-        state.shownBridge != null
+    val notices = state.certificates.isNotEmpty() || state.unaskableNodes.isNotEmpty() || state.versionSkew.isNotEmpty() ||
+        state.health != null || state.shownBridge != null
     val header = columns.isNotEmpty() && state.rows.isNotEmpty()
     PlacesInList(listState) { key ->
         if (key.startsWith(NoticeTags.FINDING)) return@PlacesInList (if (state.failure != null) 1 else 0).takeIf { state.health != null }

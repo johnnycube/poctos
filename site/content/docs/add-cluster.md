@@ -120,7 +120,8 @@ chosen already when it can be imported; otherwise the only one that can. Choose 
 
 A context that cannot work says why and cannot be chosen:
 
-- it has no endpoints, or an endpoint or node that is not a valid address,
+- it has no endpoints, or an entry of `endpoints` or `nodes` that does not name one machine. poctos shows the entry. Write one
+  entry per machine, `nodes: [10.0.0.2, 10.0.0.3]`, not `nodes: ["10.0.0.2,10.0.0.3"]`,
 - it has no CA, or a CA that cannot be read,
 - it has no client certificate, or one that cannot be read,
 - it has no private key, or one that is not an unencrypted Ed25519, ECDSA or RSA key,

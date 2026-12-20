@@ -28,6 +28,8 @@ data class ContextPreview(
     val certificate: CertificateSummary?,
     val issues: List<ImportIssue>,
     val credentials: ContextCredentials?,
+    /** The entries of [endpoints] and [nodes] that [ImportIssue.BAD_ENDPOINT] is about; untrusted text. */
+    val badEntries: List<String> = emptyList(),
 ) {
     /** A context with a blocking issue cannot be imported; the review shows why. */
     val importable: Boolean get() = issues.none { it.blocks } && credentials != null && caFingerprint != null
@@ -53,6 +55,8 @@ class ContextCredentials(val caPem: String, val certificatePem: String, val priv
 /** Why a context cannot be imported as it is, or what the user should know before importing it. */
 enum class ImportIssue(val blocks: Boolean) {
     NO_ENDPOINTS(blocks = true),
+
+    /** An endpoint that cannot be dialled, or a node that names no machine or several ([NodeName]): [ContextPreview.badEntries]. */
     BAD_ENDPOINT(blocks = true),
     NO_CA(blocks = true),
     BAD_CA(blocks = true),

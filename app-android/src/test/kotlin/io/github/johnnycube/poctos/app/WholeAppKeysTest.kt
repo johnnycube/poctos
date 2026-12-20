@@ -69,6 +69,7 @@ import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
+import io.github.johnnycube.poctos.domain.usecase.cluster.LoadUnaskableNodes
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveVaultState
@@ -779,6 +780,7 @@ class DemoGraph(app: AppGraph, override val localDatabase: LocalDatabase = FakeL
         LoadEtcdStatus(sessions),
         LoadEtcdMembers(sessions),
         LoadCertificateNotices(clusters, certificates),
+        LoadUnaskableNodes(clusters),
         LoadDisks(sessions),
         LoadNetwork(sessions),
         LoadMounts(sessions),

@@ -76,7 +76,7 @@
 
     <!-- Import issues, one sentence each. -->
     <string name="issue_no_endpoints">The context has no endpoints.</string>
-    <string name="issue_bad_endpoint">An endpoint or node is not a valid address.</string>
+    <string name="issue_bad_endpoint">Each entry of endpoints and nodes must name one machine, by its address or hostname. Write one entry per machine, such as [10.0.0.2, 10.0.0.3]. Not usable: %1$s</string>
     <string name="issue_no_ca">The context has no CA.</string>
     <string name="issue_bad_ca">The CA is not a readable certificate.</string>
     <string name="issue_no_certificate">The context has no client certificate.</string>

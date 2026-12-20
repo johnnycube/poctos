@@ -4,6 +4,7 @@ import io.github.johnnycube.poctos.domain.model.CertificateSummary
 import io.github.johnnycube.poctos.domain.model.ContextCredentials
 import io.github.johnnycube.poctos.domain.model.ContextPreview
 import io.github.johnnycube.poctos.domain.model.ImportIssue
+import io.github.johnnycube.poctos.domain.model.NodeName
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
 import io.github.johnnycube.poctos.domain.model.TalosFailure
@@ -51,10 +52,9 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
         }
         val issues = mutableListOf<ImportIssue>()
         if (context.endpoints.isEmpty()) issues += ImportIssue.NO_ENDPOINTS
-        // A node is sent as gRPC metadata and stored in a newline-separated column: whitespace in one is never valid.
-        if (context.endpoints.any { !validEndpoint(it) } || context.nodes.any { node -> node.isBlank() || node.any(Char::isWhitespace) }) {
-            issues += ImportIssue.BAD_ENDPOINT
-        }
+        // A node is sent as gRPC metadata, one name per entry, and stored in a newline-separated column.
+        val badEntries = (context.endpoints.filterNot(::validEndpoint) + context.nodes.filterNot(NodeName::isAskable)).distinct()
+        if (badEntries.isNotEmpty()) issues += ImportIssue.BAD_ENDPOINT
 
         val ca = context.caPem?.let(Certificates::certificate)
         when {
@@ -108,6 +108,7 @@ class TalosconfigImport(private val clock: Clock, private val ioContext: Corouti
             certificate = summary,
             issues = issues.distinct(),
             credentials = credentials,
+            badEntries = badEntries,
         )
     }
 

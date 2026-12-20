@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.machines
 import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
 import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
 import io.github.johnnycube.poctos.domain.usecase.cluster.LoadCertificateNotices
+import io.github.johnnycube.poctos.domain.usecase.cluster.LoadUnaskableNodes
 import io.github.johnnycube.poctos.domain.usecase.cluster.RequestLocalNetworkAccess
 import io.github.johnnycube.poctos.domain.usecase.list.LoadListSort
 import io.github.johnnycube.poctos.domain.usecase.list.SaveListSort
@@ -32,6 +33,7 @@ class MachineUseCases(
     val loadEtcdStatus: LoadEtcdStatus,
     val loadEtcdMembers: LoadEtcdMembers,
     val loadCertificateNotices: LoadCertificateNotices,
+    val loadUnaskableNodes: LoadUnaskableNodes,
     val loadDisks: LoadDisks,
     val loadNetwork: LoadNetwork,
     val loadMounts: LoadMounts,

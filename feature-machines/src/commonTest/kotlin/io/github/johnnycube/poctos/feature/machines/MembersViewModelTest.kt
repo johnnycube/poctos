@@ -1000,4 +1000,14 @@ class MembersViewModelTest {
         members.onIntent(MembersIntent.OpenInPock8s)
         assertEquals(1, harness.pock8s.opened.size)
     }
+
+    /** Stored by an import that let it through: the cluster opens, and the list names the entry. */
+    @Test
+    fun aStoredEntryThatNamesNoMachineIsSaid() = runTest {
+        harness.clusters.save(DemoTalos.homelab.copy(nodes = listOf("10.20.0.12,10.20.0.13", "10.20.0.11")))
+        val state = viewModel().state.value
+        assertEquals(listOf("10.20.0.12,10.20.0.13"), state.unaskableNodes)
+        assertEquals(5, state.rows.size)
+        assertNull(state.failure)
+    }
 }

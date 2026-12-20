@@ -58,6 +58,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.notice_ca_expired
 import io.github.johnnycube.poctos.feature.machines.resources.notice_ca_expires
 import io.github.johnnycube.poctos.feature.machines.resources.notice_certificate_expired
 import io.github.johnnycube.poctos.feature.machines.resources.notice_certificate_expires
+import io.github.johnnycube.poctos.feature.machines.resources.notice_unaskable_nodes
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew_item
 import io.github.johnnycube.poctos.ui.chips.TextAction
@@ -78,6 +79,7 @@ import org.jetbrains.compose.resources.stringResource
 object NoticeTags {
     const val NOTICES = "members-notices"
     const val HEALTH = "members-health"
+    const val UNASKABLE_NODES = "members-unaskable-nodes"
     const val SKEW = "members-version-skew"
     const val SHOW_ALL_FINDINGS = "members-health-show-all"
 
@@ -105,7 +107,7 @@ private const val NOTICE_LINES = 6
 private const val FINDINGS_SHOWN = 3
 
 /**
- * What the member list says about the cluster above its machines: certificates that expire, a version skew, the
+ * What the member list says about the cluster above its machines: certificates that expire, unusable nodes, a version skew, the
  * cluster's health and the way to the same cluster in pock8s. Each by glyph and word; every text from the cluster
  * through `UntrustedText`. [onOpen]: a finding of one machine was tapped, with the focus place of its line.
  */
@@ -126,6 +128,14 @@ internal fun ClusterNotices(
                 if (notice.expired) HealthState.FAILED else HealthState.WARNING,
                 certificateText(notice),
                 Modifier.testTag(NoticeTags.certificate(notice.kind)),
+            )
+        }
+        if (state.unaskableNodes.isNotEmpty()) {
+            val entries = state.unaskableNodes.joinToString(", ") { "“$it”" }
+            NoticeLine(
+                HealthState.WARNING,
+                stringResource(Res.string.notice_unaskable_nodes, entries),
+                Modifier.testTag(NoticeTags.UNASKABLE_NODES),
             )
         }
         if (state.versionSkew.isNotEmpty()) {

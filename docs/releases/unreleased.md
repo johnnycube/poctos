@@ -54,6 +54,7 @@
 - What the screens of a removed cluster showed goes from memory with the cluster. It stayed until poctos was closed.
 - When the client key of one cluster is missing from the vault or damaged, its screens say so and what to do: remove the cluster
   and import its talosconfig again. Before, they named an unexpected failure.
-- A machine without an address and with an empty or unusual hostname closed the app. It now stays in the list and says that it has no
-  name poctos can ask.
+- A machine without an address and with an empty or unusual hostname, or a talosconfig with two nodes in one entry
+  (`nodes: ["10.0.0.2,10.0.0.3"]`), closed the app. Such a machine now stays in the list and says that it has no name poctos can
+  ask, and the import names such an entry and what to write instead. A cluster imported with one opens and says so.
 - A cluster removed while something still asked its machines could leave its client key in memory until poctos was closed.

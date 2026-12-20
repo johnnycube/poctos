@@ -509,18 +509,18 @@ private fun ContextChoice(context: ContextPreview, index: Int, selected: Boolean
                         maxLines = detailLines(),
                     )
                 }
-                context.issues.forEach { IssueLine(it) }
+                context.issues.forEach { IssueLine(it, context) }
             }
         }
     }
 }
 
 @Composable
-private fun IssueLine(issue: ImportIssue) {
+private fun IssueLine(issue: ImportIssue, context: ContextPreview) {
     val state = if (issue.blocks) HealthState.FAILED else HealthState.WARNING
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StatusGlyph(state, Modifier.padding(top = 2.dp), size = 14.dp.scaledLikeText())
-        Text(issueText(issue), style = MaterialTheme.typography.bodySmall)
+        WholeUntrustedText(issueText(issue, context.badEntries), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -592,7 +592,7 @@ private fun ReviewCard(context: ContextPreview) {
                 }
                 Field(stringResource(Res.string.add_field_key)) { Text(keyName(certificate.keyAlgorithm), style = PoctosTheme.type.mono) }
             }
-            context.issues.forEach { IssueLine(it) }
+            context.issues.forEach { IssueLine(it, context) }
         }
     }
 }
@@ -672,8 +672,9 @@ private fun keyName(algorithm: KeyAlgorithm): String = when (algorithm) {
     KeyAlgorithm.UNKNOWN -> "–"
 }
 
+/** One sentence per issue. [badEntries] are the talosconfig's text and stand last, so a long one is cut and not the advice. */
 @Composable
-internal fun issueText(issue: ImportIssue): String = stringResource(
+internal fun issueText(issue: ImportIssue, badEntries: List<String>): String = stringResource(
     when (issue) {
         ImportIssue.NO_ENDPOINTS -> Res.string.issue_no_endpoints
         ImportIssue.BAD_ENDPOINT -> Res.string.issue_bad_endpoint
@@ -693,6 +694,7 @@ internal fun issueText(issue: ImportIssue): String = stringResource(
         ImportIssue.ROUTES_THROUGH_OMNI -> Res.string.issue_routes_through_omni
         ImportIssue.UNSUPPORTED_SIGN_IN -> Res.string.issue_unsupported_sign_in
     },
+    badEntries.joinToString(", ") { "“$it”" },
 )
 
 /**

@@ -157,4 +157,10 @@ class AddClusterScreenshotTest {
     fun reviewHandMade() = ScreenshotMatrix.capture("add-review-hand-made", height = 1900) {
         AddClusterScreen(AddClusterSamples.reviewHandMade, {}, {}, {})
     }
+
+    /** An entry of nodes that names two machines: which one, and what to write instead. */
+    @Test
+    fun contextsBadNode() = ScreenshotMatrix.capture("add-contexts-bad-node", sizes = listOf(ScreenshotSize.COMPACT)) {
+        AddClusterScreen(AddClusterSamples.contextsBadNode, {}, {}, {})
+    }
 }
