@@ -98,7 +98,7 @@ data class TalosRoles(
                 given.any { it in MORE_THAN_READ } -> RoleAdvice.MORE_THAN_READ
                 // Beside os:reader any organization poctos does not know speaks against "read only". Alone, only one that is
                 // named like a Talos role may be one; another, as Kubernetes' system:masters, gives nothing in Talos.
-                unknown.isNotEmpty() && TalosRole.READER in given || unknown.any { it.startsWith(ROLE_PREFIX) } ->
+                (unknown.isNotEmpty() && TalosRole.READER in given) || unknown.any { it.startsWith(ROLE_PREFIX) } ->
                     RoleAdvice.UNKNOWN_ROLE
                 TalosRole.READER in given -> RoleAdvice.READ_ONLY
                 else -> RoleAdvice.NO_ROLE

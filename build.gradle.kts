@@ -25,6 +25,58 @@ tasks.named("check") {
     dependsOn(gradle.includedBuild("build-logic").task(":check"))
 }
 
+// ktlint runs from its Maven Central artifact (covered by gradle/verification-metadata.xml), not through a third-party
+// Gradle plugin. The rules and their exceptions live in .editorconfig. `check`, and so `build`, runs ktlintCheck.
+val ktlint: Configuration = configurations.create("ktlint") {
+    isCanBeConsumed = false
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+    }
+}
+
+dependencies {
+    ktlint(libs.ktlint.cli)
+}
+
+val ktlintPatterns = listOf("**/src/**/*.kt", "*.kts", "*/*.kts", "!**/build/**")
+val ktlintInputs = fileTree(rootDir) {
+    include("**/src/**/*.kt", "*.kts", "*/*.kts", ".editorconfig")
+    exclude("**/build/**")
+}
+
+val ktlintCheck = tasks.register<JavaExec>("ktlintCheck") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Checks the Kotlin sources and build scripts with ktlint."
+    val report = layout.buildDirectory.file("reports/ktlint/ktlint.txt")
+    inputs.files(ktlintInputs).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(report)
+    classpath = ktlint
+    mainClass.set("com.pinterest.ktlint.Main")
+    // ktlint embeds the IntelliJ PSI, which still uses sun.misc.Unsafe.
+    jvmArgs("--sun-misc-unsafe-memory-access=allow")
+    // The forked JVM's heap; without a limit it may take a quarter of the machine's memory.
+    maxHeapSize = "1g"
+    workingDir = rootDir
+    // The plain reporter prints to the console; the second one writes the report that makes the task up to date.
+    args(listOf("--relative", "--reporter=plain", "--reporter=plain,output=${report.get().asFile}") + ktlintPatterns)
+}
+
+tasks.register<JavaExec>("ktlintFormat") {
+    group = "formatting"
+    description = "Fixes the ktlint findings that can be fixed automatically."
+    classpath = ktlint
+    mainClass.set("com.pinterest.ktlint.Main")
+    // ktlint embeds the IntelliJ PSI, which still uses sun.misc.Unsafe.
+    jvmArgs("--sun-misc-unsafe-memory-access=allow")
+    // The forked JVM's heap; without a limit it may take a quarter of the machine's memory.
+    maxHeapSize = "1g"
+    workingDir = rootDir
+    args(listOf("--relative", "--format") + ktlintPatterns)
+}
+
 // Suppressing a visibility error (INVISIBLE_REFERENCE and its kin) would let a module call another's internals, the
 // write tickets included; the compiler only warns about such a suppression. Raised to an error in every Kotlin
 // compilation, main and test, it also catches a name split over a concatenation or kept in a constant. It catches only
@@ -346,7 +398,8 @@ subprojects {
     // and the typed option that silences warnings as the flag it stands for.
     fun argumentsOf(compilation: org.jetbrains.kotlin.gradle.plugin.KotlinCompilation<*>): List<String> = compilation.compileTaskProvider.get().compilerOptions.let { options ->
         val silenced = listOfNotNull("-nowarn".takeIf { options.suppressWarnings.get() })
-        silenced + options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets.flatMap { it.languageSettings.optInAnnotationsInUse }).map { "-opt-in=$it" }
+        val optIns = options.optIn.get() + compilation.allKotlinSourceSets.flatMap { it.languageSettings.optInAnnotationsInUse }
+        silenced + options.freeCompilerArgs.get() + optIns.map { "-opt-in=$it" }
     }
     val ownMainOutputs = fenceMainOutputs.getOrPut(name) { mutableListOf() }
     fenceMainArchives[name] = {
@@ -383,7 +436,8 @@ subprojects {
             compilationNames += label
             val compileTask = compilation.compileTaskProvider
             compileTask.configure {
-                if (isTest(compilation)) compilerOptions.freeCompilerArgs.addAll("-opt-in=$fenceFixtureMarker", "-opt-in=$fenceConfirmationMarker")
+                val testOptIns = listOf("-opt-in=$fenceFixtureMarker", "-opt-in=$fenceConfirmationMarker")
+                if (isTest(compilation)) compilerOptions.freeCompilerArgs.addAll(testOptIns)
             }
             if (!isTest(compilation)) ownMainOutputs += compilation.output.classesDirs
             val configuration = configurations.named(compilation.compileDependencyConfigurationName)

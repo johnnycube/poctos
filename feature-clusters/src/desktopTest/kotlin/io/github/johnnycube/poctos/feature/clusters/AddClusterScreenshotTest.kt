@@ -63,7 +63,6 @@ class AddClusterScreenshotTest {
         }
     }
 
-    /** The contexts at twice the font size on a 320 dp phone: names and endpoints whole, Start over below Review. */
     /**
      * The source step at twice the font size on a 320 dp phone: the button icons and the lock grow with their labels. Tall
      * enough for all three sources and the camera notice with its Open settings.
@@ -77,6 +76,7 @@ class AddClusterScreenshotTest {
         fontScale = 2f,
     ) { AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.CAMERA_SETTINGS), {}, {}, {}) }
 
+    /** The contexts at twice the font size on a 320 dp phone: names and endpoints whole, Start over below Review. */
     @Test
     fun contextsOnANarrowPhoneAtALargeFont() = ScreenshotMatrix.capture(
         "add-contexts-large-font",

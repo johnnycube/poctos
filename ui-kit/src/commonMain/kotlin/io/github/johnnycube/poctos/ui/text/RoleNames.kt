@@ -96,7 +96,7 @@ private fun mark(signs: List<Int>): String {
 /** Whether the sign at [index] is marked. A single blank between two signs that show is seen; any other blank is not. */
 private fun List<Int>.isHidden(index: Int): Boolean {
     val sign = this[index]
-    if (sign != SPACE) return isUnseen(sign) || sign <= Char.MAX_VALUE.code && sign.toChar() in MARKED
+    if (sign != SPACE) return isUnseen(sign) || (sign <= Char.MAX_VALUE.code && sign.toChar() in MARKED)
     fun shows(at: Int) = getOrNull(at).let { it != null && it != SPACE && !isUnseen(it) }
     return !shows(index - 1) || !shows(index + 1)
 }
@@ -110,7 +110,7 @@ private const val SPACE = 0x20
  */
 @Suppress("MagicNumber")
 private fun isUnseen(codePoint: Int): Boolean = UntrustedString.mustEscape(codePoint, allowLineBreaks = false) ||
-    codePoint <= Char.MAX_VALUE.code && codePoint.toChar().isWhitespace() ||
+    (codePoint <= Char.MAX_VALUE.code && codePoint.toChar().isWhitespace()) ||
     codePoint == 0x2800 || codePoint in 0xFE00..0xFE0F || codePoint in 0x180B..0x180F ||
     codePoint in 0x1BCA0..0x1BCA3 || codePoint in 0x1D173..0x1D17A || codePoint in 0xE0000..0xE0FFF
 

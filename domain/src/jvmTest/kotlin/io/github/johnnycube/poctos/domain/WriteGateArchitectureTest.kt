@@ -1344,8 +1344,8 @@ class WriteGateArchitectureTest {
             "app-android/build.gradle.kts: tasks.matching { it.name == \"check\" }.configureEach { dependsOn(verify, index) }",
             "app-android/build.gradle.kts: tasks.matching { it.name == \"check\" || it.name == \"assembleMinified\" }.configureEach { dependsOn(verifyMinified) }",
             "app-android/build.gradle.kts: tasks.matching { it.name == \"packageRelease\" }.configureEach { dependsOn(checkSigning) }",
-            "app-android/build.gradle.kts: dependsOn(requireKey, \"verify\${variant.name.replaceFirstChar { it.uppercase() }}Manifest\", " +
-                "\"verifyReleaseLicences\", \"verifyLicenceIndex\")",
+            "app-android/build.gradle.kts: dependsOn(requireKey, \"verify\${variant.name.replaceFirstChar { it.uppercase() }}Manifest\")",
+            "app-android/build.gradle.kts: dependsOn(\"verifyReleaseLicences\", \"verifyLicenceIndex\")",
             // The signing check refuses releaseApk without its key once the task graph is known, in its own actions;
             // releaseApk's own action writes the APK's SHA-256. They switch no task off and touch no task of the check.
             "app-android/build.gradle.kts: gradle.taskGraph.whenReady {",
@@ -1463,10 +1463,6 @@ class WriteGateArchitectureTest {
         val ALIAS = Regex("""^\s*import\s+\S+\s+as\s|\btypealias\s""", RegexOption.MULTILINE)
 
         /**
-         * Whether a source makes a confirmation: `Confirmation.<kind>`, a reference, an import of one or an alias of
-         * the class, or a call of anything named like a kind (`Ok.Sheet()` after `import … as Ok`, `with(Confirmation)`).
-         */
-        /**
          * The `expect` and `actual` declarations of main code outside `domain` today, each as often as it occurs: the
          * database driver's lock, an `expect` class whose `actual`s are classes of their own.
          */
@@ -1567,6 +1563,10 @@ class WriteGateArchitectureTest {
         /** How many modifiers and annotations may stand before a declaration's keyword before the scan gives up reading it. */
         private const val MAX_MODIFIERS = 20
 
+        /**
+         * Whether a source makes a confirmation: `Confirmation.<kind>`, a reference, an import of one or an alias of
+         * the class, or a call of anything named like a kind (`Ok.Sheet()` after `import … as Ok`, `with(Confirmation)`).
+         */
         val CONFIRMATION_MADE = Regex(
             """\bConfirmation\s*\.\s*($CONFIRMATIONS)\b|::\s*($CONFIRMATIONS)\b|import\s+[\w.]*\bConfirmation\s*\.|""" +
                 """import\s+[\w.]*\bConfirmation\b[\w.]*\s+as\b|typealias\s+\w+\s*=\s*[\w.]*\bConfirmation\b|""" +
@@ -1771,10 +1771,11 @@ class WriteGateArchitectureTest {
         val OPT_IN_FLAGS = listOf(
             // The test fixtures' marker, for the test compilations by their own names; and the write fence reading what
             // every compilation enables, for checkCompileClasspaths and the canary.
-            "build.gradle.kts: if (isTest(compilation)) compilerOptions.freeCompilerArgs.addAll(\"-opt-in=\$fenceFixtureMarker\", " +
-                "\"-opt-in=\$fenceConfirmationMarker\")",
-            "build.gradle.kts: silenced + options.freeCompilerArgs.get() + (options.optIn.get() + compilation.allKotlinSourceSets" +
-                ".flatMap { it.languageSettings.optInAnnotationsInUse }).map { \"-opt-in=\$it\" }",
+            "build.gradle.kts: val testOptIns = listOf(\"-opt-in=\$fenceFixtureMarker\", \"-opt-in=\$fenceConfirmationMarker\")",
+            "build.gradle.kts: if (isTest(compilation)) compilerOptions.freeCompilerArgs.addAll(testOptIns)",
+            "build.gradle.kts: val optIns = options.optIn.get() + " +
+                "compilation.allKotlinSourceSets.flatMap { it.languageSettings.optInAnnotationsInUse }",
+            "build.gradle.kts: silenced + options.freeCompilerArgs.get() + optIns.map { \"-opt-in=\$it\" }",
             "domain-testing/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.SecondWriteAuthority\")",
             // The confirmation sheet's module alone makes confirmations in main code.
             "ui-kit/build.gradle.kts: compilerOptions.freeCompilerArgs.add(\"-opt-in=io.github.johnnycube.$APP.domain.write.ConfirmationMaker\")",

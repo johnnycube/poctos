@@ -19,7 +19,7 @@ internal object DeviceKeys {
 
     /** True on devices without a TEE KeyMint, which in practice means emulators. */
     fun softwareOnly(context: Context): Boolean =
-        !context.packageManager.hasSystemFeature(PackageManager.FEATURE_HARDWARE_KEYSTORE) || isEmulator() && probeIsSoftware(context)
+        !context.packageManager.hasSystemFeature(PackageManager.FEATURE_HARDWARE_KEYSTORE) || (isEmulator() && probeIsSoftware(context))
 
     fun assertMatchesHardware(level: KeySecurityLevel, info: KeyInfo) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

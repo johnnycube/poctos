@@ -264,7 +264,8 @@ androidComponents {
             description = "Copies the signed release APK to build/outputs/release/$apkName with its SHA-256."
             // What is published has passed the manifest and licence checks, also when nothing else of the invocation asks
             // for them.
-            dependsOn(requireKey, "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest", "verifyReleaseLicences", "verifyLicenceIndex")
+            dependsOn(requireKey, "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest")
+            dependsOn("verifyReleaseLicences", "verifyLicenceIndex")
             from(variant.artifacts.get(SingleArtifact.APK)) {
                 include("*.apk")
                 // An unsigned build of the same variant may have left its APK in the directory.

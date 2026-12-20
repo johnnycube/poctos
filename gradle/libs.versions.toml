@@ -48,6 +48,7 @@ robolectric = "4.18.1"
 # a missing one fails the test with "Unable to locate dependency" and the file name it wanted.
 robolectric-android-all-sdk30 = "11-robolectric-6757853-i7"
 robolectric-android-all-sdk36 = "16-robolectric-13921718-2-i7"
+ktlint = "1.8.0"                # also in mise.toml
 android-compile-sdk-major = "37"
 android-compile-sdk-minor = "2"
 android-build-tools = "37.0.0"
@@ -113,6 +114,7 @@ junit4 = { module = "junit:junit", version.ref = "junit4" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 robolectric-android-all-sdk30 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectric-android-all-sdk30" }
 robolectric-android-all-sdk36 = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectric-android-all-sdk36" }
+ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
