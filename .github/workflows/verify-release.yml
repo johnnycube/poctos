@@ -11,6 +11,8 @@ on:
         type: string
         required: true
 
+# The token can read and nothing more, and no step that runs the tagged code is given it. No step writes a cache: mise and
+# Gradle have theirs turned off, so what the tag builds reaches no other run through one.
 permissions:
   contents: read
 
@@ -187,15 +189,20 @@ jobs:
 
       # The list of what the app is built from (SBOM). The release holds no signature of it: that it is the one of this source is
       # shown here. Releases up to 0.8.0 have none.
-      - name: Compare the published list of what the app is built from
+      - name: Write the list of what the app is built from
+        id: sbom
         if: ${{ !cancelled() && hashFiles('poctos/build-logic/src/main/kotlin/**/Sbom.kt') != '' }}
+        working-directory: poctos
+        run: ./gradlew --no-build-cache :app-android:writeSbom
+
+      - name: Compare the published list of what the app is built from
+        if: ${{ !cancelled() && steps.sbom.outcome == 'success' }}
         working-directory: poctos
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
         run: |
-          ./gradlew --no-build-cache :app-android:writeSbom
           if ! gh api "repos/$GH_REPO/releases/tags/$TAG" > /dev/null 2>&1; then
             echo "There is no release for $TAG yet: the list was written and compared with nothing." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0

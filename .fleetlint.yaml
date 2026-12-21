@@ -21,7 +21,7 @@ overrides:
   release/sbom/android-app:
     accept:
       - name: published-sbom-is-verified
-        expr: 'artifact_workflows("android-app").exists(w, steps(w).exists(s, s.run.contains(":app-android:writeSbom") && s.run.contains("cmp \"../published/$list\"")))'
+        expr: 'artifact_workflows("android-app").exists(w, steps(w).exists(s, s.run.contains(":app-android:writeSbom")) && steps(w).exists(s, s.run.contains("cmp \"../published/$list\"")))'
   lint/configured/kotlin:
     accept:
       - name: detekt-from-maven-central
