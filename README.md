@@ -124,17 +124,17 @@ three demo clusters until you import your own.
 
 ## Build
 
-Check out this repository and [talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library, side by
-side; the app builds the library from `../talos-kmp`. On Linux, with JDK 27 and the
-Android SDK:
+The app takes [talos-kmp](https://github.com/johnnycube/talos-kmp), the Talos API client library, from Maven Central. On
+Linux, with JDK 27 and the Android SDK:
 
 ```
 ./gradlew build                          tests, screenshot comparison, lint, debug and release APKs
 ./gradlew :app-android:assembleDebug     debug APK with demo clusters
 ```
 
-Releases are built against the talos-kmp tag in `.github/talos-kmp-ref`; [docs/RELEASING.md](docs/RELEASING.md) has the steps,
-and says how to check that a published APK was built from this source.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to build against a checkout of the library instead.
+[docs/RELEASING.md](docs/RELEASING.md) has the release steps, and says how to check that a published APK was built from this
+source.
 
 ## Contributing
 

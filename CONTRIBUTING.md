@@ -37,16 +37,12 @@ secrets, ktlint, the workflows, fleetlint) run on each commit, in a few seconds.
 
 ### The first build
 
-poctos builds the Talos API client library, talos-kmp, from the folder beside it, so check both out side by side (from your
-fork, once you have one), the library at what this repository names: the release tag in `.github/talos-kmp-ref`, as in CI. If a
-change of yours needs a library change that is not released, name its commit, the full hash, in `.github/talos-kmp-dev-ref`. That
-file comes first while it is there, and no release is made with it.
+poctos takes the Talos API client library, talos-kmp, from Maven Central, at the version in `gradle/libs.versions.toml`.
+Gradle checks its files against their sums like those of any other library (see "Dependencies").
 
 ```
-git clone https://github.com/johnnycube/talos-kmp
 git clone https://github.com/johnnycube/poctos
 cd poctos
-git -C ../talos-kmp checkout --detach "$(tools/library-ref.py)"
 export JAVA_HOME=<JDK 27>
 export ANDROID_HOME=<Android SDK>            # or a file local.properties here with the line sdk.dir=<Android SDK>
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0"
@@ -56,6 +52,22 @@ export ANDROID_HOME=<Android SDK>            # or a file local.properties here w
 The numbers of the two packages are those in `gradle/libs.versions.toml`. `sdkmanager` comes with the SDK's command line
 tools, and asks you to accept their licences once. The debug APK in `app-android/build/outputs/apk/debug` shows three demo
 clusters, so you need no cluster to try it.
+
+### Working on talos-kmp at the same time
+
+If a change needs a change of the library too, build the app against a checkout of it. The Gradle property
+`taloskmp.local` names the folder, and Gradle then builds the library from there instead of taking it from Maven Central:
+
+```
+git clone https://github.com/johnnycube/talos-kmp ../talos-kmp
+./gradlew build -Ptaloskmp.local=../talos-kmp
+```
+
+It is never on by default, and CI and releases never use it: `releaseApk` refuses to run with it. With it, the build does
+not compare the library's notice on the licences screen with the one its jars carry, because a checkout builds jars
+without it. The library's own build needs its sums in `gradle/verification-metadata.xml` too; a library commit that uses
+other versions than the release needs them written again. A change of the app that needs a library change waits for a
+release of the library, and then names the new version in `gradle/libs.versions.toml`.
 
 ### Every day
 
@@ -147,11 +159,10 @@ real node, because the patch stays in the machine config:
 
 ### Dependencies
 
-Everything that Gradle resolves, for the app, for build-logic and for talos-kmp, is checked against the SHA-256 sums in
+Everything that Gradle resolves, for the app, talos-kmp among it, and for build-logic, is checked against the SHA-256 sums in
 `gradle/verification-metadata.xml`. No key and no group is trusted. Not covered are the Android SDK packages, the JDK and the
 actions, which are pinned by commit. After a change of a version, of a plugin, of Kotlin or of what talos-kmp depends on,
-write the sums again on Linux with empty caches, with `../talos-kmp` at the commit CI builds against, and review the diff
-before you commit it:
+write the sums again on Linux with empty caches, without `taloskmp.local`, and review the diff before you commit it:
 
 ```
 tmp=$(mktemp -d -p ~/.cache)   # on disk: the fresh Gradle home holds several GB

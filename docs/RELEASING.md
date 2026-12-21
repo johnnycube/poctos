@@ -13,9 +13,11 @@ release key below is never uploaded to Google.
 A fork signs with a key of its own and has to change the application id, the certificate in
 `verify-release.yml`, `SECURITY.md` and this document, and the name.
 
-talos-kmp has its own versions. Every release is built against the talos-kmp tag named in `.github/talos-kmp-ref`
-(for 0.1.0: `v0.1.1`, for 0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`, for
-0.6.0: `v0.4.2`, for 0.7.0 and 0.8.0: `v0.7.0`, for 0.8.1: `v0.8.0`, for 1.0.0: `v1.0.0`), never against a branch.
+talos-kmp has its own versions. Releases after 1.0.0 take it from Maven Central, at the version in
+`gradle/libs.versions.toml`, and Gradle checks its files against the sums in `gradle/verification-metadata.xml`. Releases up to
+1.0.0 built it from `../talos-kmp`, at the tag named in `.github/talos-kmp-ref` of their commit (for 0.1.0: `v0.1.1`, for
+0.1.1: `v0.2.0`, for 0.2.0 and 0.3.0: `v0.3.1`, for 0.5.0: `v0.4.0`, for 0.5.1: `v0.4.1`, for 0.6.0: `v0.4.2`, for 0.7.0
+and 0.8.0: `v0.7.0`, for 0.8.1: `v0.8.0`, for 1.0.0: `v1.0.0`).
 
 ## The release key
 
@@ -87,27 +89,26 @@ is not on GitHub.
 ## Release steps
 
 1. **Prepare.** On `main`: `versionName` and `versionCode` in `app-android/build.gradle.kts` are the new version
-   (see "Versions"), `docs/releases/v<version>.md` holds the release notes, `README.md` says what the release contains, and `.github/talos-kmp-ref` names the talos-kmp tag the app was tested
-   against.
+   (see "Versions"), `docs/releases/v<version>.md` holds the release notes, `README.md` says what the release contains, and `gradle/libs.versions.toml` names the talos-kmp release the app was
+   tested against.
 
    A new minor or major version also needs its guide on the website, in the same commit: see "The website" below. A patch
    release needs nothing there.
 
-2. **talos-kmp.** If the release needs a talos-kmp change, release talos-kmp first (bump its `version` in
-   `build.gradle.kts`, push a signed `v<version>` tag there), put the tag into `.github/talos-kmp-ref` and its version into
-   `gradle/libs.versions.toml`, delete `.github/talos-kmp-dev-ref` if there is one, and check the
-   build against it: `git -C ../talos-kmp tag -v v0.1.1` and a local `./gradlew build` with `../talos-kmp` checked
-   out at the tag. CI builds against the same tag.
+2. **talos-kmp.** If the release needs a talos-kmp change, release talos-kmp first, up to Maven Central (its
+   `docs/RELEASING.md`). Then put its version into `gradle/libs.versions.toml`, write the sums of its files into
+   `gradle/verification-metadata.xml` (CONTRIBUTING.md, "Dependencies") and run `./gradlew build`. CI builds against the same
+   version.
 
-3. **Run the minified check** on an emulator, for every tag (see "The minified check"), with `../talos-kmp` checked
-   out at the tag in `.github/talos-kmp-ref`: the walk counts for the library the release is built against.
+3. **Run the minified check** on an emulator, for every tag (see "The minified check"), without `-Ptaloskmp.local`: the walk
+   counts for the library the release is built against.
 
 4. **Push `main`** and wait until CI is green on the release commit (`gh run watch`).
 
 5. **Check the commit, then tag it,** signed, and push the tag. `tools/check-release.py` reads the commit, not the working
    tree. It refuses a tag that exists, missing notes, a `versionName` that is not the tag's, a `versionCode` that is not
-   higher than that of every earlier tag, a `../talos-kmp` that does not stand at the tag in `.github/talos-kmp-ref`, another
-   library version in `gradle/libs.versions.toml`, and a `.github/talos-kmp-dev-ref`.
+   higher than that of every earlier tag, a talos-kmp version in `gradle/libs.versions.toml` that is no release, and a
+   `gradle.properties` that sets `taloskmp.local`.
    It compares with the tags of this clone, so fetch them first:
 
    ```
@@ -127,13 +128,12 @@ A fix in the code needs a new version; a tag is never moved.
 
 ### Build and publish
 
-With both repositories checked out side by side, the Temurin of `mise.toml` (`mise install java`; another JDK may give an APK
+With the tag checked out, the Temurin of `mise.toml` (`mise install java`; another JDK may give an APK
 nobody else can match, see "Reproduce a release"), the Android SDK (platform 37.2, build tools 37.0.0) and `POCTOS_RELEASE_KEYSTORE`
 set:
 
 ```
 git checkout --detach v0.1.0
-git -C ../talos-kmp checkout --detach "$(cat .github/talos-kmp-ref)"
 ./gradlew clean build :app-android:releaseApk
 cd app-android/build/outputs/release    # then run the commands of "Verify"
 gh release create v0.1.0 --repo johnnycube/poctos --title "poctos 0.1.0" --verify-tag \
@@ -142,7 +142,7 @@ gh release create v0.1.0 --repo johnnycube/poctos --title "poctos 0.1.0" --verif
 
 The release is neither a draft nor a prerelease, because Obtainium skips prereleases by default, and its APK is the only
 `.apk` in it. `releaseApk` fails without the key. The `build` of this command signs too, because the command names `releaseApk`;
-`./gradlew build` alone would not.
+`./gradlew build` alone would not. `releaseApk` also refuses `-Ptaloskmp.local`: a release takes talos-kmp from Maven Central.
 
 ### The SBOM
 
@@ -186,8 +186,9 @@ The last one says more about the content than a provenance would: that comes fro
 
 ### What the workflow compares
 
-`.github/workflows/verify-release.yml` is started by hand with the name of a tag. It checks out poctos at the tag and talos-kmp
-at the tag named in `.github/talos-kmp-ref`, and builds the unsigned APK with the JDK of the tag's `mise.toml` and without any cache. If there is a
+`.github/workflows/verify-release.yml` is started by hand with the name of a tag. It checks out poctos at the tag, and for a
+release up to 1.0.0 talos-kmp at the tag named in `.github/talos-kmp-ref` beside it; later releases take talos-kmp from Maven
+Central. It builds the unsigned APK with the JDK of the tag's `mise.toml` and without any cache. If there is a
 GitHub Release for the tag, it downloads its APK, checks the checksum and that the release key alone signed it, and compares
 the two with `tools/compare-apks.py`, and then the published SBOM with the one it writes; the run fails if they differ, and the result
 stands in its summary. If there is none yet,
@@ -230,16 +231,18 @@ signature. The build needs no key. What it needs:
 | JDK | Eclipse Temurin 27.0.1.1+4 | `mise.toml`, with its checksum in `mise.lock`; CI takes the same |
 | Android SDK | platform `android-37.2`, build tools `37.0.0` | `gradle/libs.versions.toml` |
 | Gradle, plugins, libraries | as the source says | the wrapper's checksum and `gradle/verification-metadata.xml` |
-| talos-kmp | the tag in `.github/talos-kmp-ref`, checked out beside poctos | the tagged commit of poctos |
+| talos-kmp | the version in `gradle/libs.versions.toml`, from Maven Central | `gradle/verification-metadata.xml` |
 
 ```
-V=1.0.0
+V=1.0.1                  # a release after 1.0.0
 git clone --branch "v$V" https://github.com/johnnycube/poctos
-git clone --branch "$(cat poctos/.github/talos-kmp-ref)" https://github.com/johnnycube/talos-kmp
 cd poctos
 ./gradlew --no-build-cache :app-android:assembleRelease
 tools/compare-apks.py "<the downloaded>/poctos-$V.apk" .
 ```
+
+For a release up to 1.0.0, clone talos-kmp beside it first, at the tag its `.github/talos-kmp-ref` names:
+`git clone --branch "$(cat poctos/.github/talos-kmp-ref)" https://github.com/johnnycube/talos-kmp`.
 
 The last line must print `IDENTICAL apart from the signature`. `tools/compare-apks.py` (Python 3, nothing else) takes two APKs, or a checkout
 with one release APK built in it, and otherwise names each file that differs: in content, compression, time, mode,
@@ -519,22 +522,10 @@ can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 
 
 `.github/workflows/ci.yml` runs `./gradlew build detektCheck` and the hooks of `.pre-commit-config.yaml` on Linux for
 every push to `main`, every pull request and on
-demand. It never signs: the release APK it builds is unsigned. It checks out this repository and johnnycube/talos-kmp
-side by side, because the app includes the library from `../talos-kmp`. Which library that is, the repository says itself, and
-`tools/library-ref.py` reads it: the tag in `.github/talos-kmp-ref`, the one a release ships with. So a pull request is judged on its
-own change, and an older commit still builds. The script also checks that `talos-kmp` in `gradle/libs.versions.toml` is the version of
-that tag.
+demand. It never signs: the release APK it builds is unsigned. It takes talos-kmp from Maven Central, at the version in
+`gradle/libs.versions.toml`, as a release does, and never builds it from a checkout.
 
-While the app needs a library change that has no release yet, the file `.github/talos-kmp-dev-ref` holds the full hash of the
-library's commit, and everything builds against that. `tools/check-release.py` and `verify-release.yml` refuse a commit that has the
-file: release the library, put its tag into the two other places, and delete it.
-
-A push to `main` also builds against the library's `main`, in a job of its own that may fail: it shows what the next library
-release would break here, and fails no run. To build against another library commit, name it in `.github/talos-kmp-dev-ref` on a
-branch. The job summary records the library commit. `verify-release.yml` builds against the tag in `.github/talos-kmp-ref` only.
-
-Only a run on `main` writes the caches, and there only the job that builds what the commit names. Pull requests, other branches and
-the job against the library's `main` read them and write nothing, so code that `main` has not taken in cannot reach a later run on
+Only a run on `main` writes the caches. Pull requests and other branches read them and write nothing, so code that `main` has not taken in cannot reach a later run on
 `main` through a cache. `verify-release.yml` and `vulnerabilities.yml` write no cache.
 
 No job needs a secret, so a pull request from a fork or from a bot is built like any other.
