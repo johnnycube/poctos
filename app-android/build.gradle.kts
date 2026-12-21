@@ -126,6 +126,10 @@ android {
         resources {
             // Bouncy Castle (TLS 1.3 with Ed25519 for talos-kmp) ships the same licence in each jar: keep one copy.
             pickFirsts += "META-INF/LICENSE.md"
+            // The jars of talos-kmp-protocol carry the MPL text for the Talos protocol definitions. The licences screen ships
+            // it already as MPL-2.0.txt, and the APK stays the one a checkout of the library gives. Their LICENSE and NOTICE
+            // are left out by default; the screen has both.
+            excludes += "META-INF/LICENSE-MPL-2.0"
         }
     }
 
@@ -180,9 +184,19 @@ androidComponents {
             licences.from(licenceSource)
             // The root NOTICE, which the index copies unchanged.
             appNotice.set(rootProject.layout.projectDirectory.file("NOTICE"))
-            // The NOTICE of the library of this project, which the index copies unchanged.
-            libraryNotice.from(rootProject.layout.projectDirectory.file("../talos-kmp/NOTICE"))
-            // The module's group and name: an included build such as the sibling library appears as it does from Maven. The
+            // The NOTICE that talos-kmp's jars carry, which the index copies unchanged.
+            libraryJars.from(
+                variant.runtimeConfiguration.incoming.artifactView {
+                    componentFilter {
+                        it is ModuleComponentIdentifier && it.group == "io.github.johnnycube" && it.module == "talos-kmp-client-jvm"
+                    }
+                }.files,
+            )
+            // The index names the modules of talos-kmp as Maven Central has them. A checkout (taloskmp.local) gives other
+            // modules and builds its jars without the NOTICE, so the index is held against a release of the library only.
+            val fromCheckout = providers.gradleProperty("taloskmp.local").isPresent
+            onlyIf("talos-kmp comes from Maven Central, not from -Ptaloskmp.local") { !fromCheckout }
+            // The module's group and name: an included build such as a checkout of the library appears as it does from Maven. The
             // root build's own projects are not libraries.
             val resolution = variant.runtimeConfiguration.incoming.resolutionResult
             modules.set(
@@ -206,7 +220,7 @@ androidComponents {
         }
         // What the release APK is built from, for its GitHub release and the vulnerability scan (docs/RELEASING.md, "The SBOM").
         val classpath = variant.runtimeConfiguration.incoming
-        // Only what comes from a repository has a file to take the sum of; the modules of talos-kmp are not built for this.
+        // Only what comes from a repository has a file to take the sum of; a checkout of talos-kmp (taloskmp.local) has none.
         val files = classpath.artifactView { componentFilter { it is ModuleComponentIdentifier } }.artifacts.resolvedArtifacts
         val shipped = classpath.resolutionResult.rootComponent.zip(files) { root, artifacts -> Sbom.libraries(root, artifacts) }
         tasks.register<WriteSbom>("writeSbom") {

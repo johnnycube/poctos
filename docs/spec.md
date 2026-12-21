@@ -100,7 +100,7 @@ dependency of `releaseApk`, fails unless every module of the release runtime cla
 module, the root build's own projects left out) is covered by an entry, every pattern still matches, every text exists
 and is named, every library entry covers a module, Bouncy Castle, Wire, talos-kmp and the Talos protocol definitions
 (MPL-2.0) are in it, and the NOTICE copies equal their originals (`poctos-NOTICE.txt` the root `NOTICE`,
-`talos-kmp-NOTICE.txt` talos-kmp's). `Apache-2.0.txt` is the repository's `LICENSE`. Paragraphs are set to the screen's
+`talos-kmp-NOTICE.txt` the one in talos-kmp's jars). `Apache-2.0.txt` is the repository's `LICENSE`. Paragraphs are set to the screen's
 width, tables and rules keep their lines; the words and their order are the file's.
 
 Opening a machine from the list drills; opening another one while a machine is on top replaces it, so Back always
@@ -2260,9 +2260,9 @@ within the deletion of the database's own files, its main file went first, and S
 ## Tech stack
 
 The versions of pock8s (`gradle/libs.versions.toml`): Kotlin, Compose Multiplatform, Metro, SQLDelight with
-SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import (CameraX's camera-core brings two native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the four ABIs, beside SQLCipher's and androidx.graphics's; the first contains libyuv, which has its own entry on the licences screen). talos-kmp as an included build, with Wire,
-OkHttp and Bouncy Castle; releases are built against the talos-kmp tag in `.github/talos-kmp-ref` (v0.1.1 for poctos
-0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 for 0.5.0, v0.4.1 for 0.5.1, v0.4.2 for 0.6.0, v0.7.0 for 0.7.0 and 0.8.0, v0.8.0 for 0.8.1, v1.0.0 for 1.0.0). minSdk 30, targetSdk 37.
+SQLCipher, kotlinx.coroutines and serialization, Roborazzi, Robolectric, CameraX and ZXing for the QR import (CameraX's camera-core brings two native libraries, `libimage_processing_util_jni.so` and `libsurface_util_jni.so`, for each of the four ABIs, beside SQLCipher's and androidx.graphics's; the first contains libyuv, which has its own entry on the licences screen). talos-kmp from Maven Central, with Wire,
+OkHttp and Bouncy Castle, at the version in `gradle/libs.versions.toml`. Releases up to 1.0.0 built it from the talos-kmp tag in
+`.github/talos-kmp-ref` (v0.1.1 for poctos 0.1.0, v0.2.0 for 0.1.1, v0.3.1 for 0.2.0 and 0.3.0, v0.4.0 for 0.5.0, v0.4.1 for 0.5.1, v0.4.2 for 0.6.0, v0.7.0 for 0.7.0 and 0.8.0, v0.8.0 for 0.8.1, v1.0.0 for 1.0.0). minSdk 30, targetSdk 37.
 
 ## Decided for later versions
 

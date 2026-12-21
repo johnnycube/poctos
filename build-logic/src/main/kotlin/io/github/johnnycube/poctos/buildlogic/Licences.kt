@@ -44,6 +44,9 @@ object Licences {
         "https://www.zetetic.net/sqlcipher/license/" to BSD,
         "Bouncy Castle Licence" to MIT,
         "The MIT License" to MIT,
+        // talos-kmp-protocol: its types are generated from the Talos protocol definitions, which are under the MPL. Their
+        // source is public, in talos-kmp's repository; the licences screen has the text.
+        "MPL-2.0" to "Mozilla Public License 2.0",
     )
 
     /**

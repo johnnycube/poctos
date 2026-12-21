@@ -170,17 +170,22 @@
       "id": "talos-kmp",
       "group": "libraries",
       "name": "talos-kmp",
-      "licence": "Apache License 2.0",
-      "note": "The Talos API client library of poctos. Its notice is included.",
+      "licence": "Apache License 2.0; talos-kmp-protocol: Mozilla Public License 2.0",
+      "note": "The Talos API client library of poctos. Its notice is included. The types of talos-kmp-protocol are generated from the Talos protocol definitions, under the Mozilla Public License 2.0.",
       "texts": [
         "Apache-2.0.txt",
-        "talos-kmp-NOTICE.txt"
+        "talos-kmp-NOTICE.txt",
+        "MPL-2.0.txt"
       ],
       "modules": [
         "io.github.johnnycube:talos-kmp-client",
+        "io.github.johnnycube:talos-kmp-client-jvm",
         "io.github.johnnycube:talos-kmp-config",
+        "io.github.johnnycube:talos-kmp-config-jvm",
         "io.github.johnnycube:talos-kmp-protocol",
-        "io.github.johnnycube:talos-kmp-writes"
+        "io.github.johnnycube:talos-kmp-protocol-jvm",
+        "io.github.johnnycube:talos-kmp-writes",
+        "io.github.johnnycube:talos-kmp-writes-jvm"
       ]
     },
     {

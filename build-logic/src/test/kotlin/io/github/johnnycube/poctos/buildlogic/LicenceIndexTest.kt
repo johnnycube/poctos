@@ -1,8 +1,13 @@
 package io.github.johnnycube.poctos.buildlogic
 
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LicenceIndexTest {
@@ -124,5 +129,21 @@ class LicenceIndexTest {
         )
         val unnamed = entries.map { if (it.id == "talos-kmp") it.copy(texts = listOf("Apache-2.0.txt")) else it }
         assertTrue("Entry talos-kmp does not name its notice talos-kmp-NOTICE.txt." in problems(unnamed))
+    }
+
+    @Test
+    fun `the library's notice is the one in its jar, and a jar without one has none`() {
+        fun jar(vararg files: Pair<String, ByteArray>): File = File.createTempFile("library", ".jar").apply {
+            deleteOnExit()
+            ZipOutputStream(outputStream()).use { zip ->
+                files.forEach { (name, bytes) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
+            }
+        }
+        assertContentEquals(kube, LicenceIndex.jarNotice(jar("META-INF/NOTICE" to kube, "a/B.class" to byteArrayOf(1))))
+        assertNull(LicenceIndex.jarNotice(jar("NOTICE" to kube, "META-INF/NOTICE.txt" to kube)))
     }
 }

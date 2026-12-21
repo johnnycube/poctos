@@ -1363,7 +1363,9 @@ class WriteGateArchitectureTest {
             "app-android/build.gradle.kts: val licenceSource = files(ApkLicences.SOURCES.map { rootProject.layout.projectDirectory.dir(it) })",
             "app-android/build.gradle.kts: variant.sources.assets?.addGeneratedSourceDirectory(copy, LicenceAssets::outputDir)",
             "app-android/build.gradle.kts: appNotice.set(rootProject.layout.projectDirectory.file(\"NOTICE\"))",
-            "app-android/build.gradle.kts: libraryNotice.from(rootProject.layout.projectDirectory.file(\"../talos-kmp/NOTICE\"))",
+            // The licence index is held against talos-kmp from Maven Central. With -Ptaloskmp.local, which releaseApk refuses,
+            // the library comes from a checkout, and the index check is skipped.
+            "app-android/build.gradle.kts: onlyIf(\"talos-kmp comes from Maven Central, not from -Ptaloskmp.local\") { !fromCheckout }",
             // The app's verification tasks (manifest, licences, SBOM, minified build, signing) run with check, assemble and
             // releaseApk.
             "app-android/build.gradle.kts: .configureEach { dependsOn(verify) }",

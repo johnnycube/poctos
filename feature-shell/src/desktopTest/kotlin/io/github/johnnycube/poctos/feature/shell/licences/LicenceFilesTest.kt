@@ -17,7 +17,10 @@ class LicenceFilesTest {
         assertEquals(LicenceGroup.PROTOCOL, LicenceFiles.entry("talos-protos").group)
     }
 
-    /** Every NOTICE opens from the screen, and the app's is the root file, the library's the sibling's. */
+    /**
+     * Every NOTICE opens from the screen, and the app's is the root file. The library's is the one its jars carry, which
+     * verifyLicenceIndex of app-android compares.
+     */
     @Test
     fun everyNoticeOpensFromTheScreenAndTheCopiesEqualTheirOriginals() {
         val named = LicenceFiles.entries.flatMap { it.texts }.filter { it.endsWith("-NOTICE.txt") }
@@ -28,7 +31,6 @@ class LicenceFilesTest {
         named.forEach { assertTrue(LicenceFiles.files.any { file -> file.name == it }, "$it is not a bundled file") }
         fun bytes(name: String) = LicenceFiles.files.first { it.name == name }.readBytes().toList()
         assertEquals(java.io.File("../NOTICE").readBytes().toList(), bytes("poctos-NOTICE.txt"))
-        assertEquals(java.io.File("../../talos-kmp/NOTICE").readBytes().toList(), bytes("talos-kmp-NOTICE.txt"))
         assertEquals(java.io.File("../LICENSE").readBytes().toList(), bytes("Apache-2.0.txt"))
     }
 

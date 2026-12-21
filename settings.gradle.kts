@@ -17,10 +17,16 @@ dependencyResolutionManagement {
 
 rootProject.name = "poctos"
 
-// The Talos client library lives in its own repository. During development it is built from the sibling checkout, so a
-// change in the library is visible in the app at once. Gradle replaces io.github.johnnycube:talos-kmp-* with the
-// included projects.
-includeBuild("../talos-kmp")
+// The Talos client library lives in its own repository. The app takes it from Maven Central, at the version in
+// gradle/libs.versions.toml. To work on both at once, name a checkout of the library: ./gradlew -Ptaloskmp.local=../talos-kmp
+// builds it from there, and Gradle replaces io.github.johnnycube:talos-kmp-* with its projects. Never in CI or for a release:
+// releaseApk, the one task that signs (named in full, as for the key), refuses it.
+providers.gradleProperty("taloskmp.local").orNull?.let { checkout ->
+    if (gradle.startParameter.taskNames.any { it.substringAfterLast(':') == "releaseApk" }) {
+        throw GradleException("A release takes talos-kmp from Maven Central: build it without -Ptaloskmp.local. See CONTRIBUTING.md.")
+    }
+    includeBuild(checkout)
+}
 
 include(
     ":domain",

@@ -71,8 +71,8 @@ import io.github.johnnycube.taloskmp.client.ServiceHealth as TalosServiceHealth
  * is read only here, at the moment the session is built, and lives in the client until the session closes and the app
  * lets go of it; it is not overwritten (see `AppLock`).
  *
- * TLS 1.3 alone, as apid speaks it, holds with talos-kmp `v0.2.0`, the tag in `.github/talos-kmp-ref` that poctos
- * 0.1.1 is built against: the client offers no other version and refuses a server that answers with an older one
+ * TLS 1.3 alone, as apid speaks it, holds with talos-kmp `v0.2.0`, the tag that poctos
+ * 0.1.1 was built against: the client offers no other version and refuses a server that answers with an older one
  * ([TalosFailure.TlsVersionUnsupported]). talos-kmp `v0.1.1`, which poctos 0.1.0 was built against, still offered
  * TLS 1.2 as well and has no such type.
  */

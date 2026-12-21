@@ -24,6 +24,26 @@ class LicencesTest {
     }
 
     @Test
+    fun `talos-kmp-protocol is under the Apache License and, for what is generated from the Talos definitions, the MPL`() {
+        val talos = LicenceIndex.Entry(
+            "talos-kmp",
+            "libraries",
+            emptyList(),
+            listOf("io.github.johnnycube:talos-kmp-protocol-jvm"),
+            licence = "Apache License 2.0; talos-kmp-protocol: Mozilla Public License 2.0",
+        )
+        val poms = mapOf("io.github.johnnycube:talos-kmp-protocol-jvm" to listOf("Apache-2.0", "MPL-2.0"))
+        assertEquals(emptyList(), LicenceIndex.licenceProblems(listOf(talos), poms))
+        assertEquals(
+            listOf(
+                "io.github.johnnycube:talos-kmp-protocol-jvm is under the Mozilla Public License 2.0, " +
+                    "its entry talos-kmp says Apache License 2.0.",
+            ),
+            LicenceIndex.licenceProblems(listOf(talos.copy(licence = "Apache License 2.0")), poms),
+        )
+    }
+
+    @Test
     fun `an entry with several licences has the SPDX name of each, and an unknown one has none`() {
         assertEquals(
             listOf("BSD-3-Clause", "Apache-2.0"),

@@ -803,14 +803,14 @@ project(":domain") {
 // build cache on, a test whose inputs did not change comes from the cache, so a change only in what it reads would
 // otherwise pass on an old result. The write-safety scans, and the guard of the live tests, read the repository as
 // ShippedSources does: every file outside each build's output, the caches, the tooling folders and the notes. The
-// licence tests read the licence folders, the NOTICE and LICENSE and the library's NOTICE.
+// licence tests read the licence folders, the NOTICE and LICENSE.
 val buildOutputs = (allprojects.map { it.projectDir } + rootDir.resolve("build-logic"))
     .map { dir -> (dir.relativeTo(rootDir).invariantSeparatorsPath + "/build/**").removePrefix("/") }
 val repositoryFiles = fileTree(rootDir) {
     exclude(buildOutputs)
     exclude("**/.gradle/**", "**/.git/**", "**/.kotlin/**", "**/.idea/**", "**/node_modules/**", ".notes/**")
 }
-val licenceFiles = files("NOTICE", "LICENSE", "../talos-kmp/NOTICE", "ui-kit/licenses", "app-android/licenses")
+val licenceFiles = files("NOTICE", "LICENSE", "ui-kit/licenses", "app-android/licenses")
 // The About text stands in the app and on the website, its warning and its line that poctos is unofficial also in the
 // README, and that poctos is provided as is also in SECURITY.md and on two more pages; AboutTextTest of feature-shell
 // compares them.

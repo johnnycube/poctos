@@ -16,6 +16,7 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import java.io.File
+import java.util.zip.ZipFile
 
 /**
  * The index of the in-app Licences screen: `app-android/licenses/index.json` lists what the screen shows, each entry with
@@ -27,7 +28,7 @@ import java.io.File
  * - every library entry has modules, every text named exists, and every text of the folders is named by an entry;
  * - the licence that a library's POM names is one that poctos allows and the one its entry names;
  * - Bouncy Castle, Wire, talos-kmp and the Talos protocol definitions are listed;
- * - the app's notice is the `NOTICE` of the repository, and the notice of talos-kmp is the one of its repository.
+ * - the app's notice is the `NOTICE` of the repository, and the notice of talos-kmp is the one its jars carry.
  *
  * A pattern is `group:artifact`, `group:*` or `group.*:*`, which covers the group and every group below it. A pattern is
  * as narrow as the libraries allow: no `com.squareup.*`, and the modules of a library of this project are listed one by one.
@@ -39,8 +40,12 @@ object LicenceIndex {
     const val APP_NOTICE = "poctos-NOTICE.txt"
     val GROUPS = listOf("app", "fonts", "glyphs", "libraries", "protocol")
 
-    /** A library of this project whose repository's `NOTICE` the index carries, by entry id. */
+    /** A library of this project whose `NOTICE` the index carries, by entry id. */
     val LIBRARY_NOTICES = mapOf("talos-kmp" to "talos-kmp-NOTICE.txt")
+
+    /** The `META-INF/NOTICE` that a released jar of a library of this project carries, or null when it has none. */
+    fun jarNotice(jar: File): ByteArray? =
+        ZipFile(jar).use { zip -> zip.getEntry("META-INF/NOTICE")?.let { zip.getInputStream(it).readBytes() } }
 
     /** [name] and [licence] are the words of the screen. */
     data class Entry(
@@ -173,10 +178,10 @@ abstract class VerifyLicenceIndex : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val appNotice: RegularFileProperty
 
-    /** The `NOTICE` of the library of this project, beside this repository, which its copy in the folders must equal. */
+    /** The jar of the library of this project, from Maven Central. Its `META-INF/NOTICE` is what the copy in the folders must equal. */
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    abstract val libraryNotice: ConfigurableFileCollection
+    abstract val libraryJars: ConfigurableFileCollection
 
     @get:OutputFile
     abstract val report: RegularFileProperty
@@ -189,7 +194,7 @@ abstract class VerifyLicenceIndex : DefaultTask() {
         val entries = LicenceIndex.parse(index.decodeToString())
         val notices = mapOf(
             LicenceIndex.APP_NOTICE to appNotice.get().asFile.readBytes(),
-            LicenceIndex.LIBRARY_NOTICES.values.single() to libraryNotice.files.firstOrNull { it.isFile }?.readBytes(),
+            LicenceIndex.LIBRARY_NOTICES.values.single() to libraryJars.files.firstOrNull { it.isFile }?.let { LicenceIndex.jarNotice(it) },
         )
         val problems = LicenceIndex.problems(entries, modules.get(), texts, notices) +
             LicenceIndex.licenceProblems(entries, pomLicences.get()) +

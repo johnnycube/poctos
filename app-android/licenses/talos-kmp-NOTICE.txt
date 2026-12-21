@@ -6,5 +6,5 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 The types in talos-kmp-protocol are generated from the Talos protocol definitions (Copyright Sidero Labs),
 which are licensed under the Mozilla Public License, Version 2.0. Their source is in the repository above, at the
-tag of the version, in talos-kmp-protocol/src/commonMain/proto. The text of that license is beside them, and in the
+tag v1.0.0, in talos-kmp-protocol/src/commonMain/proto. The text of that license is beside them, and in the
 jars of talos-kmp-protocol as META-INF/LICENSE-MPL-2.0.
