@@ -529,8 +529,12 @@ library's commit, and everything builds against that. `tools/check-release.py` a
 file: release the library, put its tag into the two other places, and delete it.
 
 A push to `main` also builds against the library's `main`, in a job of its own that may fail: it shows what the next library
-release would break here, and fails no run. A manual run can name any branch, tag or commit of the library in its `talos-kmp-ref`
-input. The job summary records the library commit. `verify-release.yml` builds against the tag in `.github/talos-kmp-ref` only.
+release would break here, and fails no run. To build against another library commit, name it in `.github/talos-kmp-dev-ref` on a
+branch. The job summary records the library commit. `verify-release.yml` builds against the tag in `.github/talos-kmp-ref` only.
+
+Only a run on `main` writes the caches, and there only the job that builds what the commit names. Pull requests, other branches and
+the job against the library's `main` read them and write nothing, so code that `main` has not taken in cannot reach a later run on
+`main` through a cache. `verify-release.yml` and `vulnerabilities.yml` write no cache.
 
 No job needs a secret, so a pull request from a fork or from a bot is built like any other.
 

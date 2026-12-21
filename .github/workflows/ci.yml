@@ -5,12 +5,6 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    inputs:
-      talos-kmp-ref:
-        description: Branch, tag or commit of johnnycube/talos-kmp to build against; empty for the one this repository names
-        type: string
-        required: false
-        default: ''
 
 # The job only reads, and it never signs: its release APK is unsigned. No workflow signs or publishes: the
 # maintainer does, on their own computer (docs/RELEASING.md).
@@ -35,7 +29,11 @@ defaults:
 # CI builds against the library this repository names (tools/library-ref.py): the tag in .github/talos-kmp-ref, which a
 # release ships with, or the commit in .github/talos-kmp-dev-ref while the app needs a library change that has no release yet.
 # So a change of the library's main turns no pull request red. What its main would break shows in an advisory job of its own,
-# on main only.
+# on pushes to main only.
+#
+# Caches: only a run on main writes them, and there only the job that builds what the commit names, from main's own
+# commit. Pull requests, other branches and the advisory job against the library's main only read them: code that main
+# has not taken in can write nothing that a run on main restores.
 # Linux only: the app ships for Android.
 
 jobs:
@@ -88,11 +86,9 @@ jobs:
         id: library
         env:
           LIBRARY: ${{ matrix.library }}
-          ASKED: ${{ inputs.talos-kmp-ref }}
         run: |
           ref="$(python3 poctos/tools/library-ref.py)"
           if [[ "$LIBRARY" == "main" ]]; then ref=main; fi
-          if [[ -n "$ASKED" ]]; then ref="$ASKED"; fi
           printf 'ref=%s\n' "$ref" >> "$GITHUB_OUTPUT"
 
       - name: Check out talos-kmp
@@ -116,7 +112,8 @@ jobs:
           python3 tools/check_release_test.py
           python3 tools/library_ref_test.py
 
-      # The JDK of mise.toml, checked against its sum in mise.lock: its zlib shows in the APK. Only main writes the cache.
+      # The JDK of mise.toml, checked against its sum in mise.lock: its zlib shows in the APK. Only main writes the cache, and
+      # not against the library's main.
       - name: Set up the JDK
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
@@ -124,7 +121,7 @@ jobs:
           sha256: b917962e5d89fb23b9b7ae313bcae836b8270f52a8627b2c62451bb36db0615c
           working_directory: poctos
           install_args: java
-          cache_save: ${{ github.ref == 'refs/heads/main' }}
+          cache_save: ${{ github.ref == 'refs/heads/main' && matrix.library == 'named' }}
 
       # compileSdk 37.2 and build tools 37.0.0 (gradle/libs.versions.toml) are installed explicitly rather than left to
       # AGP's download on demand. sdkmanager checks the packages against the SDK repository's checksums; Gradle's
@@ -134,11 +131,12 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" | tail -n 5
 
       # Validates every gradle-wrapper.jar of both checkouts against the checksums Gradle publishes. The basic cache
-      # provider is the open-source one; it writes the cache only on main.
+      # provider is the open-source one; it writes the cache only on main, and not against the library's main.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || matrix.library != 'named' }}
           validate-wrappers: true
 
       # The smallest standard runner has 2 cores, about 7 GB of memory and a small disk, and a cold build
