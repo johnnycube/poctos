@@ -24,16 +24,11 @@ defaults:
 # Actions are pinned by commit, with the release in a comment; they match the pins of pock8s's CI. To update one,
 # resolve the new release tag to its commit, dereference an annotated tag, and run actionlint and zizmor on this file.
 #
-# The app includes the client library as a composite build from ../talos-kmp, so the library is checked out beside the
-# app. It is public, so no job needs a secret, also not for a pull request from a fork (docs/RELEASING.md, "CI").
-# CI builds against the library this repository names (tools/library-ref.py): the tag in .github/talos-kmp-ref, which a
-# release ships with, or the commit in .github/talos-kmp-dev-ref while the app needs a library change that has no release yet.
-# So a change of the library's main turns no pull request red. What its main would break shows in an advisory job of its own,
-# on pushes to main only.
+# The client library, talos-kmp, comes from Maven Central at the version in gradle/libs.versions.toml, checked against its
+# sums in gradle/verification-metadata.xml. No job needs a secret, also not for a pull request from a fork.
 #
-# Caches: only a run on main writes them, and there only the job that builds what the commit names, from main's own
-# commit. Pull requests, other branches and the advisory job against the library's main only read them: code that main
-# has not taken in can write nothing that a run on main restores.
+# Caches: only a run on main writes them, from main's own commit. Pull requests and other branches only read them: code
+# that main has not taken in can write nothing that a run on main restores.
 # Linux only: the app ships for Android.
 
 jobs:
@@ -65,63 +60,30 @@ jobs:
         run: mise exec -- gitleaks git --redact --no-banner
 
   build:
-    name: ${{ matrix.library == 'main' && 'Against the main of talos-kmp (advisory)' || 'Build, test, lint and assemble (Linux)' }}
+    name: Build, test, lint and assemble (Linux)
     runs-on: ubuntu-26.04
     timeout-minutes: 60
-    # The library's main is ahead of what this commit names: its failure is news for the maintainer, not a fault here.
-    continue-on-error: ${{ matrix.library == 'main' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        library: ${{ fromJSON(github.event_name == 'push' && '["named", "main"]' || '["named"]') }}
     steps:
-      - name: Check out poctos
+      - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: poctos
           persist-credentials: false
-
-      # Also holds the version in gradle/libs.versions.toml to the tag.
-      - name: Read which talos-kmp to build against
-        id: library
-        env:
-          LIBRARY: ${{ matrix.library }}
-        run: |
-          ref="$(python3 poctos/tools/library-ref.py)"
-          if [[ "$LIBRARY" == "main" ]]; then ref=main; fi
-          printf 'ref=%s\n' "$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Check out talos-kmp
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: johnnycube/talos-kmp
-          ref: ${{ steps.library.outputs.ref }}
-          path: talos-kmp
-          persist-credentials: false
-
-      - name: Show the talos-kmp commit
-        working-directory: talos-kmp
-        run: echo "talos-kmp at $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The comparison of two APKs behind "Reproduce a release" and the check before a tag (docs/RELEASING.md). They are
       # no part of the Gradle build.
       - name: Test the release tools
-        working-directory: poctos
         run: |
           python3 tools/compare_apks_test.py
           python3 tools/check_release_test.py
-          python3 tools/library_ref_test.py
 
-      # The JDK of mise.toml, checked against its sum in mise.lock: its zlib shows in the APK. Only main writes the cache, and
-      # not against the library's main.
+      # The JDK of mise.toml, checked against its sum in mise.lock: its zlib shows in the APK. Only main writes the cache.
       - name: Set up the JDK
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           version: 2026.12.0
           sha256: b917962e5d89fb23b9b7ae313bcae836b8270f52a8627b2c62451bb36db0615c
-          working_directory: poctos
           install_args: java
-          cache_save: ${{ github.ref == 'refs/heads/main' && matrix.library == 'named' }}
+          cache_save: ${{ github.ref == 'refs/heads/main' }}
 
       # compileSdk 37.2 and build tools 37.0.0 (gradle/libs.versions.toml) are installed explicitly rather than left to
       # AGP's download on demand. sdkmanager checks the packages against the SDK repository's checksums; Gradle's
@@ -130,13 +92,13 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" | tail -n 5
 
-      # Validates every gradle-wrapper.jar of both checkouts against the checksums Gradle publishes. The basic cache
-      # provider is the open-source one; it writes the cache only on main, and not against the library's main.
+      # Validates the gradle-wrapper.jar against the checksums Gradle publishes. The basic cache provider is the open-source
+      # one; it writes the cache only on main.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
-          cache-read-only: ${{ github.ref != 'refs/heads/main' || matrix.library != 'named' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           validate-wrappers: true
 
       # The smallest standard runner has 2 cores, about 7 GB of memory and a small disk, and a cold build
@@ -166,7 +128,6 @@ jobs:
       # assembleDebug and assembleRelease; detektCheck looks for faults. Without the release key the release APK is unsigned.
       # Every dependency is checked against gradle/verification-metadata.xml.
       - name: Build
-        working-directory: poctos
         timeout-minutes: 50
         run: ./gradlew build detektCheck --continue --stacktrace
 
@@ -181,12 +142,10 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports-${{ matrix.library }}
+          name: reports
           path: |
-            poctos/**/build/reports/
-            poctos/**/build/test-results/
-            poctos/**/build/outputs/roborazzi/
-            talos-kmp/**/build/reports/
-            talos-kmp/**/build/test-results/
+            **/build/reports/
+            **/build/test-results/
+            **/build/outputs/roborazzi/
           if-no-files-found: ignore
           retention-days: 14

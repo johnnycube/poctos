@@ -62,11 +62,17 @@ jobs:
           path: poctos
           persist-credentials: false
 
-      # The release was built against the talos-kmp tag named in .github/talos-kmp-ref of the tagged commit.
+      # Releases after 1.0.0 take talos-kmp from Maven Central, checked against the sums in their
+      # gradle/verification-metadata.xml. Releases up to 1.0.0 built it from ../talos-kmp, at the tag named in
+      # .github/talos-kmp-ref of the tagged commit: for them it is checked out beside poctos.
       - name: Read the talos-kmp tag
         id: talos
         run: |
           file=poctos/.github/talos-kmp-ref
+          if [[ ! -e "$file" ]]; then
+            echo "The tag takes talos-kmp from Maven Central."
+            exit 0
+          fi
           if [[ -e poctos/.github/talos-kmp-dev-ref ]]; then
             echo "::error::.github/talos-kmp-dev-ref names an unreleased talos-kmp; a release has no such file."
             exit 1
@@ -80,6 +86,7 @@ jobs:
 
       # refs/tags/ makes the checkout fail if the name is not a tag of talos-kmp.
       - name: Check out talos-kmp at its tag
+        if: ${{ steps.talos.outputs.ref != '' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: johnnycube/talos-kmp
@@ -141,7 +148,11 @@ jobs:
           {
             echo "## $TAG"
             echo
-            echo "poctos at $(git -C poctos rev-parse HEAD), talos-kmp $TALOS_KMP_REF at $(git -C talos-kmp rev-parse HEAD)"
+            if [[ -n "$TALOS_KMP_REF" ]]; then
+              echo "poctos at $(git -C poctos rev-parse HEAD), talos-kmp $TALOS_KMP_REF at $(git -C talos-kmp rev-parse HEAD)"
+            else
+              echo "poctos at $(git -C poctos rev-parse HEAD), talos-kmp from Maven Central"
+            fi
             echo
           } >> "$GITHUB_STEP_SUMMARY"
 

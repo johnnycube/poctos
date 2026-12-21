@@ -9,9 +9,9 @@ It reads the commit HEAD, not the working tree, since that is what the tag will 
 - docs/releases/<tag>.md holds the release notes,
 - versionName in app-android/build.gradle.kts is the tag's version,
 - versionCode is higher than in every release tag of this clone: Android installs no lower one over a higher one,
-- .github/talos-kmp-ref names one release tag of talos-kmp, ../talos-kmp stands at that tag, its version is the same, and so is
-  the one in gradle/libs.versions.toml,
-- there is no .github/talos-kmp-dev-ref: it names a library that is not released.
+- gradle/libs.versions.toml names a release of talos-kmp, as 1.2.3, which the build takes from Maven Central,
+- gradle.properties does not set taloskmp.local, which takes talos-kmp from a checkout. The build itself refuses releaseApk
+  with it, from wherever it comes.
 
 Exit code: 0 everything fits, 1 something does not. Python 3 and git are enough.
 """
@@ -22,6 +22,8 @@ from pathlib import Path
 
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 BUILD_FILE = "app-android/build.gradle.kts"
+CATALOG = "gradle/libs.versions.toml"
+LOCAL = re.compile(r"^\s*taloskmp\.local\s*[=:]", re.MULTILINE)
 
 
 def git(repo, *arguments):
@@ -35,7 +37,7 @@ def version_code(build_file):
     return int(found[0]) if len(found) == 1 else None
 
 
-def problems(repo, library, tag):
+def problems(repo, tag):
     """(what is wrong, what was found) as two lists of sentences."""
     if not TAG.fullmatch(tag):
         return [f"A release tag looks like v1.2.3, not {tag!r}."], []
@@ -71,23 +73,13 @@ def problems(repo, library, tag):
     else:
         found.append(f"versionCode {code}, after {max(codes)[0]} of {max(codes)[1]}.")
 
-    if git(repo, "cat-file", "-e", "HEAD:.github/talos-kmp-dev-ref") is not None:
-        wrong.append(".github/talos-kmp-dev-ref names an unreleased talos-kmp. Release the library, name its tag and delete the file.")
-    lines = (git(repo, "show", "HEAD:.github/talos-kmp-ref") or "").splitlines()
-    if len(lines) != 1 or not TAG.fullmatch(lines[0]):
-        wrong.append(".github/talos-kmp-ref must hold one talos-kmp release tag like v1.2.3 and nothing else.")
-        return wrong, found
-    ref = lines[0]
-    catalog = re.findall(r'^talos-kmp = "([^"]*)"', git(repo, "show", "HEAD:gradle/libs.versions.toml") or "", re.MULTILINE)
-    if catalog != [ref[1:]]:
-        wrong.append(f"talos-kmp in gradle/libs.versions.toml is {', '.join(catalog) or 'not there'}, not {ref[1:]}.")
-    wanted, head = git(library, "rev-parse", f"refs/tags/{ref}^{{commit}}"), git(library, "rev-parse", "HEAD")
-    if wanted is None or wanted != head:
-        wrong.append(f"{library} does not stand at its tag {ref}.")
-    elif f'version = "{ref[1:]}"' not in (git(library, "show", "HEAD:build.gradle.kts") or ""):
-        wrong.append(f"build.gradle.kts of talos-kmp at {ref} does not say version {ref[1:]}.")
+    catalog = re.findall(r'^talos-kmp = "([^"]*)"', git(repo, "show", f"HEAD:{CATALOG}") or "", re.MULTILINE)
+    if len(catalog) != 1 or not TAG.fullmatch(f"v{catalog[0]}"):
+        wrong.append(f"talos-kmp in {CATALOG} is {', '.join(catalog) or 'not there'}, not one release like 1.2.3.")
     else:
-        found.append(f"talos-kmp stands at {ref}.")
+        found.append(f"talos-kmp {catalog[0]} from Maven Central.")
+    if LOCAL.search(git(repo, "show", "HEAD:gradle.properties") or ""):
+        wrong.append("gradle.properties sets taloskmp.local: a release takes talos-kmp from Maven Central.")
     return wrong, found
 
 
@@ -96,7 +88,7 @@ def main(arguments):
         print(__doc__, file=sys.stderr)
         return 1
     repo = Path(__file__).resolve().parent.parent
-    wrong, found = problems(repo, repo.parent / "talos-kmp", arguments[0])
+    wrong, found = problems(repo, arguments[0])
     for line in found:
         print(line)
     for line in wrong:

@@ -38,22 +38,9 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
           df -h / "$RUNNER_TEMP"
 
-      - name: Check out poctos
+      - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: poctos
-          persist-credentials: false
-
-      - name: Read which talos-kmp to build against
-        id: library
-        run: printf 'ref=%s\n' "$(python3 poctos/tools/library-ref.py)" >> "$GITHUB_OUTPUT"
-
-      - name: Check out talos-kmp
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: johnnycube/talos-kmp
-          ref: ${{ steps.library.outputs.ref }}
-          path: talos-kmp
           persist-credentials: false
 
       - name: Set up the JDK and the scanners of mise.toml
@@ -61,7 +48,6 @@ jobs:
         with:
           version: 2026.12.0
           sha256: b917962e5d89fb23b9b7ae313bcae836b8270f52a8627b2c62451bb36db0615c
-          working_directory: poctos
           install_args: java osv-scanner grype
           cache_save: false
 
@@ -77,12 +63,10 @@ jobs:
           validate-wrappers: true
 
       - name: List what the app ships
-        working-directory: poctos
         run: ./gradlew :app-android:writeSbom
 
       # A finding here needs an update, or an entry in app-android/osv-scanner.toml that says why the APK is not affected.
       - name: Scan what the app ships
-        working-directory: poctos
         run: |
           list=(app-android/build/outputs/sbom/*.cdx.json)
           mise exec -- osv-scanner scan source --offline-vulnerabilities --download-offline-databases --no-resolve \
@@ -92,7 +76,6 @@ jobs:
       # is in app-android/grype.yaml. The database takes some 4 GB unpacked.
       - name: Scan the native code in what the app ships
         if: ${{ !cancelled() }}
-        working-directory: poctos
         run: |
           list=(app-android/build/outputs/sbom/*.cdx.json)
           mise exec -- grype "sbom:${list[0]}" --config app-android/grype.yaml --fail-on negligible
@@ -101,7 +84,6 @@ jobs:
       # in gradle/osv-scanner.toml.
       - name: Scan what the build uses
         if: ${{ !cancelled() }}
-        working-directory: poctos
         run: |
           mise exec -- osv-scanner scan source --offline-vulnerabilities --download-offline-databases --no-resolve \
             --config gradle/osv-scanner.toml --lockfile gradle/verification-metadata.xml

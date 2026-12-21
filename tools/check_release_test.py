@@ -17,16 +17,14 @@ class CheckReleaseTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.repo, self.library = Path(folder.name, "poctos"), Path(folder.name, "talos-kmp")
-        self.commit(self.library, {"build.gradle.kts": 'version = "0.5.0"\n'})
-        self.git(self.library, "tag", "v0.5.0")
+        self.repo = Path(folder.name, "poctos")
         self.commit(self.repo, {check.BUILD_FILE: self.build("0.9.0", 9)})
         self.git(self.repo, "tag", "v0.9.0")
         self.commit(self.repo, {
             check.BUILD_FILE: self.build("1.0.0", 10),
             "docs/releases/v1.0.0.md": "poctos 1.0.0\n",
-            ".github/talos-kmp-ref": "v0.5.0\n",
-            "gradle/libs.versions.toml": '[versions]\ntalos-kmp = "0.5.0" # the tag\n',
+            "gradle/libs.versions.toml": '[versions]\ntalos-kmp = "0.5.0" # from Maven Central\n',
+            "gradle.properties": "org.gradle.caching=true\n",
         })
 
     @staticmethod
@@ -53,7 +51,7 @@ class CheckReleaseTest(unittest.TestCase):
         self.git(repo, "commit", "-q", "-m", "A step")
 
     def wrong(self, tag="v1.0.0"):
-        return check.problems(self.repo, self.library, tag)[0]
+        return check.problems(self.repo, tag)[0]
 
     def assert_wrong(self, part, tag="v1.0.0"):
         wrong = self.wrong(tag)
@@ -93,32 +91,23 @@ class CheckReleaseTest(unittest.TestCase):
 
     def test_a_clone_without_tags_says_so(self):
         self.git(self.repo, "tag", "-d", "v0.9.0")
-        wrong, found = check.problems(self.repo, self.library, "v1.0.0")
+        wrong, found = check.problems(self.repo, "v1.0.0")
         self.assertEqual([], wrong)
         self.assertIn("no release tag in this clone", found[0])
 
-    def test_the_library_is_named_by_one_release_tag(self):
-        for text in ("main\n", "v0.5.0\nv0.4.0\n", ""):
-            self.commit(self.repo, {".github/talos-kmp-ref": text})
-            self.assert_wrong("must hold one talos-kmp release tag")
+    def test_the_library_is_a_release(self):
+        for text in ('talos-kmp = "0.6.0-SNAPSHOT"\n', 'talos-kmp = "0.5"\n', 'talos-kmp = "0.5.0"\ntalos-kmp = "0.4.0"\n', ""):
+            self.commit(self.repo, {"gradle/libs.versions.toml": "[versions]\n" + text})
+            self.assert_wrong("not one release like 1.2.3")
 
-    def test_an_unreleased_library_is_refused(self):
-        self.commit(self.repo, {".github/talos-kmp-dev-ref": "0" * 40 + "\n"})
-        self.assert_wrong("talos-kmp-dev-ref names an unreleased talos-kmp")
+    def test_the_library_is_not_taken_from_a_checkout(self):
+        for text in ("taloskmp.local=../talos-kmp\n", "org.gradle.caching=true\n  taloskmp.local : ../talos-kmp\n"):
+            self.commit(self.repo, {"gradle.properties": text})
+            self.assert_wrong("gradle.properties sets taloskmp.local")
 
-    def test_the_catalog_names_the_same_library(self):
-        self.commit(self.repo, {"gradle/libs.versions.toml": '[versions]\ntalos-kmp = "0.4.0"\n'})
-        self.assert_wrong("gradle/libs.versions.toml is 0.4.0, not 0.5.0")
-
-    def test_the_library_stands_at_its_tag(self):
-        self.commit(self.library, {"more.txt": "after the tag"})
-        self.assert_wrong("does not stand at its tag v0.5.0")
-
-    def test_the_library_says_the_version_of_its_tag(self):
-        self.commit(self.library, {"build.gradle.kts": 'version = "0.6.0-dev"\n'})
-        self.git(self.library, "tag", "-f", "v0.5.0")
-        self.assert_wrong("does not say version 0.5.0")
-
+    def test_a_commented_switch_is_no_switch(self):
+        self.commit(self.repo, {"gradle.properties": "# taloskmp.local=../talos-kmp\n"})
+        self.assertEqual([], self.wrong())
 
 if __name__ == "__main__":
     unittest.main()
