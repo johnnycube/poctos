@@ -106,11 +106,16 @@ object WriteSamples {
     )
     val unverified = open.copy(sheet = WriteSheet(MachineActionKind.REBOOT, WritePlan.Unverified(TalosFailure.Timeout)))
 
-    /** A hostname with a Cyrillic "о": shown as it is, with the warning to compare it letter by letter. */
+    /**
+     * A hostname with a minus sign for its first dash: shown as it is, with the warning to compare it letter by letter.
+     * Not a Cyrillic "о" as in the domain's tests: Atkinson Hyperlegible Next has no Cyrillic, so the letter would come
+     * from a font of the machine, and the line holding it would be as high as that font makes it, one pixel more or less
+     * from one machine to the next. The minus sign is in the bundled fonts, so the picture is the same everywhere.
+     */
     val unusualHostname = open.copy(
         sheet = WriteSheet(
             MachineActionKind.SHUTDOWN,
-            ready(MachineActionKind.SHUTDOWN, workerTarget.copy(hostname = "talos-w\u043erker-1")),
+            ready(MachineActionKind.SHUTDOWN, workerTarget.copy(hostname = "talos\u2212worker-1")),
         ),
     )
 
