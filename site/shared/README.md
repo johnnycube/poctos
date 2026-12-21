@@ -19,6 +19,7 @@ something else overrides it there and leaves this directory alone. That depends 
 |---|---|
 | `versions.py` | The versions of the site: `cut` records a release, `check` finds stale config, `labels` reads the newest patches from the git tags |
 | `versions-test.py` | The tests of `versions.py`, in temporary repositories; `check.sh` runs them |
+| `check-links-test.py` | The tests of `check-links.py`, on small sites in temporary directories; `check.sh` runs them |
 | `check.sh` | Builds the site without network, once as it is published and once with the coming release, and checks both; `check-deploy.py`, `check-hosts.py`, `check-links.py` and `a11y-check.mjs` are its parts |
 | `layouts/_partials/docs/` | Version picker and notice, canonical link, JSON-LD, social cards, the Markdown of a page |
 | `layouts/_partials/{head,navbar,navbar-link,sidebar}.html`, `scripts/search.html`, `shortcodes/card.html`, `_markup/render-link.html`, `assets/js/flexsearch.js` | Hextra v0.13.0's files with the changes that the comment at their top names. `layouts/404.html` and `_partials/favicons.html` replace the theme's. Compare them again when the theme is updated |

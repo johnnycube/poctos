@@ -109,7 +109,9 @@ def check(url, link):
 for url, (text, ids) in pages.items():
     if not url.startswith(part):
         continue
-    body = re.sub(r"<script\b.*?</script>", lambda m: m[0][: m[0].index(">") + 1], text, flags=re.S | re.I)
+    # A script's text is no markup: only its start tag stays. Its end tag may hold spaces and more before the ">", as a
+    # browser reads it.
+    body = re.sub(r"(<script\b[^>]*>).*?</script\b[^>]*>", r"\1", text, flags=re.S | re.I)
     for tag in A.findall(body):
         link = get(tag, "href") or get(tag, "src")
         if link is not None and not link.startswith("data:"):

@@ -11,8 +11,8 @@
 #    pages of the coming release, into a temporary directory: public/ does not have them, so a mistake in content/ would
 #    only show on the day of the release.
 # 4. check-hosts.py: no page names a source on another host, in either build.
-# 5. check-links.py: every link and anchor on the site resolves, in every version, in next and in the Markdown of the
-#    pages; title, description, one h1, canonical.
+# 5. check-links-test.py, then check-links.py: every link and anchor on the site resolves, in every version, in next and
+#    in the Markdown of the pages; title, description, one h1, canonical.
 # 6. a11y-check.mjs: contrast, focus, the menu on a phone, no sideways scrolling, and no request to another host while a
 #    browser shows the pages. Needs Node 22 and Chromium; skipped with a message where one is missing, and a failure
 #    with A11Y=require. Use that before a merge.
@@ -91,6 +91,7 @@ python3 shared/check-hosts.py public "$base" || fail=1
 python3 shared/check-hosts.py "$next" "$base" || fail=1
 
 echo "== Links and what search results need"
+python3 shared/check-links-test.py || fail=1
 python3 shared/check-links.py public "$base" || fail=1
 python3 shared/check-links.py --next "$next" "$base" || fail=1
 
