@@ -140,6 +140,8 @@ and says how to check that a published APK was built from this source.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to build and test the app, how to send a change and which rules the code follows.
 
+poctos was developed with the help of AI: Anthropic's Claude Fable and Claude Opus.
+
 ## Security
 
 Report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
