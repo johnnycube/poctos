@@ -8,21 +8,21 @@ poctos can reboot and shut down real machines. You are responsible for what you 
 * The machines of a cluster, each with its own status, and the cluster's health with etcd's quorum, certificates that run out and machines on different Talos versions.
 * One machine: status and unmet conditions, Talos version, memory and load, services with the unhealthy ones on top, etcd, disks, mounts and network.
 * Logs of a service and of the kernel, followed as they are written, with pause, filter and wrap. Lines stay in memory only.
-* Reboot and shut down one machine, with an os:operator or os:admin certificate, inside a 10-minute write window that your fingerprint or screen lock opens, after you typed the machine's hostname. poctos refuses when it would cost etcd its quorum, and when it cannot tell.
-* Open in pock8s: hands the address of the cluster's Kubernetes API, and nothing else, to pock8s, the sibling app for Kubernetes.
+* Reboot and shut down one machine, with an os:operator or os:admin certificate, inside a 10-minute write window that strong biometrics (fingerprint, or face where the phone counts it as strong) or the screen lock opens, after you typed the machine's hostname. poctos refuses when it would cost etcd its quorum, and when it cannot tell.
+* Open in pock8s: hands the address of the cluster's Kubernetes API, and nothing else, to pock8s, the sibling app for Kubernetes. pock8s cannot be downloaded by everybody yet.
 * Phones and tablets, light and dark, large fonts, TalkBack, hardware keyboard and mouse.
 
 <b>How it keeps your cluster safe</b>
 
 * Every connection trusts exactly the CA of the imported talosconfig and authenticates with its client certificate, over TLS 1.3. No system or user CA is trusted for a cluster.
-* The client key lies in an AES-256-GCM vault whose Keystore key needs your fingerprint, face or screen lock. The local database is encrypted with SQLCipher.
+* The client key lies in an AES-256-GCM vault whose Keystore key needs strong biometrics or the screen lock for every unlock. The local database is encrypted with SQLCipher.
 * The app starts locked, and locks again when the screen goes off and after 60 seconds in the background.
 * It talks only to the endpoints of your talosconfigs. No account, no analytics, no crash upload. Screenshots are blocked.
 
 <b>What it does not do</b>
 
 * No upgrade, reset or change of the machine configuration.
-* No Kubernetes view; that is pock8s.
+* No Kubernetes view; that is pock8s, which is not public yet.
 * No sign-in through Omni; a talosconfig with a client certificate works.
 * No export of your clusters: on a new phone you import your talosconfigs again.
 
@@ -32,8 +32,8 @@ poctos can reboot and shut down real machines. You are responsible for what you 
 * Local network access (Android 17 and newer): to reach machines on your LAN. Asked only when you tap Grant access.
 * Network state: to see whether a VPN carries a LAN address, so poctos does not ask for local network access it does not need.
 * Hide overlay windows: hides other apps' overlays while poctos is in front, so nothing can sit over a confirmation.
-* Camera: to scan a talosconfig QR code. Asked only when you choose that source. Pictures are read on the phone and never stored. A device without a camera can import from a file or the clipboard.
-* Biometrics: to unlock the app and the vault.
+* Camera: to scan a talosconfig QR code. Asked only when you choose that source. Pictures are read on the phone and never stored.
+* Biometrics, and fingerprint for older Android: to unlock the app and the vault.
 
 poctos needs Android 11 or newer, a screen lock, and a Keystore in secure hardware.
 
