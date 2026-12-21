@@ -1,1 +1,1 @@
-PLACEHOLDER for 1.0.1, to be written before the release: takes the client library talos-kmp from Maven Central instead of building it from source, so F-Droid can build poctos.
+Nothing changes in how poctos works. This is the first version for F-Droid and IzzyOnDroid. The Talos client library, talos-kmp, now comes from Maven Central, checked against its signatures, so poctos builds from its own source alone. On the licences screen, the talos-kmp entry now also names the Mozilla Public License 2.0 of its protocol part, with its text.

@@ -30,7 +30,7 @@ Binaries: https://github.com/johnnycube/poctos/releases/download/v%v/poctos-%v.a
 Builds:
   - versionName: 1.0.1
     versionCode: 12
-    commit: v1.0.1
+    commit: FULL-HASH-OF-THE-COMMIT-OF-TAG-v1.0.1
     subdir: app-android
     sudo:
       - apt-get update
