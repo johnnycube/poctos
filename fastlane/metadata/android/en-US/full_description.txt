@@ -1,0 +1,44 @@
+poctos is an admin browser for Talos Linux clusters on a phone or a tablet. When a node is in trouble, you see what it says without carrying a key that could wipe the cluster. It reads the machines through the Talos API (apid), and changes a machine only to reboot or shut it down, inside a write window.
+
+poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production cluster first, and use a read-only (os:reader) talosconfig unless you need more.
+
+<b>What it does</b>
+
+* Import a talosconfig from a file, the clipboard or a QR code. Before anything is stored you see each context: endpoints, nodes, the SHA-256 fingerprint of the cluster CA, when the certificate ends, and what its Talos roles allow.
+* The machines of a cluster, each with its own status, and the cluster's health with etcd's quorum, certificates that run out and machines on different Talos versions.
+* One machine: status and unmet conditions, Talos version, memory and load, services with the unhealthy ones on top, etcd, disks, mounts and network.
+* Logs of a service and of the kernel, followed as they are written, with pause, filter and wrap. Lines stay in memory only.
+* Reboot and shut down one machine, with an os:operator or os:admin certificate, inside a 10-minute write window that your fingerprint or screen lock opens, after you typed the machine's hostname. poctos refuses when it would cost etcd its quorum, and when it cannot tell.
+* Open in pock8s: hands the address of the cluster's Kubernetes API, and nothing else, to pock8s, the sibling app for Kubernetes.
+* Phones and tablets, light and dark, large fonts, TalkBack, hardware keyboard and mouse.
+
+<b>How it keeps your cluster safe</b>
+
+* Every connection trusts exactly the CA of the imported talosconfig and authenticates with its client certificate, over TLS 1.3. No system or user CA is trusted for a cluster.
+* The client key lies in an AES-256-GCM vault whose Keystore key needs your fingerprint, face or screen lock. The local database is encrypted with SQLCipher.
+* The app starts locked, and locks again when the screen goes off and after 60 seconds in the background.
+* It talks only to the endpoints of your talosconfigs. No account, no analytics, no crash upload. Screenshots are blocked.
+
+<b>What it does not do</b>
+
+* No upgrade, reset or change of the machine configuration.
+* No Kubernetes view; that is pock8s.
+* No sign-in through Omni; a talosconfig with a client certificate works.
+* No export of your clusters: on a new phone you import your talosconfigs again.
+
+<b>Permissions</b>
+
+* Internet: to connect to your Talos machines.
+* Local network access (Android 17 and newer): to reach machines on your LAN. Asked only when you tap Grant access.
+* Network state: to see whether a VPN carries a LAN address, so poctos does not ask for local network access it does not need.
+* Hide overlay windows: hides other apps' overlays while poctos is in front, so nothing can sit over a confirmation.
+* Camera: to scan a talosconfig QR code. Asked only when you choose that source. Pictures are read on the phone and never stored. A device without a camera can import from a file or the clipboard.
+* Biometrics: to unlock the app and the vault.
+
+poctos needs Android 11 or newer, a screen lock, and a Keystore in secure hardware.
+
+poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Labs or the Kubernetes project. Talos, Talos Linux and Sidero are trademarks of Sidero Labs, Inc. Kubernetes is a registered trademark of The Linux Foundation.
+
+The source is under the Apache License 2.0. poctos is provided as is, without warranty. It is developed with the best intentions and with security in mind, but no guarantees are given.
+
+The user guide is at https://poctos.johanneskueber.com

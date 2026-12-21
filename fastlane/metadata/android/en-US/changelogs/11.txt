@@ -1,0 +1,1 @@
+The first release for everyone. Read the machines of a Talos Linux cluster: status, services, etcd, disks, mounts, network and logs. Reboot or shut down one machine inside a write window, after you typed its hostname. Import a talosconfig from a file, the clipboard or a QR code, and review it before anything is stored.

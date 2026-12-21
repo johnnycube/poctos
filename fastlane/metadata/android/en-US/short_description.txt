@@ -1,0 +1,1 @@
+Admin browser for Talos Linux clusters, read-only but for reboot and shutdown
