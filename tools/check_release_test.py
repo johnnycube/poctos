@@ -141,6 +141,14 @@ class CheckReleaseTest(unittest.TestCase):
             self.commit(self.repo, {check.BUILD_FILE: kept.replace("    buildTypes {\n", f"    {line}\n    buildTypes {{\n")})
             self.assert_wrong("F-Droid's build server deletes line 9 of app-android/build.gradle.kts")
 
+    def test_fdroid_deletes_no_line_in_any_build_file(self):
+        for path in ("build.gradle.kts", "data-db/build.gradle.kts", "legacy/build.gradle"):
+            self.commit(self.repo, {path: "android {\n    signingConfig = signingConfigs.debug\n}\n"})
+            self.assert_wrong(f"F-Droid's build server deletes line 2 of {path}")
+            self.commit(self.repo, {path: "// none\n"})
+        self.commit(self.repo, {"docs/build.gradle.kts.md": "    signingConfig = signingConfigs.debug\n"})
+        self.assertEqual([], self.wrong())
+
 
 if __name__ == "__main__":
     unittest.main()

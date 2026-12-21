@@ -11,7 +11,7 @@ It reads the commit HEAD, not the working tree, since that is what the tag will 
 - versionCode is higher than in every release tag of this clone: Android installs no lower one over a higher one,
 - fastlane/metadata/android/en-US/changelogs/<versionCode>.txt holds what F-Droid and IzzyOnDroid show of the release:
   written, at most 500 characters, and no longer the placeholder,
-- F-Droid's build server deletes no line of the app's build file outside its signingConfigs block. It deletes the lines
+- F-Droid's build server deletes no line of a tracked build.gradle(.kts) outside a signingConfigs block. It deletes the lines
   that look like signing before it builds (remove_signing_keys of fdroidserver), whatever else they do,
 - gradle/libs.versions.toml names a release of talos-kmp, as 1.2.3, which the build takes from Maven Central,
 - gradle.properties does not set taloskmp.local, which takes talos-kmp from a checkout. The build itself refuses releaseApk
@@ -38,6 +38,8 @@ FDROID_LINES = (
     re.compile(r".*release\.signingConfig *= *"),
 )
 FDROID_COMMENT = re.compile(r"[ ]*//")
+# fdroidserver also joins lines that end in a backslash first; the Kotlin DSL has no such lines, so they are not looked at.
+BUILD_FILES = re.compile(r"(^|/)build\.gradle(\.kts)?$")
 
 
 def git(repo, *arguments):
@@ -113,11 +115,15 @@ def problems(repo, tag):
         elif len(text) > 500:
             wrong.append(f"{changelog} has {len(text)} characters; F-Droid shows 500.")
 
-    deleted = fdroid_deletes(build_file)
-    if deleted:
-        lines = ", ".join(map(str, deleted))
-        wrong.append(f"F-Droid's build server deletes line {lines} of {BUILD_FILE}, as it looks like signing; write it so "
-                     "that it stays.")
+    # remove_signing_keys walks the whole tree, so every build file counts, not only the app's.
+    for path in (git(repo, "ls-tree", "-r", "--name-only", "HEAD") or "").splitlines():
+        if not BUILD_FILES.search(path):
+            continue
+        deleted = fdroid_deletes(git(repo, "show", f"HEAD:{path}") or "")
+        if deleted:
+            lines = ", ".join(map(str, deleted))
+            wrong.append(f"F-Droid's build server deletes line {lines} of {path}, as it looks like signing; write it so "
+                         "that it stays.")
 
     catalog = re.findall(r'^talos-kmp = "([^"]*)"', git(repo, "show", f"HEAD:{CATALOG}") or "", re.MULTILINE)
     if len(catalog) != 1 or not TAG.fullmatch(f"v{catalog[0]}"):
