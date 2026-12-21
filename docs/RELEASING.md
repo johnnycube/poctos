@@ -6,9 +6,10 @@ publishes one, and the signing key is not on GitHub. `.github/workflows/verify-r
 again and compares the result with the published APK. Nothing is published to a store.
 
 F-Droid is not part of 1.0: it is to follow later, and then carries the same signature as the GitHub
-releases, through reproducible builds (`docs/ROADMAP.md`, "Distribution and signing"). Google Play is not part of 1.0. If
-it follows later, it gets its own key, Play App Signing with a key that Google generates plus a separate upload key; the
-release key below is never uploaded to Google.
+releases, through reproducible builds (`docs/ROADMAP.md`, "Distribution and signing"). `docs/fdroid/` holds the draft of
+the app's file for fdroiddata, `fastlane/metadata/android/en-US` the listing that F-Droid and IzzyOnDroid show. Google
+Play is not part of 1.0. If it follows later, it gets its own key, Play App Signing with a key that Google generates plus
+a separate upload key; the release key below is never uploaded to Google.
 
 A fork signs with a key of its own and has to change the application id, the certificate in
 `verify-release.yml`, `SECURITY.md` and this document, and the name.
@@ -297,6 +298,10 @@ v0.6.0, rebuilt the second way with Homebrew's JDK and a `.git` file as in a wor
 50771942371): the same content in all 509 files, but 36 compressed differently and one header that differs, so not
 the same bit for bit. The same run for v1.0.0 (run 50798185172) gave IDENTICAL apart from the signature: the first
 release rebuilt bit for bit on another machine. Why 0.8.1 differed, with the same JDK, is open.
+
+F-Droid's build server, in its container image `buildserver-trixie`, built the code after 1.0.0 (21 December 2026) with
+Debian's OpenJDK 25.0.5.1 as `docs/fdroid/` says, and its unsigned APK was the one Temurin 27.0.1.1+4 gave on the laptop,
+bit for bit: Debian's OpenJDK uses the system's classic zlib.
 
 ### The minified check
 

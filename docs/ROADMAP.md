@@ -83,6 +83,7 @@ None of these is part of 1.0, and some may never come:
 | --- | --- | --- |
 | GitHub Releases, followed by Obtainium | Today. The signed 0.6.0 was installed through Obtainium on a phone; an update through it is not on record | poctos's release key (`docs/RELEASING.md`). It is not pock8s's key |
 | F-Droid | After 1.0 | The same release key. With a reproducible build (`docs/RELEASING.md`, "Reproduce a release") F-Droid can build the app from source and ship the APK that carries the same signature |
+| IzzyOnDroid | After 1.0 | The same release key: it takes the APK of the GitHub release as it is |
 | Google Play | Not part of 1.0. It can follow later | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
 
 GitHub Releases with Obtainium are the first-class channel today, and F-Droid is to join it after 1.0.

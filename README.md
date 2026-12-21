@@ -108,7 +108,7 @@ What it does not do yet:
 - No sign-in through Omni; a talosconfig with a client certificate works.
 - No iOS, desktop or web app. The shared modules are Kotlin Multiplatform and build for Android and the JVM, where their
   tests and screenshots run.
-- No store listing. The APK is attached to each GitHub Release; F-Droid is to follow.
+- No store listing. The APK is attached to each GitHub Release; F-Droid and IzzyOnDroid are to follow.
 
 What may come next is in [docs/ROADMAP.md](docs/ROADMAP.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 says on one page how the app is put together, [docs/spec.md](docs/spec.md) has the whole design.

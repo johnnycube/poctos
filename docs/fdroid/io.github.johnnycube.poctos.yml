@@ -1,0 +1,49 @@
+# Draft of poctos's file for fdroiddata (metadata/io.github.johnnycube.poctos.yml), after F-Droid's Build Metadata
+# Reference. Nothing in this repository reads it. Before the merge request: drop these comments and put the full commit
+# hash of the tag v1.0.1 into commit. `fdroid lint` passes it and `fdroid rewritemeta` changes nothing but the comments.
+# The listing comes from fastlane/metadata/android/en-US.
+#
+# F-Droid builds the unsigned release APK (`gradle: yes` runs assembleRelease in app-android) and compares it with the
+# APK of the GitHub release (Binaries). Only if the two are the same, all but the signature, does it publish ours, with
+# the release key's signature (AllowedAPKSigningKeys). docs/RELEASING.md, "Reproduce a release", says what the APK
+# depends on.
+#
+# Debian has no JDK 27. With Debian's OpenJDK 25 the build server gave the same APK, bit for bit, as Temurin 27.0.1.1+4
+# for the code after 1.0.0 (21 December 2026). site/_vendor goes before the scan: the website's theme carries a
+# package.json without a lock file, which the scanner refuses; the app does not use it.
+Categories:
+  - Development
+  - System
+License: Apache-2.0
+AuthorName: Johannes Küber
+WebSite: https://poctos.johanneskueber.com
+SourceCode: https://github.com/johnnycube/poctos
+IssueTracker: https://github.com/johnnycube/poctos/issues
+Changelog: https://github.com/johnnycube/poctos/releases
+
+AutoName: poctos
+
+RepoType: git
+Repo: https://github.com/johnnycube/poctos.git
+Binaries: https://github.com/johnnycube/poctos/releases/download/v%v/poctos-%v.apk
+
+Builds:
+  - versionName: 1.0.1
+    versionCode: 12
+    commit: v1.0.1
+    subdir: app-android
+    sudo:
+      - apt-get update
+      - apt-get install -y openjdk-25-jdk-headless
+      - update-alternatives --set java /usr/lib/jvm/java-25-openjdk-amd64/bin/java
+    gradle:
+      - yes
+    rm:
+      - site/_vendor
+
+AllowedAPKSigningKeys: 2e5bd25faf2c3e41106e89e50caa96c3ecd9f5b34aa7bf056cf32d9b82d4e357
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: 1.0.1
+CurrentVersionCode: 12
