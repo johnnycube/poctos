@@ -27,3 +27,11 @@ condition = "AND"
 paths = ['''^app-android/src/test/kotlin/io/github/johnnycube/poctos/app/clipboard/(LineSheetCopyTest|SelectionCopyTest)\.kt$''']
 regexTarget = "match"
 regexes = ['''^TOKEN = "eyJhbGciOiJIUzI1NiJ9"$''']
+
+[[allowlists]]
+description = "The SHA-256 digest of the release certificate in the draft for F-Droid: public, as in SECURITY.md"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^docs/fdroid/io\.github\.johnnycube\.poctos\.yml$''']
+regexTarget = "match"
+regexes = ['''^AllowedAPKSigningKeys: 2e5bd25faf2c3e41106e89e50caa96c3ecd9f5b34aa7bf056cf32d9b82d4e357$''']
