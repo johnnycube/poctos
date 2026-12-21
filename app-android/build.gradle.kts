@@ -103,7 +103,9 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".minified"
             versionNameSuffix = "-minified"
-            signingConfig = signingConfigs.getByName("debug")
+            // "this." keeps the line: F-Droid's build server deletes every line that starts with "signingConfig =" before it
+            // builds (fdroidserver's remove_signing_keys), and without it the check below stops the build.
+            this.signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
         }
     }

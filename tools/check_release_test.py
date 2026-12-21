@@ -25,6 +25,7 @@ class CheckReleaseTest(unittest.TestCase):
             "docs/releases/v1.0.0.md": "poctos 1.0.0\n",
             "gradle/libs.versions.toml": '[versions]\ntalos-kmp = "0.5.0" # from Maven Central\n',
             "gradle.properties": "org.gradle.caching=true\n",
+            "fastlane/metadata/android/en-US/changelogs/10.txt": "What 1.0.0 changes.\n",
         })
 
     @staticmethod
@@ -115,6 +116,31 @@ class CheckReleaseTest(unittest.TestCase):
         for text in ("# taloskmp.local=../talos-kmp\n", "! taloskmp.local=../talos-kmp\n", "taloskmp.localx=1\n"):
             self.commit(self.repo, {"gradle.properties": text})
             self.assertEqual([], self.wrong())
+
+    def test_the_changelog_of_the_code_is_written(self):
+        changelog = "fastlane/metadata/android/en-US/changelogs/10.txt"
+        for text, part in ((" \n", "is missing or empty"), ("PLACEHOLDER for 1.0.0\n", "is still the placeholder"),
+                           ("x" * 501, "has 501 characters")):
+            self.commit(self.repo, {changelog: text})
+            self.assert_wrong(f"{changelog} {part}")
+        self.commit(self.repo, {changelog: "x" * 500 + "\n"})
+        self.assertEqual([], self.wrong())
+
+    def test_fdroid_deletes_no_line_outside_the_signing_block(self):
+        kept = (
+            "android {\n    versionCode = 10\n    versionName = \"1.0.0\"\n"
+            "    signingConfigs {\n        create(\"release\") {\n            keyAlias = \"poctos\"\n        }\n    }\n"
+            "    buildTypes {\n        release {\n            if (key != null) signingConfig = signingConfigs.getByName(\"release\")\n"
+            "        }\n        create(\"minified\") {\n            this.signingConfig = signingConfigs.getByName(\"debug\")\n"
+            "            // signingConfig = signingConfigs.getByName(\"debug\")\n        }\n    }\n}\n"
+        )
+        self.commit(self.repo, {check.BUILD_FILE: kept})
+        self.assertEqual([], self.wrong())
+        for line in ('signingConfig = signingConfigs.getByName("debug")', "signingConfig signingConfigs.debug",
+                     "buildTypes.release.signingConfig = null", "x = android.signingConfigs.debug"):
+            self.commit(self.repo, {check.BUILD_FILE: kept.replace("    buildTypes {\n", f"    {line}\n    buildTypes {{\n")})
+            self.assert_wrong("F-Droid's build server deletes line 9 of app-android/build.gradle.kts")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,6 +9,10 @@ It reads the commit HEAD, not the working tree, since that is what the tag will 
 - docs/releases/<tag>.md holds the release notes,
 - versionName in app-android/build.gradle.kts is the tag's version,
 - versionCode is higher than in every release tag of this clone: Android installs no lower one over a higher one,
+- fastlane/metadata/android/en-US/changelogs/<versionCode>.txt holds what F-Droid and IzzyOnDroid show of the release:
+  written, at most 500 characters, and no longer the placeholder,
+- F-Droid's build server deletes no line of the app's build file outside its signingConfigs block. It deletes the lines
+  that look like signing before it builds (remove_signing_keys of fdroidserver), whatever else they do,
 - gradle/libs.versions.toml names a release of talos-kmp, as 1.2.3, which the build takes from Maven Central,
 - gradle.properties does not set taloskmp.local, which takes talos-kmp from a checkout. The build itself refuses releaseApk
   with it, from wherever it comes.
@@ -25,6 +29,15 @@ BUILD_FILE = "app-android/build.gradle.kts"
 CATALOG = "gradle/libs.versions.toml"
 # The key as a properties file reads it: '=', ':' or blanks after it, or nothing at all.
 LOCAL = re.compile(r"^[ \t\f]*taloskmp\.local(?:[ \t\f=:]|$)", re.MULTILINE)
+CHANGELOGS = "fastlane/metadata/android/en-US/changelogs"
+# fdroidserver/common.py, remove_signing_keys: a signingConfigs block goes whole, and so does each line like these.
+FDROID_BLOCK = re.compile(r"^[\t ]*signingConfigs[ \t]*{[ \t]*$")
+FDROID_LINES = (
+    re.compile(r"^[\t ]*signingConfig\s*[= ]\s*[^ ]*$"),
+    re.compile(r".*android\.signingConfigs\.[^{]*$"),
+    re.compile(r".*release\.signingConfig *= *"),
+)
+FDROID_COMMENT = re.compile(r"[ ]*//")
 
 
 def git(repo, *arguments):
@@ -36,6 +49,21 @@ def git(repo, *arguments):
 def version_code(build_file):
     found = re.findall(r"^\s*versionCode = (\d+)\s*$", build_file or "", re.MULTILINE)
     return int(found[0]) if len(found) == 1 else None
+
+
+def fdroid_deletes(build_file):
+    """The numbers of the lines outside the signingConfigs block that F-Droid's build server deletes."""
+    deleted, opened = [], 0
+    for number, line in enumerate(build_file.splitlines(keepends=True), 1):
+        if FDROID_COMMENT.match(line):
+            continue
+        if opened > 0:
+            opened += line.count("{") - line.count("}")
+        elif FDROID_BLOCK.match(line):
+            opened = 1
+        elif any(pattern.match(line) for pattern in FDROID_LINES):
+            deleted.append(number)
+    return deleted
 
 
 def problems(repo, tag):
@@ -73,6 +101,23 @@ def problems(repo, tag):
         wrong.append(f"versionCode {code} is not higher than {max(codes)[0]}, the one of {max(codes)[1]}.")
     else:
         found.append(f"versionCode {code}, after {max(codes)[0]} of {max(codes)[1]}.")
+
+    # The changelog is named by the code, so it is looked for only once the code is right.
+    if code is not None and not (codes and code <= max(codes)[0]):
+        changelog = f"{CHANGELOGS}/{code}.txt"
+        text = (git(repo, "show", f"HEAD:{changelog}") or "").strip()
+        if not text:
+            wrong.append(f"{changelog} is missing or empty in HEAD; F-Droid and IzzyOnDroid show it.")
+        elif "PLACEHOLDER" in text:
+            wrong.append(f"{changelog} is still the placeholder; write what the release changes.")
+        elif len(text) > 500:
+            wrong.append(f"{changelog} has {len(text)} characters; F-Droid shows 500.")
+
+    deleted = fdroid_deletes(build_file)
+    if deleted:
+        lines = ", ".join(map(str, deleted))
+        wrong.append(f"F-Droid's build server deletes line {lines} of {BUILD_FILE}, as it looks like signing; write it so "
+                     "that it stays.")
 
     catalog = re.findall(r'^talos-kmp = "([^"]*)"', git(repo, "show", f"HEAD:{CATALOG}") or "", re.MULTILINE)
     if len(catalog) != 1 or not TAG.fullmatch(f"v{catalog[0]}"):

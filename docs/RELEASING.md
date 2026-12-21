@@ -89,8 +89,10 @@ is not on GitHub.
 ## Release steps
 
 1. **Prepare.** On `main`: `versionName` and `versionCode` in `app-android/build.gradle.kts` are the new version
-   (see "Versions"), `docs/releases/v<version>.md` holds the release notes, `README.md` says what the release contains, and `gradle/libs.versions.toml` names the talos-kmp release the app was
-   tested against.
+   (see "Versions"), `docs/releases/v<version>.md` holds the release notes,
+   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` their short form for F-Droid and IzzyOnDroid (500
+   characters at most), `README.md` says what the release contains, and `gradle/libs.versions.toml` names the talos-kmp
+   release the app was tested against.
 
    A new minor or major version also needs its guide on the website, in the same commit: see "The website" below. A patch
    release needs nothing there.
@@ -111,8 +113,10 @@ is not on GitHub.
 
 5. **Check the commit, then tag it,** signed, and push the tag. `tools/check-release.py` reads the commit, not the working
    tree. It refuses a tag that exists, missing notes, a `versionName` that is not the tag's, a `versionCode` that is not
-   higher than that of every earlier tag, a talos-kmp version in `gradle/libs.versions.toml` that is no release, and a
-   `gradle.properties` that sets `taloskmp.local`. `tools/verify-talos-kmp.py` (step 2) must pass too, for every release.
+   higher than that of every earlier tag, a missing, too long or placeholder changelog for that `versionCode`, a line of
+   `app-android/build.gradle.kts` that F-Droid's build server would delete as signing (outside the `signingConfigs` block,
+   see `docs/fdroid/`), a talos-kmp version in `gradle/libs.versions.toml` that is no release, and a `gradle.properties`
+   that sets `taloskmp.local`. `tools/verify-talos-kmp.py` (step 2) must pass too, for every release.
    It compares with the tags of this clone, so fetch them first:
 
    ```
