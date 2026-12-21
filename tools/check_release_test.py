@@ -101,13 +101,20 @@ class CheckReleaseTest(unittest.TestCase):
             self.assert_wrong("not one release like 1.2.3")
 
     def test_the_library_is_not_taken_from_a_checkout(self):
-        for text in ("taloskmp.local=../talos-kmp\n", "org.gradle.caching=true\n  taloskmp.local : ../talos-kmp\n"):
+        for text in (
+            "taloskmp.local=../talos-kmp\n",
+            "org.gradle.caching=true\n  taloskmp.local : ../talos-kmp\n",
+            "taloskmp.local ../talos-kmp\n",
+            "taloskmp.local:../talos-kmp\n",
+            "\ttaloskmp.local\n",
+        ):
             self.commit(self.repo, {"gradle.properties": text})
             self.assert_wrong("gradle.properties sets taloskmp.local")
 
-    def test_a_commented_switch_is_no_switch(self):
-        self.commit(self.repo, {"gradle.properties": "# taloskmp.local=../talos-kmp\n"})
-        self.assertEqual([], self.wrong())
+    def test_a_commented_switch_or_another_key_is_no_switch(self):
+        for text in ("# taloskmp.local=../talos-kmp\n", "! taloskmp.local=../talos-kmp\n", "taloskmp.localx=1\n"):
+            self.commit(self.repo, {"gradle.properties": text})
+            self.assertEqual([], self.wrong())
 
 if __name__ == "__main__":
     unittest.main()

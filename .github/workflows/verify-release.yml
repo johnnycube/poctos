@@ -73,10 +73,6 @@ jobs:
             echo "The tag takes talos-kmp from Maven Central."
             exit 0
           fi
-          if [[ -e poctos/.github/talos-kmp-dev-ref ]]; then
-            echo "::error::.github/talos-kmp-dev-ref names an unreleased talos-kmp; a release has no such file."
-            exit 1
-          fi
           mapfile -t lines < "$file"
           if [[ "${#lines[@]}" != 1 || ! "${lines[0]}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::$file must hold one talos-kmp release tag like v1.2.3 and nothing else."

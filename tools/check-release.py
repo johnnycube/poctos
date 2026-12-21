@@ -23,7 +23,8 @@ from pathlib import Path
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 BUILD_FILE = "app-android/build.gradle.kts"
 CATALOG = "gradle/libs.versions.toml"
-LOCAL = re.compile(r"^\s*taloskmp\.local\s*[=:]", re.MULTILINE)
+# The key as a properties file reads it: '=', ':' or blanks after it, or nothing at all.
+LOCAL = re.compile(r"^[ \t\f]*taloskmp\.local(?:[ \t\f=:]|$)", re.MULTILINE)
 
 
 def git(repo, *arguments):
