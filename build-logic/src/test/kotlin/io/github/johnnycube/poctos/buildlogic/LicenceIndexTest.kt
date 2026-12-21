@@ -132,6 +132,30 @@ class LicenceIndexTest {
     }
 
     @Test
+    fun `from a checkout the library's patterns and notice are not checked, and everything else is`() {
+        val checkoutModules = modules - "io.github.johnnycube:talos-kmp-protocol"
+        val withoutNotice = notices + ("talos-kmp-NOTICE.txt" to null)
+        assertEquals(2, problems(modules = checkoutModules, notices = withoutNotice).size)
+        assertEquals(
+            emptyList<String>(),
+            LicenceIndex.problems(entries, checkoutModules, texts, withoutNotice, checkout = "talos-kmp"),
+        )
+        assertEquals(
+            listOf(
+                "No entry covers org.example:new, which the release runtime classpath holds.",
+                "poctos-NOTICE.txt differs from its source.",
+            ),
+            LicenceIndex.problems(
+                entries,
+                checkoutModules + "org.example:new",
+                texts,
+                withoutNotice + ("poctos-NOTICE.txt" to "changed".toByteArray()),
+                checkout = "talos-kmp",
+            ),
+        )
+    }
+
+    @Test
     fun `the library's notice is the one in its jar, and a jar without one has none`() {
         fun jar(vararg files: Pair<String, ByteArray>): File = File.createTempFile("library", ".jar").apply {
             deleteOnExit()

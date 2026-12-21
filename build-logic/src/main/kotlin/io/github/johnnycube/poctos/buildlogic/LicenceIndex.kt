@@ -7,6 +7,7 @@ import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
@@ -92,12 +93,18 @@ object LicenceIndex {
      * One line per disagreement; empty when the index, the classpath [modules] (`group:artifact`), the [texts] of the
      * folders and the notices agree. [notices] are the files the notices must equal, by text name; a missing file is a
      * problem of its own.
+     *
+     * [checkout] names the entry of a library of this project that the build takes from a checkout (`taloskmp.local`)
+     * instead of Maven Central. Its modules have other names there and its jars no notice, so for that entry alone two
+     * things are not checked: that each of its patterns matches a module, and that its notice equals the jars'. Its
+     * modules must still be covered, and every other entry is checked in full.
      */
     fun problems(
         entries: List<Entry>,
         modules: Set<String>,
         texts: Map<String, ByteArray>,
         notices: Map<String, ByteArray?>,
+        checkout: String? = null,
     ): List<String> {
         val problems = mutableListOf<String>()
         entries.groupBy { it.id }.filterValues { it.size > 1 }.keys.forEach { problems += "Entry id $it is used twice." }
@@ -107,14 +114,14 @@ object LicenceIndex {
             if (entry.texts.isEmpty()) problems += "Entry ${entry.id} names no text."
             entry.texts.filter { it !in texts }.forEach { problems += "Entry ${entry.id} names $it, which is in no licence folder." }
             if (entry.group == "libraries" && entry.modules.isEmpty()) problems += "Library entry ${entry.id} covers no module."
-            entry.modules.filter { pattern -> modules.none { matches(pattern, it) } }
+            entry.modules.filter { pattern -> entry.id != checkout && modules.none { matches(pattern, it) } }
                 .forEach { problems += "Entry ${entry.id} covers $it, which no module of the release runtime classpath matches." }
         }
         modules.sorted().filter { module -> entries.none { entry -> entry.modules.any { matches(it, module) } } }
             .forEach { problems += "No entry covers $it, which the release runtime classpath holds." }
         val named = entries.flatMap { it.texts }.toSet()
         (texts.keys - named - FILE).sorted().forEach { problems += "$it is in a licence folder and in no entry." }
-        problems += noticeProblems(entries, texts, notices)
+        problems += noticeProblems(entries, texts, notices, checkout)
         return problems
     }
 
@@ -138,12 +145,18 @@ object LicenceIndex {
             }
         }
 
-    private fun noticeProblems(entries: List<Entry>, texts: Map<String, ByteArray>, notices: Map<String, ByteArray?>): List<String> {
+    private fun noticeProblems(
+        entries: List<Entry>,
+        texts: Map<String, ByteArray>,
+        notices: Map<String, ByteArray?>,
+        checkout: String?,
+    ): List<String> {
         val problems = mutableListOf<String>()
         val wanted = mapOf(APP_ID to APP_NOTICE) + LIBRARY_NOTICES
         wanted.forEach { (id, notice) ->
             val entry = entries.firstOrNull { it.id == id } ?: return@forEach
             if (notice !in entry.texts) problems += "Entry $id does not name its notice $notice."
+            if (id == checkout) return@forEach
             val source = notices[notice]
             val packaged = texts[notice]
             when {
@@ -183,6 +196,10 @@ abstract class VerifyLicenceIndex : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val libraryJars: ConfigurableFileCollection
 
+    /** True when the library of this project comes from a checkout (`taloskmp.local`): see `checkout` of [LicenceIndex.problems]. */
+    @get:Input
+    abstract val libraryFromCheckout: Property<Boolean>
+
     @get:OutputFile
     abstract val report: RegularFileProperty
 
@@ -196,7 +213,8 @@ abstract class VerifyLicenceIndex : DefaultTask() {
             LicenceIndex.APP_NOTICE to appNotice.get().asFile.readBytes(),
             LicenceIndex.LIBRARY_NOTICES.values.single() to libraryJars.files.firstOrNull { it.isFile }?.let { LicenceIndex.jarNotice(it) },
         )
-        val problems = LicenceIndex.problems(entries, modules.get(), texts, notices) +
+        val checkout = LicenceIndex.LIBRARY_NOTICES.keys.single().takeIf { libraryFromCheckout.get() }
+        val problems = LicenceIndex.problems(entries, modules.get(), texts, notices, checkout) +
             LicenceIndex.licenceProblems(entries, pomLicences.get()) +
             entries.filter { Licences.ids(it.licence) == null }
                 .map { "The licence of entry ${it.id}, \"${it.licence}\", has a part that Licences has no name of SPDX for." }

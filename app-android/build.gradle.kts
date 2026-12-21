@@ -192,10 +192,9 @@ androidComponents {
                     }
                 }.files,
             )
-            // The index names the modules of talos-kmp as Maven Central has them. A checkout (taloskmp.local) gives other
-            // modules and builds its jars without the NOTICE, so the index is held against a release of the library only.
-            val fromCheckout = providers.gradleProperty("taloskmp.local").isPresent
-            onlyIf("talos-kmp comes from Maven Central, not from -Ptaloskmp.local") { !fromCheckout }
+            // A checkout of talos-kmp (taloskmp.local) gives other module names and jars without the NOTICE: then those two
+            // checks of its entry are left out, and every other one runs.
+            libraryFromCheckout.set(providers.gradleProperty("taloskmp.local").isPresent)
             // The module's group and name: an included build such as a checkout of the library appears as it does from Maven. The
             // root build's own projects are not libraries.
             val resolution = variant.runtimeConfiguration.incoming.resolutionResult

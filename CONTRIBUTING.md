@@ -63,9 +63,10 @@ git clone https://github.com/johnnycube/talos-kmp ../talos-kmp
 ./gradlew build -Ptaloskmp.local=../talos-kmp
 ```
 
-It is never on by default, and CI and releases never use it: `releaseApk` refuses to run with it. With it, the build does
-not compare the library's notice on the licences screen with the one its jars carry, because a checkout builds jars
-without it. The library's own build needs its sums in `gradle/verification-metadata.xml` too; a library commit that uses
+It is never on by default, and CI and releases never use it: `releaseApk` refuses to run with it. With it, the licence
+index check (`verifyLicenceIndex`) leaves out two checks of the talos-kmp entry: that each of its modules is on the
+classpath, because a checkout names them without `-jvm`, and that its notice equals the one in the library's jars,
+because a checkout builds jars without it. Every other check of the index runs as always. The library's own build needs its sums in `gradle/verification-metadata.xml` too; a library commit that uses
 other versions than the release needs them written again. A change of the app that needs a library change waits for a
 release of the library, and then names the new version in `gradle/libs.versions.toml`.
 
@@ -147,6 +148,7 @@ HOME=$D talosctl --talosconfig $D/talosconfig -e 10.57.0.2 -n 10.57.0.2 config n
 POCTOS_IT_TALOSCONFIG=$D/reader ./gradlew --no-build-cache :data-talos:jvmTest --tests '*LiveTalosTest*' --rerun
 HOME=$D talosctl cluster destroy --name poctos-test --state $D/state; rm -rf $D
 
+# talos_vm.py is talos-kmp's: these lines need a checkout of talos-kmp beside poctos.
 python3 ../talos-kmp/compatibility/talos_vm.py create DIR            # --worker for LiveVmWriteTest
 POCTOS_IT_VM=DIR ./gradlew --no-build-cache :data-talos:jvmTest --rerun --tests '*LiveVmFollowTest*' -i
 POCTOS_IT_VM_WRITE=DIR ./gradlew --no-build-cache :data-talos:jvmTest --rerun --tests '*.LiveVmWriteTest' -i
