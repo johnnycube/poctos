@@ -27,8 +27,6 @@ kept sort of the member list, and there was no 0.4.0. `docs/releases/` says what
 - The cold start on a mid-range phone of 2024, which should stay under 1.5 seconds. On a current flagship with Android 17 the first
   frame of 0.6.0 came after 501 ms at the median.
 - TalkBack on a real phone, and a second walk with it after the repairs the first one led to. The first was on emulators.
-- The same APK, bit for bit, from another machine (`docs/RELEASING.md`, "Reproduce a release"). GitHub's rebuild of 0.8.1 has the
-  same content in every file, but 36 files are compressed differently; the cause is not known yet.
 - On a phone: the whole checklist of `docs/RELEASING.md`, "Check a release on a phone", a hardware keyboard, **Open in pock8s** with
   release builds of both apps, and a reboot or a shutdown sent from the app to a real machine.
 - An update through Obtainium.

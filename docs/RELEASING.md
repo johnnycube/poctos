@@ -195,7 +195,8 @@ the summary says so. It has read permission only, signs nothing and publishes no
 Its first run on GitHub, for v0.8.1 on 21 December 2026 (run 50771942371), found the published APK signed by the release key
 alone and every one of its 509 files with the same content as the rebuild. It still failed: 36 files were compressed
 differently and one entry, `res/-B.png`, had another header before it. Both builds used Temurin 27.0.1.1+4, whose zlib is
-its own, so the cause is not known yet ("Reproduce a release"). A release that was not built with Temurin, such as 0.6.0,
+its own; why 0.8.1 differed is not known. The run for v1.0.0 (run 50798185172, the same day) was IDENTICAL apart
+from the signature ("Reproduce a release"). A release that was not built with Temurin, such as 0.6.0,
 will differ too.
 
 ### Verify
@@ -274,7 +275,8 @@ fourth with a strip tool in the place of the NDK's (LLVM 22, not the NDK's own) 
 v0.6.0, rebuilt the second way with Homebrew's JDK and a `.git` file as in a worktree, is identical to the published
 0.6.0 apart from the signature. On another machine, GitHub's, with Temurin 27 (`verify-release.yml` for v0.8.1, run
 50771942371): the same content in all 509 files, but 36 compressed differently and one header that differs, so not
-the same bit for bit. Why, with the same JDK, is open.
+the same bit for bit. The same run for v1.0.0 (run 50798185172) gave IDENTICAL apart from the signature: the first
+release rebuilt bit for bit on another machine. Why 0.8.1 differed, with the same JDK, is open.
 
 ### The minified check
 
