@@ -97,7 +97,11 @@ is not on GitHub.
 
 2. **talos-kmp.** If the release needs a talos-kmp change, release talos-kmp first, up to Maven Central (its
    `docs/RELEASING.md`). Then put its version into `gradle/libs.versions.toml`, write the sums of its files into
-   `gradle/verification-metadata.xml` (CONTRIBUTING.md, "Dependencies") and run `./gradlew build`. CI builds against the same
+   `gradle/verification-metadata.xml` (CONTRIBUTING.md, "Dependencies") and run `./gradlew build`. Gradle takes the sums from
+   what it downloaded first and checks no signature, so check them before you commit: `tools/verify-talos-kmp.py` downloads
+   every talos-kmp file of that version with its `.asc` from Maven Central, and fails unless each has the sum of the metadata
+   and a good signature by talos-kmp's key `F9C3E2329C2034ED0D2C4FFA398C902D77F63509` (talos-kmp's `SECURITY.md`). It needs
+   gpg and fetches the key into a GnuPG home of its own. CI builds against the same
    version.
 
 3. **Run the minified check** on an emulator, for every tag (see "The minified check"), without `-Ptaloskmp.local`: the walk
@@ -108,11 +112,11 @@ is not on GitHub.
 5. **Check the commit, then tag it,** signed, and push the tag. `tools/check-release.py` reads the commit, not the working
    tree. It refuses a tag that exists, missing notes, a `versionName` that is not the tag's, a `versionCode` that is not
    higher than that of every earlier tag, a talos-kmp version in `gradle/libs.versions.toml` that is no release, and a
-   `gradle.properties` that sets `taloskmp.local`.
+   `gradle.properties` that sets `taloskmp.local`. `tools/verify-talos-kmp.py` (step 2) must pass too, for every release.
    It compares with the tags of this clone, so fetch them first:
 
    ```
-   git fetch --tags && tools/check-release.py v0.1.0 &&
+   git fetch --tags && tools/check-release.py v0.1.0 && tools/verify-talos-kmp.py &&
    git tag -s v0.1.0 -m "poctos 0.1.0"
    git tag -v v0.1.0
    git push origin v0.1.0
@@ -234,15 +238,24 @@ signature. The build needs no key. What it needs:
 | talos-kmp | the version in `gradle/libs.versions.toml`, from Maven Central | `gradle/verification-metadata.xml` |
 
 ```
-V=1.0.1                  # a release after 1.0.0
+V=<version>
 git clone --branch "v$V" https://github.com/johnnycube/poctos
 cd poctos
 ./gradlew --no-build-cache :app-android:assembleRelease
 tools/compare-apks.py "<the downloaded>/poctos-$V.apk" .
 ```
 
-For a release up to 1.0.0, clone talos-kmp beside it first, at the tag its `.github/talos-kmp-ref` names:
-`git clone --branch "$(cat poctos/.github/talos-kmp-ref)" https://github.com/johnnycube/talos-kmp`.
+A release up to 1.0.0 also needs talos-kmp beside it, at the tag its `.github/talos-kmp-ref` names. Clone poctos first,
+then talos-kmp, then build:
+
+```
+V=1.0.0
+git clone --branch "v$V" https://github.com/johnnycube/poctos
+git clone --branch "$(cat poctos/.github/talos-kmp-ref)" https://github.com/johnnycube/talos-kmp
+cd poctos
+./gradlew --no-build-cache :app-android:assembleRelease
+tools/compare-apks.py "<the downloaded>/poctos-$V.apk" .
+```
 
 The last line must print `IDENTICAL apart from the signature`. `tools/compare-apks.py` (Python 3, nothing else) takes two APKs, or a checkout
 with one release APK built in it, and otherwise names each file that differs: in content, compression, time, mode,

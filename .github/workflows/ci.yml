@@ -75,6 +75,7 @@ jobs:
         run: |
           python3 tools/compare_apks_test.py
           python3 tools/check_release_test.py
+          python3 tools/verify_talos_kmp_test.py
 
       # The JDK of mise.toml, checked against its sum in mise.lock: its zlib shows in the APK. Only main writes the cache.
       - name: Set up the JDK
