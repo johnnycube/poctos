@@ -12,6 +12,8 @@ behind a write window. The sibling of [pock8s](https://pock8s.johanneskueber.com
 and the same design: pock8s looks at Kubernetes, poctos looks at the machines underneath.
 Android first. Kotlin Multiplatform, Compose Multiplatform.
 
+Website and user guide: <https://poctos.johanneskueber.com>
+
 > [!WARNING]
 > poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production
 > cluster first, and use a read-only (os:reader) talosconfig unless you need more. poctos is provided as is, without
