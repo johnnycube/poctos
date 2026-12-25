@@ -56,8 +56,9 @@ keyboard, Tab goes from the list to the machine beside it; see [Keyboard and mou
 poctos follows the system's font size. When a title no longer fits beside its buttons, it moves below them, and the
 buttons wrap when they do not fit side by side; when a row's text would get too narrow beside **Remove**, the button
 moves below the text. Hostnames, addresses and service
-names wrap onto more lines instead of being cut, and a dialog's text scrolls so its buttons can always be reached. A
-long failure in a row shows its first lines and **Show all**. Tables and the machine's two columns need more room as
+names wrap onto more lines instead of being cut; in the dock and the rail a name gets two lines, and in the dock the
+machine moves below the cluster when the two do not fit side by side. Icons grow with the text. A dialog's text scrolls so its buttons can always be reached. A
+long failure or message shows its first lines and **Show all**. Tables and the machine's two columns need more room as
 the text grows: at twice the size a foldable shows the member list as rows and the machine in one column.
 
 A phone held sideways with large text has little height. poctos then shows one screen at a time with the rail at the side,

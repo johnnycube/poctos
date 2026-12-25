@@ -16,9 +16,9 @@ This is about poctos {{< version >}}.
   and Unknown, has its own shape, and text stands beside it: the word of the state, or what the machine reports.
 - **Themes.** The app follows the light or dark setting of Android.
 - **Font size.** All text follows the font size you set in Android, and icons grow with it. At a large size the dock at
-  the bottom, the breadcrumb and the cluster tiles of the rail get higher, and names in them take a second line; on a
-  phone the machine then stands below the cluster in the dock. Text from a machine that is longer than its place ends
-  with **Show all**, and the hostname you type to confirm a write is always shown whole.
+  the bottom, the breadcrumb and the cluster tiles of the rail get higher, and names in them take a second line; in
+  the dock the machine then stands below the cluster where the two do not fit side by side. Text from a machine that is
+  longer than its place ends with **Show all**, and the hostname you type to confirm a write is always shown whole.
 - **Screen readers.** A status badge announces the word of its state, also when it shows what the machine reports.
   Loading indicators have a description. On a tablet, the headers of the member table are announced as headings
   with the way the list is sorted, and each row is read as one sentence, hostname and status first. A service that

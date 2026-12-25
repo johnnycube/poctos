@@ -36,7 +36,7 @@ poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Lab
   </picture>
 </p>
 
-## Status: 1.0.1
+## Status: 1.0.2
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
 window. Signed APKs are attached to the [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium

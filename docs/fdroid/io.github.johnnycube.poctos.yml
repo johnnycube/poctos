@@ -1,6 +1,6 @@
 # Draft of poctos's file for fdroiddata (metadata/io.github.johnnycube.poctos.yml), after F-Droid's Build Metadata
 # Reference. Nothing in this repository reads it. Before the merge request: drop these comments and put the full commit
-# hash of the tag v1.0.1 into commit. `fdroid lint` passes it and `fdroid rewritemeta` changes nothing but the comments.
+# hash of the tag v1.0.2 into commit. `fdroid lint` passes it and `fdroid rewritemeta` changes nothing but the comments.
 # The listing comes from fastlane/metadata/android/en-US.
 #
 # F-Droid builds the unsigned release APK (`gradle: yes` runs assembleRelease in app-android) and compares it with the
@@ -28,9 +28,9 @@ Repo: https://github.com/johnnycube/poctos.git
 Binaries: https://github.com/johnnycube/poctos/releases/download/v%v/poctos-%v.apk
 
 Builds:
-  - versionName: 1.0.1
-    versionCode: 12
-    commit: FULL-HASH-OF-THE-COMMIT-OF-TAG-v1.0.1
+  - versionName: 1.0.2
+    versionCode: 13
+    commit: FULL-HASH-OF-THE-COMMIT-OF-TAG-v1.0.2
     subdir: app-android
     sudo:
       - apt-get update
@@ -45,5 +45,5 @@ AllowedAPKSigningKeys: 2e5bd25faf2c3e41106e89e50caa96c3ecd9f5b34aa7bf056cf32d9b8
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
-CurrentVersion: 1.0.1
-CurrentVersionCode: 12
+CurrentVersion: 1.0.2
+CurrentVersionCode: 13

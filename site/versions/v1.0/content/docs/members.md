@@ -168,7 +168,8 @@ so it does with very large text. See [Phones and tablets](../layouts/).
 
 The list starts in Talos's order: control plane first, then the workers, each by hostname. To sort by another column,
 tap its header; tap it again to turn the order around. The sorted column shows a chevron. On a phone, tap **Sort** above
-the list and choose the column; the chosen one says its direction, and choosing it again turns the order around.
+the list and choose the column; the chosen one says its direction, and choosing it again turns the order around. After a
+new sort the list shows its top.
 
 Sorting by status puts the machines that need attention first: failed, warning, progressing, unknown, suspended, then
 ready, and the machines that have not answered yet last. Numbers sort by their value, so `talos-worker-2` comes before
