@@ -46,31 +46,43 @@ import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_not_he
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_quorum
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_quorum_partial
 import io.github.johnnycube.poctos.feature.machines.resources.health_etcd_quorum_unknown
+import io.github.johnnycube.poctos.feature.machines.resources.health_finding_of
+import io.github.johnnycube.poctos.feature.machines.resources.health_finding_of_cluster
 import io.github.johnnycube.poctos.feature.machines.resources.health_healthy
 import io.github.johnnycube.poctos.feature.machines.resources.health_machine
 import io.github.johnnycube.poctos.feature.machines.resources.health_machine_unreachable
 import io.github.johnnycube.poctos.feature.machines.resources.health_machines_ready
 import io.github.johnnycube.poctos.feature.machines.resources.health_no_control_plane
 import io.github.johnnycube.poctos.feature.machines.resources.health_show_all
+import io.github.johnnycube.poctos.feature.machines.resources.health_show_all_findings
 import io.github.johnnycube.poctos.feature.machines.resources.health_show_fewer
+import io.github.johnnycube.poctos.feature.machines.resources.health_show_fewer_findings
 import io.github.johnnycube.poctos.feature.machines.resources.health_title
 import io.github.johnnycube.poctos.feature.machines.resources.notice_ca_expired
 import io.github.johnnycube.poctos.feature.machines.resources.notice_ca_expires
+import io.github.johnnycube.poctos.feature.machines.resources.notice_ca_of
 import io.github.johnnycube.poctos.feature.machines.resources.notice_certificate_expired
 import io.github.johnnycube.poctos.feature.machines.resources.notice_certificate_expires
+import io.github.johnnycube.poctos.feature.machines.resources.notice_certificate_of
 import io.github.johnnycube.poctos.feature.machines.resources.notice_unusable_entries
+import io.github.johnnycube.poctos.feature.machines.resources.notice_unusable_entries_of
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew
 import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew_item
+import io.github.johnnycube.poctos.feature.machines.resources.notice_version_skew_of
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.failure.machineName
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusPlace
+import io.github.johnnycube.poctos.ui.spoken.spokenAs
+import io.github.johnnycube.poctos.ui.spoken.spokenLine
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.status.statusWord
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
+import io.github.johnnycube.poctos.ui.text.foldButton
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
@@ -127,6 +139,12 @@ internal fun ClusterNotices(
             NoticeLine(
                 if (notice.expired) HealthState.FAILED else HealthState.WARNING,
                 certificateText(notice),
+                stringResource(
+                    when (notice.kind) {
+                        CertificateKind.CLIENT -> Res.string.notice_certificate_of
+                        CertificateKind.CA -> Res.string.notice_ca_of
+                    },
+                ),
                 Modifier.testTag(NoticeTags.certificate(notice.kind)),
             )
         }
@@ -135,11 +153,17 @@ internal fun ClusterNotices(
             NoticeLine(
                 HealthState.WARNING,
                 stringResource(Res.string.notice_unusable_entries, entries),
+                stringResource(Res.string.notice_unusable_entries_of),
                 Modifier.testTag(NoticeTags.UNUSABLE_ENTRIES),
             )
         }
         if (state.versionSkew.isNotEmpty()) {
-            NoticeLine(HealthState.WARNING, versionSkewText(state.versionSkew), Modifier.testTag(NoticeTags.SKEW))
+            NoticeLine(
+                HealthState.WARNING,
+                versionSkewText(state.versionSkew),
+                stringResource(Res.string.notice_version_skew_of),
+                Modifier.testTag(NoticeTags.SKEW),
+            )
         }
         if (health != null) HealthBlock(health, state, onOpen)
         state.shownBridge?.let { Pock8sBridgeBlock(it, onOpenPock8s) }
@@ -148,10 +172,11 @@ internal fun ClusterNotices(
 
 /**
  * A notice: the glyph of its state and its sentence, one stop for a screen reader that says the state too. With [onOpen] it is a
- * button as a machine's row is, with the row's chevron; a notice without one must not look as if it led anywhere.
+ * button as a machine's row is, with the row's chevron; a notice without one must not look as if it led anywhere. [of] is what a
+ * long one's "Show all" belongs to.
  */
 @Composable
-private fun NoticeLine(state: HealthState, text: String, modifier: Modifier = Modifier, onOpen: (() -> Unit)? = null) {
+private fun NoticeLine(state: HealthState, text: String, of: String, modifier: Modifier = Modifier, onOpen: (() -> Unit)? = null) {
     val word = statusWord(state)
     val target = if (onOpen == null) {
         Modifier
@@ -173,11 +198,17 @@ private fun NoticeLine(state: HealthState, text: String, modifier: Modifier = Mo
             text,
             modifier = Modifier.weight(1f),
             collapsedLines = NOTICE_LINES,
+            of = of,
             style = MaterialTheme.typography.bodyMedium,
             color = PoctosTheme.colors.text,
         )
         if (onOpen != null) {
-            Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = PoctosTheme.colors.textMuted, modifier = Modifier.size(18.dp))
+            Icon(
+                PoctosIcons.ChevronRight,
+                contentDescription = null,
+                tint = PoctosTheme.colors.textMuted,
+                modifier = Modifier.size(18.dp.scaledLikeText()),
+            )
         }
     }
 }
@@ -220,41 +251,48 @@ internal fun HealthBlock(health: ClusterHealthReport, state: MembersState, onOpe
             // The app's own sentence, in a pane of any width: it wraps.
             reasonLines = NOTICE_LINES,
         )
+        val counts = listOfNotNull(
+            machinesReady(health),
+            if (health.etcdHealthy != null && health.etcdVoting != null) {
+                stringResource(Res.string.health_etcd_healthy, health.etcdHealthy.toString(), health.etcdVoting.toString())
+            } else {
+                null
+            },
+            if (health.asking > 0) stringResource(Res.string.health_asking, health.asking.toString()) else null,
+        ).joinToString(" · ")
         Text(
-            listOfNotNull(
-                machinesReady(health),
-                if (health.etcdHealthy != null && health.etcdVoting != null) {
-                    stringResource(Res.string.health_etcd_healthy, health.etcdHealthy.toString(), health.etcdVoting.toString())
-                } else {
-                    null
-                },
-                if (health.asking > 0) stringResource(Res.string.health_asking, health.asking.toString()) else null,
-            ).joinToString(" · "),
+            counts,
             style = MaterialTheme.typography.bodySmall,
             color = PoctosTheme.colors.textMuted,
+            modifier = Modifier.spokenAs(spokenLine(counts)),
         )
         val shown = if (showAll) health.findings else health.findings.take(FINDINGS_SHOWN)
         shown.forEachIndexed { index, finding ->
             // Two machines of one name: the finding does not say which, so it opens neither.
             val row = finding.machine?.let { name -> state.rows.indices.filter { state.rows[it].member.hostname == name }.singleOrNull() }
             val tag = NoticeTags.finding(index)
+            val of = finding.machine?.let { stringResource(Res.string.health_finding_of, spoken(machineName(it))) }
+                ?: stringResource(Res.string.health_finding_of_cluster)
             if (row == null) {
-                NoticeLine(finding.state, findingText(finding), Modifier.testTag(tag))
+                NoticeLine(finding.state, findingText(finding), of, Modifier.testTag(tag))
             } else {
                 val member = state.rows[row].member
                 val place = NoticeTags.place(finding, state.rowKeys[row])
-                NoticeLine(finding.state, findingText(finding), Modifier.focusPlace(tag, key = place)) { onOpen(member, place) }
+                NoticeLine(finding.state, findingText(finding), of, Modifier.focusPlace(tag, key = place)) { onOpen(member, place) }
             }
         }
         if (health.findings.size > FINDINGS_SHOWN) {
+            val count = health.findings.size.toString()
+            val toggle = { showAll = !showAll }
+            val name = if (showAll) {
+                stringResource(Res.string.health_show_fewer_findings)
+            } else {
+                stringResource(Res.string.health_show_all_findings, count)
+            }
             TextAction(
-                if (showAll) {
-                    stringResource(Res.string.health_show_fewer)
-                } else {
-                    stringResource(Res.string.health_show_all, health.findings.size.toString())
-                },
-                { showAll = !showAll },
-                Modifier.testTag(NoticeTags.SHOW_ALL_FINDINGS),
+                if (showAll) stringResource(Res.string.health_show_fewer) else stringResource(Res.string.health_show_all, count),
+                toggle,
+                Modifier.testTag(NoticeTags.SHOW_ALL_FINDINGS).foldButton(name, showAll, toggle),
             )
         }
     }

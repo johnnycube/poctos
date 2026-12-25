@@ -43,6 +43,14 @@ class ShellScreenshotTest {
         )
     }
 
+    /** Twice the font size on a 320 dp phone with a machine open: the dock is the only place that names the cluster there. */
+    @Test
+    fun clusterChromeAtALargeFont() = ScreenshotMatrix.captureLargeFont("cluster-chrome", height = 640) {
+        ShellScreen(ShellSamples.machine, onIntent = {}, routeContent = { route ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(route::class.simpleName.orEmpty()) }
+        })
+    }
+
     /** A phone held sideways at twice the font size, with its camera hole at the left: one pane, and nothing under the hole. */
     @Test
     fun sideways() {

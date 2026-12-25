@@ -17,6 +17,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 /**
  * Which of the [AppKey]s work now, and what they do: a screen offers its keys while it is composed ([offersKeys]), an
@@ -45,8 +46,16 @@ class ScreenKeys(
         var focused by mutableStateOf(false)
     }
 
-    /** [oldKeys]: held since before it opened, and not its own until they were let go. */
-    internal class OpenOverlay(val oldKeys: MutableSet<Key>, var close: () -> Unit, val takeFocus: () -> Unit = {})
+    /**
+     * [oldKeys]: held since before it opened, and not its own until they were let go. [pane]: the rank of the pane it stands
+     * in, null for one over the whole window.
+     */
+    internal class OpenOverlay(
+        val oldKeys: MutableSet<Key>,
+        var close: () -> Unit,
+        val pane: Int? = null,
+        val takeFocus: () -> Unit = {},
+    )
 
     internal val offers = mutableStateListOf<Offer>()
     internal val overlays = mutableStateListOf<OpenOverlay>()
@@ -68,6 +77,12 @@ class ScreenKeys(
 
     /** A sheet or a question is open: it is answered or closed first, so no key but Esc does anything. */
     val covered: Boolean get() = overlays.isNotEmpty()
+
+    /**
+     * Whether a sheet or a question is open, but none inside the pane [rank]; null for what is in no pane, as the dock. A
+     * sheet covers its own pane, and a screen reader could still walk out of it into what stands beside or below.
+     */
+    fun coversPane(rank: Int?): Boolean = covered && (rank == null || overlays.none { it.pane == rank })
 
     /** The keys that do something now, in the order of the list. */
     val available: List<AppKey>
@@ -161,8 +176,11 @@ class ScreenKeys(
 /** The keys of the app around; null in a preview or a test of one component, where no key is offered. */
 val LocalScreenKeys = staticCompositionLocalOf<ScreenKeys?> { null }
 
-/** Which pane a screen stands in: the one opened later has the higher rank. */
-internal val LocalPaneRank = staticCompositionLocalOf { 0 }
+/** Which pane a screen stands in: the one opened later has the higher rank. Null outside the panes. */
+internal val LocalPaneRank = staticCompositionLocalOf<Int?> { null }
+
+/** Out of a screen reader's reach while [outOfReach], drawn as ever. After a test tag, which it then leaves. */
+fun Modifier.silentWhile(outOfReach: Boolean): Modifier = if (outOfReach) clearAndSetSemantics {} else this
 
 /** The shell's own keys stand behind those of every screen. */
 const val SHELL_RANK: Int = -1
@@ -172,7 +190,7 @@ const val SHELL_RANK: Int = -1
  * further in, as a list's arrow keys are: it is listed and left to the list.
  */
 @Composable
-fun Modifier.offersKeys(actions: Map<AppKey, (() -> Unit)?>, rank: Int = LocalPaneRank.current): Modifier {
+fun Modifier.offersKeys(actions: Map<AppKey, (() -> Unit)?>, rank: Int = LocalPaneRank.current ?: 0): Modifier {
     val keys = LocalScreenKeys.current ?: return this
     val offer = remember(keys, rank) { ScreenKeys.Offer(rank) }
     SideEffect {

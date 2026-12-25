@@ -80,6 +80,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.members_denied
 import io.github.johnnycube.poctos.feature.machines.resources.members_denied_title
 import io.github.johnnycube.poctos.feature.machines.resources.members_empty
 import io.github.johnnycube.poctos.feature.machines.resources.members_empty_title
+import io.github.johnnycube.poctos.feature.machines.resources.members_failure_of
 import io.github.johnnycube.poctos.feature.machines.resources.members_last_answer
 import io.github.johnnycube.poctos.feature.machines.resources.members_loading
 import io.github.johnnycube.poctos.feature.machines.resources.members_no_answer_yet
@@ -192,6 +193,12 @@ fun MembersScreen(
     val layout = LocalLayoutClass.current
     val fontScale = LocalDensity.current.fontScale
     val leaving = rememberLeaving()
+    val newSort = remember { NewSort() }
+    ShowsItsTop(newSort, state.sort, listState)
+    val sortBy: (MemberColumn) -> Unit = { column ->
+        newSort.chosen = true
+        onIntent(MembersIntent.SortBy(column))
+    }
     // The arrow keys move between the rows, which answer them themselves.
     val keys = buildMap<AppKey, (() -> Unit)?> {
         put(AppKey.REFRESH) { refresh() }
@@ -278,13 +285,13 @@ fun MembersScreen(
                     state.loading -> MembersSkeleton()
                     // An empty list stays live while it asks again: its Refresh shows the progress.
                     // A refresh changes nothing of the rows but what it finds: they stay as they are, to be read and opened.
-                    else -> MemberList(state, onIntent, refresh, listState, presentation, leaving)
+                    else -> MemberList(state, onIntent, sortBy, refresh, listState, presentation, leaving)
                 }
             }
         }
         // Also over the table, when the window turned while it was open: it offers the same columns as the header.
         if (choosingSort) {
-            SortChoice(state.sort, layout, onChoose = { onIntent(MembersIntent.SortBy(it)) }, onDismiss = { choosingSort = false })
+            SortChoice(state.sort, layout, onChoose = sortBy, onDismiss = { choosingSort = false })
         }
     }
 }
@@ -384,6 +391,7 @@ internal enum class MembersPresentation(val columns: List<MemberColumn>) {
 private fun MemberList(
     state: MembersState,
     onIntent: (MembersIntent) -> Unit,
+    onSort: (MemberColumn) -> Unit,
     onRefresh: () -> Unit,
     listState: LazyListState,
     presentation: MembersPresentation,
@@ -437,7 +445,7 @@ private fun MemberList(
             if (header) {
                 stickyHeader(key = "header") {
                     Column(Modifier.background(PoctosTheme.colors.canvas)) {
-                        TableHeader(columns, state.sort, onSort = { onIntent(MembersIntent.SortBy(it)) })
+                        TableHeader(columns, state.sort, onSort = onSort)
                         HorizontalDivider(color = PoctosTheme.colors.line)
                     }
                 }
@@ -499,6 +507,27 @@ private fun ShowsItsFailure(failed: Boolean, list: LazyListState) {
     SideEffect {
         if (failed && !shown[0] && !list.canScrollBackward) list.requestScrollToItem(0)
         shown[0] = failed
+    }
+}
+
+/** Whether the next change of the order is one the user chose, and not a stored one that was read back. */
+private class NewSort {
+    var chosen = false
+}
+
+/**
+ * A new order begins at its top, which is what it was chosen for. A list keeps its first visible item where it is, so without
+ * this it stayed at the same machine, wherever that one stands now.
+ */
+@Composable
+private fun ShowsItsTop(newSort: NewSort, sort: MemberSort, list: LazyListState) {
+    val shown = remember { arrayOf(sort) }
+    // Before the layout that would keep the place, as in [ShowsItsFailure].
+    SideEffect {
+        if (shown[0] == sort) return@SideEffect
+        shown[0] = sort
+        if (newSort.chosen) list.requestScrollToItem(0)
+        newSort.chosen = false
     }
 }
 
@@ -566,9 +595,14 @@ private fun MemberLine(row: MemberRow, outdated: Boolean, selected: Boolean, tar
                 maxLines = detailLines(),
             )
             // Said with the row: a badge is a stop of its own, which would come after every machine.
-            Box(Modifier.clearAndSetSemantics {}) { StatusCell(row.status, outdated) }
+            Box(Modifier.clearAndSetSemantics {}) { StatusCell(row, outdated) }
         }
-        Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(18.dp))
+        Icon(
+            PoctosIcons.ChevronRight,
+            contentDescription = null,
+            tint = colors.textMuted,
+            modifier = Modifier.size(ChevronSize.scaledLikeText()),
+        )
     }
 }
 
@@ -593,8 +627,9 @@ private fun Modifier.memberTarget(selected: Boolean, onClick: () -> Unit): Modif
  */
 @Composable
 private fun TableHeader(columns: List<MemberColumn>, sort: MemberSort, onSort: (MemberColumn) -> Unit) {
+    val chevronRoom = ChevronGap + ChevronSize.scaledLikeText()
     Row(
-        Modifier.fillMaxWidth().testTag(MembersTags.HEADER).padding(start = CellInset, end = Dimensions.ScreenInset + ChevronRoom),
+        Modifier.fillMaxWidth().testTag(MembersTags.HEADER).padding(start = CellInset, end = Dimensions.ScreenInset + chevronRoom),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         columns.forEach { column ->
@@ -671,7 +706,7 @@ private fun TableRow(
         columns.forEach { column ->
             Box(Modifier.weight(weightOf(column, columns)).padding(horizontal = CellGap / 2).clearAndSetSemantics {}) {
                 when (column) {
-                    MemberColumn.STATUS -> StatusCell(row.status, outdated, reasonLines = NAME_LINES)
+                    MemberColumn.STATUS -> StatusCell(row, outdated, reasonLines = NAME_LINES)
                     MemberColumn.HOSTNAME -> UntrustedText(
                         machineName(member.hostname),
                         style = PoctosTheme.type.mono,
@@ -689,7 +724,7 @@ private fun TableRow(
             PoctosIcons.ChevronRight,
             contentDescription = null,
             tint = colors.textMuted,
-            modifier = Modifier.padding(start = ChevronRoom - 18.dp).size(18.dp),
+            modifier = Modifier.padding(start = ChevronGap).size(ChevronSize.scaledLikeText()),
         )
     }
 }
@@ -728,7 +763,7 @@ private fun statusWithReason(word: String, reason: String?): String =
         stringResource(Res.string.members_status_reason, word, said)
     }
 
-private fun spoken(value: String, allowLineBreaks: Boolean = false, maxLength: Int = UntrustedString.DEFAULT_MAX_LENGTH): String =
+internal fun spoken(value: String, allowLineBreaks: Boolean = false, maxLength: Int = UntrustedString.DEFAULT_MAX_LENGTH): String =
     UntrustedString.of(value, maxLength, allowLineBreaks).visibleText
 
 @Composable
@@ -796,7 +831,14 @@ private fun SortChoice(sort: MemberSort, layout: LayoutClass, onChoose: (MemberC
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Box(Modifier.size(20.dp.scaledLikeText())) {
-                        if (chosen) Icon(PoctosIcons.Check, contentDescription = null, tint = colors.text)
+                        if (chosen) {
+                            Icon(
+                                PoctosIcons.Check,
+                                contentDescription = null,
+                                tint = colors.text,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                     // The direction goes below a name that leaves it no room, rather than break inside a word.
                     FlowRow(
@@ -823,9 +865,9 @@ private fun SortChoice(sort: MemberSort, layout: LayoutClass, onChoose: (MemberC
 }
 
 @Composable
-private fun StatusCell(status: NodeStatus, outdated: Boolean, reasonLines: Int = detailLines()) {
-    if (outdated) return OutdatedStatus(status, reasonLines)
-    when (status) {
+private fun StatusCell(row: MemberRow, outdated: Boolean, reasonLines: Int = detailLines()) {
+    if (outdated) return OutdatedStatus(row, reasonLines)
+    when (val status = row.status) {
         NodeStatus.Loading -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ActivitySpinner(Modifier.size(14.dp.scaledLikeText()), color = PoctosTheme.colors.textMuted)
             Text(
@@ -835,25 +877,28 @@ private fun StatusCell(status: NodeStatus, outdated: Boolean, reasonLines: Int =
             )
         }
         is NodeStatus.Known -> StatusBadge(status.verdict.state, reason = status.verdict.reason, reasonLines = reasonLines)
-        is NodeStatus.Failed -> NodeFailure(status.failure)
+        is NodeStatus.Failed -> NodeFailure(status.failure, row.member)
     }
 }
 
 /** In few words, as the machine's own screen says the rest; what a server adds folds, the app's own few words never do. */
 @Composable
-private fun NodeFailure(failure: TalosFailure) =
-    FailureLine(failure, collapsedLines = if (failure.gaveNoAnswer) null else 2, text = failureShort(failure))
+private fun NodeFailure(failure: TalosFailure, member: ClusterMember) {
+    val of = stringResource(Res.string.members_failure_of, spoken(machineName(member.hostname)))
+    FailureLine(failure, folded = if (failure.gaveNoAnswer) null else Folded(2, of), text = failureShort(failure))
+}
 
 /**
  * A status from before a refresh that failed: the words of that answer, said to be old, with the glyph of what is not known,
  * whatever it was. A machine that gave no answer then either has nothing to look back on.
  */
 @Composable
-private fun OutdatedStatus(status: NodeStatus, reasonLines: Int) {
+private fun OutdatedStatus(row: MemberRow, reasonLines: Int) {
+    val status = row.status
     val words = when (status) {
         NodeStatus.Loading -> stringResource(Res.string.members_no_answer_yet)
         is NodeStatus.Known -> status.verdict.reason?.takeIf { it.isNotBlank() } ?: statusWord(status.verdict.state)
-        is NodeStatus.Failed -> if (status.isAnswer) failureShort(status.failure) else return NodeFailure(status.failure)
+        is NodeStatus.Failed -> if (status.isAnswer) failureShort(status.failure) else return NodeFailure(status.failure, row.member)
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         StatusGlyph(HealthState.UNKNOWN)
@@ -879,7 +924,7 @@ private fun MembersSkeleton() {
                         SkeletonLine(PoctosTheme.type.mono, Modifier.width(if (index == 0) 160.dp else 130.dp))
                         SkeletonLine(PoctosTheme.type.monoSmall, Modifier.width(200.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SkeletonBlock(CircleShape, Modifier.size(14.dp))
+                            SkeletonBlock(CircleShape, Modifier.size(14.dp.scaledLikeText()))
                             SkeletonLine(MaterialTheme.typography.labelMedium, Modifier.width(60.dp))
                         }
                     }
@@ -907,5 +952,6 @@ private val CellGap = 12.dp
 /** A text action's own padding before its label, so the label lines up with the hostnames below. */
 private val SortActionInset = 12.dp
 
-/** The room of a row's chevron, which the header keeps free so its columns stand over the cells. */
-private val ChevronRoom = 26.dp
+/** A row's chevron and the space before it, which the header keeps free so its columns stand over the cells. */
+private val ChevronGap = 8.dp
+private val ChevronSize = 18.dp

@@ -49,14 +49,14 @@ fun ageAgo(age: Duration): String {
 }
 
 /**
- * [ageAgo] of a moment on the wall clock, kept up to date. Null when the phone's clock is more than a minute behind [from]: it was set
- * back, and "just now" would be untrue of a write from yesterday.
+ * The age of a moment on the wall clock, kept up to date, for [ageAgo] and what a screen reader says of it. Null when the
+ * phone's clock is more than a minute behind [from]: it was set back, and "just now" would be untrue of a write from yesterday.
  */
 @Composable
-fun ageAgo(from: Instant): String? {
+fun ageOf(from: Instant): Duration? {
     val clock = LocalClock.current
     val now by produceState(clock.now(), clock) { ageTicker(clock).collect { value = it } }
-    return (now - from).takeIf { it.inWholeSeconds > -MINUTE }?.let { ageAgo(it) }
+    return (now - from).takeIf { it.inWholeSeconds > -MINUTE }
 }
 
 /** The wall clock ages are counted on. A picture of a screen has a fixed one. */

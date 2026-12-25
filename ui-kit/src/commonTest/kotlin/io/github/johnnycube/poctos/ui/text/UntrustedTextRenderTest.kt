@@ -3,6 +3,8 @@ package io.github.johnnycube.poctos.ui.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
+import io.github.johnnycube.poctos.ui.theme.PoctosColors
+import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -70,6 +72,12 @@ class UntrustedTextRenderTest {
         val spans = rendered.spanStyles.filter { it.item == marked }.map { rendered.text.substring(it.start, it.end) }
         assertEquals(listOf("error", "error"), spans)
         assertEquals("⁨error‹U+0000›error ok⁩", rendered.text)
+    }
+
+    /** The tint alone is about 2:1 against the ground: the weight says it too, as in a search. */
+    @Test
+    fun aMatchIsHeavierThanTheTextAroundIt() {
+        ThemeVariant.entries.forEach { assertEquals(FontWeight.SemiBold, matchSpan(PoctosColors.of(it)).fontWeight) }
     }
 
     /** Not even a filter that matches anything, or the words of the escape itself, puts the match tint under an escape. */

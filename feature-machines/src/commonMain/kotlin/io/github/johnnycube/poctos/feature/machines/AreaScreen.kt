@@ -111,6 +111,8 @@ import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
 import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
+import io.github.johnnycube.poctos.ui.spoken.spokenAmount
+import io.github.johnnycube.poctos.ui.spoken.spokenLine
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
@@ -201,8 +203,10 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
                         },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         below = {
+                            val machine = stringResource(Res.string.area_machine, machineName(route.hostname), route.node)
                             UntrustedText(
-                                stringResource(Res.string.area_machine, machineName(route.hostname), route.node),
+                                machine,
+                                spoken = spokenLine(machine),
                                 style = PoctosTheme.type.monoSmall,
                                 color = PoctosTheme.colors.textMuted,
                                 maxLines = detailLines(),
@@ -404,13 +408,19 @@ private fun NameLine(name: String, words: List<String>) {
  * A second line of what the node said, joined with dots; nothing when every part is empty. It wraps, unlike a list
  * row's detail: the details are what an area is opened for, and a speed or an MTU cut off at the end says nothing.
  * Each part is cut on its own first, so a long model or kind from the node cannot push the MTU, the speed or the
- * serial out of the lines it has.
+ * serial out of the lines it has. A screen reader gets every part whole, sizes and speeds with their units in words.
  */
 @Composable
 private fun DetailLine(parts: List<String>) {
-    val text = parts.filter { it.isNotBlank() }.joinToString(" · ") { capped(it) }
-    if (text.isNotEmpty()) {
-        UntrustedText(text, style = PoctosTheme.type.monoSmall, color = PoctosTheme.colors.textMuted, maxLines = DETAIL_LINES)
+    val shown = parts.filter { it.isNotBlank() }
+    if (shown.isNotEmpty()) {
+        UntrustedText(
+            shown.joinToString(" · ") { capped(it) },
+            style = PoctosTheme.type.monoSmall,
+            color = PoctosTheme.colors.textMuted,
+            maxLines = DETAIL_LINES,
+            spoken = shown.map { spokenAmount(it) }.joinToString(", "),
+        )
     }
 }
 

@@ -15,12 +15,17 @@ This is about poctos {{< version >}}.
 - **Status is never shown by colour alone.** Each of the six states, Ready, Progressing, Warning, Failed, Suspended
   and Unknown, has its own shape, and text stands beside it: the word of the state, or what the machine reports.
 - **Themes.** The app follows the light or dark setting of Android.
-- **Font size.** All text follows the font size you set in Android. Some parts around it do not grow yet; see below.
+- **Font size.** All text follows the font size you set in Android, and icons grow with it. At a large size the dock at
+  the bottom, the breadcrumb and the cluster tiles of the rail get higher, and names in them take a second line; on a
+  phone the machine then stands below the cluster in the dock. Text from a machine that is longer than its place ends
+  with **Show all**, and the hostname you type to confirm a write is always shown whole.
 - **Screen readers.** A status badge announces the word of its state, also when it shows what the machine reports.
   Loading indicators have a description. On a tablet, the headers of the member table are announced as headings
   with the way the list is sorted, and each row is read as one sentence, hostname and status first. A service that
-  is not healthy is read with the word for its state. While a sheet or a question is open, what lies behind it is
-  not read.
+  is not healthy is read with the word for its state. Sizes, speeds, times and ages are read in words, as
+  "3.2 gibibytes" or "9 minutes 41 seconds left". The filter of a log says its name also while it holds text, and
+  **Show all** says what it belongs to and whether it is open. When the first load of a screen fails, or a log does
+  not open, that is said. While a sheet or a question is open, what lies behind, beside and below it is not read.
 - **Keyboard.** In the member table Tab goes through the headers into the rows, and the arrow keys move from row to
   row and stop at the ends; Tab goes on from the list to the machine beside it.
 - **The place is kept.** A screen that opens gets the focus on its title, Back returns it to the row you came from, and
@@ -28,17 +33,24 @@ This is about poctos {{< version >}}.
 - **Keyboard focus.** The focused control has a ring of 2 dp in petrol, 4 dp outside the control.
 - **Selection.** The open machine in the list on a tablet has a 3 dp petrol bar at its start besides its tint, and
   "Every 30 s" shows an empty box while it is off and a check while it is on.
-- **Touch targets.** The design system sets 48 dp as the smallest touch target.
+- **Touch targets.** The design system sets 48 dp as the smallest touch target. The lines of a log are the one
+  exception, see below.
+- **Time to read.** The message after copying a log goes by itself after 10 seconds. It stays longer if you choose so in
+  Android under **Accessibility**, **Time to take action**. The time limits that protect something do not follow that
+  setting: the 10 minutes of the write window, the app lock and the 60 seconds after which a copy leaves the clipboard.
+- **A match of a log's filter** is set in semibold besides its tint.
 - **Reduced motion.** With animations turned off in Android, the activity bar and the spinner stand still and stay
   visible.
 - **Typeface.** Text is set in Atkinson Hyperlegible Next, addresses, logs and other values in JetBrains Mono.
 
 ### Known not to work yet
 
-This is known from reading the code. A repair is planned; no version is set for it.
-
-- **Fixed heights.** The dock at the bottom, the breadcrumb and, on a tablet, the cluster tiles of the
-  rail (56 dp) have a fixed height. They do not grow with the font size, so large text can be cut off.
+- **Log lines are denser than 48 dp.** A line of a log can be tapped to open it, and at the normal font size it is about
+  20 dp high. That is on purpose: a log is read as a page of many lines, and at 48 dp a phone would show about a dozen of
+  them. Every line is a button of its own for a screen reader, and with a keyboard the arrow keys go from line to line.
+- **Names in the dock and the rail** take two lines at most, also at a large font size, so a very long one ends in an
+  ellipsis there. The rail stands at the side of a tablet and of a phone held sideways with large text. A screen reader
+  says the whole name, and the title of the machine shows it.
 
 ### Checked, and not checked yet
 

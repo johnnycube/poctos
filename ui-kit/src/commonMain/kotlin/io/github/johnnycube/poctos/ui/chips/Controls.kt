@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.input.onSecondaryClick
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -84,10 +85,10 @@ fun ContextChip(
             color = if (selected) colors.selected else Color.Transparent,
             contentColor = colors.text,
             // The chip's description says it all; the drawn text would only repeat it.
-            modifier = Modifier.height(38.dp).clearAndSetSemantics {},
+            modifier = Modifier.heightIn(min = 38.dp).clearAndSetSemantics {},
         ) {
             Row(
-                modifier = Modifier.indication(interactions, LocalIndication.current).padding(horizontal = 10.dp),
+                modifier = Modifier.indication(interactions, LocalIndication.current).padding(horizontal = 10.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 content = content,
@@ -109,7 +110,7 @@ fun Modifier.actionUnderline(color: Color): Modifier = drawBehind {
 /**
  * A square icon button with a 48dp target. A pointer on it or the keyboard focus shows [description] as its tooltip.
  * [spoken] says more to a screen reader where two such buttons can be on one screen, as "Refresh talos-worker-2"; it
- * contains the words of [description], which voice control asks for.
+ * contains the words of [description], which voice control asks for. The icon grows with the font as far as the target has room.
  */
 @Composable
 fun IconAction(
@@ -138,6 +139,6 @@ fun IconAction(
             .semantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(minOf(22.dp.scaledLikeText(), size - 8.dp)))
     }
 }

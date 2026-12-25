@@ -18,6 +18,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_description
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_paused
+import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_paused_spoken
 import io.github.johnnycube.poctos.feature.machines.resources.auto_refresh_paused_state
 import io.github.johnnycube.poctos.feature.machines.resources.refresh
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_named
@@ -28,6 +29,7 @@ import io.github.johnnycube.poctos.ui.failure.failureAdvice
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusPlace
+import io.github.johnnycube.poctos.ui.spoken.spokenAs
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
@@ -102,7 +104,7 @@ fun AutoRefreshPaused(modifier: Modifier = Modifier) {
         stringResource(Res.string.auto_refresh_paused),
         style = MaterialTheme.typography.bodySmall,
         color = PoctosTheme.colors.textMuted,
-        modifier = modifier,
+        modifier = modifier.spokenAs(stringResource(Res.string.auto_refresh_paused_spoken)),
     )
 }
 
@@ -124,10 +126,13 @@ fun FailureBlock(
     }
 }
 
+/** A text folded to [lines]; [of] is what its "Show all" belongs to, for a screen reader: "the failure of talos-worker-1". */
+class Folded(val lines: Int, val of: String)
+
 /**
  * The failure sentence with the failed glyph; for a screen, a section or a row that cannot answer. It is shown whole,
- * at any font size, unless [collapsedLines] is given: then, for a row with little room, it folds to that many lines
- * and offers "Show all". Whole means past [UntrustedText]'s usual 256 code points: the gateway lets 300 characters of
+ * at any font size, unless it is [folded]: then, for a row with little room, it folds to that many lines and offers
+ * "Show all". Whole means past [UntrustedText]'s usual 256 code points: the gateway lets 300 characters of
  * a server's message through, and the sentence around it adds more; the end of an x509 chain says what to fix.
  * [text] is the failure in the words that fit the place.
  */
@@ -135,14 +140,14 @@ fun FailureBlock(
 fun FailureLine(
     failure: TalosFailure,
     modifier: Modifier = Modifier,
-    collapsedLines: Int? = null,
+    folded: Folded? = null,
     text: String = failureText(failure),
 ) {
     val state = if (failure.gaveNoAnswer) HealthState.UNKNOWN else HealthState.FAILED
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(state, Modifier.padding(top = 2.dp))
         val style = MaterialTheme.typography.bodyMedium
-        if (collapsedLines == null) {
+        if (folded == null) {
             UntrustedText(
                 text,
                 style = style,
@@ -152,7 +157,7 @@ fun FailureLine(
                 maxLength = EXPANDABLE_MAX_LENGTH,
             )
         } else {
-            ExpandableUntrustedText(text, collapsedLines, style = style, color = PoctosTheme.colors.text)
+            ExpandableUntrustedText(text, folded.lines, folded.of, style = style, color = PoctosTheme.colors.text)
         }
     }
 }

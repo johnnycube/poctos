@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -409,7 +413,7 @@ private fun ClusterLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(PoctosIcons.Cluster, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(20.dp))
+        Icon(PoctosIcons.Cluster, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(20.dp.scaledLikeText()))
         val remove = @Composable {
             // An action inside a row: an outlined slab, never an underline, so it is told from the row by its form. A
             // screen reader hears which cluster it removes; the name is shown with its escapes, as on screen.
@@ -533,6 +537,8 @@ fun RemovalQuestion(
         placement = OverlayPlacement.forPalette(layoutClass),
         onDismiss = { onIntent(ShellIntent.CancelRemoval) },
         modifier = Modifier.onFocusChanged { focusInside.value = it.hasFocus },
+        // Over the whole window, whose edges the bars and the camera take part of.
+        clear = WindowInsets.systemBars.union(WindowInsets.displayCutout),
     ) {
         Text(
             stringResource(Res.string.home_remove_body),
@@ -590,7 +596,12 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (listLost) ListLost(onIntent)
-                Icon(PoctosIcons.Cluster, contentDescription = null, tint = PoctosTheme.colors.textMuted, modifier = Modifier.size(32.dp))
+                Icon(
+                    PoctosIcons.Cluster,
+                    contentDescription = null,
+                    tint = PoctosTheme.colors.textMuted,
+                    modifier = Modifier.size(32.dp.scaledLikeText()),
+                )
                 Text(
                     stringResource(Res.string.home_empty_title),
                     style = MaterialTheme.typography.headlineSmall,

@@ -12,12 +12,35 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
+import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
+import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ContextRailTest {
     private fun badge(name: String) = ClusterBadge(ClusterId("id-$name"), name, RoleAdvice.READ_ONLY, listOf("os:reader"))
+
+    /** At a large font the name takes a second line and the tile grows with it; the normal size keeps its form. */
+    @Test
+    fun aTileGrowsWithTheFont() {
+        fun height(name: String, fontScale: Float): Int {
+            var found = 0
+            ScreenshotMatrix.render(ScreenshotVariant(ScreenshotSize.EXPANDED, ScreenshotTheme.DARK), fontScale = fontScale, content = {
+                ContextRail(ContextBarState(), RailState(listOf(badge(name))), ContextBarActions())
+            }) { found = onNodeWithTag(ContextTags.railCluster(name)).fetchSemanticsNode().size.height }
+            return found
+        }
+        assertEquals(56, height("garage-admin", 1f))
+        val one = height("lab", 2f)
+        val two = height("garage-admin", 2f)
+        assertTrue(two > one, "$one with a short name, $two with a long one")
+        assertEquals(two, height("a-rather-long-context-name", 2f), "never more than two lines")
+    }
 
     /**
      * A cluster removed above the focused tile, for example on Home's Manage beside the rail: the focus stays on the

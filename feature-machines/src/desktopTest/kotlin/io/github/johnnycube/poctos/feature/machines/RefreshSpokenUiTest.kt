@@ -162,6 +162,78 @@ class RefreshSpokenUiTest {
         return said
     }
 
+    private fun spokenAfterLoading(content: @Composable (loading: Boolean, answers: Int) -> Unit): List<String> {
+        val said = mutableListOf<String>()
+        runDesktopComposeUiTest(width = 400, height = 900) {
+            mainClock.autoAdvance = false
+            var loading by mutableStateOf(true)
+            var answers by mutableStateOf(0)
+            var shown by mutableStateOf(true)
+            setContent { PoctosTheme { if (shown) content(loading, answers) } }
+            mainClock.advanceTimeBy(1_000)
+            said += said()
+            loading = false
+            answers = 1
+            mainClock.advanceTimeBy(1_000)
+            said += said()
+            mainClock.advanceTimeBy(5_000)
+            // Another screen came over it, and Back shows the same failure again: that is no news.
+            shown = false
+            mainClock.advanceTimeBy(100)
+            shown = true
+            mainClock.advanceTimeBy(1_000)
+            said += said()
+        }
+        return said
+    }
+
+    /** "Loading this machine", and then nothing: the failure is what the user waits for, so it is said, once. */
+    @Test
+    fun aFirstLoadThatFailsIsSaidOnce() {
+        for ((failure, sentence) in listOf(
+            TalosFailure.PermissionDenied("not authorized") to "Loading was refused: the certificate's roles do not allow it",
+            TalosFailure.Unauthenticated to "Loading was refused: the node rejected the client certificate",
+            TalosFailure.Protocol("not a list") to "Loading failed",
+            TalosFailure.Timeout to "Loading got no answer",
+        )) {
+            val no = Outcome.Failure(failure)
+            val down = MachineDetail(no, no, no, no, no, EtcdDetail(no, no))
+            val screens = listOf<@Composable (Boolean, Int) -> Unit>(
+                { loads, answers ->
+                    val list = if (loads) MachineSamples.membersLoading else MembersState(loading = false, failure = failure)
+                    MembersScreen(list.copy(answers = answers), {})
+                },
+                { loads, answers ->
+                    val machine = MachineSamples.controlPlane.copy(loading = loads, detail = down.takeIf { !loads }, answers = answers)
+                    MachineScreen(machine, {})
+                },
+                { loads, answers ->
+                    val disks = MachineSamples.disks.copy(
+                        loading = loads,
+                        content = null,
+                        failure = failure.takeIf {
+                            !loads
+                        },
+                        answers = answers,
+                    )
+                    AreaScreen(disks, {})
+                },
+            )
+            screens.forEachIndexed { index, screen -> assertEquals(listOf(sentence), spokenAfterLoading(screen), "screen $index") }
+        }
+    }
+
+    /** The answer itself is what the user came to read. */
+    @Test
+    fun aFirstLoadThatSucceedsSaysNothing() {
+        assertEquals(
+            emptyList(),
+            spokenAfterLoading { loads, answers ->
+                MembersScreen((if (loads) MachineSamples.membersLoading else healthy).copy(answers = answers), {})
+            },
+        )
+    }
+
     /** Every part was refused for the role: that is an answer, and no refresh that went well either. */
     @Test
     fun aRefusalIsSaidAsOne() {

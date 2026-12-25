@@ -329,6 +329,9 @@ private fun KeepsPlace(list: LazyListState, place: LogPlace, rows: List<LogRow?>
 /**
  * A line of the node, in the terminal face: untrusted, cut for the row at [ROW_LENGTH], opened whole by a tap. A wrapped
  * line hangs its continuation by [HANGING_INDENT], so where one line ends and the next begins stays visible.
+ *
+ * Its target is as high as its text, about 20 dp, and not the 48 dp of every other one: a log is read as a page, and at 48 dp a
+ * phone would show a dozen lines. The spec says so under "Logs", the site under "Touch targets".
  */
 @Composable
 private fun LineRow(row: LogRow.Line, wrap: Boolean, highlight: Regex?, onIntent: (LogsIntent) -> Unit, modifier: Modifier) {
@@ -338,7 +341,7 @@ private fun LineRow(row: LogRow.Line, wrap: Boolean, highlight: Regex?, onIntent
     Row(
         modifier
             .focusRing(PoctosTheme.colors.accent, RectangleShape, outset = 0.dp)
-            .clickable(onClickLabel = open) { onIntent(LogsIntent.OpenLine(row)) }
+            .clickable(onClickLabel = open, role = Role.Button) { onIntent(LogsIntent.OpenLine(row)) }
             .padding(horizontal = Dimensions.ScreenInset, vertical = 2.dp),
     ) {
         UntrustedText(
@@ -404,7 +407,7 @@ private fun FollowPill(newLines: Int, onClick: () -> Unit, modifier: Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(PoctosIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(PoctosIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
             Text(
                 if (newLines > 0) {
                     pluralStringResource(Res.plurals.logs_new_lines, newLines, newLines)

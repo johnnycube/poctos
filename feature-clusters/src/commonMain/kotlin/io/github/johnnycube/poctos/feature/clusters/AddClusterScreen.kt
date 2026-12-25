@@ -70,6 +70,7 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_count
 import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_title
 import io.github.johnnycube.poctos.feature.clusters.resources.add_endpoint_dialled
 import io.github.johnnycube.poctos.feature.clusters.resources.add_endpoint_dialled_https
+import io.github.johnnycube.poctos.feature.clusters.resources.add_failure_of
 import io.github.johnnycube.poctos.feature.clusters.resources.add_field_ca
 import io.github.johnnycube.poctos.feature.clusters.resources.add_field_endpoints
 import io.github.johnnycube.poctos.feature.clusters.resources.add_field_key
@@ -144,7 +145,7 @@ import io.github.johnnycube.poctos.ui.keys.offersKeys
 import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
-import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
+import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.WholeUntrustedText
@@ -224,15 +225,14 @@ fun AddClusterScreen(
 
 @Composable
 private fun FailureText(failure: TalosFailure) {
-    UntrustedText(
+    // Up to the gateway's 300 characters of a server's message and the sentence around it.
+    ExpandableUntrustedText(
         failureText(failure),
+        collapsedLines = 6,
+        of = stringResource(Res.string.add_failure_of),
         style = MaterialTheme.typography.bodyMedium,
         color = PoctosTheme.colors.status(HealthState.FAILED),
-        maxLines = 6,
-        allowLineBreaks = true,
-        // Up to the gateway's 300 characters of a server's message and the sentence around it.
-        maxLength = EXPANDABLE_MAX_LENGTH,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        textModifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 
@@ -583,7 +583,7 @@ private fun ReviewCard(context: ContextPreview) {
             }
             if (certificate != null) {
                 certificate.commonName?.let { name ->
-                    Field(stringResource(Res.string.add_field_subject)) { UntrustedText("CN=$name", style = PoctosTheme.type.mono) }
+                    Field(stringResource(Res.string.add_field_subject)) { WholeUntrustedText("CN=$name", style = PoctosTheme.type.mono) }
                 }
                 certificate.notAfter?.let { notAfter ->
                     Field(stringResource(Res.string.add_field_valid)) {

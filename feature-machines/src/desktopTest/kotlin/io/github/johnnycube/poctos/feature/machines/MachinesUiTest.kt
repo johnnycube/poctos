@@ -1,5 +1,6 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +11,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -34,6 +36,7 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.LogSource
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.UnmetCondition
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -160,6 +163,56 @@ class MachinesUiTest {
             services.assertIsDisplayed()
             val status = onNodeWithTag(MachineTags.STATUS).performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
             assertTrue(services.getUnclippedBoundsInRoot().left >= status.right, "two columns")
+        }
+    }
+
+    /** The short forms on the screen in words, beside what is drawn. */
+    @Test
+    fun aMachineIsSaidInWords() {
+        val state = MachineSamples.controlPlane
+        val detail = state.detail!!
+        val memory = (detail.memory as Outcome.Success).value
+        val etcd = (detail.etcd!!.status as Outcome.Success).value
+        val load = (detail.load as Outcome.Success).value
+        fun words(bytes: Long) = Format.bytes(bytes).replace("GiB", "gibibytes").replace("MiB", "mebibytes").replace("KiB", "kibibytes")
+        ScreenshotMatrix.render(compact, height = 4000, content = {
+            Column {
+                AutoRefreshPaused()
+                MachineScreen(state, {})
+            }
+        }) {
+            for (said in listOf(
+                "control plane, ${state.route.node}",
+                "${words(memory.usedBytes)} of ${words(memory.totalBytes)} used (${Format.percent(memory.usedFraction)})",
+                "Load ${Format.load(load.load1)}, ${Format.load(load.load5)}, ${Format.load(load.load15)}",
+                "Database ${words(etcd.dbSizeBytes)}, ${words(etcd.dbSizeInUseBytes)} in use",
+                "Every 30 seconds is paused until a refresh gets an answer.",
+            )) {
+                onNodeWithContentDescription(said).assertExists()
+            }
+            onNodeWithText("control plane · ${state.route.node}").assertExists()
+        }
+    }
+
+    /** What keeps a machine from being ready, and what etcd complains of, are the machine's words and can be long. */
+    @Test
+    fun aLongConditionAndALongEtcdErrorOfferTheRest() {
+        val state = MachineSamples.controlPlane
+        val detail = state.detail!!
+        val long = "the kubelet did not answer its health check and will be asked again; ".repeat(6)
+        val status = (detail.status as Outcome.Success).value.copy(
+            ready = false,
+            unmetConditions = listOf(UnmetCondition("nodeReady", long)),
+        )
+        val etcd = detail.etcd!!
+        val alarmed = (etcd.status as Outcome.Success).value.copy(errors = listOf(long, "again: $long"))
+        val troubled = state.copy(
+            detail = detail.copy(status = Outcome.Success(status), etcd = etcd.copy(status = Outcome.Success(alarmed))),
+        )
+        ScreenshotMatrix.render(compact, height = 6000, width = 320, fontScale = 2f, content = { MachineScreen(troubled, {}) }) {
+            for (said in listOf("Show all of the condition nodeReady", "Show all of etcd error 1", "Show all of etcd error 2")) {
+                onNodeWithContentDescription(said).assertHasClickAction()
+            }
         }
     }
 

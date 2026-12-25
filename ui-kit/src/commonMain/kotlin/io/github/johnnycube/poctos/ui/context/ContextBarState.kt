@@ -16,6 +16,7 @@ import io.github.johnnycube.poctos.ui.resources.role_advice_none
 import io.github.johnnycube.poctos.ui.resources.role_advice_reader
 import io.github.johnnycube.poctos.ui.resources.role_advice_unknown
 import io.github.johnnycube.poctos.ui.resources.write_window_description
+import io.github.johnnycube.poctos.ui.spoken.spokenTimeLeft
 import io.github.johnnycube.poctos.ui.text.UntrustedString
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
@@ -88,7 +89,7 @@ private fun spokenName(name: String): String = UntrustedString.of(name).visibleT
 internal fun clusterDescription(cluster: ClusterBadge, tag: String): String {
     val described = stringResource(Res.string.context_cluster_description, spokenName(cluster.name), roleAdviceText(cluster.advice))
     val window = cluster.writeWindowLeft ?: return described
-    return described + ", " + stringResource(Res.string.write_window_description, heldWhileRead(tag, windowClock(window)))
+    return described + ", " + stringResource(Res.string.write_window_description, heldWhileRead(tag, spokenTimeLeft(window)))
 }
 
 /** `9:41`: minutes and seconds of a write window. Rounded up, so it never shows 0:00 while the window is open. */

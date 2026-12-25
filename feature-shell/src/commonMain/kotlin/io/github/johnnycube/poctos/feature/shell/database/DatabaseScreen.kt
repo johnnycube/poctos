@@ -3,10 +3,14 @@ package io.github.johnnycube.poctos.feature.shell.database
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -177,6 +181,8 @@ private fun StartOverQuestion(onIntent: (DatabaseIntent) -> Unit) {
         title = stringResource(Res.string.database_start_over_title),
         placement = OverlayPlacement.forPalette(LocalLayoutClass.current),
         onDismiss = { onIntent(DatabaseIntent.KeepAll) },
+        // Over the whole window, whose edges the bars and the camera take part of.
+        clear = WindowInsets.systemBars.union(WindowInsets.displayCutout),
     ) {
         Text(
             stringResource(Res.string.database_start_over_body),

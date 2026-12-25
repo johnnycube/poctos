@@ -20,6 +20,8 @@
     <!-- A machine's status from before a refresh that failed: "Last answer: Ready". -->
     <string name="members_last_answer">Last answer: %1$s</string>
     <string name="members_no_answer_yet">No answer yet</string>
+    <!-- What a screen reader says a "Show all" belongs to: "Show all of the failure of talos-worker-1". -->
+    <string name="members_failure_of">the failure of %1$s</string>
     <string name="machine_control_plane">control plane</string>
     <string name="machine_worker">worker</string>
     <string name="machine_unknown_type">unknown role</string>
@@ -49,10 +51,16 @@
     <string name="refresh_denied">The refresh was refused: the certificate's roles do not allow it</string>
     <string name="refresh_rejected">The refresh was refused: the node rejected the client certificate</string>
     <string name="refresh_error">The refresh failed</string>
+    <!-- The first load of a screen that brought nothing: what a screen reader says after "Loading this machine". -->
+    <string name="load_failed">Loading got no answer</string>
+    <string name="load_denied">Loading was refused: the certificate's roles do not allow it</string>
+    <string name="load_rejected">Loading was refused: the node rejected the client certificate</string>
+    <string name="load_error">Loading failed</string>
     <string name="auto_refresh">Every 30 s</string>
     <string name="auto_refresh_description">Refresh %1$s every 30 seconds while this screen is open</string>
     <string name="auto_refresh_paused_state">Paused</string>
     <string name="auto_refresh_paused">Every 30 s is paused until a refresh gets an answer.</string>
+    <string name="auto_refresh_paused_spoken">Every 30 seconds is paused until a refresh gets an answer.</string>
 
     <!-- Machine. -->
     <string name="machine_loading">Loading this machine</string>
@@ -70,6 +78,10 @@
     <string name="machine_services_none">This node runs no services it reports.</string>
     <!-- Said for a service row: "Open the log of kubelet". -->
     <string name="machine_service_open_log">Open the log of %1$s</string>
+    <!-- What a "Show all" belongs to: "Show all of the message of kubelet". -->
+    <string name="machine_service_message_of">the message of %1$s</string>
+    <string name="machine_condition_of">the condition %1$s</string>
+    <string name="machine_etcd_error_of">etcd error %1$s</string>
     <string name="machine_logs">Logs</string>
     <string name="machine_kernel_log">Kernel log</string>
     <string name="machine_kernel_log_hint">The kernel's messages, as dmesg shows them. A service's log opens from its row under Services.</string>
@@ -93,6 +105,13 @@
     <!-- "The machines run more than one Talos version: v1.14.6 on 1, v1.14.7 on 3." -->
     <string name="notice_version_skew">The machines run more than one Talos version: %1$s.</string>
     <string name="notice_version_skew_item">%1$s on %2$s</string>
+    <!-- What a "Show all" belongs to: "Show all of the notice on the CA". -->
+    <string name="notice_certificate_of">the notice on the client certificate</string>
+    <string name="notice_ca_of">the notice on the CA</string>
+    <string name="notice_unusable_entries_of">the entries left out</string>
+    <string name="notice_version_skew_of">the Talos versions</string>
+    <string name="health_finding_of">the finding of %1$s</string>
+    <string name="health_finding_of_cluster">the finding</string>
     <string name="health_title">Cluster health</string>
     <!-- Said by a screen reader when the health changed: "Cluster health: Unknown, 2 of 3 machines ready". -->
     <string name="health_changed">Cluster health: %1$s, %2$s</string>
@@ -116,6 +135,9 @@
     <string name="health_etcd_quorum_unknown">Whether etcd has its quorum cannot be judged: %1$s of %2$s control plane nodes did not answer, and no voting member did.</string>
     <string name="health_show_all">Show all %1$s</string>
     <string name="health_show_fewer">Show fewer</string>
+    <!-- The same two for a screen reader. -->
+    <string name="health_show_all_findings">Show all %1$s findings</string>
+    <string name="health_show_fewer_findings">Show fewer findings</string>
 
     <!-- The way to the same cluster in pock8s, above the machines. The address follows its label on a line of its own. -->
     <string name="bridge_title">Kubernetes API</string>
@@ -208,6 +230,8 @@
     <string name="write_busy_hidden">A %1$s of this machine is under way. No other write until poctos has seen how it ended, or for about 10 minutes.</string>
     <string name="write_hold_now">Sent just now. This lasts %1$d minutes at most.</string>
     <string name="write_hold_time">Sent %1$d min ago. This lasts %2$d min more at most.</string>
+    <!-- The same for a screen reader: "Sent 3 minutes ago. This lasts 7 minutes more at most." -->
+    <string name="write_hold_time_spoken">Sent %1$s. This lasts %2$s more at most.</string>
     <string name="write_hold">A %1$s was sent to this machine. No other write until poctos has seen the machine back.</string>
     <string name="write_ended_hidden">Show progress says what poctos saw of the last %1$s.</string>
     <string name="write_show_progress">Show progress</string>
@@ -246,6 +270,11 @@
     <string name="write_progress_title_shutdown">Shutdown</string>
     <!-- Under the title: the machine and its cluster, "talos-worker-2 · homelab". -->
     <string name="write_progress_machine">%1$s · %2$s</string>
+    <!-- What a "Show all" belongs to: "Show all of the current step". -->
+    <string name="write_progress_machine_of">the machine and its cluster</string>
+    <string name="write_progress_result_of">the state of the write</string>
+    <string name="write_progress_step_of">the current step</string>
+    <string name="write_progress_late_of">the note on the delay</string>
     <string name="write_progress_sending">Sending the %1$s to %2$s…</string>
     <string name="write_progress_started">%1$s of %2$s started.</string>
     <string name="write_progress_refused">%1$s refused the %2$s. Nothing happened.</string>

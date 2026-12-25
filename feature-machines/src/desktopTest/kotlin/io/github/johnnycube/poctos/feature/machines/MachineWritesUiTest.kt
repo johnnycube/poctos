@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,6 +31,7 @@ import io.github.johnnycube.poctos.domain.model.NotSentReason
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.usecase.write.EtcdRisk
 import io.github.johnnycube.poctos.domain.usecase.write.FollowState
+import io.github.johnnycube.poctos.domain.usecase.write.FollowStep
 import io.github.johnnycube.poctos.domain.usecase.write.WindowRequest
 import io.github.johnnycube.poctos.domain.usecase.write.WritePlan
 import io.github.johnnycube.poctos.feature.machines.resources.Res
@@ -42,6 +45,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import io.github.johnnycube.poctos.ui.testing.assertWholeContaining
+import io.github.johnnycube.poctos.ui.text.UntrustedTextCut
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import io.github.johnnycube.poctos.ui.time.LocalClock
@@ -190,7 +194,7 @@ class MachineWritesUiTest {
         mainClock.advanceTimeBy(500)
         assertEquals(emptyList(), said(), "the screen reader drops what comes with the window")
         mainClock.advanceTimeBy(1_000)
-        assertEquals(listOf("Write window open, 9:12 left."), said())
+        assertEquals(listOf("Write window open, 9 minutes 12 seconds left."), said())
         repeat(6) { second ->
             state = state.copy(access = state.access!!.copy(windowLeft = 9.minutes + (11 - second).seconds))
             mainClock.advanceTimeBy(1_000)
@@ -213,7 +217,7 @@ class MachineWritesUiTest {
             mainClock.advanceTimeBy(500)
             assertEquals(emptyList(), said(), "opening $round, at once")
             mainClock.advanceTimeBy(1_000)
-            assertEquals(listOf("Write window open, ${left.inWholeMinutes}:00 left."), said(), "opening $round")
+            assertEquals(listOf("Write window open, ${left.inWholeMinutes} minutes left."), said(), "opening $round")
             state = WriteSamples.closed
             mainClock.advanceTimeBy(500)
             assertEquals(emptyList(), said(), "closed $round")
@@ -240,6 +244,7 @@ class MachineWritesUiTest {
             }
         }
         onNodeWithText("Last write to this machine: reboot 3 min ago, accepted.").assertExists()
+        onNodeWithContentDescription("Last write to this machine: reboot 3 minutes ago, accepted.").assertExists()
         now = at + 41.days
         state = WriteSamples.afterUnknown
         waitForIdle()
@@ -314,6 +319,48 @@ class MachineWritesUiTest {
         }
     }
 
+    /** A hostname of 253 characters at twice the font size: the sentence folds, and the rest of it is one press away. */
+    @Test
+    fun aSentenceOfTheProgressIsNeverCutWithoutAWayToTheRest() {
+        val host = List(4) { "a".repeat(60) }.joinToString(".")
+        val progress = WriteSamples.leaving.progress!!
+        val follow = progress.follow!!.copy(step = FollowStep.SETTLING, late = true)
+        val late = WriteSamples.leaving.copy(progress = progress.copy(follow = follow))
+        for (state in listOf(
+            WriteSamples.sending,
+            WriteSamples.leaving,
+            WriteSamples.refused,
+            WriteSamples.unknown,
+            WriteSamples.noRestartSeen,
+            late,
+        )) {
+            val long = state.copy(route = state.route.copy(hostname = host))
+            ScreenshotMatrix.render(
+                ScreenshotVariant(
+                    ScreenshotSize.COMPACT,
+                    ScreenshotTheme.DARK,
+                ),
+                width = 320,
+                fontScale = 2f,
+                content = {
+                    MachineWriteOverlay(long, {}, OverlayPlacement.BOTTOM_SHEET)
+                },
+            ) {
+                val cut = onAllNodes(
+                    SemanticsMatcher.expectValue(UntrustedTextCut, true),
+                    useUnmergedTree = true,
+                ).fetchSemanticsNodes().size
+                val buttons = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).fetchSemanticsNodes()
+                val more = buttons.size
+                assertTrue(cut > 0 || state == WriteSamples.noRestartSeen, "nothing is long here")
+                assertEquals(cut, more, "texts cut, and buttons that show the rest")
+                val names = buttons.map { it.config[SemanticsProperties.ContentDescription].joinToString() }
+                assertEquals(names.distinct(), names, "each says what it belongs to")
+                if (state == late) assertEquals(4, more, "the machine, the answer, the step and the delay")
+            }
+        }
+    }
+
     /** Each sentence of the progress is said by itself, so a step does not bring the first sentence again. */
     @Test
     fun aStepOfTheProgressIsSaidAlone() = runDesktopComposeUiTest(width = 400, height = 900) {
@@ -349,6 +396,7 @@ class MachineWritesUiTest {
         state = WriteSamples.leavingHidden
         waitForIdle()
         onNodeWithText("Sent 3 min ago. This lasts 7 min more at most.").assertExists()
+        onNodeWithContentDescription("Sent 3 minutes ago. This lasts 7 minutes more at most.").assertExists()
         assertEquals(first, spoken(), "the same node with the same words: nothing to announce")
     }
 

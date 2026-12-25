@@ -40,6 +40,7 @@ import io.github.johnnycube.poctos.ui.testing.assertWhole
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -157,6 +158,39 @@ class MembersTableUiTest {
         val state = MachineSamples.membersHealthy.copy(rows = MachineSamples.membersHealthy.rows.map { it.copy(status = down) })
         ScreenshotMatrix.render(compact, height = 3000, width = 320, fontScale = 2f, content = { MembersScreen(state, {}) }) {
             assertEquals(0, onAllNodesWithText("Show all", useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
+    }
+
+    /** The order is another one, so its top is what was asked for: the machine that was in view is anywhere now. */
+    @Test
+    fun aNewSortShowsTheTopOfTheList() {
+        for (variant in listOf(compact, medium)) {
+            val list = LazyListState()
+            var state by mutableStateOf(MachineSamples.membersHealthy.copy(rows = MachineSamples.manyRows))
+            val onIntent: (MembersIntent) -> Unit = { intent ->
+                if (intent is MembersIntent.SortBy) {
+                    val sort = state.sort.by(intent.column)
+                    state = state.copy(sort = sort, rows = sort.sorted(state.rows))
+                }
+            }
+            ScreenshotMatrix.render(variant, content = { MembersScreen(state, onIntent, listState = list) }) {
+                fun scrolled() = list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0
+                runOnIdle { list.requestScrollToItem(20) }
+                waitForIdle()
+                assertTrue(scrolled())
+                // Another answer in the same order leaves the list where it is.
+                state = state.copy(answers = state.answers + 1)
+                waitForIdle()
+                assertTrue(scrolled(), "$variant, after a refresh")
+                if (variant == compact) {
+                    onNodeWithTag(MembersTags.SORT).performClick()
+                    onNodeWithTag(MembersTags.sortChoice(MemberColumn.HOSTNAME)).performClick()
+                } else {
+                    onNodeWithTag(MembersTags.header(MemberColumn.HOSTNAME)).performClick()
+                }
+                waitForIdle()
+                assertFalse(scrolled(), "$variant, after a new sort")
+            }
         }
     }
 

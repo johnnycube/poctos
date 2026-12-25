@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -102,7 +103,9 @@ fun WriteConfirmation(
                         friction.hostname,
                         style = PoctosTheme.type.code,
                         maxLength = 253,
-                        maxLines = 2,
+                        // Whole at any font size: it is compared letter by letter, and the end is often what differs.
+                        maxLines = Int.MAX_VALUE,
+                        overflow = TextOverflow.Clip,
                         allowLineBreaks = false,
                         modifier = Modifier.onSizeChanged { nameHeight = it.height },
                     )
@@ -250,8 +253,11 @@ private val NameGap = 8.dp
 /** An action and a hostname of Talos's 63 characters, with the count of what was cut beyond this. */
 private const val MAX_ACTION_LABEL = 80
 
-/** The whole name, however narrow the button: it says which machine, and an ellipsis would hide the part that differs. */
-private const val MAX_ACTION_LINES = 10
+/**
+ * A line for every letter, so that the whole name is there however narrow the button and large the font: it says which
+ * machine, and an ellipsis would hide the part that differs.
+ */
+private const val MAX_ACTION_LINES = MAX_ACTION_LABEL
 
 /** The hostname field, for tests that type into it. */
 const val TYPED_FIELD_TAG: String = "write-typed-hostname"

@@ -12,6 +12,10 @@ import androidx.compose.runtime.snapshotFlow
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.feature.machines.resources.Res
+import io.github.johnnycube.poctos.feature.machines.resources.load_denied
+import io.github.johnnycube.poctos.feature.machines.resources.load_error
+import io.github.johnnycube.poctos.feature.machines.resources.load_failed
+import io.github.johnnycube.poctos.feature.machines.resources.load_rejected
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_denied
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_done
 import io.github.johnnycube.poctos.feature.machines.resources.refresh_error
@@ -53,9 +57,9 @@ internal class AskedRefresh {
 
 /**
  * What the last answer of a screen comes to: [key] tells two apart, [sentence] says it when it changed, null for nothing. A
- * [failed] one is said again to who asked again.
+ * [failed] one is said again to who asked again. [firstLoad] says it of a screen that never had an answer.
  */
-internal data class Verdict(val key: String, val sentence: String?, val failed: Boolean = false)
+internal data class Verdict(val key: String, val sentence: String?, val failed: Boolean = false, val firstLoad: String? = null)
 
 /**
  * Which changes are news: each one once, but a cluster in which something comes and goes must not talk at every poll. Two
@@ -99,7 +103,8 @@ internal class News {
  * Says that a refresh the user asked for goes on, with [progress], once it took longer than [SLOW]; and what a refresh
  * brought, in one sentence at most: a [verdict] that differs from the one before ([News]), whoever
  * refreshed, as a machine that stopped answering; else, only when the user asked, that it is done. The first answer of a
- * visit is what the user came to read, so it is not said; a poll that finds nothing new is silent. [answers] counts the
+ * visit is what the user came to read, so it is not said, unless it is a failure that ends the first load: "Loading" was said,
+ * and nothing would follow. A poll that finds nothing new is silent. [answers] counts the
  * refreshes that ended, so a refresh is never called done before it began.
  */
 @Composable
@@ -113,14 +118,19 @@ internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Bo
     }
     val done by rememberUpdatedState(stringResource(Res.string.refresh_done))
     val now by rememberUpdatedState(Triple(busy, answers, verdict))
+    // Not after Back or a turn, where the failure stood on the screen before.
+    var loadsFirst by remember { mutableStateOf(answers == 0) }
     LaunchedEffect(refresh, announcer) {
         val news = News()
         snapshotFlow { now }.filter { (runs) -> !runs }.distinctUntilChangedBy { (_, number) -> number }.collect { (_, number, last) ->
             val asked = refresh.answeredBy(number)
             val changed = news.isNews(last.key, asked)
+            val ended = loadsFirst && number > 0
+            if (ended) loadsFirst = false
             when {
                 changed && last.sentence != null -> announcer.say(last.sentence)
                 asked -> announcer.say(last.sentence.takeIf { last.failed } ?: done)
+                ended && last.firstLoad != null -> announcer.say(last.firstLoad)
             }
         }
     }
@@ -129,13 +139,13 @@ internal fun RefreshAnswer(refresh: AskedRefresh, announcer: Announcer, busy: Bo
 /** A refresh that brought nothing but [failure]: whether nobody answered or it was refused. The failure itself is on the screen. */
 @Composable
 internal fun failedVerdict(failure: TalosFailure): Verdict {
-    val sentence = when {
-        failure.isConnectivity -> Res.string.refresh_failed
-        failure is TalosFailure.PermissionDenied -> Res.string.refresh_denied
-        failure == TalosFailure.Unauthenticated -> Res.string.refresh_rejected
-        else -> Res.string.refresh_error
+    val (sentence, firstLoad) = when {
+        failure.isConnectivity -> Res.string.refresh_failed to Res.string.load_failed
+        failure is TalosFailure.PermissionDenied -> Res.string.refresh_denied to Res.string.load_denied
+        failure == TalosFailure.Unauthenticated -> Res.string.refresh_rejected to Res.string.load_rejected
+        else -> Res.string.refresh_error to Res.string.load_error
     }
-    return Verdict("failed ${sentence.key}", stringResource(sentence), failed = true)
+    return Verdict("failed ${sentence.key}", stringResource(sentence), failed = true, firstLoad = stringResource(firstLoad))
 }
 
 /**

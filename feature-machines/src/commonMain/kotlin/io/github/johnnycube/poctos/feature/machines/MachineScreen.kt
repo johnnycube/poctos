@@ -61,9 +61,11 @@ import io.github.johnnycube.poctos.domain.status.TalosHealth
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.machine_actions
 import io.github.johnnycube.poctos.feature.machines.resources.machine_areas
+import io.github.johnnycube.poctos.feature.machines.resources.machine_condition_of
 import io.github.johnnycube.poctos.feature.machines.resources.machine_control_plane
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_db
+import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_error_of
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_follower
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_leader
 import io.github.johnnycube.poctos.feature.machines.resources.machine_etcd_learner
@@ -81,6 +83,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.machine_logs
 import io.github.johnnycube.poctos.feature.machines.resources.machine_memory
 import io.github.johnnycube.poctos.feature.machines.resources.machine_refreshing
 import io.github.johnnycube.poctos.feature.machines.resources.machine_resources
+import io.github.johnnycube.poctos.feature.machines.resources.machine_service_message_of
 import io.github.johnnycube.poctos.feature.machines.resources.machine_service_open_log
 import io.github.johnnycube.poctos.feature.machines.resources.machine_services
 import io.github.johnnycube.poctos.feature.machines.resources.machine_services_none
@@ -108,6 +111,9 @@ import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
 import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
+import io.github.johnnycube.poctos.ui.spoken.spokenAmount
+import io.github.johnnycube.poctos.ui.spoken.spokenAs
+import io.github.johnnycube.poctos.ui.spoken.spokenLine
 import io.github.johnnycube.poctos.ui.status.StatusBadge
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.status.statusWord
@@ -116,6 +122,7 @@ import io.github.johnnycube.poctos.ui.text.NAME_LINES
 import io.github.johnnycube.poctos.ui.text.UntrustedString
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.detailLines
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -246,8 +253,10 @@ fun MachineScreen(
                             // On its own line, so the node address is never cut off by the actions beside the hostname.
                             val kind =
                                 stringResource(if (route.controlPlane) Res.string.machine_control_plane else Res.string.machine_worker)
+                            val line = listOf(kind, route.node).filter { it.isNotBlank() }.joinToString(" · ")
                             UntrustedText(
-                                listOf(kind, route.node).filter { it.isNotBlank() }.joinToString(" · "),
+                                line,
+                                spoken = spokenLine(line),
                                 style = PoctosTheme.type.monoSmall,
                                 color = PoctosTheme.colors.textMuted,
                                 maxLines = detailLines(),
@@ -487,11 +496,11 @@ private fun StatusPart(status: Outcome<MachineStatus>) = Part(status) { value ->
     if (value.unmetConditions.isNotEmpty()) {
         Text(stringResource(Res.string.machine_unmet), style = MaterialTheme.typography.labelMedium, color = PoctosTheme.colors.textMuted)
         value.unmetConditions.forEach { condition ->
-            UntrustedText(
+            ExpandableUntrustedText(
                 "${condition.name}: ${condition.reason}",
+                collapsedLines = 3,
+                of = stringResource(Res.string.machine_condition_of, spoken(condition.name)),
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 3,
-                allowLineBreaks = true,
             )
         }
     }
@@ -500,8 +509,10 @@ private fun StatusPart(status: Outcome<MachineStatus>) = Part(status) { value ->
 @Composable
 private fun VersionPart(version: Outcome<TalosVersion>) = Part(version) { value ->
     UntrustedText(value.tag, style = PoctosTheme.type.mono, maxLines = NAME_LINES)
+    val build = stringResource(Res.string.machine_version_line, value.arch, value.platform, value.sha.take(SHORT_SHA))
     UntrustedText(
-        stringResource(Res.string.machine_version_line, value.arch, value.platform, value.sha.take(SHORT_SHA)),
+        build,
+        spoken = spokenLine(build),
         style = PoctosTheme.type.monoSmall,
         color = PoctosTheme.colors.textMuted,
         maxLines = detailLines(),
@@ -510,14 +521,13 @@ private fun VersionPart(version: Outcome<TalosVersion>) = Part(version) { value 
 
 @Composable
 private fun MemoryPart(memory: Outcome<MemoryUsage>) = Part(memory) { value ->
+    val used = Format.bytes(value.usedBytes)
+    val total = Format.bytes(value.totalBytes)
+    val share = Format.percent(value.usedFraction)
     Text(
-        stringResource(
-            Res.string.machine_memory,
-            Format.bytes(value.usedBytes),
-            Format.bytes(value.totalBytes),
-            Format.percent(value.usedFraction),
-        ),
+        stringResource(Res.string.machine_memory, used, total, share),
         style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.spokenAs(stringResource(Res.string.machine_memory, spokenAmount(used), spokenAmount(total), share)),
     )
     UsageBar(value.usedFraction.toFloat())
 }
@@ -534,10 +544,9 @@ private fun UsageBar(fraction: Float) {
 @Composable
 private fun LoadPart(load: Outcome<LoadAverage>) = Part(load) { value ->
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            stringResource(Res.string.machine_load, Format.load(value.load1), Format.load(value.load5), Format.load(value.load15)),
-            style = PoctosTheme.type.mono,
-        )
+        val averages =
+            stringResource(Res.string.machine_load, Format.load(value.load1), Format.load(value.load5), Format.load(value.load15))
+        Text(averages, style = PoctosTheme.type.mono, modifier = Modifier.spokenAs(spokenLine(averages)))
         Text(stringResource(Res.string.machine_load_hint), style = MaterialTheme.typography.bodySmall, color = PoctosTheme.colors.textMuted)
     }
 }
@@ -574,8 +583,8 @@ private fun ServiceLine(service: ServiceStatus, selected: Boolean, target: Modif
         val word = statusWord(verdict.state)
         LogTarget(selected, onOpenLog, target, label = label) {
             // Talos's own word, as "Running", says what is well; what is not is said as the glyph shows it.
-            val spoken = if (verdict.state == HealthState.HEALTHY) Modifier else Modifier.semantics { contentDescription = word }
-            StatusGlyph(verdict.state, spoken)
+            val said = if (verdict.state == HealthState.HEALTHY) Modifier else Modifier.semantics { contentDescription = word }
+            StatusGlyph(verdict.state, said)
             // The state goes below a name that leaves it no room, rather than cut the name.
             FlowRow(
                 Modifier.weight(1f),
@@ -590,6 +599,7 @@ private fun ServiceLine(service: ServiceStatus, selected: Boolean, target: Modif
             ExpandableUntrustedText(
                 service.healthMessage,
                 collapsedLines = 2,
+                of = stringResource(Res.string.machine_service_message_of, UntrustedString.of(service.id).visibleText),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 26.dp),
             )
@@ -625,7 +635,7 @@ private fun LogTarget(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         content()
-        Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(18.dp))
+        Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(18.dp.scaledLikeText()))
     }
 }
 
@@ -659,19 +669,28 @@ private fun EtcdPart(etcd: EtcdDetail) {
             },
             style = MaterialTheme.typography.bodyMedium,
         )
+        val size = Format.bytes(status.dbSizeBytes)
+        val inUse = Format.bytes(status.dbSizeInUseBytes)
         Text(
-            stringResource(Res.string.machine_etcd_db, Format.bytes(status.dbSizeBytes), Format.bytes(status.dbSizeInUseBytes)),
+            stringResource(Res.string.machine_etcd_db, size, inUse),
             style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.spokenAs(stringResource(Res.string.machine_etcd_db, spokenAmount(size), spokenAmount(inUse))),
         )
         Text(
             stringResource(Res.string.machine_etcd_raft, status.raftIndex.toString(), status.raftTerm.toString()),
             style = PoctosTheme.type.monoSmall,
             color = PoctosTheme.colors.textMuted,
         )
-        status.otherErrors.forEach { error ->
+        status.otherErrors.forEachIndexed { index, error ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp))
-                UntrustedText(error, style = MaterialTheme.typography.bodyMedium, maxLines = 3, allowLineBreaks = true)
+                ExpandableUntrustedText(
+                    error,
+                    collapsedLines = 3,
+                    of = stringResource(Res.string.machine_etcd_error_of, (index + 1).toString()),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
     }

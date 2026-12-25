@@ -50,6 +50,7 @@ import io.github.johnnycube.poctos.ui.keys.SHELL_RANK
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
 import io.github.johnnycube.poctos.ui.keys.offersKeys
 import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
+import io.github.johnnycube.poctos.ui.keys.silentWhile
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
@@ -117,12 +118,14 @@ fun ShellScreen(
         val clear = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         val rail = usesRail(layoutClass, short)
         val typing = rememberTypingInLittleHeight()
+        // While a sheet or a question is open: it covers its own pane only, and a screen reader could walk on into these.
+        val chrome = Modifier.silentWhile(keys.coversPane(null))
         // One place for the panes in every layout, with the rail or with the dock: saved state is found again by its place.
         Row(Modifier.fillMaxSize()) {
-            if (rail) ContextRail(bar, state.rail, actions)
+            if (rail) ContextRail(bar, state.rail, actions, chrome)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (rail && !typing) {
-                    Box(Modifier.windowInsetsPadding(clear.only(WindowInsetsSides.Top))) { ContextBreadcrumb(bar, actions) }
+                    Box(Modifier.windowInsetsPadding(clear.only(WindowInsetsSides.Top))) { ContextBreadcrumb(bar, actions, chrome) }
                 }
                 val edges = when {
                     !rail -> WindowInsetsSides.Horizontal + WindowInsetsSides.Top
@@ -136,8 +139,9 @@ fun ShellScreen(
                     content,
                     emptyDetail,
                     Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(clear.only(edges)),
+                    keys,
                 )
-                if (!rail) ContextDock(bar, actions)
+                if (!rail) ContextDock(bar, actions, chrome)
             }
         }
         state.confirmRemoval?.let { RemovalQuestion(it, layoutClass, onIntent, removeFocus) }
@@ -204,6 +208,7 @@ private fun PaneArea(
     routeContent: @Composable (Route) -> Unit,
     emptyDetail: @Composable (Route) -> Unit,
     modifier: Modifier,
+    keys: ScreenKeys,
 ) {
     val panes = PaneLayout.panesFor(state.stack, layoutClass, LocalShortWindow.current)
     val holder = rememberSaveableStateHolder()
@@ -224,7 +229,8 @@ private fun PaneArea(
             key(route.toString()) {
                 if (rank > 0) VerticalDivider(color = PoctosTheme.colors.line)
                 val tag = if (rank == 0) ShellTags.PRIMARY_PANE else ShellTags.SECONDARY_PANE
-                KeyPane(rank, Modifier.weight(shares[rank]).fillMaxHeight().testTag(tag), route.toString()) {
+                val reach = Modifier.silentWhile(keys.coversPane(rank))
+                KeyPane(rank, Modifier.weight(shares[rank]).fillMaxHeight().testTag(tag).then(reach), route.toString()) {
                     CompositionLocalProvider(LocalPaneHandoff provides handoffs[rank]) {
                         holder.SaveableStateProvider(route.toString()) { routeContent(route) }
                     }
@@ -234,7 +240,8 @@ private fun PaneArea(
         // The empty pane has nothing to press, so it is no place for the focus.
         if (secondary == null && panes.emptyDetail) {
             VerticalDivider(color = PoctosTheme.colors.line)
-            Box(Modifier.weight(shares[1]).fillMaxHeight().testTag(ShellTags.SECONDARY_PANE)) { emptyDetail(panes.primary) }
+            val reach = Modifier.silentWhile(keys.coversPane(1))
+            Box(Modifier.weight(shares[1]).fillMaxHeight().testTag(ShellTags.SECONDARY_PANE).then(reach)) { emptyDetail(panes.primary) }
         }
     }
 }

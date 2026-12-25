@@ -20,6 +20,7 @@ import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import io.github.johnnycube.poctos.ui.keys.KeyHost
 import io.github.johnnycube.poctos.ui.keys.KeyPane
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
+import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
@@ -28,6 +29,7 @@ import io.github.johnnycube.poctos.ui.testing.press
 import io.github.johnnycube.poctos.ui.testing.walkByTab
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The screen of a database that does not open: what it offers, and that nothing is deleted by accident. */
 class DatabaseScreenUiTest {
@@ -64,6 +66,20 @@ class DatabaseScreenUiTest {
             onNodeWithTag(DatabaseTags.CONFIRM_START_OVER).performClick()
             assertEquals(listOf<DatabaseIntent>(DatabaseIntent.StartOver), intents)
         }
+    }
+
+    /** The question is drawn over the whole window, to its edge: its answers stay above the navigation bar and beside the camera. */
+    @Test
+    fun `the answers of the question are clear of the bar and the camera`() = ScreenshotMatrix.render(
+        compact,
+        content = {
+            FakeInsets(cutoutLeft = 40, bar = 48) { DatabaseScreen(DatabaseScreenState(mayPass = false, asking = true), intents::add) }
+        },
+    ) {
+        val cancel = onNodeWithText("Cancel").fetchSemanticsNode().boundsInRoot
+        val startOver = onNodeWithTag(DatabaseTags.CONFIRM_START_OVER).fetchSemanticsNode().boundsInRoot
+        assertTrue(maxOf(cancel.bottom, startOver.bottom) <= compact.size.height - 48, "$cancel, $startOver")
+        assertTrue(cancel.left >= 40, "$cancel")
     }
 
     /** As the other screens: the title when it comes after another, and the same control after a lock or a closed question. */

@@ -127,6 +127,14 @@ class DesignSystemScreenshotTest {
         }
     }
 
+    /** At twice the font size the dock takes a second line for the machine, and each name up to two lines of its own. */
+    @Test
+    fun contextChromeAtALargeFont() = ScreenshotMatrix.captureLargeFont("context-chrome", height = 1100) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            bars.forEach { ContextDock(it, ContextBarActions()) }
+        }
+    }
+
     /**
      * No right-to-left sample: the bundled fonts have no Hebrew or Arabic, so a system font would draw it and the golden
      * would differ per OS. `UntrustedTextRenderTest` covers the isolation instead.
@@ -257,6 +265,7 @@ class DesignSystemScreenshotTest {
                 "rpc error: code = Unavailable desc = connection error: desc = \"transport: Error while dialing: dial tcp " +
                     "10.20.0.13:50000: connect: connection refused\"; the node did not answer within 10 s",
                 collapsedLines = 2,
+                of = "the failure",
             )
         }
     }

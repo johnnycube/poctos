@@ -34,6 +34,11 @@
 
     <!-- States of the log. -->
     <string name="logs_opening">Opening the log of %1$s on %2$s</string>
+    <!-- Said to a screen reader when the log did not open; the failure itself stands on the screen. -->
+    <string name="logs_not_open">The log did not open</string>
+    <string name="logs_not_open_no_answer">The log did not open: no answer</string>
+    <string name="logs_not_open_denied">The log did not open: the certificate's roles do not allow it</string>
+    <string name="logs_not_open_rejected">The log did not open: the node rejected the client certificate</string>
     <string name="logs_waiting_title">No lines yet</string>
     <string name="logs_waiting">New lines appear here as the node writes them.</string>
     <string name="logs_filtered_empty_title">No line matches</string>

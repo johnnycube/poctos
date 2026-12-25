@@ -61,6 +61,7 @@
              sets itself, blanks its preview in the recents (spec, "QR import"). -->
         <activity
             android:name=".app.clusters.QrScanActivity"
+            android:label="@string/qr_scan_title"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity="" />

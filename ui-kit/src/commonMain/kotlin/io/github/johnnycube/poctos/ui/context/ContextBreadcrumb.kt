@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +30,7 @@ import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.context_breadcrumb
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
@@ -55,7 +56,7 @@ fun ContextBreadcrumb(state: ContextBarState, actions: ContextBarActions, modifi
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.End))
-                    .height(Dimensions.BreadcrumbHeight)
+                    .heightIn(min = Dimensions.BreadcrumbHeight)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -66,7 +67,12 @@ fun ContextBreadcrumb(state: ContextBarState, actions: ContextBarActions, modifi
                     ClusterChip(cluster, actions, Modifier.widthIn(max = 360.dp).focusPlace(ContextTags.CLUSTER))
                     val node = state.node
                     if (node != null) {
-                        Icon(PoctosIcons.ChevronRight, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(16.dp))
+                        Icon(
+                            PoctosIcons.ChevronRight,
+                            contentDescription = null,
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(16.dp.scaledLikeText()),
+                        )
                         NodeChip(node, actions, Modifier.widthIn(max = 360.dp).focusPlace(ContextTags.NODE))
                     }
                 }

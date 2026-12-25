@@ -12,13 +12,17 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -107,6 +111,10 @@ enum class OverlayPlacement {
  *
  * [bottomInset] keeps an anchored sheet above the dock; [popoverOffset] places a popover under the breadcrumb.
  *
+ * [clear] is what the panel's content keeps free of, for an overlay over the whole window, whose edges the system bars and
+ * the camera take part of. Empty by default: inside a pane or above the dock these are kept free already. A bottom sheet's
+ * ground still reaches the lower edge. The on-screen keyboard covers the bar, so the two never add up.
+ *
  * Below the title, [content] scrolls when it is taller than the panel, as at a large font size on a phone, so a
  * sheet's buttons can always be reached. It therefore must not scroll lazily itself. It stays above the on-screen
  * keyboard; where little height is left, as on a phone held sideways, the sheet takes all of it and the title scrolls
@@ -122,6 +130,7 @@ fun Overlay(
     popoverOffset: PaddingValues = PaddingValues(0.dp),
     heightFraction: Float = 0.7f,
     showTitle: Boolean = true,
+    clear: WindowInsets = WindowInsets(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = PoctosTheme.colors
@@ -138,25 +147,41 @@ fun Overlay(
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
         val whole = maxHeight
+        val kept = clear.exclude(WindowInsets.ime)
+        val keptHeight = with(LocalDensity.current) { (kept.getTop(this) + kept.getBottom(this)).toDp() }
         BoxWithConstraints(Modifier.fillMaxSize().aboveKeyboard()) {
-            val low = maxHeight < LowRoom * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val free = maxHeight - keptHeight
+            val low = free < LowRoom * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val shape = if (placement.growsUpward) PoctosShapes.sheet else PoctosShapes.container
             val panel = when (placement) {
-                OverlayPlacement.BOTTOM_SHEET -> Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                OverlayPlacement.BOTTOM_SHEET ->
+                    Modifier.align(Alignment.BottomCenter).windowInsetsPadding(kept.only(WindowInsetsSides.Top)).fillMaxWidth()
                 OverlayPlacement.ANCHORED_SHEET ->
                     Modifier
                         .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(kept)
                         .padding(bottom = bottomInset)
                         .widthIn(max = Dimensions.SheetMaxWidth)
                         .fillMaxWidth()
                 OverlayPlacement.POPOVER ->
-                    Modifier.align(Alignment.TopStart).padding(popoverOffset).width(Dimensions.PopoverWidth)
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .windowInsetsPadding(kept)
+                        .padding(popoverOffset)
+                        .width(Dimensions.PopoverWidth)
                 OverlayPlacement.DIALOG ->
                     Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = if (low) 0.dp else whole * 0.12f)
+                        .windowInsetsPadding(kept)
+                        .padding(top = if (low) 0.dp else (whole * 0.12f - kept.top()).coerceAtLeast(0.dp))
                         .widthIn(max = Dimensions.PaletteDialogWidth)
                         .fillMaxWidth()
+            }
+            // The sheet's own ground lies under the bar; what is on it does not.
+            val inside = if (placement == OverlayPlacement.BOTTOM_SHEET) {
+                Modifier.windowInsetsPadding(kept.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            } else {
+                Modifier
             }
             val titleRow: @Composable () -> Unit = {
                 Row(
@@ -187,8 +212,8 @@ fun Overlay(
                         traversalIndex = OVERLAY_FIRST
                     },
             ) {
-                CompositionLocalProvider(LocalSheetRoom provides SheetRoom(maxHeight, low)) {
-                    Column {
+                CompositionLocalProvider(LocalSheetRoom provides SheetRoom(free, low)) {
+                    Column(inside) {
                         Box(Modifier.quietFocus(focus.start))
                         if (showTitle && !low) titleRow()
                         // The content keeps its place here however the room changes: a field in it keeps the focus.
@@ -203,6 +228,9 @@ fun Overlay(
         }
     }
 }
+
+@Composable
+private fun WindowInsets.top(): Dp = with(LocalDensity.current) { getTop(this).toDp() }
 
 /** The height an [Overlay] has above the on-screen keyboard; [low] where its title and content share one scroll. */
 @Immutable

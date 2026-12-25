@@ -26,6 +26,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import io.github.johnnycube.poctos.ui.keys.AskedFocus
+import io.github.johnnycube.poctos.ui.keys.LocalPaneRank
 import io.github.johnnycube.poctos.ui.keys.LocalScreenKeys
 import io.github.johnnycube.poctos.ui.keys.QuietFocus
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
@@ -78,9 +79,12 @@ internal fun rememberOverlayFocus(onDismiss: () -> Unit): OverlayFocus {
     val scope = rememberCoroutineScope()
     val focus = remember { OverlayFocus(manager, scope, keys?.heldNow().orEmpty()) }
     if (keys != null) {
-        val entry = remember { ScreenKeys.OpenOverlay(focus.heldFromBefore, onDismiss) { if (!focus.inside) focus.start.request() } }
+        val pane = LocalPaneRank.current
+        // The rank can change while this is open: a screen beside it closes, or the window gets another layout.
+        val entry =
+            remember(pane) { ScreenKeys.OpenOverlay(focus.heldFromBefore, onDismiss, pane) { if (!focus.inside) focus.start.request() } }
         SideEffect { entry.close = onDismiss }
-        DisposableEffect(keys) {
+        DisposableEffect(keys, entry) {
             keys.overlays += entry
             onDispose { keys.overlays -= entry }
         }

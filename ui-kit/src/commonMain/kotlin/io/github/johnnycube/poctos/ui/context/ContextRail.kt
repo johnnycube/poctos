@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -52,6 +50,7 @@ import io.github.johnnycube.poctos.ui.resources.context_add_cluster
 import io.github.johnnycube.poctos.ui.resources.context_clusters
 import io.github.johnnycube.poctos.ui.resources.context_home
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -132,7 +131,7 @@ private fun RailAdd(onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Icon(PoctosIcons.Add, contentDescription = null, tint = colors.text, modifier = Modifier.size(22.dp))
+        Icon(PoctosIcons.Add, contentDescription = null, tint = colors.text, modifier = Modifier.size(22.dp.scaledLikeText()))
         RailText(stringResource(Res.string.context_add_cluster), colors.text, lines = 2)
     }
 }
@@ -149,8 +148,7 @@ private fun RailCluster(cluster: ClusterBadge, active: Boolean, onClick: () -> U
         modifier = Modifier
             .focusPlace(ContextTags.railCluster(cluster.name), key = "rail-${cluster.id.value}")
             .width(Dimensions.RailWidth - 16.dp)
-            .heightIn(min = Dimensions.MinTouchTarget)
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .focusRing(colors.accent, PoctosShapes.control)
             .clip(PoctosShapes.control)
             .clickable(role = Role.Tab, onClick = onClick)
@@ -159,10 +157,15 @@ private fun RailCluster(cluster: ClusterBadge, active: Boolean, onClick: () -> U
                 selected = active
             },
     ) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(horizontal = 6.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                UntrustedText(cluster.name, style = MaterialTheme.typography.labelMedium, countCut = false)
-                RoleMarker(cluster.advice, Modifier.size(13.dp))
+                UntrustedText(
+                    cluster.name,
+                    style = MaterialTheme.typography.labelMedium.let { if (chipLines() > 1) it.copy(textAlign = TextAlign.Center) else it },
+                    maxLines = chipLines(),
+                    countCut = false,
+                )
+                RoleMarker(cluster.advice, Modifier.size(13.dp.scaledLikeText()))
             }
         }
     }

@@ -7,8 +7,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -17,6 +19,7 @@ import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.context_add_cluster
 import io.github.johnnycube.poctos.ui.resources.context_machines
+import io.github.johnnycube.poctos.ui.text.LARGE_FONT_SCALE
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -50,13 +53,18 @@ fun RoleMarker(advice: RoleAdvice, modifier: Modifier = Modifier.size(15.dp.scal
     }
 }
 
+/** The lines a name gets in the chrome: one, and two at a large font size, where one holds a few letters only. */
+@Composable
+@ReadOnlyComposable
+internal fun chipLines(): Int = if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) 2 else 1
+
 /** Add cluster, in the cluster chip's place while no cluster is open: where the thumb is, on Home and everywhere else. */
 @Composable
 internal fun AddClusterChip(actions: ContextBarActions, modifier: Modifier = Modifier) {
     val label = stringResource(Res.string.context_add_cluster)
     ContextChip(description = label, onClick = actions.onAddCluster, modifier = modifier) {
         Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp.scaledLikeText()))
-        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = chipLines())
     }
 }
 
@@ -70,8 +78,14 @@ fun ClusterChip(cluster: ClusterBadge, actions: ContextBarActions, modifier: Mod
         clickLabel = stringResource(Res.string.context_machines),
         modifier = modifier,
     ) {
-        Icon(PoctosIcons.Cluster, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.textMuted)
-        UntrustedText(cluster.name, style = PoctosTheme.type.code, countCut = false, modifier = Modifier.weight(1f, fill = false))
+        Icon(PoctosIcons.Cluster, contentDescription = null, modifier = Modifier.size(15.dp.scaledLikeText()), tint = colors.textMuted)
+        UntrustedText(
+            cluster.name,
+            style = PoctosTheme.type.code,
+            maxLines = chipLines(),
+            countCut = false,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         // An open write window takes the role marker's place: the role allowed it, and the time left matters more now.
         cluster.writeWindowLeft?.let { WriteWindowMark(it) } ?: RoleMarker(cluster.advice)
     }
@@ -103,8 +117,14 @@ fun NodeChip(node: NodeBadge, actions: ContextBarActions, modifier: Modifier = M
         clickLabel = stringResource(Res.string.context_machines),
         modifier = modifier,
     ) {
-        Icon(PoctosIcons.Node, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.textMuted)
-        UntrustedText(node.hostname, style = PoctosTheme.type.mono, countCut = false, modifier = Modifier.weight(1f, fill = false))
+        Icon(PoctosIcons.Node, contentDescription = null, modifier = Modifier.size(15.dp.scaledLikeText()), tint = colors.textMuted)
+        UntrustedText(
+            node.hostname,
+            style = PoctosTheme.type.mono,
+            maxLines = chipLines(),
+            countCut = false,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         if (node.controlPlane) Text("cp", style = PoctosTheme.type.monoSmall, color = colors.textMuted)
     }
 }

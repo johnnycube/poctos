@@ -109,7 +109,8 @@ class MachineKeysUiTest {
             focusedControl()
         }
         assertEquals<List<String?>>(rows.dropLast(1).reversed(), up)
-        assertTrue("Show all" in walkByTab())
+        val walked = walkByTab()
+        assertTrue(walked.any { it.startsWith("Show all of the ") }, "$walked")
     }
 
     /** A refresh brings new ones; the row with the focus keeps it, and the arrows go on from it. */

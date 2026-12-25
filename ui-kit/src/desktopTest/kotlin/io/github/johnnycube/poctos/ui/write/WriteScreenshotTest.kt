@@ -71,6 +71,15 @@ class WriteScreenshotTest {
         }
     }
 
+    /** The longest hostname a machine can have, to be copied by hand: every letter of it is there. */
+    @Test
+    fun aLongHostnameAtTwiceTheFontSize() {
+        val long = plan(hostname = LONGEST_HOSTNAME)
+        ScreenshotMatrix.captureLargeFont("write-confirmation-long-hostname", height = 1000) {
+            Column(Modifier.padding(16.dp)) { WriteConfirmation(long, TypedText(), "Keep running", onConfirm = {}, onCancel = {}) }
+        }
+    }
+
     /** The time left takes the role marker's place on the chip, in the warning colour and with the power symbol. */
     @Test
     fun openWindowOnTheChip() = ScreenshotMatrix.capture("write-window-chip", height = 260) { variant ->

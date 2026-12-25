@@ -44,6 +44,11 @@ import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.MarkingKeyboardPrivacy
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
+import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
+import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
+import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
+import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
+import io.github.johnnycube.poctos.ui.testing.assertWhole
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 import kotlin.test.Test
@@ -82,6 +87,16 @@ class WriteConfirmationTest {
         onNode(hasTestTag(TYPED_FIELD_TAG) and hasAnyAncestor(hasTestTag(MarkingKeyboardPrivacy.PRIVATE_KEYBOARD_TAG))).assertExists()
         assertEquals(1, privacy.wrapped)
     }
+
+    /** It is typed letter by letter from what the sheet shows. */
+    @Test
+    fun theHostnameToTypeIsWholeAtAnyLength() = ScreenshotMatrix.render(
+        ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK),
+        height = 1200,
+        width = 320,
+        fontScale = 2f,
+        content = { WriteConfirmation(plan(hostname = LONGEST_HOSTNAME), typed, "Keep running", {}, {}) },
+    ) { assertWhole(LONGEST_HOSTNAME) }
 
     @Test
     fun onlyTheExactHostnameConfirmsAndCarriesWhatTheSheetShowed() = test(plan(unknown = "attempt-7")) {

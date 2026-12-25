@@ -2,8 +2,12 @@ package io.github.johnnycube.poctos.ui.overlay
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +25,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.ui.testing.FakeInsets
@@ -30,6 +35,7 @@ import io.github.johnnycube.poctos.ui.testing.ScreenshotTheme
 import io.github.johnnycube.poctos.ui.testing.ScreenshotVariant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** An open sheet stays at the bottom of its room, whole, when its content or the on-screen keyboard changes. */
 class OverlayPlaceTest {
@@ -106,6 +112,75 @@ class OverlayPlaceTest {
                     assertEquals(860f - maxOf(dock, height), sheet().bottom, "keyboard $height, dock $dock")
                 }
             }
+        }
+    }
+
+    private fun DesktopComposeUiTest.answer(): Rect = onNodeWithTag(ANSWER).fetchSemanticsNode().boundsInRoot
+
+    private fun question(
+        insets: @Composable (@Composable () -> Unit) -> Unit,
+        clear: @Composable () -> WindowInsets,
+        placement: OverlayPlacement = OverlayPlacement.BOTTOM_SHEET,
+        height: Int = 860,
+        block: DesktopComposeUiTest.() -> Unit,
+    ) = ScreenshotMatrix.render(
+        phone,
+        height,
+        411,
+        1f,
+        windowed = true,
+        content = {
+            insets {
+                Overlay("Start over?", placement, {}, Modifier.testTag(SHEET), clear = clear()) {
+                    Box(Modifier.fillMaxWidth().height(56.dp).testTag(ANSWER))
+                }
+            }
+        },
+        block = block,
+    )
+
+    private fun DesktopComposeUiTest.title() = onNodeWithText("Start over?").fetchSemanticsNode().boundsInRoot
+
+    private val bars: @Composable () -> WindowInsets = { WindowInsets.systemBars.union(WindowInsets.displayCutout) }
+
+    /** A question over the whole window reaches the window's edge, and its answers do not: there are the bar and the camera. */
+    @Test
+    fun aSheetKeepsItsAnswersOffTheBarAndTheCamera() {
+        question({ FakeInsets(bar = 48, cutoutLeft = 40, content = it) }, bars) {
+            assertEquals(860f, sheet().bottom)
+            assertEquals(0f, sheet().left)
+            assertEquals(860f - 48, answer().bottom)
+            assertEquals(40f, answer().left)
+        }
+    }
+
+    /** A pane ends above the bar already, so nothing is kept free without being asked for. */
+    @Test
+    fun aSheetInAPaneKeepsNoSecondDistance() {
+        question({ FakeInsets(bar = 48, cutoutLeft = 40, content = it) }, { WindowInsets() }) {
+            assertEquals(860f, answer().bottom)
+            assertEquals(0f, answer().left)
+        }
+    }
+
+    /** The keyboard covers the bar: its height is not added to the keyboard's. */
+    @Test
+    fun theBarIsNotAddedToTheKeyboard() {
+        question({ FakeInsets(bar = 48, keyboard = 300, content = it) }, bars) {
+            assertEquals(560f, answer().bottom)
+        }
+    }
+
+    /** A dialog stands clear of them as a whole, and where little height is left it begins below the camera. */
+    @Test
+    fun aDialogStandsClearOfTheBarAndTheCamera() {
+        question({ FakeInsets(bar = 48, cutoutTop = 60, content = it) }, bars, OverlayPlacement.DIALOG, height = 240) {
+            assertTrue(title().top in 60f..80f, "${title()}")
+            assertTrue(answer().bottom <= 240f - 48, "${answer()}")
+        }
+        question({ FakeInsets(bar = 48, cutoutTop = 60, content = it) }, bars, OverlayPlacement.DIALOG) {
+            // As far down as without a camera, not further by its height.
+            assertTrue(title().top in 860f * 0.12f..860f * 0.12f + 20f, "${title()}")
         }
     }
 
@@ -189,5 +264,6 @@ class OverlayPlaceTest {
 
     private companion object {
         const val SHEET = "sheet"
+        const val ANSWER = "answer"
     }
 }

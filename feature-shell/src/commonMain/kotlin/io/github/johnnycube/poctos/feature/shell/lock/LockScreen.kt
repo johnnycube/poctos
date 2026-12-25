@@ -155,7 +155,12 @@ fun LockScreen(
                 modifier = Modifier.size(64.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(PoctosIcons.Lock, contentDescription = null, tint = colors.text, modifier = Modifier.size(30.dp))
+                    Icon(
+                        PoctosIcons.Lock,
+                        contentDescription = null,
+                        tint = colors.text,
+                        modifier = Modifier.size(minOf(30.dp.scaledLikeText(), 48.dp)),
+                    )
                 }
             }
             Text(
@@ -228,7 +233,7 @@ private fun UnlockButton(unlocking: Boolean, onIntent: (LockIntent) -> Unit, act
             // Still: behind the system's prompt nobody looks at it, and turning kept half a core busy for as long as that is open.
             CircularProgressIndicator(
                 progress = { STILL_RING },
-                modifier = Modifier.size(18.dp).clearAndSetSemantics {},
+                modifier = Modifier.size(18.dp.scaledLikeText()).clearAndSetSemantics {},
                 color = colors.textMuted,
                 strokeWidth = 2.dp,
                 trackColor = colors.line,

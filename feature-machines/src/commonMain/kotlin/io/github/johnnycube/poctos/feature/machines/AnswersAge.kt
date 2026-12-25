@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.answers_from
 import io.github.johnnycube.poctos.ui.layout.TitleNote
+import io.github.johnnycube.poctos.ui.spoken.spokenAgo
+import io.github.johnnycube.poctos.ui.spoken.spokenAs
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.time.ageAgo
 import kotlinx.coroutines.delay
@@ -43,9 +45,12 @@ internal fun answersAge(answeredAt: ComparableTimeMark?): TitleNote {
     }
     val shown = age?.takeIf { it >= OLD }
     return TitleNote(shown = shown != null) {
+        val said = stringResource(Res.string.answers_from, spokenAgo(shown ?: OLD))
         Box {
             AgeLine(stringResource(Res.string.answers_from, ageAgo(LONGEST)), Modifier.alpha(0f).clearAndSetSemantics {})
-            if (shown != null) AgeLine(stringResource(Res.string.answers_from, ageAgo(shown)), Modifier.testTag(ANSWERS_AGE_TAG))
+            if (shown != null) {
+                AgeLine(stringResource(Res.string.answers_from, ageAgo(shown)), Modifier.testTag(ANSWERS_AGE_TAG).spokenAs(said))
+            }
         }
     }
 }

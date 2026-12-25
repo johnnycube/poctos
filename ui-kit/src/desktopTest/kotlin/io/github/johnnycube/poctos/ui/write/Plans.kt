@@ -30,3 +30,6 @@ internal fun plan(
 
 /** The sheet of [plan] with its name typed already. */
 internal fun typedFor(plan: WritePlan.Ready) = TypedText().also { it.type(plan.shown, plan.target.hostname) }
+
+/** As long as a hostname gets, in one label of 63 characters. */
+internal const val LONGEST_HOSTNAME = "ip-10-20-30-40-compute-eu-central-1-internal-example-pool-a-007"

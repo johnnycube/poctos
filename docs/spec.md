@@ -673,9 +673,14 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   **Follow** is also a toggle in the toolbar, so a keyboard or a screen reader can pause and follow without a
   gesture. A line that has the keyboard's focus or a screen reader's pauses too ("Keys"). **Wrap** follows the
   window until the user chooses.
-- **Filter.** Case-insensitive text, matches highlighted. The app's notes between the lines are hidden while
+- **Filter.** Case-insensitive text, matches in semibold on a tint: the tint alone is 1.6 to 2.0:1 against the ground. The
+  field shows no label; its placeholder names it while it is empty, and with text in it a screen reader finds the name beside
+  the text (`fieldName`), as a description of the field would be read in place of what is typed. The app's notes between
+  the lines are hidden while
   filtering, and "No line in the buffer matches" offers to clear it. One second after the last letter a screen reader
   hears the result once ("What a screen reader hears by itself").
+- **Height of a line.** About 20 dp, less than the 48 dp of every other target: a log is read as a page, and at 48 dp a phone
+  would show a dozen lines. Each line is a button for a screen reader, and the site's accessibility page says so.
 - **A line in full.** A tap opens the line in a sheet (a popover on wider windows), with **Copy line** and, for a
   line the gateway cut at 16 KiB, a note that it is the beginning. The text is selectable for partial copies, as in
   pock8s: a selection's Copy goes through the app's clipboard like
@@ -778,24 +783,37 @@ the time. The Actions of a machine stay live too: the sheet of a write reads its
 #### What a screen reader hears by itself
 
 Little, and each thing once (`Announcer`, a polite live region that goes after three seconds). Nothing is said of the first
-answer of a visit, which the user came to read, and nothing with a name from a machine in it.
+answer of a visit, which the user came to read, unless it is a failure that ends the first load, and nothing with a name from a
+machine in it.
 
 | When | What | How often |
 | --- | --- | --- |
 | A refresh, also one of "Every 30 s", finds another health of the cluster than before, other machines that do not answer, or another number of ready ones | "Cluster health: Unknown, 2 of 3 machines ready" | once per change, when every machine answered or failed; see below for one that comes and goes |
 | A refresh gets no answer where the one before got one | "The refresh got no answer" | once, not at the polls after it |
 | A refresh is refused as a whole, every part of a machine or an area too | "The refresh was refused: the certificate's roles do not allow it", or "…: the node rejected the client certificate"; for any other failure "The refresh failed"; a resource this Talos does not have is an answer and no failure | as above |
+| The first load of the machines, a machine or an area brings nothing | "Loading got no answer", "Loading was refused: …" or "Loading failed": "Loading this machine" was said, and nothing would follow | once; not again after Back or a turn |
+| A log does not open | "The log did not open: no answer", "…: the certificate's roles do not allow it", "…: the node rejected the client certificate", or for any other failure "The log did not open"; the failure itself stands on the screen | once; not again after Back, a turn or an unlock, where the log is asked for again; again after **Retry**, for another failure, and once the log had opened |
 | A refresh by hand runs longer than 400 ms | "Refreshing the machines"; the bar that shows it says nothing, as TalkBack reads no bar that appears | once per tap |
 | A refresh by hand ends | "Refreshed", unless one of the first two is said: that is, only when nothing changed since the last sentence; never before its answer, however long it took to begin | once per answer; of two within a second TalkBack says one |
 | A poll that finds the same | nothing | - |
 | The log's filter changed and the typing rested for a second | "12 of 500 lines" or "No line matches" | once |
 | A tap on **Open in pock8s** finds another pock8s than was there | the sentence of "Open in pock8s" | once |
 | The scanner read no code for 15 seconds | its line, "Not read yet. …" | once |
-| The write window opens | "Write window open, 9:59 left.", a second after the prompt is gone: TalkBack drops what is said before | once |
+| The write window opens | "Write window open, 9 minutes 59 seconds left.", a second after the prompt is gone: TalkBack drops what is said before | once |
 | A write goes on | each sentence of its progress view by itself, when it comes | once |
 
 A time that runs is drawn every second and not read out: the chip of the cluster and the line of the write window say what
 was left when the screen reader came to them, and the new time when it comes again (`heldWhileRead`).
+
+Short written forms are said in words, from one place (`ui/spoken/Words.kt`): "3.2 GiB" as "3.2 gibibytes", "1000 Mbit/s" as
+"1000 megabits per second", the clock 9:41 as "9 minutes 41 seconds", "5 min ago" as "5 minutes ago", and a dot between two
+parts as a pause. The words are the description beside the drawn text, which stays as it is; the number is the one drawn. Dates
+and the hexadecimal ids of etcd members are said as they are written.
+
+A message that goes by itself stays as long as Android recommends for it (`recommendedTimeout`, from
+`AccessibilityManager.getRecommendedTimeoutMillis`, the setting "Time to take action"; Android has a time for what is read and one
+for what has controls, and the longer one counts), and so would a limit on how long the app
+waits for the user. Limits that protect something do not follow it: the write window, the lock and the clipboard.
 
 A machine that goes silent, or is no longer ready, is said also when the cluster warns already, and so is the next one. One
 that comes and goes must not talk all the time (`News`): of ten answers, five minutes of "Every 30 s", two changes are said
@@ -810,6 +828,8 @@ The state of a service that is not healthy is said in the app's word before what
 As in pock8s, with the cluster and the node as the two context values: a dock with a home button, the cluster chip
 (with its role marker) and the node chip on compact and medium windows; a rail with the clusters and a breadcrumb on
 expanded ones. Names are shortened there with one ellipsis and no count of what is left out; a screen reader gets them whole.
+From 1.3 times the font size up a name gets two lines there, and the chips, the tiles of the rail, the dock and the breadcrumb
+grow with it. In the dock the machine then goes below the cluster where the two do not fit side by side.
 Medium and expanded windows show the machine beside the member list it was opened from: the list takes
 45 % of a medium window's content and 38 % of an expanded one's, the machine the rest. The open machine is the
 selection; it lives on the drill stack, which is saved, so rotation, resizing and process death keep it. Until a
@@ -824,7 +844,8 @@ poctos's own (next section).
 A window with less height than 320 dp times the font scale is short (`LocalShortWindow`): a phone held sideways with
 large text. It shows one pane, has the rail instead of the dock, the title and the controls of a screen scroll away with its
 content (`ScrollAwayHeader`; in a log a button brings them back), and a sheet takes the whole height. The chrome and the
-panes keep clear of the camera hole. A sheet stands above the on-screen keyboard. The button of a write is below the
+panes keep clear of the camera hole, and so do the two questions over the whole window, "Remove cluster?" and "Start over?"
+(`Overlay`, `clear`), whose answers also stay above the navigation bar. A sheet stands above the on-screen keyboard. The button of a write is below the
 field; only where little height is left and the width holds its whole label and a useful field does it stand beside it. While
 one types, the sheet scrolls so that the machine's name, what is typed and the button are in sight together, the last two
 first. On a phone held sideways the sheet opens at its title and what the write does, and ends at the field: **Keep running**
@@ -902,8 +923,9 @@ returns it to the row one came from, and a rotation, another layout or a lock in
 - A list draws only what is in sight: a row out of sight in the new window is scrolled to, then gets the focus
   (`PlacesInList`).
 - A sheet takes the focus without giving it to a button, keeps Tab inside, also the first one after a click, and gives
-  the focus back to what opened it (`focusAfter`). A screen reader is brought to its title, also on a tablet, where the
-  pane beside the sheet stays in reach.
+  the focus back to what opened it (`focusAfter`). A screen reader is brought to its title. While it is open the dock, the
+  rail, the breadcrumb and the other pane are out of a screen reader's reach too, as the sheet covers its own pane only
+  (`ScreenKeys.coversPane`); they are drawn as ever, and a touch on them acts.
 - Never to a write: after the sheet or the progress view of a write it goes to **Show progress** while the write goes on,
   else to the button of the write window. When the window opens it goes to **Close window**, and back to **Open write
   window** when it closes.
@@ -970,7 +992,7 @@ difference says something, and nowhere else.
   window: what the object is beside what it holds. The open item is marked in the list beside it.
 - Spacing: a 4 dp grid; a screen inset of 20 dp between the window's edge and titles, rows and sections
   (`Dimensions.ScreenInset`); 48 dp touch targets at every size; the dock 64 dp high, the rail 88 dp wide, the
-  breadcrumb 56 dp high.
+  breadcrumb 56 dp high, the two heights at least, as they grow at a large font size.
 - The lock screen's layout and wording.
 
 **poctos's own, on purpose:**
@@ -1086,10 +1108,14 @@ control.
   being cut. Second lines (an address, a version line, a status reason) keep one line at the normal size and wrap
   to three from 1.3 times the size up (`detailLines()`). A machine type or a service state goes below a name that
   leaves it no room.
-- An overlay's content scrolls under its title, so a sheet's buttons can always be reached; its buttons wrap.
+- An overlay's content scrolls under its title, so a sheet's buttons can always be reached; its buttons wrap. What the sheet of
+  a write says, the hostname to type first of all, has no line limit.
 - A failure that stands for a screen or a section is shown whole. In a member row it folds to two lines with
-  **Show all**.
-- Status glyphs, role markers and the row spinner grow with their text.
+  **Show all**, and so do, after a few lines, an unmet condition, an error of etcd, the sentences of a write's progress and a
+  failure of the import. The button says for a screen reader what it belongs to and offers to expand or collapse.
+- A text that is cut for its place on the screen, as a long part of a disk's or a mount's line, is said whole.
+- Icons, status glyphs, role markers and the row spinner grow with their text (`scaledLikeText`); the icon of a 48 dp button up
+  to 40 dp.
 - The CA fingerprint is one text: two halves of eight groups, broken into quarters and pairs rather than inside a
   group, and copied as the fingerprint string.
 
@@ -1097,6 +1123,7 @@ control.
 (`assertWhole`). Goldens at twice the size on a 320 dp phone: `home-large-font`, `home-managing-large-font`,
 `home-removal-large-font`,
 `home-empty-large-font`, `lock-large-font`, `add-contexts-large-font`, `add-review-narrow-large-font`,
+`context-chrome`, `cluster-chrome` and `write-confirmation-long-hostname` (each `large-font`),
 `members-large-font`, `members-failed-large-font`, `machine-large-font`, `machine-long-hostname-large-font`; on wider
 windows `members-wide-large-font` and `machine-wide-large-font` (medium and expanded).
 
@@ -1344,7 +1371,8 @@ when it turns false: the copy cleared or replaced, or the app locked.
 A clip Android refuses, in practice only one too large for its Binder transaction, is an answer and not a crash
 (`ClipboardPort.put` and `TextCopier.copy` give false, as pock8s's port does; `AndroidClipboardTest`). The clipboard is
 as it was then, so an earlier sensitive copy on it stays held and keeps its clear (`SensitiveClipboardTest`), and the log
-says in the notice's place that nothing was copied, for the same ten seconds at most and not past a lock. The log's
+says in the notice's place that nothing was copied, for the same ten seconds at most (longer where the accessibility
+settings ask for it) and not past a lock. The log's
 200,000 characters stay well below the limit, so this is a guard. No source of `app/clipboard` may name a way to log or
 send a text (`ClipboardArchitectureTest`, with the scanner's rules). A refused copy that Compose makes by itself (a selection) ends without a crash and without a word: nothing on
 screen answers for it.

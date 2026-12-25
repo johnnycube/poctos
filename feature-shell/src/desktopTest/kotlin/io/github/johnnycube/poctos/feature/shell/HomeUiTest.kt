@@ -48,6 +48,7 @@ import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.context.RailState
 import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
+import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -345,7 +346,8 @@ class HomeUiTest {
         ScreenshotMatrix.render(expanded, content = { ShellScreen(shell.state, shell::onIntent) }) {
             tabTo(ContextTags.railCluster("basement"))
             onNodeWithTag(HomeTags.remove("garage-admin")).performSemanticsAction(SemanticsActions.OnClick)
-            onNodeWithTag(ContextTags.railCluster("basement")).assertIsNotFocused()
+            // Under a question the rail is out of a screen reader's reach.
+            onNodeWithTag(ContextTags.railCluster("basement"), useUnmergedTree = true).assertIsNotFocused()
             onNodeWithTag(HomeTags.CONFIRM_REMOVAL).performSemanticsAction(SemanticsActions.OnClick)
             runOnIdle { shell.finishRemoval() }
             onNodeWithTag(HomeTags.MANAGE).assertIsFocused()
@@ -418,6 +420,18 @@ class HomeUiTest {
         val after = onNodeWithTag(HomeTags.cluster("homelab")).fetchSemanticsNode().boundsInRoot.top
         assertTrue(abs(after - top) < 1f, "homelab moved from $top to $after")
         onNodeWithText("Clusters").assertDoesNotExist()
+    }
+
+    /** The question is drawn over the whole window, to its edge: its answers stay above the navigation bar and beside the camera. */
+    @Test
+    fun theRemovalQuestionsAnswersAreClearOfTheBarAndTheCamera() = ScreenshotMatrix.render(
+        compact,
+        content = { FakeInsets(cutoutLeft = 40, bar = 48) { ShellScreen(ShellSamples.removal, {}) } },
+    ) {
+        val cancel = onNodeWithText("Cancel").fetchSemanticsNode().boundsInRoot
+        val remove = onNodeWithTag(HomeTags.CONFIRM_REMOVAL).fetchSemanticsNode().boundsInRoot
+        assertTrue(maxOf(cancel.bottom, remove.bottom) <= compact.size.height - 48, "$cancel, $remove")
+        assertTrue(cancel.left >= 40, "$cancel")
     }
 
     @Test
@@ -519,19 +533,14 @@ class HomeUiTest {
     /** The row action is drawn smaller than a stand-alone button, but its target is not. */
     @Test
     fun everyActionOfHomeHasATouchTargetOf48Dp() {
-        ScreenshotMatrix.render(compact, content = { ShellScreen(ShellSamples.removal, {}) }) {
-            val minimum = with(density) { Dimensions.MinTouchTarget.toPx() }
-            val tags =
-                listOf(
-                    ContextTags.ADD,
-                    HomeTags.MANAGE,
-                    HomeTags.remove("garage-admin"),
-                    HomeTags.remove("homelab"),
-                    HomeTags.CONFIRM_REMOVAL,
-                )
-            tags.forEach { tag ->
-                val target = onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
-                assertTrue(target.width >= minimum && target.height >= minimum, "$tag has a target of ${target.size}")
+        val home = listOf(ContextTags.ADD, HomeTags.MANAGE, HomeTags.remove("garage-admin"), HomeTags.remove("homelab"))
+        for ((state, tags) in listOf(ShellSamples.managing to home, ShellSamples.removal to listOf(HomeTags.CONFIRM_REMOVAL))) {
+            ScreenshotMatrix.render(compact, content = { ShellScreen(state, {}) }) {
+                val minimum = with(density) { Dimensions.MinTouchTarget.toPx() }
+                tags.forEach { tag ->
+                    val target = onNodeWithTag(tag).fetchSemanticsNode().touchBoundsInRoot
+                    assertTrue(target.width >= minimum && target.height >= minimum, "$tag has a target of ${target.size}")
+                }
             }
         }
     }

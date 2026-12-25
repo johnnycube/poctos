@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -51,7 +52,10 @@ private const val SUPPLEMENTARY = 0x10000
  * [countCut]: false for a name in a chip, which has no room for the count: the ellipsis says that it is cut, and the
  * control's description has the whole name.
  *
- * [highlight] marks its matches within plain runs, for a filter the user typed, on a tinted background; a match never
+ * [spoken] is what a screen reader says instead, where the drawn text has short forms or separators that are read badly:
+ * "3.2 gibibytes, 9 hours". It goes through the same escaping; the drawn text stays in the semantics beside it.
+ *
+ * [highlight] marks its matches within plain runs, for a filter the user typed, semibold on a tinted background; a match never
  * spans an escape, so the marking cannot make an escaped character look like part of the text.
  */
 @Composable
@@ -67,10 +71,11 @@ fun UntrustedText(
     highlights: List<IntRange> = emptyList(),
     highlight: Regex? = null,
     countCut: Boolean = true,
+    spoken: String? = null,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val untrusted = remember(value, maxLength, allowLineBreaks) { UntrustedString.of(value, maxLength, allowLineBreaks) }
-    UntrustedText(untrusted, modifier, style, color, maxLines, overflow, highlights, highlight, countCut, onTextLayout)
+    UntrustedText(untrusted, modifier, style, color, maxLines, overflow, highlights, highlight, countCut, spoken, onTextLayout)
 }
 
 /**
@@ -106,6 +111,7 @@ fun UntrustedText(
     highlights: List<IntRange> = emptyList(),
     highlight: Regex? = null,
     countCut: Boolean = true,
+    spoken: String? = null,
     onTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val colors = PoctosTheme.colors
@@ -116,16 +122,18 @@ fun UntrustedText(
     } else {
         null
     }
-    val matchStyle = SpanStyle(background = colors.match)
+    val matchStyle = matchSpan(colors)
     val rendered = remember(value, escapeStyle, omittedText, highlights, highlightStyle, highlight, matchStyle) {
         render(value, escapeStyle, omittedText, highlights, highlightStyle, highlight, matchStyle)
     }
-    val spoken = value.visibleText + (omittedText?.let { " $it" } ?: "")
+    val drawn = value.visibleText + (omittedText?.let { " $it" } ?: "")
+    val words = remember(spoken) { spoken?.let { UntrustedString.of(it, EXPANDABLE_MAX_LENGTH, allowLineBreaks = true).visibleText } }
     var cut by remember { mutableStateOf(false) }
     Text(
         text = rendered,
         modifier = modifier.clearAndSetSemantics {
-            text = AnnotatedString(spoken)
+            text = AnnotatedString(drawn)
+            if (words != null) contentDescription = words
             this[UntrustedTextCut] = cut
         },
         style = style,
@@ -150,6 +158,9 @@ val UntrustedTextCut: SemanticsPropertyKey<Boolean> = SemanticsPropertyKey("Untr
  */
 internal fun escapeSpan(mono: TextStyle, colors: PoctosColors): SpanStyle =
     mono.toSpanStyle().copy(color = colors.text, background = colors.escapeBackground)
+
+/** How a filter's match is drawn: the weight carries it, as the tint alone is too close to the ground to tell. */
+internal fun matchSpan(colors: PoctosColors): SpanStyle = SpanStyle(background = colors.match, fontWeight = FontWeight.SemiBold)
 
 /** Where a host or an address may wrap: drawn only, never spoken, and no untrusted text is selectable. */
 private const val HOST_SEPARATORS = ".:"

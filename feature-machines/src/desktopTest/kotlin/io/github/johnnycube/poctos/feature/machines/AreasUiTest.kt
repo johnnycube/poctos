@@ -1,5 +1,8 @@
 package io.github.johnnycube.poctos.feature.machines
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -9,6 +12,10 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -91,6 +98,26 @@ class AreasUiTest {
         setContent { PoctosTheme { AreaScreen(MachineSamples.networkAddressesRefused, {}) } }
         onNodeWithTag(AreaTags.link("eth0")).assertExists()
         onNodeWithText("roles do not allow", substring = true).performScrollTo().assertExists()
+    }
+
+    /** Units and separators are said in words, and a part that is drawn cut is said whole. */
+    @Test
+    fun aDetailLineIsSaidInWordsAndWhole() = runDesktopComposeUiTest(width = 400, height = 1400) {
+        val source = "/dev/disk/by-id/" + "x".repeat(DETAIL_PART_CHARS)
+        val mount = Mount("data", source, "/var/mnt/data", "ext4", "u-data", readOnly = false, encrypted = false)
+        var state by mutableStateOf(
+            MachineSamples.mounts.copy(content = AreaContent.Mounts(Outcome.Success(Shown.of(listOf(mount), Mount::id)))),
+        )
+        setContent { PoctosTheme { AreaScreen(state, {}) } }
+        onNodeWithText("${capped(source)} · ext4 · volume u-data", useUnmergedTree = true).assertExists()
+        onNodeWithContentDescription("$source, ext4, volume u-data", useUnmergedTree = true).assertExists()
+        state = MachineSamples.network
+        waitForIdle()
+        onAllNodesWithContentDescription(" megabits per second", substring = true, useUnmergedTree = true).onFirst().assertExists()
+        state = MachineSamples.disks
+        waitForIdle()
+        onAllNodesWithContentDescription(" gigabytes, ", substring = true, useUnmergedTree = true).onFirst().assertExists()
+        onAllNodesWithText(" GB · ", substring = true, useUnmergedTree = true).onFirst().assertExists()
     }
 
     /** The filesystem stands in the mount's line as the gateway names it, the two new in Talos 1.15 included. */

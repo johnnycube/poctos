@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -60,6 +61,7 @@ class AnswersAgeUiTest {
                 onNodeWithTag(ANSWERS_AGE_TAG).assertDoesNotExist()
                 pass(10.seconds)
                 onNodeWithTag(ANSWERS_AGE_TAG).assertIsDisplayed().assertTextEquals("Answers from 1 min ago")
+                onNodeWithTag(ANSWERS_AGE_TAG).assertContentDescriptionEquals("Answers from 1 minute ago")
                 assertEquals(top, listTop(), "$width dp, font $font")
                 pass(11.minutes)
                 onNodeWithTag(ANSWERS_AGE_TAG).assertTextEquals("Answers from 12 min ago")

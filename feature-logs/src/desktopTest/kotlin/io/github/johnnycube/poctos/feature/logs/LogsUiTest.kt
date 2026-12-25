@@ -3,21 +3,32 @@ package io.github.johnnycube.poctos.feature.logs
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.AccessibilityManager
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -33,8 +44,11 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextRange
 import io.github.johnnycube.poctos.domain.model.LogLine
+import io.github.johnnycube.poctos.domain.model.LogPhase
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.ui.clipboard.LocalTextCopier
 import io.github.johnnycube.poctos.ui.clipboard.TextCopier
+import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
 import io.github.johnnycube.poctos.ui.testing.MarkingKeyboardPrivacy
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
@@ -339,6 +353,121 @@ class LogsUiTest {
         assertTrue(LogsIntent.CopiedSaid !in intents)
         mainClock.advanceTimeBy(200)
         assertTrue(LogsIntent.CopiedSaid in intents)
+    }
+
+    /** "Time to take action" in Android's accessibility settings: who asked for longer has longer to read the notice. */
+    @Test
+    fun theCopyNoticeStaysAsLongAsTheAccessibilitySettingAsks() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val twoMinutes = object : AccessibilityManager {
+            override fun calculateRecommendedTimeoutMillis(
+                originalTimeoutMillis: Long,
+                containsIcons: Boolean,
+                containsText: Boolean,
+                containsControls: Boolean,
+            ): Long = maxOf(originalTimeoutMillis, 120_000)
+        }
+        val intents = mutableListOf<LogsIntent>()
+        mainClock.autoAdvance = false
+        setContent {
+            Themed(compact) {
+                CompositionLocalProvider(LocalAccessibilityManager provides twoMinutes) {
+                    LogsScreen(LogSamples.copiedNewest, { intents += it }, { true })
+                }
+            }
+        }
+        mainClock.advanceTimeBy(119_000)
+        assertTrue(LogsIntent.CopiedSaid !in intents, "still shown after 119 seconds")
+        mainClock.advanceTimeBy(1_500)
+        assertTrue(LogsIntent.CopiedSaid in intents, "gone after two minutes")
+    }
+
+    /**
+     * The placeholder names the empty field only: with text in it, the field is still named, beside what is typed and not in
+     * place of it, as a description of the field itself would be.
+     */
+    @Test
+    fun theFilterKeepsItsNameWithTextInIt() = runDesktopComposeUiTest(width = 400, height = 860) {
+        setContent { Themed(compact) { LogsScreen(LogSamples.kubelet, {}, { true }) } }
+        onNodeWithTag(LogsTags.FILTER).assertTextContains("Filter lines")
+        onNodeWithTag(LogsTags.FILTER).performTextInput("eth")
+        val field = onNodeWithTag(LogsTags.FILTER).fetchSemanticsNode().config
+        assertEquals("eth", field[SemanticsProperties.EditableText].text)
+        onNode(hasContentDescription("Filter lines") and hasAnyAncestor(hasTestTag(LogsTags.FILTER)), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag(LogsTags.FILTER), useUnmergedTree = true)
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    }
+
+    /** A line opens on a tap, so a screen reader calls it a button, as every other row that opens something. */
+    @Test
+    fun aLineIsAButton() = runDesktopComposeUiTest(width = 400, height = 860) {
+        setContent { Themed(compact) { LogsScreen(LogSamples.kubelet.copy(following = false), {}, { true }) } }
+        onNodeWithTag(logRowTag(LogSamples.kubelet.rows.first().key))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+    }
+
+    private fun ComposeUiTest.said(): List<String> = onAllNodesWithTag(ANNOUNCEMENT_TAG).fetchSemanticsNodes()
+        .map { it.config[SemanticsProperties.ContentDescription].joinToString() }
+
+    /** The log was opened to be read, and nothing would follow "Opening the log": the failure is said, without the node's words. */
+    @Test
+    fun aLogThatDoesNotOpenIsSaid() {
+        for ((failure, sentence) in listOf(
+            TalosFailure.PermissionDenied("not authorized") to "The log did not open: the certificate's roles do not allow it",
+            TalosFailure.Unauthenticated to "The log did not open: the node rejected the client certificate",
+            TalosFailure.Timeout to "The log did not open: no answer",
+            TalosFailure.Protocol("not a line") to "The log did not open",
+        )) {
+            runDesktopComposeUiTest(width = 400, height = 860) {
+                mainClock.autoAdvance = false
+                var state by mutableStateOf(LogSamples.refused.copy(phase = LogPhase.Waiting))
+                setContent { Themed(compact) { LogsScreen(state, {}, { true }) } }
+                mainClock.advanceTimeBy(1_000)
+                assertEquals(emptyList(), said())
+                state = state.copy(phase = LogPhase.Failed(failure))
+                mainClock.advanceTimeBy(1_000)
+                assertEquals(listOf(sentence), said())
+                onNodeWithTag(LogsTags.FAILURE).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+            }
+        }
+    }
+
+    /** Back to the log asks the node again: the same failure is no news then, but it is after "Retry" or another one. */
+    @Test
+    fun aFailureToOpenIsSaidOnce() = runDesktopComposeUiTest(width = 400, height = 860) {
+        mainClock.autoAdvance = false
+        val opening = LogSamples.refused.copy(phase = LogPhase.Waiting)
+        var state by mutableStateOf(opening)
+        var shown by mutableStateOf(true)
+        setContent {
+            // As the shell keeps a screen's state while another one is over it.
+            val holder = rememberSaveableStateHolder()
+            Themed(compact) { if (shown) holder.SaveableStateProvider("log") { LogsScreen(state, {}, { true }) } }
+        }
+        fun turnsTo(next: LogsState): List<String> {
+            state = next
+            mainClock.advanceTimeBy(1_000)
+            return said().also { mainClock.advanceTimeBy(5_000) }
+        }
+        val refused = "The log did not open: the certificate's roles do not allow it"
+        assertEquals(listOf(refused), turnsTo(LogSamples.refused))
+        assertEquals(emptyList(), said(), "it goes by itself")
+        for (first in listOf(LogSamples.refused, opening)) {
+            shown = false
+            mainClock.advanceTimeBy(100)
+            shown = true
+            assertEquals(emptyList(), turnsTo(first))
+            assertEquals(emptyList(), turnsTo(opening))
+            assertEquals(emptyList(), turnsTo(LogSamples.refused), "back, from $first")
+        }
+        onNode(hasText("Retry") and hasClickAction()).performClick()
+        assertEquals(emptyList(), turnsTo(opening))
+        assertEquals(listOf(refused), turnsTo(LogSamples.refused), "asked for")
+        turnsTo(opening)
+        val silent = opening.copy(phase = LogPhase.Failed(TalosFailure.Timeout))
+        assertEquals(listOf("The log did not open: no answer"), turnsTo(silent), "another failure")
+        turnsTo(LogSamples.kubelet)
+        turnsTo(opening)
+        assertEquals(listOf("The log did not open: no answer"), turnsTo(silent), "it had opened meanwhile")
     }
 
     /** The filter's text survives a rotation, typed or not yet answered by the ViewModel. */

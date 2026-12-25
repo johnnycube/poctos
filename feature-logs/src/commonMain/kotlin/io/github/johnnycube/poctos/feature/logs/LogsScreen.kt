@@ -76,6 +76,10 @@ import io.github.johnnycube.poctos.feature.logs.resources.logs_follow_descriptio
 import io.github.johnnycube.poctos.feature.logs.resources.logs_kernel_title
 import io.github.johnnycube.poctos.feature.logs.resources.logs_lines
 import io.github.johnnycube.poctos.feature.logs.resources.logs_lines_filtered
+import io.github.johnnycube.poctos.feature.logs.resources.logs_not_open
+import io.github.johnnycube.poctos.feature.logs.resources.logs_not_open_denied
+import io.github.johnnycube.poctos.feature.logs.resources.logs_not_open_no_answer
+import io.github.johnnycube.poctos.feature.logs.resources.logs_not_open_rejected
 import io.github.johnnycube.poctos.feature.logs.resources.logs_opening
 import io.github.johnnycube.poctos.feature.logs.resources.logs_stopped
 import io.github.johnnycube.poctos.feature.logs.resources.logs_subtitle_kernel
@@ -100,6 +104,7 @@ import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.input.PrivateKeyboard
 import io.github.johnnycube.poctos.ui.input.cursorAtEnd
 import io.github.johnnycube.poctos.ui.input.cursorSaver
+import io.github.johnnycube.poctos.ui.input.fieldName
 import io.github.johnnycube.poctos.ui.keys.AppKey
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.offersKeys
@@ -110,6 +115,7 @@ import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.spoken.Announcer
 import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
 import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
+import io.github.johnnycube.poctos.ui.spoken.spokenLine
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.LARGE_FONT_SCALE
@@ -119,10 +125,13 @@ import io.github.johnnycube.poctos.ui.text.detailLines
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import io.github.johnnycube.poctos.ui.time.recommendedTimeout
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.seconds
 
 object LogsTags {
     const val TITLE = "logs-title"
@@ -140,9 +149,9 @@ object LogsTags {
 
 /**
  * How long the copy notice stays: its 28 to 40 words say when the copy is cleared, which takes longer to read than a
- * count. The polite live region says it once.
+ * count. The polite live region says it once. Longer where Android's accessibility settings ask for it.
  */
-private const val COPIED_SHOWN_MILLIS = 10_000L
+private val COPIED_SHOWN = 10.seconds
 
 /** How long the activity runs for a log without a line. */
 internal const val QUIET_AFTER_MILLIS = 5_000L
@@ -209,6 +218,7 @@ fun LogsScreen(
     }
     val announcer = rememberAnnouncer()
     FilterResult(state, filter, announcer)
+    val asksAgain = saysWhyItDidNotOpen(state, announcer)
     val fontScale = LocalDensity.current.fontScale
     val largeFont = fontScale >= LARGE_FONT_SCALE
     BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.FILTER to { filterFocus.requestFocusIfThere() }))) {
@@ -268,13 +278,46 @@ fun LogsScreen(
                     LogsContent.FAILED -> Block {
                         val failure = requireNotNull(state.failure)
                         FailureSentence(failure, Modifier.testTag(LogsTags.FAILURE), failureAdvice(failure))
-                        FailureAction(failure, onRetry = { onIntent(LogsIntent.Retry) }, onResolve = { onIntent(LogsIntent.Resolve) })
+                        val ask = { intent: LogsIntent ->
+                            asksAgain()
+                            onIntent(intent)
+                        }
+                        FailureAction(failure, onRetry = { ask(LogsIntent.Retry) }, onResolve = { ask(LogsIntent.Resolve) })
                     }
                 }
             }
         }
         state.selected?.let { LineSheet(it, onIntent, onCopy) }
     }
+}
+
+/**
+ * Says that the log did not open, and in the app's words why: it was opened to be read, and the failure is in its place. Once:
+ * the log is asked for again when its screen comes back, and the same failure is no news then. It is again after what this
+ * returns was called, as the user asked, and once the log had opened.
+ */
+@Composable
+private fun saysWhyItDidNotOpen(state: LogsState, announcer: Announcer): () -> Unit {
+    // The kind of the failure alone is saved, and no word of the node.
+    var told by rememberSaveable { mutableStateOf<String?>(null) }
+    val failure = state.failure.takeIf { state.content == LogsContent.FAILED }
+    val kind = failure?.let { it::class.simpleName }
+    val sentence = failure?.let { stringResource(notOpened(it)) }
+    val opened = state.bufferedLines > 0 || state.content == LogsContent.ENDED_EMPTY
+    LaunchedEffect(kind, opened) {
+        if (opened) told = null
+        if (sentence == null || kind == told) return@LaunchedEffect
+        told = kind
+        announcer.say(sentence)
+    }
+    return { told = null }
+}
+
+private fun notOpened(failure: TalosFailure): StringResource = when {
+    failure.isConnectivity -> Res.string.logs_not_open_no_answer
+    failure is TalosFailure.PermissionDenied -> Res.string.logs_not_open_denied
+    failure == TalosFailure.Unauthenticated -> Res.string.logs_not_open_rejected
+    else -> Res.string.logs_not_open
 }
 
 /**
@@ -375,6 +418,7 @@ private fun Header(state: LogsState, copyInTitle: Boolean, copy: () -> Unit) {
         style = PoctosTheme.type.monoSmall,
         color = PoctosTheme.colors.textMuted,
         maxLines = detailLines(),
+        spoken = spokenLine(subtitle),
         modifier = Modifier.padding(horizontal = Dimensions.ScreenInset),
     )
     if (state.bufferedLines > 0) {
@@ -472,6 +516,7 @@ private fun FilterTextField(
     focus: FocusRequester,
 ) {
     val colors = PoctosTheme.colors
+    val name = stringResource(Res.string.logs_filter_placeholder)
     Box {
         OutlinedTextField(
             value = filter,
@@ -479,8 +524,9 @@ private fun FilterTextField(
             modifier = Modifier.fillMaxWidth().focusRequester(focus).focusPlace(LogsTags.FILTER, field = true),
             singleLine = true,
             textStyle = PoctosTheme.type.monoSmall,
-            placeholder = { Text(stringResource(Res.string.logs_filter_placeholder)) },
-            leadingIcon = { Icon(PoctosIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
+            placeholder = { Text(name) },
+            suffix = fieldName(name, filter.text),
+            leadingIcon = { Icon(PoctosIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp.scaledLikeText())) },
             trailingIcon = if (filter.text.isNotEmpty()) {
                 { Spacer(Modifier.size(Dimensions.MinTouchTarget)) }
             } else {
@@ -507,7 +553,7 @@ private fun FilterTextField(
 
 /**
  * What the last copy took, said once in a polite live region: the count, that the oldest lines stayed behind when not
- * all fit, and that the lock takes the copy off the clipboard. Gone after [COPIED_SHOWN_MILLIS], or as soon as the copy
+ * all fit, and that the lock takes the copy off the clipboard. Gone after [COPIED_SHOWN], or as soon as the copy
  * left the clipboard (cleared, replaced, or the app locked): it would no longer say what the clipboard holds (and
  * once came back with the log after the unlock). A copy the platform refused says so in the
  * same place and for the same time, and goes at a lock too, which the ViewModel sees. It says nothing of what the
@@ -516,9 +562,10 @@ private fun FilterTextField(
 @Composable
 private fun CopiedNotice(copied: Copied?, onIntent: (LogsIntent) -> Unit) {
     val said by rememberUpdatedState(onIntent)
-    LaunchedEffect(copied) {
+    val shown = recommendedTimeout(COPIED_SHOWN)
+    LaunchedEffect(copied, shown) {
         if (copied == null) return@LaunchedEffect
-        delay(COPIED_SHOWN_MILLIS)
+        delay(shown)
         said(LogsIntent.CopiedSaid)
     }
     if (copied == null) return

@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +25,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -32,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
 import io.github.johnnycube.poctos.domain.model.LastWrite
@@ -56,6 +60,7 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_spare
 import io.github.johnnycube.poctos.feature.machines.resources.write_hold
 import io.github.johnnycube.poctos.feature.machines.resources.write_hold_now
 import io.github.johnnycube.poctos.feature.machines.resources.write_hold_time
+import io.github.johnnycube.poctos.feature.machines.resources.write_hold_time_spoken
 import io.github.johnnycube.poctos.feature.machines.resources.write_keep_running
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_kind_shutdown
@@ -85,13 +90,17 @@ import io.github.johnnycube.poctos.feature.machines.resources.write_previous_unk
 import io.github.johnnycube.poctos.feature.machines.resources.write_previous_unknown_aged
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_close
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_late
+import io.github.johnnycube.poctos.feature.machines.resources.write_progress_late_of
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_machine
+import io.github.johnnycube.poctos.feature.machines.resources.write_progress_machine_of
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_no_restart
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_not_sent
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_poll_failed
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_refused
+import io.github.johnnycube.poctos.feature.machines.resources.write_progress_result_of
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_sending
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_started
+import io.github.johnnycube.poctos.feature.machines.resources.write_progress_step_of
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_title_reboot
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_title_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_progress_unknown
@@ -150,14 +159,22 @@ import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.spoken.Announcer
 import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
 import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
+import io.github.johnnycube.poctos.ui.spoken.spokenAgo
+import io.github.johnnycube.poctos.ui.spoken.spokenAs
+import io.github.johnnycube.poctos.ui.spoken.spokenLine
+import io.github.johnnycube.poctos.ui.spoken.spokenMinutes
+import io.github.johnnycube.poctos.ui.spoken.spokenTimeLeft
 import io.github.johnnycube.poctos.ui.status.StatusGlyph
 import io.github.johnnycube.poctos.ui.text.EXPANDABLE_MAX_LENGTH
+import io.github.johnnycube.poctos.ui.text.ExpandableUntrustedText
 import io.github.johnnycube.poctos.ui.text.UntrustedText
+import io.github.johnnycube.poctos.ui.text.WHOLE_MAX_LENGTH
 import io.github.johnnycube.poctos.ui.text.roleNamesText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.time.ageAgo
+import io.github.johnnycube.poctos.ui.time.ageOf
 import io.github.johnnycube.poctos.ui.write.WriteConfirmation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -213,12 +230,12 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
                 busy = state.requestingWindow,
                 modifier = Modifier.focusPlace(WriteTags.OPEN_WINDOW, key = WINDOW_PLACE),
             ) {
-                Icon(PoctosIcons.Power, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(PoctosIcons.Power, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
                 Text(stringResource(Res.string.write_window_open_action), Modifier.padding(start = 8.dp))
             }
         } else {
-            // Drawn as it runs, and said as it was when a screen reader came to it, or it would be read out every second.
-            val said = stringResource(Res.string.write_window_open, heldWhileRead(WriteTags.WINDOW_LEFT, windowClock(left)))
+            // Drawn as it runs, and said in words, as it was when a screen reader came to it, or it would be read out every second.
+            val said = stringResource(Res.string.write_window_open, heldWhileRead(WriteTags.WINDOW_LEFT, spokenTimeLeft(left)))
             ActionBesideOrBelow(
                 text = {
                     Box {
@@ -271,7 +288,7 @@ fun MachineActions(state: MachineWritesState, onIntent: (WriteIntent) -> Unit, m
  */
 @Composable
 private fun WindowOpened(left: Duration?, announcer: Announcer) {
-    val sentence by rememberUpdatedState(left?.let { stringResource(Res.string.write_window_open, windowClock(it)) })
+    val sentence by rememberUpdatedState(left?.let { stringResource(Res.string.write_window_open, spokenTimeLeft(it)) })
     val window = LocalWindowInfo.current
     val open = left != null
     var before by remember { mutableStateOf(open) }
@@ -298,7 +315,7 @@ private fun UnseenWrite(progress: WriteProgress?, hold: WriteHold?, onIntent: (W
             hold?.accepted == true -> Column {
                 // Spoken once, when it comes: the minutes are apart, or they would be read out each time they change.
                 Text(stringResource(Res.string.write_hold, kindWord(hold.action)), spoken, style = style)
-                Text(holdTime(hold), style = MaterialTheme.typography.bodySmall, color = PoctosTheme.colors.textMuted)
+                HoldTime(hold)
             }
             hold != null -> Text(stringResource(Res.string.write_busy_hidden, kindWord(hold.action)), spoken, style = style)
             progress != null -> {
@@ -325,12 +342,16 @@ private fun UnseenWrite(progress: WriteProgress?, hold: WriteHold?, onIntent: (W
 
 /** When the write was sent and how long it holds the machine at most. Minutes, so no time of day or locale. */
 @Composable
-private fun holdTime(hold: WriteHold): String {
+private fun HoldTime(hold: WriteHold) {
     val left = hold.left.inWholeMinutes
-    return when (val ago = hold.sentAgo.inWholeMinutes) {
-        0L -> stringResource(Res.string.write_hold_now, left)
-        else -> stringResource(Res.string.write_hold_time, ago, left)
+    val ago = hold.sentAgo.inWholeMinutes
+    val (drawn, said) = if (ago == 0L) {
+        stringResource(Res.string.write_hold_now, left).let { it to it }
+    } else {
+        stringResource(Res.string.write_hold_time, ago, left) to
+            stringResource(Res.string.write_hold_time_spoken, spokenAgo(hold.sentAgo), spokenMinutes(left))
     }
+    Text(drawn, Modifier.spokenAs(said), style = MaterialTheme.typography.bodySmall, color = PoctosTheme.colors.textMuted)
 }
 
 /** The window's button and the writes, for the focus: one place, and only the button is ever given it. */
@@ -397,10 +418,12 @@ private fun LastWriteLine(last: LastWrite?) {
     last ?: return
     val colors = PoctosTheme.colors
     val action = kindWord(last.action)
-    val age = ageAgo(last.at)
+    val age = ageOf(last.at)
     if (last.unknown) {
-        val words = age?.let { stringResource(Res.string.write_last_unknown_aged, action, it) }
-            ?: stringResource(Res.string.write_last_unknown, action)
+        val words = @Composable { ago: String? ->
+            ago?.let { stringResource(Res.string.write_last_unknown_aged, action, it) }
+                ?: stringResource(Res.string.write_last_unknown, action)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Icon(
                 PoctosIcons.OutcomeUnknown,
@@ -408,7 +431,11 @@ private fun LastWriteLine(last: LastWrite?) {
                 modifier = Modifier.size(18.dp.scaledLikeText()),
                 tint = colors.status(HealthState.WARNING),
             )
-            Text(words, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                words(age?.let { ageAgo(it) }),
+                Modifier.spokenAs(words(age?.let { spokenAgo(it) })),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         return
     }
@@ -419,9 +446,13 @@ private fun LastWriteLine(last: LastWrite?) {
             else -> Res.string.write_outcome_not_sent
         },
     )
+    val words = @Composable { ago: String? ->
+        ago?.let { stringResource(Res.string.write_last_aged, action, it, outcome) }
+            ?: stringResource(Res.string.write_last, action, outcome)
+    }
     Text(
-        age?.let { stringResource(Res.string.write_last_aged, action, it, outcome) }
-            ?: stringResource(Res.string.write_last, action, outcome),
+        words(age?.let { ageAgo(it) }),
+        Modifier.spokenAs(words(age?.let { spokenAgo(it) })),
         style = MaterialTheme.typography.bodySmall,
         color = colors.textMuted,
     )
@@ -475,13 +506,31 @@ private fun SheetContent(route: Route.Machine, sheet: WriteSheet, onIntent: (Wri
     }
 }
 
+/** What a sheet says, with names from the cluster: whole at any font size, as it is read before a write. The sheet scrolls. */
+@Composable
+private fun SheetText(
+    text: String,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    color: Color = Color.Unspecified,
+    spoken: String? = null,
+) {
+    UntrustedText(
+        text,
+        style = style,
+        color = color,
+        maxLength = WHOLE_MAX_LENGTH,
+        maxLines = Int.MAX_VALUE,
+        allowLineBreaks = true,
+        spoken = spoken,
+    )
+}
+
 /** A sheet that sends nothing, and says why in words that carry names from the cluster. */
 @Composable
 private fun PlanStop(text: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(HealthState.FAILED, Modifier.padding(top = 2.dp))
-        // Room for an etcd refusal at twice the font size on a phone, whole.
-        UntrustedText(text, style = MaterialTheme.typography.bodyMedium, maxLength = 1024, maxLines = 16, allowLineBreaks = true)
+        SheetText(text)
     }
 }
 
@@ -492,8 +541,11 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
     val target = plan.target
     plan.previousUnknown?.let { previous ->
         val action = kindWord(previous.action)
-        val words = ageAgo(previous.at)?.let { stringResource(Res.string.write_previous_unknown_aged, action, it, target.hostname) }
-            ?: stringResource(Res.string.write_previous_unknown, action, target.hostname)
+        val age = ageOf(previous.at)
+        val words = @Composable { ago: String? ->
+            ago?.let { stringResource(Res.string.write_previous_unknown_aged, action, it, target.hostname) }
+                ?: stringResource(Res.string.write_previous_unknown, action, target.hostname)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Icon(
                 PoctosIcons.OutcomeUnknown,
@@ -501,11 +553,9 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
                 modifier = Modifier.size(20.dp.scaledLikeText()),
                 tint = colors.status(HealthState.WARNING),
             )
-            UntrustedText(
-                words,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 8,
-                allowLineBreaks = true,
+            SheetText(
+                words(age?.let { ageAgo(it) }),
+                spoken = words(age?.let { spokenAgo(it) }),
             )
         }
     }
@@ -513,13 +563,8 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
         MachineActionKind.REBOOT -> Res.string.write_sheet_reboot
         MachineActionKind.SHUTDOWN -> Res.string.write_sheet_shutdown
     }
-    UntrustedText(
-        stringResource(consequence, target.hostname, target.node, plan.clusterName),
-        style = MaterialTheme.typography.bodyLarge,
-        maxLines = 12,
-        allowLineBreaks = true,
-    )
-    UntrustedText(
+    SheetText(stringResource(consequence, target.hostname, target.node, plan.clusterName), style = MaterialTheme.typography.bodyLarge)
+    SheetText(
         stringResource(
             Res.string.write_sheet_identity,
             plan.clusterName,
@@ -528,18 +573,11 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
         ),
         style = MaterialTheme.typography.bodySmall,
         color = colors.textMuted,
-        maxLines = 6,
-        allowLineBreaks = true,
     )
     if (plan.unusualHostname) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp))
-            UntrustedText(
-                stringResource(Res.string.write_sheet_unusual_hostname, target.hostname),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 8,
-                allowLineBreaks = true,
-            )
+            SheetText(stringResource(Res.string.write_sheet_unusual_hostname, target.hostname))
         }
     }
     plan.etcd?.let { EtcdWarning(it) }
@@ -558,12 +596,7 @@ private fun EtcdWarning(risk: EtcdRisk.Remaining) {
     val words = if (risk.remaining > risk.needed) Res.string.write_etcd_spare else Res.string.write_etcd_last
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         StatusGlyph(HealthState.WARNING, Modifier.padding(top = 2.dp))
-        UntrustedText(
-            stringResource(words, risk.remaining, risk.voting, risk.needed),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 8,
-            allowLineBreaks = true,
-        )
+        SheetText(stringResource(words, risk.remaining, risk.voting, risk.needed))
     }
 }
 
@@ -581,6 +614,34 @@ private fun refusal(risk: EtcdRisk, hostname: String): String = when (risk) {
  */
 private val SaidWhenItComes = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
 
+/**
+ * A sentence of the progress, said when it comes. One with a long hostname folds after [lines], with the rest behind "Show all",
+ * which says what it belongs to, [of]: several can stand there at once.
+ */
+@Composable
+private fun RowScope.ProgressSentence(
+    text: String,
+    style: TextStyle = LocalTextStyle.current,
+    lines: Int = 4,
+    of: StringResource = Res.string.write_progress_result_of,
+) = ProgressSentence(text, Modifier.weight(1f), style, lines, of)
+
+@Composable
+private fun ProgressSentence(
+    text: String,
+    modifier: Modifier,
+    style: TextStyle,
+    lines: Int = 4,
+    of: StringResource = Res.string.write_progress_result_of,
+) = ExpandableUntrustedText(
+    text,
+    collapsedLines = lines,
+    of = stringResource(of),
+    modifier = modifier,
+    style = style,
+    textModifier = SaidWhenItComes,
+)
+
 @Composable
 private fun ProgressContent(route: Route.Machine, cluster: String?, progress: WriteProgress, onIntent: (WriteIntent) -> Unit) {
     val colors = PoctosTheme.colors
@@ -590,43 +651,36 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Not in the title: a name from the cluster can be long, and the title is what the app says.
-        UntrustedText(
-            if (cluster == null) host else stringResource(Res.string.write_progress_machine, host, cluster),
+        val machine = if (cluster == null) host else stringResource(Res.string.write_progress_machine, host, cluster)
+        ExpandableUntrustedText(
+            machine,
+            collapsedLines = 4,
+            of = stringResource(Res.string.write_progress_machine_of),
             style = MaterialTheme.typography.bodySmall,
             color = colors.textMuted,
-            maxLines = 4,
+            spoken = spokenLine(machine),
         )
         when (val result = progress.result) {
             null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusGlyph(HealthState.PROGRESSING)
-                UntrustedText(
-                    stringResource(Res.string.write_progress_sending, kindWord(progress.action), host),
-                    SaidWhenItComes,
-                    maxLines = 4,
-                    allowLineBreaks = true,
-                )
+                ProgressSentence(stringResource(Res.string.write_progress_sending, kindWord(progress.action), host))
             }
             is WriteResult.Accepted -> Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 StatusGlyph(HealthState.HEALTHY)
-                UntrustedText(
+                ProgressSentence(
                     stringResource(Res.string.write_progress_started, progressWord(progress.action), host),
-                    SaidWhenItComes,
                     style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 4,
-                    allowLineBreaks = true,
                 )
             }
             is WriteResult.Refused -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusGlyph(HealthState.FAILED)
-                    UntrustedText(
+                    ProgressSentence(
                         stringResource(Res.string.write_progress_refused, host, kindWord(progress.action)),
-                        SaidWhenItComes,
                         style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 4,
                     )
                 }
                 Box(SaidWhenItComes) { FailureLine(result.failure) }
@@ -645,12 +699,11 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
-                UntrustedText(
+                ProgressSentence(
                     stringResource(Res.string.write_progress_unknown, host, kindWord(progress.action)),
-                    SaidWhenItComes,
+                    Modifier,
                     style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 6,
-                    allowLineBreaks = true,
+                    lines = 6,
                 )
             }
             is WriteResult.NotSent -> Row(
@@ -703,16 +756,16 @@ private fun FollowSteps(host: String, follow: FollowState, accepted: Boolean) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         StatusGlyph(state)
-        UntrustedText(words, SaidWhenItComes, style = MaterialTheme.typography.bodyMedium, maxLines = 10, allowLineBreaks = true)
+        ProgressSentence(words, style = MaterialTheme.typography.bodyMedium, lines = 10, of = Res.string.write_progress_step_of)
     }
     if (follow.noRestartSeen) {
         Text(stringResource(Res.string.write_progress_no_restart), SaidWhenItComes, style = MaterialTheme.typography.bodyMedium)
     } else if (follow.late && !follow.done) {
-        UntrustedText(
+        ProgressSentence(
             stringResource(Res.string.write_progress_late, host),
-            SaidWhenItComes,
+            Modifier,
             style = MaterialTheme.typography.bodyMedium,
-            maxLines = 4,
+            of = Res.string.write_progress_late_of,
         )
     }
     follow.failure?.takeIf { !follow.done && !it.isConnectivity }?.let {

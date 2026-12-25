@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -28,8 +30,11 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.navigation.Route
+import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
+import io.github.johnnycube.poctos.ui.overlay.Overlay
+import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
 import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
@@ -213,6 +218,92 @@ class PanesUiTest {
         assertTrue(group(MACHINE) < 0f, "before everything without an index")
     }
 
+    /**
+     * A sheet stands in the pane of the screen that opened it. While it is open a screen reader reaches nothing beside or
+     * below that pane either: not the other pane, the dock, the rail or the breadcrumb.
+     */
+    @Test
+    fun besideASheetNothingIsReadAloud() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        var layout by mutableStateOf(LayoutClass.EXPANDED)
+        var state by mutableStateOf(withMachine)
+        var sheetOn by mutableStateOf<String?>(null)
+        setContent {
+            PoctosTheme {
+                ProvideLayoutClass(layout) {
+                    ShellScreen(state, onIntent = {}, emptyDetail = { Text(PLACEHOLDER, Modifier.testTag(PLACEHOLDER)) }) { route ->
+                        routeContent(route)
+                        val tag = if (route is Route.Machine) MACHINE else LIST
+                        if (sheetOn == tag) Overlay("Sheet", OverlayPlacement.BOTTOM_SHEET, onDismiss = {}) { Text(SHEET) }
+                    }
+                }
+            }
+        }
+        fun present(vararg tags: String) = tags.filter { onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
+        val chrome = arrayOf(ContextTags.HOME, ContextTags.CLUSTER, ContextTags.railCluster("homelab"))
+        for (next in LayoutClass.entries) {
+            layout = next
+            val panes = if (next == LayoutClass.COMPACT) listOf(MACHINE) else listOf(LIST, MACHINE)
+            for (tag in panes) {
+                sheetOn = tag
+                waitForIdle()
+                onNodeWithText(SHEET).assertExists()
+                assertEquals(emptyList(), present(*chrome), "$next, a sheet on $tag")
+                assertEquals(emptyList(), present(*(panes - tag).toTypedArray()), "$next, a sheet on $tag")
+            }
+            sheetOn = null
+            waitForIdle()
+            assertEquals(panes + ContextTags.HOME, present(LIST, MACHINE, ContextTags.HOME), "$next, closed")
+        }
+        state = ShellSamples.members
+        sheetOn = LIST
+        waitForIdle()
+        assertEquals(emptyList(), present(PLACEHOLDER))
+        sheetOn = null
+        waitForIdle()
+        assertEquals(listOf(PLACEHOLDER), present(PLACEHOLDER))
+    }
+
+    /**
+     * The pane of an open sheet can become the first or the second one, by a window that is resized or a screen that closes
+     * beside it: the sheet stays in reach, and what stands beside it out of it.
+     */
+    @Test
+    fun aSheetIsReadWhereverItsPaneGoes() = runDesktopComposeUiTest(width = 1280, height = 800) {
+        val log = Route.Logs(machine.cluster, machine.node, machine.hostname, controlPlane = false)
+        val withLog = withMachine.copy(stack = withMachine.stack.push(log))
+        var layout by mutableStateOf(LayoutClass.EXPANDED)
+        var state by mutableStateOf(withLog)
+        setContent {
+            PoctosTheme {
+                ProvideLayoutClass(layout) {
+                    ShellScreen(state, onIntent = {}) { route ->
+                        val tag = when (route) {
+                            is Route.Machine -> MACHINE
+                            is Route.Logs -> LOG
+                            else -> LIST
+                        }
+                        TextButton(onClick = {}, modifier = Modifier.testTag(tag)) { Text(tag) }
+                        if (tag == MACHINE) Overlay("Sheet", OverlayPlacement.BOTTOM_SHEET, onDismiss = {}) { Text(SHEET) }
+                    }
+                }
+            }
+        }
+        fun assertOnlyTheSheetIsRead(where: String) {
+            waitForIdle()
+            assertEquals(1, onAllNodesWithText(SHEET).fetchSemanticsNodes().size, where)
+            for (tag in listOf(LIST, LOG, ContextTags.HOME)) {
+                assertEquals(0, onAllNodesWithTag(tag).fetchSemanticsNodes().size, "$where, $tag")
+            }
+        }
+        assertOnlyTheSheetIsRead("the log beside it")
+        state = withMachine
+        assertOnlyTheSheetIsRead("the log closed")
+        for (next in listOf(LayoutClass.COMPACT, LayoutClass.MEDIUM, LayoutClass.COMPACT, LayoutClass.EXPANDED)) {
+            layout = next
+            assertOnlyTheSheetIsRead("$next")
+        }
+    }
+
     private fun SemanticsNodeInteractionsProvider.assertShare(expected: Float) {
         val list = onNodeWithTag(ShellTags.PRIMARY_PANE).fetchSemanticsNode().size.width.toFloat()
         val beside = onNodeWithTag(ShellTags.SECONDARY_PANE).fetchSemanticsNode().size.width.toFloat()
@@ -223,6 +314,8 @@ class PanesUiTest {
     private companion object {
         const val LIST = "stand-in-list"
         const val MACHINE = "stand-in-machine"
+        const val LOG = "stand-in-log"
         const val PLACEHOLDER = "stand-in-placeholder"
+        const val SHEET = "in the sheet"
     }
 }

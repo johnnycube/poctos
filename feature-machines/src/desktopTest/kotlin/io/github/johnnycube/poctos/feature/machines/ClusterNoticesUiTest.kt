@@ -6,10 +6,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -93,6 +97,19 @@ class ClusterNoticesUiTest {
         onNodeWithText("2026-12-20", substring = true).assertExists()
         onNodeWithText("CA of this cluster expired on 2026-12-01", substring = true).assertExists()
         onNodeWithText("v1.14.6 on 1, v1.14.7 on 4", substring = true).assertExists()
+    }
+
+    /** Both can be long at once, with a very large font on a narrow phone: each button says whose rest it shows. */
+    @Test
+    fun theRestOfEachCertificateNoticeIsNamed() = ScreenshotMatrix.render(
+        ScreenshotVariant(ScreenshotSize.COMPACT, ScreenshotTheme.DARK),
+        height = 6000,
+        width = 200,
+        fontScale = 2f,
+        content = { MembersScreen(MachineSamples.membersNotices, {}) },
+    ) {
+        onNodeWithContentDescription("Show all of the notice on the client certificate").assertHasClickAction()
+        onNodeWithContentDescription("Show all of the notice on the CA").assertHasClickAction()
     }
 
     @Test
@@ -251,7 +268,14 @@ class ClusterNoticesUiTest {
         val recreation = RecreationTester(this)
         recreation.setContent { PoctosTheme { MembersScreen(state, {}) } }
         onNodeWithTag(NoticeTags.finding(3)).assertDoesNotExist()
+        // The button says what it shows, and whether that is open.
+        fun offers(action: SemanticsPropertyKey<*>) =
+            action in onNodeWithTag(NoticeTags.SHOW_ALL_FINDINGS).performScrollTo().fetchSemanticsNode().config
+        onNodeWithTag(NoticeTags.SHOW_ALL_FINDINGS).assertContentDescriptionContains("findings", substring = true)
+        assertEquals(true to false, offers(SemanticsActions.Expand) to offers(SemanticsActions.Collapse))
         onNodeWithTag(NoticeTags.SHOW_ALL_FINDINGS).performScrollTo().performClick()
+        onNodeWithTag(NoticeTags.SHOW_ALL_FINDINGS).assertContentDescriptionContains("findings", substring = true)
+        assertEquals(false to true, offers(SemanticsActions.Expand) to offers(SemanticsActions.Collapse))
         onNodeWithTag(NoticeTags.finding(3)).assertExists()
         recreation.recreate()
         onNodeWithTag(NoticeTags.finding(3)).assertExists()

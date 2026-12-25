@@ -409,6 +409,23 @@ class WholeAppSpokenTest {
         assertFalse(keyboard.isSoftInputVisible)
     }
 
+    /** Android reads a field's description in place of its text, so the name of the filter must not be one of the field. */
+    @Test
+    fun `the filter says its name and what is typed`() {
+        unlock()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        doubleTap(MembersTags.member(WORKER))
+        doubleTap(MachineTags.KERNEL_LOG)
+        compose.onNodeWithTag(LogsTags.FILTER).performTextInput("eth")
+        settle()
+        val node = compose.onNodeWithTag(LogsTags.FILTER, useUnmergedTree = true).fetchSemanticsNode()
+        val field = infoOf(node)!!
+        assertEquals("eth", field.text?.toString())
+        assertNull(field.contentDescription)
+        val inside = node.all().mapNotNull { infoOf(it)?.contentDescription?.toString() }
+        assertTrue("Filter lines" in inside, "$inside")
+    }
+
     @Test
     fun `a context says whether it is ticked`() {
         unlock()
@@ -448,9 +465,12 @@ class WholeAppSpokenTest {
             WriteTags.action(MachineActionKind.SHUTDOWN),
         )
         assertEquals(controls, controls intersect reached())
+        val chrome = setOf(ContextTags.HOME, ContextTags.CLUSTER)
+        assertEquals(chrome, chrome intersect reached())
         doubleTap(WriteTags.action(MachineActionKind.REBOOT))
         assertTrue(WriteTags.SHEET in reached())
         assertEquals(emptySet(), controls intersect reached(), "under the sheet")
+        assertEquals(emptySet(), chrome intersect reached(), "below the sheet")
     }
 
     /** Nothing of the app listens any more once the screen reader is off. */

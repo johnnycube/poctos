@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.github.johnnycube.poctos.domain.model.ImportIssue
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.SecretValue
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.TalosRoles
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
@@ -86,6 +89,25 @@ class AddClusterUiTest {
             AddClusterScreen(AddClusterSamples.reviewMixed, {}, {}, {})
         }) {
             assertWhole(*chosen.flatMap { listOf(it.name) + it.endpoints + it.nodes }.distinct().toTypedArray())
+        }
+    }
+
+    /** What is said against a file, and the name in a certificate, come from outside and can be long: the rest is in reach. */
+    @Test
+    fun aLongFailureOffersTheRestAndACertificatesNameIsWhole() {
+        val long = "a mapping was expected here and something else was found; ".repeat(10)
+        ScreenshotMatrix.render(compact, height = 3000, width = 320, fontScale = 2f, content = {
+            AddClusterScreen(AddClusterState(failure = TalosFailure.InvalidTalosconfig(long)), {}, {}, {})
+        }) {
+            onNodeWithContentDescription("Show all of the failure").assertHasClickAction()
+        }
+        val name = "a-certificate-of-" + "somebody".repeat(20)
+        val chosen = AddClusterSamples.reviewReader.chosen.single()
+        val named = chosen.copy(certificate = chosen.certificate?.copy(commonName = name))
+        ScreenshotMatrix.render(compact, height = 5000, width = 320, fontScale = 2f, content = {
+            AddClusterScreen(AddClusterSamples.reviewReader.copy(contexts = listOf(named)), {}, {}, {})
+        }) {
+            assertWholeContaining(name)
         }
     }
 

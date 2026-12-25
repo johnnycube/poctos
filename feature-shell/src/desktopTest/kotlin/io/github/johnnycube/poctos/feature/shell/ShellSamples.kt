@@ -8,6 +8,7 @@ import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.ClusterBadge
 import io.github.johnnycube.poctos.ui.context.ContextBarState
+import io.github.johnnycube.poctos.ui.context.NodeBadge
 import io.github.johnnycube.poctos.ui.context.RailState
 import kotlin.time.Instant
 
@@ -51,6 +52,12 @@ internal object ShellSamples {
     val empty = ShellState(ready = true)
 
     val members = home.copy(stack = DrillStack(Route.Members(homelab.badge.id)), bar = ContextBarState(homelab.badge))
+
+    /** A machine of that cluster is open. */
+    val machine = members.copy(
+        stack = members.stack.push(Route.Machine(homelab.badge.id, "192.168.10.21", "talos-worker-2", controlPlane = false)),
+        bar = ContextBarState(homelab.badge, NodeBadge("192.168.10.21", "talos-worker-2", controlPlane = false)),
+    )
 
     /** Home in its Manage mode: every row shows Remove. */
     val managing = home.copy(managing = true)

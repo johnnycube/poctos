@@ -49,6 +49,13 @@ class ManifestTest {
         assertEquals("", scanner.taskAffinity.orEmpty())
     }
 
+    /** TalkBack says the name of a window as it opens: without one it would say the app's, as if nothing had opened. */
+    @Test
+    fun `the QR scanner's window has a name`() {
+        val scanner = info.activities.orEmpty().single { it.name == QrScanActivity::class.java.name }
+        assertEquals("Scan a QR code", scanner.loadLabel(context.packageManager).toString())
+    }
+
     /** The camera, for the QR code only, and optional: a device without one installs the app and imports a file. */
     @Test
     fun `the camera is asked for and no camera feature is required`() {
