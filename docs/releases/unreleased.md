@@ -3,6 +3,12 @@
   tools/check-release.py read only v*.md.
 -->
 
+## Settings
+
+- **Rows and keys**, in the new **Settings** at the foot of Home, makes every line of a log at least 48 dp high with **Large**.
+  **Compact** is the default and leaves the log as it was, with more lines on the screen. The choice applies at once and is
+  kept on the phone, as in pock8s.
+
 ## Changed
 
 - On a device that keeps keys in software only, poctos says that it cannot run there and shows no button. **Unlock** and **Try again**

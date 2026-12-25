@@ -17,6 +17,7 @@ import com.github.takahirom.roborazzi.ThresholdValidator
 import io.github.johnnycube.poctos.ui.activity.ActivityTiming
 import io.github.johnnycube.poctos.ui.activity.LocalActivityTiming
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
+import io.github.johnnycube.poctos.ui.layout.LocalLargeRows
 import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
 import io.github.johnnycube.poctos.ui.layout.ProvideLayoutClass
 import io.github.johnnycube.poctos.ui.layout.isShortWindow
@@ -190,6 +191,10 @@ object ScreenshotMatrix {
         block()
     }
 }
+
+/** [content] with the app's setting Rows and keys on Large, as the app's root provides it. */
+@Composable
+fun LargeRows(content: @Composable () -> Unit) = CompositionLocalProvider(LocalLargeRows provides true, content = content)
 
 /**
  * Theme, size class and a canvas-coloured background, as the app provides them at its root. Activity indicators get

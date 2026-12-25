@@ -1,10 +1,12 @@
 package io.github.johnnycube.poctos.domain.port
 
 import io.github.johnnycube.poctos.domain.model.ActionLogEntry
+import io.github.johnnycube.poctos.domain.model.AppSettings
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.DatabaseState
 import io.github.johnnycube.poctos.domain.model.ListSort
 import io.github.johnnycube.poctos.domain.model.Outcome
+import io.github.johnnycube.poctos.domain.model.RowSize
 import io.github.johnnycube.poctos.domain.model.SameMachine
 import io.github.johnnycube.poctos.domain.model.SortedList
 import io.github.johnnycube.poctos.domain.model.TalosCluster
@@ -149,4 +151,17 @@ interface ListSortStore {
 
     /** Replaces the stored order. A cluster that is not stored (removed meanwhile) keeps nothing. */
     suspend fun save(cluster: ClusterId, list: SortedList, sort: ListSort)
+}
+
+/**
+ * The app's own settings on this device: the size of rows and keys. Stored outside the vault and the database, since the app
+ * is drawn with them from its first frame. [settings] holds the stored values from construction, so none waits for storage.
+ *
+ * A setter stores first and changes [settings] only once the value is stored, so the app never runs on a value that
+ * the next process would not see. A value that cannot be stored fails with `Unexpected` and changes nothing.
+ */
+interface AppSettingsStore {
+    val settings: StateFlow<AppSettings>
+
+    suspend fun setRowSize(size: RowSize): Outcome<Unit>
 }

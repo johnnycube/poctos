@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.logs
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import io.github.johnnycube.poctos.ui.testing.LargeRows
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
 import kotlin.test.Test
@@ -26,6 +27,14 @@ class LogsScreenshotTest {
 
     @Test
     fun kernelLog() = ScreenshotMatrix.capture("logs-kernel") { LogsScreen(LogSamples.kernel, {}, { true }) }
+
+    /** The app's setting Rows and keys on Large: fewer lines, each in the middle of a whole touch target. */
+    @Test
+    fun largeRows() {
+        ScreenshotMatrix.capture("logs-large-rows") { LargeRows { LogsScreen(LogSamples.kubelet, {}, { true }) } }
+        ScreenshotMatrix.capture("logs-paused-large-rows", phone) { LargeRows { LogsScreen(LogSamples.paused, {}, { true }) } }
+        ScreenshotMatrix.captureLargeFont("logs-large-rows", height = 900) { LargeRows { LogsScreen(LogSamples.paused, {}, { true }) } }
+    }
 
     /** Paused: Follow off, the pill with the count, the note for what the buffer let go and the marker of a skip. */
     @Test

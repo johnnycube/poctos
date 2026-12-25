@@ -118,6 +118,10 @@ class ShellViewModel(
                 setManaging(false)
                 if (navigatorImpl.stack.value.top != Route.AddCluster) navigatorImpl.drill(Route.AddCluster)
             }
+            ShellIntent.OpenSettings -> {
+                setManaging(false)
+                if (navigatorImpl.stack.value.top != Route.Settings) navigatorImpl.drill(Route.Settings)
+            }
             ShellIntent.OpenAbout -> {
                 setManaging(false)
                 if (navigatorImpl.stack.value.top != Route.About) navigatorImpl.drill(Route.About)

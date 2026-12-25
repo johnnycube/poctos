@@ -100,6 +100,7 @@ What it does:
 - **Manage on Home:** removing a cluster is behind **Manage**, and asks first. **About** at the foot of Home says
   what poctos is and who makes it, links its website, privacy policy and source in the browser, and opens **Licences**, the licence of
   everything inside the app.
+- **Settings** at the foot of Home: rows and keys Compact or Large, which makes every line of a log at least 48 dp high.
 - **Without a setting:** no account, no analytics, no crash upload, screenshots and screen recording blocked, taps
   through overlays refused on the lock screen.
 

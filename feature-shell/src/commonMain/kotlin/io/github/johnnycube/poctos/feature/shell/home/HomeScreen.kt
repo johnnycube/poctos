@@ -88,6 +88,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.home_remove_body
 import io.github.johnnycube.poctos.feature.shell.resources.home_remove_cancel
 import io.github.johnnycube.poctos.feature.shell.resources.home_remove_cluster
 import io.github.johnnycube.poctos.feature.shell.resources.home_remove_title
+import io.github.johnnycube.poctos.feature.shell.resources.home_settings
 import io.github.johnnycube.poctos.feature.shell.resources.home_title
 import io.github.johnnycube.poctos.ui.chips.DestructiveButton
 import io.github.johnnycube.poctos.ui.chips.PrimaryButton
@@ -132,6 +133,7 @@ object HomeTags {
     const val MANAGE = "home-manage"
     const val ANNOUNCEMENT = "home-announcement"
     const val CONFIRM_REMOVAL = "home-confirm-removal"
+    const val SETTINGS = "home-settings"
     const val ABOUT = "home-about"
     const val LIST_LOST = "home-list-lost"
     const val LIST_LOST_OK = "home-list-lost-ok"
@@ -298,7 +300,7 @@ private fun ClusterList(
     val wide = LocalLayoutClass.current != LayoutClass.COMPACT
     PlacesInList(listState) { key ->
         // The title is the first item.
-        if (key == HomeTags.ABOUT) return@PlacesInList clusters.size + 1
+        if (key == HomeTags.SETTINGS || key == HomeTags.ABOUT) return@PlacesInList clusters.size + 1
         clusters.indexOfFirst { it.badge.id.value == key || removeKey(it) == key }.takeIf { it >= 0 }?.plus(1)
     }
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -323,7 +325,7 @@ private fun ClusterList(
             ClusterLine(row, wide, managing, onIntent, removeFocus, leaving, asking == row.badge.id)
             HorizontalDivider(color = PoctosTheme.colors.line, modifier = Modifier.padding(start = Dimensions.ScreenInset))
         }
-        item(key = ABOUT_KEY) { AboutAction(onIntent, leaving, Modifier.padding(start = 8.dp, top = 8.dp)) }
+        item(key = ABOUT_KEY) { AppActions(onIntent, leaving, Modifier.padding(start = 8.dp, top = 8.dp)) }
     }
 }
 
@@ -377,17 +379,35 @@ private fun TryDemo(onIntent: (ShellIntent) -> Unit, leaving: (String) -> Unit, 
     }
 }
 
-/** The way to About, at the foot of Home: out of the way of the clusters, always there, also with none imported. */
+/**
+ * The ways to the app's settings and to About, at the foot of Home: out of the way of the clusters, always there, also with
+ * none imported. [about] is on About alone. One goes below the other where they do not fit side by side.
+ */
 @Composable
-private fun AboutAction(onIntent: (ShellIntent) -> Unit, leaving: (String) -> Unit, modifier: Modifier = Modifier) {
-    TextAction(
-        stringResource(Res.string.home_about),
-        onClick = {
-            leaving(HomeTags.ABOUT)
-            onIntent(ShellIntent.OpenAbout)
-        },
-        modifier = modifier.focusPlace(HomeTags.ABOUT),
-    )
+private fun AppActions(
+    onIntent: (ShellIntent) -> Unit,
+    leaving: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    about: Modifier = Modifier,
+) {
+    FlowRow(modifier) {
+        TextAction(
+            stringResource(Res.string.home_settings),
+            onClick = {
+                leaving(HomeTags.SETTINGS)
+                onIntent(ShellIntent.OpenSettings)
+            },
+            modifier = Modifier.focusPlace(HomeTags.SETTINGS),
+        )
+        TextAction(
+            stringResource(Res.string.home_about),
+            onClick = {
+                leaving(HomeTags.ABOUT)
+                onIntent(ShellIntent.OpenAbout)
+            },
+            modifier = about.focusPlace(HomeTags.ABOUT),
+        )
+    }
 }
 
 /**
@@ -657,7 +677,14 @@ private fun EmptyHome(
                     color = PoctosTheme.colors.textMuted,
                 )
                 // The focus of the last Remove needs a place here, and without the button this is the only one.
-                if (short) AboutAction(onIntent, leaving, Modifier.align(Alignment.CenterHorizontally).focusRequester(importFocus))
+                if (short) {
+                    AppActions(
+                        onIntent,
+                        leaving,
+                        Modifier.align(Alignment.CenterHorizontally),
+                        about = Modifier.focusRequester(importFocus),
+                    )
+                }
             }
             if (!short) {
                 PrimaryButton(
@@ -674,7 +701,7 @@ private fun EmptyHome(
                     Text(stringResource(Res.string.home_add_cluster), modifier = Modifier.padding(start = 8.dp))
                 }
                 if (offersDemo) TryDemo(onIntent, leaving, demoFailed, Modifier.align(Alignment.Start).padding(top = 8.dp))
-                AboutAction(onIntent, leaving, Modifier.padding(top = 12.dp, bottom = 24.dp))
+                AppActions(onIntent, leaving, Modifier.padding(top = 12.dp, bottom = 24.dp))
             }
         }
     }

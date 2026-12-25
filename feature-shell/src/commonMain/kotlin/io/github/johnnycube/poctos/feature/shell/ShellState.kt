@@ -73,6 +73,9 @@ sealed interface ShellIntent {
     /** Try the demo cluster: adds it and opens its machines. The one way it comes to be, and only ever a person's. */
     data object TryDemo : ShellIntent
 
+    /** Home's Settings: the app's own, not a cluster's. */
+    data object OpenSettings : ShellIntent
+
     /** Home's About: what poctos is and who makes it, its links, and the licences of what is in the app. */
     data object OpenAbout : ShellIntent
 

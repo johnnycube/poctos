@@ -427,6 +427,18 @@ class ShellViewModelTest {
     }
 
     @Test
+    fun settingsOpenOnceOnTopOfHomeAndEndManage() = runTest {
+        val shell = viewModel()
+        shell.onIntent(ShellIntent.StartManaging)
+        shell.onIntent(ShellIntent.OpenSettings)
+        shell.onIntent(ShellIntent.OpenSettings)
+        assertEquals(DrillStack(Route.Home, listOf(Route.Settings)), shell.state.value.stack)
+        assertFalse(shell.state.value.managing)
+        assertTrue(shell.back())
+        assertEquals(Route.Home, shell.state.value.stack.top)
+    }
+
+    @Test
     fun aboutOpensOnTopOfHomeEndsManageAndSurvivesProcessDeath() = runTest {
         val saved = SavedStateHandle()
         val shell = viewModel(saved)

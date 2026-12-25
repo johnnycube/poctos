@@ -28,6 +28,11 @@ sealed interface Route {
     @SerialName("add")
     data object AddCluster : Route
 
+    /** The app's own settings. Reached from Home. */
+    @Serializable
+    @SerialName("settings")
+    data object Settings : Route
+
     /** What poctos is, who makes it and where to find it, with the way to [Licences]. Reached from Home. */
     @Serializable
     @SerialName("about")

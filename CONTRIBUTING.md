@@ -230,7 +230,7 @@ Android Gradle plugin, of Kotlin or of a code generator, compare two builds of d
 | `data-demo` | The demo cluster: its row, its machines, its sessions and the end of its writes, all in memory. No network, no file, no Talos API | `domain` |
 | `ui-kit` | The design system, `UntrustedText`, and the confirmation sheet, the only maker of a `Confirmation` | `domain`, `navigation`, Compose |
 | `ui-testing` | `ScreenshotMatrix`, `RecreationTester`, `walkByTab`. Tests only | `domain`, `navigation`, `ui-kit` |
-| `feature-shell`, `feature-clusters`, `feature-machines`, `feature-logs` | The screens: Home and About; the import; members and machines; logs | `domain`, `navigation`, `ui-kit` |
+| `feature-shell`, `feature-clusters`, `feature-machines`, `feature-logs` | The screens: Home, the settings and About; the import; members and machines; logs | `domain`, `navigation`, `ui-kit` |
 | `app-android` | The Android shell, the Metro graph, the app lock, the clipboard, the pickers and the scanner | everything but `domain-testing` and `ui-testing` |
 | `branding`, `site` | The logo and its generators; the website and the guide. Not part of the Gradle build | |
 

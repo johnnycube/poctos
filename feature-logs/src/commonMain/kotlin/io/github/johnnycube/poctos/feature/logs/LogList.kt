@@ -78,6 +78,7 @@ import io.github.johnnycube.poctos.ui.keys.focusAfter
 import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.keys.quietFocus
 import io.github.johnnycube.poctos.ui.keys.rememberFocusGiver
+import io.github.johnnycube.poctos.ui.layout.denseRow
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
@@ -330,8 +331,9 @@ private fun KeepsPlace(list: LazyListState, place: LogPlace, rows: List<LogRow?>
  * A line of the node, in the terminal face: untrusted, cut for the row at [ROW_LENGTH], opened whole by a tap. A wrapped
  * line hangs its continuation by [HANGING_INDENT], so where one line ends and the next begins stays visible.
  *
- * Its target is as high as its text, about 20 dp, and not the 48 dp of every other one: a log is read as a page, and at 48 dp a
- * phone would show a dozen lines. The spec says so under "Logs", the site under "Touch targets".
+ * Its target is as high as its text, about 20 dp, and not the 48 dp of every other one, unless the user chose large rows
+ * ([denseRow]): a log is read as a page, and at 48 dp a phone shows a dozen lines. The spec says so under "Logs", the site
+ * under "Touch targets".
  */
 @Composable
 private fun LineRow(row: LogRow.Line, wrap: Boolean, highlight: Regex?, onIntent: (LogsIntent) -> Unit, modifier: Modifier) {
@@ -342,7 +344,8 @@ private fun LineRow(row: LogRow.Line, wrap: Boolean, highlight: Regex?, onIntent
         modifier
             .focusRing(PoctosTheme.colors.accent, RectangleShape, outset = 0.dp)
             .clickable(onClickLabel = open, role = Role.Button) { onIntent(LogsIntent.OpenLine(row)) }
-            .padding(horizontal = Dimensions.ScreenInset, vertical = 2.dp),
+            .denseRow(2.dp)
+            .padding(horizontal = Dimensions.ScreenInset),
     ) {
         UntrustedText(
             row.line.text,

@@ -76,13 +76,14 @@ The drill stack of pock8s (`DrillStack`, saved as JSON in the shell's `SavedStat
 | `Machine(cluster, node, hostname, controlPlane)` | One machine |
 | `Logs(cluster, node, hostname, controlPlane, service)` | A service's log of one machine, or its kernel log when `service` is absent (since 0.3) |
 | `Area(cluster, node, hostname, controlPlane, area)` | The disks, mounts or network of one machine (since 0.4) |
+| `Settings` | The app's own settings: the size of rows and keys |
 | `About` | What poctos is, its version, the library, who makes it, the links and the way to `Licences` |
 | `Licences` | The licences of everything in the app: fonts, glyph sets, libraries, the Talos protocol definitions |
 | `LicenceText(entry)` | The full texts of one entry, by its id in the index |
 
-**About** is a text action at the foot of Home, with clusters and without (poctos has no settings screen; pock8s's About
-is in its Settings). It drills to `About`; the screen and its links are under "About and its links". Back, Esc and the
-arrow leave it.
+**Settings** and **About** are text actions at the foot of Home, side by side where they fit, with clusters and without
+(pock8s's About is in its Settings). **Settings** drills to `Settings`, see "The app's settings". **About** drills to
+`About`; the screen and its links are under "About and its links". Back, Esc and the arrow leave it.
 
 **Licences** is the last row of About. It drills to `Licences`, a list by group (This app, Fonts, Glyph sets in the monospace
 font, Libraries, Protocol definitions; an empty group is not drawn), each row with the name, what it is and its licence
@@ -681,7 +682,8 @@ log from the line under the title. A wrapped line hangs its continuation by abou
   filtering, and "No line in the buffer matches" offers to clear it. One second after the last letter a screen reader
   hears the result once ("What a screen reader hears by itself").
 - **Height of a line.** About 20 dp, less than the 48 dp of every other target: a log is read as a page, and at 48 dp a phone
-  would show a dozen lines. Each line is a button for a screen reader, and the site's accessibility page says so.
+  shows a dozen lines. With **Rows and keys** on Large ("The app's settings") a line is at least 48 dp high, its text in the
+  middle, and all of it takes the tap. Each line is a button for a screen reader, and the site's accessibility page says so.
 - **A line in full.** A tap opens the line in a sheet (a popover on wider windows), with **Copy line** and, for a
   line the gateway cut at 16 KiB, a note that it is the beginning. The text is selectable for partial copies, as in
   pock8s: a selection's Copy goes through the app's clipboard like
@@ -824,6 +826,21 @@ its third answer at the latest, and beside a machine that comes and goes at ever
 **Refresh** hears every change since the last sentence, at once.
 
 The state of a service that is not healthy is said in the app's word before what Talos reports ("Failed").
+
+### The app's settings
+
+One setting, **Rows and keys**: Compact, the default, or Large. It covers what takes a tap and is lower than 48 dp
+otherwise, and in poctos that is a line of a log. Such a row takes its height from `denseRow` (`ui-kit`), which reads
+`LocalLargeRows`, provided at the app's root from the stored setting, so a choice applies at once.
+
+- **The screen** is a heading, **Appearance**, and a radio group whose rows say what each choice means. A choice is stored at
+  once and asks nothing: it protects nothing. One that could not be stored changes nothing, and a line under the group says
+  so, politely for a screen reader, until a choice is stored or the screen is left.
+- **The store** is a properties file, `settings/app.properties` in `noBackupFilesDir`, and not the database: the setting
+  holds from the first frame, before the unlock. It is read once at the start and replaced in one step. No file, an unknown value
+  and a file that cannot be read all mean Compact. It holds no secret and is not encrypted. Resetting the vault leaves it.
+- **Checked** by `FileAppSettingsStoreTest`, `LogsUiTest` (every line at least 48 dp high in every width class and on
+  a phone of 320 dp, at font scale 1 and 2, wrapped or not), `SettingsUiTest`, and through the whole app by `RowsAndKeysTest`.
 
 ### Context chrome and layout
 
@@ -1045,8 +1062,9 @@ difference says something, and nowhere else.
   column and its state said; a phone's rows get a **Sort** control instead. A detail reads in two columns on a wide
   window: what the object is beside what it holds. The open item is marked in the list beside it.
 - Spacing: a 4 dp grid; a screen inset of 20 dp between the window's edge and titles, rows and sections
-  (`Dimensions.ScreenInset`); 48 dp touch targets at every size; the dock 64 dp high, the rail 88 dp wide, the
-  breadcrumb 56 dp high, the two heights at least, as they grow at a large font size.
+  (`Dimensions.ScreenInset`); 48 dp touch targets at every size, for rows of text that are lower by default with Large in the
+  setting Rows and keys, whose names, values, default and wording are the same in both apps; the dock 64 dp high, the rail
+  88 dp wide, the breadcrumb 56 dp high, the two heights at least, as they grow at a large font size.
 - The lock screen's layout and wording.
 
 **poctos's own, on purpose:**
@@ -1084,6 +1102,7 @@ at ab9df73.
 | Accent | petrol: `00687A` light, `56C7D9` dark | Kubernetes blue: `2B55CC` light, `8FA8FF` dark | each app has one hue of its own, and they are told apart by it |
 | Radii | 2, 4, 8 dp | 8 to 14 dp and pills | squared forms tell the apps apart beside the hue |
 | List row minimum | 72 dp (`Dimensions.ListRowMinHeight`) | 64 dp on Home | a poctos row holds three lines: name, address and version, status |
+| Least height of a log line, Compact | that of its text, about 20 dp | a little higher | poctos's log stays the page it was; with Large it is 48 dp in both |
 | Mono sizes | `mono` 14/22, `monoSmall` 12/18, `code` 14/20, `command` 16/24 sp | 15/22, 13/18, 15/20, 17/24 sp | JetBrains Mono has a larger x-height than Atkinson Hyperlegible Mono, so one sp less gives the same visual size. Temporary: shared again when pock8s takes the same face |
 | `fingerprint` style | 13/20 sp | none | pock8s shows no CA fingerprint |
 | Focus ring | 2 dp of petrol, 4 dp outside the control | none of its own | Material's focus tint is too faint to see |
@@ -1178,8 +1197,9 @@ control.
 `home-removal-large-font`,
 `home-empty-large-font`, `lock-large-font`, `add-contexts-large-font`, `add-review-narrow-large-font`,
 `context-chrome`, `cluster-chrome` and `write-confirmation-long-hostname` (each `large-font`),
-`members-large-font`, `members-failed-large-font`, `machine-large-font`, `machine-long-hostname-large-font`; on wider
-windows `members-wide-large-font` and `machine-wide-large-font` (medium and expanded).
+`settings` and `logs-large-rows` (each `large-font`), `members-large-font`, `members-failed-large-font`,
+`machine-large-font`, `machine-long-hostname-large-font`; on wider windows `members-wide-large-font` and
+`machine-wide-large-font` (medium and expanded).
 
 ## Architecture
 
@@ -1205,6 +1225,7 @@ in their tests; `data-demo` depends on `domain` alone; `domain-testing` reaches 
 | `MachineWrites` (on `ClusterSession`) | `TalosMachineWrites` (`data-talos-writes`, the write channel, which `data-talos` wires into each session): reboot and shutdown, each for a `WriteTicket` |
 | `ActionLog` | `SqlActionLog` (`data-db`), behind `DemoActionLog` (`data-demo`), which keeps the demo cluster's rows in memory |
 | `ReauthPrompt`, `ReauthProofVerifier` | `KeystoreReauthVerifier` (`data-vault`): the prompt that opens a write window |
+| `AppSettingsStore` | `FileAppSettingsStore` (`app-android`): the app's settings in a properties file, see "The app's settings" |
 | `IdGenerator`, `Clock` | `AppGraph` |
 
 ### Sessions
@@ -2270,7 +2291,8 @@ direction, removed with its cluster (`ON DELETE CASCADE`); a row for a cluster t
 Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per
 cluster: the client certificate PEM and the private key PEM. Removing a cluster disposes its session, deletes its
 vault entry, then its row, and disposes at last a session that something opened meanwhile: without the row none is opened again,
-and no client outlives the removal with the key. Its write window closes before all that, and once more at the end.
+and no client outlives the removal with the key. Its write window closes before all that, and once more at the end. The app's own
+settings are in neither the vault nor the database: see "The app's settings".
 
 ### When a key or a file does not open
 

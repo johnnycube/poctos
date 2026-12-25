@@ -24,7 +24,8 @@ as the node writes them, and the newest line stays in view while **Follow** is o
 - **Wrap** breaks long lines where the log is narrow: on a phone, beside its machine on a foldable, and at a large
   font size. A wrapped line indents its continuation, so you can tell where the next line begins. Where the log is
   wide, a line keeps to one row and the log scrolls sideways as a whole; turn **Wrap** on to break them there too.
-- **Tap a line** to read it whole or copy it.
+- **Tap a line** to read it whole or copy it. The lines are close together; **Large** under **Rows and keys** in the
+  [settings](../settings/) makes each at least 48 dp high.
 
 {{< screenshot src="feature-logs/logs-paused/compact-light.png" alt="The log of etcd, paused: Follow is off, a note that 1200 older lines are no longer kept, JSON lines, and a button at the bottom with 3 new lines" caption="Paused, with three new lines below" >}}
 

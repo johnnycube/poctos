@@ -67,7 +67,7 @@ class ShellKeysUiTest {
             for (managing in listOf(false, true)) {
                 val state = if (managing) ShellSamples.managing else ShellSamples.home
                 val list = rows.map { if (managing) HomeTags.remove(it) else HomeTags.cluster(it) }
-                val home = listOf(HomeTags.MANAGE) + list + HomeTags.ABOUT
+                val home = listOf(HomeTags.MANAGE) + list + HomeTags.SETTINGS + HomeTags.ABOUT
                 // A window of its own, or the focus of the last one would be brought back.
                 keys = ScreenKeys()
                 ScreenshotMatrix.render(variant(size), content = { Shell(state) }) {
@@ -81,7 +81,7 @@ class ShellKeysUiTest {
 
     @Test
     fun anEmptyHomeIsWalked() = ScreenshotMatrix.render(variant(ScreenshotSize.COMPACT), content = { Shell(ShellSamples.empty) }) {
-        assertEquals(listOf(HomeTags.IMPORT, HomeTags.DEMO, HomeTags.ABOUT, ContextTags.HOME), walkByTab())
+        assertEquals(listOf(HomeTags.IMPORT, HomeTags.DEMO, HomeTags.SETTINGS, HomeTags.ABOUT, ContextTags.HOME), walkByTab())
     }
 
     /** The places of the rail, which are Home's, at every width; a place without a cluster has no key. */

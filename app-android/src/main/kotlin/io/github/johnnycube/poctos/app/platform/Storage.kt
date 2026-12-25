@@ -16,7 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import java.io.File
 import java.io.IOException
 
-/** Where the app keeps its encrypted files. All in `noBackupFilesDir`, credential-encrypted storage, never backed up. */
+/** Where the app keeps its files. All in `noBackupFilesDir`, credential-encrypted storage, never backed up. */
 object Storage {
     fun vaultFile(context: Context): File = context.noBackupFilesDir.resolve("vault/credentials.bin")
 
@@ -24,6 +24,9 @@ object Storage {
 
     /** There while a lost cluster list was not told to the user. Empty. */
     fun lossNoteFile(context: Context): File = context.noBackupFilesDir.resolve("cluster-list-lost")
+
+    /** The app's own settings, no secret among them and not encrypted: they hold before the unlock. */
+    fun appSettingsFile(context: Context): File = context.noBackupFilesDir.resolve("settings/app.properties")
 
     fun database(context: Context): SqlLocalDatabase = SqlLocalDatabase(databaseFiles(context), Dispatchers.IO)
 

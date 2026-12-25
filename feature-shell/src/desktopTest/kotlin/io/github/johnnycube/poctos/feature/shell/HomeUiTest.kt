@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -94,14 +95,16 @@ class HomeUiTest {
     }
 
     @Test
-    fun aboutIsAtTheFootOfHomeWithClustersAndWithout() {
+    fun settingsAndAboutAreAtTheFootOfHomeWithClustersAndWithout() {
         for (state in listOf(ShellSamples.home, ShellSamples.empty)) {
             val intents = mutableListOf<ShellIntent>()
             ScreenshotMatrix.render(compact, content = { ShellScreen(state, intents::add) }) {
-                // Under the button of an empty Home it does not scroll, it is there.
-                if (state.clusters.isNotEmpty()) onNodeWithTag(HomeTags.ABOUT).performScrollTo()
-                onNodeWithTag(HomeTags.ABOUT).assertIsDisplayed().performClick()
-                assertEquals(listOf<ShellIntent>(ShellIntent.OpenAbout), intents)
+                for (tag in listOf(HomeTags.SETTINGS, HomeTags.ABOUT)) {
+                    // Under the button of an empty Home they do not scroll, they are there.
+                    if (state.clusters.isNotEmpty()) onNodeWithTag(tag).performScrollTo()
+                    onNodeWithTag(tag).assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
+                }
+                assertEquals(listOf(ShellIntent.OpenSettings, ShellIntent.OpenAbout), intents.toList())
             }
         }
     }

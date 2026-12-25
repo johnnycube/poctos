@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,6 +25,7 @@ import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
 import io.github.johnnycube.poctos.app.platform.ProvideKeyboardPrivacy
 import io.github.johnnycube.poctos.app.platform.ProvideScreenReader
 import io.github.johnnycube.poctos.data.vault.KeySecurityLevel
+import io.github.johnnycube.poctos.domain.model.RowSize
 import io.github.johnnycube.poctos.feature.clusters.AddClusterIntent
 import io.github.johnnycube.poctos.feature.clusters.AddClusterScreen
 import io.github.johnnycube.poctos.feature.clusters.AddClusterStep
@@ -47,12 +49,14 @@ import io.github.johnnycube.poctos.feature.shell.ShellViewModel
 import io.github.johnnycube.poctos.feature.shell.about.AboutRoute
 import io.github.johnnycube.poctos.feature.shell.licences.LicenceTextRoute
 import io.github.johnnycube.poctos.feature.shell.licences.LicencesRoute
+import io.github.johnnycube.poctos.feature.shell.settings.SettingsRoute
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.clipboard.rememberCopySensitiveText
 import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
 import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
 import io.github.johnnycube.poctos.ui.layout.AdaptiveLayout
+import io.github.johnnycube.poctos.ui.layout.LocalLargeRows
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import io.github.johnnycube.poctos.ui.theme.ThemeVariant
 
@@ -67,13 +71,15 @@ import io.github.johnnycube.poctos.ui.theme.ThemeVariant
  * rotation, resizing, split screen and a lock keep them; what must outlive the process is in their `SavedStateHandle`. A
  * lock removes their screens, and stops their loads itself (`WhileUnlocked`).
  * [AdaptiveLayout] measures the window, not the screen, so a split-screen half gets the layout of its own width. The
- * theme follows the system's light or dark setting. [shortcuts] holds the keys that work now, for Android's overview.
+ * theme follows the system's light or dark setting, and the size of rows and keys the app's own, both at once as they
+ * change. [shortcuts] holds the keys that work now, for Android's overview.
  */
 @Composable
 fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { ShortcutOverview() }) {
     // Above the lock, whose screen replaces all others: an unlock finds the focus where it was.
     val memory = rememberFocusMemory()
-    PoctosTheme(if (isSystemInDarkTheme()) ThemeVariant.DARK else ThemeVariant.LIGHT) {
+    val settings by remember { graph.observeAppSettings() }.collectAsStateWithLifecycle()
+    Appearance(if (isSystemInDarkTheme()) ThemeVariant.DARK else ThemeVariant.LIGHT, settings.rowSize) {
         ProvideClipboard(graph.sensitiveClipboard) {
             ProvideKeyboardPrivacy {
                 ProvideScreenReader(memory) {
@@ -107,6 +113,12 @@ fun PoctosApp(graph: AppGraph, shortcuts: ShortcutOverview = remember { Shortcut
             }
         }
     }
+}
+
+/** The look of the whole app: the system's theme, and the size of rows and keys that the user chose. */
+@Composable
+private fun Appearance(variant: ThemeVariant, rows: RowSize, content: @Composable () -> Unit) = PoctosTheme(variant) {
+    CompositionLocalProvider(LocalLargeRows provides (rows == RowSize.LARGE), content = content)
 }
 
 @Composable
@@ -253,6 +265,7 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel, s
                 place = logs.place,
             )
         }
+        Route.Settings -> SettingsRoute(viewModel { graph.settingsUseCases.viewModel(shell.navigator) })
         Route.About -> AboutRoute(viewModel { graph.aboutUseCases.viewModel(shell.navigator) })
         Route.Licences -> LicencesRoute(viewModel { graph.licencesUseCases.viewModel(shell.navigator) })
         is Route.LicenceText -> LicenceTextRoute(

@@ -28,7 +28,17 @@
     <string name="home_list_lost">Your cluster list was lost, because the key of its database was gone. The clusters themselves are not touched. Import your talosconfigs again.</string>
     <string name="home_list_lost_ok">OK</string>
 
+    <string name="home_settings">Settings</string>
     <string name="home_about">About</string>
+
+    <!-- Settings. The words are as in pock8s. -->
+    <string name="settings_title">Settings</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="rows_label">Rows and keys</string>
+    <string name="rows_compact">Compact</string>
+    <string name="rows_compact_meaning">More lines on the screen. The default</string>
+    <string name="rows_large">Large</string>
+    <string name="rows_large_meaning">Every row and key you can tap is at least 48 dp high</string>
 
     <!-- About. The text is also the website's About page. The warning is also on its front page and in the README, the line
          that poctos is unofficial in its footer and in the README. AboutTextTest holds them to the same words. The warning's last two sentences,

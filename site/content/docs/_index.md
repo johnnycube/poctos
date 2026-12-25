@@ -49,6 +49,7 @@ Each step, and what to do when one fails, is in [Add a cluster](add-cluster/) an
 
 - [Lock and vault](app-lock/): where your keys are, when the app locks, and the clipboard.
 - [Android 17 local network access](local-network/): why Android asks.
+- [Settings](settings/): the size of rows and keys.
 - [About and licences](app-licences/): the version, the links and the licences in the app.
 - [Security](/security/): the whole security model.
 

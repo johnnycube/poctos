@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.compose.ui.platform.ClipEntry
@@ -14,14 +15,18 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -43,12 +48,17 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import io.github.johnnycube.poctos.domain.model.LogLine
 import io.github.johnnycube.poctos.domain.model.LogPhase
 import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.ui.clipboard.LocalTextCopier
 import io.github.johnnycube.poctos.ui.clipboard.TextCopier
+import io.github.johnnycube.poctos.ui.layout.LocalLargeRows
 import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
+import io.github.johnnycube.poctos.ui.testing.LargeRows
 import io.github.johnnycube.poctos.ui.testing.MarkingKeyboardPrivacy
 import io.github.johnnycube.poctos.ui.testing.RecreationTester
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
@@ -395,6 +405,69 @@ class LogsUiTest {
         onNode(hasContentDescription("Filter lines") and hasAnyAncestor(hasTestTag(LogsTags.FILTER)), useUnmergedTree = true).assertExists()
         onNode(hasTestTag(LogsTags.FILTER), useUnmergedTree = true)
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    }
+
+    /** Each target is measured, and so is the way from one line to the next: neither may overlap the other. */
+    @Test
+    fun withLargeRowsEveryLineIsAtLeastFortyEightHigh() {
+        for (state in listOf(LogSamples.kubelet, LogSamples.paused)) {
+            for (scale in listOf(1f, 2f)) {
+                for (wrap in listOf(true, false)) {
+                    val shown = state.copy(following = false, wrap = wrap)
+                    for ((size, width) in ScreenshotSize.entries.map { it to it.width } + narrowPhone) {
+                        val cell = "$width dp wide, wrap $wrap at $scale"
+                        val lines = lineBounds(shown, scale, large = true, size, width)
+                        assertTrue(lines.isNotEmpty() && lines.all { it.height >= 48.dp }, "$cell: ${lines.map { it.height }}")
+                        lines.zipWithNext { line, next -> assertTrue(next.top >= line.bottom, cell) }
+                    }
+                }
+            }
+        }
+    }
+
+    private val narrowPhone = ScreenshotSize.COMPACT to ScreenshotMatrix.LARGE_FONT_WIDTH
+
+    /** Compact is the log as a page: a line as high as its text. */
+    @Test
+    fun withCompactRowsALineIsAsHighAsItsText() {
+        val lines = lineBounds(LogSamples.kubelet.copy(following = false, wrap = false), scale = 1f, large = false)
+        assertTrue(lines.size > 20 && lines.all { it.height in 18.dp..22.dp }, "${lines.map { it.height }}")
+    }
+
+    /** The space around the text of a high line opens it, too. */
+    @Test
+    fun aHighLineTakesTheTapAtItsEdges() = runDesktopComposeUiTest(width = 400, height = 860) {
+        val intents = mutableListOf<LogsIntent>()
+        val state = LogSamples.kubelet.copy(following = false, wrap = false)
+        setContent { Themed(compact) { LargeRows { LogsScreen(state, intents::add, { true }) } } }
+        val line = state.rows.first()
+        for (edge in listOf<TouchInjectionScope.() -> Float>({ 1f }, { height - 1f })) {
+            intents.clear()
+            onNodeWithTag(logRowTag(line.key)).performTouchInput { click(Offset(40f, edge())) }
+            assertTrue(LogsIntent.OpenLine(line as LogRow.Line) in intents, "$intents")
+        }
+    }
+
+    private fun lineBounds(
+        state: LogsState,
+        scale: Float,
+        large: Boolean,
+        size: ScreenshotSize = ScreenshotSize.COMPACT,
+        width: Int = size.width,
+    ): List<DpRect> {
+        var bounds = emptyList<DpRect>()
+        val variant = ScreenshotVariant(size, ScreenshotTheme.DARK)
+        ScreenshotMatrix.render(variant, width = width, fontScale = scale, content = {
+            CompositionLocalProvider(LocalLargeRows provides large) { LogsScreen(state, {}, { true }) }
+        }) {
+            val isLine = SemanticsMatcher("a line") { node ->
+                val tag = node.config.getOrNull(SemanticsProperties.TestTag)
+                state.rows.any { it is LogRow.Line && logRowTag(it.key) == tag }
+            }
+            val lines = onAllNodes(isLine)
+            bounds = lines.fetchSemanticsNodes().indices.map { lines[it].getUnclippedBoundsInRoot() }.sortedBy { it.top }
+        }
+        return bounds
     }
 
     /** A line opens on a tap, so a screen reader calls it a button, as every other row that opens something. */

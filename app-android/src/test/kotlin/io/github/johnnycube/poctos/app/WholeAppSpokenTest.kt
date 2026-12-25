@@ -42,6 +42,7 @@ import io.github.johnnycube.poctos.feature.machines.MembersTags
 import io.github.johnnycube.poctos.feature.machines.WriteTags
 import io.github.johnnycube.poctos.feature.shell.ShellTags
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
+import io.github.johnnycube.poctos.feature.shell.settings.SettingsTags
 import io.github.johnnycube.poctos.ui.activity.ACTIVITY_BAR_TAG
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
@@ -163,6 +164,10 @@ class WholeAppSpokenTest {
     fun `everything that can be pressed has a name and says it once`() {
         unlock()
         assertNamed("Home")
+        doubleTap(HomeTags.SETTINGS)
+        assertTrue(shown(SettingsTags.SCREEN))
+        assertNamed("the settings")
+        back()
         doubleTap(HomeTags.MANAGE)
         assertNamed("Home while managing")
         doubleTap(HomeTags.MANAGE)

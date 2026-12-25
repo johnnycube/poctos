@@ -35,6 +35,8 @@ poctos collects nothing about you and sends nothing to the project.
   disk.
 - The talosconfig itself is not stored. A pasted talosconfig is cleared from the clipboard right after reading it. A
   scanned QR code is read from the camera picture on the phone; no picture is saved.
+- **The app's settings**, the size of rows and keys, are a small file in the app's private storage. It is not encrypted and
+  says nothing about your clusters.
 - Android backup and device transfer are off, so none of this goes into a cloud backup.
 
 ### Retention and deletion

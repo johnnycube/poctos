@@ -34,8 +34,8 @@ This is about poctos {{< version >}}.
 - **Keyboard focus.** The focused control has a ring of 2 dp in petrol, 4 dp outside the control.
 - **Selection.** The open machine in the list on a tablet has a 3 dp petrol bar at its start besides its tint, and
   "Every 30 s" shows an empty box while it is off and a check while it is on.
-- **Touch targets.** The design system sets 48 dp as the smallest touch target. The lines of a log are the one
-  exception, see below.
+- **Touch targets.** The design system sets 48 dp as the smallest touch target. The lines of a log are lower by
+  default; **Settings > Rows and keys > Large** makes each of them at least 48 dp high. See [Settings](/docs/settings/).
 - **Time to read.** The message after copying a log goes by itself after 10 seconds. It stays longer if you choose so in
   Android under **Accessibility**, **Time to take action**. The time limits that protect something do not follow that
   setting: the 10 minutes of the write window, the app lock and the 60 seconds after which a copy leaves the clipboard.
@@ -46,9 +46,10 @@ This is about poctos {{< version >}}.
 
 ### Known not to work yet
 
-- **Log lines are denser than 48 dp.** A line of a log can be tapped to open it, and at the normal font size it is about
-  20 dp high. That is on purpose: a log is read as a page of many lines, and at 48 dp a phone would show about a dozen of
-  them. Every line is a button of its own for a screen reader, and with a keyboard the arrow keys go from line to line.
+- **Small touch targets.** With **Rows and keys** on Compact, which is the default, a line of a log, which can be tapped to
+  open it, is about 20 dp high at the normal font size. That is on purpose: a log is read as a page of many lines, and at
+  48 dp a phone shows about a dozen of them. With **Large** each line is at least 48 dp high. Every line is a button of its
+  own for a screen reader, and with a keyboard the arrow keys go from line to line.
 - **Names in the dock and the rail** take two lines at most, also at a large font size, so a very long one ends in an
   ellipsis there. The rail stands at the side of a tablet and of a phone held sideways with large text. A screen reader
   says the whole name, and the title of the machine shows it.

@@ -18,6 +18,7 @@ import io.github.johnnycube.poctos.app.platform.AndroidPock8sApp
 import io.github.johnnycube.poctos.app.platform.AndroidWebBrowser
 import io.github.johnnycube.poctos.app.platform.AssetLicenceTexts
 import io.github.johnnycube.poctos.app.platform.ElapsedRealtimeTimeSource
+import io.github.johnnycube.poctos.app.platform.FileAppSettingsStore
 import io.github.johnnycube.poctos.app.platform.Storage
 import io.github.johnnycube.poctos.data.db.OpenedClusterRepository
 import io.github.johnnycube.poctos.data.db.PoctosDatabase
@@ -42,6 +43,7 @@ import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
 import io.github.johnnycube.poctos.data.vault.UserAuthenticator
 import io.github.johnnycube.poctos.data.vault.WrappingKey
 import io.github.johnnycube.poctos.domain.port.ActionLog
+import io.github.johnnycube.poctos.domain.port.AppSettingsStore
 import io.github.johnnycube.poctos.domain.port.CertificateDates
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
@@ -92,6 +94,8 @@ import io.github.johnnycube.poctos.domain.usecase.machine.LoadMembers
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadMounts
 import io.github.johnnycube.poctos.domain.usecase.machine.LoadNetwork
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
+import io.github.johnnycube.poctos.domain.usecase.settings.ChangeRowSize
+import io.github.johnnycube.poctos.domain.usecase.settings.ObserveAppSettings
 import io.github.johnnycube.poctos.domain.usecase.write.CloseWriteWindow
 import io.github.johnnycube.poctos.domain.usecase.write.FollowMachineWrite
 import io.github.johnnycube.poctos.domain.usecase.write.ObserveLastWrite
@@ -113,6 +117,7 @@ import io.github.johnnycube.poctos.feature.machines.MachineWritesUseCases
 import io.github.johnnycube.poctos.feature.shell.ShellUseCases
 import io.github.johnnycube.poctos.feature.shell.about.AboutUseCases
 import io.github.johnnycube.poctos.feature.shell.licences.LicencesUseCases
+import io.github.johnnycube.poctos.feature.shell.settings.SettingsUseCases
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -154,6 +159,8 @@ interface AppGraph {
     val machineHolds: MachineHolds
     val licencesUseCases: LicencesUseCases
     val aboutUseCases: AboutUseCases
+    val settingsUseCases: SettingsUseCases
+    val observeAppSettings: ObserveAppSettings
 
     @DependencyGraph.Factory
     fun interface Factory {
@@ -280,6 +287,16 @@ interface AppGraph {
     @Provides
     @SingleIn(AppScope::class)
     fun provideLicencesUseCases(readLicenceFile: ReadLicenceFile): LicencesUseCases = LicencesUseCases(readLicenceFile)
+
+    /** The app's own settings; read here once, when the first screen asks for them. */
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideAppSettingsStore(application: Application): AppSettingsStore =
+        FileAppSettingsStore(Storage.appSettingsFile(application), Dispatchers.IO)
+
+    @Provides
+    fun provideSettingsUseCases(observeAppSettings: ObserveAppSettings, changeRowSize: ChangeRowSize): SettingsUseCases =
+        SettingsUseCases(observeAppSettings, changeRowSize)
 
     /** The browser, for the fixed addresses of the About screen. */
     @Provides
