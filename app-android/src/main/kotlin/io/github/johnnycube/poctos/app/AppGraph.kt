@@ -25,6 +25,9 @@ import io.github.johnnycube.poctos.data.db.SqlActionLog
 import io.github.johnnycube.poctos.data.db.SqlClusterRepository
 import io.github.johnnycube.poctos.data.db.SqlListSortStore
 import io.github.johnnycube.poctos.data.db.SqlLocalDatabase
+import io.github.johnnycube.poctos.data.demo.DemoActionLog
+import io.github.johnnycube.poctos.data.demo.DemoClusterRow
+import io.github.johnnycube.poctos.data.demo.DemoSessionFactory
 import io.github.johnnycube.poctos.data.talos.TalosCertificateDates
 import io.github.johnnycube.poctos.data.talos.TalosSessionFactory
 import io.github.johnnycube.poctos.data.talos.TalosconfigImport
@@ -44,6 +47,7 @@ import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.port.ClusterSessionFactory
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.CredentialVault
+import io.github.johnnycube.poctos.domain.port.DemoCluster
 import io.github.johnnycube.poctos.domain.port.IdGenerator
 import io.github.johnnycube.poctos.domain.port.LicenceTexts
 import io.github.johnnycube.poctos.domain.port.ListSortStore
@@ -57,6 +61,7 @@ import io.github.johnnycube.poctos.domain.usecase.about.OpenWebLink
 import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
 import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
 import io.github.johnnycube.poctos.domain.usecase.cluster.AcknowledgeClusterListLoss
+import io.github.johnnycube.poctos.domain.usecase.cluster.AddDemoCluster
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
@@ -117,8 +122,8 @@ import kotlin.time.TimeSource
 
 /**
  * Singletons of the app: clocks, the persistence, vault and gateway adapters behind the domain's ports, the app lock,
- * and the use cases of the shell, the import, the machine screens and the log viewer. The session factory goes through [BuildVariant]:
- * the gateway's own in release, the demo clusters in front of it in debug.
+ * and the use cases of the shell, the import, the machine screens and the log viewer. The demo cluster (data-demo) stands before
+ * the gateway and before the action log, in every build, and takes what is its own by the cluster's id.
  */
 @DependencyGraph(AppScope::class)
 interface AppGraph {
@@ -141,6 +146,9 @@ interface AppGraph {
     val localDatabase: LocalDatabase
     val writeWindow: WriteWindow
     val talosSessionFactory: TalosSessionFactory
+    val demoSessionFactory: DemoSessionFactory
+    val clusterSessionFactory: ClusterSessionFactory
+    val actionLog: ActionLog
     val talosWriteChannels: TalosWriteChannels
     val sendMachineWrite: SendMachineWrite
     val machineHolds: MachineHolds
@@ -160,6 +168,7 @@ interface AppGraph {
         observeWriteWindows: ObserveWriteWindows,
         observeClusterListLoss: ObserveClusterListLoss,
         acknowledgeClusterListLoss: AcknowledgeClusterListLoss,
+        addDemoCluster: AddDemoCluster,
     ): ShellUseCases = ShellUseCases(
         observeClusters,
         removeCluster,
@@ -167,6 +176,7 @@ interface AppGraph {
         observeWriteWindows,
         observeClusterListLoss,
         acknowledgeClusterListLoss,
+        addDemoCluster,
     )
 
     @Provides
@@ -324,9 +334,10 @@ interface AppGraph {
     fun provideClusterRepository(database: PoctosDatabase, local: LocalDatabase): ClusterRepository =
         OpenedClusterRepository(SqlClusterRepository(database, Dispatchers.IO), local)
 
+    /** The demo's rows stay in memory; those of every other cluster go to the database (spec, "The demo cluster"). */
     @Provides
     @SingleIn(AppScope::class)
-    fun provideActionLog(database: PoctosDatabase): ActionLog = SqlActionLog(database, Dispatchers.IO)
+    fun provideActionLog(database: PoctosDatabase): ActionLog = DemoActionLog(SqlActionLog(database, Dispatchers.IO))
 
     @Provides
     @SingleIn(AppScope::class)
@@ -418,8 +429,24 @@ interface AppGraph {
     @SingleIn(AppScope::class)
     fun provideTalosSessionFactory(channels: TalosWriteChannels): TalosSessionFactory = TalosSessionFactory(Dispatchers.IO, channels)
 
+    /**
+     * The demo cluster in front of the gateway, which every other cluster goes to. One for the process, as its machines are: a
+     * reboot goes on while the app is locked. It takes the tickets of the graph's one window, as the write channel does.
+     */
     @Provides
-    fun provideClusterSessionFactory(gateway: TalosSessionFactory): ClusterSessionFactory = BuildVariant.clusterSessionFactory(gateway)
+    @SingleIn(AppScope::class)
+    fun provideDemoSessionFactory(
+        gateway: TalosSessionFactory,
+        window: WriteWindow,
+        clock: Clock,
+        timeSource: TimeSource.WithComparableMarks,
+    ): DemoSessionFactory = DemoSessionFactory(gateway, window, clock, timeSource)
+
+    @Binds
+    val DemoSessionFactory.bindClusterSessionFactory: ClusterSessionFactory
+
+    @Provides
+    fun provideDemoCluster(): DemoCluster = DemoClusterRow()
 
     /**
      * The CA's end date for the certificate warnings, read with Bouncy Castle as at the import. One for the app, so

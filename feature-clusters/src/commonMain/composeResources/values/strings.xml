@@ -20,6 +20,10 @@
     <string name="add_clipboard_empty">The clipboard holds no text. Copy the talosconfig first.</string>
     <string name="add_scan">Scan a QR code</string>
     <string name="add_scan_body">The camera is used only for this scan.</string>
+    <string name="add_demo_title">No cluster at hand?</string>
+    <string name="add_demo_body">The demo cluster shows poctos on made-up machines inside the app. It needs no certificate and no network.</string>
+    <string name="add_demo">Try the demo cluster</string>
+    <string name="add_demo_failed">The demo cluster could not be added. Try again.</string>
 
     <!-- After the unlock: a lock cut an import short. Then the names of the contexts. -->
     <string name="import_cut_some">poctos locked during the import and stored only some of the clusters. For the others, import the talosconfig again and choose only them.</string>

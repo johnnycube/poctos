@@ -99,7 +99,7 @@ data class MembersState(
      * no status without a mark of its own ([MemberRow.outdated]) is older. Null before the first list.
      */
     val answeredAt: ComparableTimeMark? = null,
-    /** The way to the same cluster in pock8s; null until the device and the cluster have been asked. */
+    /** The way to the same cluster in pock8s; null until the device and the cluster have been asked, and for the demo cluster. */
     val bridge: Pock8sBridge? = null,
 ) {
     /** Whether [row] shows an answer from before a refresh that failed, which must not read as the state of now. */
@@ -328,7 +328,8 @@ class MembersViewModel(
                     val nodes = members.value.map { it.node }.toSet()
                     val controlPlanes = members.value.filter { it.machineType.isControlPlane }
                     // Known before the rows show, so the block above them comes with them and pushes nothing down.
-                    val app = if (members.value.isNotEmpty()) useCases.checkPock8s() else null
+                    // The demo has no Kubernetes behind it, so its list says nothing of pock8s.
+                    val app = if (members.value.isNotEmpty() && !cluster.isDemo) useCases.checkPock8s() else null
                     mutableState.update { state ->
                         state.copy(
                             loading = false,

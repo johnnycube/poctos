@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.machines
 import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.EtcdMemberStatus
 import io.github.johnnycube.poctos.domain.model.KubernetesApi
 import io.github.johnnycube.poctos.domain.model.KubernetesServer
@@ -48,7 +49,7 @@ class MembersViewModelTest {
     private val navigator = RecordingNavigator(DrillStack(Route.Home).push(membersRoute))
 
     private fun TestScope.viewModel(
-        id: io.github.johnnycube.poctos.domain.model.ClusterId = cluster,
+        id: ClusterId = cluster,
         savedState: SavedStateHandle = SavedStateHandle(),
     ) = MembersViewModel(
         id,
@@ -898,6 +899,19 @@ class MembersViewModelTest {
         harness.sessions.disposeAll()
         harness.sessions.resume()
         assertEquals(1, addressReads(), "an unlock too, in its new session")
+    }
+
+    /** There is no Kubernetes behind the demo, so its list neither looks for pock8s nor asks for an address. */
+    @Test
+    fun theDemoSaysNothingOfPock8s() = runTest {
+        harness.clusters.save(DemoTalos.homelab.copy(id = ClusterId.DEMO))
+        val demo = harness.sessions.session(ClusterId.DEMO)
+        DemoTalos.homelabMachines().forEach { demo.machines[it.member.node] = it }
+        val members = viewModel(ClusterId.DEMO)
+        assertTrue(members.state.value.rows.isNotEmpty())
+        assertNull(members.state.value.bridge)
+        assertEquals(0, harness.pock8s.checks)
+        assertTrue(demo.calls.none { it.first == TalosCall.KUBERNETES_ENDPOINT })
     }
 
     /** The node's answer may name another endpoint on the next visit; nothing is kept by a version. */

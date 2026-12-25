@@ -57,7 +57,6 @@ class VerifySameCodeTest {
         apk("apk/release/app-release.apk")
         apk("apk/minified/app-minified.apk")
         File(projectDir, "src/minified").mkdirs()
-        write("src/release/kotlin/io/x/ReleaseOnly.kt", "package io.x\n")
         for (path in releaseSources) write("src/release/$path", "<x/>\n")
     }
 
@@ -67,7 +66,7 @@ class VerifySameCodeTest {
         .withArguments("verifyMinifiedIsRelease", "--stacktrace")
 
     @Test
-    fun `the same APK and Kotlin alone in src-release pass`() {
+    fun `the same APK and no src-release pass`() {
         setUp()
 
         val result = runner().build()
@@ -77,12 +76,13 @@ class VerifySameCodeTest {
     }
 
     @Test
-    fun `a manifest in src-release fails the task`() {
-        setUp("AndroidManifest.xml")
+    fun `a file in src-release fails the task`() {
+        setUp("AndroidManifest.xml", "kotlin/io/x/ReleaseOnly.kt")
 
         val result = runner().buildAndFail()
 
         assertEquals(TaskOutcome.FAILED, result.task(":verifyMinifiedIsRelease")?.outcome)
-        assertTrue("src/release/AndroidManifest.xml is outside src/release/kotlin" in result.output, result.output)
+        assertTrue("src/release/AndroidManifest.xml is in the release build alone" in result.output, result.output)
+        assertTrue("src/release/kotlin/io/x/ReleaseOnly.kt is in the release build alone" in result.output, result.output)
     }
 }

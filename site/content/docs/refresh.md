@@ -1,7 +1,7 @@
 ---
 title: Refresh
 description: "When poctos asks the Talos API again: pull down, the refresh button, every 30 seconds, and after an unlock. What pauses the automatic refresh."
-weight: 8
+weight: 9
 ---
 
 The Talos API answers single requests; poctos keeps no stream open but that of a [log](../logs/) you follow. A

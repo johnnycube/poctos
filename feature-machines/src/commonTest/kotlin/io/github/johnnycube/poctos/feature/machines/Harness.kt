@@ -29,11 +29,11 @@ import io.github.johnnycube.poctos.domain.usecase.machine.LoadNetwork
 import io.github.johnnycube.poctos.domain.usecase.machine.ObserveReloads
 import kotlin.time.Instant
 
-/** The demo clusters behind real use cases, with every fake reachable for scripting and checks. */
+/** The clusters of the tests ([DemoTalos]) behind real use cases, with every fake reachable for scripting and checks. */
 class Harness {
     val clusters = FakeClusterRepository(DemoTalos.clusters)
 
-    /** Every session, also one opened again after a lock, answers as the demo clusters do. */
+    /** Every session, also one opened again after a lock, answers as the clusters of the tests do. */
     val sessions = FakeClusterSessions(script = DemoTalos::script)
     val network = FakeLocalNetworkAccess()
 

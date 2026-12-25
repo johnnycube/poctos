@@ -1,7 +1,7 @@
 ---
 title: Logs
 description: Follow the log of a Talos service or the kernel log of a machine in poctos, as talosctl logs and talosctl dmesg do, and filter or copy lines.
-weight: 5
+weight: 6
 ---
 
 poctos follows the log of a system service, as `talosctl logs <service>` does, and the kernel log of a machine, as

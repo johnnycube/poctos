@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import io.github.johnnycube.poctos.domain.model.ActionOutcome
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.LastWrite
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.MachineStage
@@ -74,6 +75,20 @@ object WriteSamples {
     )
 
     val reboot = open.copy(sheet = WriteSheet(MachineActionKind.REBOOT, ready(MachineActionKind.REBOOT)))
+
+    /** The same sheet and progress for a machine of the demo cluster. */
+    private val demoWorker = Route.Machine(ClusterId.DEMO, "192.0.2.21", "demo-worker-1", controlPlane = false)
+    private fun demoSheet(kind: MachineActionKind) = open.copy(
+        route = demoWorker,
+        access = open.access!!.copy(cluster = "demo", roles = listOf("os:operator")),
+        sheet = WriteSheet(
+            kind,
+            ready(kind, WriteTarget(demoWorker.node, demoWorker.hostname, controlPlane = false))
+                .copy(cluster = ClusterId.DEMO, clusterName = "demo", roles = listOf("os:operator")),
+        ),
+    )
+    val demoReboot = demoSheet(MachineActionKind.REBOOT)
+    val demoShutdown = demoSheet(MachineActionKind.SHUTDOWN)
 
     /** [reboot] with its name typed. */
     val rebootTyped = reboot.copy(
@@ -149,6 +164,7 @@ object WriteSamples {
             follow = following(MachineActionKind.REBOOT, FollowStep.LEAVING, MachineStage.REBOOTING),
         ),
     )
+    val demoLeaving = demoReboot.copy(sheet = null, progress = leaving.progress)
     val outOfReach = open.copy(
         progress = WriteProgress(
             MachineActionKind.REBOOT,

@@ -50,8 +50,9 @@ export ANDROID_HOME=<Android SDK>            # or a file local.properties here w
 ```
 
 The numbers of the two packages are those in `gradle/libs.versions.toml`. `sdkmanager` comes with the SDK's command line
-tools, and asks you to accept their licences once. The debug APK in `app-android/build/outputs/apk/debug` shows three demo
-clusters, so you need no cluster to try it.
+tools, and asks you to accept their licences once. The debug APK in `app-android/build/outputs/apk/debug` has the demo
+cluster, as every build does (**Try the demo cluster** on Home), so you need no cluster to try it.
+A debug app installed before the demo cluster came has three other made-up clusters, which no longer open: remove them on Home.
 
 ### Working on talos-kmp at the same time
 
@@ -82,7 +83,7 @@ export JAVA_HOME=<JDK 27>
 ./gradlew :data-talos:jvmTest                the gateway against a fake apid, also shrunk by R8
 ./gradlew :data-talos-writes:jvmTest         the write channel: its refusals, WriterBytecodeTest, WritesArchitectureTest
 ./gradlew :feature-machines:desktopTest      the UI tests and screenshots of one module
-./gradlew :app-android:assembleDebug         a debug APK with three demo clusters
+./gradlew :app-android:assembleDebug         a debug APK
 ./gradlew :app-android:verifyMinifiedIsRelease   the release code for an emulator, checked
 ./gradlew checkModuleDependencies            the module rule only
 ./gradlew checkCompileClasspaths checkWriteFence checkConfirmationFence   the write and confirmation fences only
@@ -115,7 +116,7 @@ be captured: use the `Overlay` of `ui-kit`.
 A release build refuses a Keystore that is software only, as an emulator's is. A debug build accepts it and says so. The
 build type `minified` is the release code for an emulator, under its own application id, and is never published:
 `verifyMinifiedIsRelease` fails unless its files are those of the release APK, but for the manifest, the resource table and
-the signature. `src/minified` and `src/release` hold nothing else than that check names.
+the signature. `src/minified` holds nothing else than that check names, and there is no `src/release`.
 
 The instrumented tests need an emulator with a PIN (`adb shell locksettings set-pin 1111`) and are not part of `build`:
 `:data-db:connectedAndroidDeviceTest`, `:data-vault:connectedAndroidDeviceTest` and `:app-android:connectedDebugAndroidTest`.
@@ -211,16 +212,17 @@ Android Gradle plugin, of Kotlin or of a code generator, compare two builds of d
 | Module | Content | May depend on |
 | --- | --- | --- |
 | `domain` | Model, ports, sessions, use cases, and the rules of the writes. Pure Kotlin: no platform code, no YAML, no JSON | coroutines, the Metro runtime |
-| `domain-testing` | Hand-written fakes of every port, `TestTime`, fixtures, the demo clusters. Tests and debug only | `domain` |
+| `domain-testing` | Hand-written fakes of every port, `TestTime`, fixtures, the clusters of the tests. Tests only | `domain` |
 | `navigation` | `Route`, `DrillStack`, `Navigator` | `domain`, kotlinx.serialization |
 | `data-db` | The encrypted database: clusters, the action log, the sort of a list | `domain` |
 | `data-vault` | Android only: the vault on the Keystore, the biometric prompt, the authentication that opens a write window | `domain` |
 | `data-talos` | The gateway: reads talosconfigs, opens sessions, and maps a `TalosException` to a `TalosFailure` in one place. It sends no write itself. JVM target, which Android uses | `domain`, `data-talos-writes`, `talos-kmp` |
 | `data-talos-writes` | The write channel, the only code that sends a write. JVM target | `domain`, `talos-kmp` |
+| `data-demo` | The demo cluster: its row, its machines, its sessions and the end of its writes, all in memory. No network, no file, no Talos API | `domain` |
 | `ui-kit` | The design system, `UntrustedText`, and the confirmation sheet, the only maker of a `Confirmation` | `domain`, `navigation`, Compose |
 | `ui-testing` | `ScreenshotMatrix`, `RecreationTester`, `walkByTab`. Tests only | `domain`, `navigation`, `ui-kit` |
 | `feature-shell`, `feature-clusters`, `feature-machines`, `feature-logs` | The screens: Home and About; the import; members and machines; logs | `domain`, `navigation`, `ui-kit` |
-| `app-android` | The Android shell, the Metro graph, the app lock, the clipboard, the pickers and the scanner | everything; `domain-testing` in debug only |
+| `app-android` | The Android shell, the Metro graph, the app lock, the clipboard, the pickers and the scanner | everything but `domain-testing` and `ui-testing` |
 | `branding`, `site` | The logo and its generators; the website and the guide. Not part of the Gradle build | |
 
 - Dependencies point inward: features and adapters depend on `domain`, never on each other. Features call use cases only.
@@ -228,7 +230,8 @@ Android Gradle plugin, of Kotlin or of a code generator, compare two builds of d
   `feature-*`, `app-*`); a name that fits no layer fails. A new kind of module goes into `ModuleDependencyRules.kt`.
 - Only `data-talos` and `data-talos-writes` know `talos-kmp`. The tests of `data-talos`, and no production code, may use
   `data-db`, as the live write test needs the real action log.
-- A release build has no demo cluster and no fake: the build fails a release configuration that reaches `domain-testing`.
+- No build of the app holds a fake: the build fails when one reaches `domain-testing`. The demo cluster is app code, in
+  `data-demo`.
 - A use case is one class with one `operator fun invoke`, ports in its constructor and a test class of its own. Metro wires
   everything at compile time in `AppGraph`.
 - Sessions are pull-based: a screen asks, the session answers once. `ClusterSessions.revision` moves after an unlock or a

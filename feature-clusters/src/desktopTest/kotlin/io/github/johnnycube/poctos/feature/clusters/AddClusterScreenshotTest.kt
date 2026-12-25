@@ -2,6 +2,7 @@ package io.github.johnnycube.poctos.feature.clusters
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -10,7 +11,18 @@ import kotlin.test.Test
 
 class AddClusterScreenshotTest {
     @Test
-    fun source() = ScreenshotMatrix.capture("add-source") { AddClusterScreen(AddClusterSamples.source, {}, {}, {}) }
+    fun source() = ScreenshotMatrix.capture("add-source") { AddClusterScreen(AddClusterSamples.source, {}, {}, {}, demo = DemoOffer()) }
+
+    /** The end of the step, where the demo cluster is offered. */
+    @Test
+    fun sourceDemo() {
+        ScreenshotMatrix.capture("add-source-demo", listOf(ScreenshotSize.COMPACT), height = 1100) {
+            AddClusterScreen(AddClusterSamples.source, {}, {}, {}, demo = DemoOffer(failed = true))
+        }
+        ScreenshotMatrix.captureSideways("add-source-demo", interact = { onNodeWithTag(AddClusterTags.DEMO).performScrollTo() }) {
+            AddClusterScreen(AddClusterSamples.source, {}, {}, {}, demo = DemoOffer())
+        }
+    }
 
     @Test
     fun sourceFailed() = ScreenshotMatrix.capture("add-source-failed") { AddClusterScreen(AddClusterSamples.sourceFailed, {}, {}, {}) }
@@ -71,10 +83,10 @@ class AddClusterScreenshotTest {
     fun sourceOnANarrowPhoneAtALargeFont() = ScreenshotMatrix.capture(
         "add-source-large-font",
         listOf(ScreenshotSize.COMPACT),
-        height = 2700,
+        height = 3200,
         width = 320,
         fontScale = 2f,
-    ) { AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.CAMERA_SETTINGS), {}, {}, {}) }
+    ) { AddClusterScreen(AddClusterSamples.scanRefused(ScanNotice.CAMERA_SETTINGS), {}, {}, {}, demo = DemoOffer()) }
 
     /** The contexts at twice the font size on a 320 dp phone: names and endpoints whole, Start over below Review. */
     @Test

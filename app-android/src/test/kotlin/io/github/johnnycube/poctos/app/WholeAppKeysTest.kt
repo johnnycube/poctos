@@ -38,18 +38,25 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.test.core.app.ApplicationProvider
 import dev.zacsweers.metro.createGraphFactory
 import io.github.johnnycube.poctos.app.lock.AppLock
+import io.github.johnnycube.poctos.data.demo.DemoActionLog
+import io.github.johnnycube.poctos.data.demo.DemoClusterRow
+import io.github.johnnycube.poctos.data.demo.DemoSessionFactory
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.MachineAction
 import io.github.johnnycube.poctos.domain.model.MachineActionKind
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.TalosconfigPreview
 import io.github.johnnycube.poctos.domain.port.ClusterRepository
+import io.github.johnnycube.poctos.domain.port.ClusterSession
+import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.LocalDatabase
 import io.github.johnnycube.poctos.domain.testing.DemoTalos
 import io.github.johnnycube.poctos.domain.testing.FakeActionLog
 import io.github.johnnycube.poctos.domain.testing.FakeCertificateDates
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSession
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSessionFactory
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeListSortStore
@@ -65,6 +72,7 @@ import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.bridge.CheckPock8s
 import io.github.johnnycube.poctos.domain.usecase.bridge.OpenInPock8s
 import io.github.johnnycube.poctos.domain.usecase.cluster.AcknowledgeClusterListLoss
+import io.github.johnnycube.poctos.domain.usecase.cluster.AddDemoCluster
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ClusterStore
 import io.github.johnnycube.poctos.domain.usecase.cluster.ImportClusters
@@ -123,6 +131,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -139,7 +152,7 @@ import kotlin.time.Instant
 import kotlin.time.TestTimeSource
 
 /**
- * The whole app behind its lock, on demo machines: what Esc and Back do to everything that opens over a screen, how the
+ * The whole app behind its lock, on the clusters of the tests (`DemoTalos`): what Esc and Back do to everything that opens over a screen, how the
  * view of a write can be closed, and what is left of the keys once the app locked. The pieces have tests of their own;
  * here it is the app's wiring of them.
  */
@@ -291,6 +304,75 @@ class WholeAppKeysTest {
         }
         back()
         assertFalse(shown(AddClusterTags.PASTE))
+    }
+
+    /** With a keyboard alone: from an empty Home into the demo and back, and the focus is never lost. */
+    @Test
+    fun `the demo is added and removed from an empty Home`() {
+        unlock()
+        for (cluster in DemoTalos.clusters) runBlocking { demo.clusterRepository.remove(cluster.id) }
+        settle()
+        tabTo(HomeTags.DEMO)
+        press(KeyEvent.KEYCODE_ENTER)
+        theDemoOpensOnItsTitle()
+        esc()
+        assertTrue(shown(HomeTags.cluster("demo")))
+        assertFalse(shown(HomeTags.DEMO))
+        // The button that Home was left by is gone, so the title has the focus, and the next step goes into the screen.
+        assertEquals(listOf("Clusters"), focusedTexts())
+        press(KeyEvent.KEYCODE_TAB)
+        assertTrue(focused(HomeTags.MANAGE))
+        focusOn(HomeTags.MANAGE)
+        press(KeyEvent.KEYCODE_ENTER)
+        focusOn(HomeTags.remove("demo"))
+        press(KeyEvent.KEYCODE_ENTER)
+        focusOn(HomeTags.CONFIRM_REMOVAL)
+        press(KeyEvent.KEYCODE_ENTER)
+        assertTrue(shown(HomeTags.DEMO))
+        assertTrue(focused(HomeTags.IMPORT), "the empty Home has the focus")
+    }
+
+    /** The other way in, for who has clusters already: Esc goes to Home, where the way to Add cluster still is. */
+    @Test
+    fun `the demo is added from Add cluster with a keyboard alone`() {
+        unlock()
+        tabTo(ContextTags.ADD)
+        press(KeyEvent.KEYCODE_ENTER)
+        tabTo(AddClusterTags.DEMO)
+        press(KeyEvent.KEYCODE_ENTER)
+        theDemoOpensOnItsTitle()
+        esc()
+        assertTrue(shown(HomeTags.cluster("demo")))
+        assertTrue(focused(ContextTags.ADD))
+    }
+
+    private fun tabTo(tag: String) {
+        var tabs = 0
+        while (!focused(tag) && tabs++ < 30) press(KeyEvent.KEYCODE_TAB)
+        assertTrue(focused(tag), tag)
+    }
+
+    private fun theDemoOpensOnItsTitle() {
+        waitForTheDemo { shown(MembersTags.member("demo-worker-3")) }
+        assertEquals(listOf("Machines"), focusedTexts())
+    }
+
+    /** The texts of what has the focus itself. */
+    private fun focusedTexts(): List<String> =
+        compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Focused, true)).fetchSemanticsNodes()
+            .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+
+    private fun focused(tag: String): Boolean =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
+
+    /** The demo answers after a moment, on the main thread's clock. */
+    private fun waitForTheDemo(there: () -> Boolean) {
+        repeat(10) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            compose.waitForIdle()
+            if (there()) return
+        }
+        assertTrue(there())
     }
 
     /**
@@ -729,7 +811,7 @@ class WholeAppKeysTest {
     }
 }
 
-/** The app on [DemoGraph]: the real graph needs the AndroidKeyStore and SQLCipher, which Robolectric has not. */
+/** The app on [DemoGraph], with the clusters of the tests (`DemoTalos`): the real graph needs the AndroidKeyStore and SQLCipher, which Robolectric has not. */
 class DemoApplication : PoctosApplication() {
     override val graph: DemoGraph by lazy { DemoGraph(createGraphFactory<AppGraph.Factory>().create(this)) }
 }
@@ -737,24 +819,40 @@ class DemoApplication : PoctosApplication() {
 /** The app's graph with fakes behind the lock and the screens, and everything else the app's own. */
 class DemoGraph(app: AppGraph, override val localDatabase: LocalDatabase = FakeLocalDatabase()) : AppGraph by app {
     private val clusters = FakeClusterRepository(
-        // The demo's own certificate may only read.
+        // The certificate of the tests' own homelab may only read.
         DemoTalos.clusters.map { it.copy(identity = it.identity.copy(roles = Fixtures.roles(TalosRole.ADMIN))) },
     )
-    private val sessions = FakeClusterSessions(script = DemoTalos::script)
+    private val fakes = FakeClusterSessions(script = DemoTalos::script)
+
+    /** The fakes' sessions, and the app's own for the demo cluster. */
+    private val sessions = object : ClusterSessions by fakes {
+        private val demo = MutableStateFlow<ClusterSession?>(null)
+
+        override val live = combine(fakes.live, demo) { all, demo -> all + listOfNotNull(demo) }
+            .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), SharingStarted.Eagerly, fakes.live.value)
+
+        override suspend fun open(id: ClusterId): Outcome<ClusterSession> {
+            if (!id.isDemo) return fakes.open(id)
+            demo.value?.let { return Outcome.Success(it) }
+            val opened = demoCluster.create(checkNotNull(clusters.find(id))) { error("the demo asked for an identity") }
+            return opened.also { demo.value = (it as Outcome.Success).value }
+        }
+    }
     private val vault = FakeCredentialVault(unlocked = true)
     private val time = TestTime(Instant.parse("2026-12-05T10:00:00Z"))
     private val network = FakeLocalNetworkAccess()
     private val sorts = FakeListSortStore()
     private val pock8s = FakePock8sApp()
-    private val log = FakeActionLog()
+    private val log = DemoActionLog(FakeActionLog())
     private val seen = SeenLeaving()
     private val reauth = FakeReauth()
     val marks = TestTimeSource()
     private val authority = TestWriteAuthority(marks, reauth, clusters)
+    private val demoCluster = DemoSessionFactory(FakeClusterSessionFactory(), authority.window, time, marks)
     private val holds = MachineHolds(log, time, marks)
     private val certificates = CheckCertificates(FakeCertificateDates(), time)
     private val store = ClusterStore(clusters, vault)
-    val homelab: FakeClusterSession get() = sessions.session(DemoTalos.homelab.id)
+    val homelab: FakeClusterSession get() = fakes.session(DemoTalos.homelab.id)
 
     override val appLock = AppLock(
         UnlockApp(vault, sessions),
@@ -781,6 +879,7 @@ class DemoGraph(app: AppGraph, override val localDatabase: LocalDatabase = FakeL
         ObserveWriteWindows(authority.window),
         ObserveClusterListLoss(localDatabase),
         AcknowledgeClusterListLoss(localDatabase),
+        AddDemoCluster(clusters, DemoClusterRow(), time),
     )
     override val machineUseCases = MachineUseCases(
         LoadMembers(sessions, clusters),

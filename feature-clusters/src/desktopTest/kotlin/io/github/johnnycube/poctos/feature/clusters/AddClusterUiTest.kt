@@ -146,6 +146,29 @@ class AddClusterUiTest {
         assertEquals(1, scans)
     }
 
+    /** For people without a cluster at hand; not while a file is read, and not while the demo is there. */
+    @Test
+    fun theFirstStepEndsWithTheDemo() {
+        var tries = 0
+        ScreenshotMatrix.render(compact, content = {
+            AddClusterScreen(AddClusterSamples.source, {}, {}, {}, demo = DemoOffer { tries++ })
+        }) {
+            onNodeWithText("No cluster at hand?").assertExists()
+            onAllNodesWithTag(AddClusterTags.DEMO_FAILED).assertCountEquals(0)
+            onNodeWithTag(AddClusterTags.DEMO).performScrollTo().performClick()
+        }
+        assertEquals(1, tries)
+        ScreenshotMatrix.render(compact, content = {
+            AddClusterScreen(AddClusterState(reading = true), {}, {}, {}, demo = DemoOffer(failed = true) { tries++ })
+        }) {
+            onNodeWithTag(AddClusterTags.DEMO).performScrollTo().assertIsNotEnabled()
+            onNodeWithTag(AddClusterTags.DEMO_FAILED).assertExists()
+        }
+        ScreenshotMatrix.render(compact, content = { AddClusterScreen(AddClusterSamples.source, {}, {}, {}) }) {
+            onAllNodesWithTag(AddClusterTags.DEMO).assertCountEquals(0)
+        }
+    }
+
     /** Only after Android stopped asking does the notice offer the settings; before, choosing the source asks again. */
     @Test
     fun openSettingsComesOnlyAfterTheCameraWasRefusedForGood() {

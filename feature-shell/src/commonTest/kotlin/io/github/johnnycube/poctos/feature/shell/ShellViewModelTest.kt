@@ -3,9 +3,12 @@ package io.github.johnnycube.poctos.feature.shell
 import androidx.lifecycle.SavedStateHandle
 import io.github.johnnycube.poctos.domain.model.CertificateKind
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
+import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.RoleAdvice
+import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.domain.model.TalosRole
+import io.github.johnnycube.poctos.domain.port.ClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeCertificateDates
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
@@ -16,6 +19,7 @@ import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.cluster.AcknowledgeClusterListLoss
+import io.github.johnnycube.poctos.domain.usecase.cluster.AddDemoCluster
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
@@ -28,6 +32,7 @@ import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.context.NodeBadge
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -67,10 +72,87 @@ class ShellViewModelTest {
             ObserveWriteWindows(window()),
             ObserveClusterListLoss(database),
             AcknowledgeClusterListLoss(database),
+            addDemo(),
         ),
         UnconfinedTestDispatcher(testScheduler),
         CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
     )
+
+    /** Makes storing the demo wait or fail. */
+    private var saving: suspend () -> Unit = {}
+
+    private fun addDemo() = AddDemoCluster(
+        object : ClusterRepository by clusters {
+            override suspend fun save(cluster: TalosCluster) {
+                saving()
+                clusters.save(cluster)
+            }
+        },
+        { Fixtures.cluster(id = ClusterId.DEMO.value, name = "demo").copy(addedAt = it) },
+        time,
+    )
+
+    /** Only a person adds it: an empty app stays empty until they ask. */
+    @Test
+    fun theDemoIsAddedWhenAskedForAndOpens() = runTest {
+        clusters.remove(lab.id)
+        clusters.remove(garage.id)
+        val shell = viewModel()
+        advanceUntilIdle()
+        assertTrue(clusters.all.isEmpty())
+        assertTrue(shell.state.value.offersDemo)
+        shell.onIntent(ShellIntent.TryDemo)
+        assertEquals(listOf(ClusterId.DEMO), clusters.all.map { it.id })
+        val state = shell.state.value
+        assertEquals(Route.Members(ClusterId.DEMO), state.stack.top)
+        assertEquals(true, state.bar.cluster?.demo)
+        assertFalse(state.offersDemo, "it is there, so it is not offered")
+        shell.onIntent(ShellIntent.RequestRemoval(ClusterId.DEMO))
+        shell.onIntent(ShellIntent.ConfirmRemoval)
+        assertTrue(shell.state.value.offersDemo)
+        assertEquals(Route.Home, shell.state.value.stack.top)
+    }
+
+    /** By the id alone: a cluster of one's own that is called demo is no demo. */
+    @Test
+    fun onlyTheDemosBadgeSaysDemo() = runTest {
+        clusters.save(Fixtures.cluster(id = "mine", name = "demo", endpoints = listOf("cp-1.demo.invalid")))
+        val shell = viewModel()
+        assertTrue(shell.state.value.clusters.none { it.badge.demo })
+        assertTrue(shell.state.value.offersDemo)
+    }
+
+    @Test
+    fun aDemoThatCouldNotBeStoredIsSaidUntilSomethingElseIsDone() = runTest {
+        val shell = viewModel()
+        shell.onIntent(ShellIntent.AddCluster)
+        saving = { error("disk full") }
+        shell.onIntent(ShellIntent.TryDemo)
+        assertTrue(shell.state.value.demoFailed)
+        assertEquals(Route.AddCluster, shell.state.value.stack.top)
+        shell.onIntent(ShellIntent.GoHome)
+        assertFalse(shell.state.value.demoFailed)
+        saving = {}
+        shell.onIntent(ShellIntent.TryDemo)
+        assertFalse(shell.state.value.demoFailed)
+        assertEquals(Route.Members(ClusterId.DEMO), shell.state.value.stack.top)
+    }
+
+    @Test
+    fun aSecondTapWhileTheDemoIsStoredAsksForNothingNew() = runTest {
+        val stored = CompletableDeferred<Unit>()
+        var saves = 0
+        saving = {
+            saves++
+            stored.await()
+        }
+        val shell = viewModel()
+        repeat(3) { shell.onIntent(ShellIntent.TryDemo) }
+        stored.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, saves)
+        assertEquals(Route.Members(ClusterId.DEMO), shell.state.value.stack.top)
+    }
 
     @Test
     fun homeListsTheClustersWithWhatTheirIdentityMayDo() = runTest {
@@ -119,6 +201,7 @@ class ShellViewModelTest {
                 ObserveWriteWindows(window()),
                 ObserveClusterListLoss(database),
                 AcknowledgeClusterListLoss(database),
+                addDemo(),
             ),
             computation,
             CoroutineScope(UnconfinedTestDispatcher(testScheduler)),

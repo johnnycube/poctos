@@ -25,6 +25,9 @@ enum class ModuleKind {
      * created by a later step; until then the rules hold with no such module.
      */
     DATA_TALOS_WRITES,
+
+    /** The demo cluster: made-up machines in memory. It ships, so it is held as pure as [DOMAIN]: no library that could reach a network. */
+    DATA_DEMO,
     FEATURE,
     APP,
     ;
@@ -38,6 +41,7 @@ enum class ModuleKind {
             "ui-testing" to UI_TESTING,
             "data-talos" to DATA_TALOS,
             "data-talos-writes" to DATA_TALOS_WRITES,
+            "data-demo" to DATA_DEMO,
         )
 
         private val prefixes = listOf(
@@ -96,6 +100,7 @@ object ModuleDependencyRules {
         // on each other".
         ModuleKind.DATA_TALOS to setOf(ModuleKind.DOMAIN, ModuleKind.DATA_TALOS_WRITES),
         ModuleKind.DATA_TALOS_WRITES to setOf(ModuleKind.DOMAIN),
+        ModuleKind.DATA_DEMO to setOf(ModuleKind.DOMAIN),
         ModuleKind.FEATURE to setOf(ModuleKind.DOMAIN, ModuleKind.UI_KIT, ModuleKind.NAVIGATION),
         // Everything except another shell and the test helpers: test doubles must never ship in the app.
         ModuleKind.APP to ModuleKind.entries.toSet() - ModuleKind.APP - ModuleKind.DOMAIN_TESTING - ModuleKind.UI_TESTING,
@@ -106,12 +111,16 @@ object ModuleDependencyRules {
 
     /**
      * Modules a kind may use in its tests beside [testOnlyKinds]. The gateway's live test that really reboots a machine keeps
-     * its action log in the app's own database, since a hold on a machine after a restart rests on it.
+     * its action log in the app's own database, since a hold on a machine after a restart rests on it. The demo's tests look there
+     * for what it must not leave behind.
      */
-    private val testOnlyModules = mapOf(ModuleKind.DATA_TALOS to setOf("data-db"))
+    private val testOnlyModules = mapOf(ModuleKind.DATA_TALOS to setOf("data-db"), ModuleKind.DATA_DEMO to setOf("data-db"))
+
+    /** The modules that stay pure Kotlin in production code ([domainExternalAllowList]). */
+    private val pureKinds = setOf(ModuleKind.DOMAIN, ModuleKind.DATA_DEMO)
 
     /**
-     * External libraries `domain` may use in production code. The domain stays pure Kotlin: coroutines and the
+     * External libraries `domain` and `data-demo` may use in production code. They stay pure Kotlin: coroutines and the
      * Metro annotations, nothing with JSON, IO or a platform.
      */
     private val domainExternalAllowList = listOf(
@@ -154,14 +163,6 @@ object ModuleDependencyRules {
     fun isTestConfiguration(configuration: String): Boolean = configuration.contains("test", ignoreCase = true)
 
     /**
-     * `debugImplementation` and friends of the app. The debug app serves its demo clusters from the fakes of
-     * `domain-testing`; the release variant never sees them, because its classpath is
-     * built from `releaseImplementation` and the shared buckets only. Only the composition root gets this exception: a
-     * library's debug build is the code it publishes.
-     */
-    fun isDebugConfiguration(configuration: String): Boolean = configuration.startsWith("debug")
-
-    /**
      * Returns one human-readable line per broken rule; an empty list means the module is fine. Lines name the
      * module, the configuration and the target, so a failing build tells the author exactly which line to change.
      */
@@ -193,9 +194,6 @@ object ModuleDependencyRules {
             if (targetName in testOnlyModules[kind].orEmpty()) return null
             allowed += testOnlyKinds - kind
         }
-        if (kind == ModuleKind.APP && isDebugConfiguration(dependency.configuration)) {
-            allowed += ModuleKind.DOMAIN_TESTING
-        }
         return if (targetKind in allowed) {
             null
         } else {
@@ -218,7 +216,7 @@ object ModuleDependencyRules {
             return "$modulePath must not depend on ${dependency.target} in ${dependency.configuration}. " +
                 "Only tests may use it."
         }
-        if (kind == ModuleKind.DOMAIN && !isTestConfiguration(dependency.configuration)) {
+        if (kind in pureKinds && !isTestConfiguration(dependency.configuration)) {
             val coordinate = "$group:$name"
             if (domainExternalAllowList.none { coordinate.startsWith(it) }) {
                 return "$modulePath must stay pure Kotlin but uses ${dependency.target} in ${dependency.configuration}. " +

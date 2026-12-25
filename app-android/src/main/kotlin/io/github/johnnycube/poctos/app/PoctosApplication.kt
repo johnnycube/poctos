@@ -36,7 +36,6 @@ open class PoctosApplication :
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) graph.sensitiveClipboard.onBackground() },
         )
-        BuildVariant.onCreate(this)
     }
 
     // The scanner's way to the import, in memory: the sources keep a code only while a scan waits and the app is unlocked.

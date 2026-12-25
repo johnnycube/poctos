@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.feature.shell.home.HomeScreen
 import io.github.johnnycube.poctos.feature.shell.home.RemovalQuestion
 import io.github.johnnycube.poctos.feature.shell.home.RemoveFocus
+import io.github.johnnycube.poctos.feature.shell.resources.Res
+import io.github.johnnycube.poctos.feature.shell.resources.demo_band
 import io.github.johnnycube.poctos.navigation.DrillStack
 import io.github.johnnycube.poctos.navigation.Route
 import io.github.johnnycube.poctos.ui.activity.LocalPaneHandoff
@@ -54,12 +60,15 @@ import io.github.johnnycube.poctos.ui.keys.silentWhile
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
+import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
+import org.jetbrains.compose.resources.stringResource
 
 object ShellTags {
     const val ROOT = "shell-root"
     const val PRIMARY_PANE = "shell-primary-pane"
     const val SECONDARY_PANE = "shell-secondary-pane"
+    const val DEMO_BAND = "shell-demo-band"
 }
 
 /**
@@ -100,6 +109,8 @@ fun ShellScreen(
                 removeFocus = removeFocus,
                 asking = state.confirmRemoval?.badge?.id,
                 listLost = state.listLost,
+                offersDemo = state.offersDemo,
+                demoFailed = state.demoFailed,
             )
         } else {
             routeContent(route)
@@ -127,7 +138,14 @@ fun ShellScreen(
                 if (rail && !typing) {
                     Box(Modifier.windowInsetsPadding(clear.only(WindowInsetsSides.Top))) { ContextBreadcrumb(bar, actions, chrome) }
                 }
+                // Where the window has no height to give, the word in the chip or the rail says it alone.
+                val band = state.bar.cluster?.demo == true && !short && !typing
+                if (band) {
+                    val beside = if (rail) WindowInsetsSides.End else WindowInsetsSides.Horizontal + WindowInsetsSides.Top
+                    DemoBand(clear.only(beside), Modifier.testTag(ShellTags.DEMO_BAND).then(chrome))
+                }
                 val edges = when {
+                    !rail && band -> WindowInsetsSides.Horizontal
                     !rail -> WindowInsetsSides.Horizontal + WindowInsetsSides.Top
                     typing -> WindowInsetsSides.End + WindowInsetsSides.Top
                     else -> WindowInsetsSides.End
@@ -145,6 +163,24 @@ fun ShellScreen(
             }
         }
         state.confirmRemoval?.let { RemovalQuestion(it, layoutClass, onIntent, removeFocus) }
+    }
+}
+
+/**
+ * Says above the screens of the demo cluster what they show. One stop for a screen reader, in its place and quiet: it does not
+ * change, so it interrupts nothing. Its surface runs under the bars, its text stays clear of them ([clear]).
+ */
+@Composable
+private fun DemoBand(clear: WindowInsets, modifier: Modifier = Modifier) {
+    val colors = PoctosTheme.colors
+    Column(modifier.fillMaxWidth().background(colors.raised)) {
+        Text(
+            stringResource(Res.string.demo_band),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.text,
+            modifier = Modifier.windowInsetsPadding(clear).padding(horizontal = Dimensions.ScreenInset, vertical = 6.dp),
+        )
+        HorizontalDivider(color = colors.line)
     }
 }
 

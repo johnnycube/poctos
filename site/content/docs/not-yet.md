@@ -2,7 +2,7 @@
 title: What poctos does not do yet
 description: "What poctos cannot do: no upgrade, reset or config change of a Talos machine, no sign-in through Omni, Android only. And what was tested, and how."
 linkTitle: Not yet
-weight: 15
+weight: 16
 ---
 
 ## What is not in poctos {{< version >}}

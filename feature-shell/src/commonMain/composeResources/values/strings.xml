@@ -19,6 +19,10 @@
     <string name="home_remove_cluster">Remove %1$s</string>
     <string name="home_remove_title">Remove %1$s?</string>
     <string name="home_remove_body">poctos deletes this cluster and its client certificate and key from the phone. The cluster itself is not touched.</string>
+    <string name="demo_try">Try the demo cluster</string>
+    <string name="demo_failed">The demo cluster could not be added. Try again.</string>
+    <string name="demo_band">Demo: made-up machines. Nothing is sent.</string>
+    <string name="demo_remove_body">poctos removes the demo cluster from this phone. You can add it again at any time.</string>
     <string name="home_remove_cancel">Cancel</string>
 
     <string name="home_list_lost">Your cluster list was lost, because the key of its database was gone. The clusters themselves are not touched. Import your talosconfigs again.</string>

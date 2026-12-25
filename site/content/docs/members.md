@@ -1,7 +1,7 @@
 ---
 title: Members
 description: "The machines of a Talos cluster in poctos: where the list comes from, the status of each, the cluster's health, sorting, and the way to pock8s."
-weight: 3
+weight: 4
 ---
 
 Tap a cluster on Home, or the cluster chip, to see its machines.

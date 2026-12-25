@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -68,6 +70,10 @@ import io.github.johnnycube.poctos.feature.clusters.resources.add_context_not_ti
 import io.github.johnnycube.poctos.feature.clusters.resources.add_context_ticked
 import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_count
 import io.github.johnnycube.poctos.feature.clusters.resources.add_contexts_title
+import io.github.johnnycube.poctos.feature.clusters.resources.add_demo
+import io.github.johnnycube.poctos.feature.clusters.resources.add_demo_body
+import io.github.johnnycube.poctos.feature.clusters.resources.add_demo_failed
+import io.github.johnnycube.poctos.feature.clusters.resources.add_demo_title
 import io.github.johnnycube.poctos.feature.clusters.resources.add_endpoint_dialled
 import io.github.johnnycube.poctos.feature.clusters.resources.add_endpoint_dialled_https
 import io.github.johnnycube.poctos.feature.clusters.resources.add_failure_of
@@ -165,6 +171,8 @@ object AddClusterTags {
     const val SCAN_NOTICE = "add-scan-notice"
     const val CAMERA_SETTINGS = "add-camera-settings"
     const val SCANNED = "add-scanned"
+    const val DEMO = "add-demo"
+    const val DEMO_FAILED = "add-demo-failed"
     const val REVIEW = "add-review"
     const val IMPORT = "add-import"
     const val BACK = "add-back"
@@ -181,6 +189,9 @@ object AddClusterTags {
  * or [AddClusterIntent.ScanRefused]. [onOpenCameraSettings] opens the app's settings after Android stopped asking for
  * the camera.
  *
+ * [demo] is what the end of the first step offers people without a cluster at hand; null while the demo cluster is there. It is
+ * no import, so it goes to the shell, not to this flow.
+ *
  * Everything from the talosconfig (context names, endpoints, certificate subjects) is drawn as untrusted text. The CA
  * fingerprint is shown in full and grouped, so it can be compared by eye.
  */
@@ -193,6 +204,7 @@ fun AddClusterScreen(
     onScanQr: () -> Unit = {},
     onOpenCameraSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
+    demo: DemoOffer? = null,
 ) {
     // As Android's back: one step back, and from the first step the shell leaves the import.
     val keys: Map<AppKey, () -> Unit> =
@@ -212,7 +224,7 @@ fun AddClusterScreen(
             ) {
                 StepTitle(state.step) { onIntent(AddClusterIntent.StepBack) }
                 when (state.step) {
-                    AddClusterStep.SOURCE -> SourceStep(state, onOpenFile, onPaste, onScanQr, onOpenCameraSettings)
+                    AddClusterStep.SOURCE -> SourceStep(state, onOpenFile, onPaste, onScanQr, onOpenCameraSettings, demo)
                     AddClusterStep.CONTEXTS -> ContextsStep(state, onIntent)
                     AddClusterStep.REVIEW -> ReviewStep(state, onIntent)
                 }
@@ -261,6 +273,7 @@ private fun ColumnScope.SourceStep(
     onPaste: () -> Unit,
     onScanQr: () -> Unit,
     onOpenCameraSettings: () -> Unit,
+    demo: DemoOffer?,
 ) {
     val colors = PoctosTheme.colors
     state.importCut?.let { ImportCutNotice(it) }
@@ -321,6 +334,35 @@ private fun ColumnScope.SourceStep(
     }
     Text(stringResource(Res.string.add_scan_body), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
     state.scanNotice?.let { ScanNoticeLine(it, onOpenCameraSettings) }
+    demo?.let { TryDemo(it, enabled = !state.reading) }
+}
+
+/** The demo cluster on the first step: what its button does ([onTry]), and whether the last try [failed]. */
+class DemoOffer(val failed: Boolean = false, val onTry: () -> Unit = {})
+
+@Composable
+private fun TryDemo(demo: DemoOffer, enabled: Boolean) {
+    val colors = PoctosTheme.colors
+    HorizontalDivider(color = colors.line)
+    Text(
+        stringResource(Res.string.add_demo_title),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() },
+    )
+    Text(stringResource(Res.string.add_demo_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+    SecondaryButton(
+        onClick = demo.onTry,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().focusPlace(AddClusterTags.DEMO),
+    ) { Text(stringResource(Res.string.add_demo)) }
+    if (demo.failed) {
+        Text(
+            stringResource(Res.string.add_demo_failed),
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.status(HealthState.FAILED),
+            modifier = Modifier.testTag(AddClusterTags.DEMO_FAILED).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
 }
 
 /**

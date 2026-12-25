@@ -26,7 +26,8 @@ class WritesArchitectureTest {
     /**
      * Only the write channel uses a ticket: no other main code of the repository outside the domain and its fakes takes
      * a ticket's write or asks a ticket anything (`issuedBy`, `stillAllowed`, `server.admits`), as in pock8s. In the
-     * channel, the adapter takes it and its [TicketCheck] asks it.
+     * channel, the adapter takes it and its [TicketCheck] asks it. The demo cluster's writes end in `DemoWrites`, which takes a
+     * ticket by the same questions and has nothing to send to.
      */
     @Test
     fun onlyTheWriteChannelUsesATicket() {
@@ -35,7 +36,9 @@ class WritesArchitectureTest {
         assertTrue(sources.keys.any { it.startsWith("app-android/src/main/") }, "the app's sets are scanned too")
         val users = sources.filterKeys { it.startsWith(CHANNEL) }.filterValues { TICKET_USE.containsMatchIn(code(it)) }.keys
         assertEquals(setOf("${CHANNEL}TalosMachineWrites.kt", "${CHANNEL}TicketCheck.kt"), users)
-        val takers = sources.filterKeys { !it.startsWith(CHANNEL) && !it.startsWith("domain/") && !it.startsWith("domain-testing/") }
+        assertTrue(TICKET_USE.containsMatchIn(code(sources.getValue(DEMO))), "the demo asks the ticket")
+        val takers = sources
+            .filterKeys { !it.startsWith(CHANNEL) && it != DEMO && !it.startsWith("domain/") && !it.startsWith("domain-testing/") }
             .flatMap { (file, text) -> TICKET_USE.findAll(code(text)).map { "$file: ${it.value}" }.toList() }
         assertEquals(emptyList(), takers)
         listOf("ticket.takeSend()", "t.claim(window)", "if (ticket.issuedBy(w)) 1", "x.stillAllowed()", "t.server.admits(e, f)")
@@ -46,6 +49,8 @@ class WritesArchitectureTest {
 
     private companion object {
         const val CHANNEL = "data-talos-writes/src/jvmMain/kotlin/io/github/johnnycube/poctos/data/talos/writes/"
+
+        const val DEMO = "data-demo/src/commonMain/kotlin/io/github/johnnycube/poctos/data/demo/DemoWrites.kt"
 
         /** A ticket taken or asked: what only the channel does. The same names as pock8s's. */
         val TICKET_USE = Regex(

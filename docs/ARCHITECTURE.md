@@ -14,15 +14,17 @@ flowchart TD
     db[data-db]
     vault[data-vault]
     gateway[data-talos]
+    demo["data-demo: the demo cluster"]
     channel["data-talos-writes: the write channel"]
     lib[talos-kmp]
-    app --> features & db & vault & gateway
+    app --> features & db & vault & gateway & demo
     features --> kit & nav
     kit --> domain
     nav --> domain
     features --> domain
     db --> domain
     vault --> domain
+    demo --> domain
     gateway --> domain & channel & lib
     channel --> domain & lib
     lib -- "gRPC over HTTP/2, mutual TLS 1.3" --> apid[apid of the Talos machines]
@@ -30,12 +32,14 @@ flowchart TD
     vault --> keystore[(Android Keystore)]
 ```
 
-Dependencies point inward. `checkModuleDependencies` fails the build for one that does not. `domain-testing` (the fakes and the demo
-clusters, in tests and debug builds) and `ui-testing` are left out of the picture.
+Dependencies point inward. `checkModuleDependencies` fails the build for one that does not. `domain-testing` (the fakes) and
+`ui-testing` are in tests only, and left out of the picture.
 
 ## Modules
 
 - **`domain`** is pure Kotlin: what a cluster and a machine are, the ports, one class per use case, and who may write when.
+- **`data-demo`** is the demo cluster, made up in memory. Its session factory and its action log stand in front of the real ones and
+  answer for its id alone.
 - **`data-talos`** is the only reader of talosconfigs and the only opener of sessions. It turns every `TalosException` into a
   `TalosFailure`, so no other module knows talos-kmp.
 - **`data-talos-writes`** is the only code that sends a write. It alone may compile against the library's writes.

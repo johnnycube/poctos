@@ -106,6 +106,12 @@ class WordsTest {
         assertSaid(listOf(words), listOf({ clusterDescription(badge, "tag") }))
     }
 
+    @Test
+    fun theDemoClusterIsSaidToBeTheDemo() {
+        val badge = ClusterBadge(ClusterId.DEMO, "demo", RoleAdvice.MORE_THAN_READ, listOf("os:operator"), demo = true)
+        assertSaid(listOf("Demo cluster demo, "), listOf({ clusterDescription(badge, "tag").take(19) }))
+    }
+
     private fun ComposeUiTest.node(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config
         .let {
             it.getOrNull(SemanticsProperties.Text)?.joinToString() to

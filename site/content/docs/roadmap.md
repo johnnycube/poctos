@@ -1,7 +1,7 @@
 ---
 title: Roadmap
 description: What poctos 1.0 does, what may come after it, what is not planned, and which Talos Linux versions its client library covers.
-weight: 16
+weight: 17
 ---
 
 This page has no dates. Nothing under "What may come next" is in the app until the [release notes](/releases/) say so.

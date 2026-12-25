@@ -71,6 +71,28 @@ class ModuleDependencyRulesTest {
         assertEquals(1, ModuleDependencyRules.violations(":domain", listOf(project("commonMainImplementation", ":ui-kit"))).size)
     }
 
+    /** It ships and says of itself that it reaches no network, so nothing on its classpath could. */
+    @Test
+    fun `the demo is as pure as the domain and only the app uses it`() {
+        assertEquals(ModuleKind.DATA_DEMO, ModuleKind.of("data-demo"))
+        val domain = project("commonMainImplementation", ":domain")
+        val coroutines = external("commonMainImplementation", "org.jetbrains.kotlinx:kotlinx-coroutines-core")
+        assertEquals(emptyList(), ModuleDependencyRules.violations(":data-demo", listOf(domain, coroutines)))
+        listOf("com.squareup.okhttp3:okhttp", "io.ktor:ktor-client-core", "io.github.johnnycube:talos-kmp-client").forEach {
+            assertTrue(ModuleDependencyRules.violations(":data-demo", listOf(external("commonMainImplementation", it))).isNotEmpty(), it)
+        }
+        listOf(":data-talos", ":data-talos-writes", ":data-db", ":data-vault", ":ui-kit", ":domain-testing").forEach {
+            assertEquals(1, ModuleDependencyRules.violations(":data-demo", listOf(project("commonMainImplementation", it))).size, it)
+        }
+        val inTests = listOf(":domain-testing", ":data-db").map { project("jvmTestImplementation", it) }
+        assertEquals(emptyList(), ModuleDependencyRules.violations(":data-demo", inTests))
+        val demo = project("commonMainImplementation", ":data-demo")
+        assertEquals(emptyList(), ModuleDependencyRules.violations(":app-android", listOf(demo.copy(configuration = "implementation"))))
+        listOf(":feature-shell", ":data-talos", ":ui-kit", ":domain").forEach {
+            assertEquals(1, ModuleDependencyRules.violations(it, listOf(demo)).size, it)
+        }
+    }
+
     @Test
     fun `fakes from domain-testing are for tests only`() {
         val fakesInTests = listOf(project("commonTestImplementation", ":domain-testing"))
@@ -105,15 +127,13 @@ class ModuleDependencyRulesTest {
     }
 
     @Test
-    fun `the debug build of the app may wire the fakes, the release build may not`() {
-        assertEquals(
-            emptyList(),
-            ModuleDependencyRules.violations(":app-android", listOf(project("debugImplementation", ":domain-testing"))),
-        )
-        assertEquals(1, ModuleDependencyRules.violations(":app-android", listOf(project("releaseImplementation", ":domain-testing"))).size)
-        assertEquals(1, ModuleDependencyRules.violations(":app-android", listOf(project("implementation", ":domain-testing"))).size)
-        // Debug is an exception of the composition root only: a feature's debug build ships the same code as its release.
-        assertEquals(1, ModuleDependencyRules.violations(":data-db", listOf(project("debugImplementation", ":domain-testing"))).size)
+    fun `no build of the app holds a fake, the debug build neither`() {
+        for (configuration in listOf("debugImplementation", "releaseImplementation", "minifiedImplementation", "implementation")) {
+            val fakes = listOf(project(configuration, ":domain-testing"))
+            assertEquals(1, ModuleDependencyRules.violations(":app-android", fakes).size, configuration)
+        }
+        val inTests = listOf("testImplementation", "testDebugImplementation").map { project(it, ":domain-testing") }
+        assertEquals(emptyList(), ModuleDependencyRules.violations(":app-android", inTests))
     }
 
     @Test

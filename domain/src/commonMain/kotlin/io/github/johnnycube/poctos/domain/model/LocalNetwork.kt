@@ -42,7 +42,7 @@ object LocalNetworkAddresses {
             text == "localhost" || text.endsWith(".localhost") -> HostLocality.LOOPBACK
             // mDNS: resolving a .local name already needs the permission.
             text == "local" || text.endsWith(".local") -> HostLocality.LOCAL
-            // RFC 6761: never resolves, so never local; the debug build's demo clusters live there.
+            // RFC 6761: never resolves, so never local; the demo cluster's endpoints are there.
             text == "invalid" || text.endsWith(".invalid") -> HostLocality.REMOTE
             else -> HostLocality.NAME
         }

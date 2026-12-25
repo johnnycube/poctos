@@ -89,12 +89,13 @@ tasks.register<JavaExec>("ktlintFormat") {
 
 // The percentage of its lines that the tests of a module have to run (`./gradlew koverVerify`, part of `check`): a little below
 // what they ran on 20 December 2026. Raise one when the tests got better; lower none without a reason in the commit. The modules
-// that decide about a write or send one come first. data-vault and app-android are Android's own code, which tests on the JVM
-// reach in part; the instrumented tests on an emulator do not count here.
+// that decide about a write or send one come first; data-demo ends one, too. data-vault and app-android are Android's own code, which
+// tests on the JVM reach in part; the instrumented tests on an emulator do not count here.
 val coverage = mapOf(
     "domain" to 94,
     "data-talos-writes" to 96,
     "data-talos" to 89,
+    "data-demo" to 95,
     "data-db" to 86,
     "data-vault" to 78,
     "navigation" to 95,

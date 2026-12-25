@@ -104,6 +104,35 @@ class MachineWritesUiTest {
         }
     }
 
+    /** Said near the consequence and in the progress; the name is typed all the same. */
+    @Test
+    fun theDemoSaysThatNoMachineIsTouchedAndStillAsksForTheName() = runDesktopComposeUiTest(width = 400, height = 900) {
+        val words = "This is the demo. No machine is touched."
+        var state by mutableStateOf(WriteSamples.demoReboot)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(state, { intents += it }, OverlayPlacement.BOTTOM_SHEET) } }
+        onNodeWithText(words).assertExists()
+        onNodeWithTag(TYPED_FIELD_TAG).assertExists()
+        runOnIdle { state = WriteSamples.demoLeaving }
+        onNodeWithText(words).assertExists()
+        for (real in listOf(WriteSamples.reboot, WriteSamples.leaving)) {
+            runOnIdle { state = real }
+            onNodeWithText(words).assertDoesNotExist()
+        }
+    }
+
+    /** The sheet says that a machine stays off until someone powers it on; in the demo nobody can, and it comes back. */
+    @Test
+    fun aShutdownInTheDemoSaysThatTheMachineComesBack() = runDesktopComposeUiTest(width = 400, height = 900) {
+        val words = "This is the demo. No machine is touched. A demo machine starts again by itself after three minutes."
+        var state by mutableStateOf(WriteSamples.demoShutdown)
+        setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(state, { intents += it }, OverlayPlacement.BOTTOM_SHEET) } }
+        onNodeWithText(words).assertExists()
+        runOnIdle { state = WriteSamples.demoShutdown.copy(sheet = null, progress = WriteSamples.off.progress) }
+        onNodeWithText(words).assertExists()
+        runOnIdle { state = WriteSamples.shutdown }
+        onNodeWithText("starts again by itself", substring = true).assertDoesNotExist()
+    }
+
     @Test
     fun whileAWriteIsFollowedNoOtherStarts() = runDesktopComposeUiTest(width = 400, height = 900) {
         setContent { PoctosTheme(ThemeVariant.DARK) { MachineActions(WriteSamples.leaving, { intents += it }) } }

@@ -1,7 +1,7 @@
 ---
 title: Add a cluster
 description: Create a read-only talosconfig with talosctl and import it into poctos from a file, the clipboard or a QR code. Omni and endpoints behind a proxy.
-weight: 2
+weight: 3
 ---
 
 poctos reads a talosconfig, the file `talosctl` uses. Each context you choose becomes one cluster in the app. Its
@@ -9,6 +9,9 @@ client certificate and key go into the [vault](../app-lock/); the talosconfig it
 
 Tap **Add cluster**: at the bottom of the screen on a phone, at the foot of the rail on a tablet, and in the middle of a
 Home that has no cluster yet.
+
+To look at poctos without a cluster, tap **Try the demo cluster** at the end of the first step: see
+[Demo cluster](../demo/).
 
 ## Create a read-only talosconfig
 

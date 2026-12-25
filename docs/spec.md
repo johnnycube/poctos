@@ -28,6 +28,7 @@ takes over from there is written down here. This document describes the app as b
 | A machine's disks, mounts and network each on a route of its own | A node lists a link and addresses per pod and a mount per volume; inline they would make the phone's machine screen endless, and on their own they are asked only when opened. See "Machine areas" |
 | The member list's sort is kept across a restart; an empty list or pane says why it is empty | The order a user chose is still the one they want tomorrow, and a blank pane looks like a fault. The sort is stored per cluster in the encrypted database; the empty states are one shared component in both apps. See "Member list" and "Empty states" |
 | QR import: one plain-text code, an admin key as from a file | One Ed25519 read-only context fits one code; more is a file. Refusing an admin key at the scan protects nothing, the key was on a screen already, and the guide says to put only a read-only key in a code. See "QR import" |
+| A demo cluster in every build, made up inside the app | Whoever has no cluster at hand can see what poctos does. It is added on request, marked by words, needs no network, and its writes keep every step of a real one. See "The demo cluster" and `decisions/0004-demo-cluster.md` |
 | Cluster health from the answers poctos already reads | `talosctl health` runs checks that need more than `os:reader`. See "Member list" |
 
 ## Product scope
@@ -955,7 +956,8 @@ button.
 
 ### Empty states
 
-A list or pane with nothing to show says why, never with made-up rows. One component,
+A list or pane with nothing to show says why, never with made-up rows. The demo cluster is no exception: it is a cluster
+of its own, comes only when asked for, and says what it is in every place (see "The demo cluster"). One component,
 ui-kit's `EmptyState` (and `EmptyPane`, which centres it in the space it has and scrolls when it does not fit), has the
 same shape in both apps: an icon of the app's set (40 dp, muted), a short title, one sentence that says why the list is
 empty and what to do, and at most one action under it. TalkBack reads the title and the sentence as one heading; the
@@ -971,6 +973,52 @@ action is its own stop. The muted sentence has a contrast of 5.9:1 in the light 
 `EmptyState` and `EmptyPane` take `announced`, as pock8s's do: the stop becomes a polite live region, for an empty state
 that comes as the answer to what the user did (pock8s: an apply's unknown outcome); only for the app's own words. No
 empty state of poctos is such an answer today, so none sets it.
+
+### The demo cluster
+
+A cluster made up inside the app, for people who have none at hand. An empty Home offers it under **Add cluster**, and Add
+cluster at the end of its first step (**Try the demo cluster**), both only while it is not there. Nothing adds it by itself, and
+nothing before the unlock: Home and Add cluster are behind the lock. It is in every build; no build has another demo.
+
+**What it is.** A row in the database as any cluster's, with the id `demo-cluster`. The id alone makes it the demo: an import
+gives every cluster a random id, so none can become it, and a cluster of the user's own that is called "demo" is none. The row's
+endpoints are under `.invalid`, which never resolves (RFC 6761); the text in the place of the CA says that it is no certificate, and the
+fingerprint is a constant of 64 hex digits that is not computed from it and belongs to no certificate. It has no client certificate and
+no key, so nothing is stored in the vault, and no end date is shown or warned about.
+
+**Its sessions** are `DemoSession`s of the module `data-demo`, which depends on `domain` alone and has no socket, no file and no
+Talos API in it. `DemoSessionFactory` stands in front of `TalosSessionFactory`: it answers for the demo's id without reading the vault,
+and hands on every other cluster. Lock, unlock and removal treat its session as any other.
+
+**Its data** is three control plane machines and three workers: `demo-cp-1` to `demo-cp-3` and `demo-worker-1` to `demo-worker-3`, on
+addresses that RFC 5737 and RFC 3849 keep for documentation, with an etcd of three members, services, disks, mounts, links and
+logs. `demo-worker-3` is in trouble (its kubelet is unhealthy, its memory is nearly full, it runs an older patch release) and is mended
+by a restart. A log goes on with a new line every four seconds. No name of a vendor, a person or a real cluster is in it, and no
+date: times count from the start of the app's process.
+
+**Its writes.** The certificate it claims has `os:operator`, so reboot and shutdown are there, behind the unchanged steps: the
+write window with a fresh authentication, the plan with etcd's quorum, the confirmation with the typed hostname, the ticket, and the
+following afterwards. `DemoWrites` takes the ticket as the write channel does and refuses the same ones, then changes the machines in
+memory: a rebooted one leaves after 5 s, is away for 15 s and starts for 8 s; one that was shut down stays away for 3 minutes and then comes
+back by itself, which no real machine does, and which the confirmation and the progress of a shutdown say. The machines and the log of
+the writes are in the memory of the process: a lock, a removal of the demo and **Start over** leave them as they are, and a new process
+has all machines running. No step of a write asks whether the cluster is the demo:
+`noStepOfAWriteKnowsTheDemo` reads the sources of the steps for it, from the view model and the sheet to the prompt and the send.
+
+**How it is marked.** By a word, never by a colour alone: "Demo" on Home's row, in the chip and in the rail; "Demo cluster demo, …"
+for a screen reader; a band under the chrome, "Demo: made-up machines. Nothing is sent.", which is no live region and gives its height
+back in a short window and while the keyboard is open; and "This is the demo. No machine is touched." in the confirmation and the
+progress of a write. Held sideways with the keyboard open, a phone shows no breadcrumb either, and the demo's place in the rail can be
+scrolled out of sight: while someone types there, only the hostnames and the log lines may say "demo". Its removal has
+a text of its own, as there is no certificate to delete. "Open in pock8s" is not shown: there is no Kubernetes to open.
+
+**Its log.** The rows of its writes stay in the memory of the process (`DemoActionLog`, the newest 500) and never enter the
+database: that table is append-only and keeps its newest rows, and the demo's would push real ones out.
+
+**What it never does**: open a socket or resolve a name (`DemoOpensNoSocketTest` replaces the process's sockets and its resolver, with
+a control that shows that they are caught; `DemoSourcesTest` reads the sources), ask for the local network, read or write the vault,
+or change what is known of another cluster. It proves nothing about TLS, certificates or apid: a check of those needs a
+real cluster.
 
 ### Look: the sibling contract
 
@@ -1133,7 +1181,7 @@ windows `members-wide-large-font` and `machine-wide-large-font` (medium and expa
 
 The dependency rule of pock8s, enforced by `checkModuleDependencies`: features and adapters depend on `domain`,
 never on each other; only `data-talos` and `data-talos-writes` know `talos-kmp`, and its fake and its protocol types only
-in their tests; `domain-testing` reaches the app only in debug builds.
+in their tests; `data-demo` depends on `domain` alone; `domain-testing` reaches no build of the app, only tests.
 
 ### Ports
 
@@ -1143,12 +1191,13 @@ in their tests; `domain-testing` reaches the app only in debug builds.
 | `CredentialVault` | `KeystoreCredentialVault` (`data-vault`) |
 | `LocalDatabase` | `SqlLocalDatabase` (`data-db`) on `KeyedDatabaseFiles` (`app-android`): opens, deletes and reports the database as a whole |
 | `TalosconfigReader` | `TalosconfigImport` (`data-talos`) |
-| `ClusterSessionFactory` | `TalosSessionFactory` (`data-talos`); in debug behind `DemoClusterSessionFactory` |
+| `ClusterSessionFactory` | `TalosSessionFactory` (`data-talos`), behind `DemoSessionFactory` (`data-demo`), which answers for the demo cluster alone |
+| `DemoCluster` | `DemoClusterRow` (`data-demo`) |
 | `LocalNetworkAccess` | `AndroidLocalNetworkAccess` (`app-android`) |
 | `Pock8sApp` | `AndroidPock8sApp` (`app-android`): which pock8s the device has, and the one intent to it |
 | `CertificateDates` | `TalosCertificateDates` (`data-talos`): the end date of a PEM certificate, for the CA's warning |
 | `MachineWrites` (on `ClusterSession`) | `TalosMachineWrites` (`data-talos-writes`, the write channel, which `data-talos` wires into each session): reboot and shutdown, each for a `WriteTicket` |
-| `ActionLog` | `SqlActionLog` (`data-db`) |
+| `ActionLog` | `SqlActionLog` (`data-db`), behind `DemoActionLog` (`data-demo`), which keeps the demo cluster's rows in memory |
 | `ReauthPrompt`, `ReauthProofVerifier` | `KeystoreReauthVerifier` (`data-vault`): the prompt that opens a write window |
 | `IdGenerator`, `Clock` | `AppGraph` |
 
@@ -1719,8 +1768,8 @@ graph test asserts by identity that the graph's window reads the graph's reposit
 channel, which sends only that window's tickets and not a second window's, and that the gateway sends through it. Tests build an authority of their own with `domain-testing`'s `TestWriteAuthority`, behind an internal opt-in marker
 that only the root build file enables, for test compilations; the domain's own test entries (`forTests`,
 `ticketForTests`, `claimForTests`) sit behind another internal marker that only `domain-testing`'s build file enables,
-and `ticketForTests` refuses on a window the graph built. `domain-testing` is on the main classpath of the debug app
-(its demo clusters), never on the release one: build-logic fails any release configuration that reaches it.
+and `ticketForTests` refuses on a window the graph built. `domain-testing` is on the main classpath of no
+build of the app: build-logic fails any of its configurations that reaches it, but for the tests'.
 
 **The write channel.** Every write goes out through one module, `data-talos-writes`,
 which holds `TalosMachineWrites` and is the only module that declares talos-kmp's writes artifact and opts in to its

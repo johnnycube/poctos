@@ -4,7 +4,18 @@ import kotlin.jvm.JvmInline
 import kotlin.time.Instant
 
 @JvmInline
-value class ClusterId(val value: String)
+value class ClusterId(val value: String) {
+    /**
+     * Whether this is the demo cluster (spec, "The demo cluster"). The id alone says so, never a name, a host or a CA, which a
+     * talosconfig could carry too: an import gives every cluster a random id of its own.
+     */
+    val isDemo: Boolean get() = this == DEMO
+
+    companion object {
+        /** The one id of the demo cluster, the same on every phone. */
+        val DEMO: ClusterId = ClusterId("demo-cluster")
+    }
+}
 
 /**
  * A Talos cluster as poctos stores it: one context of an imported talosconfig. Nothing here is secret. The client

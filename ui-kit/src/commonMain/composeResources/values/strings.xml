@@ -26,6 +26,8 @@
     <string name="row_open">Open</string>
     <string name="context_add_cluster">Add cluster</string>
     <string name="context_cluster_description">Cluster %1$s, %2$s</string>
+    <string name="context_demo">Demo</string>
+    <string name="context_demo_description">Demo cluster %1$s, %2$s</string>
     <string name="context_node_description">Machine %1$s, %2$s</string>
     <string name="context_node_control_plane">control plane</string>
     <string name="context_node_worker">worker</string>

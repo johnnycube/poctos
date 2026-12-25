@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.app
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import dev.zacsweers.metro.createGraphFactory
+import io.github.johnnycube.poctos.data.demo.DemoActionLog
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -41,6 +42,35 @@ class WriteAuthorityWiringTest {
         // sends.
         assertTrue("the send use case confirms in the graph's window", graph.sendMachineWrite.confirmsWith(window))
         assertFalse(graph.sendMachineWrite.confirmsWith(TestWriteAuthority().window))
+    }
+
+    /** The demo cluster is no second authority: it takes the tickets of the same window, so it needs the same steps. */
+    @Test
+    fun theDemoTakesTheTicketsOfTheGraphsWindowAlone() {
+        assertSame(graph.demoSessionFactory, graph.demoSessionFactory)
+        assertTrue(graph.demoSessionFactory.sendsOnlyTicketsOf(graph.writeWindow))
+        assertFalse(graph.demoSessionFactory.sendsOnlyTicketsOf(TestWriteAuthority().window))
+    }
+
+    /**
+     * Sessions open through the demo's factory, which hands every cluster but the demo to the graph's gateway. Bound to the
+     * gateway itself, the demo would be asked for a key and for an address.
+     */
+    @Test
+    fun theDemoStandsBeforeTheGateway() {
+        assertSame(graph.demoSessionFactory, graph.clusterSessionFactory)
+        assertTrue(graph.demoSessionFactory.standsBefore(graph.talosSessionFactory))
+    }
+
+    /** One log for all who write or read it, and the demo's rows stop in it: the database's own would keep them. */
+    @Test
+    fun theDemoStandsBeforeTheActionLogOfTheDatabase() {
+        val log = graph.actionLog
+        assertSame(log, graph.actionLog)
+        assertTrue(log is DemoActionLog)
+        assertTrue(graph.sendMachineWrite.logsTo(log))
+        assertTrue(graph.machineWritesUseCases.sendMachineWrite.logsTo(log))
+        assertTrue(graph.machineHolds.readsFrom(log))
     }
 
     /** One hold for one machine in the whole app needs one holder: two would each let a write pass. */

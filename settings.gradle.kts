@@ -36,6 +36,7 @@ include(
     ":data-vault",
     ":data-talos",
     ":data-talos-writes",
+    ":data-demo",
     ":ui-kit",
     ":ui-testing",
     ":feature-shell",

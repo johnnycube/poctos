@@ -48,6 +48,7 @@ import io.github.johnnycube.poctos.ui.keys.focusPlace
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.context_add_cluster
 import io.github.johnnycube.poctos.ui.resources.context_clusters
+import io.github.johnnycube.poctos.ui.resources.context_demo
 import io.github.johnnycube.poctos.ui.resources.context_home
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
@@ -165,6 +166,7 @@ private fun RailCluster(cluster: ClusterBadge, active: Boolean, onClick: () -> U
                     maxLines = chipLines(),
                     countCut = false,
                 )
+                if (cluster.demo) RailText(stringResource(Res.string.context_demo), colors.text)
                 RoleMarker(cluster.advice, Modifier.size(13.dp.scaledLikeText()))
             }
         }

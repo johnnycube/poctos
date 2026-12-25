@@ -54,6 +54,8 @@ import io.github.johnnycube.poctos.domain.write.WriteHold
 import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy_hidden
+import io.github.johnnycube.poctos.feature.machines.resources.write_demo
+import io.github.johnnycube.poctos.feature.machines.resources.write_demo_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_ended_hidden
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_last
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_spare
@@ -564,6 +566,7 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
         MachineActionKind.SHUTDOWN -> Res.string.write_sheet_shutdown
     }
     SheetText(stringResource(consequence, target.hostname, target.node, plan.clusterName), style = MaterialTheme.typography.bodyLarge)
+    if (plan.cluster.isDemo) SheetText(demoText(plan.action))
     SheetText(
         stringResource(
             Res.string.write_sheet_identity,
@@ -588,6 +591,13 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
         onConfirm = { onIntent(WriteIntent.Confirm(it)) },
         onCancel = { onIntent(WriteIntent.DismissSheet) },
     )
+}
+
+/** Beside what a write does to a real machine: what it is in the demo, whose machines come back from a shutdown too. */
+@Composable
+private fun demoText(action: MachineActionKind): String {
+    val demo = stringResource(Res.string.write_demo)
+    return if (action == MachineActionKind.SHUTDOWN) "$demo ${stringResource(Res.string.write_demo_shutdown)}" else demo
 }
 
 /** What remains of etcd while a control plane node is away: a quorum still, or the sheet would be a refusal. */
@@ -660,6 +670,7 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
             color = colors.textMuted,
             spoken = spokenLine(machine),
         )
+        if (route.cluster.isDemo) Text(demoText(progress.action), style = MaterialTheme.typography.bodyMedium)
         when (val result = progress.result) {
             null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusGlyph(HealthState.PROGRESSING)

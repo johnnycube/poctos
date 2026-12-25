@@ -127,8 +127,8 @@ interface ManagedClusterSession : ClusterSession {
 
 /**
  * Builds the session of one cluster: the gateway's TLS client with the cluster's pinned CA and the identity from the
- * vault. [identity] reads the vault entry; it is called only by factories that need it (the demo clusters of debug
- * builds do not). The domain has already checked the vault state and the local network permission.
+ * vault. [identity] reads the vault entry; it is called only by factories that need it (the demo cluster has no entry
+ * and never asks for one). The domain has already checked the vault state and the local network permission.
  */
 fun interface ClusterSessionFactory {
     suspend fun create(cluster: TalosCluster, identity: suspend () -> Outcome<VaultSecret.TalosIdentity>): Outcome<ManagedClusterSession>

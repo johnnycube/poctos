@@ -451,10 +451,11 @@ and says so on the lock screen. `verifyMinifiedIsRelease` builds both APKs and f
 the files of the release APK byte for byte: dex, native libraries, resource files and assets; all but the manifest,
 the resource table with the app's name, and the signature. For those two it checks their source instead:
 `app-android/src/minified` may hold its manifest with the debuggable flag and `res/values/strings.xml` with the
-app's name, and nothing else; `app-android/src/release` may hold nothing outside `src/release/kotlin`, the code the
-minified build compiles as well, since a manifest or a resource there would reach the release APK alone. It is part
-of `./gradlew build`, and no minified APK is assembled without it. It has no demo clusters, so it needs a throwaway
-cluster (`CONTRIBUTING.md`, "Live tests": the docker cluster and its `os:reader` talosconfig).
+app's name, and nothing else; `app-android/src/release` may hold nothing at all, since what is there would reach the release
+APK alone. It is part
+of `./gradlew build`, and no minified APK is assembled without it. It has the demo cluster, as every build, but the demo proves
+nothing about TLS and apid, so this check needs a throwaway cluster (`CONTRIBUTING.md`, "Live tests": the docker cluster and
+its `os:reader` talosconfig).
 
 ```
 ./gradlew :app-android:verifyMinifiedIsRelease

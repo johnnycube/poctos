@@ -21,7 +21,7 @@ import io.github.johnnycube.poctos.navigation.MachineArea
 import io.github.johnnycube.poctos.navigation.Route
 import kotlin.time.Instant
 
-/** Screen states built from the demo clusters, so screenshots show what the debug build shows. */
+/** Screen states built from the clusters of the tests ([DemoTalos]), not from the demo cluster of the app. */
 internal object MachineSamples {
     private val homelab = DemoTalos.homelabMachines()
 

@@ -1,7 +1,9 @@
 package io.github.johnnycube.poctos.ui.context
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,10 +20,12 @@ import io.github.johnnycube.poctos.ui.chips.ContextChip
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.context_add_cluster
+import io.github.johnnycube.poctos.ui.resources.context_demo
 import io.github.johnnycube.poctos.ui.resources.context_machines
 import io.github.johnnycube.poctos.ui.text.LARGE_FONT_SCALE
 import io.github.johnnycube.poctos.ui.text.UntrustedText
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
+import io.github.johnnycube.poctos.ui.theme.PoctosShapes
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration
@@ -53,6 +57,20 @@ fun RoleMarker(advice: RoleAdvice, modifier: Modifier = Modifier.size(15.dp.scal
     }
 }
 
+/** The word Demo in an outline, beside the name of the demo cluster: a word, so nobody has to know a colour or a sign. */
+@Composable
+fun DemoMark(modifier: Modifier = Modifier) {
+    val colors = PoctosTheme.colors
+    Text(
+        stringResource(Res.string.context_demo),
+        style = MaterialTheme.typography.labelSmall,
+        color = colors.text,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.border(1.dp, colors.outline, PoctosShapes.control).padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
 /** The lines a name gets in the chrome: one, and two at a large font size, where one holds a few letters only. */
 @Composable
 @ReadOnlyComposable
@@ -78,7 +96,10 @@ fun ClusterChip(cluster: ClusterBadge, actions: ContextBarActions, modifier: Mod
         clickLabel = stringResource(Res.string.context_machines),
         modifier = modifier,
     ) {
-        Icon(PoctosIcons.Cluster, contentDescription = null, modifier = Modifier.size(15.dp.scaledLikeText()), tint = colors.textMuted)
+        // The word Demo and the time of an open window leave the name too little of a narrow dock: then the symbol goes.
+        if (!cluster.demo || cluster.writeWindowLeft == null) {
+            Icon(PoctosIcons.Cluster, contentDescription = null, modifier = Modifier.size(15.dp.scaledLikeText()), tint = colors.textMuted)
+        }
         UntrustedText(
             cluster.name,
             style = PoctosTheme.type.code,
@@ -86,6 +107,7 @@ fun ClusterChip(cluster: ClusterBadge, actions: ContextBarActions, modifier: Mod
             countCut = false,
             modifier = Modifier.weight(1f, fill = false),
         )
+        if (cluster.demo) DemoMark()
         // An open write window takes the role marker's place: the role allowed it, and the time left matters more now.
         cluster.writeWindowLeft?.let { WriteWindowMark(it) } ?: RoleMarker(cluster.advice)
     }

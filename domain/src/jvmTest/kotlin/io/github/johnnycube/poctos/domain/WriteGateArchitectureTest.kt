@@ -318,8 +318,8 @@ class WriteGateArchitectureTest {
      * (`SecondWriteAuthority`), and the fixture that uses them behind one in `domain-testing` (`WriteAuthorityFixture`).
      * Only a compiler flag opts in, as no other module can name an internal marker. This test keeps the flags where they
      * are: `domain-testing`'s build file for the first, the root build file, for test compilations, for the second. A
-     * flag anywhere else would hand main code a second write authority, or a ticket without a permit, in the debug app,
-     * which has `domain-testing` on its classpath for the demo clusters.
+     * flag anywhere else would hand main code a second write authority, or a ticket without a permit, should
+     * `domain-testing` ever come onto its classpath; build-logic keeps it out of every build of the app.
      */
     @Test
     fun onlyTheTestFixturesOptIntoASecondWriteAuthority() {
@@ -416,6 +416,26 @@ class WriteGateArchitectureTest {
             }.toList()
         }
         assertSameLines(GATEWAY_BUILDERS, building)
+    }
+
+    /**
+     * The demo cluster is no weaker way to write: no step between the screen and the end of a write knows that it is the demo. Read are
+     * the domain's writes, the confirmation sheet, the view model behind the write screens, and the module with the vault and the
+     * prompt, which makes the proof for a window. What is said of the demo, a screen says; what happens to a write there,
+     * `DemoWrites` decides, behind the ticket.
+     */
+    @Test
+    fun noStepOfAWriteKnowsTheDemo() {
+        val steps = sources.filterKeys { it.startsWith("write/") || it.startsWith("usecase/write/") }
+        assertTrue(steps.size > 10, "scanned ${steps.keys}")
+        val repository = module.canonicalFile.parentFile
+        val prompt = repository.resolve(REAUTHENTICATION).walkTopDown().filter { it.extension == "kt" }.toList()
+        assertTrue(prompt.any { "ReauthProofVerifier" in it.readText() }, "scanned $prompt")
+        val outside = (listOf(CONFIRMATION_SHEET, WRITE_VIEW_MODEL).map(repository::resolve) + prompt)
+            .associate { it.relativeTo(repository).invariantSeparatorsPath to code(it.readText()) }
+        assertEquals(emptySet(), (steps + outside).filterValues(DEMO::containsMatchIn).keys)
+        listOf("if (cluster.isDemo) return", "ClusterId.DEMO", "demo", "isDemoCluster(id)")
+            .forEach { assertTrue(DEMO.containsMatchIn(it), it) }
     }
 
     @Test
@@ -1264,6 +1284,11 @@ class WriteGateArchitectureTest {
         const val CONFIRMATION_DOMAIN = "domain/src/commonMain/kotlin/io/github/johnnycube/$APP/domain/write/WriteDecisions.kt"
         const val CONFIRMATION_SHEET = "ui-kit/src/commonMain/kotlin/io/github/johnnycube/poctos/ui/write/WriteConfirmation.kt"
 
+        /** Between the write screens and the use cases, and where the proof for a write window is made ([noStepOfAWriteKnowsTheDemo]). */
+        const val WRITE_VIEW_MODEL =
+            "feature-machines/src/commonMain/kotlin/io/github/johnnycube/poctos/feature/machines/MachineWritesViewModel.kt"
+        const val REAUTHENTICATION = "data-vault/src/androidMain/kotlin"
+
         /** What gives the field of that sheet its first text. */
         const val CURSOR_SAVER = "ui-kit/src/commonMain/kotlin/io/github/johnnycube/poctos/ui/input/CursorSaver.kt"
 
@@ -1362,8 +1387,6 @@ class WriteGateArchitectureTest {
             // The project names.
             "settings.gradle.kts: rootProject.name = \"poctos\"",
             "build-logic/settings.gradle.kts: rootProject.name = \"build-logic\"",
-            // The minified build compiles the release code itself, src/release, which the scans read as any other set.
-            "app-android/build.gradle.kts: sourceSets.getByName(\"minified\").kotlin.directories += \"src/release/kotlin\"",
             // The licence texts and notices of the repository and of talos-kmp, read from the root folder, become assets of
             // every variant: the one generated folder, and not a source one.
             "app-android/build.gradle.kts: val licenceSource = files(ApkLicences.SOURCES.map { rootProject.layout.projectDirectory.dir(it) })",
@@ -1484,6 +1507,9 @@ class WriteGateArchitectureTest {
             """\b$type\s*(\.\s*Companion\s*)?(\.|::)\s*issue\w*|\b$type\s*\.\s*Companion\b|\bwith\s*\(\s*$type\b|""" +
                 """\b$type\s*\.\s*(run|let|apply|also)\b""",
         )
+
+        /** The demo cluster by any name ([noStepOfAWriteKnowsTheDemo]). */
+        val DEMO = Regex("(?i)demo")
 
         /**
          * A window holder that opens a window in any form: a call with or without a receiver (`with(window) { open(…) }`)

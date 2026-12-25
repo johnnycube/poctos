@@ -90,6 +90,16 @@ class WritesScreenshotTest {
     @Test
     fun rebootSheet() = over("write-sheet-reboot", WriteSamples.reboot)
 
+    /** The demo asks for the same steps, and says beside the consequence that it is the demo. */
+    @Test
+    fun demo() {
+        over("write-sheet-demo", WriteSamples.demoReboot)
+        largeFont("write-sheet-demo-large-font", WriteSamples.demoReboot)
+        over("write-sheet-demo-shutdown", WriteSamples.demoShutdown, phone)
+        largeFont("write-sheet-demo-shutdown-large-font", WriteSamples.demoShutdown)
+        over("write-progress-demo", WriteSamples.demoLeaving, phone)
+    }
+
     /**
      * A phone held sideways with the on-screen keyboard open, at the normal font size and at twice it: the machine's name,
      * what is typed and the button stand above the keyboard.

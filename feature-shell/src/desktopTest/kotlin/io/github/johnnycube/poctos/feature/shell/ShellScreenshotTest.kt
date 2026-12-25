@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.shell
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onNodeWithTag
@@ -66,6 +67,31 @@ class ShellScreenshotTest {
             }
         }
     }
+
+    /** The demo cluster is marked by a word on Home, in every chrome and in the band above its screens; its removal has its own text. */
+    @Test
+    fun demo() {
+        ScreenshotMatrix.capture("home-demo") { ShellScreen(ShellSamples.homeWithDemo, onIntent = {}) }
+        ScreenshotMatrix.captureLargeFont("home-demo") { ShellScreen(ShellSamples.homeWithDemo, onIntent = {}) }
+        ScreenshotMatrix.capture("demo-chrome") { DemoScreen(ShellSamples.demoMembers) }
+        ScreenshotMatrix.capture("demo-chrome-machine") { DemoScreen(ShellSamples.demoMachine) }
+        ScreenshotMatrix.captureLargeFont("demo-chrome", height = 640) { DemoScreen(ShellSamples.demoMachine) }
+        ScreenshotMatrix.captureSideways("demo-chrome") { FakeInsets(cutoutLeft = 52) { DemoScreen(ShellSamples.demoMembers) } }
+        ScreenshotMatrix.capture("demo-removal") { ShellScreen(ShellSamples.demoRemoval, onIntent = {}) }
+        ScreenshotMatrix.captureLargeFont("demo-failed", listOf(ScreenshotTheme.DARK), height = 900) {
+            ShellScreen(ShellSamples.empty.copy(demoFailed = true), onIntent = {})
+        }
+    }
+
+    @Composable
+    private fun DemoScreen(state: ShellState) = ShellScreen(
+        state,
+        onIntent = {},
+        routeContent = { route ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(route::class.simpleName.orEmpty()) }
+        },
+        emptyDetail = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("empty detail") } },
+    )
 
     @Test
     fun lock() = ScreenshotMatrix.capture("lock") { LockScreen(LockScreenState(softwareKeys = true), onIntent = {}) }

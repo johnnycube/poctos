@@ -6,7 +6,6 @@
     <ID>ThrowingExceptionsWithoutMessageOrCause:QrDecoding.kt:QrFrameDecoder$IllegalArgumentException()</ID>
     <ID>UnsafeCallOnNullableType:Kubernetes.kt:KubernetesServer.Companion$ipv4(it)!!</ID>
     <ID>UnsafeCallOnNullableType:MembersScreen.kt:status.shownState!!</ID>
-    <ID>UnusedParameter:BuildVariant.kt:BuildVariant$application: PoctosApplication</ID>
     <ID>UnusedPrivateProperty:LockTriggers.kt:LockTriggers$val</ID>
   </CurrentIssues>
 </SmellBaseline>

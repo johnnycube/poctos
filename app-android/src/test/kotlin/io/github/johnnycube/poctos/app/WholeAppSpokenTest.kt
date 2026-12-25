@@ -39,10 +39,12 @@ import io.github.johnnycube.poctos.feature.logs.LogsTags
 import io.github.johnnycube.poctos.feature.machines.MachineTags
 import io.github.johnnycube.poctos.feature.machines.MembersTags
 import io.github.johnnycube.poctos.feature.machines.WriteTags
+import io.github.johnnycube.poctos.feature.shell.ShellTags
 import io.github.johnnycube.poctos.feature.shell.home.HomeTags
 import io.github.johnnycube.poctos.ui.activity.ACTIVITY_BAR_TAG
 import io.github.johnnycube.poctos.ui.context.ContextTags
 import io.github.johnnycube.poctos.ui.spoken.ANNOUNCEMENT_TAG
+import io.github.johnnycube.poctos.ui.write.TYPED_FIELD_TAG
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -471,6 +473,39 @@ class WholeAppSpokenTest {
         assertTrue(WriteTags.SHEET in reached())
         assertEquals(emptySet(), controls intersect reached(), "under the sheet")
         assertEquals(emptySet(), chrome intersect reached(), "below the sheet")
+    }
+
+    /** From Add cluster into the demo and up to a write: it says that it is the demo in every place, and nothing of it interrupts. */
+    @Test
+    fun `the demo says what it is on every screen`() {
+        fun texts(): List<String> = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().all().filter { infoOf(it) != null }
+            .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } }
+        val band = "Demo: made-up machines. Nothing is sent."
+        unlock()
+        doubleTap(ContextTags.ADD)
+        assertNamed("Add cluster")
+        doubleTap(AddClusterTags.DEMO)
+        settle()
+        assertTrue(shown(MembersTags.member("demo-cp-1")))
+        assertNamed("the demo's machines")
+        assertEquals(1, texts().count { it == band })
+        val chip = compose.onNodeWithTag(ContextTags.CLUSTER).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertTrue(chip.startsWith("Demo cluster demo, "), chip)
+        compose.onNodeWithTag(ShellTags.DEMO_BAND).assertExists()
+        assertNull(compose.onNodeWithText(band).fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion))
+        doubleTap(MembersTags.member("demo-worker-1"))
+        settle()
+        doubleTap(WriteTags.OPEN_WINDOW)
+        doubleTap(WriteTags.action(MachineActionKind.REBOOT))
+        settle()
+        assertTrue("This is the demo. No machine is touched." in texts())
+        assertTrue(band !in texts(), "the band is silent under the sheet")
+        compose.onNodeWithTag(TYPED_FIELD_TAG).performTextInput("demo-worker-1")
+        settle()
+        compose.onNodeWithText("Reboot demo-worker-1").performSemanticsAction(SemanticsActions.OnClick)
+        repeat(3) { settle() }
+        assertTrue("This is the demo. No machine is touched." in texts())
+        assertTrue("Reboot of demo-worker-1 started." in texts(), "${texts()}")
     }
 
     /** Nothing of the app listens any more once the screen reader is off. */

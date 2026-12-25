@@ -7,6 +7,7 @@ import io.github.johnnycube.poctos.domain.model.RoleAdvice
 import io.github.johnnycube.poctos.ui.keys.heldWhileRead
 import io.github.johnnycube.poctos.ui.resources.Res
 import io.github.johnnycube.poctos.ui.resources.context_cluster_description
+import io.github.johnnycube.poctos.ui.resources.context_demo_description
 import io.github.johnnycube.poctos.ui.resources.context_node_control_plane
 import io.github.johnnycube.poctos.ui.resources.context_node_description
 import io.github.johnnycube.poctos.ui.resources.context_node_worker
@@ -34,6 +35,8 @@ data class ClusterBadge(
     val roles: List<String>,
     /** How long this cluster's write window stays open; null while it is closed (spec, "The write window"). */
     val writeWindowLeft: Duration? = null,
+    /** The demo cluster, which every chrome says in words ([DemoMark]), since its name could be a real cluster's. */
+    val demo: Boolean = false,
 )
 
 /** The machine in view: what the `node` metadata names, its hostname and whether it runs etcd. */
@@ -87,7 +90,8 @@ private fun spokenName(name: String): String = UntrustedString.of(name).visibleT
 /** Of the chip or tile [tag]; the time a write window has left stands still while a screen reader is on it. */
 @Composable
 internal fun clusterDescription(cluster: ClusterBadge, tag: String): String {
-    val described = stringResource(Res.string.context_cluster_description, spokenName(cluster.name), roleAdviceText(cluster.advice))
+    val words = if (cluster.demo) Res.string.context_demo_description else Res.string.context_cluster_description
+    val described = stringResource(words, spokenName(cluster.name), roleAdviceText(cluster.advice))
     val window = cluster.writeWindowLeft ?: return described
     return described + ", " + stringResource(Res.string.write_window_description, heldWhileRead(tag, spokenTimeLeft(window)))
 }

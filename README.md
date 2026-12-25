@@ -121,8 +121,8 @@ The user guide is on the website, <https://poctos.johanneskueber.com>.
 
 Android 11 (API 30) or newer, with a screen lock set: the vault refuses to work without one. On Android 17 the app
 asks for local network access before it connects to a machine on your LAN. Release builds refuse devices whose
-Keystore is software only, which includes the Android emulator; use a debug build there. Debug builds also show
-three demo clusters until you import your own.
+Keystore is software only, which includes the Android emulator; use a debug build there. The demo cluster needs no
+Talos cluster and no network.
 
 ## Build
 
@@ -131,7 +131,7 @@ Linux, with JDK 27 and the Android SDK:
 
 ```
 ./gradlew build                          tests, screenshot comparison, lint, debug and release APKs
-./gradlew :app-android:assembleDebug     debug APK with demo clusters
+./gradlew :app-android:assembleDebug     debug APK
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to build against a checkout of the library instead.

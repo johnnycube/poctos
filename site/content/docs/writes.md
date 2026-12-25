@@ -2,7 +2,7 @@
 title: Reboot, shut down
 description: "Reboot or shut down one Talos machine from Android with poctos: the role it needs, the 10 minute write window, and the confirmation by name."
 linkTitle: Writes
-weight: 6
+weight: 7
 ---
 
 poctos can reboot and shut down one machine at a time, and nothing else: no upgrade, no reset, no change to the

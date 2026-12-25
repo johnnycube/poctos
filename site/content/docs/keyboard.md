@@ -1,7 +1,7 @@
 ---
 title: Keyboard and mouse
 description: "The keys of poctos for a hardware keyboard, in one table, and what a mouse or a trackpad shows: the focus, the list, the log, and why no key reboots a machine."
-weight: 10
+weight: 11
 ---
 
 Everything in poctos can be reached with a hardware keyboard alone. Android lists the keys that work on the present

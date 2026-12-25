@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.johnnycube.poctos.domain.model.CertificateNotice
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.EndpointAddress
+import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.TalosCluster
 import io.github.johnnycube.poctos.navigation.ClusterRoute
 import io.github.johnnycube.poctos.navigation.MachineChild
@@ -18,6 +19,7 @@ import io.github.johnnycube.poctos.ui.context.RailState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,6 +53,9 @@ class ShellViewModel(
     val navigator: Navigator get() = navigatorImpl
 
     private val removal = MutableStateFlow(savedState.get<String>(KEY_REMOVAL)?.let(::ClusterId))
+
+    private val demoFailed = MutableStateFlow(false)
+    private var addingDemo: Job? = null
 
     private val managing = MutableStateFlow(savedState.get<Boolean>(KEY_MANAGING) == true)
 
@@ -98,10 +103,13 @@ class ShellViewModel(
             managing = manage && top == Route.Home && rows.isNotEmpty(),
             listLost = listLost,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, ShellState(stack = navigatorImpl.stack.value))
+    }.combine(demoFailed) { state, failed -> state.copy(demoFailed = failed) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ShellState(stack = navigatorImpl.stack.value))
 
     fun onIntent(intent: ShellIntent) {
+        demoFailed.value = false
         when (intent) {
+            ShellIntent.TryDemo -> tryDemo()
             ShellIntent.GoHome -> {
                 setManaging(false)
                 navigatorImpl.navigate(Route.Home)
@@ -132,6 +140,17 @@ class ShellViewModel(
                     useCases.removeCluster(id)
                     navigatorImpl.forget(id)
                 }
+            }
+        }
+    }
+
+    /** One at a time: a second tap while the row is stored asks for nothing new. */
+    private fun tryDemo() {
+        if (addingDemo?.isActive == true) return
+        addingDemo = viewModelScope.launch {
+            when (val added = useCases.addDemoCluster()) {
+                is Outcome.Success -> navigatorImpl.navigate(Route.Members(added.value))
+                is Outcome.Failure -> demoFailed.value = true
             }
         }
     }
@@ -195,6 +214,6 @@ class ShellViewModel(
         private const val KEY_MANAGING = "shell.managing"
 
         fun badgeOf(cluster: TalosCluster): ClusterBadge =
-            ClusterBadge(cluster.id, cluster.name, cluster.identity.roles.advice, cluster.identity.roles.names)
+            ClusterBadge(cluster.id, cluster.name, cluster.identity.roles.advice, cluster.identity.roles.names, demo = cluster.id.isDemo)
     }
 }

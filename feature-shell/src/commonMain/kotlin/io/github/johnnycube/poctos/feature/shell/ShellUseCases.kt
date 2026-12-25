@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.shell
 
 import io.github.johnnycube.poctos.domain.usecase.cluster.AcknowledgeClusterListLoss
+import io.github.johnnycube.poctos.domain.usecase.cluster.AddDemoCluster
 import io.github.johnnycube.poctos.domain.usecase.cluster.CheckCertificates
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusterListLoss
 import io.github.johnnycube.poctos.domain.usecase.cluster.ObserveClusters
@@ -15,4 +16,5 @@ class ShellUseCases(
     val observeWriteWindows: ObserveWriteWindows,
     val observeClusterListLoss: ObserveClusterListLoss,
     val acknowledgeClusterListLoss: AcknowledgeClusterListLoss,
+    val addDemoCluster: AddDemoCluster,
 )

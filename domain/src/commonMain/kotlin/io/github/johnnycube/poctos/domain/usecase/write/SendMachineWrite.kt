@@ -100,6 +100,9 @@ class SendMachineWrite private constructor(
     /** Whether this use case claims its machines in [holds], by identity: for the app's graph test. */
     fun claimsIn(holds: MachineHolds): Boolean = this.holds === holds
 
+    /** Whether this use case writes its rows to [log], by identity: for the app's graph test. */
+    fun logsTo(log: ActionLog): Boolean = this.log === log
+
     // detekt: ensureActive() throws the caller's cancellation again, before anything else.
     @Suppress("SuspendFunSwallowedCancellation")
     suspend operator fun invoke(

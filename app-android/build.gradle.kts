@@ -116,9 +116,6 @@ android {
         }
     }
 
-    // The minified build is the release code: it compiles src/release, not a copy of it.
-    sourceSets.getByName("minified").kotlin.directories += "src/release/kotlin"
-
     buildFeatures {
         compose = true
     }
@@ -258,7 +255,7 @@ androidComponents {
         group = "verification"
         description = "Fails unless the minified APK holds the files of the release APK: dex, libraries, resources, assets."
         // The manifest and the resource table are not compared: their sources are checked instead, what src/minified
-        // adds and that src/release holds only the Kotlin the minified build compiles too.
+        // adds and that there is no src/release, which would be in the release APK alone.
         minifiedSources.set(layout.projectDirectory.dir("src/minified"))
         releaseSources.set(layout.projectDirectory.dir("src/release"))
         report.set(layout.buildDirectory.file("reports/minified-is-release.txt"))
@@ -400,6 +397,8 @@ dependencies {
     implementation(project(":data-vault"))
     implementation(project(":data-talos"))
     implementation(project(":data-talos-writes"))
+    // The demo cluster, app code of every build; no build holds the fakes of domain-testing (build-logic).
+    implementation(project(":data-demo"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.fragment)
     implementation(libs.androidx.lifecycle.process)
@@ -418,10 +417,6 @@ dependencies {
     implementation(libs.zxing.core)
     // CameraX's API has Guava's ListenableFuture, and the version it asks for has a known fault (GHSA-xxph-c9ww-hj94).
     constraints { implementation(libs.guava.android) }
-
-    // The demo clusters of debug builds are served by the hand-written fakes (src/debug). Release never sees them;
-    // build-logic fails any release configuration that reaches domain-testing.
-    debugImplementation(project(":domain-testing"))
 
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)

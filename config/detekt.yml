@@ -2,8 +2,8 @@
 # long or nested it is the review's, and what is deprecated the compiler says. The same rules as in talos-kmp.
 #
 # detekt-baseline.xml beside it has the findings that are no faults: two `!!` behind a check of the same value; a secret whose hash
-# is the same for all, so that it gives nothing away; a frame whose shape the scanner refuses without a message; two properties used
-# only in an anonymous object, which detekt overlooks; and a parameter that only the debug build's twin uses. A new finding is fixed.
+# is the same for all, so that it gives nothing away; a frame whose shape the scanner refuses without a message; and two properties
+# used only in an anonymous object, which detekt overlooks. A new finding is fixed.
 # One that is no fault goes there with `./gradlew detektCheck --args=--create-baseline`, and the commit says why. But an entry there
 # holds for a whole class and would hide the next fault of its kind. So a cancellation that a suspend function tells apart on purpose,
 # and a failure that is told without its cause, whose text may quote a key or a row, have a @Suppress at the place, and the reason:

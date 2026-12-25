@@ -28,6 +28,7 @@ import io.github.johnnycube.poctos.feature.clusters.AddClusterIntent
 import io.github.johnnycube.poctos.feature.clusters.AddClusterScreen
 import io.github.johnnycube.poctos.feature.clusters.AddClusterStep
 import io.github.johnnycube.poctos.feature.clusters.AddClusterViewModel
+import io.github.johnnycube.poctos.feature.clusters.DemoOffer
 import io.github.johnnycube.poctos.feature.clusters.ImportSource
 import io.github.johnnycube.poctos.feature.clusters.SourceResult
 import io.github.johnnycube.poctos.feature.logs.LogsScreen
@@ -40,6 +41,7 @@ import io.github.johnnycube.poctos.feature.machines.MachineViewModel
 import io.github.johnnycube.poctos.feature.machines.MachineWritesViewModel
 import io.github.johnnycube.poctos.feature.machines.MembersScreen
 import io.github.johnnycube.poctos.feature.machines.MembersViewModel
+import io.github.johnnycube.poctos.feature.shell.ShellIntent
 import io.github.johnnycube.poctos.feature.shell.ShellScreen
 import io.github.johnnycube.poctos.feature.shell.ShellViewModel
 import io.github.johnnycube.poctos.feature.shell.about.AboutRoute
@@ -189,6 +191,7 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel, s
             // first step the shell's handler leaves it.
             BackHandler(enabled = addState.step != AddClusterStep.SOURCE) { add.onIntent(AddClusterIntent.StepBack) }
             val context = LocalContext.current
+            val shellState by shell.state.collectAsStateWithLifecycle()
             AddClusterScreen(
                 state = addState,
                 onIntent = add::onIntent,
@@ -198,6 +201,7 @@ private fun RouteContent(route: Route, graph: AppGraph, shell: ShellViewModel, s
                 onPaste = { add.onIntent(pasteTalosconfig(context).toIntent()) },
                 onScanQr = { add.onIntent(AddClusterIntent.ScanQr) },
                 onOpenCameraSettings = { add.onIntent(AddClusterIntent.OpenCameraSettings) },
+                demo = if (shellState.offersDemo) DemoOffer(shellState.demoFailed) { shell.onIntent(ShellIntent.TryDemo) } else null,
             )
         }
         is Route.Members -> {

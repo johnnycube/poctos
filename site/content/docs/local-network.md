@@ -2,7 +2,7 @@
 title: Android 17 local network access
 description: Why Android 17 asks for local network access before poctos reaches a Talos machine on your LAN, which addresses count as local, and how to allow it.
 linkTitle: Local network (Android 17)
-weight: 12
+weight: 13
 ---
 
 Android 17 asks apps for **local network access** before they may reach addresses on your LAN. Talos machines in a

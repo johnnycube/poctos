@@ -1,7 +1,7 @@
 ---
 title: Lock and vault
 description: How poctos stores the Talos client key in an encrypted vault, when the app locks, what a lock stops, and what happens to the clipboard.
-weight: 11
+weight: 12
 ---
 
 poctos keeps every client key in a vault and locks itself whenever you might not be the one holding the phone. The

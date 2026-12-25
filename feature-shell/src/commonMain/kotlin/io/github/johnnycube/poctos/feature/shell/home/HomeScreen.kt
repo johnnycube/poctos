@@ -64,6 +64,9 @@ import io.github.johnnycube.poctos.feature.shell.ClusterRow
 import io.github.johnnycube.poctos.feature.shell.ShellIntent
 import io.github.johnnycube.poctos.feature.shell.ShellState
 import io.github.johnnycube.poctos.feature.shell.resources.Res
+import io.github.johnnycube.poctos.feature.shell.resources.demo_failed
+import io.github.johnnycube.poctos.feature.shell.resources.demo_remove_body
+import io.github.johnnycube.poctos.feature.shell.resources.demo_try
 import io.github.johnnycube.poctos.feature.shell.resources.home_about
 import io.github.johnnycube.poctos.feature.shell.resources.home_add_cluster
 import io.github.johnnycube.poctos.feature.shell.resources.home_ca_expired
@@ -92,6 +95,7 @@ import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.WayOutAndAct
 import io.github.johnnycube.poctos.ui.chips.focusRing
 import io.github.johnnycube.poctos.ui.context.ContextTags
+import io.github.johnnycube.poctos.ui.context.DemoMark
 import io.github.johnnycube.poctos.ui.context.RoleMarker
 import io.github.johnnycube.poctos.ui.context.roleAdviceText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
@@ -122,6 +126,8 @@ import kotlin.time.Instant
 
 object HomeTags {
     const val IMPORT = "home-import"
+    const val DEMO = "home-demo"
+    const val DEMO_FAILED = "home-demo-failed"
     const val MANAGE = "home-manage"
     const val ANNOUNCEMENT = "home-announcement"
     const val CONFIRM_REMOVAL = "home-confirm-removal"
@@ -144,7 +150,8 @@ object HomeTags {
  * list keeps its scroll position across the switch, because it stays the same list. [asking] is the cluster whose [RemovalQuestion] is open.
  *
  * A cluster is added from the dock, where the thumb is, or from the rail. Only a Home without clusters has a button of its
- * own for it, unless the window is short, and the dock and the rail then have none ([ShellState.offersAdd]).
+ * own for it, unless the window is short, and the dock and the rail then have none ([ShellState.offersAdd]). Under it stands the
+ * quiet way to the demo cluster, which Add cluster has too.
  */
 @Composable
 fun HomeScreen(
@@ -156,6 +163,8 @@ fun HomeScreen(
     removeFocus: RemoveFocus = remember { RemoveFocus() },
     asking: ClusterId? = null,
     listLost: Boolean = false,
+    offersDemo: Boolean = false,
+    demoFailed: Boolean = false,
 ) {
     val listState = rememberLazyListState()
     val manageFocus = remember { FocusRequester() }
@@ -172,7 +181,7 @@ fun HomeScreen(
     }
     Box(modifier.fillMaxSize()) {
         if (ready && clusters.isEmpty()) {
-            EmptyHome(onIntent, importFocus, leaving, listLost)
+            EmptyHome(onIntent, importFocus, leaving, listLost, offersDemo, demoFailed)
         } else {
             ClusterList(clusters, managing, onIntent, listState, manageFocus, switch, removeFocus, leaving, asking, listLost)
         }
@@ -344,6 +353,29 @@ private fun ListLost(onIntent: (ShellIntent) -> Unit, modifier: Modifier = Modif
     }
 }
 
+/** A way in for people without a cluster at hand. Quiet, so Add cluster stays the thing to do here. */
+@Composable
+private fun TryDemo(onIntent: (ShellIntent) -> Unit, leaving: (String) -> Unit, failed: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        TextAction(
+            stringResource(Res.string.demo_try),
+            onClick = {
+                leaving(HomeTags.DEMO)
+                onIntent(ShellIntent.TryDemo)
+            },
+            modifier = Modifier.focusPlace(HomeTags.DEMO),
+        )
+        if (failed) {
+            Text(
+                stringResource(Res.string.demo_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = PoctosTheme.colors.status(HealthState.FAILED),
+                modifier = Modifier.testTag(HomeTags.DEMO_FAILED).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
 /** The way to About, at the foot of Home: out of the way of the clusters, always there, also with none imported. */
 @Composable
 private fun AboutAction(onIntent: (ShellIntent) -> Unit, leaving: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -446,7 +478,10 @@ private fun ClusterText(row: ClusterRow, wide: Boolean, modifier: Modifier = Mod
     val colors = PoctosTheme.colors
     val badge = row.badge
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        UntrustedText(badge.name, style = MaterialTheme.typography.titleMedium, maxLines = NAME_LINES)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            UntrustedText(badge.name, style = MaterialTheme.typography.titleMedium, maxLines = NAME_LINES)
+            if (badge.demo) DemoMark()
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RoleMarker(badge.advice)
             Text(
@@ -541,7 +576,8 @@ fun RemovalQuestion(
         clear = WindowInsets.systemBars.union(WindowInsets.displayCutout),
     ) {
         Text(
-            stringResource(Res.string.home_remove_body),
+            // The demo has no certificate and no key to speak of.
+            stringResource(if (row.badge.demo) Res.string.demo_remove_body else Res.string.home_remove_body),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textMuted,
             modifier = Modifier.padding(horizontal = Dimensions.ScreenInset, vertical = 8.dp),
@@ -569,7 +605,14 @@ fun RemovalQuestion(
  * ([ShellState.offersAdd]), and this screen is its text.
  */
 @Composable
-private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequester, leaving: (String) -> Unit, listLost: Boolean) {
+private fun EmptyHome(
+    onIntent: (ShellIntent) -> Unit,
+    importFocus: FocusRequester,
+    leaving: (String) -> Unit,
+    listLost: Boolean,
+    offersDemo: Boolean,
+    demoFailed: Boolean,
+) {
     val short = LocalShortWindow.current
     val scroll = rememberScrollState()
     val line = PoctosTheme.colors.line
@@ -629,6 +672,7 @@ private fun EmptyHome(onIntent: (ShellIntent) -> Unit, importFocus: FocusRequest
                     Icon(PoctosIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText()))
                     Text(stringResource(Res.string.home_add_cluster), modifier = Modifier.padding(start = 8.dp))
                 }
+                if (offersDemo) TryDemo(onIntent, leaving, demoFailed, Modifier.align(Alignment.Start).padding(top = 8.dp))
                 AboutAction(onIntent, leaving, Modifier.padding(top = 12.dp, bottom = 24.dp))
             }
         }

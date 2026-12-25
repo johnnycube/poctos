@@ -81,7 +81,7 @@ class ShellKeysUiTest {
 
     @Test
     fun anEmptyHomeIsWalked() = ScreenshotMatrix.render(variant(ScreenshotSize.COMPACT), content = { Shell(ShellSamples.empty) }) {
-        assertEquals(listOf(HomeTags.IMPORT, HomeTags.ABOUT, ContextTags.HOME), walkByTab())
+        assertEquals(listOf(HomeTags.IMPORT, HomeTags.DEMO, HomeTags.ABOUT, ContextTags.HOME), walkByTab())
     }
 
     /** The places of the rail, which are Home's, at every width; a place without a cluster has no key. */

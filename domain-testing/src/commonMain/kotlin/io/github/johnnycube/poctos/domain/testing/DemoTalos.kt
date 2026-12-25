@@ -15,8 +15,8 @@ import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.UnmetCondition
 
 /**
- * The demo clusters of debug builds and the content of screenshot tests: a healthy-looking homelab with three control
- * plane nodes and two workers, one of them in trouble; a garage cluster with an admin certificate whose second node is
+ * The content of screenshot and whole-app tests, not the demo cluster of the app (`data-demo`): a healthy-looking homelab with
+ * three control plane nodes and two workers, one of them in trouble; a garage cluster with an admin certificate whose second node is
  * upgrading, already on the new release, so the two run different versions; and a cluster that never answers.
  * The homelab names its Kubernetes endpoint; the garage cluster does not, so its API server stands for it.
  * Endpoints are under `.invalid`, which never resolves (RFC 6761), so nothing can reach a real machine by accident.

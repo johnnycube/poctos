@@ -26,7 +26,12 @@ data class ShellState(
     val managing: Boolean = false,
     /** The cluster list was lost with its key, and the user did not say OK to that yet. */
     val listLost: Boolean = false,
+    /** The demo cluster was asked for and could not be stored; said where it was asked for, until something else is done. */
+    val demoFailed: Boolean = false,
 ) {
+    /** Whether Home and Add cluster offer the demo cluster: only while there is none. */
+    val offersDemo: Boolean get() = ready && clusters.none { it.badge.demo }
+
     /**
      * True while Back has something to do here: close the question, leave Manage, pop a level or go Home. False lets
      * the app close.
@@ -64,6 +69,9 @@ sealed interface ShellIntent {
     data object GoHome : ShellIntent
 
     data object AddCluster : ShellIntent
+
+    /** Try the demo cluster: adds it and opens its machines. The one way it comes to be, and only ever a person's. */
+    data object TryDemo : ShellIntent
 
     /** Home's About: what poctos is and who makes it, its links, and the licences of what is in the app. */
     data object OpenAbout : ShellIntent

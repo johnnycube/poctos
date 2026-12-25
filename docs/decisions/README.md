@@ -8,3 +8,4 @@ that changes gets a new record, and the old one says which. The decisions about 
 | --- | --- |
 | [0001](0001-talos-client-key-storage.md) | The Talos client key stays PEM, sealed in the vault |
 | [0002](0002-tools-without-plugins.md) | Checks run from pinned artifacts, not from Gradle plugins |
+| [0004](0004-demo-cluster.md) | The demo cluster is made up inside the app |

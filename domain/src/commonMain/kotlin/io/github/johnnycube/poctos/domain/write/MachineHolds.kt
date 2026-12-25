@@ -114,6 +114,9 @@ class MachineHolds(
         return entries.value.holding(machine)
     }
 
+    /** Whether what an earlier run sent comes from [log], by identity: for the app's graph test. */
+    fun readsFrom(log: ActionLog): Boolean = this.log === log
+
     /** [of] as it changes: null once nothing holds [machine]. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observe(machine: SameMachine): Flow<WriteHold?> = flow {

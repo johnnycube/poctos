@@ -12,6 +12,8 @@ things to a machine: reboot it and shut it down.
 
 ## From nothing to your first cluster
 
+No cluster at hand? [Try the demo cluster](demo/): it needs no certificate and no network.
+
 You need a running Talos cluster, `talosctl` with your admin talosconfig on a computer, and a phone that reaches the
 machines, for example in the same Wi-Fi.
 

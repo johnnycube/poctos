@@ -250,6 +250,9 @@
     <string name="write_sheet_title_shutdown">Shut down machine</string>
     <string name="write_sheet_reboot">Reboot %1$s (%2$s) of %3$s. Its pods stop and it restarts; it is usually back in a few minutes.</string>
     <string name="write_sheet_shutdown">Shut down %1$s (%2$s) of %3$s. Its pods stop and it powers off. It stays off until someone powers it on, at the machine, its BMC or its hypervisor.</string>
+    <string name="write_demo">This is the demo. No machine is touched.</string>
+    <!-- After it for a shutdown: the sentence before says that a machine stays off, which is true of a real one alone. -->
+    <string name="write_demo_shutdown">A demo machine starts again by itself after three minutes.</string>
     <string name="write_sheet_identity">Cluster %1$s, certificate role %2$s, %3$s.</string>
     <string name="write_sheet_control_plane">control plane node</string>
     <string name="write_sheet_worker">worker node</string>

@@ -6,6 +6,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -76,14 +77,14 @@ object SameCode {
             }.toList()
 
     /**
-     * One line per file of [sources], the release build type's own source set, outside `kotlin/`. The minified build
-     * adds only `src/release/kotlin` to its sources, so a manifest or a resource there would reach the release APK
-     * alone, into the manifest and the resource table that the comparison leaves out.
+     * One line per file of [sources], the release build type's own source set, which must hold none and need not exist. The
+     * minified build compiles `src/main` alone, so a file there would reach the release APK alone: a manifest or a resource
+     * into the manifest and the resource table that the comparison leaves out.
      */
     fun releaseSourceProblems(sources: File): List<String> =
         sources.walkTopDown().filter { it.isFile }.map { it.relativeTo(sources).invariantSeparatorsPath }
-            .filterNot { it.startsWith("kotlin/") }.sorted()
-            .map { "src/release/$it is outside src/release/kotlin, the only part the minified build compiles, so it would not have it." }
+            .sorted()
+            .map { "src/release/$it is in the release build alone: the minified build does not compile it. It belongs in src/main." }
             .toList()
 
     /** Elements, attributes and text of [xml], without comments, layout and namespace declarations; null if it is not XML. */
@@ -142,8 +143,8 @@ abstract class VerifySameCode : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val minifiedSources: DirectoryProperty
 
-    /** `src/release`: the release build type's own sources, of which the minified build compiles the Kotlin. */
-    @get:InputDirectory
+    /** `src/release`: the release build type's own sources, which hold nothing. Files, as the directory need not exist. */
+    @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val releaseSources: DirectoryProperty
 
