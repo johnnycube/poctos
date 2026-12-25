@@ -56,6 +56,7 @@ import io.github.johnnycube.poctos.ui.keys.KeyPane
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
 import io.github.johnnycube.poctos.ui.keys.focusAfter
 import io.github.johnnycube.poctos.ui.keys.focusPlace
+import io.github.johnnycube.poctos.ui.keys.readByKeys
 import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
 import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
@@ -69,7 +70,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * [mayPass] is what the last try said: null before any failed, true when the next one can work as it is, false when the
  * database itself is what cannot be read. Only then is there a way to start over, behind a question ([asking]), and not
- * while a try runs ([opening]), and not on a device with [softwareKeys] only, where a new one could not open either.
+ * while a try runs ([opening]). A device with [softwareKeys] only gets neither that nor another try, as no database opens there.
  * [listLost]: the old list went with its key before this failure.
  */
 @Immutable
@@ -122,12 +123,15 @@ fun DatabaseScreen(
         screens = if (state.mayPass == null) emptyList() else listOf(DatabaseTags.SCREEN),
     ) {
         KeyPane(0, Modifier.fillMaxSize().safeDrawingPadding(), DatabaseTags.SCREEN) {
+            val scroll = rememberScrollState()
             Column(
                 Modifier
                     .align(Alignment.Center)
                     .widthIn(max = 400.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    // Without a button the text itself is what a keyboard comes to, or it could not scroll it.
+                    .then(if (state.softwareKeys) Modifier.readByKeys(scroll) else Modifier)
+                    .verticalScroll(scroll)
                     .padding(horizontal = 32.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -171,11 +175,13 @@ private fun Failed(mayPass: Boolean, state: DatabaseScreenState, onIntent: (Data
         stringResource(if (state.listLost) Res.string.home_list_lost else Res.string.database_nothing_deleted),
         style = MaterialTheme.typography.bodyMedium,
     )
-    PrimaryButton(
-        onClick = { onIntent(DatabaseIntent.TryAgain) },
-        busy = opening,
-        modifier = Modifier.fillMaxWidth().focusPlace(DatabaseTags.TRY_AGAIN),
-    ) { ButtonProgress(opening) { Text(stringResource(Res.string.database_try_again)) } }
+    if (!state.softwareKeys) {
+        PrimaryButton(
+            onClick = { onIntent(DatabaseIntent.TryAgain) },
+            busy = opening,
+            modifier = Modifier.fillMaxWidth().focusPlace(DatabaseTags.TRY_AGAIN),
+        ) { ButtonProgress(opening) { Text(stringResource(Res.string.database_try_again)) } }
+    }
     if (state.mayStartOver) {
         SecondaryButton(
             onClick = { onIntent(DatabaseIntent.AskToStartOver) },

@@ -56,6 +56,14 @@ class RequestWriteWindowTest {
     }
 
     @Test
+    fun aRemovalWhileThePromptIsUpKeepsTheWindowClosed() = runTest {
+        val kit = WriteKit()
+        kit.reauth.duringPrompt = { kit.clusters.remove(kit.cluster.id) }
+        assertEquals(WindowRequest.Cancelled, request(kit)(kit.cluster.id))
+        assertFalse(kit.window.isOpen(kit.cluster.id))
+    }
+
+    @Test
     fun aReaderGetsNoWindowAndNoPrompt() = runTest {
         val kit = WriteKit(TalosRole.READER)
         assertEquals(WindowRequest.NotAllowed, request(kit)(kit.cluster.id))

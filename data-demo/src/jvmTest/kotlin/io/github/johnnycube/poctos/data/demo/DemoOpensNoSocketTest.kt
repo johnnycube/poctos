@@ -72,7 +72,7 @@ class DemoOpensNoSocketTest {
         assertEquals(FollowStep.BACK, kit.follow(ClusterId.DEMO, DemoMachine.CP_1.address, start).toList().last().step)
         kit.openWindow()
         assertIs<WriteResult.Accepted>(kit.confirmed(DemoMachine.WORKER_1, MachineAction.Shutdown))
-        RemoveCluster(kit.clusters, kit.vault, kit.sessions)(ClusterId.DEMO)
+        RemoveCluster(kit.clusters, kit.vault, kit.sessions, kit.authority.window)(ClusterId.DEMO)
         assertTrue(kit.clusters.all.isEmpty())
         assertEquals(emptyList(), NetworkTrap.touched)
     }

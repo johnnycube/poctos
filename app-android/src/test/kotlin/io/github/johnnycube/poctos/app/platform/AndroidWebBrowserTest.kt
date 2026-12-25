@@ -30,9 +30,11 @@ import io.github.johnnycube.poctos.app.lock.LockTriggers
 import io.github.johnnycube.poctos.domain.model.ClusterId
 import io.github.johnnycube.poctos.domain.model.Outcome
 import io.github.johnnycube.poctos.domain.model.WebLink
+import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
+import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
 import io.github.johnnycube.poctos.domain.usecase.about.OpenWebLink
@@ -174,7 +176,9 @@ class AndroidWebBrowserTest {
         val sessions = FakeClusterSessions()
         val vault = FakeCredentialVault(unlocked = false)
         val reauth = FakeReauth()
-        val authority = TestWriteAuthority(time, verifier = reauth)
+        val cluster = ClusterId("basement")
+        val clusters = FakeClusterRepository(listOf(Fixtures.cluster(id = cluster.value)))
+        val authority = TestWriteAuthority(time, verifier = reauth, clusters = clusters)
         val clipboard = SensitiveClipboard(AndroidClipboardPort(application), backgroundScope, time)
         val lock = AppLock(
             unlockApp = UnlockApp(vault, sessions),
@@ -190,7 +194,6 @@ class AndroidWebBrowserTest {
         owner.lifecycle.currentState = Lifecycle.State.RESUMED
         lock.unlock()
         runCurrent()
-        val cluster = ClusterId("basement")
         val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(cluster)) as Outcome.Success).value
         authority.openWriteWindow(cluster, proof)
         assertEquals(setOf(cluster), authority.window.windows.value.keys)

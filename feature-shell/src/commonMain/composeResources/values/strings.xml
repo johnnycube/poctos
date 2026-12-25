@@ -83,6 +83,8 @@
 
     <!-- App lock. -->
     <string name="lock_title">poctos is locked</string>
+    <!-- In place of the title before and the text after it, on a device without secure hardware: nothing unlocks poctos there. -->
+    <string name="lock_cannot_run_title">poctos cannot run on this device</string>
     <string name="lock_body">Unlock with your fingerprint, face or screen lock. Nothing about your clusters is shown until then.</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_unlocking">Waiting for the system prompt</string>

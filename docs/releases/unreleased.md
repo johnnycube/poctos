@@ -3,6 +3,27 @@
   tools/check-release.py read only v*.md.
 -->
 
+## Changed
+
+- On a device that keeps keys in software only, poctos says that it cannot run there and shows no button. **Unlock** and **Try again**
+  stood there and could not help.
+- The demo says of a shutdown only that the machine starts again by itself after three minutes. It also said that the machine stays off
+  until someone powers it on, which is true of a real one.
+
+## Fixed
+
+**With a screen reader**
+
+- "Demo: made-up machines. Nothing is sent." is read before the title of a screen of the demo cluster. It came after everything else.
+- Each machine in the list on a phone is read once. Its name, role and address were said a second time after the sentence. The same
+  goes for **Every 30 s**, for **Follow**, **Wrap** and **Copy** of a log, and for **Remove** on Home.
+
+**For everyone**
+
+- Removing a cluster closes its write window. If you removed the demo cluster and added it again within the 10 minutes, the window was
+  still open.
+- The focus ring around the last button of the lock screen is drawn whole. Its lower edge was cut off.
+
 ## Releases
 
 - GitHub builds the APK of a release from its signed tag, and the maintainer signs that very file on their own computer with

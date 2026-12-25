@@ -167,7 +167,7 @@ class AutoRefreshFailureUiTest {
 
     private companion object {
         val TLS_ON_EVERY_ENDPOINT = TalosFailure.TlsVersionUnsupported(everyEndpoint = true, "10.20.0.11:50000 does not speak TLS 1.3")
-        const val TOGGLE = "every 30 seconds while this screen is open"
+        const val TOGGLE = "Every 30 s: refresh "
         const val PAUSED = "Every 30 s is paused until a refresh gets an answer."
         const val FRAMES = 100L
     }

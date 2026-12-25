@@ -188,7 +188,7 @@ class DesignSystemScreenshotTest {
                 listOf(false, true).forEach { ToggleChip(it, "Follow", onToggle = {}) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf(false, true).forEach { SettingToggle(it, "Every 30 s", onToggle = {}, description = "Refresh every 30 seconds") }
+                listOf(false, true).forEach { SettingToggle(it, "Every 30 s", onToggle = {}, description = "Every 30 s: refresh") }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ContextChip(description = "homelab", onClick = {}) { Text("homelab", style = PoctosTheme.type.code) }

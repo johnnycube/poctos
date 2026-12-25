@@ -120,16 +120,16 @@ anyway.
 
 ## When the vault or the cluster list does not open
 
-poctos deletes nothing because of an error. The lock screen says what happened, and **Unlock** is always the first
-button, because many errors pass.
+poctos deletes nothing because of an error. The lock screen says what happened, and **Unlock** is the first
+button, because many errors pass. Only a device that poctos cannot run on gets no button.
 
 - **The phone gave no answer.** The Android Keystore or the phone's storage failed for a moment. Try again. If it stays so,
   free some storage space or restart the phone. If the cluster list never opens and there is no **Start over**, clear
   poctos's storage in Android's settings and import your talosconfigs again.
 - **You had too many tries, or Android closed its prompt.** Nothing is wrong with the vault, so only **Unlock** is there. After too
   many tries wait a minute, or lock the phone and unlock it with your PIN, pattern or password.
-- **The device keeps keys in software only.** poctos needs secure hardware for its keys and cannot run on such a device. There is no
-  **Reset vault** and no **Start over**, because neither would change that.
+- **The device keeps keys in software only.** poctos needs secure hardware for its keys and cannot run on such a device. The screen
+  says so and has no button: neither another try nor a reset would change that.
 - **The vault is damaged**, or its key is gone. Trying again will most likely not help, and **Reset vault** stands below
   **Unlock**.
 

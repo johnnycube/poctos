@@ -137,6 +137,9 @@ class ShellScreenshotTest {
         ScreenshotMatrix.captureLargeFont("lock-software-keys", listOf(ScreenshotTheme.DARK), height = 900) {
             LockScreen(LockScreenState(failure = LockFailure.SOFTWARE_KEYS), onIntent = {})
         }
+        ScreenshotMatrix.captureSideways("lock-software-keys") {
+            LockScreen(LockScreenState(failure = LockFailure.SOFTWARE_KEYS), onIntent = {})
+        }
         ScreenshotMatrix.captureLargeFont("database-software-keys", listOf(ScreenshotTheme.DARK), height = 900) {
             DatabaseScreen(DatabaseScreenState(mayPass = false, softwareKeys = true), onIntent = {})
         }

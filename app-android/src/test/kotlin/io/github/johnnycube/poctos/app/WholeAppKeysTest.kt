@@ -332,6 +332,31 @@ class WholeAppKeysTest {
         assertTrue(focused(HomeTags.IMPORT), "the empty Home has the focus")
     }
 
+    /** The demo keeps its id: added again it must not find the write window of its last visit open. */
+    @Test
+    fun `the write window of the demo goes with it`() {
+        unlock()
+        tap(ContextTags.ADD)
+        tap(AddClusterTags.DEMO)
+        waitForTheDemo { shown(MembersTags.member("demo-worker-1")) }
+        tap(MembersTags.member("demo-worker-1"))
+        waitForTheDemo { shown(WriteTags.OPEN_WINDOW) }
+        tap(WriteTags.OPEN_WINDOW)
+        assertTrue(shown(WriteTags.CLOSE_WINDOW))
+        while (!shown(HomeTags.MANAGE)) back()
+        tap(HomeTags.MANAGE)
+        tap(HomeTags.remove("demo"))
+        tap(HomeTags.CONFIRM_REMOVAL)
+        waitForTheDemo { !shown(HomeTags.cluster("demo")) }
+        tap(HomeTags.MANAGE)
+        tap(ContextTags.ADD)
+        tap(AddClusterTags.DEMO)
+        waitForTheDemo { shown(MembersTags.member("demo-worker-1")) }
+        tap(MembersTags.member("demo-worker-1"))
+        waitForTheDemo { shown(WriteTags.OPEN_WINDOW) || shown(WriteTags.CLOSE_WINDOW) }
+        assertTrue(shown(WriteTags.OPEN_WINDOW), "the window has to be opened anew")
+    }
+
     /** The other way in, for who has clusters already: Esc goes to Home, where the way to Add cluster still is. */
     @Test
     fun `the demo is added from Add cluster with a keyboard alone`() {
@@ -874,7 +899,7 @@ class DemoGraph(app: AppGraph, override val localDatabase: LocalDatabase = FakeL
         PreviewTalosconfig(FakeTalosconfigReader(Outcome.Success(TalosconfigPreview("lab", listOf(Fixtures.context("lab"))))), clusters)
     override val shellUseCases = ShellUseCases(
         ObserveClusters(clusters),
-        RemoveCluster(clusters, vault, sessions),
+        RemoveCluster(clusters, vault, sessions, authority.window),
         certificates,
         ObserveWriteWindows(authority.window),
         ObserveClusterListLoss(localDatabase),

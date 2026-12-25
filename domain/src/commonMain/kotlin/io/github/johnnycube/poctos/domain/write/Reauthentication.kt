@@ -33,8 +33,8 @@ fun interface ReauthPrompt {
 
 /**
  * Opens a write window: the only way to open one. Call it right after the prompt: if the app locked or went to the
- * background meanwhile, the window stays closed ([Result.Interrupted]), however good the proof. The proof is checked by
- * the window's own verifier, fixed when the app's graph built the window: no caller hands in another.
+ * background meanwhile, or the cluster is not stored any more, the window stays closed ([Result.Interrupted]), however good the
+ * proof. The proof is checked by the window's own verifier, fixed when the app's graph built the window: no caller hands in another.
  */
 @Inject
 class OpenWriteWindow private constructor(private val window: WriteWindow) {
@@ -44,13 +44,21 @@ class OpenWriteWindow private constructor(private val window: WriteWindow) {
         /** The proof was forged, used, stale or for another purpose. */
         data object ProofRejected : Result
 
-        /** The app locked or went to the background while the proof was checked. */
+        /** The app locked or went to the background while the proof was checked, or the cluster was removed. */
         data object Interrupted : Result
     }
 
     suspend operator fun invoke(cluster: ClusterId, proof: ReauthProof, epoch: Long = window.lockEpoch): Result {
         if (!window.redeems(proof, ReauthPurpose.OpenWriteWindow(cluster))) return Result.ProofRejected
-        return window.open(cluster, epoch)?.let(Result::Opened) ?: Result.Interrupted
+        val opened = window.open(cluster, epoch) ?: return Result.Interrupted
+        // Asked after the opening: a removal that deletes the row later than this closes the window itself, as its last step.
+        var stored = false
+        try {
+            stored = window.knows(cluster)
+        } finally {
+            if (!stored) window.close(cluster)
+        }
+        return if (stored) Result.Opened(opened) else Result.Interrupted
     }
 
     companion object {

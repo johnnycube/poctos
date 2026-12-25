@@ -1,8 +1,12 @@
 package io.github.johnnycube.poctos.ui.keys
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -26,8 +30,25 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun Modifier.readByKeys(state: LazyListState): Modifier {
+    val keys = remember(state) {
+        ReadingKeys(state, { state.layoutInfo.viewportSize.height }, { state.scrollToItem(0) }) {
+            state.scrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+        }
+    }
+    return readBy(keys)
+}
+
+/** The same for a text that is only read, as why poctos cannot run here. It is a stop only while it does not fit. */
+@Composable
+fun Modifier.readByKeys(state: ScrollState): Modifier {
+    val keys = remember(state) { ReadingKeys(state, state::viewportSize, { state.scrollTo(0) }) { state.scrollTo(state.maxValue) } }
+    val fits by remember(state) { derivedStateOf { !state.canScrollForward && !state.canScrollBackward } }
+    return if (fits) this else readBy(keys)
+}
+
+@Composable
+private fun Modifier.readBy(keys: ReadingKeys): Modifier {
     val scope = rememberCoroutineScope()
-    val keys = remember(state) { ReadingKeys(state) }
     return focusRing(PoctosTheme.colors.accent, RectangleShape, outset = 0.dp)
         .onKeyEvent { event ->
             val scroll = keys.scrollFor(event.key) ?: return@onKeyEvent false
@@ -37,8 +58,13 @@ fun Modifier.readByKeys(state: LazyListState): Modifier {
         .focusTarget()
 }
 
-private class ReadingKeys(private val state: LazyListState) {
-    private val page: Float get() = state.layoutInfo.viewportSize.height * PAGE
+private class ReadingKeys(
+    private val state: ScrollableState,
+    private val height: () -> Int,
+    private val toStart: suspend () -> Unit,
+    private val toEnd: suspend () -> Unit,
+) {
+    private val page: Float get() = height() * PAGE
 
     /** Null for a key that scrolls nothing here: another one, or an arrow at that end of the list. */
     fun scrollFor(key: Key): (suspend () -> Unit)? = when (key) {
@@ -46,8 +72,8 @@ private class ReadingKeys(private val state: LazyListState) {
         Key.DirectionUp -> if (state.canScrollBackward) ({ state.animateScrollBy(-page * STEP) }) else null
         Key.PageDown -> ({ state.animateScrollBy(page) })
         Key.PageUp -> ({ state.animateScrollBy(-page) })
-        Key.MoveHome -> ({ state.scrollToItem(0) })
-        Key.MoveEnd -> ({ state.scrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) })
+        Key.MoveHome -> toStart
+        Key.MoveEnd -> toEnd
         else -> null
     }
 

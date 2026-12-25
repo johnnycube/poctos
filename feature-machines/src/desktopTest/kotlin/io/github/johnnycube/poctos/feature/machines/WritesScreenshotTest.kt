@@ -98,6 +98,7 @@ class WritesScreenshotTest {
         over("write-sheet-demo-shutdown", WriteSamples.demoShutdown, phone)
         largeFont("write-sheet-demo-shutdown-large-font", WriteSamples.demoShutdown)
         over("write-progress-demo", WriteSamples.demoLeaving, phone)
+        over("write-progress-demo-off", WriteSamples.demoOff, phone)
     }
 
     /**

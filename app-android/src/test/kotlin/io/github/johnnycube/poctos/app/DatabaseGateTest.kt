@@ -107,16 +107,16 @@ class DatabaseGateTest {
 
     /** The app's own keys are in software here too, so only the error plays the phone. */
     @Test
-    fun `a device with software keys only offers no way to start over`() {
+    fun `a device with software keys only offers neither another try nor to start over`() {
         app.key.errors += InsecureKeystoreException("software")
         unlock()
         compose.onNodeWithText("so it cannot run here", substring = true).assertExists()
-        assertTrue(shown(DatabaseTags.TRY_AGAIN))
+        assertFalse(shown(DatabaseTags.TRY_AGAIN))
         assertFalse(shown(DatabaseTags.START_OVER))
         compose.runOnUiThread { lock.startOver() }
         settle()
         assertEquals(0, app.database.deletes)
-        assertTrue(shown(DatabaseTags.TRY_AGAIN))
+        assertTrue(shown(DatabaseTags.SCREEN))
     }
 
     @Test

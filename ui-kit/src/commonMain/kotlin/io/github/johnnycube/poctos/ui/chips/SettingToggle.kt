@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -39,8 +40,8 @@ import io.github.johnnycube.poctos.ui.theme.PoctosTheme
  * every switched-on chip: the check in the box's place, the selected tint and the accent edge.
  *
  * Both forms take the same room, so nothing beside it moves with a tap. The form is lower than the touch target, which
- * has its 48 dp. [description] says the label in full to a screen reader; [state] adds a state the selection does not say,
- * such as "Paused" for a choice that is on but waits.
+ * has its 48 dp. [description] is all a screen reader and Voice Access know of it, so it begins with the label and goes on with
+ * what it does; [state] adds a state the selection does not say, such as "Paused" for a choice that is on but waits.
  */
 @Composable
 fun SettingToggle(
@@ -77,6 +78,8 @@ fun SettingToggle(
             border = BorderStroke(1.dp, if (selected) colors.accent else Color.Transparent),
             color = if (selected) colors.selectedChip else Color.Transparent,
             contentColor = if (selected) colors.text else colors.textMuted,
+            // The description says it all; the label would be said after it.
+            modifier = Modifier.clearAndSetSemantics {},
         ) {
             Row(
                 Modifier.indication(interactions, LocalIndication.current).heightIn(min = FormHeight).padding(horizontal = 8.dp),

@@ -18,8 +18,10 @@ import io.github.johnnycube.poctos.domain.port.ClusterSession
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
+import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 import io.github.johnnycube.poctos.domain.write.Confirmation
 import io.github.johnnycube.poctos.domain.write.Minted
 import io.github.johnnycube.poctos.domain.write.WriteWindow
@@ -252,6 +254,16 @@ class SendMachineWriteTest {
         }
         assertEquals(WriteResult.NotSent(NotSentReason.WINDOW_CLOSED), reboot())
         assertTrue(writes.sent.isEmpty())
+    }
+
+    /** Confirmed and on its way when the cluster is removed: before the ticket was used nothing leaves. */
+    @Test
+    fun aClusterRemovedWhileTheSessionOpensVoidsTheConfirmation() = runTest {
+        kit.openWindow()
+        sessions.onOpen = { RemoveCluster(kit.clusters, FakeCredentialVault(), kit.sessions, kit.window)(kit.cluster.id) }
+        assertEquals(WriteResult.NotSent(NotSentReason.WINDOW_CLOSED), reboot())
+        assertTrue(writes.sent.isEmpty())
+        assertEquals("WINDOW_CLOSED", kit.log.all.single().detail)
     }
 
     @Test

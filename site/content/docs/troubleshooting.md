@@ -167,7 +167,7 @@ certificate that the context's CA did not issue. See [Add a cluster](../add-clus
 ## "This device keeps keys in software only."
 
 poctos protects your credentials with a key in the secure hardware of the phone, and this device has none that Android can
-use. A release of poctos cannot run there. Neither another try nor a reset helps, so poctos offers no reset. Nothing was
+use. A release of poctos cannot run there. Neither another try nor a reset helps, so poctos offers neither. Nothing was
 deleted. Use another device.
 
 The Android emulator is such a device. Builds from source in debug mode accept it and warn about it on the lock screen.

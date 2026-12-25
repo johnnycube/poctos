@@ -581,7 +581,8 @@ private fun MemberLine(row: MemberRow, outdated: Boolean, selected: Boolean, tar
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        // Drawn only, as the cells of the table: the row says it all in its sentence, and a text left here would be said after it.
+        Column(Modifier.weight(1f).clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             // The hostname is what tells the rows apart: it wraps whole, and the machine type goes to the next line
             // when the two do not fit side by side.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -594,8 +595,7 @@ private fun MemberLine(row: MemberRow, outdated: Boolean, selected: Boolean, tar
                 color = colors.textMuted,
                 maxLines = detailLines(),
             )
-            // Said with the row: a badge is a stop of its own, which would come after every machine.
-            Box(Modifier.clearAndSetSemantics {}) { StatusCell(row, outdated) }
+            StatusCell(row, outdated)
         }
         Icon(
             PoctosIcons.ChevronRight,

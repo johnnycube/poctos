@@ -35,6 +35,7 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.status.HealthState
 import io.github.johnnycube.poctos.feature.shell.resources.Res
 import io.github.johnnycube.poctos.feature.shell.resources.lock_body
+import io.github.johnnycube.poctos.feature.shell.resources.lock_cannot_run_title
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_cancelled
 import io.github.johnnycube.poctos.feature.shell.resources.lock_failed_damaged
@@ -56,6 +57,7 @@ import io.github.johnnycube.poctos.ui.chips.pressedOnlyWhereItStood
 import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusBackAfter
+import io.github.johnnycube.poctos.ui.keys.readByKeys
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosShapes
@@ -64,9 +66,9 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Why the last unlock did not open the vault. Each has its own message, because each needs a different next step. Unlock is
- * the first button for all of them; [offersReset] adds Reset vault below it.
+ * the first button for all of them that another try can get over ([offersUnlock]); [offersReset] adds Reset vault below it.
  */
-enum class LockFailure(val offersReset: Boolean) {
+enum class LockFailure(val offersReset: Boolean, val offersUnlock: Boolean = true) {
     CANCELLED(offersReset = false),
     NO_SCREEN_LOCK(offersReset = false),
     TOO_MANY_TRIES(offersReset = false),
@@ -75,8 +77,11 @@ enum class LockFailure(val offersReset: Boolean) {
     /** The file gave no answer. That says nothing about the vault, so it must not suggest a reset. */
     FILE_UNAVAILABLE(offersReset = false),
 
-    /** The device has no secure hardware for keys. A reset would delete the clusters and change nothing. */
-    SOFTWARE_KEYS(offersReset = false),
+    /**
+     * The device has no secure hardware for keys, and neither a try nor a reset gives it any. So the screen says why and offers
+     * nothing. The lock still asks once each time poctos opens, which is a try for whoever wants one.
+     */
+    SOFTWARE_KEYS(offersReset = false, offersUnlock = false),
     KEY_INVALIDATED(offersReset = true),
     DAMAGED(offersReset = true),
     RESET_INCOMPLETE(offersReset = true),
@@ -113,7 +118,9 @@ data class LockScreenState(
     val failure: LockFailure? = null,
     val softwareKeys: Boolean = false,
     val obscured: Boolean = false,
-)
+) {
+    val offersUnlock: Boolean get() = failure?.offersUnlock != false
+}
 
 sealed interface LockIntent {
     data object Unlock : LockIntent
@@ -148,8 +155,16 @@ fun LockScreen(
         modifier.fillMaxSize().background(colors.canvas).safeDrawingPadding().testTag(LockTags.SCREEN),
         contentAlignment = Alignment.Center,
     ) {
+        val scroll = rememberScrollState()
         Column(
-            Modifier.widthIn(max = 400.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp),
+            Modifier
+                .widthIn(max = 400.dp)
+                .fillMaxWidth()
+                // Without a button the text itself is what a keyboard comes to, or it could not scroll it.
+                .then(if (state.offersUnlock) Modifier else Modifier.readByKeys(scroll))
+                .verticalScroll(scroll)
+                // Inside what scrolls, which cuts at its edge: the focus ring is drawn outside the last button.
+                .padding(horizontal = 32.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.Start,
         ) {
@@ -169,11 +184,14 @@ fun LockScreen(
                 }
             }
             Text(
-                stringResource(Res.string.lock_title),
+                stringResource(if (state.offersUnlock) Res.string.lock_title else Res.string.lock_cannot_run_title),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() },
             )
-            Text(stringResource(Res.string.lock_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+            // How to unlock, unless nothing unlocks here.
+            if (state.offersUnlock) {
+                Text(stringResource(Res.string.lock_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
+            }
             state.failure?.let { failure ->
                 Text(
                     when (failure) {
@@ -193,7 +211,7 @@ fun LockScreen(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            if (state.obscured) {
+            if (state.obscured && state.offersUnlock) {
                 Text(
                     stringResource(Res.string.lock_obscured),
                     style = MaterialTheme.typography.bodyMedium,
@@ -201,7 +219,7 @@ fun LockScreen(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            UnlockButton(state.unlocking, onIntent, actionModifier)
+            if (state.offersUnlock) UnlockButton(state.unlocking, onIntent, actionModifier)
             if (state.failure?.offersReset == true) {
                 SecondaryButton(
                     onClick = { onIntent(LockIntent.ResetVault) },

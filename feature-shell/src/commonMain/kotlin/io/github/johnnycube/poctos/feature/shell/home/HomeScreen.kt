@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -458,7 +459,7 @@ private fun ClusterLine(
                     .semantics { contentDescription = description }
                     .onFocusChanged { removeFocus.onRemove = it.hasFocus }
                     .focusAfter(asking),
-            ) { Text(stringResource(Res.string.home_remove)) }
+            ) { Text(stringResource(Res.string.home_remove), Modifier.clearAndSetSemantics {}) }
         }
         when {
             wide -> {

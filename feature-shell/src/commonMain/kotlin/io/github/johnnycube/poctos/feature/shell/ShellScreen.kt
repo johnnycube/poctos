@@ -55,6 +55,7 @@ import io.github.johnnycube.poctos.ui.keys.KeyPane
 import io.github.johnnycube.poctos.ui.keys.SHELL_RANK
 import io.github.johnnycube.poctos.ui.keys.ScreenKeys
 import io.github.johnnycube.poctos.ui.keys.offersKeys
+import io.github.johnnycube.poctos.ui.keys.readBeforePanes
 import io.github.johnnycube.poctos.ui.keys.rememberFocusMemory
 import io.github.johnnycube.poctos.ui.keys.silentWhile
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
@@ -167,13 +168,13 @@ fun ShellScreen(
 }
 
 /**
- * Says above the screens of the demo cluster what they show. One stop for a screen reader, in its place and quiet: it does not
- * change, so it interrupts nothing. Its surface runs under the bars, its text stays clear of them ([clear]).
+ * Says above the screens of the demo cluster what they show. One stop for a screen reader, the first one, before the title of the
+ * screen, and quiet: it does not change, so it interrupts nothing. Its surface runs under the bars, its text stays clear of them ([clear]).
  */
 @Composable
 private fun DemoBand(clear: WindowInsets, modifier: Modifier = Modifier) {
     val colors = PoctosTheme.colors
-    Column(modifier.fillMaxWidth().background(colors.raised)) {
+    Column(modifier.readBeforePanes().fillMaxWidth().background(colors.raised)) {
         Text(
             stringResource(Res.string.demo_band),
             style = MaterialTheme.typography.labelMedium,

@@ -101,7 +101,7 @@ class DemoLeavesNothingBehindTest {
         assertEquals(1, contents(driver).getValue("action_log").size, "the demo's write is in no table while it is there either")
         assertEquals(2, contents(driver).getValue("cluster").size)
 
-        RemoveCluster(clusters, vault, sessions)(ClusterId.DEMO)
+        RemoveCluster(clusters, vault, sessions, authority.window)(ClusterId.DEMO)
         assertEquals(before, contents(driver))
         assertEquals(keys, vault.entries)
         assertEquals(0, vault.reads)

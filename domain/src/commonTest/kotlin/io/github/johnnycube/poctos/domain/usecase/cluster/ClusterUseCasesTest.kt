@@ -18,10 +18,14 @@ import io.github.johnnycube.poctos.domain.testing.FakeClusterSessionFactory
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeLocalNetworkAccess
+import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.FakeTalosconfigReader
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.SequentialIds
 import io.github.johnnycube.poctos.domain.testing.TestTime
+import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
+import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -189,7 +193,7 @@ class RemoveClusterTest {
         val clusters = FakeClusterRepository(listOf(cluster))
         val vault = FakeCredentialVault(unlocked = false).apply { entries[cluster.vaultRef] = Fixtures.identity() }
         val sessions = FakeClusterSessions()
-        RemoveCluster(clusters, vault, sessions)(cluster.id)
+        RemoveCluster(clusters, vault, sessions, TestWriteAuthority().window)(cluster.id)
         assertEquals(setOf(cluster.id), sessions.disposed.toSet())
         assertEquals(listOf(cluster.vaultRef), vault.deleted)
         assertNull(clusters.find(cluster.id))
@@ -197,9 +201,12 @@ class RemoveClusterTest {
     }
 
     private val lab = Fixtures.cluster(endpoints = listOf("talos.example.com"))
-    private val stored = FakeClusterRepository(listOf(lab))
+    private val garage = Fixtures.cluster(id = "garage")
+    private val stored = FakeClusterRepository(listOf(lab, garage))
     private val kept = FakeCredentialVault().apply { entries[lab.vaultRef] = Fixtures.identity() }
     private val factory = FakeClusterSessionFactory()
+    private val reauth = FakeReauth()
+    private val authority = TestWriteAuthority(verifier = reauth, clusters = stored)
     private val registry = DefaultClusterSessions(factory, stored, kept, CheckLocalNetwork(FakeLocalNetworkAccess()))
 
     /** Removes [lab] while something opens it again in the middle, before its vault entry is deleted by [ending]. */
@@ -212,7 +219,7 @@ class RemoveClusterTest {
                 ending(ref)
             }
         }
-        RemoveCluster(stored, vault, registry)(lab.id)
+        RemoveCluster(stored, vault, registry, authority.window)(lab.id)
     }
 
     private fun assertNoClientIsLeft() {
@@ -241,5 +248,41 @@ class RemoveClusterTest {
         assertEquals(2, factory.created.size)
         removal.cancelAndJoin()
         assertNoClientIsLeft()
+    }
+
+    private suspend fun openWindow(of: ClusterId) {
+        val proof = (reauth.authenticate(ReauthPurpose.OpenWriteWindow(of)) as Outcome.Success).value
+        assertTrue(authority.openWriteWindow(of, proof) is OpenWriteWindow.Result.Opened)
+    }
+
+    /** The demo keeps its id when it is added again, and would find the window of its last visit open. */
+    @Test
+    fun theWriteWindowClosesWithItsClusterAndNoOther() = runTest {
+        openWindow(lab.id)
+        openWindow(garage.id)
+        RemoveCluster(stored, kept, registry, authority.window)(lab.id)
+        assertFalse(authority.window.isOpen(lab.id))
+        assertTrue(authority.window.isOpen(garage.id))
+        stored.save(lab)
+        assertFalse(authority.window.isOpen(lab.id), "the same id again")
+    }
+
+    /** A prompt that was answered in the middle opens one for a cluster that is on its way out. */
+    @Test
+    fun aWindowOpenedDuringTheRemovalIsClosedTooAlsoWhenItFails() = runTest {
+        assertFailsWith<IllegalStateException> {
+            removeWhileOpened {
+                openWindow(lab.id)
+                error("no space left")
+            }
+        }
+        assertFalse(authority.window.isOpen(lab.id))
+    }
+
+    /** From the first step on nothing more is sent, not only once the row is gone. */
+    @Test
+    fun theWriteWindowIsClosedBeforeAnythingIsDeleted() = runTest {
+        openWindow(lab.id)
+        removeWhileOpened { assertFalse(authority.window.isOpen(lab.id)) }
     }
 }

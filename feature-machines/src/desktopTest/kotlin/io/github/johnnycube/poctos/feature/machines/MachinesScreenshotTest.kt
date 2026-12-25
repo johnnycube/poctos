@@ -111,7 +111,7 @@ class MachinesScreenshotTest {
         sizes = listOf(ScreenshotSize.COMPACT),
         themes = ScreenshotTheme.entries,
         interact = {
-            onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true)
+            onNodeWithContentDescription("Every 30 s: refresh ", substring = true)
                 .performSemanticsAction(SemanticsActions.RequestFocus)
         },
     ) { MembersScreen(MachineSamples.members.copy(autoRefresh = true), {}) }

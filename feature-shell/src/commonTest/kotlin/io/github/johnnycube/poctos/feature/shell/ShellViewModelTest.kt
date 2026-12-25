@@ -67,7 +67,7 @@ class ShellViewModelTest {
         saved,
         ShellUseCases(
             ObserveClusters(clusters),
-            RemoveCluster(clusters, vault, sessions),
+            RemoveCluster(clusters, vault, sessions, window()),
             CheckCertificates(caDates, time),
             ObserveWriteWindows(window()),
             ObserveClusterListLoss(database),
@@ -196,7 +196,7 @@ class ShellViewModelTest {
             SavedStateHandle(),
             ShellUseCases(
                 ObserveClusters(clusters),
-                RemoveCluster(clusters, vault, sessions),
+                RemoveCluster(clusters, vault, sessions, window()),
                 CheckCertificates(caDates, time),
                 ObserveWriteWindows(window()),
                 ObserveClusterListLoss(database),

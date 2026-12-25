@@ -106,6 +106,9 @@ class WriteWindow private constructor(
         return window
     }
 
+    /** Whether [cluster] is stored: without its row no window stays open on it. */
+    internal suspend fun knows(cluster: ClusterId): Boolean = clusters.find(cluster) != null
+
     /** Whether [proof] is a fresh authentication for [purpose], by the verifier fixed when this window was built. */
     internal suspend fun redeems(proof: ReauthProof, purpose: ReauthPurpose): Boolean = verifier.redeem(proof, purpose)
 

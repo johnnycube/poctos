@@ -44,16 +44,15 @@ class DatabaseScreenUiTest {
             assertEquals(listOf<DatabaseIntent>(DatabaseIntent.TryAgain), intents)
         }
 
-    /** Starting over would need the same hardware, so it is not offered, not even by a question that was open. */
+    /** Neither another try nor a new database gets other hardware, so neither is offered, not even by a question that was open. */
     @Test
-    fun `software keys are named and nothing can be deleted for them`() {
+    fun `software keys are named and nothing is offered for them`() {
         val state = DatabaseScreenState(mayPass = false, softwareKeys = true, asking = true)
         ScreenshotMatrix.render(compact, content = { DatabaseScreen(state, intents::add) }) {
             onNodeWithText(SOFTWARE_KEYS).assertExists()
             onNodeWithTag(DatabaseTags.START_OVER).assertDoesNotExist()
             onNodeWithTag(DatabaseTags.CONFIRM_START_OVER).assertDoesNotExist()
-            onNodeWithTag(DatabaseTags.TRY_AGAIN).performClick()
-            assertEquals(listOf<DatabaseIntent>(DatabaseIntent.TryAgain), intents)
+            onNodeWithTag(DatabaseTags.TRY_AGAIN).assertDoesNotExist()
         }
     }
 

@@ -30,9 +30,9 @@ class ResetAppTest {
     private val steps = mutableListOf<String>()
     private val sessions = FakeClusterSessions()
     private val reauth = FakeReauth()
-    private val authority = TestWriteAuthority(verifier = reauth)
     private val vault = FakeCredentialVault()
     private val lab = Fixtures.cluster(id = "lab")
+    private val authority = TestWriteAuthority(verifier = reauth, clusters = FakeClusterRepository(listOf(lab)))
 
     /** Every read of it fails, as one whose key is lost does. */
     private val unreadable = object : ClusterRepository by FakeClusterRepository(listOf(lab)) {
@@ -64,6 +64,7 @@ class ResetAppTest {
     fun closesTheSessionsAndTheWriteWindowThenDeletesTheDatabaseThenTheVault() = runTest {
         val purpose = ReauthPurpose.OpenWriteWindow(lab.id)
         authority.openWriteWindow(lab.id, (reauth.authenticate(purpose) as Outcome.Success).value)
+        assertTrue(authority.window.isOpen(lab.id))
         sessions.open(lab.id)
         vault.put(VaultRef.forCluster(lab.id), Fixtures.identity())
         val database = FakeLocalDatabase(DatabaseState.Failed(mayPass = false)).also { it.open() }

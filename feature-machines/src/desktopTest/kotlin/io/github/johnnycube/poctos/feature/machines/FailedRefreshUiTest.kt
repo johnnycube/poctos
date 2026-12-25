@@ -78,13 +78,13 @@ class FailedRefreshUiTest {
             onRoot().performTouchInput { swipeUp(startY = bottom - 10, endY = top + 200) }
             waitForIdle()
             val row = "talos-" + list.layoutInfo.visibleItemsInfo[2].key.toString().removePrefix("member:")
-            val before = onNodeWithText(row).getUnclippedBoundsInRoot().top
+            val before = onNodeWithText(row, useUnmergedTree = true).getUnclippedBoundsInRoot().top
             val header = onNodeWithTag(MembersTags.SORT).getUnclippedBoundsInRoot().top
             refreshFails()
             onNodeWithText(HEADER).assertIsDisplayed()
             // Down by the header's line alone.
             val moved = onNodeWithTag(MembersTags.SORT).getUnclippedBoundsInRoot().top - header
-            onNodeWithText(row).assertTopPositionInRootIsEqualTo(before + moved)
+            onNodeWithText(row, useUnmergedTree = true).assertTopPositionInRootIsEqualTo(before + moved)
         }
     }
 

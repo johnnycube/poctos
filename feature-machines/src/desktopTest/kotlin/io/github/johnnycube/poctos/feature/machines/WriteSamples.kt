@@ -193,6 +193,7 @@ object WriteSamples {
             follow = following(MachineActionKind.SHUTDOWN, FollowStep.OFF, failure = away),
         ),
     )
+    val demoOff = demoShutdown.copy(sheet = null, progress = off.progress)
     val maybeOff = open.copy(
         progress = WriteProgress(
             MachineActionKind.SHUTDOWN,

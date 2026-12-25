@@ -254,7 +254,7 @@ class TalosWritesTest {
 
     @Test
     fun aTicketIsSentOnce() = runBlocking<Unit> {
-        val lab = cluster("lab", TalosRole.ADMIN)
+        val lab = cluster("lab", TalosRole.ADMIN).also { clusters.save(it) }
         openWindow(lab.id)
         val ticket = keptTicket(lab)
         gateway(lab).use { session ->
@@ -272,7 +272,7 @@ class TalosWritesTest {
      */
     @Test
     fun aClientOfAnotherServerSendsNothing() = runBlocking<Unit> {
-        val lab = cluster("lab", TalosRole.ADMIN)
+        val lab = cluster("lab", TalosRole.ADMIN).also { clusters.save(it) }
         openWindow(lab.id)
         val moved = keptTicket(lab)
         gateway(lab.copy(endpoints = listOf("10.99.0.1"))).use {
@@ -340,7 +340,7 @@ class TalosWritesTest {
 
     @Test
     fun aTicketOfAnotherClusterIsRefusedAndSpent() = runBlocking<Unit> {
-        val lab = cluster("lab", TalosRole.ADMIN)
+        val lab = cluster("lab", TalosRole.ADMIN).also { clusters.save(it) }
         val garage = cluster("garage", TalosRole.ADMIN)
         openWindow(lab.id)
         val ticket = keptTicket(lab)
@@ -414,6 +414,7 @@ class TalosWritesTest {
                 val endpoint = "127.0.0.1:${silent.localPort}"
                 val lab = Fixtures.cluster(id = "lab", name = "lab", endpoints = listOf(endpoint), roles = Fixtures.roles(TalosRole.ADMIN))
                     .trusting(TestPki.pem(pki.ca))
+                clusters.save(lab)
                 openWindow(lab.id)
                 val ticket = keptTicket(lab)
                 val session = gateway(lab)
@@ -433,7 +434,7 @@ class TalosWritesTest {
 
     @Test
     fun aTicketAfterALockOrAClosedWindowOrItsTimeIsRefused() = runBlocking<Unit> {
-        val lab = cluster("lab", TalosRole.ADMIN)
+        val lab = cluster("lab", TalosRole.ADMIN).also { clusters.save(it) }
         gateway(lab).use { session ->
             openWindow(lab.id)
             val locked = keptTicket(lab)

@@ -42,6 +42,7 @@ marker, with a power symbol, and the machine's Actions say it in words with **Cl
 - when its 10 minutes are up, also while the phone sleeps,
 - at once when poctos goes to the background, even for a moment,
 - when poctos locks,
+- when you remove the cluster,
 - when you tap **Close write window**.
 
 There is one window per cluster: a window open for one cluster does not let you write to another.

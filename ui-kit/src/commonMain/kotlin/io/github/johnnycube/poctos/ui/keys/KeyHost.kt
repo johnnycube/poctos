@@ -131,6 +131,15 @@ fun KeyPane(rank: Int, modifier: Modifier = Modifier, screen: String? = null, co
     }
 }
 
+/**
+ * For what stands above the panes and says of them all what they show, as the band of the demo: a screen reader comes to it
+ * before the first pane, as the eye does. A group, as Compose sorts only those and what is a stop itself.
+ */
+fun Modifier.readBeforePanes(): Modifier = semantics {
+    isTraversalGroup = true
+    traversalIndex = PANE_FIRST - 1
+}
+
 /** Of the first pane; the chrome around the panes has the default index, 0, and there are never as many panes. */
 internal const val PANE_FIRST = -10f
 

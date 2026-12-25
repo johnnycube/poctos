@@ -809,7 +809,8 @@ was left when the screen reader came to them, and the new time when it comes aga
 Short written forms are said in words, from one place (`ui/spoken/Words.kt`): "3.2 GiB" as "3.2 gibibytes", "1000 Mbit/s" as
 "1000 megabits per second", the clock 9:41 as "9 minutes 41 seconds", "5 min ago" as "5 minutes ago", and a dot between two
 parts as a pause. The words are the description beside the drawn text, which stays as it is; the number is the one drawn. Dates
-and the hexadecimal ids of etcd members are said as they are written.
+and the hexadecimal ids of etcd members are said as they are written, and so is the label of "Every 30 s": the description of a
+control with a drawn label begins with that label, by which Voice Access finds it.
 
 A message that goes by itself stays as long as Android recommends for it (`recommendedTimeout`, from
 `AccessibilityManager.getRecommendedTimeoutMillis`, the setting "Time to take action"; Android has a time for what is read and one
@@ -933,8 +934,11 @@ returns it to the row one came from, and a rotation, another layout or a lock in
 - When the focused control goes away, the focus waits at the start of its pane, without a ring (`QuietFocus`): without a
   focus no key would arrive.
 
-Tab follows the reading order and reaches every control. A screen reader reads each pane to its end, the pane opened first
-before the next, then the rail, the dock or the breadcrumb. A log is one stop of Tab, with the arrow keys inside, and so is a
+Tab follows the reading order and reaches every control. A screen reader reads the band of the demo first where there is
+one (`Modifier.readBeforePanes`), as it says of all that follows what it is, then each pane to its end, the pane opened first
+before the next, then the rail, the dock or the breadcrumb. A screen that opens still begins at its title, with the band one
+step back. What is one stop says one sentence: where a row or a control has a description, its drawn texts are silent, or
+TalkBack would say them after it. A log is one stop of Tab, with the arrow keys inside, and so is a
 list with nothing to press (`Modifier.readByKeys`). Who only touches the screen sees no focus move; the ring shows once a key
 moves the focus, also the first one after a click. A screen reader's own focus is read from the events the app sends to it
 (`ProvideScreenReader`), and of the control only its test tag. With a screen reader the focus moves 300 ms after a screen
@@ -1000,16 +1004,18 @@ date: times count from the start of the app's process.
 write window with a fresh authentication, the plan with etcd's quorum, the confirmation with the typed hostname, the ticket, and the
 following afterwards. `DemoWrites` takes the ticket as the write channel does and refuses the same ones, then changes the machines in
 memory: a rebooted one leaves after 5 s, is away for 15 s and starts for 8 s; one that was shut down stays away for 3 minutes and then comes
-back by itself, which no real machine does, and which the confirmation and the progress of a shutdown say. The machines and the log of
+back by itself, which no real machine does. The confirmation and the progress of a shutdown say that, and leave out the sentence that a
+real machine stays off until someone powers it on. The machines and the log of
 the writes are in the memory of the process: a lock, a removal of the demo and **Start over** leave them as they are, and a new process
 has all machines running. No step of a write asks whether the cluster is the demo:
 `noStepOfAWriteKnowsTheDemo` reads the sources of the steps for it, from the view model and the sheet to the prompt and the send.
 
 **How it is marked.** By a word, never by a colour alone: "Demo" on Home's row, in the chip and in the rail; "Demo cluster demo, …"
-for a screen reader; a band under the chrome, "Demo: made-up machines. Nothing is sent.", which is no live region and gives its height
-back in a short window and while the keyboard is open; and "This is the demo. No machine is touched." in the confirmation and the
-progress of a write. Held sideways with the keyboard open, a phone shows no breadcrumb either, and the demo's place in the rail can be
-scrolled out of sight: while someone types there, only the hostnames and the log lines may say "demo". Its removal has
+for a screen reader; a band under the chrome, "Demo: made-up machines. Nothing is sent.", which a screen reader comes to before
+the title of the screen, which is no live region, so it interrupts nothing, and which gives its height back in a short window and
+while the keyboard is open; and "This is the demo. No machine is touched." in the confirmation and the progress of a write. Held
+sideways with the keyboard open, a phone shows no breadcrumb either, and the demo's place in the rail can be scrolled out of
+sight: while someone types there, only the hostnames and the log lines may say "demo". Its removal has
 a text of its own, as there is no certificate to delete. "Open in pock8s" is not shown: there is no Kubernetes to open.
 
 **Its log.** The rows of its writes stay in the memory of the process (`DemoActionLog`, the newest 500) and never enter the
@@ -1522,9 +1528,12 @@ the user sees, and never sending a write twice.
   count. The prompt's proof is good once, for this cluster, for 30 seconds.
 - It lasts 10 minutes on the monotonic clock that counts deep sleep. The cluster chip shows the time left in place of
   its role marker, and the machine's **Actions** say it in words with **Close write window**. It closes when the time
-  is up, when the app goes to the background, when the app locks, and by hand. It lives in memory only, so a new
-  process has none. A window does not open when the app locked or went to the background while the prompt was up.
-- Closing stops new writes; it does not cancel one already sent.
+  is up, when the app goes to the background, when the app locks, when the cluster is removed (`RemoveCluster`), and by
+  hand. So a cluster that comes again under the same id, as the demo does, finds none open. It lives in memory only, so
+  a new process has none. A window does not open when the app locked or went to the background while the prompt was up,
+  or when the cluster is not stored any more (`OpenWriteWindow` asks for its row).
+- Closing stops new writes; it does not cancel one already sent. So a write that was confirmed and not yet sent when its
+  cluster is removed is refused.
 
 ### Before the write
 
@@ -1626,7 +1635,7 @@ the user sees, and never sending a write twice.
   | Action | Confirmation |
   | --- | --- |
   | Reboot | Sheet that says the pods stop and the machine restarts, the full hostname typed |
-  | Shutdown | Sheet that says the machine stays off until someone powers it on, the full hostname typed |
+  | Shutdown | Sheet that says the machine stays off until someone powers it on (in the demo, that it starts again by itself), the full hostname typed |
 
   Both sheets have the same field and the same rules. What was typed is saved nowhere: it stays while the phone is turned and
   goes with the sheet, a lock and the process. Saved is only where the cursor stands, so the typing goes on there after a turn. Enter in the field confirms nothing. A press on the button that Android took away
@@ -2261,7 +2270,7 @@ direction, removed with its cluster (`ON DELETE CASCADE`); a row for a cluster t
 Lists are stored one per line; CHECK constraints keep the values in range. The vault holds one entry per
 cluster: the client certificate PEM and the private key PEM. Removing a cluster disposes its session, deletes its
 vault entry, then its row, and disposes at last a session that something opened meanwhile: without the row none is opened again,
-and no client outlives the removal with the key.
+and no client outlives the removal with the key. Its write window closes before all that, and once more at the end.
 
 ### When a key or a file does not open
 
@@ -2282,12 +2291,14 @@ the same exceptions for it as for a broken service.
 **No secure hardware.** A new key that Android reports as software backed is deleted and refused (`InsecureKeystoreException`), for
 both keys; only a debuggable build keeps it. That is neither a loss nor "no answer": no try and no reset gives the device other
 hardware. So both screens say it in the same words, "This device keeps keys in software only. poctos needs secure hardware to
-protect your credentials, so it cannot run here.", and offer the next try but no way to delete anything: the lock screen for
-the vault's key (`SoftwareKeysOnly`), the database's screen for its own (`DatabaseState.Failed.softwareKeys`). A key of which
+protect your credentials, so it cannot run here.", and offer nothing to press, neither another try nor a way to delete anything: the
+lock screen for the vault's key (`SoftwareKeysOnly`, under the title "poctos cannot run on this device"), the database's screen for its
+own (`DatabaseState.Failed.softwareKeys`). Where the text is longer than the window it is one stop of the keyboard, which scrolls it.
+The app still asks once per lock, as ever, and so tries again whenever it is opened anew. A key of which
 Android does not say where it is, is deleted and refused too, as "no answer", since nobody knows that it is in software.
 
 **The vault** deletes nothing by itself, also after a loss. Its unlock says which case it is, and the lock screen keeps
-**Unlock** as the first button. **Reset vault** stands below it after a lost key, a damaged file, a reset that did not finish, and
+**Unlock** as the first button, but for a device without secure hardware. **Reset vault** stands below it after a lost key, a damaged file, a reset that did not finish, and
 an error of the Keystore or the prompt, which may pass but must not lock the user out for good. A file that gives no answer, a
 missing screen lock, a device without secure hardware, too many tries, and a prompt that was cancelled, ran out of time or could
 not be shown offer no reset: they say nothing about a key that is lost.

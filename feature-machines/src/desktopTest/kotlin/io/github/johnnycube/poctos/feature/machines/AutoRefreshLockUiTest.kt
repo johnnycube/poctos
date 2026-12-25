@@ -113,7 +113,7 @@ class AutoRefreshLockUiTest {
     }
 
     private companion object {
-        const val TOGGLE = "every 30 seconds while this screen is open"
+        const val TOGGLE = "Every 30 s: refresh "
         const val FRAMES = 100L
     }
 }

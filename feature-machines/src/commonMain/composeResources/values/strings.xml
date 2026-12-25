@@ -57,7 +57,8 @@
     <string name="load_rejected">Loading was refused: the node rejected the client certificate</string>
     <string name="load_error">Loading failed</string>
     <string name="auto_refresh">Every 30 s</string>
-    <string name="auto_refresh_description">Refresh %1$s every 30 seconds while this screen is open</string>
+    <!-- Begins with the drawn label: Voice Access finds a control by what is written on it. -->
+    <string name="auto_refresh_description">Every 30 s: refresh %1$s while this screen is open</string>
     <string name="auto_refresh_paused_state">Paused</string>
     <string name="auto_refresh_paused">Every 30 s is paused until a refresh gets an answer.</string>
     <string name="auto_refresh_paused_spoken">Every 30 seconds is paused until a refresh gets an answer.</string>
@@ -251,7 +252,8 @@
     <string name="write_sheet_reboot">Reboot %1$s (%2$s) of %3$s. Its pods stop and it restarts; it is usually back in a few minutes.</string>
     <string name="write_sheet_shutdown">Shut down %1$s (%2$s) of %3$s. Its pods stop and it powers off. It stays off until someone powers it on, at the machine, its BMC or its hypervisor.</string>
     <string name="write_demo">This is the demo. No machine is touched.</string>
-    <!-- After it for a shutdown: the sentence before says that a machine stays off, which is true of a real one alone. -->
+    <!-- A real machine stays off until someone powers it on; nobody can power on one of the demo. The next string says what it does. -->
+    <string name="write_demo_sheet_shutdown">Shut down %1$s (%2$s) of %3$s. Its pods stop and it powers off.</string>
     <string name="write_demo_shutdown">A demo machine starts again by itself after three minutes.</string>
     <string name="write_sheet_identity">Cluster %1$s, certificate role %2$s, %3$s.</string>
     <string name="write_sheet_control_plane">control plane node</string>
@@ -305,6 +307,7 @@
     <string name="write_step_settling">%1$s answers again. poctos watches until it has been ready for 15 seconds.</string>
     <string name="write_step_back">%1$s is running and ready again.</string>
     <string name="write_step_off">No answer from %1$s for 30 seconds, so it is probably off. Power it on to bring it back.</string>
+    <string name="write_demo_step_off">No answer from %1$s for 30 seconds, so it is probably off.</string>
     <string name="write_step_maybe_off">%1$s could not be reached; it may be off. poctos stopped asking.</string>
     <string name="write_step_unconfirmed">%1$s may not be back. The machine at this address gives another name, or none. poctos has stopped checking.</string>
     <string name="write_progress_late">%1$s is not back yet. poctos keeps looking.</string>

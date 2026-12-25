@@ -6,6 +6,7 @@ import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -53,6 +54,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -135,7 +137,7 @@ class WholeAppSpokenTest {
         settle()
     }
 
-    /** Everything that can be pressed has a name, its own or a text in it; what opens a screen is no toggle. */
+    /** Everything that can be pressed has a name, its own or a text in it, and says it once; what opens a screen is no toggle. */
     private fun assertNamed(screen: String) {
         val nodes = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().all().drop(1)
         val pressed = nodes.filter { infoOf(it)?.isClickable == true }
@@ -149,6 +151,8 @@ class WholeAppSpokenTest {
             }
         }
         assertEquals(emptyList(), unnamed.map { it.config.toString() }, "$screen: unnamed")
+        val twice = pressed.map(::said).filter { said -> said.drop(1).any { said.first().contains(it, ignoreCase = true) } }
+        assertEquals(emptyList(), twice, "$screen: said twice")
         val checkable = pressed.filter { infoOf(it)?.isCheckable == true }
             .map { it.config.getOrNull(SemanticsProperties.TestTag).orEmpty() }
         val opening = checkable.filter { tag -> listOf("member-", "service-", "machine-area", "machine-kernel").any(tag::startsWith) }
@@ -156,9 +160,12 @@ class WholeAppSpokenTest {
     }
 
     @Test
-    fun `everything that can be pressed has a name`() {
+    fun `everything that can be pressed has a name and says it once`() {
         unlock()
         assertNamed("Home")
+        doubleTap(HomeTags.MANAGE)
+        assertNamed("Home while managing")
+        doubleTap(HomeTags.MANAGE)
         doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
         assertNamed("the machines")
         doubleTap(MembersTags.SORT)
@@ -166,6 +173,9 @@ class WholeAppSpokenTest {
         back()
         doubleTap(MembersTags.member(WORKER))
         assertNamed("a machine")
+        doubleTap(MachineTags.KERNEL_LOG)
+        assertNamed("a log")
+        back()
         doubleTap(WriteTags.OPEN_WINDOW)
         doubleTap(WriteTags.action(MachineActionKind.REBOOT))
         assertTrue(shown(WriteTags.SHEET))
@@ -508,6 +518,128 @@ class WholeAppSpokenTest {
         assertTrue("Reboot of demo-worker-1 started." in texts(), "${texts()}")
     }
 
+    /** The nodes in the order Android gets for a screen reader, from the band or the title to the dock: each names the next one. */
+    private fun readInOrder(): List<SemanticsNode> {
+        val provider = composeView.accessibilityNodeProvider
+        val nodes = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().all().associateBy { it.id }
+        val next = nodes.keys.mapNotNull { id ->
+            val info = provider.createAccessibilityNodeInfo(id) ?: return@mapNotNull null
+            provider.addExtraDataToAccessibilityNodeInfo(id, info, TRAVERSAL_BEFORE, Bundle())
+            info.extras.getInt(TRAVERSAL_BEFORE, -1).takeIf { it >= 0 }?.let { id to it }
+        }.toMap()
+        val first = (next.keys - next.values.toSet()).single()
+        return generateSequence(first) { next[it] }.mapNotNull(nodes::get).toList()
+    }
+
+    /**
+     * What TalkBack has to say at the stop [node]: its own words, then those of the parts that are no stop of their own. Read from
+     * Android's tree, as Compose hands the description of a control with texts in it on as a child that its own tree does not show.
+     */
+    private fun said(node: SemanticsNode): List<String> {
+        fun inside(id: Int): List<AccessibilityNodeInfo> {
+            val info = composeView.accessibilityNodeProvider.createAccessibilityNodeInfo(id) ?: return emptyList()
+            if (id != node.id && (info.isClickable || info.isScreenReaderFocusable)) return emptyList()
+            return listOf(info) + (0 until info.childCount).flatMap { inside(childId(info, it)) }
+        }
+        return inside(node.id).mapNotNull { (it.contentDescription ?: it.text)?.toString() }.filter { it.isNotBlank() }
+    }
+
+    /** Compose's id of a child, which Android keeps in the upper half of its own. */
+    private fun childId(info: AccessibilityNodeInfo, index: Int): Int =
+        (
+            ReflectionHelpers.callInstanceMethod<Long>(
+                info,
+                "getChildId",
+                ReflectionHelpers.ClassParameter.from(Int::class.java, index),
+            ) shr
+                32
+            )
+            .toInt()
+
+    private fun saidInOrder(): List<String> = readInOrder().flatMap(::said).distinct()
+
+    private fun addDemo() {
+        doubleTap(ContextTags.ADD)
+        doubleTap(AddClusterTags.DEMO)
+        settle()
+        assertTrue(shown(MembersTags.member("demo-worker-3")))
+    }
+
+    private fun assertBandIsReadFirst(vararg after: String) {
+        val said = saidInOrder()
+        assertEquals(DEMO_BAND, said.first(), "$said")
+        assertEquals(1, readInOrder().count { node -> DEMO_BAND in said(node) })
+        val places = after.map { words -> said.indexOf(words).also { assertTrue(it > 0, "$words: $said") } }
+        assertEquals(places.sorted(), places, "$said")
+    }
+
+    /** What the screens show is made up: who reads them from the top hears that before the first machine. */
+    @Test
+    fun `the band of the demo is read before the screen below it`() {
+        unlock()
+        addDemo()
+        // The dock comes after the content, as everywhere.
+        assertBandIsReadFirst("Machines", "Home")
+        doubleTap(MembersTags.member("demo-worker-1"))
+        settle()
+        assertBandIsReadFirst("demo-worker-1", "Home")
+        // The screen begins at its title all the same: the band takes no focus and interrupts nothing.
+        compose.onNode(TITLE_WITH_FOCUS).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h900dp-land")
+    fun `the band of the demo is read before both panes`() {
+        unlock()
+        addDemo()
+        doubleTap(MembersTags.member("demo-worker-1"))
+        settle()
+        assertBandIsReadFirst("Machines", "demo-worker-1")
+    }
+
+    @Test
+    fun `a screen without the band begins at its title`() {
+        unlock()
+        addDemo()
+        back()
+        if (!shown(HomeTags.cluster("demo"))) back()
+        assertEquals("Clusters", saidInOrder().first())
+        assertTrue(DEMO_BAND !in saidInOrder())
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        assertEquals("Machines", saidInOrder().first())
+        doubleTap(MembersTags.member(WORKER))
+        assertEquals(WORKER, saidInOrder().first())
+    }
+
+    private fun assertEachMachineIsSaidOnce() {
+        val rows = compose.onAllNodes(tagged("member-"), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(rows.size >= 3)
+        for (row in rows) {
+            val said = said(row)
+            assertEquals(1, said.size, "$said")
+            assertTrue(said.single().count { it == ',' } >= 3, "the whole sentence: $said")
+        }
+    }
+
+    @Test
+    fun `each machine is one stop with one sentence`() {
+        unlock()
+        addDemo()
+        assertEachMachineIsSaidOnce()
+        back()
+        if (!shown(HomeTags.cluster("demo"))) back()
+        doubleTap(HomeTags.cluster(DemoTalos.homelab.name))
+        assertEachMachineIsSaidOnce()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h900dp-land")
+    fun `each machine of the table is one stop with one sentence`() {
+        unlock()
+        addDemo()
+        assertEachMachineIsSaidOnce()
+    }
+
     /** Nothing of the app listens any more once the screen reader is off. */
     @Test
     fun `the listener goes with the screen reader`() {
@@ -521,6 +653,10 @@ class WholeAppSpokenTest {
 
     private companion object {
         const val WORKER = "talos-worker-1"
+        const val DEMO_BAND = "Demo: made-up machines. Nothing is sent."
+
+        /** What Compose answers a test that asks which node comes after one, as it tells the services. */
+        const val TRAVERSAL_BEFORE = "android.view.accessibility.extra.EXTRA_DATA_TEST_TRAVERSALBEFORE_VAL"
         const val FULL_WINDOW = 300
         const val NEW_LINES = 5
         val LOG_LINE = tagged("log:")

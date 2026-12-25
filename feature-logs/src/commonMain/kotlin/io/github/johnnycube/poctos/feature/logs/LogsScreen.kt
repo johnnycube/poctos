@@ -465,12 +465,12 @@ private fun Toolbar(
             modifier = Modifier.focusPlace(LogsTags.WRAP),
         )
         if (withCopy) {
-            val description = stringResource(Res.string.logs_copy_description)
             TextAction(
                 stringResource(Res.string.logs_copy),
                 onClick = copy,
                 enabled = state.lineRows > 0,
-                modifier = Modifier.focusPlace(LogsTags.COPY).semantics { contentDescription = description },
+                modifier = Modifier.focusPlace(LogsTags.COPY),
+                spoken = stringResource(Res.string.logs_copy_description),
                 leading = { Icon(PoctosIcons.Paste, contentDescription = null, modifier = Modifier.size(18.dp.scaledLikeText())) },
             )
         }

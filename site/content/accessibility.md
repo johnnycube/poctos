@@ -21,7 +21,8 @@ This is about poctos {{< version >}}.
   longer than its place ends with **Show all**, and the hostname you type to confirm a write is always shown whole.
 - **Screen readers.** A status badge announces the word of its state, also when it shows what the machine reports.
   Loading indicators have a description. On a tablet, the headers of the member table are announced as headings
-  with the way the list is sorted, and each row is read as one sentence, hostname and status first. A service that
+  with the way the list is sorted. On a phone and a tablet each machine is read once, as one sentence, hostname and status first. In
+  the demo cluster the line that says so is read before the title of the screen. A service that
   is not healthy is read with the word for its state. Sizes, speeds, times and ages are read in words, as
   "3.2 gibibytes" or "9 minutes 41 seconds left". The filter of a log says its name also while it holds text, and
   **Show all** says what it belongs to and whether it is open. When the first load of a screen fails, or a log does
@@ -55,7 +56,8 @@ This is about poctos {{< version >}}.
 ### Checked, and not checked yet
 
 - A walk through the app with TalkBack, large fonts, split screen and rotation was done on emulators of a phone and a
-  tablet. What it found is repaired; the repairs were checked by automated tests only.
+  tablet. What it found is repaired; the repairs were checked by automated tests only, but for two that TalkBack
+  read on the emulator of a phone: the line of the demo cluster, and the list of machines.
 - TalkBack has not been tried on a real phone or tablet.
 - A signed release has run on one real phone, and 0.8.1 on a real tablet, by the maintainer.
 

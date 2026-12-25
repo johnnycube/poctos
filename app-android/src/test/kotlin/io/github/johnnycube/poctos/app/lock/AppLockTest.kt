@@ -6,9 +6,11 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.VaultState
 import io.github.johnnycube.poctos.domain.port.ClusterSessions
 import io.github.johnnycube.poctos.domain.port.CredentialVault
+import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
 import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
 import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
+import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TalosCall
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
@@ -42,7 +44,8 @@ class AppLockTest {
     private var onLockCalls = 0
     private var promptsClosed = 0
     private val reauth = FakeReauth()
-    private val authority = TestWriteAuthority(time, verifier = reauth)
+    private val clusters = FakeClusterRepository(listOf(Fixtures.cluster(id = "lab"), Fixtures.cluster(id = "late")))
+    private val authority = TestWriteAuthority(time, verifier = reauth, clusters = clusters)
     private val writeWindow = authority.window
 
     /** Opens a window as the app does: a proof from the prompt, redeemed by OpenWriteWindow. */

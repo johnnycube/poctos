@@ -18,6 +18,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.johnnycube.poctos.domain.status.HealthState
@@ -139,11 +141,15 @@ fun TextAction(
     leading: @Composable (() -> Unit)? = null,
     reserve: List<String> = emptyList(),
     trailing: @Composable (() -> Unit)? = null,
+    spoken: String? = null,
 ) {
     val colors = PoctosTheme.colors
     TextButton(
         onClick = onClick,
-        modifier = modifier.focusRing(colors.accent, PoctosShapes.control).heightIn(min = Dimensions.MinTouchTarget),
+        modifier = modifier
+            .focusRing(colors.accent, PoctosShapes.control)
+            .heightIn(min = Dimensions.MinTouchTarget)
+            .semantics { if (spoken != null) contentDescription = spoken },
         enabled = enabled,
         shape = PoctosShapes.control,
         colors = ButtonDefaults.textButtonColors(contentColor = colors.text),
@@ -152,7 +158,7 @@ fun TextAction(
         val color = if (enabled) colors.text else colors.text.copy(alpha = DISABLED_ALPHA)
         Box(contentAlignment = Alignment.Center) {
             reserve.forEach { Text(it, Modifier.alpha(0f).clearAndSetSemantics {}) }
-            Text(text, Modifier.actionUnderline(color))
+            Text(text, Modifier.actionUnderline(color).then(if (spoken != null) Modifier.clearAndSetSemantics {} else Modifier))
         }
         trailing?.invoke()
     }

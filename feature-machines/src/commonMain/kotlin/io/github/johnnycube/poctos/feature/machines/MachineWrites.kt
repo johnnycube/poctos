@@ -55,7 +55,9 @@ import io.github.johnnycube.poctos.feature.machines.resources.Res
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy
 import io.github.johnnycube.poctos.feature.machines.resources.write_busy_hidden
 import io.github.johnnycube.poctos.feature.machines.resources.write_demo
+import io.github.johnnycube.poctos.feature.machines.resources.write_demo_sheet_shutdown
 import io.github.johnnycube.poctos.feature.machines.resources.write_demo_shutdown
+import io.github.johnnycube.poctos.feature.machines.resources.write_demo_step_off
 import io.github.johnnycube.poctos.feature.machines.resources.write_ended_hidden
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_last
 import io.github.johnnycube.poctos.feature.machines.resources.write_etcd_spare
@@ -563,7 +565,7 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
     }
     val consequence = when (plan.action) {
         MachineActionKind.REBOOT -> Res.string.write_sheet_reboot
-        MachineActionKind.SHUTDOWN -> Res.string.write_sheet_shutdown
+        MachineActionKind.SHUTDOWN -> if (plan.cluster.isDemo) Res.string.write_demo_sheet_shutdown else Res.string.write_sheet_shutdown
     }
     SheetText(stringResource(consequence, target.hostname, target.node, plan.clusterName), style = MaterialTheme.typography.bodyLarge)
     if (plan.cluster.isDemo) SheetText(demoText(plan.action))
@@ -593,7 +595,7 @@ private fun ReadySheet(plan: WritePlan.Ready, typed: TypedText, onIntent: (Write
     )
 }
 
-/** Beside what a write does to a real machine: what it is in the demo, whose machines come back from a shutdown too. */
+/** Beside what a write does: that it touches no machine in the demo, whose machines come back from a shutdown by themselves. */
 @Composable
 private fun demoText(action: MachineActionKind): String {
     val demo = stringResource(Res.string.write_demo)
@@ -725,7 +727,7 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
                 Text(notSentText(progress.action, result.reason), SaidWhenItComes, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        progress.follow?.let { FollowSteps(host, it, accepted = progress.result is WriteResult.Accepted) }
+        progress.follow?.let { FollowSteps(host, it, accepted = progress.result is WriteResult.Accepted, demo = route.cluster.isDemo) }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             SecondaryButton(onClick = { onIntent(WriteIntent.DismissProgress) }, enabled = progress.result != null) {
                 Text(stringResource(Res.string.write_progress_close))
@@ -740,7 +742,7 @@ private fun ProgressContent(route: Route.Machine, cluster: String?, progress: Wr
  * unknown outcome, once it is late, and when the look failed on anything but the connection.
  */
 @Composable
-private fun FollowSteps(host: String, follow: FollowState, accepted: Boolean) {
+private fun FollowSteps(host: String, follow: FollowState, accepted: Boolean, demo: Boolean) {
     val colors = PoctosTheme.colors
     val (state, words) = when (follow.step) {
         FollowStep.WAITING -> HealthState.PROGRESSING to stringResource(Res.string.write_step_waiting)
@@ -761,7 +763,9 @@ private fun FollowSteps(host: String, follow: FollowState, accepted: Boolean) {
         FollowStep.BOOTING -> HealthState.PROGRESSING to stringResource(Res.string.write_step_booting)
         FollowStep.SETTLING -> HealthState.PROGRESSING to stringResource(Res.string.write_step_settling, host)
         FollowStep.BACK -> HealthState.HEALTHY to stringResource(Res.string.write_step_back, host)
-        FollowStep.OFF -> HealthState.SUSPENDED to stringResource(Res.string.write_step_off, host)
+        // What brings it back stands above for the demo, and is not someone's hand.
+        FollowStep.OFF ->
+            HealthState.SUSPENDED to stringResource(if (demo) Res.string.write_demo_step_off else Res.string.write_step_off, host)
         FollowStep.MAYBE_OFF -> HealthState.UNKNOWN to stringResource(Res.string.write_step_maybe_off, host)
         FollowStep.UNCONFIRMED -> HealthState.UNKNOWN to stringResource(Res.string.write_step_unconfirmed, host)
     }

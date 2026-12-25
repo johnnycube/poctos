@@ -120,17 +120,27 @@ class MachineWritesUiTest {
         }
     }
 
-    /** The sheet says that a machine stays off until someone powers it on; in the demo nobody can, and it comes back. */
+    /** A real machine stays off until someone powers it on; in the demo nobody can, so neither view says that it takes someone. */
     @Test
     fun aShutdownInTheDemoSaysThatTheMachineComesBack() = runDesktopComposeUiTest(width = 400, height = 900) {
         val words = "This is the demo. No machine is touched. A demo machine starts again by itself after three minutes."
         var state by mutableStateOf(WriteSamples.demoShutdown)
         setContent { PoctosTheme(ThemeVariant.DARK) { MachineWriteOverlay(state, { intents += it }, OverlayPlacement.BOTTOM_SHEET) } }
         onNodeWithText(words).assertExists()
-        runOnIdle { state = WriteSamples.demoShutdown.copy(sheet = null, progress = WriteSamples.off.progress) }
+        onNodeWithText("Shut down demo-worker-1 (192.0.2.21) of demo. Its pods stop and it powers off.").assertExists()
+        onNodeWithText("powers it on", substring = true).assertDoesNotExist()
+        runOnIdle { state = WriteSamples.demoOff }
         onNodeWithText(words).assertExists()
+        onNodeWithText("No answer from demo-worker-1 for 30 seconds, so it is probably off.").assertExists()
+        onNodeWithText("Power it on", substring = true).assertDoesNotExist()
         runOnIdle { state = WriteSamples.shutdown }
         onNodeWithText("starts again by itself", substring = true).assertDoesNotExist()
+        onNodeWithText(
+            "It stays off until someone powers it on, at the machine, its BMC or its hypervisor.",
+            substring = true,
+        ).assertExists()
+        runOnIdle { state = WriteSamples.off }
+        onNodeWithText("Power it on to bring it back.", substring = true).assertExists()
     }
 
     @Test

@@ -345,7 +345,7 @@ class MachinesUiTest {
                 val title = place("the title", onNodeWithTag(MachineTags.TITLE, useUnmergedTree = true))
                 val autoRefresh = place(
                     "the auto refresh choice",
-                    onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true, useUnmergedTree = true),
+                    onNodeWithContentDescription("Every 30 s: refresh ", substring = true, useUnmergedTree = true),
                 )
                 val refresh = place("refresh", onNodeWithTag(MachineTags.REFRESH, useUnmergedTree = true))
                 val address = place("the address", onNodeWithText(sample.route.node, substring = true, useUnmergedTree = true))
@@ -375,9 +375,9 @@ class MachinesUiTest {
                 }
             }
         }
-        onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true).assertIsSelected().performClick()
+        onNodeWithContentDescription("Every 30 s: refresh ", substring = true).assertIsSelected().performClick()
         machine = true
-        onNodeWithContentDescription("every 30 seconds while this screen is open", substring = true).assertIsSelected().performClick()
+        onNodeWithContentDescription("Every 30 s: refresh ", substring = true).assertIsSelected().performClick()
         assertEquals(listOf(MembersIntent.AutoRefresh(false), MachineIntent.AutoRefresh(false)), intents)
     }
 

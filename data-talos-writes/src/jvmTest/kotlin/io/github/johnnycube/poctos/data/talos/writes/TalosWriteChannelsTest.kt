@@ -9,10 +9,13 @@ import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.domain.model.TalosRole
 import io.github.johnnycube.poctos.domain.model.WriteResult
 import io.github.johnnycube.poctos.domain.testing.FakeClusterRepository
+import io.github.johnnycube.poctos.domain.testing.FakeClusterSessions
+import io.github.johnnycube.poctos.domain.testing.FakeCredentialVault
 import io.github.johnnycube.poctos.domain.testing.FakeReauth
 import io.github.johnnycube.poctos.domain.testing.Fixtures
 import io.github.johnnycube.poctos.domain.testing.TestTime
 import io.github.johnnycube.poctos.domain.testing.TestWriteAuthority
+import io.github.johnnycube.poctos.domain.usecase.cluster.RemoveCluster
 import io.github.johnnycube.poctos.domain.write.OpenWriteWindow
 import io.github.johnnycube.poctos.domain.write.ReauthPurpose
 import io.github.johnnycube.poctos.domain.write.WriteTicket
@@ -248,6 +251,18 @@ class TalosWriteChannelsTest {
         assertEquals(WriteResult.NotSent(NotSentReason.LAPSED), send(ticket()))
         talos.onUnreachable = { time.advanceBy(WriteWindow.TICKET_LIFETIME) }
         assertEquals(WriteResult.NotSent(NotSentReason.LAPSED), send(ticket()))
+        assertTrue(calls.isEmpty())
+    }
+
+    /** The channel's own word on it, whatever the domain checked before: a ticket of a removed cluster is worth nothing. */
+    @Test
+    fun aTicketOfAClusterThatWasRemovedSendsNothing() = runTest {
+        val ticket = ticket()
+        val sessions = FakeClusterSessions()
+        RemoveCluster(clusters, FakeCredentialVault(), sessions, authority.window)(lab.id)
+        val connection = FakeConnection(talos)
+        assertEquals(WriteResult.NotSent(NotSentReason.TICKET_REFUSED), send(ticket, connection))
+        assertEquals(0, connection.reads, "refused before the client is read")
         assertTrue(calls.isEmpty())
     }
 
