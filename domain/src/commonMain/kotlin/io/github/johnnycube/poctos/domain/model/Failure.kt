@@ -39,6 +39,9 @@ sealed interface TalosFailure {
     /** The vault key needs a PIN, pattern or password, and the device has none. */
     data object NoScreenLock : TalosFailure
 
+    /** The device has no secure hardware for keys, and the app accepts no others. No try and no reset changes that. */
+    data object SoftwareKeysOnly : TalosFailure
+
     /** Android takes no more tries for now, or none before the phone itself was unlocked. It says nothing about the key. */
     data object TooManyTries : TalosFailure
 

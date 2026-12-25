@@ -122,6 +122,7 @@ class LoadMembers(private val sessions: ClusterSessions, private val clusters: C
             is TalosFailure.ServerNameMismatch, is TalosFailure.TlsVersionUnsupported -> true
             TalosFailure.VaultLocked, TalosFailure.AuthenticationCancelled, TalosFailure.VaultKeyInvalidated, TalosFailure.VaultDamaged,
             TalosFailure.ClientKeyUnreadable, TalosFailure.VaultFileUnavailable, TalosFailure.KeystoreUnavailable,
+            TalosFailure.SoftwareKeysOnly,
             TalosFailure.NoScreenLock, TalosFailure.TooManyTries, TalosFailure.PromptClosed, TalosFailure.ResetIncomplete,
             is TalosFailure.LocalNetworkDenied, is TalosFailure.UnknownCluster, is TalosFailure.InvalidTalosconfig,
             is TalosFailure.InvalidEndpoint,

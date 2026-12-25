@@ -144,12 +144,22 @@ class KeystoreWrappingKeyTest {
         assertTrue(entry.deleted)
     }
 
+    /** It is not known to be in software, so nobody is told so; the next call makes another key. */
+    @Test
+    fun `a key whose place Android does not tell is refused and deleted, as an error that may pass`() {
+        entry.level = null
+        assertFailsWith<StorageUnavailableException> { key().createCipher() }
+        assertTrue(entry.deleted)
+        entry.level = KeySecurityLevel.TRUSTED_ENVIRONMENT
+        key().createCipher()
+    }
+
     private fun software(): SecretKey = SecretKeySpec(ByteArray(32).also(SecureRandom()::nextBytes), "AES")
 
     private inner class FakeKeystoreEntry : KeystoreEntry {
         var key: SecretKey? = null
         var secure = true
-        var level = KeySecurityLevel.TRUSTED_ENVIRONMENT
+        var level: KeySecurityLevel? = KeySecurityLevel.TRUSTED_ENVIRONMENT
         var deleted = false
         val generated = mutableListOf<Boolean>()
         val loadErrors = ArrayDeque<Exception>()
@@ -173,7 +183,7 @@ class KeystoreWrappingKeyTest {
             return Cipher.getInstance("AES/GCM/NoPadding").apply { if (spec == null) init(mode, key) else init(mode, key, spec) }
         }
 
-        override fun levelOf(key: SecretKey): KeySecurityLevel = level
+        override fun levelOf(key: SecretKey): KeySecurityLevel? = level
 
         override fun delete() {
             deleted = true

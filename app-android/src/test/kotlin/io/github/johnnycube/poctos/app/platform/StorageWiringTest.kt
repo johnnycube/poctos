@@ -15,6 +15,7 @@ import android.database.sqlite.SQLiteReadOnlyDatabaseException
 import android.database.sqlite.SQLiteTableLockedException
 import androidx.test.core.app.ApplicationProvider
 import io.github.johnnycube.poctos.data.db.SqlLocalDatabase
+import io.github.johnnycube.poctos.data.vault.InsecureKeystoreException
 import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.StorageUnavailableException
 import io.github.johnnycube.poctos.data.vault.WrappingKeyInvalidatedException
@@ -89,6 +90,17 @@ class StorageWiringTest {
             SQLiteException("no such column"),
             IllegalStateException("a migration"),
         ).forEach { error -> assertFalse(files.mayPass(error), "$error") }
+    }
+
+    /** No try and no new database gives the device other hardware. */
+    @Test
+    fun `software keys last, and are told apart from a broken database`() {
+        val files = Storage.databaseFiles(context)
+        val software = InsecureKeystoreException("software")
+        assertFalse(files.mayPass(software))
+        assertTrue(files.softwareKeysOnly(software))
+        listOf(StorageUnavailableException("no answer"), SQLiteException("no such column"), IOException("disk"))
+            .forEach { error -> assertFalse(files.softwareKeysOnly(error), "$error") }
     }
 
     /** Only Android's own words for a lost key delete anything. In other words it deletes nothing, but there is a way out. */

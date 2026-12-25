@@ -44,8 +44,9 @@ internal fun DatabaseGate(
     var asking by rememberSaveable { mutableStateOf(false) }
     var triedIn by rememberSaveable { mutableStateOf<Long?>(null) }
     // What failed stays on the screen while the next try runs.
-    var mayPass by remember { mutableStateOf<Boolean?>(null) }
-    val broken = (state as? DatabaseState.Failed)?.mayPass == false
+    var lastFailure by remember { mutableStateOf<DatabaseState.Failed?>(null) }
+    val broken = state == DatabaseState.Failed(mayPass = false)
+    val failure = state as? DatabaseState.Failed ?: lastFailure
     val listLost by database.listLost.collectAsStateWithLifecycle()
     LaunchedEffect(database, unlockedPeriod) {
         if (triedIn != unlockedPeriod) {
@@ -56,12 +57,13 @@ internal fun DatabaseGate(
         // A restored screen finds it closed. And a reset and the unlock after it can both be done before this left the screen.
         database.state.collect { if (it == DatabaseState.Deleted || it == DatabaseState.Closed) database.open() }
     }
-    LaunchedEffect(state) { (state as? DatabaseState.Failed)?.let { mayPass = it.mayPass } }
+    LaunchedEffect(state) { (state as? DatabaseState.Failed)?.let { lastFailure = it } }
     LaunchedEffect(broken) { if (!broken) asking = false }
     BackHandler(enabled = asking && broken) { asking = false }
     DatabaseScreen(
         DatabaseScreenState(
-            mayPass = (state as? DatabaseState.Failed)?.mayPass ?: mayPass,
+            mayPass = failure?.mayPass,
+            softwareKeys = failure?.softwareKeys == true,
             opening = state !is DatabaseState.Failed,
             asking = asking && broken,
             listLost = listLost,

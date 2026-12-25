@@ -22,6 +22,7 @@ import io.github.johnnycube.poctos.ui.resources.failure_prompt_closed
 import io.github.johnnycube.poctos.ui.resources.failure_protocol
 import io.github.johnnycube.poctos.ui.resources.failure_reset_incomplete
 import io.github.johnnycube.poctos.ui.resources.failure_server
+import io.github.johnnycube.poctos.ui.resources.failure_software_keys
 import io.github.johnnycube.poctos.ui.resources.failure_timeout
 import io.github.johnnycube.poctos.ui.resources.failure_timeout_advice
 import io.github.johnnycube.poctos.ui.resources.failure_timeout_short
@@ -57,6 +58,7 @@ fun failureText(failure: TalosFailure): String = when (failure) {
     TalosFailure.ClientKeyUnreadable -> stringResource(Res.string.failure_client_key)
     TalosFailure.VaultFileUnavailable -> stringResource(Res.string.failure_vault_file)
     TalosFailure.KeystoreUnavailable -> stringResource(Res.string.failure_keystore)
+    TalosFailure.SoftwareKeysOnly -> stringResource(Res.string.failure_software_keys)
     TalosFailure.NoScreenLock -> stringResource(Res.string.failure_no_screen_lock)
     TalosFailure.TooManyTries -> stringResource(Res.string.failure_too_many_tries)
     TalosFailure.PromptClosed -> stringResource(Res.string.failure_prompt_closed)

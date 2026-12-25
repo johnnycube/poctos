@@ -44,6 +44,19 @@ class DatabaseScreenUiTest {
             assertEquals(listOf<DatabaseIntent>(DatabaseIntent.TryAgain), intents)
         }
 
+    /** Starting over would need the same hardware, so it is not offered, not even by a question that was open. */
+    @Test
+    fun `software keys are named and nothing can be deleted for them`() {
+        val state = DatabaseScreenState(mayPass = false, softwareKeys = true, asking = true)
+        ScreenshotMatrix.render(compact, content = { DatabaseScreen(state, intents::add) }) {
+            onNodeWithText(SOFTWARE_KEYS).assertExists()
+            onNodeWithTag(DatabaseTags.START_OVER).assertDoesNotExist()
+            onNodeWithTag(DatabaseTags.CONFIRM_START_OVER).assertDoesNotExist()
+            onNodeWithTag(DatabaseTags.TRY_AGAIN).performClick()
+            assertEquals(listOf<DatabaseIntent>(DatabaseIntent.TryAgain), intents)
+        }
+    }
+
     @Test
     fun `starting over needs a yes`() {
         var state by mutableStateOf(DatabaseScreenState(mayPass = false))
@@ -172,3 +185,6 @@ class DatabaseScreenUiTest {
         assertEquals<List<ShellIntent>>(List(2) { ShellIntent.AcknowledgeListLoss }, said)
     }
 }
+
+private const val SOFTWARE_KEYS =
+    "This device keeps keys in software only. poctos needs secure hardware to protect your credentials, so it cannot run here."

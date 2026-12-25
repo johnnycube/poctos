@@ -47,7 +47,7 @@ class ResetApp(
 
 /**
  * Whether the unlocked app may start over now: only while the last try to open the database says that the next one cannot
- * work either. Not while a try runs, which may open it. Asked when the user said yes, as the question may have stood there
+ * work either, and a new database could. Not while a try runs, which may open it. Asked when the user said yes, as the question may have stood there
  * while that changed. The lock screen's reset does not ask: the vault is its reason, and the database is not open there.
  */
 @Inject

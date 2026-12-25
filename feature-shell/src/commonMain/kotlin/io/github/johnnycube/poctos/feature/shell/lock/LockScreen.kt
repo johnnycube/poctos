@@ -53,6 +53,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.lock_unlocking
 import io.github.johnnycube.poctos.ui.chips.PrimaryButton
 import io.github.johnnycube.poctos.ui.chips.SecondaryButton
 import io.github.johnnycube.poctos.ui.chips.pressedOnlyWhereItStood
+import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.icons.PoctosIcons
 import io.github.johnnycube.poctos.ui.keys.focusBackAfter
 import io.github.johnnycube.poctos.ui.text.scaledLikeText
@@ -73,6 +74,9 @@ enum class LockFailure(val offersReset: Boolean) {
 
     /** The file gave no answer. That says nothing about the vault, so it must not suggest a reset. */
     FILE_UNAVAILABLE(offersReset = false),
+
+    /** The device has no secure hardware for keys. A reset would delete the clusters and change nothing. */
+    SOFTWARE_KEYS(offersReset = false),
     KEY_INVALIDATED(offersReset = true),
     DAMAGED(offersReset = true),
     RESET_INCOMPLETE(offersReset = true),
@@ -89,6 +93,7 @@ enum class LockFailure(val offersReset: Boolean) {
             TalosFailure.TooManyTries -> TOO_MANY_TRIES
             TalosFailure.PromptClosed -> PROMPT_CLOSED
             TalosFailure.VaultFileUnavailable -> FILE_UNAVAILABLE
+            TalosFailure.SoftwareKeysOnly -> SOFTWARE_KEYS
             TalosFailure.VaultKeyInvalidated -> KEY_INVALIDATED
             TalosFailure.VaultDamaged -> DAMAGED
             TalosFailure.ResetIncomplete -> RESET_INCOMPLETE
@@ -171,19 +176,18 @@ fun LockScreen(
             Text(stringResource(Res.string.lock_body), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
             state.failure?.let { failure ->
                 Text(
-                    stringResource(
-                        when (failure) {
-                            LockFailure.CANCELLED -> Res.string.lock_failed_cancelled
-                            LockFailure.NO_SCREEN_LOCK -> Res.string.lock_failed_no_screen_lock
-                            LockFailure.TOO_MANY_TRIES -> Res.string.lock_failed_tries
-                            LockFailure.PROMPT_CLOSED -> Res.string.lock_failed_prompt_closed
-                            LockFailure.FILE_UNAVAILABLE -> Res.string.lock_failed_file
-                            LockFailure.KEY_INVALIDATED -> Res.string.lock_failed_invalidated
-                            LockFailure.DAMAGED -> Res.string.lock_failed_damaged
-                            LockFailure.RESET_INCOMPLETE -> Res.string.lock_failed_reset
-                            LockFailure.FAILED -> Res.string.lock_failed
-                        },
-                    ),
+                    when (failure) {
+                        LockFailure.CANCELLED -> stringResource(Res.string.lock_failed_cancelled)
+                        LockFailure.NO_SCREEN_LOCK -> stringResource(Res.string.lock_failed_no_screen_lock)
+                        LockFailure.TOO_MANY_TRIES -> stringResource(Res.string.lock_failed_tries)
+                        LockFailure.PROMPT_CLOSED -> stringResource(Res.string.lock_failed_prompt_closed)
+                        LockFailure.FILE_UNAVAILABLE -> stringResource(Res.string.lock_failed_file)
+                        LockFailure.SOFTWARE_KEYS -> failureText(TalosFailure.SoftwareKeysOnly)
+                        LockFailure.KEY_INVALIDATED -> stringResource(Res.string.lock_failed_invalidated)
+                        LockFailure.DAMAGED -> stringResource(Res.string.lock_failed_damaged)
+                        LockFailure.RESET_INCOMPLETE -> stringResource(Res.string.lock_failed_reset)
+                        LockFailure.FAILED -> stringResource(Res.string.lock_failed)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (failure == LockFailure.CANCELLED) colors.text else colors.status(HealthState.FAILED),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

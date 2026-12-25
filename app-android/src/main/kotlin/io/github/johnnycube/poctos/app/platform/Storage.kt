@@ -7,6 +7,7 @@ import io.github.johnnycube.poctos.data.db.SqlCipherDatabases
 import io.github.johnnycube.poctos.data.db.SqlLocalDatabase
 import io.github.johnnycube.poctos.data.vault.AtomicFiles
 import io.github.johnnycube.poctos.data.vault.DatabaseKeyStore
+import io.github.johnnycube.poctos.data.vault.InsecureKeystoreException
 import io.github.johnnycube.poctos.data.vault.KeyUnreadableException
 import io.github.johnnycube.poctos.data.vault.KeystoreWrappingKey
 import io.github.johnnycube.poctos.data.vault.SoftwareKeyPolicy
@@ -105,6 +106,9 @@ internal class KeyedDatabaseFiles(
     override fun mayPass(error: Throwable): Boolean = when (error) {
         is KeyUnreadableException -> false
         is StorageUnavailableException, is IOException -> true
+        is InsecureKeystoreException -> false
         else -> database.mayPass(error)
     }
+
+    override fun softwareKeysOnly(error: Throwable): Boolean = error is InsecureKeystoreException
 }

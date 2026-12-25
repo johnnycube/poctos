@@ -164,11 +164,13 @@ list. If one of them failed, you see that failure instead.
 The import names the reason, for example a key that does not belong to the certificate, an encrypted key, or a
 certificate that the context's CA did not issue. See [Add a cluster](../add-cluster/#choose-contexts).
 
-## The app stops at the lock screen on the emulator
+## "This device keeps keys in software only."
 
-Release builds refuse a Keystore that lives in software instead of secure hardware, and the Android emulator only
-has such a Keystore. Use a real device. Builds from source in debug mode accept the emulator and warn about it on
-the lock screen.
+poctos protects your credentials with a key in the secure hardware of the phone, and this device has none that Android can
+use. A release of poctos cannot run there. Neither another try nor a reset helps, so poctos offers no reset. Nothing was
+deleted. Use another device.
+
+The Android emulator is such a device. Builds from source in debug mode accept it and warn about it on the lock screen.
 
 ## poctos does not work without a screen lock
 
@@ -224,4 +226,4 @@ Reboot and shut down, yes, with an `os:operator` or `os:admin` certificate, insi
 
 ## Does poctos send data anywhere?
 
-Only to the Talos machines you import. See [Privacy](/privacy/).
+Only to the Talos machines you import. See the [privacy policy](/privacy/).

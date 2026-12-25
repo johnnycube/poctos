@@ -32,6 +32,7 @@ class SweepBehindAFailureTest {
             DatabaseState.Opening,
             DatabaseState.Failed(mayPass = true),
             DatabaseState.Failed(mayPass = false),
+            DatabaseState.Failed(mayPass = false, softwareKeys = true),
         ).forEach { state ->
             val states = MutableStateFlow(state)
             val database = object : LocalDatabase by FakeLocalDatabase() {

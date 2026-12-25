@@ -131,7 +131,7 @@ class AboutUiTest {
     fun aKeyboardReachesTheLinksInOrder() {
         val intents = mutableListOf<AboutIntent>()
         ScreenshotMatrix.render(compact, content = { AboutScreen(state, intents::add) }) {
-            repeat(6) {
+            repeat(WebLink.entries.size + 2) {
                 onRoot().performKeyInput { pressKey(Key.Tab) }
                 waitForIdle()
                 onRoot().performKeyInput { pressKey(Key.Enter) }

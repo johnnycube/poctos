@@ -208,6 +208,7 @@ the tag is signed by a key of both files and is the same tag on GitHub; and the 
    characters at most), `README.md` says what the release contains, and `gradle/libs.versions.toml` names the talos-kmp
    release the app was tested against. The listing for the stores lies beside the changelogs: `title.txt`, `short_description.txt`,
    `full_description.txt` and `images/featureGraphic.png`, a picture of 1024 x 500 pixels that Google Play asks for.
+   The screenshots and their descriptions are made as `branding/README.md`, "Screenshots of a store listing", says.
    `tools/check-release.py` checks most of this, the listing and its picture too; the workflow refuses a tag that it refuses.
 
    A new minor or major version also needs its guide on the website, in the same commit: see "The website" below. A patch

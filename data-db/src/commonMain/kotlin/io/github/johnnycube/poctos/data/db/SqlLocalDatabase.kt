@@ -34,6 +34,9 @@ interface DatabaseFiles {
 
     /** Whether [error], thrown by [open] or by the first statements, can be gone at the next try. */
     fun mayPass(error: Throwable): Boolean
+
+    /** Whether [error] says that the device has no secure hardware for the key. Then nothing of the app can help. */
+    fun softwareKeysOnly(error: Throwable): Boolean
 }
 
 /** [LocalDatabase] on [files]. The adapters share [database], which is usable while [state] is open. */
@@ -62,7 +65,7 @@ class SqlLocalDatabase(private val files: DatabaseFiles, private val context: Co
                     // A library that does not load is an Error, and ends in the same screen. The list may be gone already:
                     // after a lost key the new one can fail.
                     mutableListLost.value = files.listLost()
-                    DatabaseState.Failed(files.mayPass(e))
+                    DatabaseState.Failed(files.mayPass(e), files.softwareKeysOnly(e))
                 }
             }
         }

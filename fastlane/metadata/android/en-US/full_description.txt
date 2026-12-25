@@ -1,5 +1,7 @@
 poctos is an admin browser for Talos Linux clusters on a phone or a tablet. When a node is in trouble, you see what it says without carrying a key that could wipe the cluster. It reads the machines through the Talos API (apid), and changes a machine only to reboot or shut it down, inside a write window.
 
+Try it without a cluster: the demo cluster is made up and sends nothing.
+
 poctos can reboot and shut down real machines. You are responsible for what you do with it. Try it on a non-production cluster first, and use a read-only (os:reader) talosconfig unless you need more.
 
 <b>What it does</b>
@@ -9,7 +11,6 @@ poctos can reboot and shut down real machines. You are responsible for what you 
 * One machine: status and unmet conditions, Talos version, memory and load, services with the unhealthy ones on top, etcd, disks, mounts and network.
 * Logs of a service and of the kernel, followed as they are written, with pause, filter and wrap. Lines stay in memory only.
 * Reboot and shut down one machine, with an os:operator or os:admin certificate, inside a 10-minute write window that strong biometrics (fingerprint, or face where the phone counts it as strong) or the screen lock opens, after you typed the machine's hostname. poctos refuses when it would cost etcd its quorum, and when it cannot tell.
-* Open in pock8s: hands the address of the cluster's Kubernetes API, and nothing else, to pock8s, the sibling app for Kubernetes. pock8s cannot be downloaded by everybody yet.
 * Phones and tablets, light and dark, large fonts, TalkBack, hardware keyboard and mouse.
 
 <b>How it keeps your cluster safe</b>
@@ -22,7 +23,6 @@ poctos can reboot and shut down real machines. You are responsible for what you 
 <b>What it does not do</b>
 
 * No upgrade, reset or change of the machine configuration.
-* No Kubernetes view; that is pock8s, which is not public yet.
 * No sign-in through Omni; a talosconfig with a client certificate works.
 * No export of your clusters: on a new phone you import your talosconfigs again.
 
@@ -36,6 +36,8 @@ poctos can reboot and shut down real machines. You are responsible for what you 
 * Biometrics, and fingerprint for older Android: to unlock the app and the vault.
 
 poctos needs Android 11 or newer, a screen lock, and a Keystore in secure hardware.
+
+An install from Google Play and one from GitHub cannot update each other. To change, uninstall poctos first; that deletes its clusters.
 
 poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Labs or the Kubernetes project. Talos, Talos Linux and Sidero are trademarks of Sidero Labs, Inc. Kubernetes is a registered trademark of The Linux Foundation.
 

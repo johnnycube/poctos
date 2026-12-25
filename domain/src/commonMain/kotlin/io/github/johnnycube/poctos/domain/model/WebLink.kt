@@ -7,6 +7,7 @@ package io.github.johnnycube.poctos.domain.model
  */
 enum class WebLink(val url: String) {
     WEBSITE("https://poctos.johanneskueber.com"),
+    PRIVACY("https://poctos.johanneskueber.com/privacy/"),
     SOURCE("https://github.com/johnnycube/poctos"),
     LIBRARY("https://github.com/johnnycube/talos-kmp"),
     AUTHOR("https://johanneskueber.com"),

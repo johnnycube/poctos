@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The app has one way to the web: `AndroidWebBrowser`, which takes a `WebLink`, one of four fixed addresses (spec, "About
+ * The app has one way to the web: `AndroidWebBrowser`, which takes a `WebLink`, one of five fixed addresses (spec, "About
  * and its links"; `OpenWebLinkTest` holds the list). No other main code, Kotlin or Java, may name a way to open or to
  * request an address, nor one of the author's or GitHub's, and only the listed files start an activity at all. These
  * are word lists over the sources, not a proof: a way under a name they lack, an alias or reflection is left to review.

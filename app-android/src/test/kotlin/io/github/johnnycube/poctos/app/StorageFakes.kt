@@ -10,6 +10,7 @@ import io.github.johnnycube.poctos.data.vault.KeySecurityLevel
 import io.github.johnnycube.poctos.data.vault.StorageUnavailableException
 import io.github.johnnycube.poctos.data.vault.WrappingKey
 import io.github.johnnycube.poctos.data.vault.WrappingKeyInvalidatedException
+import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
@@ -19,7 +20,7 @@ import javax.crypto.spec.SecretKeySpec
 /** The Keystore key of the database, in software. Each of [errors] is thrown once. */
 class SoftwareDatabaseKey : WrappingKey {
     private var key: SecretKey? = null
-    val errors = ArrayDeque<StorageUnavailableException>()
+    val errors = ArrayDeque<GeneralSecurityException>()
     var failingCreates = 0
 
     override fun createCipher(): Cipher {

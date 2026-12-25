@@ -87,7 +87,7 @@ menu:
   main:
     - { name: Docs, pageRef: /docs, weight: 1 }
     - { name: Security, pageRef: /security, weight: 2 }
-    - { name: Privacy, pageRef: /privacy, weight: 3 }
+    - { name: Privacy policy, pageRef: /privacy, weight: 3 }
     - { name: Releases, pageRef: /releases, weight: 4 }
     - { name: Search, weight: 5, params: { type: search } }
     - { name: GitHub, weight: 6, url: "https://github.com/johnnycube/poctos", params: { icon: github } }

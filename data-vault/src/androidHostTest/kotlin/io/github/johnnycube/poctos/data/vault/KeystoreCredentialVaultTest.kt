@@ -145,6 +145,15 @@ class KeystoreCredentialVaultTest {
         assertEquals(1, key.created)
     }
 
+    /** A phone without secure hardware: no reset can help there, so the reason has a name of its own. */
+    @Test
+    fun `a device with software keys only is told so and nothing is written`() = runTest {
+        key.errors += InsecureKeystoreException("software")
+        assertEquals(Outcome.Failure(TalosFailure.SoftwareKeysOnly), vault().unlock())
+        assertTrue(authenticator.prompts.isEmpty())
+        assertFalse(file.exists())
+    }
+
     @Test
     fun `an error of the cipher after the prompt is a failure and no crash`() = runTest {
         vault().unlock()
@@ -322,7 +331,9 @@ class KeystoreCredentialVaultTest {
         vault.put(lab, identity)
         vault.lock()
         vault.delete(lab)
+        val before = file.readBytes()
         vault.delete(lab)
+        assertContentEquals(before, file.readBytes(), "what is not there changes nothing")
         vault.unlock()
         assertEquals(Outcome.Failure(TalosFailure.ClientKeyUnreadable), vault.get(lab))
     }

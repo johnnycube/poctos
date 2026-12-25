@@ -135,9 +135,14 @@ class KeystoreWrappingKey internal constructor(
     override fun createCipher(): Cipher = keystoreAnswer {
         val key = generate()
         // Read now: a key whose place is not known is not used, and the next call makes another one.
-        if (!isAcceptable(entry.levelOf(key), softwareKeys)) {
+        val level = entry.levelOf(key)
+        if (!isAcceptable(level, softwareKeys)) {
             entry.delete()
-            throw InsecureKeystoreException("the keystore offers only software keys")
+            throw if (level == KeySecurityLevel.SOFTWARE) {
+                InsecureKeystoreException("the keystore offers only software keys")
+            } else {
+                StorageUnavailableException("the keystore did not say where the key is")
+            }
         }
         entry.cipher(Cipher.ENCRYPT_MODE, key, null)
     }

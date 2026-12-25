@@ -10,18 +10,19 @@ weight: 14
 Open **About** at the foot of Home. It is there with clusters and without. Back, the arrow or Esc leaves it.
 
 It shows the version of poctos you have installed, warns what poctos can do to your machines, says why poctos exists,
-what its library talos-kmp is and who makes it, and ends with four links and **Licences**. The text is the same as on [About](/about/) on this website.
+what its library talos-kmp is and who makes it, and ends with five links and **Licences**. The text is the same as on [About](/about/) on this website.
 
-{{< screenshot src="feature-shell/about-page/compact-light.png" alt="The About screen on a phone: poctos with its version, the warning that it can reboot and shut down real machines, why it exists, the library, who makes it, four links with their addresses, and Licences" caption="About, scrolled out to its full length" >}}
+{{< screenshot src="feature-shell/about-page/compact-light.png" alt="The About screen on a phone: poctos with its version, the warning that it can reboot and shut down real machines, why it exists, the library, who makes it, five links with their addresses, and Licences" caption="About, scrolled out to its full length" >}}
 
 ### The links
 
-A link opens in your browser, or in the app you let open such addresses. There are four, they are fixed in the app, and
+A link opens in your browser, or in the app you let open such addresses. There are five, they are fixed in the app, and
 each shows its whole address:
 
 | Link | Address |
 | --- | --- |
 | Guide and website | `poctos.johanneskueber.com` |
+| Privacy policy | `poctos.johanneskueber.com/privacy/` |
 | Source code | `github.com/johnnycube/poctos` |
 | The library | `github.com/johnnycube/talos-kmp` |
 | About the author | `johanneskueber.com` |

@@ -1,7 +1,10 @@
 ---
-title: Privacy
-description: "What poctos and this website collect: the app nothing about you, the website's server a shortened IP address, kept for 30 days."
+title: Privacy policy
+description: "The privacy policy of poctos and this website: the app collects nothing about you, the website's server logs a shortened IP address for 30 days."
 ---
+
+This is the privacy policy of the Android app poctos and of this website. poctos is made by Johannes Küber. For questions about it,
+write to the contact on the [imprint page](https://johanneskueber.com/imprint/).
 
 ## The app
 
@@ -9,9 +12,11 @@ poctos collects nothing about you and sends nothing to the project.
 
 - There is no account, no analytics, no telemetry, no crash upload and no server of the project that the app talks
   to.
-- The app connects only to the Talos machines of the talosconfigs you import.
-- **About** has four links: this website, the source code of poctos and of its library on GitHub, and the author's
-  website. Only when you tap one, poctos hands its address to your browser, or to another app that you let open
+- The app connects only to the Talos machines of the talosconfigs you import. Every connection is encrypted with TLS 1.3 and
+  accepts only a machine whose certificate comes from the CA in your talosconfig.
+- The [demo cluster](/docs/demo/) is made up and answers inside the app. It sends nothing.
+- **About** has five links: this website, this privacy policy, the source code of poctos and of its library on GitHub, and
+  the author's website. Only when you tap one, poctos hands its address to your browser, or to another app that you let open
   such links, and nothing else. poctos itself loads nothing from it. The app that opens it may learn from Android that
   poctos opened the address, and the site you visit has its own policy.
 - The app can see whether one other app is on your phone, pock8s, and who signed it. It can see no other app. Only
@@ -32,8 +37,16 @@ poctos collects nothing about you and sends nothing to the project.
   scanned QR code is read from the camera picture on the phone; no picture is saved.
 - Android backup and device transfer are off, so none of this goes into a cloud backup.
 
-Removing a cluster deletes its settings and its credentials from the device. Uninstalling the app deletes
-everything.
+### Retention and deletion
+
+What poctos stores is on your phone alone. You decide how long it stays:
+
+- Removing a cluster deletes its settings and its credentials from the phone.
+- **Reset vault** or **Start over**, which poctos offers when its vault or its database cannot be opened, deletes all clusters,
+  their credentials and the log of your writes.
+- Uninstalling poctos, or clearing its storage in Android's settings, deletes everything.
+
+The project has none of this data, so there is nothing that it could show you, hand on or delete.
 
 ### Permissions
 
@@ -44,12 +57,16 @@ everything.
 | Network state | Seeing whether a VPN carries a LAN address |
 | Camera | Scanning a talosconfig QR code; asked only when you choose that source. Pictures are read on the phone and never stored |
 | Hide overlay windows | Hiding other apps' overlays while poctos is in front |
-| Biometrics | Unlocking the app and the vault |
+| Biometrics, and fingerprint for older Android | Unlocking the app and the vault |
 
 ## Downloads
 
 The APKs are hosted on GitHub Releases. When you download a release, or when Obtainium checks for updates, GitHub
 serves the files under [GitHub's own privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+If you install poctos from Google Play, Google handles the download, the updates and what it learns from them under its own
+privacy policy. If you let Android share usage and diagnostics data, Google also records crashes, freezes and similar
+measurements of apps and shows them to their developers in summary. poctos has no part in this and adds nothing to it.
 
 ## This website
 

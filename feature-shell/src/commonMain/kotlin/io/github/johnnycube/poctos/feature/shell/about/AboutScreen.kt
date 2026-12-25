@@ -52,6 +52,7 @@ import io.github.johnnycube.poctos.feature.shell.resources.about_library_body
 import io.github.johnnycube.poctos.feature.shell.resources.about_library_title
 import io.github.johnnycube.poctos.feature.shell.resources.about_link_author
 import io.github.johnnycube.poctos.feature.shell.resources.about_link_library
+import io.github.johnnycube.poctos.feature.shell.resources.about_link_privacy
 import io.github.johnnycube.poctos.feature.shell.resources.about_link_source
 import io.github.johnnycube.poctos.feature.shell.resources.about_link_website
 import io.github.johnnycube.poctos.feature.shell.resources.about_links_title
@@ -171,6 +172,7 @@ private fun Paragraph(text: StringResource) {
 
 private fun WebLink.sentence(): StringResource = when (this) {
     WebLink.WEBSITE -> Res.string.about_link_website
+    WebLink.PRIVACY -> Res.string.about_link_privacy
     WebLink.SOURCE -> Res.string.about_link_source
     WebLink.LIBRARY -> Res.string.about_link_library
     WebLink.AUTHOR -> Res.string.about_link_author

@@ -65,7 +65,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The app's one way to the web, the About screen's four links: what leaves the app, and what the app does meanwhile. On API
+ * The app's one way to the web, the About screen's links: what leaves the app, and what the app does meanwhile. On API
  * 30, like the other activity tests.
  */
 @RunWith(RobolectricTestRunner::class)

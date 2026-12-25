@@ -224,7 +224,7 @@ class KeystoreCredentialVault internal constructor(
         // The wrapped key was sealed by another key, or changed since.
         is AEADBadTagException -> TalosFailure.VaultDamaged
         is NoScreenLockException -> TalosFailure.NoScreenLock
-        is InsecureKeystoreException -> TalosFailure.Unexpected("this device has no hardware-backed keystore")
+        is InsecureKeystoreException -> TalosFailure.SoftwareKeysOnly
         else -> TalosFailure.KeystoreUnavailable
     }
 }

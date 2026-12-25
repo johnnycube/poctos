@@ -12,9 +12,10 @@ sealed interface DatabaseState {
 
     /**
      * Nothing was deleted. [mayPass] says that the next try can work as it is: the Keystore or the storage gave no answer.
-     * Otherwise the file is damaged, belongs to another key or could not be converted to this version of the app.
+     * Otherwise the file is damaged, belongs to another key or could not be converted to this version of the app, or
+     * [softwareKeys]: the device has no secure hardware for the key, which a new database would need as well.
      */
-    data class Failed(val mayPass: Boolean) : DatabaseState
+    data class Failed(val mayPass: Boolean, val softwareKeys: Boolean = false) : DatabaseState
 
     /** The user started over: there are no clusters until it is opened again. */
     data object Deleted : DatabaseState

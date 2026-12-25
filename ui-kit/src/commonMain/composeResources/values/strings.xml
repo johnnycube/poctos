@@ -51,6 +51,7 @@
     <string name="failure_client_key">poctos cannot read the client key of this cluster. Remove the cluster and import its talosconfig again.</string>
     <string name="failure_vault_file">The phone's storage gave no answer. Nothing was deleted. Try again, and free some space if it stays so.</string>
     <string name="failure_keystore">Android's key store gave no answer. Nothing was deleted. Try again.</string>
+    <string name="failure_software_keys">This device keeps keys in software only. poctos needs secure hardware to protect your credentials, so it cannot run here.</string>
     <string name="failure_no_screen_lock">poctos needs a screen lock on this phone. Set a PIN, a pattern or a password in Android's settings, then try again.</string>
     <string name="failure_too_many_tries">Too many tries. Wait a minute, or lock the phone and unlock it with your PIN, pattern or password. Then try again.</string>
     <string name="failure_prompt_closed">Android closed its prompt or could not show it. Try again.</string>

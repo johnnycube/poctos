@@ -1324,10 +1324,10 @@ pock8s's model, minus what does not apply to a Talos browser that is read-only b
 | Secrets in logs | Lines are never saved or logged, and kept in memory only while their route is on the stack; copies are flagged sensitive and cleared after 60 seconds or on lock, only while the clipboard still holds the app's clip; a clear that falls due while poctos cannot look at the clipboard runs at the window's next focus, or as the screen goes off while poctos is in front ("Clipboard") |
 | The talosconfig itself | Read once into memory; the clipboard is cleared after a paste; never stored whole, never in saved state, forgotten on lock. A picked file is read after the unlock, bounded, and its bytes zeroed ("Picked files"). A scanned QR code is decoded on the device, no frame is stored and each frame's copy and ZXing's byte copies are zeroed; the scan reaches the import only while unlocked ("QR import"). The code on the other screen is the key: the guide says to put only a read-only key in one, never to show it where others or a camera can see it, and to close it at once |
 | Cloud and device backups | Android backup and device transfer excluded for all app data |
-| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. CameraX adds a service, `androidx.camera.core.impl.MetadataHolderService`, disabled and not exported: it only carries CameraX's default configuration as metadata. One intent carries something of a cluster to another app, on a tap: to pock8s, whose signer is checked before every send, with the address of the cluster's Kubernetes API and nothing else ("Open in pock8s"). The four links of About hand a fixed https address to the browser, on a tap, and nothing else ("About and its links"). Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
+| Malicious app on the device | Only the launcher activity is exported, with an empty task affinity. The QR scanner is not exported and hands its text over in memory, never in an intent. CameraX adds a service, `androidx.camera.core.impl.MetadataHolderService`, disabled and not exported: it only carries CameraX's default configuration as metadata. One intent carries something of a cluster to another app, on a tap: to pock8s, whose signer is checked before every send, with the address of the cluster's Kubernetes API and nothing else ("Open in pock8s"). The five links of About hand a fixed https address to the browser, on a tap, and nothing else ("About and its links"). Overlays of other apps hidden on API 31+, obscured taps rejected on the lock screen. Cleartext refused by the network security config |
 | Hostile content from a machine | Hostnames, messages and alarms drawn as text through `UntrustedText`, never as markup, with a length cap. The Kubernetes address a machine names is read as a host and a port against an allow-list of characters before it is shown or handed to pock8s |
 | Data at rest | The database holds cluster metadata (name, endpoints, nodes, CA, roles, certificate expiry, key type) and the action log of writes. No key, no machine data |
-| Privacy | No analytics, no crash upload, no account; the app itself makes no request to a website, its links open in the browser with nothing sent along; release builds strip `android.util.Log` |
+| Privacy | No analytics, no crash upload, no account; the app itself makes no request to a website, its links open in the browser with nothing sent along, one of them the privacy policy; release builds strip `android.util.Log` |
 | Supply chain | Gradle dependency verification with SHA-256 for every artifact, talos-kmp included; actions pinned by SHA |
 
 Android 17's local network permission is asked, with an explanation, before the first connection to a host on the
@@ -1337,7 +1337,7 @@ LAN; a refusal shows "Grant access" or "Open settings" in place of the content.
 
 `About` shows, in this order: the name with the version of the installed package (`PackageInfo.versionName`, never typed),
 what poctos is, the warning that it can reboot and shut down real machines and comes without warranty, why it exists with
-the thanks to the makers of Talos Linux and the line that poctos is unofficial, the library talos-kmp, who makes poctos, four
+the thanks to the makers of Talos Linux and the line that poctos is unofficial, the library talos-kmp, who makes poctos, five
 links, and **Licences**. The text is the same on the website (`site/content/about.md`, without the version and the row of the
 licences). The warning also stands on the website's front page and in the README, the line that poctos is unofficial in
 the footer of every page of the website and in the README. The website has both only in `site/hugo.yaml`.
@@ -1347,13 +1347,16 @@ the foot of `SECURITY.md` and on the website's security and licences pages.
 
 The links are poctos's first way out to the web. What they may do:
 
-- **Fixed addresses.** `WebLink` is an enum of four: `https://poctos.johanneskueber.com`,
-  `https://github.com/johnnycube/poctos`, `https://github.com/johnnycube/talos-kmp` and `https://johanneskueber.com`. The
+- **Fixed addresses.** `WebLink` is an enum of five: `https://poctos.johanneskueber.com`,
+  `https://poctos.johanneskueber.com/privacy/`, `https://github.com/johnnycube/poctos`,
+  `https://github.com/johnnycube/talos-kmp` and `https://johanneskueber.com`. The
   port `WebBrowser` takes a `WebLink` and no string, so nothing from a machine, a talosconfig or a saved state can be
-  opened. `OpenWebLinkTest` pins the list; a fifth address is a decision. `WebLinkArchitectureTest` reads the
+  opened. `OpenWebLinkTest` pins the list; a sixth address is a decision. `WebLinkArchitectureTest` reads the
   Kotlin and Java main code for a list of words that open or request an address, for the four files that may start an
   activity, and for addresses of the author or GitHub. It is a word list, not a proof: a way under a name it lacks is
   left to review.
+- **The privacy policy** is one of them, because the app itself has to lead to it: Google Play asks for that, and somebody
+  who has the app must not have to look for it.
 - **Shown first.** Each row shows the whole address but for `https://`. The address is a link in the text, which a screen
   reader calls one; a touch counts on the whole row, and the keyboard reaches each link.
 - **Nothing sent along.** `AndroidWebBrowser` starts `ACTION_VIEW` with `BROWSABLE`, the address and
@@ -2276,11 +2279,18 @@ loss or on a first start. The prompt for the write window uses the vault's key a
 after one error a second time, and then into the TEE. A missing screen lock is asked of `KeyguardManager`, because Android throws
 the same exceptions for it as for a broken service.
 
+**No secure hardware.** A new key that Android reports as software backed is deleted and refused (`InsecureKeystoreException`), for
+both keys; only a debuggable build keeps it. That is neither a loss nor "no answer": no try and no reset gives the device other
+hardware. So both screens say it in the same words, "This device keeps keys in software only. poctos needs secure hardware to
+protect your credentials, so it cannot run here.", and offer the next try but no way to delete anything: the lock screen for
+the vault's key (`SoftwareKeysOnly`), the database's screen for its own (`DatabaseState.Failed.softwareKeys`). A key of which
+Android does not say where it is, is deleted and refused too, as "no answer", since nobody knows that it is in software.
+
 **The vault** deletes nothing by itself, also after a loss. Its unlock says which case it is, and the lock screen keeps
 **Unlock** as the first button. **Reset vault** stands below it after a lost key, a damaged file, a reset that did not finish, and
 an error of the Keystore or the prompt, which may pass but must not lock the user out for good. A file that gives no answer, a
-missing screen lock, too many tries, and a prompt that was cancelled, ran out of time or could not be shown offer no reset: they
-say nothing about the key.
+missing screen lock, a device without secure hardware, too many tries, and a prompt that was cancelled, ran out of time or could
+not be shown offer no reset: they say nothing about a key that is lost.
 
 Once the vault is open, the entry of a single cluster can still be missing or not decrypt. Then that cluster's screens say "poctos
 cannot read the client key of this cluster. Remove the cluster and import its talosconfig again." (`ClientKeyUnreadable`), with
@@ -2361,8 +2371,9 @@ OkHttp and Bouncy Castle, at the version in `gradle/libs.versions.toml`. Release
   through Omni.
 - **Distribution:** GitHub Releases with Obtainium is the first-class channel. GitHub builds each APK from its signed tag, and the
   maintainer signs it on their own computer (decision 0005). Google Play is next, with its own signing key and the same
-  package name; the release key is never handed to Google, so there are no updates across Play and the other channels.
-  F-Droid follows later, without a date, through reproducible builds and with the signature of the releases on GitHub.
+  package name; the release key is never handed to Google, so there are no updates across Play and the other channels
+  ([decision 0003](decisions/0003-google-play-with-its-own-key.md)). F-Droid follows later, without a date, through
+  reproducible builds and with the signature of the releases on GitHub.
 - **The repository is public** since shortly before v1.0.0. It was private until then.
 
 ## Open questions

@@ -43,8 +43,8 @@ interface CredentialVault {
     /**
      * Shows the biometric or device credential prompt. Fails with `AuthenticationCancelled`, `TooManyTries`,
      * `PromptClosed` or `NoScreenLock`, with `VaultKeyInvalidated` or `VaultDamaged` when what is stored is lost, and with
-     * `KeystoreUnavailable`, `VaultFileUnavailable` or `Unexpected` when it may work the next time. It deletes nothing,
-     * whatever fails.
+     * `KeystoreUnavailable`, `VaultFileUnavailable` or `Unexpected` when it may work the next time. `SoftwareKeysOnly` is a
+     * device the app cannot run on. It deletes nothing, whatever fails.
      */
     suspend fun unlock(): Outcome<Unit>
 

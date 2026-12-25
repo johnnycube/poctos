@@ -15,6 +15,7 @@ class LockFailureTest {
             TalosFailure.NoScreenLock to LockFailure.NO_SCREEN_LOCK,
             TalosFailure.TooManyTries to LockFailure.TOO_MANY_TRIES,
             TalosFailure.PromptClosed to LockFailure.PROMPT_CLOSED,
+            TalosFailure.SoftwareKeysOnly to LockFailure.SOFTWARE_KEYS,
             TalosFailure.VaultFileUnavailable to LockFailure.FILE_UNAVAILABLE,
             TalosFailure.VaultDamaged to LockFailure.DAMAGED,
             TalosFailure.ResetIncomplete to LockFailure.RESET_INCOMPLETE,

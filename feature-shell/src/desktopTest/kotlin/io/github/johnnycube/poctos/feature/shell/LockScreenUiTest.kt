@@ -112,6 +112,7 @@ class LockScreenUiTest {
             LockFailure.TOO_MANY_TRIES,
             LockFailure.PROMPT_CLOSED,
             LockFailure.FILE_UNAVAILABLE,
+            LockFailure.SOFTWARE_KEYS,
         )
     }
 }

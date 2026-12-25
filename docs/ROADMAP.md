@@ -74,8 +74,8 @@ None of these is part of 1.0, and some may never come:
 | etcd operations: snapshot, defragmentation, removing a member | |
 | Keystore-held Ed25519 keys | Waits for talos-kmp, where the signing comes after the library's 1.0, and for minSdk 33 (`docs/decisions/0001-talos-client-key-storage.md`) |
 | iOS and desktop apps | |
-| Encrypted export and import of the clusters | After 1.0 |
-| F-Droid, Google Play | See "Distribution and signing" |
+| Encrypted export and import of the clusters | After 1.0. The demo cluster stays out of the export: every install can add its own |
+| Google Play, F-Droid | See "Distribution and signing" |
 
 ## Distribution and signing
 
@@ -91,7 +91,8 @@ releases on GitHub.
 
 Google Play gets a signing key of its own; the release key is never handed to
 Google, and the upload key is used for uploads to Play and for nothing else. The package name is the same as on the
-other channels, without a suffix. So there are no updates across Play and the other channels.
+other channels, without a suffix. So there are no updates across Play and the other channels. The reasons are
+in [decision 0003](decisions/0003-google-play-with-its-own-key.md).
 
 What follows once there is a Play listing:
 
@@ -110,7 +111,7 @@ What follows once there is a Play listing:
 - Play takes an app bundle, and Google builds and signs the APKs from it. The check that two independent builds
   give identical APKs is about the APK on GitHub and, later, on F-Droid.
 
-Android developer verification: the package names of pock8s and poctos are to be registered before 1 March 2027.
+Android developer verification: the package names of pock8s and poctos are to be registered in 2027.
 
 Imprint: one imprint page on johanneskueber.com serves the websites of pock8s and poctos. The footer of both sites
 links to it.

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.johnnycube.poctos.domain.model.TalosFailure
 import io.github.johnnycube.poctos.feature.shell.resources.Res
 import io.github.johnnycube.poctos.feature.shell.resources.database_cancel
 import io.github.johnnycube.poctos.feature.shell.resources.database_failed_lasting
@@ -48,6 +49,7 @@ import io.github.johnnycube.poctos.ui.chips.PrimaryButton
 import io.github.johnnycube.poctos.ui.chips.SecondaryButton
 import io.github.johnnycube.poctos.ui.chips.TextAction
 import io.github.johnnycube.poctos.ui.chips.WayOutAndAct
+import io.github.johnnycube.poctos.ui.failure.failureText
 import io.github.johnnycube.poctos.ui.keys.FocusMemory
 import io.github.johnnycube.poctos.ui.keys.KeyHost
 import io.github.johnnycube.poctos.ui.keys.KeyPane
@@ -67,15 +69,19 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * [mayPass] is what the last try said: null before any failed, true when the next one can work as it is, false when the
  * database itself is what cannot be read. Only then is there a way to start over, behind a question ([asking]), and not
- * while a try runs ([opening]). [listLost]: the old list went with its key before this failure.
+ * while a try runs ([opening]), and not on a device with [softwareKeys] only, where a new one could not open either.
+ * [listLost]: the old list went with its key before this failure.
  */
 @Immutable
 data class DatabaseScreenState(
     val mayPass: Boolean? = null,
+    val softwareKeys: Boolean = false,
     val opening: Boolean = false,
     val asking: Boolean = false,
     val listLost: Boolean = false,
-)
+) {
+    val mayStartOver: Boolean get() = mayPass == false && !softwareKeys
+}
 
 sealed interface DatabaseIntent {
     data object TryAgain : DatabaseIntent
@@ -128,7 +134,7 @@ fun DatabaseScreen(
                 if (state.mayPass == null) Opening() else Failed(state.mayPass, state, onIntent)
             }
         }
-        if (state.asking && !state.opening && state.mayPass == false) StartOverQuestion(onIntent)
+        if (state.asking && !state.opening && state.mayStartOver) StartOverQuestion(onIntent)
     }
 }
 
@@ -153,7 +159,11 @@ private fun Failed(mayPass: Boolean, state: DatabaseScreenState, onIntent: (Data
         modifier = Modifier.screenTitle(),
     )
     Text(
-        stringResource(if (mayPass) Res.string.database_failed_passing else Res.string.database_failed_lasting),
+        when {
+            state.softwareKeys -> failureText(TalosFailure.SoftwareKeysOnly)
+            mayPass -> stringResource(Res.string.database_failed_passing)
+            else -> stringResource(Res.string.database_failed_lasting)
+        },
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
@@ -166,7 +176,7 @@ private fun Failed(mayPass: Boolean, state: DatabaseScreenState, onIntent: (Data
         busy = opening,
         modifier = Modifier.fillMaxWidth().focusPlace(DatabaseTags.TRY_AGAIN),
     ) { ButtonProgress(opening) { Text(stringResource(Res.string.database_try_again)) } }
-    if (!mayPass) {
+    if (state.mayStartOver) {
         SecondaryButton(
             onClick = { onIntent(DatabaseIntent.AskToStartOver) },
             enabled = !opening,

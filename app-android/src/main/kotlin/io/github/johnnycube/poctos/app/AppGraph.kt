@@ -281,7 +281,7 @@ interface AppGraph {
     @SingleIn(AppScope::class)
     fun provideLicencesUseCases(readLicenceFile: ReadLicenceFile): LicencesUseCases = LicencesUseCases(readLicenceFile)
 
-    /** The browser, for the four fixed addresses of the About screen. */
+    /** The browser, for the fixed addresses of the About screen. */
     @Provides
     @SingleIn(AppScope::class)
     fun provideWebBrowser(application: Application): WebBrowser = AndroidWebBrowser(application)

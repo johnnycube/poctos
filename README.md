@@ -98,7 +98,7 @@ What it does:
   to the log's filter, refresh and open a cluster, and Android's shortcut overview lists them. No key reboots or shuts down
   a machine, removes a cluster or unlocks poctos.
 - **Manage on Home:** removing a cluster is behind **Manage**, and asks first. **About** at the foot of Home says
-  what poctos is and who makes it, links its website and source in the browser, and opens **Licences**, the licence of
+  what poctos is and who makes it, links its website, privacy policy and source in the browser, and opens **Licences**, the licence of
   everything inside the app.
 - **Without a setting:** no account, no analytics, no crash upload, screenshots and screen recording blocked, taps
   through overlays refused on the lock screen.

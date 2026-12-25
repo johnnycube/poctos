@@ -132,7 +132,14 @@ class ResetAppTest {
 class MayStartOverTest {
     @Test
     fun onlyWhileTheLastTrySaysThatTheNextCannotWork() = runTest {
-        val states = listOf(DatabaseState.Opening, DatabaseState.Failed(mayPass = true), DatabaseState.Deleted, DatabaseState.Open(1))
+        val states = listOf(
+            DatabaseState.Opening,
+            DatabaseState.Failed(mayPass = true),
+            // A new database would need the same hardware.
+            DatabaseState.Failed(mayPass = false, softwareKeys = true),
+            DatabaseState.Deleted,
+            DatabaseState.Open(1),
+        )
         (states + DatabaseState.Failed(mayPass = false)).forEach { state ->
             val database = FakeLocalDatabase(state)
             assertFalse(MayStartOver(database)(), "closed")

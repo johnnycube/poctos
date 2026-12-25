@@ -128,6 +128,8 @@ button, because many errors pass.
   poctos's storage in Android's settings and import your talosconfigs again.
 - **You had too many tries, or Android closed its prompt.** Nothing is wrong with the vault, so only **Unlock** is there. After too
   many tries wait a minute, or lock the phone and unlock it with your PIN, pattern or password.
+- **The device keeps keys in software only.** poctos needs secure hardware for its keys and cannot run on such a device. There is no
+  **Reset vault** and no **Start over**, because neither would change that.
 - **The vault is damaged**, or its key is gone. Trying again will most likely not help, and **Reset vault** stands below
   **Unlock**.
 

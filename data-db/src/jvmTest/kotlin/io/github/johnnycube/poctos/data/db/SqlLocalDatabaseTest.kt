@@ -42,6 +42,8 @@ class SqlLocalDatabaseTest {
         }
 
         override fun mayPass(error: Throwable): Boolean = error is IOException
+
+        override fun softwareKeysOnly(error: Throwable): Boolean = error is SecurityException
     }
 
     private fun local() = SqlLocalDatabase(files, EmptyCoroutineContext)
@@ -65,6 +67,14 @@ class SqlLocalDatabaseTest {
         val second = local()
         second.open()
         assertEquals(listOf(Fixtures.cluster()), second.clusters().observeAll().first())
+    }
+
+    @Test
+    fun `software keys are told as what they are`() = runTest {
+        errors += SecurityException("software")
+        val local = local()
+        local.open()
+        assertEquals(DatabaseState.Failed(mayPass = false, softwareKeys = true), local.state.value)
     }
 
     @Test

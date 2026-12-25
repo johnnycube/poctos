@@ -24,13 +24,15 @@ scripts, never the generated files.
 | `poctos-mark-mono.svg` | One colour (`currentColor`), stack, orbit and dot cut out. Monochrome places such as a mask icon |
 | `poctos-wordmark.svg`, `poctos-wordmark-dark.svg` | The name, two-tone, for light and for dark backgrounds |
 | `poctos-lockup.svg`, `poctos-lockup-dark.svg` | Mark and wordmark side by side. README header, website navbar |
-| `png/poctos-icon-1024.png`, `png/poctos-icon-512.png` | Raster app icon for listings that want PNG |
+| `png/poctos-icon-1024.png`, `png/poctos-icon-512.png` | Raster app icon for places that want PNG |
 | `png/poctos-mark-512.png` | Raster mark |
 | `png/favicon.ico` | 16, 32 and 48 px favicon of the mark |
 | `png/favicon-16x16.png`, `png/favicon-32x32.png` | PNG favicons of the mark, for the website |
 | `png/android-chrome-192x192.png`, `png/android-chrome-512x512.png` | The app icon for the website's web manifest |
 | `png/apple-touch-icon.png` | 180 px, no transparency |
 | `png/social-preview.png` | 1280 x 640, GitHub's social preview (repository settings, "Social preview") |
+| `../fastlane/metadata/android/en-US/images/icon.png` | 512 x 512 with 8 bits per channel, the icon of a store listing. A full square, since Google Play rounds the corners itself |
+| `../fastlane/metadata/android/en-US/images/featureGraphic.png` | 1024 x 500 without transparency, the wide picture above a store listing |
 
 Android:
 
@@ -103,6 +105,39 @@ magick -size 1280x640 radial-gradient:'#252E3E'-'#0F131A' \
   -font $F/atkinson_next_regular.ttf -pointsize 30 -fill '#A6A6A6' \
   -annotate +600+445 'every node  ·  logs  ·  reboot and shutdown' png/social-preview.png
 ```
+
+The two pictures of a store listing, the wide one from the same parts as the social preview:
+
+```
+cd branding
+F=../ui-kit/src/commonMain/composeResources/font
+L=../fastlane/metadata/android/en-US/images
+tmp=$(mktemp -d)
+sed 's/ rx="224"//' poctos-icon.svg > $tmp/icon-square.svg
+magick -background none $tmp/icon-square.svg -resize 512x512 -depth 8 PNG32:$L/icon.png
+magick -background none -density 300 poctos-mark.svg -resize 280x280 $tmp/fg-mark.png
+magick -background none -density 600 poctos-wordmark-dark.svg -resize x120 $tmp/fg-word.png
+magick -size 1024x500 radial-gradient:'#252E3E'-'#0F131A' \
+  $tmp/fg-mark.png -geometry +104+88 -composite $tmp/fg-word.png -geometry +440+124 -composite -density 72 \
+  -font $F/atkinson_next_semibold.ttf -pointsize 36 -fill '#56C7D9' -annotate +450+314 'Talos clusters in your pocket' \
+  -font $F/atkinson_next_regular.ttf -pointsize 25 -fill '#A6A6A6' \
+  -annotate +450+366 'every node  ·  logs  ·  reboot and shutdown' -alpha off -depth 8 PNG24:$L/featureGraphic.png
+```
+
+## Screenshots of a store listing
+
+`fastlane/metadata/android/en-US/images/phoneScreenshots` (1080 x 1920) and `tenInchScreenshots` (2560 x 1440) show the app
+itself on its demo cluster, whose machines are made up. A phone cannot take them, because poctos blocks screenshots, so
+`StorePicturesTest` runs the whole app and draws them:
+
+```
+./gradlew :app-android:testDebugUnitTest --tests '*StorePicturesTest' --rerun
+cp app-android/build/store-pictures/phoneScreenshots/*.png fastlane/metadata/android/en-US/images/phoneScreenshots/
+cp app-android/build/store-pictures/tenInchScreenshots/*.png fastlane/metadata/android/en-US/images/tenInchScreenshots/
+```
+
+Look at each picture before it is committed. `images/alt-texts.txt` beside them has one description per picture, of at most
+140 characters.
 
 The logo is part of this repository and shares its licence (Apache 2.0). The mark only alludes to the myth; it does
 not use the Talos Linux logo or any other artwork of Sidero Labs.

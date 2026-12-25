@@ -15,10 +15,11 @@ class OpenWebLinkTest {
 
     /** The allow-list of the app's way to the web. A new address needs a decision, not only a line. */
     @Test
-    fun theAppCanOpenTheseFourAddressesAndNoOther() {
+    fun theAppCanOpenTheseFiveAddressesAndNoOther() {
         assertEquals(
             listOf(
                 "https://poctos.johanneskueber.com",
+                "https://poctos.johanneskueber.com/privacy/",
                 "https://github.com/johnnycube/poctos",
                 "https://github.com/johnnycube/talos-kmp",
                 "https://johanneskueber.com",

@@ -32,6 +32,7 @@ programming and automation.
 ## Links
 
 - Guide and website: [poctos.johanneskueber.com](https://poctos.johanneskueber.com)
+- Privacy policy: [poctos.johanneskueber.com/privacy/](https://poctos.johanneskueber.com/privacy/)
 - Source code: [github.com/johnnycube/poctos](https://github.com/johnnycube/poctos)
 - The library: [github.com/johnnycube/talos-kmp](https://github.com/johnnycube/talos-kmp)
 - About the author: [johanneskueber.com](https://johanneskueber.com)

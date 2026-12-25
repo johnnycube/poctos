@@ -10,8 +10,8 @@ poctos is not in the Play Store or on F-Droid. Each release is one signed APK on
 
 - Android 11 (API 30) or newer.
 - A screen lock (PIN, pattern or password). The vault refuses to work without one.
-- A Keystore in secure hardware. Release builds refuse devices whose Keystore is software only, and that includes
-  the Android emulator.
+- A Keystore in secure hardware. On a device whose Keystore is software only, and that includes the Android emulator, a
+  release of poctos stops at the lock screen and [says so](../troubleshooting/#this-device-keeps-keys-in-software-only).
 - Network access from the phone to the Talos API of your machines (apid, port 50000 unless your talosconfig names
   another), directly or through a VPN.
 

@@ -122,12 +122,24 @@ class ShellScreenshotTest {
         LockFailure.PROMPT_CLOSED,
         LockFailure.FILE_UNAVAILABLE,
         LockFailure.RESET_INCOMPLETE,
+        LockFailure.SOFTWARE_KEYS,
     ).forEach { failure ->
         ScreenshotMatrix.capture(
             "lock-${failure.name.lowercase().replace('_', '-')}",
             listOf(ScreenshotSize.COMPACT),
             listOf(ScreenshotTheme.DARK),
         ) { LockScreen(LockScreenState(failure = failure), onIntent = {}) }
+    }
+
+    /** The one message after which nothing more can be done, so it has to be readable for everybody. */
+    @Test
+    fun softwareKeysLargeFont() {
+        ScreenshotMatrix.captureLargeFont("lock-software-keys", listOf(ScreenshotTheme.DARK), height = 900) {
+            LockScreen(LockScreenState(failure = LockFailure.SOFTWARE_KEYS), onIntent = {})
+        }
+        ScreenshotMatrix.captureLargeFont("database-software-keys", listOf(ScreenshotTheme.DARK), height = 900) {
+            DatabaseScreen(DatabaseScreenState(mayPass = false, softwareKeys = true), onIntent = {})
+        }
     }
 
     @Test
@@ -150,6 +162,9 @@ class ShellScreenshotTest {
             DatabaseScreen(passing.copy(listLost = true), onIntent = {})
         }
         ScreenshotMatrix.capture("database-failed-lasting") { DatabaseScreen(lasting, onIntent = {}) }
+        ScreenshotMatrix.capture("database-software-keys", listOf(ScreenshotSize.COMPACT)) {
+            DatabaseScreen(lasting.copy(softwareKeys = true), onIntent = {})
+        }
         ScreenshotMatrix.capture("database-start-over") { DatabaseScreen(lasting.copy(asking = true), onIntent = {}) }
         ScreenshotMatrix.captureLargeFont("database-failed-lasting", listOf(ScreenshotTheme.DARK)) {
             DatabaseScreen(lasting, onIntent = {})

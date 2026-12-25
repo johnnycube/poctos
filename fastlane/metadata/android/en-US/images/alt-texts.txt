@@ -1,0 +1,12 @@
+featureGraphic.png: The poctos logo, a shield with a stack of three slabs, beside the words Talos clusters in your pocket.
+phoneScreenshots/1.png: The machines of the demo cluster with their status, and the cluster's health with one warning.
+phoneScreenshots/2.png: One machine: its status, what it waits for, and its services with the unhealthy kubelet on top.
+phoneScreenshots/3.png: The kernel log of a demo machine, followed as it is written, with a filter, Wrap and Copy.
+phoneScreenshots/4.png: The question before a reboot. The hostname has to be typed, and it says that this is the demo.
+phoneScreenshots/5.png: Add a cluster from a file, the clipboard or a QR code, with advice to use a read-only certificate.
+phoneScreenshots/6.png: A control plane machine: its services, all running, and etcd with its leader, database size and three members.
+phoneScreenshots/7.png: The machines of the demo cluster in the dark theme.
+tenInchScreenshots/1.png: On a tablet: the list of machines beside one machine with its status, memory, load and services.
+tenInchScreenshots/2.png: On a tablet: a machine with its services beside its kernel log.
+tenInchScreenshots/3.png: On a tablet: the question before a reboot, over the machine it is about, with the hostname typed.
+tenInchScreenshots/4.png: On a tablet: a machine beside its network links and addresses.

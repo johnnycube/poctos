@@ -19,6 +19,7 @@ import io.github.johnnycube.poctos.app.platform.KeyedDatabase
 import io.github.johnnycube.poctos.app.platform.KeyedDatabaseFiles
 import io.github.johnnycube.poctos.data.db.SqlLocalDatabase
 import io.github.johnnycube.poctos.data.vault.DatabaseKeyStore
+import io.github.johnnycube.poctos.data.vault.InsecureKeystoreException
 import io.github.johnnycube.poctos.data.vault.StorageUnavailableException
 import io.github.johnnycube.poctos.domain.model.DatabaseState
 import io.github.johnnycube.poctos.feature.shell.ShellTags
@@ -102,6 +103,20 @@ class DatabaseGateTest {
         tap(DatabaseTags.TRY_AGAIN)
         assertTrue(shown(ShellTags.ROOT))
         assertEquals(0, app.database.deletes)
+    }
+
+    /** The app's own keys are in software here too, so only the error plays the phone. */
+    @Test
+    fun `a device with software keys only offers no way to start over`() {
+        app.key.errors += InsecureKeystoreException("software")
+        unlock()
+        compose.onNodeWithText("so it cannot run here", substring = true).assertExists()
+        assertTrue(shown(DatabaseTags.TRY_AGAIN))
+        assertFalse(shown(DatabaseTags.START_OVER))
+        compose.runOnUiThread { lock.startOver() }
+        settle()
+        assertEquals(0, app.database.deletes)
+        assertTrue(shown(DatabaseTags.TRY_AGAIN))
     }
 
     @Test

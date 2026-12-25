@@ -1,6 +1,7 @@
 # Draft of poctos's file for fdroiddata (metadata/io.github.johnnycube.poctos.yml), after F-Droid's Build Metadata
 # Reference. Nothing in this repository reads it. Before the merge request: drop these comments and put the full commit
 # hash of the tag v1.0.2 into commit. `fdroid lint` passes it and `fdroid rewritemeta` changes nothing but the comments.
+# Waiting: F-Droid asked for an older project (December 2026).
 # The listing comes from fastlane/metadata/android/en-US.
 #
 # F-Droid builds the unsigned release APK (`gradle: yes` runs assembleRelease in app-android) and compares it with the
