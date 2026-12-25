@@ -24,6 +24,17 @@ url = "https://github.com/fleetlint/fleetlint/releases/download/v0.11.1/fleetlin
 url_api = "https://api.github.com/repos/fleetlint/fleetlint/releases/assets/771962748"
 provenance = "github-attestations"
 
+[[tools."github:google/bundletool"]]
+version = "1.18.3"
+backend = "github:google/bundletool"
+specifiers = ["1.18.3"]
+
+[tools."github:google/bundletool"."platforms.linux-x64"]
+checksum = "sha256:a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29"
+checksum_source = "mise-versions"
+url = "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar"
+url_api = "https://api.github.com/repos/google/bundletool/releases/assets/329035725"
+
 [[tools.gitleaks]]
 version = "8.30.1"
 backend = "aqua:gitleaks/gitleaks"

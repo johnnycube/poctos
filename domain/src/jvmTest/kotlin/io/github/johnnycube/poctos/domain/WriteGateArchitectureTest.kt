@@ -1006,9 +1006,10 @@ class WriteGateArchitectureTest {
 
     /**
      * The end of the reflection whack-a-mole: main code names only the Java classes it uses today ([ALLOWED_JAVA]),
-     * by import or fully qualified, and nothing of `jdk`, `sun` or `com.sun`. A new one, `java.beans` or
-     * `javax.script` say, fails here before any rule above has to know it; a class no longer used leaves the list. The
-     * classes of `java.lang` need no import, and [REFLECTION] names the reflective ones (`Class`, `ClassLoader`).
+     * by import or fully qualified, and nothing of `sun` or `com.sun`. Of `jdk` it is the one public class with which the
+     * build logic signs a bundle. A new one, `java.beans` or `javax.script` say, fails here before any rule above has to
+     * know it; a class no longer used leaves the list. The classes of `java.lang` need no import, and [REFLECTION] names
+     * the reflective ones (`Class`, `ClassLoader`).
      */
     @Test
     fun mainCodeUsesOnlyTheAllowedJavaClasses() {
@@ -1285,6 +1286,8 @@ class WriteGateArchitectureTest {
             "java.security.KeyFactory", "java.security.KeyStore", "java.security.MessageDigest", "java.security.PrivateKey",
             "java.security.ProviderException", "java.security.SecureRandom", "java.security.Signature",
             "java.security.UnrecoverableKeyException",
+            // The build logic measures the upload key for Google Play, which takes RSA of 2048 bits or more.
+            "java.security.interfaces.RSAPublicKey",
             "java.security.spec.PKCS8EncodedKeySpec", "java.security.spec.X509EncodedKeySpec",
             "java.util.Properties", "java.util.UUID",
             // The QR scanner's analysis thread and its once-only result, as in pock8s's scanner.
@@ -1297,6 +1300,9 @@ class WriteGateArchitectureTest {
             "javax.inject.Inject",
             "javax.xml.XMLConstants",
             "javax.xml.parsers.DocumentBuilderFactory",
+            // The build logic signs the bundle for Google Play: the JDK's public API behind the jarsigner program, which would need
+            // the password in a file or on a command line. It takes a key and a zip file and names no class of anybody's.
+            "jdk.security.jarsigner.JarSigner",
         )
 
         /** The library's write marker ([onlyTheWriteChannelNamesTheWriteMarker]). */
@@ -1371,8 +1377,11 @@ class WriteGateArchitectureTest {
             "app-android/build.gradle.kts: tasks.matching { it.name == \"packageRelease\" }.configureEach { dependsOn(checkSigning) }",
             "app-android/build.gradle.kts: dependsOn(requireKey, \"verify\${variant.name.replaceFirstChar { it.uppercase() }}Manifest\")",
             "app-android/build.gradle.kts: dependsOn(\"verifyReleaseLicences\", \"verifyLicenceIndex\", \"verifySbom\")",
-            // The signing check refuses releaseApk without its key once the task graph is known, in its own actions;
-            // releaseApk's own action writes the APK's SHA-256. They switch no task off and touch no task of the check.
+            // The same checks run before playBundle signs the bundle for Google Play.
+            "app-android/build.gradle.kts: dependsOn(\"verifyReleaseManifest\", \"verifyReleaseLicences\", \"verifyLicenceIndex\", \"verifySbom\", \"verifyBundleIsRelease\")",
+            // The signing check refuses releaseApk and playBundle without their keys, and a build that would sign the wrong
+            // file, once the task graph is known, in its own actions; releaseApk's own action writes the APK's SHA-256. They
+            // switch no task off and touch no task of the check.
             "app-android/build.gradle.kts: gradle.taskGraph.whenReady {",
             "app-android/build.gradle.kts: doLast { if (signingProblem != null) throw GradleException(\"\$signingProblem See docs/RELEASING.md.\") }",
             "app-android/build.gradle.kts: doLast {",

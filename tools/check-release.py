@@ -9,17 +9,20 @@ It reads the commit HEAD, not the working tree, since that is what the tag will 
 - docs/releases/<tag>.md holds the release notes,
 - versionName in app-android/build.gradle.kts is the tag's version,
 - versionCode is higher than in every release tag of this clone: Android installs no lower one over a higher one,
-- fastlane/metadata/android/en-US/changelogs/<versionCode>.txt holds what F-Droid and IzzyOnDroid show of the release:
+- fastlane/metadata/android/en-US/changelogs/<versionCode>.txt holds what the stores show of the release:
   written, at most 500 characters, and no longer the placeholder,
+- the listing beside it fits Google Play, which allows the least: a title of at most 30 characters, a short text of 80, a full
+  text of 4000, and a feature graphic of 1024 x 500 pixels,
 - F-Droid's build server deletes no line of a tracked build.gradle(.kts) outside a signingConfigs block. It deletes the lines
   that look like signing before it builds (remove_signing_keys of fdroidserver), whatever else they do,
 - gradle/libs.versions.toml names a release of talos-kmp, as 1.2.3, which the build takes from Maven Central,
 - gradle.properties does not set taloskmp.local, which takes talos-kmp from a checkout. The build itself refuses releaseApk
-  with it, from wherever it comes.
+  and playBundle with it, from wherever it comes.
 
 Exit code: 0 everything fits, 1 something does not. Python 3 and git are enough.
 """
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +32,12 @@ BUILD_FILE = "app-android/build.gradle.kts"
 CATALOG = "gradle/libs.versions.toml"
 # The key as a properties file reads it: '=', ':' or blanks after it, or nothing at all.
 LOCAL = re.compile(r"^[ \t\f]*taloskmp\.local(?:[ \t\f=:]|$)", re.MULTILINE)
-CHANGELOGS = "fastlane/metadata/android/en-US/changelogs"
+LISTING = "fastlane/metadata/android/en-US"
+CHANGELOGS = f"{LISTING}/changelogs"
+# The characters each text of the listing may have.
+TEXTS = {"title.txt": 30, "short_description.txt": 80, "full_description.txt": 4000}
+FEATURE_GRAPHIC = f"{LISTING}/images/featureGraphic.png"
+FEATURE_GRAPHIC_SIZE = (1024, 500)
 # fdroidserver/common.py, remove_signing_keys: a signingConfigs block goes whole, and so does each line like these.
 FDROID_BLOCK = re.compile(r"^[\t ]*signingConfigs[ \t]*{[ \t]*$")
 FDROID_LINES = (
@@ -46,6 +54,28 @@ def git(repo, *arguments):
     """What git prints, or None when it fails."""
     done = subprocess.run(["git", "-C", str(repo), *arguments], capture_output=True, text=True, check=False)
     return done.stdout if done.returncode == 0 else None
+
+
+def listing_problems(repo):
+    """What of the listing in HEAD the stores would not take."""
+    wrong = []
+    for name, most in TEXTS.items():
+        text = (git(repo, "show", f"HEAD:{LISTING}/{name}") or "").strip()
+        if not text:
+            wrong.append(f"{LISTING}/{name} is missing or empty in HEAD; the stores show it.")
+        elif len(text) > most:
+            wrong.append(f"{LISTING}/{name} has {len(text)} characters; the stores take {most}.")
+    done = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{FEATURE_GRAPHIC}"], capture_output=True, check=False)
+    # A PNG begins with its signature and the chunk IHDR, which begins with the width and the height.
+    header = done.stdout[:24]
+    if done.returncode != 0:
+        wrong.append(f"{FEATURE_GRAPHIC} is missing in HEAD; Google Play asks for one.")
+    elif len(header) < 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+        wrong.append(f"{FEATURE_GRAPHIC} is no PNG.")
+    elif struct.unpack(">II", header[16:]) != FEATURE_GRAPHIC_SIZE:
+        size, needed = (" x ".join(map(str, pair)) for pair in (struct.unpack(">II", header[16:]), FEATURE_GRAPHIC_SIZE))
+        wrong.append(f"{FEATURE_GRAPHIC} is {size}, not {needed}.")
+    return wrong
 
 
 def version_code(build_file):
@@ -109,11 +139,13 @@ def problems(repo, tag):
         changelog = f"{CHANGELOGS}/{code}.txt"
         text = (git(repo, "show", f"HEAD:{changelog}") or "").strip()
         if not text:
-            wrong.append(f"{changelog} is missing or empty in HEAD; F-Droid and IzzyOnDroid show it.")
+            wrong.append(f"{changelog} is missing or empty in HEAD; the stores show it.")
         elif "PLACEHOLDER" in text:
             wrong.append(f"{changelog} is still the placeholder; write what the release changes.")
         elif len(text) > 500:
-            wrong.append(f"{changelog} has {len(text)} characters; F-Droid shows 500.")
+            wrong.append(f"{changelog} has {len(text)} characters; the stores show 500.")
+
+    wrong += listing_problems(repo)
 
     # remove_signing_keys walks the whole tree, so every build file counts, not only the app's.
     for path in (git(repo, "ls-tree", "-r", "--name-only", "HEAD") or "").splitlines():

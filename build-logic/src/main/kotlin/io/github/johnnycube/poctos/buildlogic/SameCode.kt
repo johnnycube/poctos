@@ -31,10 +31,10 @@ import javax.xml.parsers.DocumentBuilderFactory
  * the minified build compiles only in part, [releaseSourceProblems].
  */
 object SameCode {
-    /** The SHA-256 of every compared file of [apk], by its name in the APK. */
-    fun digests(apk: File): Map<String, String> = ZipFile(apk).use { zip ->
+    /** The SHA-256 of every compared file of [apk], by its name in the APK; those of `META-INF` only [withMetadata]. */
+    fun digests(apk: File, withMetadata: Boolean = false): Map<String, String> = ZipFile(apk).use { zip ->
         zip.entries().asSequence()
-            .filter { !it.isDirectory && it.name !in DIFFERENT_BY_DESIGN && !it.name.startsWith("META-INF/") }
+            .filter { !it.isDirectory && it.name !in DIFFERENT_BY_DESIGN && (withMetadata || !it.name.startsWith("META-INF/")) }
             .associate { entry ->
                 val digest = MessageDigest.getInstance("SHA-256").digest(zip.getInputStream(entry).use { it.readBytes() })
                 entry.name to digest.joinToString("") { "%02x".format(it) }

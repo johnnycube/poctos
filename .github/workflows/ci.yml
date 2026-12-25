@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
 
-# The job only reads, and it never signs: its release APK is unsigned. No workflow signs or publishes: the
+# The job only reads, and it never signs: its release APK and its bundle are unsigned. No workflow signs or publishes: the
 # maintainer does, on their own computer (docs/RELEASING.md).
 permissions:
   contents: read
@@ -126,11 +126,12 @@ jobs:
 
       # build runs the unit and Robolectric tests, the screenshot comparison against the goldens, lint, ktlint, the module
       # dependency rule, the licences and the list of what the APK holds, the coverage bounds, the build-logic tests,
-      # assembleDebug and assembleRelease; detektCheck looks for faults. Without the release key the release APK is unsigned.
+      # assembleDebug and assembleRelease; detektCheck looks for faults. verifyBundleIsRelease builds the bundle for Google Play
+      # and compares its code with the release APK: build makes no bundle. Both are unsigned, as no key is here.
       # Every dependency is checked against gradle/verification-metadata.xml.
       - name: Build
         timeout-minutes: 50
-        run: ./gradlew build detektCheck --continue --stacktrace
+        run: ./gradlew build detektCheck :app-android:verifyBundleIsRelease --continue --stacktrace
 
       - name: Show memory and disk after the build
         if: always()

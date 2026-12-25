@@ -1980,9 +1980,10 @@ descriptors), no `javax.script`, no `ObjectInputStream`; and a class object only
 shipped folder holds a `META-INF/services` file, which would let `ServiceLoader` build a class by name, and there are no
 Java sources: `internal` is public in the bytecode and invisible to Java, so either would reach a ticket's constructor
 or a window's `open` past every other rule. To end the list, main code names only the Java platform classes it uses
-today, by import or fully qualified, from an exact list in the test, and nothing of `jdk`, `sun` or `com.sun`: a new one
-fails the test until the list changes in a reviewed commit. The rules, their names and their shapes are the same in
-pock8s and poctos; only the domain's own rules and the lists of today's legitimate uses differ.
+today, by import or fully qualified, from an exact list in the test, and nothing of `sun` or `com.sun`; of `jdk` only
+`jdk.security.jarsigner.JarSigner`, with which the build logic signs the bundle for Google Play. A new one fails the test
+until the list changes in a reviewed commit. The rules, their names and their shapes are the same in pock8s and poctos;
+only the domain's own rules and the lists of today's legitimate uses differ.
 
 The scans read every file of the repository outside the projects' build output, the tooling folders and the test source
 sets (a fixed list of their names), wherever it lies (`ShippedSources`, domain-testing), the build logic included: a

@@ -3,9 +3,11 @@ import com.android.build.api.variant.HostTestBuilder
 import io.github.johnnycube.poctos.buildlogic.ApkLicences
 import io.github.johnnycube.poctos.buildlogic.LicenceAssets
 import io.github.johnnycube.poctos.buildlogic.Licences
+import io.github.johnnycube.poctos.buildlogic.PlayBundle
 import io.github.johnnycube.poctos.buildlogic.ReleaseSigning
 import io.github.johnnycube.poctos.buildlogic.Sbom
 import io.github.johnnycube.poctos.buildlogic.VerifyApkLicences
+import io.github.johnnycube.poctos.buildlogic.VerifyBundleIsRelease
 import io.github.johnnycube.poctos.buildlogic.VerifyLicenceIndex
 import io.github.johnnycube.poctos.buildlogic.VerifyReleaseManifest
 import io.github.johnnycube.poctos.buildlogic.VerifySameCode
@@ -23,22 +25,26 @@ plugins {
     alias(libs.plugins.metro)
 }
 
-// Release signing, see docs/RELEASING.md. Only an invocation that names the task releaseApk signs: build, check and
-// assembleRelease build the unsigned APK and read no key file, with or without a keystore on the machine. For releaseApk
-// the key is read from outside the repository: POCTOS_RELEASE_KEYSTORE names it, as a Gradle property or an environment
-// variable. Without it releaseApk refuses to run.
-val releaseSigning = ReleaseSigning.resolve(
-    requested = ReleaseSigning.requested(gradle.startParameter.taskNames),
+// Signing, see docs/RELEASING.md. Two tasks sign, each with a key of its own: releaseApk the APK with the release key, playBundle
+// the bundle for Google Play with the upload key. Only an invocation that names one of them reads its key, from outside the
+// repository: POCTOS_RELEASE_KEYSTORE or POCTOS_PLAY_UPLOAD_KEYSTORE names it, as a Gradle property or an environment variable.
+// build, check, assembleRelease and bundleRelease build unsigned files and read no key file, with or without a keystore on the
+// machine. Without its key each of the two tasks refuses to run.
+val signing = ReleaseSigning.resolve(
+    taskNames = gradle.startParameter.taskNames,
     setting = { name -> providers.gradleProperty(name).orElse(providers.environmentVariable(name)).orNull },
+    injected = providers.gradlePropertiesPrefixedBy(ReleaseSigning.INJECTED_SIGNING).get().keys,
     userHome = File(System.getProperty("user.home")),
     baseDir = rootDir,
 )
-val releaseKey = releaseSigning as? ReleaseSigning.Key
+// The upload key is not among AGP's keys: AGP would sign the APK with it too.
+val releaseKey = (signing as? ReleaseSigning.Key)?.takeIf { it.use == ReleaseSigning.Use.RELEASE }
+val uploadKey = (signing as? ReleaseSigning.Key)?.takeIf { it.use == ReleaseSigning.Use.PLAY_UPLOAD }
 
-// The command line can name releaseApk without running it (`help --task releaseApk`): no task runs with the key then.
+// What must not be signed stops here, before the first task: the command line can name releaseApk without running it
+// (`help --task releaseApk`), and AGP would sign a bundle with the release key too.
 gradle.taskGraph.whenReady {
-    ReleaseSigning.refusal(releaseSigning, allTasks.map { it.path }, "${project.path}:${ReleaseSigning.SIGNING_TASK}")
-        ?.let { throw GradleException(it) }
+    ReleaseSigning.refusal(signing, allTasks.map { it.path }, project.path)?.let { throw GradleException(it) }
 }
 
 android {
@@ -117,8 +123,8 @@ android {
         compose = true
     }
 
-    // AGP otherwise adds the dependency list to the APK signing block, encrypted so that only Google Play can read it.
-    // poctos is not distributed through Play, and F-Droid rejects APKs with blobs nobody else can check.
+    // AGP otherwise adds the dependency list to the APK signing block and to the bundle, encrypted so that only Google Play can
+    // read it. F-Droid rejects APKs with blobs nobody else can check, and the SBOM says the same in the open.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
@@ -284,9 +290,31 @@ androidComponents {
             .configureEach { dependsOn(verify) }
     }
 
+    // The bundle for Google Play. Google builds its APKs from it, so what was tested as the release APK has to be in it.
+    onVariants(selector().withBuildType("release")) { variant ->
+        val unsigned = variant.artifacts.get(SingleArtifact.BUNDLE)
+        tasks.register<VerifyBundleIsRelease>("verifyBundleIsRelease") {
+            group = "verification"
+            description = "Fails unless the release bundle holds the files of the release APK: dex, libraries, assets."
+            releaseApk.set(variant.artifacts.get(SingleArtifact.APK))
+            bundle.set(unsigned)
+            report.set(layout.buildDirectory.file("reports/bundle-is-release.txt"))
+        }
+        tasks.register<PlayBundle>("playBundle") {
+            group = "build"
+            description = "Signs the release bundle for Google Play with the upload key, into build/outputs/play."
+            // The checks of releaseApk, on the unsigned APK of the same code, and that the bundle holds that code.
+            dependsOn("verifyReleaseManifest", "verifyReleaseLicences", "verifyLicenceIndex", "verifySbom", "verifyBundleIsRelease")
+            unsignedBundle.set(unsigned)
+            fileName.set("poctos-${android.defaultConfig.versionName}.aab")
+            key.set(uploadKey)
+            outputDir.set(layout.buildDirectory.dir("outputs/play"))
+        }
+    }
+
     // Signing settings that are present but broken fail the release packaging with the reason instead of producing an
     // unsigned APK; every other task, `./gradlew build` on a machine without settings included, is unaffected.
-    val signingProblem = (releaseSigning as? ReleaseSigning.Misconfigured)?.problem
+    val signingProblem = (signing as? ReleaseSigning.Misconfigured)?.problem
     val checkSigning = tasks.register("checkReleaseSigning") {
         group = "verification"
         description = "Fails if releaseApk was asked for and the signing settings cannot sign (docs/RELEASING.md)."
@@ -296,7 +324,7 @@ androidComponents {
 
     onVariants(selector().withBuildType("release")) { variant ->
         val apkName = "poctos-${android.defaultConfig.versionName}.apk"
-        val unsignedReason = (releaseSigning as? ReleaseSigning.Unsigned)?.reason ?: signingProblem
+        val unsignedReason = (signing as? ReleaseSigning.Unsigned)?.reason ?: signingProblem
         val outputDir = layout.buildDirectory.dir("outputs/release")
         // A task of its own, so that it fails before anything is copied: the unsigned APK is excluded below, and the Sync
         // would leave the list of what the app is built from alone.

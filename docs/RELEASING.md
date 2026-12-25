@@ -2,17 +2,17 @@
 
 A release is a signed `v<version>` tag in this repository and a GitHub Release with the signed APK, which Obtainium can
 follow. The maintainer builds, signs and publishes the APK on their own computer ("Build and publish"). No workflow signs or
-publishes one, and the signing key is not on GitHub. `.github/workflows/verify-release.yml`, started by hand, builds a tag
-again and compares the result with the published APK. Nothing is published to a store.
+publishes one, and no signing key is on GitHub. `.github/workflows/verify-release.yml`, started by hand, builds a tag
+again and compares the result with the published APK. Nothing is published to a store yet.
 
-F-Droid is not part of 1.0: it is to follow later, and then carries the same signature as the GitHub
-releases, through reproducible builds (`docs/ROADMAP.md`, "Distribution and signing"). `docs/fdroid/` holds the draft of
-the app's file for fdroiddata, `fastlane/metadata/android/en-US` the listing that F-Droid and IzzyOnDroid show. Google
-Play is not part of 1.0. If it follows later, it gets its own key, Play App Signing with a key that Google generates plus
-a separate upload key; the release key below is never uploaded to Google.
+For Google Play the build makes a second file, a bundle signed with an upload key of its own ("The upload key", "Publish on Google
+Play"). Google builds the APKs from it and signs them with a key that Google generates; the release key below is never uploaded to
+Google. F-Droid is to follow later, and then carries the same signature as the GitHub releases, through reproducible builds
+(`docs/ROADMAP.md`, "Distribution and signing"). `docs/fdroid/` holds the draft of the app's file for fdroiddata,
+`fastlane/metadata/android/en-US` the listing for the stores.
 
-A fork signs with a key of its own and has to change the application id, the certificate in
-`verify-release.yml`, `SECURITY.md` and this document, and the name.
+A fork signs with keys of its own and has to change the application id, the certificate in `ReleaseSigning`
+(`RELEASE_CERTIFICATE` in `build-logic`), `verify-release.yml`, `SECURITY.md` and this document, and the name.
 
 talos-kmp has its own versions. Releases after 1.0.0 take it from Maven Central, at the version in
 `gradle/libs.versions.toml`, and Gradle checks its files against the sums in `gradle/verification-metadata.xml`. Releases up to
@@ -41,22 +41,34 @@ The build has no place of its own to look for a key. Each setting is a Gradle pr
 
 What the build does with them (`ReleaseSigning` in `build-logic`, wired in `app-android/build.gradle.kts`):
 
-- **Only `releaseApk` signs.** An invocation signs when its command line names the task `releaseApk` or
+- **Only `releaseApk` signs with the release key, and only an APK. Only `playBundle` signs with the upload key, and only a
+  bundle** ("The upload key"). An invocation reads the release key when its command line names the task `releaseApk` or
   `:app-android:releaseApk`, in full. The release APK is then signed with APK Signature Scheme v2 and v3. v1 (JAR
   signing) is off, because every Android version since 7 verifies v2 or v3 instead and minSdk is 30; v4 is off, it
-  only serves incremental installs from a computer. The build goes by the words of the command line, and a word can
-  name the task without running it, as in `help --task releaseApk`. So it also looks at the tasks it is about to
-  run: with the key read and `:app-android:releaseApk` not among them it stops before the first task, with "Only
-  the task releaseApk signs". On the machine with the key that includes `help --task releaseApk` itself.
-- **Every other invocation** (`build`, `check`, `assemble`, `assembleRelease`) builds the unsigned APK,
-  `app-android-release-unsigned.apk`, and reads neither the settings nor the key files: on the machine that holds
-  the key as in `ci.yml` and for every contributor. A build of some working tree never leaves an APK with the
+  only serves incremental installs from a computer.
+- **Before the first task** the build stops, and nothing is signed, when
+  - the keystore's certificate is not the one above: `releaseApk` takes no other key, the upload key included;
+  - the key was read and `:app-android:releaseApk` is not among the tasks it is about to run. The build goes by the words of the
+    command line, and a word can name the task without running it, as in `help --task releaseApk`. On the machine with the key
+    that includes `help --task releaseApk` itself;
+  - a task that makes a bundle is among them, as in `releaseApk bundleRelease`: the Android Gradle plugin would sign the bundle with
+    the release key too;
+  - the command line names `releaseApk` and `playBundle`: one key per build;
+  - a Gradle property `android.injected.signing.*` is set, whatever the build is asked for. The plugin puts such a key in the place
+    of every other. Android Studio's "Generate Signed App Bundle or APK" sets them, so it does not work here.
+- **Every other invocation** (`build`, `check`, `assemble`, `assembleRelease`, `bundleRelease`) builds the unsigned APK,
+  `app-android-release-unsigned.apk`, or an unsigned bundle, and reads neither the settings nor the key files: on the machine that
+  holds the keys as in `ci.yml` and for every contributor. A build of some working tree never leaves a file with the
   release signature behind. An abbreviated task name such as `relApk` does not count either: Gradle runs
   `releaseApk`, and its `requireReleaseKey` fails.
 - **`releaseApk` without any setting:** `requireReleaseKey` fails with the reason.
-- **`releaseApk` with a setting that cannot sign** (a missing keystore, no password, a password file that is empty
-  or cannot be read): `packageRelease` fails in `checkReleaseSigning` with the reason and the path. The build never
-  falls back to an unsigned APK when signing was asked for.
+- **`releaseApk` with a setting that cannot sign** (a missing keystore, one that is no PKCS12 keystore or has no such alias, no
+  password, a wrong one, a password file that is empty or cannot be read): `packageRelease` fails in `checkReleaseSigning` with the
+  reason and the path. The build never falls back to an unsigned APK when signing was asked for.
+
+An init script or a changed build file can still do anything: these rules guard against a mistake, not against whoever holds the key.
+The same goes for `-x`: Gradle leaves out a check that the command line excludes, as in `releaseApk -x verifySbom`, and `releaseApk` and
+`playBundle` still sign. Such a file is no release.
 
 `releaseApk` copies the signed APK to `app-android/build/outputs/release/poctos-<version>.apk` and writes
 `poctos-<version>.apk.sha256` beside it, and the list of what the app is built from, `poctos-<version>.cdx.json` ("The SBOM"). It
@@ -82,16 +94,53 @@ uninstall, which deletes the vault and all imported clusters. A leaked key lets 
   signing lineage that the v3 scheme carries lets installed apps accept updates signed with the new key. A lost key
   cannot be recovered or rotated.
 
+## The upload key
+
+Google Play takes a bundle that is signed with an upload key. It shows Google who uploads and nothing else: Google checks it, builds the
+APKs and signs them with the app signing key, which Google generates and keeps. No phone ever sees the upload key. It is an RSA key
+(Google takes no EC key, so it could not be the release key even by mistake) in a PKCS12 keystore of its own, alias `poctos-upload`,
+one password for the store and the key. The maintainer makes it once, outside the repository; keytool asks for the password:
+
+```
+keytool -genkeypair -storetype PKCS12 -keystore <keystore> -alias poctos-upload -keyalg RSA -keysize 4096 -validity 10950
+```
+
+Only `playBundle` reads it. The settings are named like those of the release key, and are Gradle properties or environment variables too:
+
+| Setting | Meaning |
+| --- | --- |
+| `POCTOS_PLAY_UPLOAD_KEYSTORE` | The path of the upload keystore, outside the repository. Needed to sign |
+| `POCTOS_PLAY_UPLOAD_KEYSTORE_PASSWORD_FILE` | A file with the password; without this setting the keystore's path plus `.password` |
+| `POCTOS_PLAY_UPLOAD_KEYSTORE_PASSWORD` | The password itself, as an environment variable, only where a file is impossible. Never with `-P`: a command line stays in the process list and the shell history |
+| `POCTOS_PLAY_UPLOAD_KEY_ALIAS` | The alias; `poctos-upload` without this setting |
+
+`./gradlew :app-android:playBundle` builds the bundle and, beside it, the unsigned release APK for the checks. It runs the checks
+of `releaseApk`, and `verifyBundleIsRelease`: every dex file, native library, asset, baseline profile and root file of the APK is in the
+bundle, byte for byte, and no other. The manifest and the resources have another form in a bundle and are not compared. Then it
+signs the bundle inside the build, with the JDK's `JarSigner`, as `app-android/build/outputs/play/poctos-<version>.aab`, and writes
+`poctos-<version>.aab.sha256` beside it. The folder of the published APK, `outputs/release`, stays as it is.
+
+It stops before the first task when the key is missing or cannot be read, is not RSA of 2048 bits or more, or is the release key; when
+the command line names `releaseApk` too, or `playBundle` abbreviated or, on the machine with the key, only as a word
+(`help --task playBundle`). It refuses `-Ptaloskmp.local`, as `releaseApk` does. The upload key is never handed to the Android Gradle
+plugin, which would sign the APK with it as well. The task is not tracked by Gradle: the signed bundle does not enter the build cache, and neither key nor password is an input of it.
+With the configuration cache turned on, Gradle discards the entry of a build with `playBundle`, so no later build signs from it. The
+files it wrote until then stay under `.gradle/configuration-cache`, encrypted, and may hold the password: delete that folder afterwards.
+
+**Backup, loss.** Keep a backup as for the release key, but losing this key harms no installation: the owner of the account asks Google in
+the Play Console to reset it, and uploads go on with a new one. The same after a leak. Whoever has it also needs the Play account to upload
+anything, so that account is what to guard.
+
 ## No secret
 
-The workflows know no secret. Both repositories are public, so a workflow's own token reads everything it needs, and the release key
-is not on GitHub.
+The workflows know no secret. Both repositories are public, so a workflow's own token reads everything it needs, and neither the
+release key nor the upload key is on GitHub. No workflow uploads to Google Play, and there is no service account for it.
 
 ## Release steps
 
 1. **Prepare.** On `main`: `versionName` and `versionCode` in `app-android/build.gradle.kts` are the new version
    (see "Versions"), `docs/releases/v<version>.md` holds the release notes,
-   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` their short form for F-Droid and IzzyOnDroid (500
+   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` their short form for the stores (500
    characters at most), `README.md` says what the release contains, and `gradle/libs.versions.toml` names the talos-kmp
    release the app was tested against.
 
@@ -114,11 +163,14 @@ is not on GitHub.
 
 5. **Check the commit, then tag it,** signed, and push the tag. `tools/check-release.py` reads the commit, not the working
    tree. It refuses a tag that exists, missing notes, a `versionName` that is not the tag's, a `versionCode` that is not
-   higher than that of every earlier tag, a missing, too long or placeholder changelog for that `versionCode`, a line of
+   higher than that of every earlier tag, a missing, too long or placeholder changelog for that `versionCode`, a listing that
+   does not fit Google Play (a title over 30 characters, a short text over 80, a full text over 4000, no
+   `images/featureGraphic.png` of 1024 x 500), a line of
    `app-android/build.gradle.kts` that F-Droid's build server would delete as signing (outside the `signingConfigs` block,
    see `docs/fdroid/`), a talos-kmp version in `gradle/libs.versions.toml` that is no release, and a `gradle.properties`
    that sets `taloskmp.local`. `tools/verify-talos-kmp.py` (step 2) must pass too, for every release.
-   It compares with the tags of this clone, so fetch them first:
+   It compares with the tags of this clone, so fetch them first. If a bundle of this commit is to be tried on Google Play before
+   the tag, it is uploaded only after both have passed, and the tag then goes on that same commit:
 
    ```
    git fetch --tags && tools/check-release.py v0.1.0 && tools/verify-talos-kmp.py &&
@@ -132,6 +184,8 @@ is not on GitHub.
 7. **Check the published release:** download the APK, run the commands of "Verify" below, and check it on a phone
    ("Check a release on a phone"). Then let GitHub build it once more: `gh workflow run verify-release.yml -f tag=v0.1.0`,
    see "What the workflow compares".
+
+8. **For Google Play:** "Publish on Google Play", with the same tag checked out.
 
 A fix in the code needs a new version; a tag is never moved.
 
@@ -152,6 +206,72 @@ gh release create v0.1.0 --repo johnnycube/poctos --title "poctos 0.1.0" --verif
 The release is neither a draft nor a prerelease, because Obtainium skips prereleases by default, and its APK is the only
 `.apk` in it. `releaseApk` fails without the key. The `build` of this command signs too, because the command names `releaseApk`;
 `./gradlew build` alone would not. `releaseApk` also refuses `-Ptaloskmp.local`: a release takes talos-kmp from Maven Central.
+
+### Publish on Google Play
+
+Google Play gets the same version from the same commit, by hand: nothing here uploads anything. After "Build and publish", with the tag
+still checked out, the same JDK and `POCTOS_PLAY_UPLOAD_KEYSTORE` set. No `clean`, or the published APK is gone from the build folder:
+
+```
+./gradlew :app-android:playBundle
+cd app-android/build/outputs/play
+sha256sum -c poctos-1.1.0.aab.sha256
+jarsigner -verify poctos-1.1.0.aab
+keytool -printcert -jarfile poctos-1.1.0.aab    # the upload certificate
+```
+
+`jarsigner` must say `jar verified`. It also warns that the certificate is self-signed and that there is no timestamp; Google Play asks
+for neither. Then read the bundle with bundletool
+(`mise install` puts the version of `mise.toml` in place):
+
+```
+bundletool() { java -jar "$(mise where github:google/bundletool)"/bundletool-all-*.jar "$@"; }
+bundletool validate --bundle poctos-1.1.0.aab
+bundletool dump config --bundle poctos-1.1.0.aab | grep -i alignment       # PAGE_ALIGNMENT_16K
+bundletool dump manifest --bundle poctos-1.1.0.aab | grep -i version       # versionCode and versionName of the tag
+bundletool build-apks --mode=universal --bundle poctos-1.1.0.aab --output universal.apks
+unzip -o universal.apks universal.apk
+../../../../tools/compare-apks.py --content "<the downloaded>/poctos-1.1.0.apk" universal.apk
+rm universal.apks universal.apk
+```
+
+The last line of `compare-apks.py` must begin with `SAME CONTENT`: Google will build from the code that is on GitHub. Before GitHub has the
+release, compare with the APK that was built here, and once more with the downloaded one before the bundle goes to production. Never name a
+key to `build-apks`: without one it signs with the debug key of this computer, or not at all, and its APKs are for this comparison only.
+
+Upload that bundle in the Play Console, first to the internal test, and move the same bundle to production when "Verify a Play build" and
+"Check a release on a phone" are done. In the Console:
+
+- **Automatic protection is off,** at every release. It changes the code, and then no Play build can be compared.
+- **App signing:** Google generates the key. Never choose to provide a key of your own; the release key stays here.
+
+### Verify a Play build
+
+Google builds the APKs from the bundle and signs them, so they are never the APK of GitHub byte for byte. The code, the native libraries and
+the assets are the same files, and they can be compared; the manifest and the resources cannot, as they have another form. Compare
+with `tools/compare-apks.py --content`, which fails on a file that is changed, extra or missing in those three, and says what it did not compare.
+
+**The maintainer, after the upload:** download the signed universal APK that the Console offers for the bundle, then
+
+```
+tools/compare-apks.py --content "<the downloaded>/poctos-1.1.0.apk" <the universal APK of Google>
+apksigner verify --print-certs <the universal APK of Google>
+```
+
+The certificate must be one that the Console shows as app signing key.
+
+**On a phone** an installation from Google Play is several APKs: the base, one with the libraries of its processor, one with the pictures of its
+screen. Compare all of them together:
+
+```
+mkdir play && adb shell pm path io.github.johnnycube.poctos | sed 's/^package://' | tr -d '\r' |
+  while read -r apk; do adb pull "$apk" play/ < /dev/null; done
+for apk in play/*.apk; do apksigner verify --print-certs "$apk" | grep 'certificate SHA-256'; done
+tools/compare-apks.py --content "<the downloaded>/poctos-1.1.0.apk" play/*.apk
+```
+
+It names the processors whose libraries are absent, since a phone gets only its own. Files in `META-INF` and other small files beside the code
+are listed where they differ and fail nothing.
 
 ### The SBOM
 
@@ -266,7 +386,8 @@ The last line must print `IDENTICAL apart from the signature`. `tools/compare-ap
 with one release APK built in it, and otherwise names each file that differs: in content, compression, time, mode,
 order or alignment. It leaves out the signing block, the zeros that align it and the offset it moves, and refuses a
 signing block that holds anything but signatures. It does not check who signed: that is `apksigner verify` under
-"Verify". Compare the unsigned APK as the build wrote it: `apksigner sign` aligns every file anew.
+"Verify". Compare the unsigned APK as the build wrote it: `apksigner sign` aligns every file anew. An APK from Google Play is
+compared in another way, see "Verify a Play build".
 
 **0.6.0** holds a file that a build from a clone does not match, `META-INF/version-control-info.textproto`. The Android
 Gradle plugin wrote the commit into it, or one of two errors when it found no `.git` folder: 0.6.0 was built in a git
@@ -475,6 +596,11 @@ the phone on USB debugging and `$ANDROID_HOME/build-tools/37.0.0/` on the path:
    the step that failed.
 9. Remove the test cluster in the app; its certificate ends after a day anyway.
 
+**A build from Google Play** is checked in the same way, with other first steps: install it from the internal test, then compare what is on
+the phone as in "Verify a Play build", in the place of step 1. The signature is Google's, so it installs only where no poctos from GitHub is:
+Android refuses to put one over the other, and removing one deletes its clusters. Steps 2 to 9 are the same; for step 3 update from the version
+before it on Google Play.
+
 Last run, not all of it: 16 December 2026, 0.6.0 as published, on a current flagship with Android 17. The update over the
 version before kept the clusters, and poctos unlocked with the fingerprint and with the PIN. The links of About opened in the
 browser. The QR code of a cluster made with Talos 1.15 was read. A cold start came up 20 times out of 20, in 501 ms at the
@@ -535,16 +661,19 @@ may push a tag also chooses the workflows that run for it.
 ## Versions
 
 `versionName` and `versionCode` are set in `app-android/build.gradle.kts`. `versionName` follows semantic versioning
-and equals the tag without the `v`. `versionCode` starts at 1 for 0.1.0 and grows by one with every published
-release; a code is never reused, because Android refuses to install a lower one over a higher one. A version name
-can skip a number, the code does not: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
+and equals the tag without the `v`. `versionCode` starts at 1 for 0.1.0 and grows; a code is never reused, because Android
+refuses to install a lower one over a higher one. One tag has one code, the same on GitHub and for every store. Google Play takes a code
+only once: one that was uploaded is used up, also on a test track and also when GitHub never saw it, so the next try has the next code and,
+if the tag was pushed, a new version. A store may miss a version. So far the code grew by one with each release, while a version name
+can skip a number: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
 0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, 1.0.1 has code 12, 1.0.2 has code 13, and there was no 0.4.0.
 
 ## CI
 
 `.github/workflows/ci.yml` runs `./gradlew build detektCheck` and the hooks of `.pre-commit-config.yaml` on Linux for
 every push to `main`, every pull request and on
-demand. It never signs: the release APK it builds is unsigned. It takes talos-kmp from Maven Central, at the version in
+demand, and `verifyBundleIsRelease`, so that a bundle that does not build or is not the APK's code shows before the release day.
+`build` alone makes no bundle. It never signs: the release APK and the bundle it builds are unsigned. It takes talos-kmp from Maven Central, at the version in
 `gradle/libs.versions.toml`, as a release does, and never builds it from a checkout.
 
 Only a run on `main` writes the caches. Pull requests and other branches read them and write nothing, so code that `main` has not taken in cannot reach a later run on

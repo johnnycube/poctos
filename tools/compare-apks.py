@@ -2,6 +2,7 @@
 """Compares two APKs byte for byte, all but their signature, and names what differs.
 
   compare-apks.py A B    A and B are each an APK, or a checkout of poctos whose release APK is built already
+  compare-apks.py --content A PLAY...    A as above, PLAY the APK or all the APKs that Google Play gives a phone
 
 It is the check behind "two independent builds give the identical APK" (docs/RELEASING.md, "Reproduce a release"): a
 published, signed APK against the unsigned one of one's own build, or the builds of two machines.
@@ -12,11 +13,19 @@ must be equal: the files, their order, times, modes, compression and alignment, 
 itself may hold the v2, v3 and v3.1 signatures and padding, nothing else: what other blocks say, nobody could rebuild.
 A v1 (JAR) signature lies in files under META-INF, which count as any other file; poctos has none.
 
+With --content it compares what is in the files, for APKs that were built from the bundle for Google Play (docs/RELEASING.md,
+"Verify a Play build"). Google builds and signs those, so they are never the same byte for byte. Compared are the code (every
+dex file), the native libraries and the assets: one that is changed, extra or missing fails. A processor type whose libraries are
+all absent is named, since a phone gets only its own. Not compared, and said so: the manifest, the resources and the baseline
+profile, which have another form there. Files in META-INF and other files beside the code are listed where they differ and fail
+nothing.
+
 It does not check who signed. `apksigner verify --print-certs` does, see docs/RELEASING.md, "Verify".
 
 Exit code: 0 the same, 1 something differs, 2 the comparison could not be made. Python 3 alone is enough.
 """
 import hashlib
+import re
 import struct
 import sys
 import zlib
@@ -31,6 +40,10 @@ OUTPUTS = ("app-android/build/outputs/apk/release", "app-android/build/outputs/r
 LOCAL, CENTRAL, END = b"PK\x03\x04", b"PK\x01\x02", b"PK\x05\x06"
 FIELDS = ("version made by", "version needed", "flags", "compression", "time", "date", "CRC-32", "compressed size", "size",
           "name length", "extra length", "comment length", "disk", "internal attributes", "mode", "offset")
+# --content: what lies in the root as code, and what has another form in an APK that was built from a bundle.
+DEX = re.compile(r"[^/]+\.dex")
+LIBRARY = re.compile(r"lib/([^/]+)/.+")
+OTHER_FORM = re.compile(r"AndroidManifest\.xml|resources\.arsc|res/.*|assets/dexopt/baseline\.profm?", re.DOTALL)
 
 
 class CannotCompare(Exception):
@@ -207,7 +220,87 @@ def find(argument):
     return str(apks[0])
 
 
+def described(content):
+    return "unreadable" if content is None else f"{len(content)} bytes, SHA-256 {hashlib.sha256(content).hexdigest()[:16]}"
+
+
+def contents(apk):
+    """What each file of [apk] holds, None for one that cannot be unpacked."""
+    found = {}
+    for name, entry in apk.entries.items():
+        length = struct.unpack("<H", entry.header[26:28])[0]
+        if entry.header[30:30 + length] != name.encode("utf-8", "backslashreplace"):
+            raise CannotCompare(f"{apk.path}: {name} has another name in the header before it")
+        found[name] = entry.content()
+    return found
+
+
+def content_differences(github, plays):
+    """(what fails the comparison, what only is said, how much was compared) for [plays], the APKs of one installation."""
+    expected = contents(github)
+    if not any(DEX.fullmatch(name) for name in expected):
+        raise CannotCompare(f"{github.path}: no dex file")
+    failing, noted, present = [], [], set()
+
+    def judge(name, line):
+        (failing if DEX.fullmatch(name) or name.startswith(("lib/", "assets/")) else noted).append(line)
+
+    for play in plays:
+        for name, content in contents(play).items():
+            present.add(name)
+            if OTHER_FORM.fullmatch(name):
+                continue
+            if name not in expected:
+                judge(name, f"{name}: only in {play.path}")
+            elif content is None or content != expected[name]:
+                judge(name, f"{name}: content: {described(expected[name])} and in {play.path} {described(content)}")
+    processors = {found.group(1) for found in map(LIBRARY.fullmatch, expected) if found}
+    there = {found.group(1) for found in map(LIBRARY.fullmatch, present) if found}
+    absent = processors - there
+    if processors and absent == processors:
+        failing.append("no native library in any of these APKs: name every APK of the installation")
+    elif absent:
+        noted.append(f"Not in these APKs: the libraries for {', '.join(sorted(absent))}")
+    for name in expected:
+        library = LIBRARY.fullmatch(name)
+        if name not in present and not OTHER_FORM.fullmatch(name) and not (library and library.group(1) in absent):
+            judge(name, f"{name}: in none of the APKs to compare")
+    compared = [name for name in expected if name in present and not OTHER_FORM.fullmatch(name)]
+    counts = [(sum(1 for name in compared if DEX.fullmatch(name)), "dex file", "dex files"),
+              (sum(1 for name in compared if name.startswith("lib/")), "native library", "native libraries"),
+              (sum(1 for name in compared if name.startswith("assets/")), "asset", "assets")]
+    return failing, noted, ", ".join(f"{count} {one if count == 1 else more}" for count, one, more in counts)
+
+
+def main_content(arguments):
+    try:
+        paths = [find(arguments[0]), *arguments[1:]]
+        real = [Path(path).resolve() for path in paths]
+        twice = next((path for path, place in zip(paths, real) if real.count(place) > 1), None)
+        if twice:
+            raise CannotCompare(f"{twice} is named twice")
+        github, *plays = map(Apk, paths)
+        failing, noted, compared = content_differences(github, plays)
+    except CannotCompare as error:
+        print(f"Not compared: {error}", file=sys.stderr)
+        return 2
+    print(f"{github.path} against {', '.join(play.path for play in plays)}")
+    print("Not compared: AndroidManifest.xml, resources.arsc, res/ and the baseline profile, which have another form in an APK that is "
+          "built from a bundle, and the signature")
+    if noted:
+        print("Said, but no failure:")
+        print("\n".join(f"  {line}" for line in noted))
+    if failing:
+        print(f"DIFFERENT, {len(failing)} found:")
+        print("\n".join(f"  {line}" for line in failing))
+        return 1
+    print(f"SAME CONTENT in what was compared: {compared}")
+    return 0
+
+
 def main(arguments):
+    if len(arguments) > 2 and arguments[0] == "--content" and not any(argument.startswith("-") for argument in arguments[1:]):
+        return main_content(arguments[1:])
     if len(arguments) != 2 or any(argument.startswith("-") for argument in arguments):
         print(__doc__, file=sys.stderr)
         return 2

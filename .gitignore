@@ -13,6 +13,8 @@ xcuserdata/
 *.password
 *.p12
 *.pfx
+# A bundle for Google Play is built, signed and uploaded by hand.
+*.aab
 # Website build output (site/README.md)
 site/public/
 site/resources/_gen/

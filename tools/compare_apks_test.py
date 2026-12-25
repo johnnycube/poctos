@@ -159,5 +159,131 @@ class CompareApksTest(unittest.TestCase):
         self.assertIn("more than one release APK", output)
 
 
+APP = [
+    ("AndroidManifest.xml", b"manifest"), ("classes.dex", b"one"), ("classes2.dex", b"two"), ("resources.arsc", b"table"),
+    ("res/-A.xml", b"<a/>"), ("lib/arm64-v8a/liba.so", b"arm a"), ("lib/arm64-v8a/libb.so", b"arm b"),
+    ("lib/x86_64/liba.so", b"x86 a"), ("lib/x86_64/libb.so", b"x86 b"), ("assets/licenses/MPL-2.0.txt", b"licence"),
+    ("assets/dexopt/baseline.prof", b"profile"), ("META-INF/a.version", b"1.0"), ("kotlin/kotlin.kotlin_builtins", b"builtins"),
+]
+
+
+def changed(files, name, content):
+    """[files] with [content] for [name]: replaced, added at the end, or left out for None."""
+    kept = [(other, content if other == name else old) for other, old in files if other != name or content is not None]
+    return kept if content is None or any(other == name for other, _ in files) else kept + [(name, content)]
+
+
+class CompareContentTest(unittest.TestCase):
+    """--content, for the APKs that Google Play builds from the bundle."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        self.github = self.write("github.apk", sign(apk(APP)))
+
+    def write(self, name, data):
+        (self.directory / name).write_bytes(data)
+        return str(self.directory / name)
+
+    def run_on(self, *plays):
+        paths = [self.write(f"play{number}.apk", sign(apk(files, time=(2026, 12, 25, 1, 1, 2), level=1)))
+                 for number, files in enumerate(plays)]
+        return self.main("--content", self.github, *paths)
+
+    def main(self, *arguments):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            code = compare.main(list(arguments))
+        return code, output.getvalue()
+
+    def assert_differs(self, files, text):
+        code, output = self.run_on(files)
+        self.assertEqual(1, code, output)
+        self.assertIn(text, output)
+        self.assertIn("DIFFERENT, 1 found", output)
+
+    def test_the_same_code_packed_by_another_tool(self):
+        play = [file for file in reversed(APP)]
+        code, output = self.run_on(play)
+        self.assertEqual(0, code, output)
+        self.assertIn("SAME CONTENT", output)
+        self.assertIn("2 dex files, 4 native libraries, 1 asset", output)
+        # The strict mode still calls the two different.
+        self.assertEqual(1, self.main(self.github, str(self.directory / "play0.apk"))[0])
+
+    def test_a_changed_extra_or_missing_dex(self):
+        self.assert_differs(changed(APP, "classes2.dex", b"other"), "classes2.dex: content")
+        self.assert_differs(changed(APP, "classes3.dex", b"more"), "classes3.dex: only in")
+        self.assert_differs(changed(APP, "classes2.dex", None), "classes2.dex: in none of")
+
+    def test_a_changed_extra_or_missing_library(self):
+        self.assert_differs(changed(APP, "lib/x86_64/liba.so", b"other"), "lib/x86_64/liba.so: content")
+        self.assert_differs(changed(APP, "lib/arm64-v8a/libpairipcore.so", b"new"), "lib/arm64-v8a/libpairipcore.so: only in")
+        self.assert_differs(changed(APP, "lib/riscv64/liba.so", b"new"), "lib/riscv64/liba.so: only in")
+        # One of the two libraries of a processor that is there: no absent processor, so it counts.
+        self.assert_differs(changed(APP, "lib/x86_64/liba.so", None), "lib/x86_64/liba.so: in none of")
+
+    def test_a_changed_extra_or_missing_asset(self):
+        self.assert_differs(changed(APP, "assets/licenses/MPL-2.0.txt", b"other"), "assets/licenses/MPL-2.0.txt: content")
+        self.assert_differs(changed(APP, "assets/new.bin", b"new"), "assets/new.bin: only in")
+        self.assert_differs(changed(APP, "assets/licenses/MPL-2.0.txt", None), "assets/licenses/MPL-2.0.txt: in none of")
+
+    def test_splits_and_an_absent_processor(self):
+        base = [file for file in APP if not file[0].startswith("lib/")]
+        arm = [("AndroidManifest.xml", b"split"), *(file for file in APP if file[0].startswith("lib/arm64"))]
+        density = [("AndroidManifest.xml", b"split"), ("resources.arsc", b"xxhdpi"), ("res/b.png", b"png")]
+        code, output = self.run_on(base, arm, density)
+        self.assertEqual(0, code, output)
+        self.assertIn("Not in these APKs: the libraries for x86_64", output)
+        self.assertNotIn("arm64-v8a", output)
+        # Without any library a split is missing, which is no absent processor.
+        code, output = self.run_on(base, density)
+        self.assertEqual(1, code, output)
+        self.assertIn("no native library", output)
+
+    def test_every_split_is_compared(self):
+        code, output = self.run_on(APP, [("classes.dex", b"other")])
+        self.assertEqual(1, code, output)
+        self.assertIn("classes.dex: content", output)
+
+    def test_what_has_another_form_is_named_and_does_not_fail(self):
+        play = APP
+        for name, content in (("AndroidManifest.xml", b"other"), ("resources.arsc", b"other"), ("res/-A.xml", None), ("res/xml/a.xml", b"<a/>"),
+                              ("assets/dexopt/baseline.prof", b"other"), ("META-INF/a.version", None), ("META-INF/play.txt", b"new"),
+                              ("stamp-cert-sha256", b"stamp"), ("kotlin/kotlin.kotlin_builtins", b"other")):
+            play = changed(play, name, content)
+        code, output = self.run_on(play)
+        self.assertEqual(0, code, output)
+        for text in ("Not compared: ", "AndroidManifest.xml", "resources.arsc", "res/", "baseline profile", "META-INF/a.version: in none of",
+                     "META-INF/play.txt: only in", "stamp-cert-sha256: only in", "kotlin/kotlin.kotlin_builtins: content"):
+            self.assertIn(text, output)
+
+    def test_a_damaged_file_is_no_equal_one(self):
+        good = apk(APP, stored=())
+        at = good.index(b"assets/licenses/MPL-2.0.txt") + len("assets/licenses/MPL-2.0.txt")
+        damaged = good[:at] + b"\xff" * 3 + good[at + 3:]
+        code, output = self.main("--content", self.github, self.write("play.apk", damaged))
+        self.assertEqual(1, code, output)
+        self.assertIn("unreadable", output)
+
+    def test_a_file_with_two_names(self):
+        good = apk(APP)
+        renamed = good.replace(b"classes2.dex", b"classes9.dex", 1)
+        code, output = self.main("--content", self.github, self.write("play.apk", renamed))
+        self.assertEqual(2, code, output)
+        self.assertIn("another name", output)
+
+    def test_what_cannot_be_compared(self):
+        play = self.write("play.apk", apk(APP))
+        self.assertEqual(2, self.main("--content", self.github)[0])
+        self.assertEqual(2, self.main("--content")[0])
+        self.assertEqual(2, self.main("--content", self.github, "--strict")[0])
+        self.assertEqual(2, self.main("--content", self.github, self.github)[0])
+        self.assertEqual(2, self.main("--content", self.github, play, play)[0])
+        self.assertEqual(2, self.main("--content", self.github, str(self.directory))[0])
+        self.assertEqual(2, self.main("--content", self.write("empty.apk", apk([("a.txt", b"a")])), play)[0])
+
+
 if __name__ == "__main__":
     unittest.main()

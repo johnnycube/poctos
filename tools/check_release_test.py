@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of check-release.py on repositories made for them. By hand: tools/check_release_test.py"""
 import importlib.util
+import struct
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,14 @@ sys.dont_write_bytecode = True  # no __pycache__ in the checkout
 SPEC = importlib.util.spec_from_file_location("check_release", Path(__file__).with_name("check-release.py"))
 check = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check)
+
+
+LISTING = "fastlane/metadata/android/en-US"
+
+
+def png(width, height):
+    """The start of a PNG of that size, as far as the check reads it."""
+    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", width, height) + b"\x08\x02\0\0\0"
 
 
 class CheckReleaseTest(unittest.TestCase):
@@ -26,6 +35,10 @@ class CheckReleaseTest(unittest.TestCase):
             "gradle/libs.versions.toml": '[versions]\ntalos-kmp = "0.5.0" # from Maven Central\n',
             "gradle.properties": "org.gradle.caching=true\n",
             "fastlane/metadata/android/en-US/changelogs/10.txt": "What 1.0.0 changes.\n",
+            f"{LISTING}/title.txt": "poctos\n",
+            f"{LISTING}/short_description.txt": "Talos Linux on your phone\n",
+            f"{LISTING}/full_description.txt": "What the app does.\n",
+            f"{LISTING}/images/featureGraphic.png": png(1024, 500),
         })
 
     @staticmethod
@@ -47,7 +60,7 @@ class CheckReleaseTest(unittest.TestCase):
         for name, text in files.items():
             file = repo / name
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(text, encoding="utf-8")
+            file.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
         self.git(repo, "add", "-A")
         self.git(repo, "commit", "-q", "-m", "A step")
 
@@ -125,6 +138,29 @@ class CheckReleaseTest(unittest.TestCase):
             self.assert_wrong(f"{changelog} {part}")
         self.commit(self.repo, {changelog: "x" * 500 + "\n"})
         self.assertEqual([], self.wrong())
+
+    def test_the_messages_name_no_single_store(self):
+        self.git(self.repo, "rm", "-q", "fastlane/metadata/android/en-US/changelogs/10.txt")
+        self.git(self.repo, "commit", "-q", "-m", "A step")
+        self.assert_wrong("the stores show it")
+
+    def test_the_texts_of_the_listing_fit_the_stores(self):
+        for name, most in (("title", 30), ("short_description", 80), ("full_description", 4000)):
+            path = f"{LISTING}/{name}.txt"
+            for text, part in (("\u00e4" * (most + 1), f"has {most + 1} characters; the stores take {most}"), (" \n", "is missing or empty")):
+                self.commit(self.repo, {path: text})
+                self.assert_wrong(f"{path} {part}")
+            self.commit(self.repo, {path: "\u00e4" * most + "\n"})
+            self.assertEqual([], self.wrong())
+
+    def test_the_feature_graphic_has_the_size_google_play_asks_for(self):
+        path = f"{LISTING}/images/featureGraphic.png"
+        for data, part in ((png(500, 1024), "is 500 x 1024, not 1024 x 500"), (b"\xff\xd8\xff\xe0 a JPEG", "is no PNG"), (b"", "is no PNG")):
+            self.commit(self.repo, {path: data})
+            self.assert_wrong(f"{path} {part}")
+        self.git(self.repo, "rm", "-q", path)
+        self.git(self.repo, "commit", "-q", "-m", "A step")
+        self.assert_wrong(f"{path} is missing")
 
     def test_fdroid_deletes_no_line_outside_the_signing_block(self):
         kept = (

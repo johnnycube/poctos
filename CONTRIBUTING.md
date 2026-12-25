@@ -200,7 +200,7 @@ Never add an entry without knowing why the file changed. CameraX and ZXing stay 
 ### Workflows and releases
 
 Actions are pinned by commit, with the version in a comment. The workflows only read, and never sign; only CodeQL may write its
-results. `actionlint` and `zizmor` check them, in the hook and in CI. A release key or its password never enters the repository, a log or a command line.
+results. `actionlint` and `zizmor` check them, in the hook and in CI. A release or upload key or its password never enters the repository, a log or a command line.
 
 Two builds of one commit give the same unsigned APK ([docs/RELEASING.md](docs/RELEASING.md), "Reproduce a release"). So no
 date, path, commit, host name or anything else of the machine may enter a resource, an asset or the code. After a change of the
