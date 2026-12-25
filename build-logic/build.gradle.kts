@@ -32,11 +32,12 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
-    // ReleaseSigningTest reads the release certificate's fingerprint in the documents, and how the build files use the keys.
+    // ReleaseSigningTest reads the release certificate's fingerprint in the documents and the tools, and how the build files use the keys.
     inputs.files(
         "../SECURITY.md",
         "../docs/RELEASING.md",
         "../.github/workflows/verify-release.yml",
+        "../tools/sign-release.py",
         "../app-android/build.gradle.kts",
         "../settings.gradle.kts",
     )

@@ -334,13 +334,12 @@ androidComponents {
                 }
             }
         }
-        // The files attached to the GitHub Release, in app-android/build/outputs/release: poctos-<version>.apk, its SHA-256 in
-        // sha256sum format and the list of what it is built from.
+        // A signed build of one's own, in app-android/build/outputs/release: poctos-<version>.apk, its SHA-256 in sha256sum format and
+        // the list of what it is built from. What is published is signed by tools/sign-release.py (docs/RELEASING.md).
         tasks.register<Sync>("releaseApk") {
             group = "build"
             description = "Copies the signed release APK to build/outputs/release/$apkName with its SHA-256 and its SBOM."
-            // What is published has passed the manifest and licence checks, also when nothing else of the invocation asks
-            // for them.
+            // What it signs has passed the manifest and licence checks, also when nothing else of the invocation asks for them.
             dependsOn(requireKey, "verify${variant.name.replaceFirstChar { it.uppercase() }}Manifest")
             dependsOn("verifyReleaseLicences", "verifyLicenceIndex", "verifySbom")
             from(variant.artifacts.get(SingleArtifact.APK)) {

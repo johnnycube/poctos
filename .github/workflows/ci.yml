@@ -6,8 +6,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# The job only reads, and it never signs: its release APK and its bundle are unsigned. No workflow signs or publishes: the
-# maintainer does, on their own computer (docs/RELEASING.md).
+# The jobs only read, and no workflow signs: the release APK and the bundle built here are unsigned, as is the APK that release.yml
+# builds of a tag (docs/RELEASING.md).
 permissions:
   contents: read
 
@@ -25,7 +25,8 @@ defaults:
 # resolve the new release tag to its commit, dereference an annotated tag, and run actionlint and zizmor on this file.
 #
 # The client library, talos-kmp, comes from Maven Central at the version in gradle/libs.versions.toml, checked against its
-# sums in gradle/verification-metadata.xml. No job needs a secret, also not for a pull request from a fork.
+# sums in gradle/verification-metadata.xml. No job needs a secret, also not for a pull request from a fork, and the
+# signing key is not on GitHub.
 #
 # Caches: only a run on main writes them, from main's own commit. Pull requests and other branches only read them: code
 # that main has not taken in can write nothing that a run on main restores.
@@ -37,6 +38,16 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
+      # The key that signs the app is on no server (docs/RELEASING.md, "No secret").
+      - name: Check that no signing secret is on GitHub
+        env:
+          LEAKED: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' || secrets.RELEASE_KEYSTORE_PASSWORD != '' }}
+        run: |
+          if [[ "$LEAKED" != false ]]; then
+            echo "::error::A signing secret is on GitHub. Delete it: the maintainer signs on their own computer (docs/RELEASING.md)."
+            exit 1
+          fi
+
       # The whole history, for the search for secrets.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,8 +67,12 @@ jobs:
       - name: Run the hooks
         run: mise exec -- prek run --all-files --show-diff-on-failure
 
-      - name: Look for secrets in the history
-        run: mise exec -- gitleaks git --redact --no-banner
+      # The history shows what a commit changed, the files show what stands there now: a key whose first line is an older one is
+      # found in the second alone.
+      - name: Look for secrets in the history and in the files
+        run: |
+          mise exec -- gitleaks git --redact --no-banner
+          mise exec -- gitleaks dir --redact --no-banner .
 
   build:
     name: Build, test, lint and assemble (Linux)
@@ -69,13 +84,17 @@ jobs:
         with:
           persist-credentials: false
 
-      # The comparison of two APKs behind "Reproduce a release" and the check before a tag (docs/RELEASING.md). They are
-      # no part of the Gradle build.
+      # The comparison of two APKs behind "Reproduce a release", the check of a release tag and that of talos-kmp's signatures
+      # (docs/RELEASING.md). They are no part of the Gradle build.
       - name: Test the release tools
         run: |
           python3 tools/compare_apks_test.py
           python3 tools/check_release_test.py
-          python3 tools/verify_talos_kmp_test.py
+          python3 tools/check_library_signatures_test.py
+
+      # Gradle checks the sums of talos-kmp's files, and not who made them.
+      - name: Check that talos-kmp is signed by its key
+        run: python3 -B tools/check-library-signatures.py
 
       # The JDK of mise.toml, checked against its sum in mise.lock: its zlib shows in the APK. Only main writes the cache.
       - name: Set up the JDK
@@ -92,6 +111,10 @@ jobs:
       - name: Install Android SDK packages
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" | tail -n 5
+
+      # Signs a small APK with a key made for the test, so it needs the JDK and the build tools above.
+      - name: Test the signing of a release
+        run: python3 tools/sign_release_test.py
 
       # Validates the gradle-wrapper.jar against the checksums Gradle publishes. The basic cache provider is the open-source
       # one; it writes the cache only on main.

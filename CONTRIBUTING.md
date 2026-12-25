@@ -64,7 +64,8 @@ git clone https://github.com/johnnycube/talos-kmp ../talos-kmp
 ./gradlew build -Ptaloskmp.local=../talos-kmp
 ```
 
-It is never on by default, and CI and releases never use it: `releaseApk` refuses to run with it. With it, the licence
+It is never on by default, and CI and releases never use it: the build refuses it wherever `CI` is set, and with `releaseApk` and
+`playBundle`. With it, the licence
 index check (`verifyLicenceIndex`) leaves out two checks of the talos-kmp entry: that each of its modules is on the
 classpath, because a checkout names them without `-jvm`, and that its notice equals the one in the library's jars,
 because a checkout builds jars without it. Every other check of the index runs as always. The library's own build needs its sums in `gradle/verification-metadata.xml` too; a library commit that uses
@@ -94,13 +95,15 @@ export JAVA_HOME=<JDK 27>
 ./gradlew :data-db:generateCommonMainPoctosDatabaseSchema   after a schema change; run it on its own
 ./gradlew :data-talos-writes:updateKotlinAbi after a deliberate change of the write channel's public API
 tools/check-release.py v1.0.0                 whether HEAD can become that release (docs/RELEASING.md)
+tools/check-library-signatures.py            talos-kmp's files on Maven Central: their sums, and signed by its key
 tools/compare-apks.py A B                    two APKs or built checkouts, byte for byte but the signature
+tools/sign_release_test.py                   the signing of a release, with a key made for the test; needs ANDROID_HOME
 site/check-offline.sh                        builds the website without network and checks it, see "The website"
 ```
 
 Once the dependencies are there, no test of `build` needs the internet, a cluster or a key of yours. `build` signs nothing:
-only an invocation that names the task `releaseApk` in full signs and reads a key, and [docs/RELEASING.md](docs/RELEASING.md)
-has the steps.
+only an invocation that names the task `releaseApk` or `playBundle` in full signs and reads a key. What GitHub publishes is not signed
+by Gradle: [docs/RELEASING.md](docs/RELEASING.md) has the steps.
 
 ### Screenshots
 
@@ -175,6 +178,10 @@ rm -rf "$tmp"
 ./gradlew clean                # the outputs still name files of the deleted Gradle home
 ```
 
+The sums say that a file is the one that was downloaded when they were written, not who made it. For talos-kmp
+`tools/check-library-signatures.py` says that: it downloads the files these sums belong to and checks their signatures with the key in
+`gradle/talos-kmp.asc`. CI and the release workflow run it.
+
 Renovate proposes updates (`renovate.json`): a version that is a week old, a security fix at once, and nothing is merged by itself.
 It may not write the sums; then its pull request fails until you have written them as above.
 
@@ -200,8 +207,10 @@ Never add an entry without knowing why the file changed. CameraX and ZXing stay 
 
 ### Workflows and releases
 
-Actions are pinned by commit, with the version in a comment. The workflows only read, and never sign; only CodeQL may write its
-results. `actionlint` and `zizmor` check them, in the hook and in CI. A release or upload key or its password never enters the repository, a log or a command line.
+Actions are pinned by commit, with the version in a comment. `actionlint` and `zizmor` check the workflows, in the hook and in CI. The
+step "Fit the build into the runner" stands in three workflows; keep the copies the same. `release.yml` builds a pushed version tag and
+leaves the unsigned APK in a draft release; the maintainer signs it on their own computer with `tools/sign-release.py`. No workflow signs
+or needs a secret. A release or upload key or its password never enters the repository, GitHub, a log or a command line.
 
 Two builds of one commit give the same unsigned APK ([docs/RELEASING.md](docs/RELEASING.md), "Reproduce a release"). So no
 date, path, commit, host name or anything else of the machine may enter a resource, an asset or the code. After a change of the

@@ -209,7 +209,7 @@ class ReleaseSigningTest {
     @Test
     fun `the pinned certificate is the one the documents name`() {
         assertTrue(Regex("([0-9A-F]{2}:){31}[0-9A-F]{2}").matches(ReleaseSigning.RELEASE_CERTIFICATE))
-        for (document in listOf("SECURITY.md", "docs/RELEASING.md", ".github/workflows/verify-release.yml")) {
+        for (document in listOf("SECURITY.md", "docs/RELEASING.md", ".github/workflows/verify-release.yml", "tools/sign-release.py")) {
             assertContains(File(repository, document).readText(), ReleaseSigning.RELEASE_CERTIFICATE)
         }
     }
@@ -270,16 +270,20 @@ class ReleaseSigningTest {
         assertContains(codeLines("app-android/build.gradle.kts"), "taskNames = gradle.startParameter.taskNames,")
     }
 
-    /** A library from a checkout is in no published file: settings.gradle.kts knows the tasks by name, as it runs before [ReleaseSigning]. */
+    /**
+     * A library from a checkout is in no published file. CI builds the APK that is published, and playBundle the bundle.
+     * settings.gradle.kts knows the tasks by name, as it runs before [ReleaseSigning].
+     */
     @Test
-    fun `no task that signs takes talos-kmp from a checkout`() {
+    fun `neither CI nor a task that signs takes talos-kmp from a checkout`() {
         val tasks = Use.entries.joinToString { "\"${it.task}\"" }
         val lines = codeLines("settings.gradle.kts")
         val start = lines.indexOf("providers.gradleProperty(\"taloskmp.local\").orNull?.let { checkout ->")
         assertTrue(start >= 0, "settings.gradle.kts no longer reads taloskmp.local in this way")
-        assertEquals("if (gradle.startParameter.taskNames.any { it.substringAfterLast(':') in setOf($tasks) }) {", lines[start + 1])
-        assertTrue(lines[start + 2].startsWith("throw GradleException("), lines[start + 2])
-        assertEquals(listOf("}", "includeBuild(checkout)"), lines.subList(start + 3, start + 5))
+        assertEquals("val ci = providers.environmentVariable(\"CI\").orNull.let { it != null && it != \"false\" }", lines[start + 1])
+        assertEquals("if (ci || gradle.startParameter.taskNames.any { it.substringAfterLast(':') in setOf($tasks) }) {", lines[start + 2])
+        assertTrue(lines[start + 3].startsWith("throw GradleException("), lines[start + 3])
+        assertEquals(listOf("}", "includeBuild(checkout)"), lines.subList(start + 4, start + 6))
     }
 
     // What the build is about to run.

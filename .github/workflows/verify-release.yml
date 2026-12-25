@@ -1,8 +1,9 @@
 name: Verify a release
 
 # Builds the unsigned APK of a release tag and compares it with the APK of the GitHub Release, byte for byte but the
-# signature (docs/RELEASING.md, "Reproduce a release"), and the list of what the app is built from with the published one. It signs and publishes nothing, and knows no signing key: the
-# maintainer does both on their own computer. Started by hand only.
+# signature (docs/RELEASING.md, "Reproduce a release"), and the list of what the app is built from with the published one. It
+# signs and publishes nothing. release.yml builds the APK too, and the maintainer signs that one on their own computer: this shows
+# that the published APK is still what the tag gives. Started by hand only.
 on:
   workflow_dispatch:
     inputs:
@@ -11,8 +12,6 @@ on:
         type: string
         required: true
 
-# The token can read and nothing more, and no step that runs the tagged code is given it. No step writes a cache: mise and
-# Gradle have theirs turned off, so what the tag builds reaches no other run through one.
 permissions:
   contents: read
 
@@ -27,6 +26,9 @@ defaults:
 # Actions are pinned by commit, with the release in a comment, as in ci.yml.
 
 jobs:
+  # The token only reads. The steps that run the tagged code are not given it, but they run in the same job as the comparison and
+  # could change what a later step runs: the result says that an honest tag gives the published APK, and nothing about a tag that
+  # is not. No step writes a cache: mise and Gradle have theirs turned off, so what the tag builds reaches no other run through one.
   verify:
     name: Build the tag and compare
     runs-on: ubuntu-26.04
@@ -152,10 +154,10 @@ jobs:
             echo
           } >> "$GITHUB_STEP_SUMMARY"
 
-          # Only a plain 404 means that there is no release; any other failure ends the run.
+          # Only a plain 404 means that there is no release, or only a draft; any other failure ends the run.
           if ! gh api "repos/$GH_REPO/releases/tags/$TAG" > /dev/null 2> "$RUNNER_TEMP/release.txt"; then
             if grep -q 'HTTP 404' "$RUNNER_TEMP/release.txt"; then
-              echo "There is no release for $TAG yet: the APK was built and compared with nothing." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "There is no public release for $TAG yet: the APK was built and compared with nothing." | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             cat "$RUNNER_TEMP/release.txt"
@@ -211,7 +213,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           if ! gh api "repos/$GH_REPO/releases/tags/$TAG" > /dev/null 2>&1; then
-            echo "There is no release for $TAG yet: the list was written and compared with nothing." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "There is no public release for $TAG yet: the list was written and compared with nothing." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           list="poctos-${TAG#v}.cdx.json"

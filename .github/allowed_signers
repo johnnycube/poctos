@@ -1,0 +1,4 @@
+# The keys whose signature on a release tag v* tools/check-release.py accepts, and with it the release workflow: the maintainer's.
+# Both read this file from main, not from the tagged commit. The format is that of ssh-keygen(1), "ALLOWED SIGNERS". The check
+# matches the signer by the key; the principal is only a label, so no e-mail address stands here.
+maintainer namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH1Vx19ZhgOiNHbAd+CoAWwsFdRDEqM5iJ54dx/5IAA2

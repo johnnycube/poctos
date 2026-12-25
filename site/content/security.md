@@ -111,9 +111,9 @@ builds strip the app's log calls. See [Privacy](/privacy/).
 
 ## Releases and supply chain
 
-- The maintainer builds, signs and publishes every release by hand, on their own computer, from a signed tag. Every
-  release is signed with the same key, which is not pock8s's; [check its fingerprint](/docs/install/#verify-the-apk)
-  before you install.
+- Releases after 1.0.2 are built from their tag by a workflow on GitHub, and the maintainer signs that very APK on their own
+  computer. The signing key is not on GitHub. Every release is signed with the same key, which is not pock8s's;
+  [check its fingerprint](/docs/install/#verify-the-apk) before you install.
 - Every dependency of the build, the Talos API client library included, is checked against pinned SHA-256 sums, and
   the CI actions are pinned by commit.
 - The app's only exported component is its launcher activity. The QR scanner is an activity of its own that no other

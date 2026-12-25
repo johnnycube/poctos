@@ -82,14 +82,14 @@ None of these is part of 1.0, and some may never come:
 | Channel | When | Signed with |
 | --- | --- | --- |
 | GitHub Releases, followed by Obtainium | Today. The signed 0.6.0 was installed through Obtainium on a phone; an update through it is not on record | poctos's release key (`docs/RELEASING.md`). It is not pock8s's key |
-| F-Droid | After 1.0 | The same release key. With a reproducible build (`docs/RELEASING.md`, "Reproduce a release") F-Droid can build the app from source and ship the APK that carries the same signature |
-| IzzyOnDroid | After 1.0 | The same release key: it takes the APK of the GitHub release as it is |
-| Google Play | Not part of 1.0. It can follow later | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
+| Google Play | Next | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
+| F-Droid | Later, without a date: F-Droid judged the project too new | The same release key. With a reproducible build (`docs/RELEASING.md`, "Reproduce a release") F-Droid can build the app from source and ship the APK that carries the same signature |
+| IzzyOnDroid | Later | The same release key: it takes the APK of the GitHub release as it is |
 
-GitHub Releases with Obtainium are the first-class channel today, and F-Droid is to join it after 1.0.
-Both carry the same signature.
+GitHub Releases with Obtainium are the first-class channel. Google Play is next, and F-Droid is to join later, with the signature of the
+releases on GitHub.
 
-Google Play is not part of 1.0. If it follows, it gets its own signing key; the release key is never handed to
+Google Play gets a signing key of its own; the release key is never handed to
 Google, and the upload key is used for uploads to Play and for nothing else. The package name is the same as on the
 other channels, without a suffix. So there are no updates across Play and the other channels.
 

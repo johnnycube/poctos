@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Tests of check-release.py on repositories made for them. By hand: tools/check_release_test.py"""
+"""Tests of check-release.py on repositories and keys made for them. By hand: tools/check_release_test.py"""
+import contextlib
 import importlib.util
+import io
 import struct
 import subprocess
 import sys
@@ -14,6 +16,7 @@ check = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check)
 
 
+PRINT = ":".join(["AB"] * 32)
 LISTING = "fastlane/metadata/android/en-US"
 
 
@@ -27,19 +30,36 @@ class CheckReleaseTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.repo = Path(folder.name, "poctos")
+        self.key = self.make_key(Path(folder.name, "key"))
         self.commit(self.repo, {check.BUILD_FILE: self.build("0.9.0", 9)})
         self.git(self.repo, "tag", "v0.9.0")
         self.commit(self.repo, {
             check.BUILD_FILE: self.build("1.0.0", 10),
             "docs/releases/v1.0.0.md": "poctos 1.0.0\n",
-            "gradle/libs.versions.toml": '[versions]\ntalos-kmp = "0.5.0" # from Maven Central\n',
-            "gradle.properties": "org.gradle.caching=true\n",
+            check.CATALOG: '[versions]\ntalos-kmp = "1.0.0"   # from Maven Central\n',
+            check.SUMS: self.sums("1.0.0"),
+            check.PROPERTIES: "org.gradle.caching=true\n",
+            check.SIGNERS: self.signer(self.key),
+            **{path: f"The certificate is {PRINT}.\n" for path in check.FINGERPRINT_FILES},
             "fastlane/metadata/android/en-US/changelogs/10.txt": "What 1.0.0 changes.\n",
             f"{LISTING}/title.txt": "poctos\n",
             f"{LISTING}/short_description.txt": "Talos Linux on your phone\n",
             f"{LISTING}/full_description.txt": "What the app does.\n",
             f"{LISTING}/images/featureGraphic.png": png(1024, 500),
         })
+
+    @staticmethod
+    def make_key(file):
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", str(file)], check=True)
+        return file
+
+    @staticmethod
+    def signer(key):
+        return 'maintainer namespaces="git" ' + key.with_suffix(".pub").read_text(encoding="utf-8")
+
+    @staticmethod
+    def sums(version):
+        return f'<component group="io.github.johnnycube" name="talos-kmp-client-jvm" version="{version}">\n'
 
     @staticmethod
     def build(name, code):
@@ -63,25 +83,119 @@ class CheckReleaseTest(unittest.TestCase):
             file.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
         self.git(repo, "add", "-A")
         self.git(repo, "commit", "-q", "-m", "A step")
+        self.git(repo, "update-ref", check.MAIN, "HEAD")
 
-    def wrong(self, tag="v1.0.0"):
-        return check.problems(self.repo, tag)[0]
+    def tag(self, name="v1.0.0", key=None):
+        self.git(self.repo, "-c", "gpg.format=ssh", "-c", f"user.signingKey={key or self.key}", "tag", "-s", name, "-m", name)
 
-    def assert_wrong(self, part, tag="v1.0.0"):
-        wrong = self.wrong(tag)
+    def wrong(self, tag="v1.0.0", tagged=False):
+        return check.problems(self.repo, tag, tagged)[0]
+
+    def assert_wrong(self, part, tag="v1.0.0", tagged=False):
+        wrong = self.wrong(tag, tagged)
         self.assertEqual(1, len(wrong), wrong)
         self.assertIn(part, wrong[0])
+
+    def run_main(self, *arguments):
+        """(the exit code, what it prints)"""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            return check.main(list(arguments), self.repo), out.getvalue()
+
+    def test_the_exit_code_says_whether_it_fits(self):
+        code, said = self.run_main("v1.0.0")
+        self.assertEqual(0, code)
+        self.assertIn("OK: HEAD can be tagged v1.0.0.", said)
+        code, said = self.run_main("--tagged", "v1.0.0")
+        self.assertEqual(1, code)
+        self.assertIn("WRONG: The tag v1.0.0 does not exist", said)
+        self.git(self.repo, "tag", "-a", "v1.0.0", "-m", "annotated, not signed")
+        code, said = self.run_main("--tagged", "v1.0.0")
+        self.assertEqual(1, code)
+        self.assertNotIn("OK:", said)
+        self.git(self.repo, "tag", "-d", "v1.0.0")
+        self.tag()
+        code, said = self.run_main("--tagged", "v1.0.0")
+        self.assertEqual(0, code)
+        self.assertIn("OK: v1.0.0 can be released.", said)
+
+    def test_other_arguments_are_refused(self):
+        self.tag()
+        for arguments in ((), ("--tagged",), ("v1.0.0", "--tagged"), ("--tagged", "v1.0.0", "v1.0.0"), ("--Tagged", "v1.0.0")):
+            code, said = self.run_main(*arguments)
+            self.assertEqual(1, code, arguments)
+            self.assertNotIn("OK:", said)
 
     def test_a_commit_that_fits_passes(self):
         self.assertEqual([], self.wrong())
 
     def test_the_tag_has_three_numbers(self):
-        for tag in ("1.0.0", "v1.0", "v1.0.0-rc1", "v1.0.0\n", ""):
+        for tag in ("1.0.0", "v1.0", "v1.0.0-rc1", "v1.0.0\n", "v\u0661.\u0662.\u0663", ""):
             self.assert_wrong("looks like v1.2.3", tag)
 
     def test_a_tag_that_exists_is_not_made_again(self):
         self.git(self.repo, "tag", "v1.0.0")
         self.assert_wrong("exists already")
+
+    def test_a_signed_tag_of_head_passes(self):
+        self.tag()
+        self.assertEqual([], self.wrong(tagged=True))
+
+    def test_a_tagged_release_needs_its_tag(self):
+        self.assert_wrong("does not exist in this clone", tagged=True)
+
+    def test_a_tag_without_a_signature_is_refused(self):
+        self.git(self.repo, "tag", "v1.0.0")
+        self.assert_wrong("bare name of a commit", tagged=True)
+        self.git(self.repo, "tag", "-f", "-a", "v1.0.0", "-m", "annotated, not signed")
+        self.assert_wrong("no good signature", tagged=True)
+
+    def test_a_tag_signed_by_another_key_is_refused(self):
+        self.tag(key=self.make_key(self.key.with_name("other")))
+        self.assert_wrong("no good signature", tagged=True)
+
+    def test_a_key_that_only_the_tagged_commit_lists_is_refused(self):
+        other = self.make_key(self.key.with_name("other"))
+        self.commit(self.repo, {check.SIGNERS: self.signer(other)})
+        self.git(self.repo, "update-ref", check.MAIN, "HEAD~1")
+        self.tag(key=other)
+        wrong = self.wrong(tagged=True)
+        self.assertTrue(any("no good signature" in line for line in wrong), wrong)
+
+    def test_a_key_taken_out_on_main_signs_no_older_commit(self):
+        self.tag()
+        self.commit(self.repo, {check.SIGNERS: self.signer(self.make_key(self.key.with_name("other")))})
+        self.git(self.repo, "checkout", "-q", "v1.0.0")
+        self.assert_wrong("no good signature", tagged=True)
+
+    def test_without_signers_on_main_no_tag_is_good(self):
+        (self.repo / check.SIGNERS).unlink()
+        self.commit(self.repo, {})
+        self.tag()
+        self.assert_wrong("is missing on origin/main", tagged=True)
+
+    def test_a_signed_tag_under_another_name_is_refused(self):
+        self.tag("v0.9.9")
+        self.git(self.repo, "update-ref", "refs/tags/v1.0.0", "refs/tags/v0.9.9")
+        self.git(self.repo, "tag", "-d", "v0.9.9")
+        self.assertIn("The tag v1.0.0 is named v0.9.9 inside.", self.wrong(tagged=True))
+
+    def test_the_tag_names_head(self):
+        self.tag()
+        self.commit(self.repo, {"README.md": "later\n"})
+        self.assert_wrong("does not name HEAD", tagged=True)
+
+    def test_the_commit_is_on_main(self):
+        self.git(self.repo, "update-ref", check.MAIN, "HEAD~1")
+        self.assert_wrong("no commit of origin/main")
+        self.git(self.repo, "update-ref", "-d", check.MAIN)
+        self.assert_wrong("no commit of origin/main")
+
+    def test_a_release_can_be_an_older_commit_of_main(self):
+        self.tag()
+        self.commit(self.repo, {"README.md": "later\n"})
+        self.git(self.repo, "checkout", "-q", "v1.0.0")
+        self.assertEqual([], self.wrong(tagged=True))
 
     def test_the_notes_are_there_in_the_commit(self):
         self.commit(self.repo, {"docs/releases/v1.0.0.md": " \n"})
@@ -110,25 +224,49 @@ class CheckReleaseTest(unittest.TestCase):
         self.assertIn("no release tag in this clone", found[0])
 
     def test_the_library_is_a_release(self):
-        for text in ('talos-kmp = "0.6.0-SNAPSHOT"\n', 'talos-kmp = "0.5"\n', 'talos-kmp = "0.5.0"\ntalos-kmp = "0.4.0"\n', ""):
-            self.commit(self.repo, {"gradle/libs.versions.toml": "[versions]\n" + text})
+        for versions in (["main"], ["1.0"], ["1.0.0", "0.5.0"], ["1.1.0-SNAPSHOT"], ["v1.0.0"], ["\u0661.\u0662.\u0663"], []):
+            self.commit(self.repo, {check.CATALOG: "[versions]\n" + "".join(f'talos-kmp = "{it}"\n' for it in versions)})
             self.assert_wrong("not one release like 1.2.3")
 
-    def test_the_library_is_not_taken_from_a_checkout(self):
-        for text in (
-            "taloskmp.local=../talos-kmp\n",
-            "org.gradle.caching=true\n  taloskmp.local : ../talos-kmp\n",
-            "taloskmp.local ../talos-kmp\n",
-            "taloskmp.local:../talos-kmp\n",
-            "\ttaloskmp.local\n",
-        ):
-            self.commit(self.repo, {"gradle.properties": text})
-            self.assert_wrong("gradle.properties sets taloskmp.local")
+    def test_the_library_has_sums_in_its_version(self):
+        for text in (self.sums("0.5.0"), self.sums("1x0.0"), ""):
+            self.commit(self.repo, {check.SUMS: text})
+            self.assert_wrong("has no sum of talos-kmp 1.0.0")
 
-    def test_a_commented_switch_or_another_key_is_no_switch(self):
-        for text in ("# taloskmp.local=../talos-kmp\n", "! taloskmp.local=../talos-kmp\n", "taloskmp.localx=1\n"):
-            self.commit(self.repo, {"gradle.properties": text})
+    def test_the_library_is_not_taken_from_a_checkout(self):
+        for text in ("taloskmp.local=../talos-kmp\n", "org.gradle.caching=true\n  taloskmp.local : ../talos-kmp\n",
+                     "taloskmp.local ../talos-kmp\n", "\ttaloskmp.local\t../talos-kmp\n", "taloskmp.local\n", "taloskmp.local",
+                     "taloskmp.local=x\\", "taloskmp.local\\", "a=b\ntaloskmp.\\\nlocal=x\\",
+                     "taloskmp\\.local=../talos-kmp\n", "taloskmp.loc\\u0061l=../talos-kmp\n", "taloskmp.\\\n  local=../talos-kmp\n",
+                     "# a comment \\\ntaloskmp.local=../talos-kmp\n", "a=b\r\ntaloskmp.local=../talos-kmp\r\n",
+                     "systemProp.org.gradle.project.taloskmp.local=../talos-kmp\n"):
+            self.commit(self.repo, {check.PROPERTIES: text})
+            self.assert_wrong("gradle.properties sets taloskmp.local")
+        for text in ("# taloskmp.local=../talos-kmp\n", "! taloskmp.local ../talos-kmp\n", "taloskmp.locality=1\n",
+                     "a=taloskmp.local=../talos-kmp\n", "a=b \\\n  taloskmp.local=../talos-kmp\n"):
+            self.commit(self.repo, {check.PROPERTIES: text})
+            self.assertEqual([], self.wrong(), text)
+
+    def test_the_fingerprint_is_the_same_everywhere(self):
+        for path in check.FINGERPRINT_FILES:
+            self.commit(self.repo, {path: f"The certificate is CD:{PRINT[3:]}.\n"})
+            self.assert_wrong("not the same everywhere: AB:AB:AB:AB... in")
+            self.commit(self.repo, {path: "It is not said here.\n"})
+            self.assert_wrong(f"{path} does not give the fingerprint")
+            self.commit(self.repo, {path: f"In small letters {PRINT.lower()}.\n"})
             self.assertEqual([], self.wrong())
+
+    def test_the_fingerprint_without_colons_is_the_same_too(self):
+        """As apksigner prints it and F-Droid wants it, beside the form with colons or alone."""
+        plain = PRINT.replace(":", "").lower()
+        for path in check.FINGERPRINT_FILES:
+            for text in (f"AllowedAPKSigningKeys: cd{plain[2:]}\n", f"{PRINT}, or `cd{plain[2:]}`\n"):
+                self.commit(self.repo, {path: text})
+                self.assert_wrong("not the same everywhere: AB:AB:AB:AB... in")
+            for text in (f"AllowedAPKSigningKeys: {plain} # a comment\n", f"sha256: cd{plain[2:]}\ncertificate: {PRINT}\n"):
+                self.commit(self.repo, {path: text})
+                self.assertEqual([], self.wrong(), text)
+        self.assertIn("docs/fdroid/io.github.johnnycube.poctos.yml", check.FINGERPRINT_FILES)
 
     def test_the_changelog_of_the_code_is_written(self):
         changelog = "fastlane/metadata/android/en-US/changelogs/10.txt"
@@ -140,8 +278,8 @@ class CheckReleaseTest(unittest.TestCase):
         self.assertEqual([], self.wrong())
 
     def test_the_messages_name_no_single_store(self):
-        self.git(self.repo, "rm", "-q", "fastlane/metadata/android/en-US/changelogs/10.txt")
-        self.git(self.repo, "commit", "-q", "-m", "A step")
+        (self.repo / "fastlane/metadata/android/en-US/changelogs/10.txt").unlink()
+        self.commit(self.repo, {})
         self.assert_wrong("the stores show it")
 
     def test_the_texts_of_the_listing_fit_the_stores(self):
@@ -158,8 +296,8 @@ class CheckReleaseTest(unittest.TestCase):
         for data, part in ((png(500, 1024), "is 500 x 1024, not 1024 x 500"), (b"\xff\xd8\xff\xe0 a JPEG", "is no PNG"), (b"", "is no PNG")):
             self.commit(self.repo, {path: data})
             self.assert_wrong(f"{path} {part}")
-        self.git(self.repo, "rm", "-q", path)
-        self.git(self.repo, "commit", "-q", "-m", "A step")
+        (self.repo / path).unlink()
+        self.commit(self.repo, {})
         self.assert_wrong(f"{path} is missing")
 
     def test_fdroid_deletes_no_line_outside_the_signing_block(self):

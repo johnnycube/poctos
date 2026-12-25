@@ -2359,10 +2359,10 @@ OkHttp and Bouncy Castle, at the version in `gradle/libs.versions.toml`. Release
   confirmation; applying or patching a machine config; bootstrap; etcd operations (snapshot, defragmentation,
   removing a member); a Keystore-held Ed25519 key (decision 0001); iOS and desktop apps; signing in
   through Omni.
-- **Distribution:** GitHub Releases with Obtainium is the first-class channel, and F-Droid follows after 1.0,
-  through reproducible builds; both carry the same signature. Google Play is not part of 1.0. It can follow
-  later with its own signing key and the same package name; the release key is never handed to Google, so there
-  are no updates across Play and the other channels.
+- **Distribution:** GitHub Releases with Obtainium is the first-class channel. GitHub builds each APK from its signed tag, and the
+  maintainer signs it on their own computer (decision 0005). Google Play is next, with its own signing key and the same
+  package name; the release key is never handed to Google, so there are no updates across Play and the other channels.
+  F-Droid follows later, without a date, through reproducible builds and with the signature of the releases on GitHub.
 - **The repository is public** since shortly before v1.0.0. It was private until then.
 
 ## Open questions

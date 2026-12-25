@@ -1,0 +1,286 @@
+name: Release
+
+# Builds the APK of a signed version tag and leaves it, without a signature, in a draft release. The maintainer signs that very file
+# on their own computer with tools/sign-release.py, which also makes the release public. No signing key is on GitHub, and no job
+# here needs a secret. docs/RELEASING.md has the steps. Four jobs, each with no more than it needs:
+#
+#   check    the tag is signed by the maintainer, and the commit is fit for a release; nothing is built before
+#   build    all tests, the APK without a signature, and the list of what it is built from (SBOM)
+#   attest   the statement, signed by GitHub, that this workflow made the two files from this commit
+#   draft    the draft release with the files
+#
+# Again by hand, for a tag that is already pushed: gh workflow run release.yml --ref v1.2.3. A run from a branch is refused.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+# Each job names what it may do.
+permissions: {}
+
+# One release at a time. A second run waits while the first runs; GitHub keeps only one waiting run, so a third cancels the second
+# while it waits. Nothing cancels a run that has started.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+# Actions are pinned by commit, with the release in a comment, as in ci.yml. No job reads or writes a cache, so nothing that
+# another run wrote can reach the APK.
+
+env:
+  BUILD_TOOLS: '37.0.0'
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      # The later jobs check out this commit, not the tag's name.
+      commit: ${{ steps.tag.outputs.commit }}
+    steps:
+      # The key that signs the app is on no server (docs/RELEASING.md, "No secret"). A workflow sees the secrets of the repository
+      # and not those of an environment, which it would have to name, and this one looks for the two old names only;
+      # tools/sign-release.py looks everywhere and at every name.
+      - name: Check that no signing secret is on GitHub
+        env:
+          LEAKED: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' || secrets.RELEASE_KEYSTORE_PASSWORD != '' }}
+        run: |
+          if [[ "$LEAKED" != false ]]; then
+            echo "::error::A signing secret is on GitHub. Delete it: the maintainer signs on their own computer (docs/RELEASING.md)."
+            exit 1
+          fi
+
+      # tools/sign-release.py signs only a file that GitHub attested, and GitHub does that for a private repository only in its
+      # Enterprise plan. So a private copy stops here and not after the build.
+      - name: Check that GitHub can attest the build
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [[ "$PRIVATE" != false ]]; then
+            echo "::error::The repository is private, so GitHub does not attest what is built, and nothing could be released (docs/RELEASING.md)."
+            exit 1
+          fi
+
+      # The whole history and the tags: the commit must be on main, and the versionCode above that of every other release.
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # This is no gate: GitHub takes this file, and the job takes the script, from the tagged commit, so whoever could push a tag of
+      # their own could leave the check out. The gates are the ruleset that lets only the maintainer make tags v*, and the
+      # maintainer's computer, where tools/sign-release.py checks the tag again before it signs. This keeps the maintainer from
+      # building the wrong thing; tools/check-release.py says what it looks at.
+      - name: Check the tag and its commit
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Release tags look like v1.2.3, got '$TAG'."
+          [[ "$REF" == "refs/tags/$TAG" ]] || fail "The run was started from $REF, not from a tag."
+          # The checkout may hold the bare commit in the place of a signed tag: fetch the tags themselves, and main as it is now.
+          git fetch --quiet --force origin '+refs/tags/*:refs/tags/*' '+refs/heads/main:refs/remotes/origin/main'
+          python3 -B tools/check-release.py --tagged "$TAG" || fail "$TAG cannot be released, see above."
+          # Sees public releases only; the job draft, whose token may write, sees drafts too.
+          if gh release view "$TAG" > /dev/null 2>&1; then fail "There is a release $TAG already; a release is never replaced."; fi
+          {
+            echo "tag=$TAG"
+            echo "version=${TAG#v}"
+            echo "commit=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          echo "poctos $TAG at $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The build takes only the files of talos-kmp whose sums are in the tagged commit. This says that they are its maintainer's.
+      - name: Check that talos-kmp is signed by its key
+        run: python3 -B tools/check-library-signatures.py
+
+  # No token that writes: this job runs the build with all its plugins and tests.
+  build:
+    name: Build and test
+    needs: check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      # What the later jobs hold the files against that they download.
+      sums: ${{ steps.unsigned.outputs.sums }}
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      # The library that goes into the APK, talos-kmp, comes from Maven Central as every other one does. Gradle takes only the files
+      # whose sums are in gradle/verification-metadata.xml of the tagged commit, which the signature of the tag covers, and the job
+      # check held the same sums against the signatures of talos-kmp's key. A checkout in its place (taloskmp.local) is refused by settings.gradle.kts wherever CI is set, as it is here.
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
+
+      # The JDK of the tag's mise.toml, checked against its sum in mise.lock: its zlib shows in the APK, so whoever builds the tag
+      # again needs the same one (docs/RELEASING.md, "Reproduce a release"). No cache, as for Gradle.
+      - name: Set up the JDK
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.0
+          sha256: b917962e5d89fb23b9b7ae313bcae836b8270f52a8627b2c62451bb36db0615c
+          install_args: java
+          cache: false
+
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;$BUILD_TOOLS" | tail -n 5
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+          validate-wrappers: true
+
+      # As in ci.yml, which says why.
+      - name: Fit the build into the runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+          gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_home"
+          {
+            echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8'
+            echo 'kotlin.compiler.execution.strategy=in-process'
+            echo 'org.gradle.workers.max=2'
+          } >> "$gradle_home/gradle.properties"
+          nproc
+          free -m
+          df -h / "$RUNNER_TEMP"
+
+      # Tests, screenshots and lint gate the release. The release APK is unsigned: the build signs only for releaseApk, which no
+      # workflow runs.
+      - name: Build and test
+        timeout-minutes: 70
+        run: ./gradlew build detektCheck :app-android:writeSbom --no-build-cache --continue --stacktrace
+
+      - name: Show memory and disk after the build
+        if: always()
+        timeout-minutes: 1
+        run: |
+          free -m
+          df -h / "$RUNNER_TEMP"
+
+      # The file of sums goes into the draft, for tools/sign-release.py.
+      - name: Collect the unsigned APK and the list of what it is built from
+        id: unsigned
+        run: |
+          mkdir unsigned
+          cp app-android/build/outputs/apk/release/app-android-release-unsigned.apk "unsigned/poctos-$VERSION-unsigned.apk"
+          cp "app-android/build/outputs/sbom/poctos-$VERSION.cdx.json" unsigned/
+          cd unsigned
+          sha256sum "poctos-$VERSION-unsigned.apk" "poctos-$VERSION.cdx.json" > "poctos-$VERSION-unsigned.sha256"
+          sums="$(sha256sum -- *)"
+          echo "$sums" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo 'sums<<END'; echo "$sums"; echo 'END'; } >> "$GITHUB_OUTPUT"
+
+      - name: Hand over the unsigned APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: unsigned/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload test reports and screenshot differences
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+            **/build/outputs/roborazzi/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Says, signed by GitHub, that this workflow made these files from this commit (docs/RELEASING.md, "What is attested").
+  # tools/sign-release.py signs nothing without it, so it comes before the draft. The job checks out nothing and runs nothing of this
+  # repository.
+  attest:
+    name: Attest where the files come from
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # the identity of this run, which the attestation is signed with
+      attestations: write # stores the attestation beside the repository
+    steps:
+      - name: Download the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: unsigned
+
+      - name: Check that they are what the build job made
+        working-directory: unsigned
+        env:
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: sha256sum --strict -c <<< "$SUMS"
+
+      - name: Attest the unsigned APK and the list of what it is built from
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            unsigned/*.apk
+            unsigned/*.cdx.json
+
+  draft:
+    name: Make the draft release
+    needs: [check, build, attest]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # gh release create makes the draft and uploads its files
+    steps:
+      # Only for the release notes; the files come from the build job.
+      - name: Check out the release notes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          sparse-checkout: docs/releases
+          persist-credentials: false
+
+      - name: Download the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: unsigned
+
+      # A draft is seen only by those who may write to the repository: neither Obtainium nor F-Droid finds the unsigned APK.
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.tag }}
+          VERSION: ${{ needs.check.outputs.version }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          SUMS: ${{ needs.build.outputs.sums }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          (cd unsigned && sha256sum --strict -c <<< "$SUMS")
+          now="$(git ls-remote "$GITHUB_SERVER_URL/$GH_REPO" "refs/tags/$TAG^{}" | cut -f 1)"
+          [[ "$now" == "$COMMIT" ]] || fail "The tag $TAG names '$now' now, and $COMMIT was built."
+          if gh release view "$TAG" > /dev/null 2>&1; then fail "There is a release or a draft $TAG already. Delete a draft that is not to be used, then run this job again."; fi
+          gh release create "$TAG" "unsigned/poctos-$VERSION-unsigned.apk" "unsigned/poctos-$VERSION-unsigned.sha256" \
+            "unsigned/poctos-$VERSION.cdx.json" \
+            --draft --title "poctos $VERSION" --notes-file "docs/releases/$TAG.md" --verify-tag
+          echo "The draft waits for its signature: tools/sign-release.py $TAG" | tee -a "$GITHUB_STEP_SUMMARY"

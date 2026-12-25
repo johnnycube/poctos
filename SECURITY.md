@@ -32,11 +32,20 @@ Only the latest release receives security fixes. There are no long-term support 
 
 ## Verifying a release
 
-Release APKs are attached to the GitHub Releases of this repository with their SHA-256. The maintainer builds, signs and
-publishes them by hand, on their own computer, from a tag signed with their SSH key. No workflow holds the signing key.
-So what you trust is the maintainer's key and computer, and there are two ways to check them: the certificate, and a
-build of your own. Every release is signed with the same key, which is not pock8s's; its certificate's SHA-256
-fingerprint is
+Release APKs are attached to the GitHub Releases of this repository with their SHA-256 and the list of what they are built
+from (SBOM). The release workflow (`.github/workflows/release.yml`) builds each one from a tag signed with the maintainer's SSH
+key. The maintainer signs the APK that it built on their own computer and publishes it: the published APK is the built one plus a
+signature. The key that signs the APK is not on GitHub, so whoever took over the account or a workflow there could not sign an update
+that installs over the app. They could still try to have the maintainer sign it. Against that the maintainer's computer keeps its own list
+of the keys it trusts, outside the repository, and signs only for a tag, and with a script from a commit, that one of them signed. This
+rests on the maintainer checking that commit before running the script, and on building the tag themselves to compare, as GitHub's
+statement below does not say which runner built the APK ([docs/RELEASING.md](docs/RELEASING.md), "Sign and publish").
+
+This is so after 1.0.2. Older releases have no attestation, and those up to 0.8.0 no SBOM. The maintainer built and signed them on their
+own computer, all but 0.1.0: a workflow built and signed that one with the same key, which was kept in GitHub's secrets then.
+
+There are two ways to check the APK. The first is the certificate. Every release is signed with the same key, which is not pock8s's; its
+certificate's SHA-256 fingerprint is
 
 ```
 2E:5B:D2:5F:AF:2C:3E:41:10:6E:89:E5:0C:AA:96:C3:EC:D9:F5:B3:4A:A7:BF:05:6C:F3:2D:9B:82:D4:E3:57
@@ -45,10 +54,20 @@ fingerprint is
 Check it with `apksigner verify --print-certs poctos-<version>.apk` before installing. An APK signed with
 another key is not from this project.
 
-To see that an APK was built from the published source, build the tag yourself and compare the two with
-`tools/compare-apks.py`, which names every file that differs but for the signature. `docs/RELEASING.md`, "Reproduce a
-release", has the steps and what is known to differ. The workflow `verify-release.yml` does the same on GitHub when the
-maintainer starts it for a tag.
+This is the check that counts. The second adds to it, a build of your own: [docs/RELEASING.md](docs/RELEASING.md), "Reproduce a
+release", says how to build the APK from its tag and compare the two, byte for byte but the signature,
+and what is known to differ. The workflow `verify-release.yml` does the same on GitHub when the maintainer starts it for a tag.
+
+GitHub also states, signed, that the workflow made the unsigned APK and the SBOM in this repository from the tag of that version. The
+maintainer's tool signs no APK without that statement. The published APK has another checksum, because of its signature, so you can
+ask for the statement for the SBOM only:
+
+```
+gh attestation verify poctos-<version>.cdx.json --repo johnnycube/poctos \
+  --signer-workflow johnnycube/poctos/.github/workflows/release.yml --source-ref refs/tags/v<version>
+```
+
+Without `--source-ref` it would also accept a file that the workflow made on some branch.
 
 ## Scope
 

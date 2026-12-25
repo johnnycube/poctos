@@ -5,7 +5,7 @@
 #
 # F-Droid builds the unsigned release APK (`gradle: yes` runs assembleRelease in app-android) and compares it with the
 # APK of the GitHub release (Binaries). Only if the two are the same, all but the signature, does it publish ours, with
-# the release key's signature (AllowedAPKSigningKeys). docs/RELEASING.md, "Reproduce a release", says what the APK
+# the release key's signature (AllowedAPKSigningKeys). After 1.0.2 that APK is the one GitHub built from the tag plus the signature. docs/RELEASING.md, "Reproduce a release", says what the APK
 # depends on.
 #
 # Debian has no JDK 27. With Debian's OpenJDK 25 the build server gave the same APK, bit for bit, as Temurin 27.0.1.1+4

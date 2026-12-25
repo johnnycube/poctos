@@ -8,9 +8,10 @@ import java.security.MessageDigest
 import java.security.interfaces.RSAPublicKey
 
 /**
- * Where the two signing keys come from (docs/RELEASING.md): the release key, which signs the APK for GitHub, and the upload
- * key, which signs the bundle for Google Play. Neither keystore nor its password lives in the repository: whoever releases
- * names the keystore in [Use.keystore]. Each setting is a Gradle property or an environment variable of the same name.
+ * Where the two signing keys come from (docs/RELEASING.md): the release key, which signs an APK, and the upload key, which signs
+ * the bundle for Google Play. What GitHub publishes is signed by tools/sign-release.py, with the settings of the release key.
+ * Neither keystore nor its password lives in the repository: whoever releases names the keystore in [Use.keystore]. Each setting
+ * is a Gradle property or an environment variable of the same name.
  *
  * Only an invocation that names the task of a key ([Use.task]) reads that key, and it reads no other. Every other one (`build`,
  * `check`, `assembleRelease`, `bundleRelease`) builds unsigned files and reads neither the settings nor a key file, on the
