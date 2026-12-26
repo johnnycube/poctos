@@ -1,6 +1,6 @@
 # 0003: Google Play gets a signing key of its own
 
-Status: accepted (25 December 2026)
+Status: accepted (25 December 2026). [0006](0006-one-release-for-both-channels.md) changes who builds the bundle and who uploads it.
 
 ## Context
 

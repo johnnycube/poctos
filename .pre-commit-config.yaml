@@ -35,6 +35,11 @@ repos:
         language: system
         entry: mise exec -- actionlint
         files: ^\.github/workflows/
+      - id: shellcheck
+        name: shellcheck, the script of a release
+        language: system
+        entry: mise exec -- shellcheck --external-sources
+        files: ^scripts/.*\.sh$
       - id: zizmor
         name: zizmor
         language: system

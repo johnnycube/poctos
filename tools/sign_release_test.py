@@ -6,7 +6,7 @@
 
 In the place of gh stands this file itself: called as gh, it answers from the folder and never asks GitHub. The tests name it by its
 whole path, so the real gh is never found in its place, and no test knows the release key or a setting that names it. Nor does git
-read the settings of whoever runs the tests.
+read the settings of whoever runs the tests. sign_bundle_test.py and scripts/release_scripts_test.py use the same repository and GitHub.
 """
 import hashlib
 import json
@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 NOT_REACHED = 7
@@ -58,6 +59,19 @@ def fake_gh(folder, arguments):
     if arguments == ["--version"]:
         print(f"gh version {state['gh']} (2026-01-01)\nhttps://github.com/cli/cli/releases/tag/v{state['gh']}")
         return 0
+    if arguments[:2] == ["release", "view"]:
+        return 0 if draft else 1
+    if arguments[:2] == ["run", "list"]:
+        assert arguments[arguments.index("--branch") + 1] == state["tag"], arguments
+        if state["run"]:
+            print(state["run"])
+        return 0
+    if arguments[:2] == ["run", "watch"]:
+        assert arguments[2] == state["run"] and "--exit-status" in arguments, arguments
+        # The run ends, and has made the draft or has failed.
+        state["releases"] = state["after_run"]
+        state_file.write_text(json.dumps(state), encoding="utf-8")
+        return 0 if state["releases"] else 1
     if arguments[:2] == ["release", "upload"]:
         _, _, tag, file, *rest = arguments
         assert rest == ["--repo", "johnnycube/poctos"] and tag == draft["tag_name"], arguments
@@ -80,6 +94,9 @@ def fake_gh(folder, arguments):
         return 0 if attested in state["attested"] else 1
     assert arguments[0] == "api", arguments
     path = arguments[-1].removeprefix("repos/johnnycube/poctos/")
+    if path.startswith("actions/artifacts/"):
+        sys.stdout.buffer.write((folder / f"{path.split('/')[2]}.zip").read_bytes())
+        return 0
     if path.startswith("releases/assets/"):
         asset = next(it for it in draft["assets"] if str(it["id"]) == path.rsplit("/", 1)[1])
         if "DELETE" in arguments:
@@ -93,6 +110,8 @@ def fake_gh(folder, arguments):
     # Two pages, as GitHub gives a long list.
     if path == "releases?per_page=100":
         return answer([[{"tag_name": "v0.4.0", "draft": False, "assets": []}], state["releases"]])
+    if path == "actions/artifacts?name=unsigned&per_page=100":
+        return answer([{"artifacts": state["artifacts"][:1]}, {"artifacts": state["artifacts"][1:]}])
     if path == "environments?per_page=100":
         return answer([{"environments": [{"name": name} for name in state["environments"]]}])
     if path == "actions/secrets?per_page=100":
@@ -118,20 +137,28 @@ sign = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(sign)
 
 PASSWORD = "a password for nothing"
+KEYSTORE, PASSWORD_FILE = "POCTOS_RELEASE_KEYSTORE", "POCTOS_RELEASE_KEYSTORE_PASSWORD_FILE"
+PASSWORD_ITSELF, KEY_ALIAS = "POCTOS_RELEASE_KEYSTORE_PASSWORD", "POCTOS_RELEASE_KEY_ALIAS"
+BUNDLE = "poctos-1.0.0-unsigned.aab"
 UNSIGNED, SUMS, SBOM = "poctos-1.0.0-unsigned.apk", "poctos-1.0.0-unsigned.sha256", "poctos-1.0.0.cdx.json"
 SIGNED, CHECKSUM = "poctos-1.0.0.apk", "poctos-1.0.0.apk.sha256"
 SDK = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "/nowhere")
 KEYTOOL = str(Path(os.environ["JAVA_HOME"], "bin", "keytool")) if os.environ.get("JAVA_HOME") else "keytool"
 
 
+CODE = b"code" * 1000
+
+
 def make_apk(file, package=sign.APPLICATION, version="1.0.0"):
-    """A small APK as the build tools write it: a manifest and nothing else."""
+    """A small APK as the build tools write it: a manifest, and a file that passes for code."""
     manifest = file.with_name("AndroidManifest.xml")
     manifest.write_text(f'<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}" android:versionCode="10" '
                         f'android:versionName="{version}"><uses-sdk android:minSdkVersion="30"/><application android:hasCode="false"/></manifest>',
                         encoding="utf-8")
     platform = max(SDK.glob("platforms/android-*/android.jar"))
     subprocess.run([SDK / "build-tools" / sign.BUILD_TOOLS / "aapt2", "link", "--manifest", manifest, "-I", platform, "-o", file], check=True)
+    with zipfile.ZipFile(file, "a", zipfile.ZIP_DEFLATED) as out:
+        out.writestr("classes.dex", CODE)
     return file.read_bytes()
 
 
@@ -146,7 +173,11 @@ def make_keystore(file):
     return hashlib.sha256(certificate).hexdigest()
 
 
-class SignReleaseTest(unittest.TestCase):
+class Fixture(unittest.TestCase):
+    """A key, a repository with a signed tag, and a draft with what the workflow built, for each test."""
+
+    bundle = b"a bundle, of which signing the APK reads only the checksum"
+
     @classmethod
     def setUpClass(cls):
         folder = tempfile.TemporaryDirectory()
@@ -165,7 +196,13 @@ class SignReleaseTest(unittest.TestCase):
         for name in ("ssh", "foreign"):
             subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", cls.shared / name], check=True)
 
+    # Whether the workflow builds a bundle, whatever this repository says of it.
+    no_play_bundle = ""
+
     def setUp(self):
+        said = mock.patch.object(sign, "NO_PLAY_BUNDLE", self.no_play_bundle)
+        said.start()
+        self.addCleanup(said.stop)
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
@@ -176,7 +213,7 @@ class SignReleaseTest(unittest.TestCase):
         shutil.copy(__file__, self.gh)
         self.gh.chmod(0o700)
         os.environ["FAKE_GITHUB"] = str(self.github)
-        self.settings = {sign.KEYSTORE: str(self.shared / "test.jks"), "ANDROID_HOME": str(SDK), "JAVA_HOME": os.environ.get("JAVA_HOME", "")}
+        self.settings = {KEYSTORE: str(self.shared / "test.jks"), "ANDROID_HOME": str(SDK), "JAVA_HOME": os.environ.get("JAVA_HOME", "")}
 
     def git(self, *arguments, key="ssh"):
         return subprocess.run(
@@ -199,12 +236,16 @@ class SignReleaseTest(unittest.TestCase):
         self.local_signers.write_text(self.signer("ssh"), encoding="utf-8")
         self.git("config", "gpg.ssh.allowedSignersFile", str(self.local_signers))
         (self.repo / ".gitignore").write_text("build/\n", encoding="utf-8")
+        self.add_files()
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "A step")
         self.git("remote", "add", "origin", str(self.folder / "origin.git"))
         self.git("push", "-q", "origin", "HEAD:refs/heads/main")
         self.git("tag", "-s", self.tag, "-m", "a release")
         self.commit = self.git("rev-parse", "HEAD")
+
+    def add_files(self):
+        """What else a test needs in the commit that is tagged."""
 
     def file(self, name):
         """The name a file has in the version under test, which is another one with a real APK."""
@@ -215,14 +256,16 @@ class SignReleaseTest(unittest.TestCase):
         self.github = self.folder / "github"
         self.github.mkdir(exist_ok=True)
         apk, sbom = apk or self.apk, b'{"bomFormat": "CycloneDX"}\n'
-        sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {self.file(name)}\n" for name, data in ((UNSIGNED, apk), (SBOM, sbom))).encode()
+        made = [(UNSIGNED, apk), *([] if self.no_play_bundle else [(BUNDLE, self.bundle)]), (SBOM, sbom)]
+        sums = "".join(f"{hashlib.sha256(data).hexdigest()}  {self.file(name)}\n" for name, data in made).encode()
         self.state = {
             "tag": self.tag, "tag_object": self.git("rev-parse", f"refs/tags/{self.tag}"), "secrets": [], "environments": {"site": []},
             "gh": "2.67.0", "fail_before": None, "fail_after": None, "meanwhile": [],
-            "attested": [[hashlib.sha256(data).hexdigest(), f"refs/tags/{self.tag}", self.commit] for data in (apk, sbom)],
+            "run": None, "after_run": [], "artifacts": [],
+            "attested": [[hashlib.sha256(data).hexdigest(), f"refs/tags/{self.tag}", self.commit] for _, data in made],
             "releases": [{"tag_name": self.tag, "draft": True, "prerelease": False, "assets": []}],
         }
-        for name, data in ((UNSIGNED, apk), (SUMS, sums), (SBOM, sbom)):
+        for name, data in (*made[:-1], (SUMS, sums), made[-1]):
             self.add(name, data)
         self.save()
 
@@ -244,13 +287,15 @@ class SignReleaseTest(unittest.TestCase):
         """The files on the release that stands in GitHub's place."""
         return {asset["name"]: (self.github / str(asset["id"])).read_bytes() for asset in self.load()["assets"]}
 
-    def sign(self, expected=None, publish=True):
+
+class SignReleaseTest(Fixture):
+    def sign(self, expected=None, publish=True, **how):
         """What it says; Stop when it stops."""
         said = []
         self.said = said
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            sign.sign_release(self.repo, self.tag, self.settings, sign.GitHub(str(self.gh)), expected or self.certificate, said.append, publish)
+            sign.sign_release(self.repo, self.tag, self.settings, sign.GitHub(str(self.gh)), expected or self.certificate, said.append, publish, **how)
         self.assertEqual("", out.getvalue())
         return "\n".join(said)
 
@@ -298,7 +343,8 @@ class SignReleaseTest(unittest.TestCase):
         self.assertEqual(before, (self.github / "state.json").read_bytes())
 
     def test_goes_on_after_every_interruption(self):
-        steps = [f"upload {self.file(SIGNED)}", f"upload {self.file(CHECKSUM)}", f"delete {self.file(SUMS)}", f"delete {self.file(UNSIGNED)}", "publish"]
+        steps = [f"upload {self.file(SIGNED)}", f"upload {self.file(CHECKSUM)}", f"delete {self.file(SUMS)}", f"delete {self.file(BUNDLE)}",
+                 f"delete {self.file(UNSIGNED)}", "publish"]
         for step in steps:
             for when in ("fail_before", "fail_after"):
                 with self.subTest(step=step, when=when):
@@ -346,6 +392,9 @@ class SignReleaseTest(unittest.TestCase):
         self.assert_stops(f"does not attest that release.yml made {self.file(UNSIGNED)}")
         self.make_draft()
         self.save(attested=self.state["attested"][:1])
+        self.assert_stops(f"does not attest that release.yml made {self.file(BUNDLE)}")
+        self.make_draft()
+        self.save(attested=self.state["attested"][:2])
         self.assert_stops(f"does not attest that release.yml made {self.file(SBOM)}")
         self.make_draft()
         self.save(attested=[[data, ref, "0" * 40] for data, ref, _ in self.state["attested"]])
@@ -353,12 +402,15 @@ class SignReleaseTest(unittest.TestCase):
         self.make_draft()
         (self.github / "1").write_bytes(self.apk + b"x")
         self.assert_stops("does not have the checksum")
+        self.make_draft()
+        (self.github / "2").write_bytes(self.bundle + b"x")
+        self.assert_stops("does not have the checksum")
 
     def test_the_draft_holds_what_it_should(self):
         self.add("another.apk", self.apk)
         self.save()
         self.assert_stops("what does not belong there: another.apk")
-        for name in (UNSIGNED, SUMS, SBOM):
+        for name in (UNSIGNED, BUNDLE, SUMS, SBOM):
             self.make_draft()
             assets = self.state["releases"][0]["assets"]
             assets[:] = [asset for asset in assets if asset["name"] != self.file(name)]
@@ -450,6 +502,39 @@ class SignReleaseTest(unittest.TestCase):
         self.assertEqual(tried, self.remote()[self.file(SIGNED)])
         self.assert_published()
 
+    def without_key(self):
+        return {name: value for name, value in self.settings.items() if name != KEYSTORE}
+
+    def test_publishes_without_a_key_what_was_signed_before(self):
+        with self.assertRaises(sign.NotSigned) as stopped:
+            self.sign(with_key=False)
+        self.assertIn("There is no signed APK", str(stopped.exception))
+        self.sign(publish=False)
+        self.settings = self.without_key()
+        before = (self.github / "state.json").read_bytes()
+        self.sign(with_key=False, publish=False)
+        self.assertEqual(before, (self.github / "state.json").read_bytes())
+        tried = self.repo / "build/signing" / self.tag / self.file(SIGNED)
+        with self.assertRaises(sign.NotSigned):
+            self.sign(self.other_certificate, with_key=False)
+        self.assertEqual(before, (self.github / "state.json").read_bytes())
+        tried = tried.read_bytes()
+        self.sign(with_key=False)
+        self.assertEqual(tried, self.remote()[self.file(SIGNED)])
+        self.assertFalse(self.load()["draft"])
+        self.assertIn("public already", self.sign(with_key=False))
+
+    def test_looks_at_the_draft_without_a_key(self):
+        self.settings = self.without_key()
+        before = (self.github / "state.json").read_bytes()
+        said = self.sign(check_only=True)
+        self.assertIn(f"It built {self.file(BUNDLE)}", said)
+        self.assertEqual(before, (self.github / "state.json").read_bytes())
+        self.assertFalse((self.repo / "build/signing" / self.tag / self.file(SIGNED)).exists())
+        self.save(attested=self.state["attested"][1:])
+        with self.assertRaises(sign.Stop):
+            self.sign(check_only=True)
+
     def test_an_apk_left_here_that_does_not_fit_is_signed_anew(self):
         self.sign(publish=False)
         (self.repo / "build/signing" / self.tag / self.file(SIGNED)).write_bytes(b"half of it")
@@ -492,17 +577,17 @@ class SignReleaseTest(unittest.TestCase):
         good = dict(self.settings)
         wrong = self.folder / "wrong.password"
         wrong.write_text("another one\n", encoding="utf-8")
-        for changes, part in (({sign.KEYSTORE: ""}, "POCTOS_RELEASE_KEYSTORE is not set"),
-                              ({sign.KEYSTORE: "missing.jks"}, "missing.jks is not a file"),
-                              ({sign.PASSWORD_FILE: "missing"}, "missing is not a file"),
-                              ({sign.PASSWORD_FILE: str(wrong)}, "does not open"),
-                              ({sign.PASSWORD: PASSWORD}, "from a file only"),
-                              ({sign.KEY_ALIAS: "other"}, "has no key other"),
+        for changes, part in (({KEYSTORE: ""}, "POCTOS_RELEASE_KEYSTORE is not set"),
+                              ({KEYSTORE: "missing.jks"}, "missing.jks is not a file"),
+                              ({PASSWORD_FILE: "missing"}, "missing is not a file"),
+                              ({PASSWORD_FILE: str(wrong)}, "does not open"),
+                              ({PASSWORD_ITSELF: PASSWORD}, "from a file only"),
+                              ({KEY_ALIAS: "other"}, "has no key other"),
                               ({"ANDROID_HOME": ""}, "ANDROID_HOME is not set"),
                               ({"ANDROID_HOME": str(self.folder)}, "is missing: sdkmanager")):
             self.settings = {**good, **changes}
             self.assert_stops(part)
-        self.settings = {**good, sign.PASSWORD_FILE: str(self.shared / "test.jks.password"), sign.KEY_ALIAS: "poctos"}
+        self.settings = {**good, PASSWORD_FILE: str(self.shared / "test.jks.password"), KEY_ALIAS: "poctos"}
         self.sign()
         self.assert_published()
 
@@ -575,27 +660,38 @@ class SignReleaseTest(unittest.TestCase):
     def test_other_arguments_are_refused(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            for arguments in ([], ["--help"], ["v1.0.0", "v1.0.0"], ["--no-publish"], ["--other", "v1.0.0"], ["v1.0.0", "--no-publish"]):
+            for arguments in ([], ["--check"], ["--check", "--no-publish", "v1.0.0"],
+                              ["--no-publish", "--signed", "v1.0.0"], ["--signed"], ["--help"], ["v1.0.0", "v1.0.0"], ["--no-publish"], ["--other", "v1.0.0"], ["v1.0.0", "--no-publish"]):
                 self.assertEqual(1, sign.main(arguments, sign.GitHub(str(self.gh)), self.repo))
         for self.tag in ("1.0.0", "v1.0", "v1.0.0-rc1"):
             self.assert_stops("looks like v1.2.3")
         self.assertFalse((self.github / "calls.txt").exists())
 
+    def test_check_needs_neither_key_nor_draft(self):
+        self.save(releases=[])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), mock.patch.dict(os.environ, {KEYSTORE: "", "ANDROID_HOME": ""}):
+            self.assertEqual(0, sign.main(["--check", self.tag], sign.GitHub(str(self.gh)), self.repo))
+            self.save(secrets=["ANY"])
+            self.assertEqual(1, sign.main(["--check", self.tag], sign.GitHub(str(self.gh)), self.repo))
+        self.assertIn("ANY in the repository", out.getvalue())
+
     def test_the_arguments_reach_the_signing(self):
         """The certificate of the test is not the release key, so with good arguments it stops there and changes nothing."""
         before = (self.github / "state.json").read_bytes()
         # Every setting of the key, so that none of whoever runs the tests is left.
-        settings = {**self.settings, sign.PASSWORD_FILE: str(self.shared / "test.jks.password"), sign.PASSWORD: "", sign.KEY_ALIAS: "poctos"}
+        settings = {**self.settings, PASSWORD_FILE: str(self.shared / "test.jks.password"), PASSWORD_ITSELF: "", KEY_ALIAS: "poctos"}
         for arguments in ([self.tag], ["--no-publish", self.tag]):
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out), mock.patch.dict(os.environ, settings):
                 self.assertEqual(1, sign.main(arguments, sign.GitHub(str(self.gh)), self.repo))
             self.assertIn("STOPPED: The key in the keystore is not the release key.", out.getvalue())
         self.assertEqual(before, (self.github / "state.json").read_bytes())
-        for arguments, publish in (([self.tag], True), (["--no-publish", self.tag], False)):
+        for arguments, how in (([], {}), (["--no-publish"], {"publish": False}), (["--signed"], {"with_key": False}),
+                               (["--signed", "--no-publish"], {"with_key": False, "publish": False}), (["--check-draft"], {"check_only": True})):
             with mock.patch.object(sign, "sign_release") as called:
-                self.assertEqual(0, sign.main(arguments, "gh", self.repo))
-            called.assert_called_once_with(self.repo, self.tag, os.environ, "gh", publish=publish)
+                self.assertEqual(0, sign.main([*arguments, self.tag], "gh", self.repo))
+            called.assert_called_once_with(self.repo, self.tag, os.environ, "gh", **how)
 
 
 if __name__ == "__main__":

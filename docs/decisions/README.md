@@ -11,3 +11,4 @@ that changes gets a new record, and the old one says which. The decisions about 
 | [0003](0003-google-play-with-its-own-key.md) | Google Play gets a signing key of its own |
 | [0004](0004-demo-cluster.md) | The demo cluster is made up inside the app |
 | [0005](0005-releases-signed-locally.md) | GitHub builds a release, the maintainer signs it on their own computer |
+| [0006](0006-one-release-for-both-channels.md) | One release goes to GitHub and Google Play together |

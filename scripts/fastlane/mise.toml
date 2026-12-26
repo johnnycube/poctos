@@ -1,0 +1,10 @@
+# The Ruby that runs fastlane, for the upload to Google Play alone (docs/RELEASING.md, "Upload with a service account"). It stands here and
+# not in the mise.toml of the repository, so that neither CI nor a contributor installs it. After a change here run
+# `mise lock --platform linux-x64` in this folder.
+[tools]
+ruby = "3.4.13"
+
+[settings]
+lockfile = true
+# A ready one, and not one that is compiled here.
+ruby.compile = false

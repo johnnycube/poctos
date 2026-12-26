@@ -1,6 +1,6 @@
 # 0005: GitHub builds a release, the maintainer signs it on their own computer
 
-Status: accepted (25 December 2026)
+Status: accepted (25 December 2026). [0006](0006-one-release-for-both-channels.md) changes the point about the bundle for Google Play.
 
 ## Context
 

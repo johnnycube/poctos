@@ -112,9 +112,13 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" | tail -n 5
 
-      # Signs a small APK with a key made for the test, so it needs the JDK and the build tools above.
+      # They sign a small APK and a small bundle with keys made for the test, so they need the JDK and the build tools above. Nothing in
+      # them asks GitHub or a secret store: programs of the test stand in their place.
       - name: Test the signing of a release
-        run: python3 tools/sign_release_test.py
+        run: |
+          python3 tools/sign_release_test.py
+          python3 tools/sign_bundle_test.py
+          python3 scripts/release_scripts_test.py
 
       # Validates the gradle-wrapper.jar against the checksums Gradle publishes. The basic cache provider is the open-source
       # one; it writes the cache only on main.

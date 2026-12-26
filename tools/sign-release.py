@@ -3,9 +3,14 @@
 
   sign-release.py v1.0.0
   sign-release.py --no-publish v1.0.0    signs, changes nothing on GitHub, and leaves the APK in build/signing/v1.0.0 to try it
+  sign-release.py --signed v1.0.0        publishes the APK that is signed already, and needs no key; also with --no-publish, to look at it
+  sign-release.py --check v1.0.0         looks at the checkout, the tag and the secrets on GitHub, and needs no key and no draft
+  sign-release.py --check-draft v1.0.0   looks at what GitHub built too, and signs nothing
 
-.github/workflows/release.yml leaves a draft release with the unsigned APK, its checksums and the list of what it is built from
-(SBOM). No signing key is on GitHub. This takes the draft and stops with a reason unless
+scripts/release.sh calls it, with the key from the secret store where one is needed. .github/workflows/release.yml leaves a draft release with the
+unsigned APK, the unsigned bundle for Google Play, their checksums and the list of what they are built from (SBOM). No signing key is on
+GitHub. Where NO_PLAY_BUNDLE below has a sentence, there is no bundle yet, and none may be there. This takes the draft and stops with a
+reason unless
 
 - the checkout is clean and HEAD is a commit of origin/main, so what runs here is what main has; it need not be the tagged commit,
 - HEAD and the tag are signed by a key of the file that git's setting gpg.ssh.allowedSignersFile names. It lies on this computer, outside
@@ -13,13 +18,14 @@
 - the tag is signed by a key of .github/allowed_signers on origin/main too, names a commit of main, and is the same tag on GitHub,
 - GitHub holds no secret for workflows, neither in the repository nor in an environment,
 - there is one draft for the tag, with the files expected and no others,
-- the unsigned APK and the SBOM have the workflow's checksums, and GitHub's attestation says that release.yml made them from
-  that tag and commit. It says that the job that attests ran on a runner of GitHub's, and nothing of the runner that built,
+- the unsigned APK, the unsigned bundle and the SBOM have the workflow's checksums, and GitHub's attestation says that release.yml made
+  them from that tag and commit. It says that the job that attests ran on a runner of GitHub's, and nothing of the runner that built,
 - the keystore has the release certificate.
 
 Then it signs with apksigner, v2 and v3, and checks the signed APK: the release key alone signed it, it is the unsigned one but for
 the signature (tools/compare-apks.py), and it is poctos in the tag's version. It uploads the APK and its checksum, downloads both again
-and compares them, takes the unsigned APK and its checksums out of the draft, and makes the release public as the last step.
+and compares them, takes the unsigned APK, the bundle and the checksums out of the draft, and makes the release public as the last step.
+The bundle is signed by tools/sign-bundle.py and never put on the release.
 
 Settings, as environment variables with the names that the Gradle build uses:
 
@@ -37,8 +43,9 @@ A release that is public already is not changed, but checked: its APK, its check
 
 It cannot vouch for itself: check who signed the commit before running it (docs/RELEASING.md, "Sign and publish").
 
-Exit code: 0 the release is public, or signed with --no-publish; 1 it is not, or something about it is wrong. It needs git, gh 2.67.0 or
-newer (signed in as somebody who may write to the repository), a JDK, and the Android build tools under ANDROID_HOME.
+Exit code: 0 the release is public, or signed with --no-publish, or fit to be signed with --check and --check-draft; 3 with --signed there is
+no signed APK that fits; 1 something else is wrong. It needs git, gh 2.67.0 or newer (signed in as somebody who may write to the
+repository), a JDK, and the Android build tools under ANDROID_HOME.
 """
 import hashlib
 import importlib.util
@@ -63,12 +70,12 @@ APPLICATION = "io.github.johnnycube.poctos"
 # The certificate of the release key. tools/check-release.py holds it against the one that the documents and the website publish.
 EXPECTED_SIGNER_SHA256 = "2E:5B:D2:5F:AF:2C:3E:41:10:6E:89:E5:0C:AA:96:C3:EC:D9:F5:B3:4A:A7:BF:05:6C:F3:2D:9B:82:D4:E3:57"
 BUILD_TOOLS = "37.0.0"
-KEYSTORE = "POCTOS_RELEASE_KEYSTORE"
-PASSWORD_FILE = "POCTOS_RELEASE_KEYSTORE_PASSWORD_FILE"
-PASSWORD = "POCTOS_RELEASE_KEYSTORE_PASSWORD"
-KEY_ALIAS = "POCTOS_RELEASE_KEY_ALIAS"
+# Empty where release.yml builds the bundle for Google Play too; otherwise the sentence that says why it does not.
+NO_PLAY_BUNDLE = ""
 # No workflow needs a secret, so none may be there, whatever its name. One that is needed some day is named here.
 ALLOWED_SECRETS = frozenset()
+# The name under which release.yml hands on what it built; it stays there for some weeks (retention-days).
+ARTIFACT = "unsigned"
 LOCAL_SIGNERS = "gpg.ssh.allowedSignersFile"
 # From 2.49.0 to 2.66.1 "gh attestation verify" could exit with 0 when there was no attestation (CVE-2025-25204).
 GH = (2, 67, 0)
@@ -77,6 +84,10 @@ SIGNER = re.compile(r"^(?:Signer #[0-9]+|V[0-9.]+ Signer): certificate SHA-256 d
 
 class Stop(Exception):
     """Why the release is not signed or not published."""
+
+
+class NotSigned(Stop):
+    """There is no signed file yet, or none that fits: signing makes one."""
 
 
 def need(condition, reason):
@@ -115,8 +126,8 @@ class GitHub:
     def api(self, path, *options, binary=False):
         return run(self.gh, "api", *options, f"repos/{REPOSITORY}/{path}", reason=f"GitHub did not answer for {path}.", binary=binary)
 
-    def pages(self, path):
-        return json.loads(self.api(f"{path}?per_page=100", "--paginate", "--slurp"))
+    def pages(self, path, query=""):
+        return json.loads(self.api(f"{path}?{query}per_page=100", "--paginate", "--slurp"))
 
     def release(self, tag):
         """The one release or draft of the tag."""
@@ -124,6 +135,14 @@ class GitHub:
         need(found, f"There is no draft {tag} on GitHub. The workflow Release makes it: gh run list --workflow release.yml")
         need(len(found) == 1, f"There are {len(found)} releases or drafts {tag} on GitHub. Delete those that are not to be used.")
         return found[0]
+
+    def artifact(self, tag, commit):
+        """The zip file of what the newest run of the workflow for the tag built, or None when GitHub has none any more."""
+        found = [artifact for page in self.pages("actions/artifacts", f"name={ARTIFACT}&") for artifact in page["artifacts"]
+                 if not artifact["expired"] and artifact["workflow_run"]["head_branch"] == tag and artifact["workflow_run"]["head_sha"] == commit]
+        if not found:
+            return None
+        return self.api(f"actions/artifacts/{max(artifact['id'] for artifact in found)}/zip", binary=True)
 
     def tag_object(self, tag):
         return json.loads(self.api(f"git/ref/tags/{tag}"))["object"]["sha"]
@@ -158,41 +177,52 @@ class GitHub:
         run(self.gh, "release", "edit", tag, "--repo", REPOSITORY, "--draft=false", "--verify-tag", reason=f"{tag} was not made public.")
 
 
-class Key:
-    """The release key: where it is, and what it signs with. The password stays in its file."""
+class Jdk:
+    """The programs of the JDK."""
 
-    def __init__(self, repo, settings):
+    def __init__(self, settings):
+        self.java = settings.get("JAVA_HOME")
+        self.keytool = self.jdk("keytool")
+
+    def jdk(self, tool):
+        return Path(self.java, "bin", tool) if self.java else tool
+
+
+class Keystore(Jdk):
+    """A key in its keystore: where it is, by the settings that begin with [prefix]. The password stays in its file."""
+
+    def __init__(self, repo, settings, prefix, alias):
+        Jdk.__init__(self, settings)
+
         def path(value):
             return Path(repo, os.path.expanduser(value))
 
-        need(settings.get(KEYSTORE), f"{KEYSTORE} is not set; it names the keystore.")
-        need(not settings.get(PASSWORD), f"{PASSWORD} is set. This takes the password from a file only: unset it, and see {PASSWORD_FILE}.")
-        self.keystore = path(settings[KEYSTORE])
-        self.password_file = path(settings.get(PASSWORD_FILE) or f"{self.keystore}.password")
-        self.alias = settings.get(KEY_ALIAS) or "poctos"
+        keystore, password, password_file = f"{prefix}_KEYSTORE", f"{prefix}_KEYSTORE_PASSWORD", f"{prefix}_KEYSTORE_PASSWORD_FILE"
+        need(settings.get(keystore), f"{keystore} is not set; it names the keystore.")
+        need(not settings.get(password), f"{password} is set. This takes the password from a file only: unset it, and see {password_file}.")
+        self.keystore = path(settings[keystore])
+        self.password_file = path(settings.get(password_file) or f"{self.keystore}.password")
+        self.alias = settings.get(f"{prefix}_KEY_ALIAS") or alias
         need(self.keystore.is_file(), f"The keystore {self.keystore} is not a file.")
-        need(self.password_file.is_file(), f"The password file {self.password_file} is not a file; {PASSWORD_FILE} names it.")
+        need(self.password_file.is_file(), f"The password file {self.password_file} is not a file; {password_file} names it.")
+
+    def certificate(self):
+        """The SHA-256 of the key's certificate, in lower case without colons."""
+        certificate = run(self.keytool, "-exportcert", "-storetype", "PKCS12", "-keystore", self.keystore, "-storepass:file",
+                          self.password_file, "-alias", self.alias, binary=True,
+                          reason=f"The keystore does not open with the password of the file, or has no key {self.alias}.")
+        return hashlib.sha256(certificate).hexdigest()
+
+
+class BuildTools:
+    """The Android build tools, and what they say of a signed APK. They need no key for it."""
+
+    def __init__(self, settings):
         home = settings.get("ANDROID_HOME") or settings.get("ANDROID_SDK_ROOT")
         need(home, "ANDROID_HOME is not set; the Android build tools are under it.")
         self.tools = Path(home, "build-tools", BUILD_TOOLS)
         for tool in ("apksigner", "aapt2"):
             need((self.tools / tool).is_file(), f"{self.tools / tool} is missing: sdkmanager --install \"build-tools;{BUILD_TOOLS}\"")
-        java = settings.get("JAVA_HOME")
-        self.keytool = Path(java, "bin", "keytool") if java else "keytool"
-
-    def check_certificate(self, expected):
-        """The right key, before it signs anything."""
-        certificate = run(self.keytool, "-exportcert", "-storetype", "PKCS12", "-keystore", self.keystore, "-storepass:file",
-                          self.password_file, "-alias", self.alias, binary=True,
-                          reason=f"The keystore does not open with the password of the file, or has no key {self.alias}.")
-        need(hashlib.sha256(certificate).hexdigest() == expected, "The key in the keystore is not the release key.")
-
-    def sign(self, unsigned, signed):
-        """v2 and v3 without v1 and v4, as releaseApk signs. --alignment-preserved leaves every file of the APK where it is."""
-        run(self.tools / "apksigner", "sign", "--ks", self.keystore, "--ks-type", "PKCS12", "--ks-key-alias", self.alias,
-            "--ks-pass", f"file:{self.password_file}", "--v1-signing-enabled", "false", "--v2-signing-enabled", "true",
-            "--v3-signing-enabled", "true", "--v4-signing-enabled", "false", "--alignment-preserved", "true",
-            "--in", unsigned, "--out", signed, reason="The APK was not signed.")
 
     def check_signed(self, signed, unsigned, version, expected):
         """Who signed, how, what was signed, and that it is this app in this version. Without [unsigned], not what was signed."""
@@ -214,6 +244,25 @@ class Key:
              f"{signed.name} is not {APPLICATION} {version}: {badging}")
 
 
+class Key(Keystore, BuildTools):
+    """The release key, and what it signs with."""
+
+    def __init__(self, repo, settings):
+        Keystore.__init__(self, repo, settings, "POCTOS_RELEASE", "poctos")
+        BuildTools.__init__(self, settings)
+
+    def check_certificate(self, expected):
+        """The right key, before it signs anything."""
+        need(self.certificate() == expected, "The key in the keystore is not the release key.")
+
+    def sign(self, unsigned, signed):
+        """v2 and v3 without v1 and v4, as releaseApk signs. --alignment-preserved leaves every file of the APK where it is."""
+        run(self.tools / "apksigner", "sign", "--ks", self.keystore, "--ks-type", "PKCS12", "--ks-key-alias", self.alias,
+            "--ks-pass", f"file:{self.password_file}", "--v1-signing-enabled", "false", "--v2-signing-enabled", "true",
+            "--v3-signing-enabled", "true", "--v4-signing-enabled", "false", "--alignment-preserved", "true",
+            "--in", unsigned, "--out", signed, reason="The APK was not signed.")
+
+
 def local_signers(repo):
     """The file with the keys that this computer trusts. What a pull brings must not reach it."""
     name = (check.git(repo, "config", "--type=path", "--get", LOCAL_SIGNERS) or "").strip()
@@ -230,8 +279,8 @@ def signed_by(repo, signers, *command):
                      "-c", "gpg.x509.program=false", *command) is not None
 
 
-def check_checkout(repo, tag):
-    """The commit of the tag, once this checkout and the tag are what they should be."""
+def check_head(repo):
+    """This checkout is what main has, and the maintainer signed it. The file with the keys that this computer trusts."""
     changes = run("git", "-C", repo, "status", "--porcelain", reason="This is no git checkout.").rstrip()
     need(not changes, f"The checkout has changes:\n{changes}")
     signers = local_signers(repo)
@@ -240,6 +289,12 @@ def check_checkout(repo, tag):
     # .github/allowed_signers is read from origin/main, so it has to be the one of today: a key that was taken out counts no more.
     run("git", "-C", repo, "fetch", "--quiet", "origin", f"+refs/heads/main:{check.MAIN}", reason="origin/main was not fetched.")
     need(check.git(repo, "merge-base", "--is-ancestor", "HEAD", check.MAIN) is not None, "HEAD is no commit of origin/main.")
+    return signers
+
+
+def check_checkout(repo, tag):
+    """The commit of the tag, once this checkout and the tag are what they should be."""
+    signers = check_head(repo)
     wrong = check.signature_problems(repo, tag)
     need(not wrong, "\n".join(wrong))
     need(signed_by(repo, signers, "verify-tag", tag), f"The tag {tag} has no good signature by a key of {signers}.")
@@ -258,12 +313,14 @@ def check_tag_on_github(repo, tag, github):
 class Files:
     """The names a release has on its way, and the folder that holds copies of them meanwhile."""
 
-    def __init__(self, repo, tag):
+    def __init__(self, repo, tag, folder="signing"):
         name = f"poctos-{tag[1:]}"
-        self.folder = Path(repo, "build", "signing", tag)
-        self.unsigned, self.sums, self.sbom, self.signed, self.checksum = (
-            self.folder / file for file in (f"{name}-unsigned.apk", f"{name}-unsigned.sha256", f"{name}.cdx.json", f"{name}.apk", f"{name}.apk.sha256"))
-        self.built = (self.unsigned, self.sums, self.sbom)
+        self.folder = Path(repo, "build", folder, tag)
+        self.unsigned, self.bundle, self.sums, self.sbom, self.signed, self.checksum = (
+            self.folder / file for file in (f"{name}-unsigned.apk", f"{name}-unsigned.aab", f"{name}-unsigned.sha256", f"{name}.cdx.json",
+                                            f"{name}.apk", f"{name}.apk.sha256"))
+        self.made = (self.unsigned, self.sbom) if NO_PLAY_BUNDLE else (self.unsigned, self.bundle, self.sbom)
+        self.built = (*self.made, self.sums)
         self.published = (self.signed, self.checksum, self.sbom)
 
     def of(self, release):
@@ -287,9 +344,15 @@ def get_built(files, assets, github, tag, commit):
             # Taken out of the draft by an earlier run, which happens only once the signed APK is in it: the copy of that run is used.
             need(file != files.sbom and uploaded(assets, files.signed) and file.is_file(),
                  f"The draft {tag} has no {file.name}. Delete the draft, and run the job draft of the workflow run again.")
-    expected = "".join(f"{sha256(file)}  {file.name}\n" for file in (files.unsigned, files.sbom))
-    need(files.sums.read_bytes() == expected.encode(), "The unsigned APK or the SBOM does not have the checksum that the workflow gave.")
-    for file in (files.unsigned, files.sbom):
+    check_built(files, github, tag, commit)
+
+
+def check_built(files, github, tag, commit):
+    """The files here are the ones that the workflow built from the tag, wherever they were kept meanwhile."""
+    expected = "".join(f"{sha256(file)}  {file.name}\n" for file in files.made)
+    need(files.sums.read_bytes() == expected.encode(),
+         f"One of {', '.join(file.name for file in files.made)} does not have the checksum that the workflow gave.")
+    for file in files.made:
         github.check_attestation(file, tag, commit)
 
 
@@ -307,7 +370,7 @@ def put(github, tag, file, assets):
     copy.unlink()
 
 
-def check_public(files, release, github, key, commit, version, expected):
+def check_public(files, release, github, tools, commit, version, expected):
     """A release that is public already, as far as it can be checked now. Whether its APK was compared with the one GitHub built."""
     tag, names = release["tag_name"], sorted(file.name for file in files.published)
     need(sorted(asset["name"] for asset in release["assets"] if asset["state"] == "uploaded") == names and len(release["assets"]) == len(names),
@@ -324,7 +387,7 @@ def check_public(files, release, github, key, commit, version, expected):
     built = files.unsigned.is_file()
     if built:
         github.check_attestation(files.unsigned, tag, commit)
-    key.check_signed(files.signed, files.unsigned if built else None, version, expected)
+    tools.check_signed(files.signed, files.unsigned if built else None, version, expected)
     return built
 
 
@@ -340,23 +403,41 @@ def sign_once(files, key, version, expected, say):
     key.sign(files.unsigned, files.signed)
 
 
-def sign_release(repo, tag, settings, github, expected=EXPECTED_SIGNER_SHA256, say=print, publish=True):
+def signed_before(files, tools, version, expected, say):
+    """The signed APK that an earlier run left here."""
+    if not files.signed.is_file():
+        raise NotSigned(f"There is no signed APK of {files.signed.name.removesuffix('.apk')} here or in the draft.")
+    try:
+        tools.check_signed(files.signed, files.unsigned, version, expected)
+    except Stop as stop:
+        raise NotSigned(f"The APK here does not fit, so it has to be signed again.\n{stop}") from stop
+    say(f"{files.signed.name} was signed here before and is used.")
+
+
+def check_source(repo, tag, github, say):
+    """What is looked at before any key: this checkout, the tag, and that GitHub holds no secret. The commit of the tag."""
     need(check.TAG.fullmatch(tag), f"A release tag looks like v1.2.3, not {tag!r}.")
-    version, expected = tag[1:], expected.replace(":", "").lower()
     github.check_version()
     commit = check_checkout(repo, tag)
     check_tag_on_github(repo, tag, github)
     say(f"{tag} is signed and names {commit}.")
     secrets = github.secrets()
     need(not secrets, f"GitHub holds a secret, and no workflow needs one: {', '.join(secrets)}. Delete it (docs/RELEASING.md, \"No secret\").")
+    return commit
 
+
+def sign_release(repo, tag, settings, github, expected=EXPECTED_SIGNER_SHA256, say=print, publish=True, with_key=True, check_only=False):
+    """Signs and publishes. Without a key it takes the APK that is signed already, and with [check_only] it stops at what GitHub built."""
+    commit = check_source(repo, tag, github, say)
+    version, expected = tag[1:], expected.replace(":", "").lower()
     files = Files(repo, tag)
     release = github.release(tag)
     names = {file.name for file in files.published}
-    key = Key(repo, settings)
+    with_key = with_key and not check_only
+    tools = Key(repo, settings) if with_key else BuildTools(settings)
     if not release["draft"]:
         try:
-            compared = check_public(files, release, github, key, commit, version, expected)
+            compared = check_public(files, release, github, tools, commit, version, expected)
         except Stop as stop:
             raise Stop(f"{tag} is public, but something is wrong with it. Look at it on GitHub now (docs/RELEASING.md, \"If a step fails\").\n{stop}") from stop
         shutil.rmtree(files.folder)
@@ -368,26 +449,32 @@ def sign_release(repo, tag, settings, github, expected=EXPECTED_SIGNER_SHA256, s
     need(not release["prerelease"], f"The draft {tag} is marked as a prerelease, which Obtainium skips.")
     assets = files.of(release)
 
-    key.check_certificate(expected)
+    if with_key:
+        tools.check_certificate(expected)
     files.folder.mkdir(parents=True, exist_ok=True)
     get_built(files, assets, github, tag, commit)
     say(f"GitHub built {files.unsigned.name}, SHA-256 {sha256(files.unsigned)}.")
+    if check_only:
+        say(f"It built {' and '.join(file.name for file in files.made[1:])} too. All of them have their checksums and GitHub's attestation.")
+        return
 
     if uploaded(assets, files.signed):
         say("The draft holds a signed APK already; it is checked like a new one.")
         github.download(assets[files.signed.name], files.signed)
+    elif with_key:
+        sign_once(files, tools, version, expected, say)
     else:
-        sign_once(files, key, version, expected, say)
-    key.check_signed(files.signed, files.unsigned, version, expected)
+        signed_before(files, tools, version, expected, say)
+    tools.check_signed(files.signed, files.unsigned, version, expected)
     files.checksum.write_text(f"{sha256(files.signed)}  {files.signed.name}\n", encoding="utf-8")
     say(f"{files.signed.name} is that APK plus the signature of the release key, SHA-256 {sha256(files.signed)}.")
     if not publish:
-        say(f"Nothing was changed on GitHub. The APK to try: {files.signed}\nThe same command without --no-publish makes it public.")
+        say(f"Nothing was changed on GitHub. The APK to try: {files.signed}")
         return
     put(github, tag, files.signed, assets)
     put(github, tag, files.checksum, assets)
 
-    for file in (files.sums, files.unsigned):
+    for file in (files.sums, files.bundle, files.unsigned):
         if file.name in assets:
             github.delete(assets[file.name])
     # As it is now, not as it was at the start.
@@ -404,17 +491,36 @@ def sign_release(repo, tag, settings, github, expected=EXPECTED_SIGNER_SHA256, s
     say(f"{tag} is public: https://github.com/{REPOSITORY}/releases/tag/{tag}")
 
 
+def say_why(stop):
+    """The exit code. scripts/release.sh asks with --signed whether there is something to sign: that is no fault."""
+    signed = not isinstance(stop, NotSigned)
+    print(f"{'STOPPED' if signed else 'Not signed yet'}: {stop}", file=sys.stderr)
+    return 1 if signed else 3
+
+
+OPTIONS = {
+    (): {},
+    ("--no-publish",): {"publish": False},
+    ("--signed",): {"with_key": False},
+    ("--signed", "--no-publish"): {"with_key": False, "publish": False},
+    ("--check-draft",): {"check_only": True},
+    ("--check",): None,
+}
+
+
 def main(arguments, github, repo=TOOLS.parent):
-    publish = arguments[:1] != ["--no-publish"]
-    arguments = arguments if publish else arguments[1:]
-    if len(arguments) != 1 or arguments[0].startswith("-"):
+    *options, tag = arguments or [""]
+    if tuple(options) not in OPTIONS or not tag or tag.startswith("-"):
         print(__doc__, file=sys.stderr)
         return 1
+    how = OPTIONS[tuple(options)]
     try:
-        sign_release(repo, arguments[0], os.environ, github, publish=publish)
+        if how is None:
+            check_source(repo, tag, github, print)
+        else:
+            sign_release(repo, tag, os.environ, github, **how)
     except Stop as stop:
-        print(f"STOPPED: {stop}", file=sys.stderr)
-        return 1
+        return say_why(stop)
     return 0
 
 

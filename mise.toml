@@ -12,7 +12,7 @@ grype = "0.124.0"
 ktlint = "1.8.0"
 osv-scanner = "2.7.1"
 prek = "0.6.1"
-# actionlint reads the scripts in the workflows with it.
+# actionlint reads the scripts in the workflows with it, and a hook those in scripts/.
 shellcheck = "0.11.0"
 zizmor = "1.33.1"
 

@@ -13,7 +13,7 @@ xcuserdata/
 *.password
 *.p12
 *.pfx
-# A bundle for Google Play is built, signed and uploaded by hand.
+# A bundle for Google Play is never committed; the signed one lies in build/play (docs/RELEASING.md).
 *.aab
 # Website build output (site/README.md)
 site/public/

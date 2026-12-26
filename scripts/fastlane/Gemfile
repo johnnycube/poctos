@@ -1,0 +1,5 @@
+# fastlane, for `fastlane supply` alone: it sends the signed bundle and the listing to Google Play (scripts/lib/play.sh). Gemfile.lock has
+# the version and the checksum of every gem. After a change here: mise -C scripts/fastlane exec -- bundle lock --add-checksums
+source "https://rubygems.org"
+
+gem "fastlane", "2.243.0"

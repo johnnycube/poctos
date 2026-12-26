@@ -1,12 +1,13 @@
 name: Release
 
-# Builds the APK of a signed version tag and leaves it, without a signature, in a draft release. The maintainer signs that very file
-# on their own computer with tools/sign-release.py, which also makes the release public. No signing key is on GitHub, and no job
+# Builds the APK of a signed version tag, and the bundle for Google Play, and leaves both, without a signature, in a draft release. The
+# maintainer signs those very files on their own computer and publishes them, with scripts/release.sh: the bundle goes to Google Play, and the
+# APK takes the place of the unsigned files here, which makes the release public. No signing key is on GitHub, and no job
 # here needs a secret. docs/RELEASING.md has the steps. Four jobs, each with no more than it needs:
 #
 #   check    the tag is signed by the maintainer, and the commit is fit for a release; nothing is built before
-#   build    all tests, the APK without a signature, and the list of what it is built from (SBOM)
-#   attest   the statement, signed by GitHub, that this workflow made the two files from this commit
+#   build    all tests, the APK and the bundle without a signature, and the list of what they are built from (SBOM)
+#   attest   the statement, signed by GitHub, that this workflow made the three files from this commit
 #   draft    the draft release with the files
 #
 # Again by hand, for a tag that is already pushed: gh workflow run release.yml --ref v1.2.3. A run from a branch is refused.
@@ -166,11 +167,15 @@ jobs:
           free -m
           df -h / "$RUNNER_TEMP"
 
-      # Tests, screenshots and lint gate the release. The release APK is unsigned: the build signs only for releaseApk, which no
-      # workflow runs.
+      # Tests, screenshots and lint gate the release. The release APK and the bundle are unsigned: the build signs only for releaseApk
+      # and playBundle, which no workflow runs. The five checks by name are those that playBundle runs before it signs;
+      # verifyBundleIsRelease compares the code of the bundle with that of this APK.
       - name: Build and test
-        timeout-minutes: 70
-        run: ./gradlew build detektCheck :app-android:writeSbom --no-build-cache --continue --stacktrace
+        timeout-minutes: 75
+        run: >-
+          ./gradlew build detektCheck :app-android:writeSbom :app-android:bundleRelease
+          :app-android:verifyReleaseManifest :app-android:verifyReleaseLicences :app-android:verifyLicenceIndex :app-android:verifySbom
+          :app-android:verifyBundleIsRelease --no-build-cache --continue --stacktrace
 
       - name: Show memory and disk after the build
         if: always()
@@ -179,26 +184,28 @@ jobs:
           free -m
           df -h / "$RUNNER_TEMP"
 
-      # The file of sums goes into the draft, for tools/sign-release.py.
-      - name: Collect the unsigned APK and the list of what it is built from
+      # The file of sums goes into the draft, for tools/sign-release.py and tools/sign-bundle.py.
+      - name: Collect the unsigned APK, the unsigned bundle and the list of what they are built from
         id: unsigned
         run: |
           mkdir unsigned
           cp app-android/build/outputs/apk/release/app-android-release-unsigned.apk "unsigned/poctos-$VERSION-unsigned.apk"
+          cp app-android/build/outputs/bundle/release/app-android-release.aab "unsigned/poctos-$VERSION-unsigned.aab"
           cp "app-android/build/outputs/sbom/poctos-$VERSION.cdx.json" unsigned/
           cd unsigned
-          sha256sum "poctos-$VERSION-unsigned.apk" "poctos-$VERSION.cdx.json" > "poctos-$VERSION-unsigned.sha256"
+          sha256sum "poctos-$VERSION-unsigned.apk" "poctos-$VERSION-unsigned.aab" "poctos-$VERSION.cdx.json" > "poctos-$VERSION-unsigned.sha256"
           sums="$(sha256sum -- *)"
           echo "$sums" | tee -a "$GITHUB_STEP_SUMMARY"
           { echo 'sums<<END'; echo "$sums"; echo 'END'; } >> "$GITHUB_OUTPUT"
 
-      - name: Hand over the unsigned APK
+      # Once the release is public, the draft's unsigned files are gone, and tools/sign-bundle.py takes the bundle from here.
+      - name: Hand over the unsigned files
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned
           path: unsigned/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
 
       - name: Upload test reports and screenshot differences
         if: failure()
@@ -236,11 +243,12 @@ jobs:
           SUMS: ${{ needs.build.outputs.sums }}
         run: sha256sum --strict -c <<< "$SUMS"
 
-      - name: Attest the unsigned APK and the list of what it is built from
+      - name: Attest the unsigned APK, the unsigned bundle and the list of what they are built from
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             unsigned/*.apk
+            unsigned/*.aab
             unsigned/*.cdx.json
 
   draft:
@@ -265,7 +273,7 @@ jobs:
           name: unsigned
           path: unsigned
 
-      # A draft is seen only by those who may write to the repository: neither Obtainium nor F-Droid finds the unsigned APK.
+      # A draft is seen only by those who may write to the repository: neither Obtainium nor F-Droid finds the unsigned files.
       - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -281,6 +289,6 @@ jobs:
           [[ "$now" == "$COMMIT" ]] || fail "The tag $TAG names '$now' now, and $COMMIT was built."
           if gh release view "$TAG" > /dev/null 2>&1; then fail "There is a release or a draft $TAG already. Delete a draft that is not to be used, then run this job again."; fi
           gh release create "$TAG" "unsigned/poctos-$VERSION-unsigned.apk" "unsigned/poctos-$VERSION-unsigned.sha256" \
-            "unsigned/poctos-$VERSION.cdx.json" \
+            "unsigned/poctos-$VERSION-unsigned.aab" "unsigned/poctos-$VERSION.cdx.json" \
             --draft --title "poctos $VERSION" --notes-file "docs/releases/$TAG.md" --verify-tag
-          echo "The draft waits for its signature: tools/sign-release.py $TAG" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "The draft waits for its signature: scripts/release.sh $TAG" | tee -a "$GITHUB_STEP_SUMMARY"

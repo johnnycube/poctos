@@ -209,8 +209,9 @@ Never add an entry without knowing why the file changed. CameraX and ZXing stay 
 
 Actions are pinned by commit, with the version in a comment. `actionlint` and `zizmor` check the workflows, in the hook and in CI. The
 step "Fit the build into the runner" stands in three workflows; keep the copies the same. `release.yml` builds a pushed version tag and
-leaves the unsigned APK in a draft release; the maintainer signs it on their own computer with `tools/sign-release.py`. No workflow signs
-or needs a secret. A release or upload key or its password never enters the repository, GitHub, a log or a command line.
+leaves the unsigned APK and the unsigned bundle for Google Play in a draft release; the maintainer signs both on their own computer with
+`scripts/release.sh`. No workflow signs or needs a secret. A release or upload key, its password or the service account for Google Play
+never enters the repository, GitHub, a log or a command line.
 
 Two builds of one commit give the same unsigned APK ([docs/RELEASING.md](docs/RELEASING.md), "Reproduce a release"). So no
 date, path, commit, host name or anything else of the machine may enter a resource, an asset or the code. After a change of the
