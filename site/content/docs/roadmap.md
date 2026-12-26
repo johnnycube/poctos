@@ -1,19 +1,21 @@
 ---
 title: Roadmap
-description: What poctos 1.0 does, what may come after it, what is not planned, and which Talos Linux versions its client library covers.
+description: What poctos 1.1 does, what may come after it, what is not planned, and which Talos Linux versions its client library covers.
 weight: 18
 ---
 
 This page has no dates. Nothing under "What may come next" is in the app until the [release notes](/releases/) say so.
 What is missing today is on [What poctos does not do yet](../not-yet/).
 
-## What 1.0 does
+## What 1.1 does
 
 - It imports a talosconfig from a file, the clipboard or a QR code, and keeps its key in an encrypted vault.
 - It shows the machines of a cluster, the cluster's health, and warnings for certificates that run out.
 - It shows one machine: status, version, memory, services, disks, mounts, network, etcd and logs.
 - It reboots or shuts down one machine, inside a write window and after a confirmation.
 - It opens the same cluster in [pock8s](https://pock8s.johanneskueber.com).
+- It has a [demo cluster](../demo/) of made-up machines, to look at it without a Talos cluster.
+- It makes the lines of a log higher and easier to tap, if you choose so in its [settings](../settings/).
 
 ## What may come next
 
@@ -39,10 +41,9 @@ None of these is being worked on. Some may come one day, others never:
 
 ## Talos versions
 
-Which Talos versions poctos can talk to follows its client library, talos-kmp. The library aims at the three newest
-Talos minors: 1.12, 1.13 and 1.14 as of 20 December 2026. Older minors may work; nothing is promised for them. Talos 1.15
-had only prereleases on that day. The library and poctos were tried with one of them, v1.15.0-rc.0, but 1.15 is not
-supported yet.
+Which Talos versions poctos can talk to follows its client library, talos-kmp. poctos 1.1.0 has talos-kmp 1.0.0, which is
+tested with Talos 1.12, 1.13 and 1.14. Older minors may work; nothing is promised for them. Talos 1.15.0 came out on
+23 December 2026. The library and poctos were tried with a prerelease of it, v1.15.0-rc.0, but 1.15 is not supported yet.
 
 ## Where to get it
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-How poctos grew from the read-only browser of 0.1 into version 1.0, and what may come after it. The versions are a sequence,
+How poctos grew from the read-only browser of 0.1 into version 1.0, what came since, and what may come later. The versions are a sequence,
 not dates. `docs/spec.md` describes what is built and why.
 
 Every minor version is a signed tag and release notes in `docs/releases/`; from 1.0 on also the website with the guide for
@@ -18,6 +18,7 @@ release.
 | 0.5 | Bridges | Open the same cluster in pock8s. QR import of a talosconfig. An Omni context is refused with its reason, endpoints behind a proxy that passes TCP through work, and a name missing from the node's certificate is said as such | Released in 0.5.0 |
 | 0.6 | Writes behind a window | Reboot and shutdown of a machine, and nothing else, see "Writes" | Released in 0.2.0 |
 | 1.0 | Release | The accessibility, large font, tablet, hardware keyboard and trackpad pass, on emulators; 0.8.1 on a real tablet, by the maintainer. The cold start measured on a flagship phone. The reproducible build, compared on one machine. An import that a lock cut short says what it stored. One write at a time for a machine. The About page. The complete guide, on a website that starts at 1.0. The repository ready to be public | Released in 1.0.0, in part in 0.6.0 |
+| 1.1 | Demo cluster | Six made-up machines inside the app, with no certificate and no network (`docs/decisions/0004-demo-cluster.md`). The privacy policy linked in About. The first setting, Rows and keys, for higher lines in a log. What a walk with TalkBack on an emulator found | Released in 1.1.0 |
 
 Releases are numbered for what they add, not by these rows. 0.2.0 shipped several rows early, 0.3.0 the empty states and the
 kept sort of the member list, and there was no 0.4.0. `docs/releases/` says what each release holds.

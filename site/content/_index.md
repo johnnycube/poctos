@@ -98,6 +98,13 @@ rows:
       fingerprint or screen lock opens, after a confirmation that names the machine. No upgrade or reset.
     link: docs/writes/
     linkText: Writes
+  - state: works
+    name: Demo cluster
+    text: >-
+      Six made-up machines inside the app, to look at poctos without a Talos cluster. No certificate, no network, and
+      nothing is sent.
+    link: docs/demo/
+    linkText: Try the demo cluster
   - state: notyet
     name: Tried on many devices
     text: >-

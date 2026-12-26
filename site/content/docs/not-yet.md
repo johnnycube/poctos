@@ -34,12 +34,17 @@ Automated tests run before every release. Beside them, this was tried by hand up
 - **On a real tablet, by the maintainer, with 0.8.1:** the app as a whole.
 - **1.0.0 itself:** the minified check on an emulator before the tag; on the maintainer's phone after the release.
 - **On Android emulators:** the import, reading, the lock, TalkBack, large fonts and the tablet layout.
+- **New in 1.1, on an emulator with Android 17 before the release:** the demo cluster from adding it to removing it, with a reboot and a
+  shutdown, also in airplane mode, and parts of it with TalkBack and with a large font. And in a release build the sentence for a device that
+  keeps keys in software only.
 
 Release builds refuse to keep the vault's key in software. So the unlock on the phone also shows that its key sits in
 secure hardware. Which kind of hardware was not checked.
 
 These have not been tried yet:
 
+- the demo cluster on a phone,
+- the [settings](../settings/) of 1.1 on any device: automated tests cover them,
 - a reboot or a shutdown sent from the app on a phone to a real machine,
 - phones other than that one,
 - TalkBack and a hardware keyboard on a real phone or tablet,

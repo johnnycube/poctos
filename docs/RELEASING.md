@@ -108,10 +108,14 @@ uninstall, which deletes the vault and all imported clusters. A leaked key lets 
 Google Play takes a bundle that is signed with an upload key. It shows Google who uploads and nothing else: Google checks it, builds the
 APKs and signs them with the app signing key, which Google generates and keeps. No phone ever sees the upload key. It is an RSA key
 (Google takes no EC key, so it could not be the release key even by mistake) in a PKCS12 keystore of its own, alias `poctos-upload`,
-one password for the store and the key. The maintainer makes it once, outside the repository; keytool asks for the password:
+one password for the store and the key. The maintainer makes it once, outside the repository. The first line makes a random password in a
+file that only you can read, so it is neither typed nor in the shell history. The name in `-dname` is only a label; without it keytool
+asks for one:
 
 ```
-keytool -genkeypair -storetype PKCS12 -keystore <keystore> -alias poctos-upload -keyalg RSA -keysize 4096 -validity 10950
+(umask 077; openssl rand -base64 33 > <keystore>.password)
+keytool -genkeypair -storetype PKCS12 -keystore <keystore> -storepass:file <keystore>.password -alias poctos-upload \
+  -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=poctos upload"
 ```
 
 Only `playBundle` reads it. The settings are named like those of the release key, and are Gradle properties or environment variables too:
@@ -190,6 +194,10 @@ the tag is signed by a key of both files and is the same tag on GitHub; and the 
 
 ## Release steps
 
+Before the first release from a computer, do three things once: the settings of the repository ("Settings on GitHub"), the file with the keys
+that your computer trusts, and git's settings for signing with your SSH key (both in "The keys your computer trusts"). Without them git
+does not sign the tag of step 4 with the right key, and step 6 stops at its first command.
+
 1. **talos-kmp is on Maven Central first.** If the release needs a talos-kmp change, release talos-kmp (its `docs/RELEASING.md`) and wait
    until Maven Central serves it. Then put its version into `gradle/libs.versions.toml`, write the sums of its files into
    `gradle/verification-metadata.xml` (`CONTRIBUTING.md`, "Dependencies"), and run `tools/check-library-signatures.py` and
@@ -203,24 +211,28 @@ the tag is signed by a key of both files and is the same tag on GitHub; and the 
 
 2. **Prepare.** The checkout is on `main`, clean, and CI is green. On `main`:
    `versionName` and `versionCode` in `app-android/build.gradle.kts` are the new version (see "Versions"),
-   `docs/releases/v<version>.md` holds the release notes,
+   `docs/releases/v<version>.md` holds the release notes (rename the draft `docs/releases/unreleased.md` if there is one),
    `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` their short form for the stores (500
-   characters at most), `README.md` says what the release contains, and `gradle/libs.versions.toml` names the talos-kmp
-   release the app was tested against. The listing for the stores lies beside the changelogs: `title.txt`, `short_description.txt`,
-   `full_description.txt` and `images/featureGraphic.png`, a picture of 1024 x 500 pixels that Google Play asks for.
+   characters at most), `README.md` names the version under "Status" and says what the release contains, "Versions" below has the new
+   code, the draft in `docs/fdroid/` has the version, the code and a placeholder for the tag's commit, and
+   `gradle/libs.versions.toml` names the talos-kmp release the app was tested against. The listing for the stores lies beside the
+   changelogs: `title.txt`, `short_description.txt`, `full_description.txt` and `images/featureGraphic.png`, a picture of 1024 x 500 pixels that Google Play asks for.
    The screenshots and their descriptions are made as `branding/README.md`, "Screenshots of a store listing", says.
    `tools/check-release.py` checks most of this, the listing and its picture too; the workflow refuses a tag that it refuses.
 
    A new minor or major version also needs its guide on the website, in the same commit: see "The website" below. A patch
-   release needs nothing there.
+   release needs nothing there, unless it changed what the guide says.
+
+   All of this is one signed commit. Push it to `main` and wait until CI is green: the next steps are for that commit, and
+   `tools/check-release.py` refuses one that is not on `main`.
 
 3. **Run the minified check** on an emulator, on the commit to be tagged and without `-Ptaloskmp.local`: the walk counts for the
    library the release is built with (see "The minified check").
 
 4. **Check the commit, then tag it,** signed, check the tag, and push it. `tools/check-release.py` reads the commit, not the
-   working tree; what it checks stands at its top. It compares with the tags of this clone, so fetch them first. If a bundle of this
-   commit is to be tried on Google Play before the tag, it is uploaded only after both tools have passed, and the tag then goes on that
-   same commit.
+   working tree; what it checks stands at its top. It compares with the tags of this clone, so fetch them first. A bundle of this
+   commit can be tried on Google Play before the tag: "Try a bundle before the tag" below. The tag then goes on that same commit; if `main`
+   has moved on, check that commit out first.
 
    ```
    V=1.1.0
@@ -229,7 +241,13 @@ the tag is signed by a key of both files and is the same tag on GitHub; and the 
      git push origin "v$V"
    ```
 
-5. **Wait for the draft** (`gh run watch`). The jobs of `release.yml`:
+5. **Wait for the draft.** `gh run watch` without a number asks which run to watch, and other workflows run too, so name the one of the tag:
+
+   ```
+   gh run watch --exit-status "$(gh run list --workflow release.yml --branch v1.1.0 --limit 1 --json databaseId --jq '.[0].databaseId')"
+   ```
+
+   The jobs of `release.yml`:
    - `check` runs `tools/check-release.py --tagged`: the tag is signed by a key of `.github/allowed_signers`, names itself and a
      commit of `main`, and that commit has the notes, the version and a new `versionCode`. It also looks that there is no
      release yet, that no signing secret is on GitHub and that the repository is public, and runs `tools/check-library-signatures.py`:
@@ -245,18 +263,23 @@ the tag is signed by a key of both files and is the same tag on GitHub; and the 
    No job uses a cache or reads a secret. Only those who may write to the repository see a draft. **Do not publish it on the website of
    GitHub:** it holds an APK that no phone installs, and the next step makes it public.
 
-6. **Sign, try and publish** on your own computer, see below. Do it soon after the tag: the server that mirrors this
-   repository also deploys the website at the tag, which then names a version that is not there yet.
+6. **Sign, try and publish** on your own computer, see below. The server that mirrors this repository also deploys the website at the tag, so
+   from then until you publish, the website names a version that is not there yet. Expect an hour or more: the workflow runs the whole build,
+   and then come the signature, your own build of the tag and the phone. To keep it short, have these ready before you push the tag: the
+   second clone, built once so that Gradle has its downloads; the phone; the keys; and the settings named at the top of this section.
 
 7. **Check the published release:** download the APK and run the commands of "Verify" below, and check it on a phone
    ("Check a release on a phone").
 
 8. **Build it again and compare:** `gh workflow run verify-release.yml -f tag=v1.1.0` ("Reproduce a release").
 
-9. **For Google Play:** "Publish on Google Play", with the same tag.
+9. **For Google Play:** "Publish on Google Play", with the same tag. A bundle that was tried before the tag goes to production as it is; it is
+   not built again.
 
-The workflow has not run on GitHub yet, and `tools/sign-release.py` has signed no release. As the workflow comes from the
-tag, a fault in it cannot be repaired for that tag either. So let a smaller version go through all steps before a tag that matters.
+**1.1.0 is the first release that goes this way.** Neither `release.yml` nor `tools/sign-release.py` had made a release before it, and no
+trial without a version is possible: both refuse a prerelease tag, and the workflow refuses a branch. What to do if it does not work
+the first time stands in "If a step fails". The case that costs a version is a fault in the workflow itself: it comes from the tag, so it cannot
+be repaired for that tag ("A new version in the place of a tag").
 
 ### Sign and publish
 
@@ -284,7 +307,9 @@ section. An older `gh` could report success where there was no attestation (CVE-
 
    This is the only check before publication that does not rely on the runner that built the APK ("What is attested").
 
-3. **Try the APK** on a real device ("Verify"): a public release is never replaced, so a fault found later needs a new version.
+3. **Try the APK** on a real device: a public release is never replaced, so a fault found later needs a new version. The draft on GitHub has
+   only the unsigned APK; the signed one and its checksum are in `build/signing/v1.1.0` of the first checkout. Run the commands of
+   "Verify" there, then `adb install -r poctos-1.1.0.apk`, and go on with steps 2 to 9 of "Check a release on a phone".
 
 4. **Publish:** `tools/sign-release.py v1.1.0`. It repeats every check and publishes the very APK that was tried, if
    `build/signing/v1.1.0` still has it.
@@ -319,9 +344,14 @@ the public key that you sign commits and tags with. Set it up once, from your ow
 mkdir -p ~/.config/git
 echo "maintainer namespaces=\"git\" $(cat ~/.ssh/id_ed25519.pub)" > ~/.config/git/allowed_signers
 git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519.pub
 ```
 
-`git pull --verify-signatures`, `git verify-commit` and the script use it; without it all three refuse. The script also refuses a file
+The second line replaces the file. If you have one already, look at it first and add the line with `>>` where it is missing. The last two
+let `git tag -s` and `git commit -S` sign with that SSH key; without them git takes OpenPGP.
+
+`git pull --verify-signatures`, `git verify-commit` and the script use the file; without it all three refuse. The script also refuses a file
 inside the repository. A commit made on GitHub's website, the merge button included, is signed by GitHub or by nobody, and is refused
 too: the last commit of `main` must be yours.
 
@@ -338,8 +368,26 @@ too: the last commit of `main` must be yours.
 | The draft was published by hand, so the release is public without the signed APK, and the script says that it does not hold exactly its files | `gh release edit v1.1.0 --draft=true`, then run the script: it goes on with the draft. No phone installs the unsigned APK, so nobody has it on one |
 | It says that something else is wrong with a public release, such as another signature or checksum | `gh release edit v1.1.0 --draft=true` first, so that nobody else gets it. Then find out where the file comes from. If anybody may have fetched it, say so in a new version and do not use this one again |
 | It has a fault itself | Mend it on `main`. The script of a later commit of `main` signs an older tag too |
-| The code has a fault | Delete the draft and release a new version; a tag is never moved |
+| `release.yml` has a fault itself | The tag is used up, as the workflow comes from it. Mend it on `main` and release a new version, see below |
+| The code has a fault | Delete the draft and release a new version, see below; a tag is never moved |
 | GitHub cannot build | Wait. An APK of a local Gradle build is not published in its place |
+
+#### A new version in the place of a tag
+
+A tag that led to no release stays where it is, and the next patch version takes its place, for example 1.1.1 with code 15 for 1.1.0. Delete the
+draft if there is one. In one signed commit on `main`, beside the repair:
+
+- `git mv docs/releases/v1.1.0.md docs/releases/v1.1.1.md`, and change the version in it. 1.1.0 was never public, so its notes are those of
+  1.1.1, and a sentence says that there is no 1.1.0.
+- `git mv` the changelog for the stores to `15.txt`, and raise both numbers in `app-android/build.gradle.kts`.
+- `site/shared/versions.py cut 1.1.1`, which changes the version the website shows and leaves the guide as it is. Without it the home page
+  still links the notes of 1.1.0, and `site/check-offline.sh` fails.
+- The other places that step 2 of "Release steps" names, and those that say in which version something came: `docs/ROADMAP.md` and
+  `site/content/docs/roadmap.md` with its copy in `site/versions/v1.1`.
+
+Then go on from step 2, with the push. The website goes on naming 1.1.0 until the new tag is pushed: its workflow deploys nothing older than the newest
+tag, so there is no way back for the time between. A bundle of 1.1.0 that Google Play already has is not moved to production: it has another
+version than anything on GitHub.
 
 ### Publish on Google Play
 
@@ -347,38 +395,81 @@ Google Play gets the same version from the same commit, by hand: nothing here up
 release, and the one that is uploaded is not built there: `playBundle` builds and signs it on the maintainer's computer. What ties it to the
 release is the comparison below: its code, native libraries and assets must be those of the published APK, which GitHub built.
 
-Build it after "Sign and publish", when the release is public, in the second clone of step 2 there, where the tag is checked out and
-nothing was built but its APK, with the JDK of `mise.toml` and `POCTOS_PLAY_UPLOAD_KEYSTORE` set:
+A code is taken only once ("Versions"), so **one code has one bundle, and it is built once**: before the tag, if it is to be tried on Google
+Play first, or else after "Sign and publish". Keep the uploaded `.aab` with its `.sha256` outside the clone, which the next build changes.
+
+#### Build and check the bundle
+
+Work in a clone of its own, clean, at the commit of the release: before the tag a fresh clone with that commit checked out; after it, the second
+clone of step 2 of "Sign and publish". Set `POCTOS_PLAY_UPLOAD_KEYSTORE`. `mise exec --` runs a command with the JDK of `mise.toml`,
+whatever `JAVA_HOME` says:
 
 ```
-./gradlew --no-build-cache :app-android:playBundle
+mise trust && mise install
+mise exec -- ./gradlew --no-build-cache :app-android:playBundle
 cd app-android/build/outputs/play
 sha256sum -c poctos-1.1.0.aab.sha256
-jarsigner -verify poctos-1.1.0.aab
-keytool -printcert -jarfile poctos-1.1.0.aab    # the upload certificate
+mise exec -- jarsigner -verify poctos-1.1.0.aab
+mise exec -- keytool -printcert -jarfile poctos-1.1.0.aab    # the upload certificate
 ```
 
-`jarsigner` must say `jar verified`. It also warns that the certificate is self-signed and that there is no timestamp; Google Play asks
-for neither. Then read the bundle with bundletool
-(`mise install` puts the version of `mise.toml` in place):
+The file to upload is this one, in `outputs/play`. The Android Gradle plugin leaves another, `app-android-release.aab`, in
+`outputs/bundle/release`: it is unsigned and not for upload.
+
+`jarsigner` must say `jar verified`. It also warns that the certificate chain is invalid ("PKIX path building failed"), that the certificate is
+self-signed and that there is no timestamp: nobody but you vouches for an upload key, and Google Play asks for no more. Then read the
+bundle with bundletool, whose version is in `mise.toml` too, and compare it with an APK:
 
 ```
-bundletool() { java -jar "$(mise where github:google/bundletool)"/bundletool-all-*.jar "$@"; }
-bundletool validate --bundle poctos-1.1.0.aab
+APK=../apk/release/app-android-release-unsigned.apk    # before the tag; after publication: the downloaded poctos-1.1.0.apk
+bundletool() { mise exec -- java -jar "$(mise where github:google/bundletool)"/bundletool-all-*.jar "$@"; }
+bundletool validate --bundle poctos-1.1.0.aab && echo VALID
 bundletool dump config --bundle poctos-1.1.0.aab | grep -i alignment       # PAGE_ALIGNMENT_16K
-bundletool dump manifest --bundle poctos-1.1.0.aab | grep -i version       # versionCode and versionName of the tag
+bundletool dump manifest --bundle poctos-1.1.0.aab | grep -i version       # versionCode and versionName of the release
 bundletool build-apks --mode=universal --bundle poctos-1.1.0.aab --output universal.apks
 unzip -o universal.apks universal.apk
-../../../../tools/compare-apks.py --content "<the downloaded>/poctos-1.1.0.apk" universal.apk
+../../../../tools/compare-apks.py --content "$APK" universal.apk
 rm universal.apks universal.apk
 ```
 
-The last line of `compare-apks.py` must begin with `SAME CONTENT`: Google will build from the code that is on GitHub. Otherwise the
-bundle is not uploaded. Never name a key to `build-apks`: without one it signs with the debug key of this computer, or not at all,
-and its APKs are for this comparison only.
+`validate` lists the files of the bundle and says nothing of success itself, so `VALID` must be printed at the end. Warnings of the JDK
+about `sun.misc.Unsafe` come from bundletool and mean nothing here.
 
-Upload that bundle in the Play Console, first to the internal test, and move the same bundle to production when "Verify a Play build" and
-"Check a release on a phone" are done. In the Console:
+The last line of `compare-apks.py` must begin with `SAME CONTENT`. After publication that says that Google will build from the code that is
+on GitHub. Before the tag there is no published APK, so the comparison is with the unsigned APK of the same build, and is made again with the
+published one later. Otherwise the bundle is not uploaded. Never name a key to `build-apks`: without one it signs with the debug key of this
+computer, or not at all, and its APKs are for this comparison only.
+
+#### Try a bundle before the tag
+
+This shows what only Google can show, while a fault costs no version yet.
+
+1. The commit is on `main` with a green CI, and step 3 of "Release steps" is done. In the clone, `tools/check-release.py v1.1.0` and
+   `tools/check-library-signatures.py` pass.
+2. Build and check the bundle as above, copy it with its `.sha256` out of the clone, and upload it to the internal test.
+3. Do what "Verify a Play build" and "Check a release on a phone" say, with the unsigned APK in the place of the published one. Keep Google's
+   universal APK too.
+4. **If all is well,** tag that same commit and go through steps 4 to 8 of "Release steps". Then compare the kept files with the published APK
+   in the clone, with the function `bundletool` from above:
+
+   ```
+   KEPT=<the folder with the kept bundle>
+   (cd "$KEPT" && sha256sum -c poctos-1.1.0.aab.sha256)
+   bundletool build-apks --mode=universal --bundle "$KEPT/poctos-1.1.0.aab" --output "$KEPT/universal.apks"
+   unzip -o "$KEPT/universal.apks" universal.apk -d "$KEPT"
+   tools/compare-apks.py --content "<the downloaded>/poctos-1.1.0.apk" "$KEPT/universal.apk"
+   tools/compare-apks.py --content "<the downloaded>/poctos-1.1.0.apk" "<the universal APK of Google>"
+   ```
+
+   Both comparisons must say `SAME CONTENT`. Then move the bundle that Google Play has to production. Do not build or upload another one: its code is
+   used up.
+5. **If something is wrong,** mend it on `main`. The version stays, as nothing was tagged, but the code is used up: raise `versionCode`, rename the
+   changelog to it, and change it under "Versions" and in `docs/fdroid/`. Then start again at 1.
+
+#### Upload
+
+Upload the bundle in the Play Console, first to the internal test. Move the same bundle to production when "Verify a Play build" and
+"Check a release on a phone" are done and the release on GitHub is public. In the Console:
 
 - **Automatic protection is off,** at every release. It changes the code, and then no Play build can be compared.
 - **App signing:** Google generates the key. Never choose to provide a key of your own; the release key stays here.
@@ -388,6 +479,8 @@ Upload that bundle in the Play Console, first to the internal test, and move the
 Google builds the APKs from the bundle and signs them, so they are never the APK of GitHub byte for byte. The code, the native libraries and
 the assets are the same files, and they can be compared; the manifest and the resources cannot, as they have another form. Compare
 with `tools/compare-apks.py --content`, which fails on a file that is changed, extra or missing in those three, and says what it did not compare.
+
+Before the tag there is no APK on GitHub: then take the unsigned one of your own build, as under "Build and check the bundle".
 
 **The maintainer, after the upload:** download the signed universal APK that the Console offers for the bundle, then
 
@@ -399,7 +492,7 @@ apksigner verify --print-certs <the universal APK of Google>
 The certificate must be one that the Console shows as app signing key.
 
 **On a phone** an installation from Google Play is several APKs: the base, one with the libraries of its processor, one with the pictures of its
-screen. Compare all of them together:
+screen, and one with texts of its language. Compare all of them together:
 
 ```
 mkdir play && adb shell pm path io.github.johnnycube.poctos | sed 's/^package://' | tr -d '\r' |
@@ -444,7 +537,7 @@ of their own.
 `release.yml` builds the APK, so GitHub can say, signed, which workflow built it from which commit. The job `attest` does that for the
 unsigned APK and the SBOM, before the draft is made. It is the only job that may sign such a statement, and it runs nothing of this
 repository. GitHub attests for a private repository only in its Enterprise plan, so the workflow stops in a private copy before it
-builds. It has not run yet: releases up to 1.0.2 have no attestation. The bundle for Google Play has none either, as no workflow builds the
+builds. Releases up to 1.0.2 have no attestation. The bundle for Google Play has none either, as no workflow builds the
 one that is uploaded.
 
 What it says is limited to the workflow, the tag, the commit, and that the job `attest` ran on a runner of GitHub's. The files come from the
@@ -469,10 +562,10 @@ holds what the source gives is shown by building it again ("Reproduce a release"
 With `$ANDROID_HOME/build-tools/37.0.0/` on the path:
 
 ```
-sha256sum -c poctos-0.1.0.apk.sha256
-apksigner verify --verbose --print-certs poctos-0.1.0.apk
-apksigner verify --verbose --min-sdk-version 24 poctos-0.1.0.apk
-aapt2 dump badging poctos-0.1.0.apk | head -1
+sha256sum -c poctos-1.1.0.apk.sha256
+apksigner verify --verbose --print-certs poctos-1.1.0.apk
+apksigner verify --verbose --min-sdk-version 24 poctos-1.1.0.apk
+aapt2 dump badging poctos-1.1.0.apk | head -1
 ```
 
 - `apksigner`: "Verifies", v1 false, v3 true, one signer, and the signer's "certificate SHA-256 digest" equal to the
@@ -480,7 +573,7 @@ aapt2 dump badging poctos-0.1.0.apk | head -1
   `2e5bd25faf2c3e41106e89e50caa96c3ecd9f5b34aa7bf056cf32d9b82d4e357`). The first command reports v2 as false because
   it only checks what Android 11 and newer read, and they read v3; the second one, for older platforms, shows that
   the v2 signature is there and valid.
-- `aapt2`: `package: name='io.github.johnnycube.poctos' versionCode='1' versionName='0.1.0'`.
+- `aapt2`: `package: name='io.github.johnnycube.poctos' versionCode='14' versionName='1.1.0'`.
 - The emulator is not enough for the release APK: release builds refuse its software-only Keystore, so the app stops
   at the lock screen there. "The minified check" runs the same code on an emulator; "Check a release on a phone" is
   the part only a real device can answer.
@@ -501,9 +594,13 @@ signature. The build needs no key. What it needs:
 V=<version>
 git clone --branch "v$V" https://github.com/johnnycube/poctos
 cd poctos
-./gradlew --no-build-cache :app-android:assembleRelease
+mise trust && mise install
+mise exec -- ./gradlew --no-build-cache :app-android:assembleRelease
 tools/compare-apks.py "<the downloaded>/poctos-$V.apk" .
 ```
+
+`mise exec --` (<https://mise.jdx.dev>) runs Gradle with the JDK of `mise.toml`, whatever `JAVA_HOME` says; the file names a JDK from 0.8.1 on. Without mise, `JAVA_HOME` must be that
+very JDK. Another one of the same version can compress differently, and then the comparison fails, see "What must be the same" below.
 
 A release up to 1.0.0 also needs talos-kmp beside it, at the tag its `.github/talos-kmp-ref` names. Clone poctos first,
 then talos-kmp, then build:
@@ -513,7 +610,8 @@ V=1.0.0
 git clone --branch "v$V" https://github.com/johnnycube/poctos
 git clone --branch "$(cat poctos/.github/talos-kmp-ref)" https://github.com/johnnycube/talos-kmp
 cd poctos
-./gradlew --no-build-cache :app-android:assembleRelease
+mise trust && mise install
+mise exec -- ./gradlew --no-build-cache :app-android:assembleRelease
 tools/compare-apks.py "<the downloaded>/poctos-$V.apk" .
 ```
 
@@ -595,12 +693,12 @@ app's name, and nothing else; `app-android/src/release` may hold nothing at all,
 APK alone. It is part
 of `./gradlew build`, and no minified APK is assembled without it. It has the demo cluster, as every build, but the demo proves
 nothing about TLS and apid, so this check needs a throwaway cluster (`CONTRIBUTING.md`, "Live tests": the docker cluster and
-its `os:reader` talosconfig).
+its `os:reader` talosconfig). `$D` below is the directory that the commands there make; the talosconfig is `reader` in it.
 
 ```
 ./gradlew :app-android:verifyMinifiedIsRelease
 adb install -r app-android/build/outputs/apk/minified/app-android-minified.apk
-adb push $D/reader /sdcard/Download/reader-talosconfig.yaml
+adb push "$D/reader" /sdcard/Download/reader-talosconfig.yaml
 adb logcat -c
 ```
 
@@ -635,13 +733,15 @@ the phone on USB debugging and `$ANDROID_HOME/build-tools/37.0.0/` on the path:
    keeps the clusters. A debug build has another signature and must be uninstalled first, which deletes its vault.
 
    ```
-   V=0.2.0
+   V=1.1.0
    CERT=2e5bd25faf2c3e41106e89e50caa96c3ecd9f5b34aa7bf056cf32d9b82d4e357
    gh release download "v$V" --repo johnnycube/poctos --dir poctos-release && cd poctos-release &&
      sha256sum -c "poctos-$V.apk.sha256" &&
      test "$(apksigner verify --print-certs "poctos-$V.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)" = "$CERT" &&
      adb install -r "poctos-$V.apk" && echo INSTALLED
    ```
+
+   Before publication there is nothing to download: take the APK of `tools/sign-release.py --no-publish`, as step 3 of "Sign and publish" says.
 
    For an APK that was installed on the phone itself (browser, Obtainium), check the installed file instead; `OK`
    must be printed:
@@ -707,7 +807,7 @@ the phone on USB debugging and `$ANDROID_HOME/build-tools/37.0.0/` on the path:
 **A build from Google Play** is checked in the same way, with other first steps: install it from the internal test, then compare what is on
 the phone as in "Verify a Play build", in the place of step 1. The signature is Google's, so it installs only where no poctos from GitHub is:
 Android refuses to put one over the other, and removing one deletes its clusters. Steps 2 to 9 are the same; for step 3 update from the version
-before it on Google Play.
+before it on Google Play, if there is one.
 
 Last run, not all of it: 16 December 2026, 0.6.0 as published, on a current flagship with Android 17. The update over the
 version before kept the clusters, and poctos unlocked with the fingerprint and with the PIN. The links of About opened in the
@@ -775,7 +875,7 @@ refuses to install a lower one over a higher one. One tag has one code, the same
 only once: one that was uploaded is used up, also on a test track and also when GitHub never saw it, so the next try has the next code and,
 if the tag was pushed, a new version. A store may miss a version. So far the code grew by one with each release, while a version name
 can skip a number: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
-0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, 1.0.1 has code 12, 1.0.2 has code 13, and there was no 0.4.0.
+0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, 1.0.1 has code 12, 1.0.2 has code 13, 1.1.0 has code 14, and there was no 0.4.0.
 
 ## CI
 

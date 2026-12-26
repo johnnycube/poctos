@@ -9,9 +9,10 @@ enableGitInfo: false
 disableKinds: [taxonomy, term, rss]
 
 # versions:begin (written by shared/versions.py, do not edit)
-defaultContentVersion: v1.0 # the latest release, at the root of the site
+defaultContentVersion: v1.1 # the latest release, at the root of the site
 versions:
-  v1.0: { weight: 1 }
+  v1.1: { weight: 1 }
+  v1.0: { weight: 2 }
   next: { weight: 1000 }
 # versions:end
 
@@ -30,9 +31,11 @@ module:
     # Adding any mount replaces Hugo's default mounts, so the project's own folders are listed too.
     # version-mounts:begin (written by shared/versions.py, do not edit)
     - { source: content, target: content, files: ["! releases/**", "! versions.md"], sites: { matrix: { versions: [next] } } }
-    - { source: versions/v1.0/content, target: content, sites: { matrix: { versions: [v1.0] } } }
-    - { source: content/releases, target: content/releases, sites: { matrix: { versions: [v1.0] } } }
-    - { source: content/versions.md, target: content/versions.md, sites: { matrix: { versions: [v1.0] } } }
+    - { source: versions/v1.1/content, target: content, sites: { matrix: { versions: [v1.1] } } }
+    - { source: content/releases, target: content/releases, sites: { matrix: { versions: [v1.1] } } }
+    - { source: content/versions.md, target: content/versions.md, sites: { matrix: { versions: [v1.1] } } }
+    - { source: versions/v1.0/content, target: content, files: ["! _index.md"], sites: { matrix: { versions: [v1.0] } } }
+    - { source: shared/version-home, target: content, sites: { matrix: { versions: [v1.0] } } }
     # version-mounts:end
     # shared/ is what every docs site has (shared/README.md). Where both have a file, the site's own one must win: of two
     # mounts Hugo takes the first for layouts and the last for assets.

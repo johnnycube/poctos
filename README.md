@@ -36,7 +36,7 @@ poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Lab
   </picture>
 </p>
 
-## Status: 1.0.2
+## Status: 1.1.0
 
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
 window. Signed APKs are attached to the [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium
@@ -51,6 +51,8 @@ What it does:
   cluster CA, the certificate's expiry and key type, and what its Talos roles allow. A context that signs in
   through Omni is refused with that reason; an endpoint written as `https://talos.example` goes to port 443, as
   `talosctl` sends it.
+- **Demo cluster:** six made-up machines inside the app, to look at poctos without a Talos cluster. It needs no certificate and
+  no network. It comes only when you tap **Try the demo cluster**, and its screens say that it is the demo.
 - **Read-only certificates recommended.** For everything but reboot and shutdown a certificate with the `os:reader`
   role is all poctos needs, and the safest one to keep on a phone. An `os:admin` or `os:operator` certificate gets a
   visible warning but can still be imported; register the cluster twice to keep one of each. Create a reader
