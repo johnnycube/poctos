@@ -1,0 +1,1 @@
+Fixed: poctos now accepts a pock8s that was installed from Google Play in "Open in pock8s". Versions 1.1.0 and older take only the pock8s from GitHub. The encrypted database runs on SQLCipher 4.22.0 with SQLite 3.55.0, which brings fixes for known faults in SQLite; your data stays as it is. Installs over 1.1.0 and keeps your clusters.

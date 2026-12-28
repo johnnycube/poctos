@@ -989,7 +989,7 @@ refuses to install a lower one over a higher one. One tag has one code, the same
 only once: one that was uploaded is used up, also on a test track and also when GitHub never saw it, so the next try has the next code and,
 if the tag was pushed, a new version. A store may miss a version. So far the code grew by one with each release, while a version name
 can skip a number: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
-0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, 1.0.1 has code 12, 1.0.2 has code 13, 1.1.0 has code 14, and there was no 0.4.0.
+0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, 1.0.1 has code 12, 1.0.2 has code 13, 1.1.0 has code 14, 1.1.1 has code 15, and there was no 0.4.0.
 
 ## CI
 

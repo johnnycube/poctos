@@ -47,6 +47,6 @@ These have not been tried yet:
 - a reboot or a shutdown sent from the app on a phone to a real machine,
 - phones other than that one,
 - TalkBack and a hardware keyboard on a real phone or tablet,
-- **Open in pock8s** between the two released apps on a phone,
+- **Open in pock8s** between the two released apps on a phone, from GitHub or from Google Play,
 - a keyboard app that keeps its own clipboard history,
 - an update through [Obtainium](../install/#obtainium). An earlier signed release, 0.6.0, was installed with it on a phone.

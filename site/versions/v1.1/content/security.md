@@ -123,9 +123,9 @@ builds strip the app's log calls. See the [privacy policy](/privacy/).
   the CI actions are pinned by commit.
 - The app's only exported component is its launcher activity. The QR scanner is an activity of its own that no other
   app can start.
-- poctos talks to one other app, pock8s, and only when you tap **Open in pock8s**. It first checks that the installed
-  pock8s carries its developer's signature, as the one from GitHub does; an app that only uses the name gets nothing, and neither does a
-  pock8s from Google Play, which Google signs. What it sends is the address
+- poctos talks to one other app, pock8s, and only when you tap **Open in pock8s**. It first checks who signed the
+  installed pock8s: its developer or, for an install from Google Play, Google with its keys for pock8s. An app that only uses the name gets
+  nothing. poctos 1.1.0 and older accept the pock8s from GitHub alone. What it sends is the address
   of the cluster's Kubernetes API, which the screen shows in full: no credential and no name. It asks for no answer and
   gets none. pock8s needs no permission to receive it, and checks the address again by its own rules. The address comes from a machine, so poctos accepts only a plain host name or IP address with a port, and
   none that points back at the phone.

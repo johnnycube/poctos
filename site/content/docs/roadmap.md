@@ -41,7 +41,7 @@ None of these is being worked on. Some may come one day, others never:
 
 ## Talos versions
 
-Which Talos versions poctos can talk to follows its client library, talos-kmp. poctos 1.1.0 has talos-kmp 1.0.0, which is
+Which Talos versions poctos can talk to follows its client library, talos-kmp. poctos 1.1.1 has talos-kmp 1.0.0, which is
 tested with Talos 1.12, 1.13 and 1.14. Older minors may work; nothing is promised for them. Talos 1.15.0 came out on
 23 December 2026. The library and poctos were tried with a prerelease of it, v1.15.0-rc.0, but 1.15 is not supported yet.
 
