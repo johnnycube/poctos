@@ -9,6 +9,8 @@ usage() {
 scripts/release.sh vX.Y.Z [options]            check and sign, then stop, so that the APK can be tried
 scripts/release.sh vX.Y.Z --publish            check, sign and publish
 scripts/release.sh STAGE vX.Y.Z [options]      one stage alone
+scripts/release.sh vX.Y.Z --listing            shows what Google Play would get as the listing, and sends nothing
+scripts/release.sh publish vX.Y.Z --listing    sends it, after a question
 
 Stages:
   check          the checkout, the tag, and what GitHub built from it; waits for the build
@@ -23,6 +25,8 @@ Options:
   --local        takes the keys that POCTOS_RELEASE_KEYSTORE and POCTOS_PLAY_UPLOAD_KEYSTORE name on this computer, not those in OpenBao;
                  the upload is then by hand
   --allow-disk   lets a key be written to a disk for its step when there is no folder in memory
+  --listing      only the texts and pictures of the tag, through the service account: no bundle, no notes of a version, no release. Google
+                 takes them once a bundle of the tag is on the track that --track names; internal without it
   --head         instead of all that, before the tag: builds a bundle of the current commit on this computer, for a trial. It is no release
 
 Run it again after it stopped: what is done is recognised. It runs on Linux.
@@ -46,7 +50,7 @@ wrong_usage() {
   stop "$1"
 }
 
-STAGE='' TAG='' PUBLISH='' ONLY='' MAKE_TAG='' TRACK=internal BY_HAND='' LOCAL='' DISK='' HEAD_ONLY=''
+STAGE='' TAG='' PUBLISH='' ONLY='' MAKE_TAG='' TRACK=internal BY_HAND='' LOCAL='' DISK='' LISTING='' HEAD_ONLY=''
 while (($#)); do
   case "$1" in
     check | sign | publish)
@@ -68,6 +72,7 @@ while (($#)); do
     --by-hand) BY_HAND=yes ;;
     --local) LOCAL=yes ;;
     --allow-disk) DISK=yes ;;
+    --listing) LISTING=yes ;;
     --head) HEAD_ONLY=yes ;;
     -h | --help)
       usage
@@ -85,6 +90,11 @@ done
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "A version looks like v1.2.3."
 [[ -z "$STAGE" || -z "$PUBLISH$MAKE_TAG" ]] || wrong_usage "--publish and --tag go without a stage."
 [[ -z "$HEAD_ONLY" || -z "$STAGE$PUBLISH$MAKE_TAG$ONLY" ]] || wrong_usage "--head goes alone."
+if [[ -n "$LISTING" ]]; then
+  [[ -z "$MAKE_TAG$ONLY$BY_HAND$LOCAL$HEAD_ONLY" && (-z "$STAGE" || "$STAGE" == publish) ]] ||
+    wrong_usage "--listing goes alone or with publish, --track and --allow-disk."
+  ONLY=play
+fi
 
 cd -- "$ROOT"
 if play_missing; then
@@ -138,6 +148,11 @@ publish_stage() {
 
 if [[ -n "$HEAD_ONLY" ]]; then
   play_rehearse
+  exit 0
+fi
+if [[ -n "$LISTING" ]]; then
+  section "The listing of $TAG on Google Play"
+  play_listing
   exit 0
 fi
 if [[ -n "$MAKE_TAG" ]]; then github_tag; fi

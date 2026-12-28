@@ -83,27 +83,59 @@ play_fastlane() (
     mise -C "$ROOT/scripts/fastlane" exec -- "$@" < /dev/null
 )
 
-# Everything goes in one edit of Google's: all of it is taken, or nothing.
-play_upload() {
+play_metadata() { printf '%s/listing/fastlane/metadata/android' "$(play_folder)"; }
+
+# The listing of the tag, not of what is checked out.
+play_unpack_listing() {
   local listing
   listing="$(play_folder)/listing"
-  if [[ "${TRACK,,}" == production ]]; then
-    confirm "The track is production, not a test. The bundle becomes a draft there." || stop "Nothing was published."
-  fi
-  # The listing of the tag, not of what is checked out.
   rm -rf -- "$listing"
   mkdir -p -- "$listing"
   git archive "refs/tags/$TAG" fastlane/metadata/android | tar -x -C "$listing"
+}
+
+# play_supply <what to say when it fails> <options>. Everything goes in one edit of Google's: all of it is taken, or nothing.
+play_supply() {
+  local failed="$1"
+  shift
   # The gems come before the account, and both signing keys are gone.
   forget_secret
-  play_fastlane bundle install --quiet || stop "fastlane was not installed, so nothing was published. Is scripts/fastlane trusted? mise trust scripts/fastlane"
+  play_fastlane bundle install --quiet || stop "fastlane was not installed, so nothing was sent. Is scripts/fastlane trusted? mise trust scripts/fastlane"
   load_account
-  play_fastlane bundle exec fastlane supply --package_name "$PACKAGE" --json_key "$SECRET_FOLDER/account.json" --aab "$(play_bundle)" \
-    --version_name "${TAG#v}" --track "$TRACK" --release_status draft --metadata_path "$listing/fastlane/metadata/android" \
-    --sync_image_upload true ||
-    stop "The upload failed, and nothing was published on GitHub (docs/RELEASING.md, \"If a step fails\")."
+  play_fastlane bundle exec fastlane supply --package_name "$PACKAGE" --json_key "$SECRET_FOLDER/account.json" --track "$TRACK" \
+    --metadata_path "$(play_metadata)" --sync_image_upload true "$@" || stop "$failed"
   forget_secret
+}
+
+play_upload() {
+  if [[ "${TRACK,,}" == production ]]; then
+    confirm "The track is production, not a test. The bundle becomes a draft there." || stop "Nothing was published."
+  fi
+  play_unpack_listing
+  play_supply "The upload failed, and nothing was published on GitHub (docs/RELEASING.md, \"If a step fails\")." \
+    --aab "$(play_bundle)" --version_name "${TAG#v}" --release_status draft
   printf 'Google Play has %s as a draft on the track %s. Send it on its way in the Play Console.\n' "$TAG" "$TRACK"
+}
+
+# The texts and the pictures of the tag alone. fastlane changes no track and no release for it: it only looks for the release with the tag's
+# version code on the track, and stops where there is none. The notes of a version belong to its release, so they stay out.
+play_listing() {
+  local code
+  tools/sign-release.py --check "$TAG"
+  code="$(git show "refs/tags/$TAG:app-android/build.gradle.kts" | sed -n 's/^ *versionCode = \([0-9][0-9]*\)$/\1/p')"
+  [[ "$code" =~ ^[0-9]+$ ]] || stop "The versionCode of $TAG cannot be read."
+  play_unpack_listing
+  printf 'The listing of %s:\n' "$TAG"
+  (cd -- "$(play_metadata)" && find . -mindepth 2 \( -path './*/images/*.png' -o -path './*/*.txt' ! -path './*/*/*' \) -printf '  %P\n' | sort)
+  if [[ -z "$STAGE$PUBLISH" ]]; then
+    printf 'Nothing was sent. To send it: scripts/release.sh publish %s --listing --track %s\n' "$TAG" "$TRACK"
+    return 0
+  fi
+  has_account || stop "OpenBao has no service account for Google Play, so nothing was sent. The listing can be changed by hand in the Play Console."
+  confirm "It is no draft: Google reviews it, and may show it to everybody once it did." || stop "Nothing was sent."
+  play_supply "Google Play did not take the listing. All of it is taken, or nothing." \
+    --version_code "$code" --skip_upload_aab true --skip_upload_apk true --skip_upload_changelogs true
+  printf 'Google Play has the listing of %s. No bundle was sent, and no release was changed.\n' "$TAG"
 }
 
 # Before there is a tag: a bundle of this commit, built here.

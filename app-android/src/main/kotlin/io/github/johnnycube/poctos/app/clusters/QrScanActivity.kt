@@ -161,7 +161,7 @@ class QrScanActivity : ComponentActivity() {
             foreground = context.getDrawable(R.drawable.qr_scan_close_ring)
             setOnClickListener { if (done.compareAndSet(false, true)) finishWith(RESULT_CANCELED) }
         }
-        // Windows are edge to edge: keep the hint clear of the status bar and the camera cutout.
+        // From Android 15 on the window is edge to edge: keep the hint clear of the status bar and the camera cutout.
         ViewCompat.setOnApplyWindowInsetsListener(hint) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             view.setPadding(bars.left + PADDING, bars.top + PADDING, bars.right + PADDING, PADDING)

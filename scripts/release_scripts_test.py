@@ -73,23 +73,31 @@ class ScriptFixture(bundles.BundleFixture):
         for folder in ("scripts", "tools"):
             shutil.copytree(ROOT / folder, self.repo / folder, ignore=shutil.ignore_patterns("__pycache__", "*_test.py"))
         self.replace("tools/sign-release.py", base.sign.EXPECTED_SIGNER_SHA256, self.certificate)
-        file = self.repo / "tools/sign-release.py"
-        file.write_text(re.sub('^NO_PLAY_BUNDLE = ".*"$', f'NO_PLAY_BUNDLE = "{self.no_play_bundle}"', file.read_text(encoding="utf-8"), flags=re.MULTILINE),
-                        encoding="utf-8")
-        if self.pinned:
-            self.replace("tools/sign-bundle.py", 'UPLOAD_SIGNER_SHA256 = ""', f'UPLOAD_SIGNER_SHA256 = "{self.upload}"')
+        self.set_constant("tools/sign-release.py", "NO_PLAY_BUNDLE", self.no_play_bundle)
+        self.set_constant("tools/sign-bundle.py", "UPLOAD_SIGNER_SHA256", self.upload if self.pinned else "")
         # What these two look at has tests of its own.
         self.replace("tools/check-release.py", "def main(", "def problems(repo, tag, tagged=False):\n    return [], ['not looked at here']\n\n\ndef main(")
         (self.repo / "tools/check-library-signatures.py").write_text("#!/bin/sh\n", encoding="utf-8")
         changelog = self.repo / "fastlane/metadata/android/en-US/changelogs/10.txt"
         changelog.parent.mkdir(parents=True)
         changelog.write_text("What is new\n", encoding="utf-8")
+        listing = changelog.parent.parent
+        (listing / "images/phoneScreenshots").mkdir(parents=True)
+        for name in ("title.txt", "images/icon.png", "images/phoneScreenshots/1.png", "images/alt-texts.txt"):
+            (listing / name).write_text("What the store shows\n", encoding="utf-8")
 
     def replace(self, name, old, new):
         file = self.repo / name
         text = file.read_text(encoding="utf-8")
         self.assertIn(old, text)
         file.write_text(text.replace(old, new), encoding="utf-8")
+
+    def set_constant(self, name, constant, value):
+        """Whatever this repository has there."""
+        file = self.repo / name
+        text, count = re.subn(f'^{constant} = ".*"$', f'{constant} = "{value}"', file.read_text(encoding="utf-8"), flags=re.MULTILINE)
+        self.assertEqual(1, count, constant)
+        file.write_text(text, encoding="utf-8")
 
     def setUp(self):
         super().setUp()
@@ -200,11 +208,57 @@ class ReleaseScriptTest(ScriptFixture):
         # The account alone: neither signing key is there.
         self.assertEqual(["account.json"], list(supply["secrets"]))
         self.assertIn(PRIVATE, supply["secrets"]["account.json"])
-        self.assertEqual(["en-US/changelogs/10.txt"], supply["listing"])
-        options = dict(zip(supply["command"][4::2], supply["command"][5::2]))
+        self.assertEqual(["en-US/changelogs/10.txt", "en-US/images/alt-texts.txt", "en-US/title.txt"], supply["listing"])
+        options = self.options(supply)
+        self.assertFalse([name for name in options if name.startswith("--skip")])
         self.assertEqual(("internal", "draft", str(self.repo / BUNDLE), "1.0.0", base.sign.APPLICATION),
                          tuple(options[f"--{name}"] for name in ("track", "release_status", "aab", "version_name", "package_name")))
         self.assertIn("Uploaded before: as a draft, track internal", self.release("publish", "v1.0.0"))
+        self.assertEqual(2, len(self.lines("fastlane.txt")))
+
+    @staticmethod
+    def options(supply):
+        return dict(zip(supply["command"][4::2], supply["command"][5::2]))
+
+    def test_the_listing_alone(self):
+        self.add_account()
+        # The listing is that of the tag, whatever main has by now.
+        title = self.repo / "fastlane/metadata/android/en-US/title.txt"
+        title.write_text("Later\n", encoding="utf-8")
+        self.git("commit", "-q", "-a", "-m", "Another title")
+        self.git("push", "-q", "origin", "HEAD:refs/heads/main")
+        said = self.release("v1.0.0", "--listing")
+        self.assertIn("  en-US/images/icon.png\n  en-US/images/phoneScreenshots/1.png\n  en-US/title.txt\nNothing was sent.", said)
+        self.assertIn("scripts/release.sh publish v1.0.0 --listing --track internal", said)
+        self.assertEqual([], self.lines("fastlane.txt") + self.lines("bao.txt"))
+        for answer in ("", "y\n"):
+            self.assert_stops("Nothing was sent", "publish", "v1.0.0", "--listing", answer=answer)
+        self.assertEqual([], self.lines("fastlane.txt"))
+
+        said = self.release("publish", "v1.0.0", "--listing", "--track", "production", answer="yes\n")
+        self.assertIn("No bundle was sent, and no release was changed", said)
+        _, supply = self.lines("fastlane.txt")
+        listing = self.repo / "build/play/v1.0.0/listing/fastlane/metadata/android"
+        account = self.options(supply).pop("--json_key")
+        self.assertEqual({
+            "--package_name": base.sign.APPLICATION, "--json_key": account, "--track": "production", "--metadata_path": str(listing),
+            "--sync_image_upload": "true", "--version_code": "10", "--skip_upload_aab": "true", "--skip_upload_apk": "true",
+            "--skip_upload_changelogs": "true"}, self.options(supply))
+        self.assertEqual("What the store shows\n", (listing / "en-US/title.txt").read_text(encoding="utf-8"))
+        # The service account alone was loaded, and the release is as it was.
+        self.assertEqual(["account.json"], list(supply["secrets"]))
+        self.assertEqual({"projects/poctos/play-service-account"}, set(self.loaded()))
+        self.assertFalse((self.repo / BUNDLE).with_name("uploaded").exists())
+        self.assertFalse((self.repo / SIGNED).exists())
+        self.assert_public(False)
+
+    def test_the_listing_goes_through_the_service_account_only(self):
+        self.assert_stops("no service account for Google Play, so nothing was sent", "publish", "v1.0.0", "--listing", answer="yes\n")
+        self.add_account()
+        (self.folder / "refuse").touch()
+        self.assert_stops("Google Play did not take the listing", "v1.0.0", "--publish", "--listing", answer="yes\n")
+        self.save(tag_object="0" * 40)
+        self.assert_stops("is another tag on GitHub", "publish", "v1.0.0", "--listing", answer="yes\n")
         self.assertEqual(2, len(self.lines("fastlane.txt")))
 
     def test_what_google_refuses_is_not_published_on_github(self):
@@ -394,7 +448,10 @@ class ReleaseScriptTest(ScriptFixture):
                                 (("v1.0.0", "v1.0.1"), "One version at a time"), (("v1.0.0", "--no"), "There is no option --no"),
                                 (("v1.0.0", "--only", "all"), "--only takes"), (("v1.0.0", "--only"), "--only takes"),
                                 (("v1.0.0", "--track", "a b"), "--track takes"), (("check", "sign", "v1.0.0"), "One stage at a time"),
-                                (("sign", "v1.0.0", "--publish"), "go without a stage"), (("v1.0.0", "--head", "--publish"), "goes alone")):
+                                (("sign", "v1.0.0", "--publish"), "go without a stage"), (("v1.0.0", "--head", "--publish"), "goes alone"),
+                                *(((*more, "v1.0.0", "--listing"), "--listing goes alone or with publish") for more in (
+                                    ("--tag",), ("--only", "github"), ("--only", "play"), ("--by-hand",), ("--local",), ("sign",), ("check",))),
+                                (("v1.0.0", "--listing", "--head"), "--listing goes alone or with publish")):
             self.assert_stops(part, *arguments)
         self.assertIn("Stages:", self.release("--help"))
         # Not one of them got as far as the lock, or to GitHub.
@@ -420,7 +477,8 @@ class NoPlayBundleTest(ScriptFixture):
         self.assertEqual([], self.lines("fastlane.txt"))
 
     def test_the_play_half_alone_stops(self):
-        for arguments in (("v1.0.0", "--only", "play"), ("publish", "v1.0.0", "--only", "play"), ("v1.0.0", "--head")):
+        for arguments in (("v1.0.0", "--only", "play"), ("publish", "v1.0.0", "--only", "play"), ("v1.0.0", "--head"),
+                          ("publish", "v1.0.0", "--listing")):
             self.assert_stops("STOPPED: The bundle comes later.", *arguments)
         self.assertEqual([], self.lines("bao.txt"))
 

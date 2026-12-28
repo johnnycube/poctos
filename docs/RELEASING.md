@@ -496,15 +496,19 @@ stage `publish` names the file, waits for a typed yes that Google Play took it, 
 - **The track** is the internal test. The same bundle is moved to production when "Verify a Play build" and "Check a release on a phone"
   are done.
 - **Automatic protection is off,** at every release. It changes the code, and then no Play build can be compared.
-- **App signing:** Google generates the key. Never choose to provide a key of your own; the release key stays here.
+- **App signing:** Google generates the key. Never choose to provide a key of your own; the release key stays here. The Console shows the
+  SHA-256 of its certificates, up to three. They go into `PLAY_SIGNERS_SHA256` in `tools/check-release.py` and, in the same commit, into
+  `SECURITY.md`, this document and the website's install page. The check of a release refuses them in those places while the tool does not
+  know them, and asks for them there once it does.
 
 To see what Google makes of a bundle before anything is public on GitHub, run `scripts/release.sh publish v1.1.0 --only play`, install it
 from the internal test, and then run `scripts/release.sh publish v1.1.0`.
 
 #### Upload with a service account
 
-**This has not run against Google yet.** Its options were read in fastlane 2.243.0 and it was tried with a program in fastlane's place. Whether
-Google takes a draft on the internal track for an app in the state this one is in is open.
+**No bundle has gone to Google this way yet,** only the listing of 1.1.0, with the same fastlane and service account. The options for a bundle
+were read in fastlane 2.243.0, and the script was tried with a program in fastlane's place. Whether Google takes a draft on the internal
+track for an app in the state this one is in is open.
 
 If OpenBao has the entry of a service account, the stage `publish` sends the bundle with `fastlane supply`, together with the listing of
 the tag: the texts and pictures of `fastlane/metadata/android` and the changelog named by the version code. All of it is one edit, which
@@ -523,6 +527,36 @@ To set it up: create a service account in a Google Cloud project with the Google
 that project. Invite its address in the Play Console, for this app alone, with the rights to see the app, to release to testing tracks and
 to change the store listing. Leave out the right to release to production unless `--track production` is wanted. Make a JSON key, store it
 as the field `json` of the entry, and delete the downloaded file. To take the rights away, remove the account in the Play Console.
+
+#### Send the listing alone
+
+After a bundle that was uploaded by hand, or for a better text or picture, the listing can go alone. The first command names the
+files of the tag that would go and sends nothing; the second one sends them after a typed yes:
+
+```
+scripts/release.sh v1.1.0 --listing
+scripts/release.sh publish v1.1.0 --listing
+```
+
+It makes the same checks of the checkout and the tag as a release, needs the service account and no signing key, and sends the texts and
+pictures of `fastlane/metadata/android` in one edit, which Google takes as a whole or not at all. No bundle goes with it, no release and no
+track is changed, and the notes of the version stay as they are, since they belong to its release. Google takes it only while a bundle of
+the tag is on the track that `--track` names, `internal` without it. A listing is no draft: Google reviews it, and may show it to everybody
+once it did. The same step sends to review whatever else waits in the Play Console under
+Publishing overview.
+
+#### What the Play Console says after an upload
+
+Three notes beside a bundle are expected with every version, and none of them asks for a change:
+
+- **The app may not be shown edge to edge for all users.** This is advice. The screens keep clear of the system bars and the camera cutout.
+- **The app uses deprecated APIs for edge to edge.** The calls, `setStatusBarColor`, `setNavigationBarColor` and an old cutout mode, are in
+  Google's own `androidx.activity`, behind `enableEdgeToEdge()`. The short class names in the note are those that R8 gave.
+- **Debug symbols for native code are missing.** The native libraries, of SQLCipher, CameraX and AndroidX's graphics, arrive stripped from
+  their publishers, so there are no symbols to send, and `ndk.debugSymbolLevel` would not make any.
+
+The mapping file of R8 is in the bundle, as `BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`, so the Console can show the
+real names in a crash of Kotlin code. A note that this file is missing is not expected: then look into the signed bundle.
 
 #### Try a bundle before the tag
 

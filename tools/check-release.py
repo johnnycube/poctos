@@ -24,10 +24,12 @@ It reads the commit HEAD, not the working tree, since that is what the tag will 
 - gradle/libs.versions.toml names one release of talos-kmp, as 1.2.3, which the build takes from Maven Central, and
   gradle/verification-metadata.xml has sums of its files in that version,
 - gradle.properties does not set taloskmp.local, which takes talos-kmp from a checkout. The build itself refuses it in CI and for
-  releaseApk and playBundle, from wherever it comes,
+  the tasks that sign, from wherever it comes,
 - tools/sign-release.py, verify-release.yml, SECURITY.md, docs/RELEASING.md, the website and the draft for F-Droid give one and the
-  same fingerprint of the release certificate, with colons or without.
-  ReleaseSigningTest in build-logic holds the one of the Gradle build against them.
+  same fingerprint of the release certificate, with colons or without. If the Gradle build names one too, ReleaseSigningTest in
+  build-logic holds it against them,
+- once PLAY_SIGNERS_SHA256 names the certificates of Google Play, the documents and the website give those too, and what is about the
+  release key alone does not. While it is empty, any other fingerprint than that of the release certificate is refused.
 
 Exit code: 0 everything fits, 1 something does not. Python 3 and git are enough.
 """
@@ -49,14 +51,24 @@ SIGNERS = ".github/allowed_signers"
 # Every place that tells a person or a machine which certificate a release has. In these files 64 hexadecimal digits are its fingerprint
 # without colons, but for the sum of a tool after "sha256: " in the workflow.
 FINGERPRINT = re.compile(r"\b(?:[0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}\b|(?<!\bsha256: )\b[0-9A-Fa-f]{64}\b")
-FINGERPRINT_FILES = (
+RELEASE_KEY_FILES = (
     "tools/sign-release.py",
     ".github/workflows/verify-release.yml",
+    "docs/fdroid/io.github.johnnycube.poctos.yml",
+)
+# These speak of every channel, so they also give the certificates of Google Play once those are known.
+CHANNEL_FILES = (
     "SECURITY.md",
     "docs/RELEASING.md",
     "site/content/docs/install.md",
-    "docs/fdroid/io.github.johnnycube.poctos.yml",
 )
+FINGERPRINT_FILES = RELEASE_KEY_FILES + CHANNEL_FILES
+# The SHA-256 of every certificate that the Play Console shows as app signing key, as "AB:CD:..." in quotes with a comma after each: Google
+# signs with them what it gives to phones, and may show up to three. Neither the release certificate nor that of the upload key belongs
+# here. Empty: not known yet, and nothing is said about them.
+PLAY_SIGNERS_SHA256 = ()
+# Its UPLOAD_SIGNER_SHA256 is the only fingerprint in it.
+UPLOAD_KEY_FILE = "tools/sign-bundle.py"
 LISTING = "fastlane/metadata/android/en-US"
 CHANGELOGS = f"{LISTING}/changelogs"
 # The characters each text of the listing may have.
@@ -175,15 +187,28 @@ def tag_problems(repo, tag):
     return wrong
 
 
+def fingerprints(text):
+    """The fingerprints in a text, all in one form."""
+    return {":".join(re.findall("..", found.replace(":", "").upper())) for found in FINGERPRINT.findall(text or "")}
+
+
 def fingerprint_problems(repo):
     """What is wrong with the fingerprints that the tools check and the documents publish."""
+    if not all(FINGERPRINT.fullmatch(text) for text in PLAY_SIGNERS_SHA256):
+        return ["PLAY_SIGNERS_SHA256 in tools/check-release.py holds something that is no SHA-256 fingerprint."]
     wrong, places = [], {}
+    play = fingerprints(" ".join(PLAY_SIGNERS_SHA256))
+    if play & fingerprints(git(repo, "show", f"HEAD:{UPLOAD_KEY_FILE}")):
+        wrong.append(f"PLAY_SIGNERS_SHA256 names the upload certificate of {UPLOAD_KEY_FILE}; no installed app carries that one.")
     for path in FINGERPRINT_FILES:
-        found = {":".join(re.findall("..", text.replace(":", "").upper()))
-                 for text in FINGERPRINT.findall(git(repo, "show", f"HEAD:{path}") or "")}
-        if not found:
+        found = fingerprints(git(repo, "show", f"HEAD:{path}"))
+        if path in RELEASE_KEY_FILES and found & play:
+            wrong.append(f"{path} gives a certificate of Google Play; it is about the release key alone.")
+        elif not found - play:
             wrong.append(f"{path} does not give the fingerprint of the release certificate.")
-        for text in found:
+        if path in CHANNEL_FILES:
+            wrong += [f"{path} does not give the certificate {text[:11]}... of Google Play." for text in sorted(play - found)]
+        for text in found - play:
             places.setdefault(text, []).append(path)
     if len(places) > 1:
         said = "; ".join(f"{text[:11]}... in {', '.join(paths)}" for text, paths in sorted(places.items()))
