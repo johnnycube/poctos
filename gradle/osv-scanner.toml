@@ -48,6 +48,12 @@ id = "GHSA-wg6q-6289-32hp"
 ignoreUntil = 2027-03-31
 reason = "signs our APKs in the build; verifies no composite signature"
 
+# In the check of RSA signatures. Fixed in 1.85, which the Android Gradle plugin does not ask for yet: 9.5.3 is its newest stable one.
+[[IgnoredVulns]]
+id = "GHSA-cggx-vw4r-j93f"
+ignoreUntil = 2027-03-31
+reason = "signs our APKs in the build; verifies no RSA signature of others"
+
 # Guava in several versions, in its tools.
 [[IgnoredVulns]]
 id = "GHSA-xxph-c9ww-hj94"

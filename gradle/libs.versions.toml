@@ -34,7 +34,7 @@ androidx-biometric = "1.4.0"
 androidx-fragment = "1.9.1"
 androidx-lifecycle = "2.11.1"
 # SQLCipher for Android. Its androidx.sqlite meets the one of SQLDelight's android-driver.
-sqlcipher-android = "4.21.0"
+sqlcipher-android = "4.22.0"
 androidx-sqlite = "2.7.1"
 # QR import: CameraX with ZXing, the versions of pock8s's scanner. ZXing decodes on the device; no ML Kit,
 # which needs Google Play services.

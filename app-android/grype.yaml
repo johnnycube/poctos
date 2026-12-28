@@ -5,15 +5,37 @@
 check-for-app-update: false
 
 ignore:
-  # In der_decode_utf8_string. Looked at on 20 December 2026 in the libsqlcipher.so of all four processors: the library names no
-  # source file and exports no function that reads DER; it has AES, CBC, SHA-1, SHA-2, HMAC, PBKDF2 and Fortuna.
+  # In der_decode_utf8_string. Looked at on 28 December 2026 in the libsqlcipher.so of all four processors. A file of LibTomCrypt that
+  # checks its arguments, as that one does, leaves its path in the library. There are 22 such paths, for AES, CBC, SHA-1, SHA-2, HMAC,
+  # PBKDF2, Fortuna and their helpers, and none for DER; no function that reads DER is exported either.
   - vulnerability: CVE-2019-17362
     package:
       name: libtomcrypt
       version: 1.18.2
-  # In the command .recover of SQLite's command-line shell. The app has the library, not the shell:
-  # https://www.sqlite.org/cves.html says "Not a bug in the core SQLite library".
-  - vulnerability: CVE-2026-119586
+  # These five are in FTS5, the full-text search, up to SQLite 3.55.0. Looked at on 28 December 2026: no release of SQLite has the
+  # fixes, which were made after 3.55.0, and SQLCipher 4.22.0, the newest, brings 3.55.0. FTS5 is in the libsqlcipher.so of all four
+  # processors. Each fault needs SQL of the attacker or a crafted database file, and an FTS5 table. The app runs only the statements of
+  # data-db, with values bound to them, on one database that it makes itself, encrypted, in its private folder. That has no FTS5 table,
+  # and nothing calls highlight() or searches with MATCH. When it opens, the app reads every table the file names, so a crafted file
+  # could bring an FTS5 table; such a file would need the database key, which only the Keystore unwraps. PRAGMA secure_delete, which
+  # the app sets, is not FTS5's option of that name.
+  - vulnerability: CVE-2026-152923
     package:
       name: sqlite
-      version: 3.54.1
+      version: 3.55.0
+  - vulnerability: CVE-2026-154739
+    package:
+      name: sqlite
+      version: 3.55.0
+  - vulnerability: CVE-2026-154740
+    package:
+      name: sqlite
+      version: 3.55.0
+  - vulnerability: CVE-2026-154741
+    package:
+      name: sqlite
+      version: 3.55.0
+  - vulnerability: CVE-2026-154742
+    package:
+      name: sqlite
+      version: 3.55.0

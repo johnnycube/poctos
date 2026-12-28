@@ -26,7 +26,7 @@ object NativeParts {
 
     private const val SQLCIPHER = "net.zetetic:sqlcipher-android"
 
-    // A version as a text of its own in a binary, such as `3.54.1`: no letter before it, and the end of the text after it.
+    // A version as a text of its own in a binary, such as `3.55.0`: no letter before it, and the end of the text after it.
     private val SQLITE_VERSION = Regex("""(?<![ -~])3\.\d+\.\d+(?=\u0000)""")
     private val LIBTOMCRYPT_VERSION = Regex("""(?<![ -~])1\.\d+\.\d+(?=\u0000)""")
 
@@ -42,7 +42,7 @@ object NativeParts {
             SQLCIPHER,
             "libsqlcipher.so",
             "sqlite",
-            "3.54.1",
+            "3.55.0",
             SQLITE_VERSION,
             mapOf("id" to "blessing"),
             "sqlite:sqlite",
