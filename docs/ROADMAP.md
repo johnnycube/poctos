@@ -76,39 +76,38 @@ None of these is part of 1.0, and some may never come:
 | Keystore-held Ed25519 keys | Waits for talos-kmp, where the signing comes after the library's 1.0, and for minSdk 33 (`docs/decisions/0001-talos-client-key-storage.md`) |
 | iOS and desktop apps | |
 | Encrypted export and import of the clusters | After 1.0. The demo cluster stays out of the export: every install can add its own |
-| Google Play, F-Droid | See "Distribution and signing" |
+| F-Droid | See "Distribution and signing" |
 
 ## Distribution and signing
 
 | Channel | When | Signed with |
 | --- | --- | --- |
 | GitHub Releases, followed by Obtainium | Today. The signed 0.6.0 was installed through Obtainium on a phone; an update through it is not on record | poctos's release key (`docs/RELEASING.md`). It is not pock8s's key |
-| Google Play | Next | A key of its own: Play App Signing with an app signing key that Google generates, and a separate upload key |
+| Google Play | From 1.1.0 | Keys of its own: Play App Signing with app signing keys that Google generated, and a separate upload key (`docs/RELEASING.md`, "The keys of Google Play") |
 | F-Droid | Later, without a date: F-Droid judged the project too new | The same release key. With a reproducible build (`docs/RELEASING.md`, "Reproduce a release") F-Droid can build the app from source and ship the APK that carries the same signature |
 | IzzyOnDroid | Later | The same release key: it takes the APK of the GitHub release as it is |
 
-GitHub Releases with Obtainium are the first-class channel. Google Play is next, and F-Droid is to join later, with the signature of the
+GitHub Releases with Obtainium are the first-class channel. Google Play has poctos from 1.1.0 on, and F-Droid is to join later, with the signature of the
 releases on GitHub.
 
-Google Play gets a signing key of its own; the release key is never handed to
+Google Play has signing keys of its own; the release key is never handed to
 Google, and the upload key is used for uploads to Play and for nothing else. The package name is the same as on the
 other channels, without a suffix. So there are no updates across Play and the other channels. The reasons are
 in [decision 0003](decisions/0003-google-play-with-its-own-key.md).
 
-What follows once there is a Play listing:
+What follows from the different keys:
 
 - An install from Play and an install from GitHub, Obtainium or F-Droid (once it exists) cannot update each other. Android refuses an
   update that is signed with another certificate.
 - Switching the channel means uninstalling the app, and that deletes the vault and every imported cluster. pock8s
   has an export for this. poctos has none until after 1.0. Without it, switching means importing the talosconfigs again.
-- The link to pock8s checks pock8s's release certificate before it sends. A pock8s on Google Play carries
-  another one, so poctos needs that certificate added before the listing, or it calls that pock8s signed by someone else.
+- The link to pock8s checks who signed pock8s before it sends. After 1.1.0 it accepts pock8s's release certificate and the two that Google
+  Play shows for pock8s. poctos 1.1.0 and older know the release certificate alone and call a pock8s from Google Play signed by someone else.
 - poctos has no app links today, and the link to pock8s needs none. If it gets one, its `assetlinks.json`
-  lists every certificate: the release certificate and the Play app signing certificate. The upload key's
+  lists every certificate: the release certificate and the Play app signing certificates. The upload key's
   certificate does not belong there; no installed app carries it.
-- `SECURITY.md` and the Security and install pages of the website say today that every release is signed with the
-  same key. With a Play listing they name both certificates and which channel uses which, and so does
-  `docs/RELEASING.md`.
+- `SECURITY.md`, the install page of the website and `docs/RELEASING.md` name the release certificate and the two of Google Play, and say which
+  channel uses which.
 - Play takes an app bundle, and Google builds and signs the APKs from it. The check that two independent builds
   give identical APKs is about the APK on GitHub and, later, on F-Droid.
 

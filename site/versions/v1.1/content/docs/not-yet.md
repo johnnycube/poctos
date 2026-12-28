@@ -17,8 +17,7 @@ weight: 17
   [open the same cluster there](../members/#open-in-pock8s), but pock8s cannot be downloaded by everybody yet.
 - **No sign-in through Omni.** poctos needs a talosconfig with a client certificate (see [Omni](../add-cluster/#omni)).
 - **Android only.** There is no iOS, desktop or web app.
-- **No store listing.** The APK is on [GitHub Releases](https://github.com/johnnycube/poctos/releases), not in the Play
-  Store or on F-Droid.
+- **Not on F-Droid.** poctos is on [GitHub Releases](https://github.com/johnnycube/poctos/releases) and on Google Play.
 
 What may come later, and what is not planned, is on the [Roadmap](../roadmap/).
 

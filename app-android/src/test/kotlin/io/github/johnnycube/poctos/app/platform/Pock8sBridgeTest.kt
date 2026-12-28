@@ -37,21 +37,28 @@ import org.robolectric.shadows.ShadowApplicationPackageManager
 import java.security.MessageDigest
 
 /**
- * Robolectric 4.18 has no `hasSigningCertificate`: answered here from the signer a test installed the package with. Android's
- * own answer needs a device.
+ * Robolectric 4.18 has no `hasSigningCertificate`: answered here from the signers a test installed the package with, by the rules
+ * of `SigningDetails.hasSha256Certificate` in Android 17's source: the one signer or an earlier one of its history, and never one
+ * of several signers. Android's own answer needs a device.
  */
 @Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
 class SigningPackageManager : ShadowApplicationPackageManager() {
     @Implementation
     fun hasSigningCertificate(packageName: String, certificate: ByteArray, type: Int): Boolean {
         check(type == PackageManager.CERT_INPUT_SHA256) { "the certificate is given by its SHA-256" }
+        asked += certificate.toHexString()
         val info = ApplicationProvider.getApplicationContext<Application>().packageManager
-            .getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-        return info.signingInfo!!.apkContentsSigners.any {
-            MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).contentEquals(certificate)
-        }
+            .getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo!!
+        return !info.hasMultipleSigners() && info.signingCertificateHistory.any { it.sha256().contentEquals(certificate) }
+    }
+
+    companion object {
+        /** Every certificate Android was asked for. */
+        val asked = mutableListOf<String>()
     }
 }
+
+private fun Signature.sha256(): ByteArray = MessageDigest.getInstance("SHA-256").digest(toByteArray())
 
 /** What leaves poctos for pock8s, and to whom (spec, "Open in pock8s"). */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,12 +68,11 @@ class Pock8sBridgeTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
     private val packages = shadowOf(application.packageManager)
     private val developer = Signature(byteArrayOf(1, 2, 3))
+    private val play = Signature(byteArrayOf(4, 5, 6))
+    private val playPqc = Signature(byteArrayOf(7, 8, 9))
     private val stranger = Signature(byteArrayOf(9, 9, 9))
-    private val pock8s = AndroidPock8sApp(
-        application,
-        Dispatchers.Unconfined,
-        signer = MessageDigest.getInstance("SHA-256").digest(developer.toByteArray()),
-    )
+    private val signers = listOf(developer, play, playPqc).map { it.sha256() }
+    private val pock8s = AndroidPock8sApp(application, Dispatchers.Unconfined, signers)
     private val server = KubernetesServer.of("k8s.example", 6443)!!
 
     init {
@@ -84,6 +90,10 @@ class Pock8sBridgeTest {
         exported: Boolean = true,
         debug: Boolean = false,
         name: String = AndroidPock8sApp.PACKAGE,
+        /** Signers at once, in the place of the one. */
+        together: List<Signature> = listOf(signature),
+        /** Earlier signers, each of which handed over to the next, the last to [signature]. */
+        earlier: List<Signature> = emptyList(),
     ) {
         packages.installPackage(
             PackageInfo().apply {
@@ -93,7 +103,10 @@ class Pock8sBridgeTest {
                     flags = ApplicationInfo.FLAG_INSTALLED
                     debuggable(this, debug)
                 }
-                signingInfo = Shadow.newInstanceOf(SigningInfo::class.java).also { shadowOf(it).setSignatures(arrayOf(signature)) }
+                signingInfo = Shadow.newInstanceOf(SigningInfo::class.java).also {
+                    shadowOf(it).setSignatures(together.toTypedArray())
+                    if (earlier.isNotEmpty()) shadowOf(it).setPastSigningCertificates((earlier + signature).toTypedArray())
+                }
             },
         )
         activity(name, "MainActivity", true, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
@@ -131,7 +144,7 @@ class Pock8sBridgeTest {
             }
         },
         Dispatchers.Unconfined,
-        signer = MessageDigest.getInstance("SHA-256").digest(developer.toByteArray()),
+        signers,
     )
 
     @Test
@@ -187,6 +200,43 @@ class Pock8sBridgeTest {
         assertNull(sent())
     }
 
+    /** From GitHub, from Google Play, and from Google Play on an Android that goes by the post-quantum certificate alone. */
+    @Test
+    fun `each certificate of pock8s is enough`() = runTest {
+        for (signature in listOf(developer, play, playPqc)) {
+            install(signature = signature)
+            assertEquals(Pock8sState.READY, pock8s.open(server))
+            assertArrayEquals(
+                arrayOf("https://k8s.example:6443"),
+                sent()!!.getStringArrayExtra("io.github.johnnycube.pock8s.extra.SERVERS"),
+            )
+            packages.removePackage(AndroidPock8sApp.PACKAGE)
+        }
+    }
+
+    /** As Android 17 reads a signature by both keys of Google Play: the classical one first, then the post-quantum one. */
+    @Test
+    fun `an earlier signer that handed over counts`() = runTest {
+        install(signature = playPqc, earlier = listOf(play))
+        assertEquals(Pock8sState.READY, pock8s.state())
+        packages.removePackage(AndroidPock8sApp.PACKAGE)
+        install(signature = Signature(byteArrayOf(5, 5, 5)), earlier = listOf(developer))
+        assertEquals("a new key that the release key vouches for", Pock8sState.READY, pock8s.state())
+        packages.removePackage(AndroidPock8sApp.PACKAGE)
+        install(signature = stranger, earlier = listOf(Signature(byteArrayOf(8, 8, 8))))
+        assertEquals(Pock8sState.FOREIGN_SIGNER, pock8s.state())
+    }
+
+    @Test
+    fun `several signers at once are never pock8s`() = runTest {
+        for (together in listOf(listOf(developer, stranger), listOf(stranger, play), listOf(developer, play), listOf(play, playPqc))) {
+            install(together = together)
+            assertEquals(Pock8sState.FOREIGN_SIGNER, pock8s.open(server))
+            assertNull(sent())
+            packages.removePackage(AndroidPock8sApp.PACKAGE)
+        }
+    }
+
     /** What was true when the list loaded does not count at the tap. */
     @Test
     fun `the signer is checked again before the send`() = runTest {
@@ -232,7 +282,7 @@ class Pock8sBridgeTest {
         install()
         val sessions = FakeClusterSessions()
         val device = StandardTestDispatcher(testScheduler)
-        val slow = AndroidPock8sApp(application, device, MessageDigest.getInstance("SHA-256").digest(developer.toByteArray()))
+        val slow = AndroidPock8sApp(application, device, signers)
         val tap = launch(Dispatchers.Unconfined) { assertNull(OpenInPock8s(slow, sessions)(server)) }
         sessions.disposeAll()
         runCurrent()
@@ -240,12 +290,19 @@ class Pock8sBridgeTest {
         assertNull(sent())
     }
 
-    /** pock8s's docs/RELEASING.md and its install page. A typo here would refuse the real pock8s. */
+    /** GitHub's, and the two that the Play Console shows for pock8s. A typo here would refuse the real pock8s. */
     @Test
-    fun `the signer is the one pock8s publishes`() {
+    fun `the app asks for the three certificates of pock8s and no other`() = runTest {
+        install(signature = stranger)
+        SigningPackageManager.asked.clear()
+        assertEquals(Pock8sState.FOREIGN_SIGNER, AndroidPock8sApp(application, Dispatchers.Unconfined).state())
         assertEquals(
-            "EA:CA:20:7A:7A:F7:B7:1D:02:79:74:80:7C:2C:44:AC:34:63:B6:6C:8B:4D:6F:98:3B:1B:14:D5:33:60:05:E7",
-            AndroidPock8sApp.RELEASE_SIGNER.uppercase().chunked(2).joinToString(":"),
+            listOf(
+                "EA:CA:20:7A:7A:F7:B7:1D:02:79:74:80:7C:2C:44:AC:34:63:B6:6C:8B:4D:6F:98:3B:1B:14:D5:33:60:05:E7",
+                "C4:D7:0B:AB:A3:11:50:F8:91:62:96:85:A2:DF:E7:3C:61:7E:DE:61:1F:0B:1D:DE:68:17:83:3B:1F:E5:7F:43",
+                "B6:7F:93:DC:BA:32:04:97:45:E6:C4:D4:CB:A0:F8:6B:80:A3:B9:57:77:2C:3D:ED:ED:C7:AA:FD:24:5D:80:12",
+            ),
+            SigningPackageManager.asked.map { it.uppercase().chunked(2).joinToString(":") },
         )
     }
 }

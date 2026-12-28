@@ -4,18 +4,19 @@ A release is a `v<version>` tag in this repository, signed by the maintainer. Pu
 checks the tag, tests and builds the APK and the bundle for Google Play, and leaves both unsigned in a draft release. The maintainer signs
 those very files on their own computer and publishes them, both with `scripts/release.sh` ("The release script"). So the published APK is
 the one GitHub built plus a signature, and no signing key is on GitHub ([decision 0005](decisions/0005-releases-signed-locally.md),
-[decision 0006](decisions/0006-one-release-for-both-channels.md)). Obtainium follows the public releases. Nothing is published to a store
-yet. Up to 1.0.2 the maintainer built and signed the releases on their own computer; only 0.1.0 was built and signed by a workflow, with
+[decision 0006](decisions/0006-one-release-for-both-channels.md)). Obtainium follows the public releases, and Google Play has
+poctos from 1.1.0 on. Up to 1.0.2 the maintainer built and signed the releases on their own computer; only 0.1.0 was built and signed by a workflow, with
 the same key in GitHub's secrets.
 
-Google Play is next. It gets the bundle, signed with an upload key of its own ("The upload key", "Publish on Google Play"). Google builds
-the APKs from it and signs them with a key that Google generates; the release key below is never uploaded to Google. F-Droid is to follow
+Google Play gets the bundle, signed with an upload key of its own ("The upload key", "Publish on Google Play"). Google builds the APKs from
+it and signs them with keys that Google generated ("The keys of Google Play"); the release key below is never uploaded to Google. F-Droid is to follow
 later, without a date, as it judged the project too new. It then carries the same signature as the GitHub releases, through reproducible
 builds (`docs/ROADMAP.md`, "Distribution and signing"). `docs/fdroid/` holds the draft of the app's file for fdroiddata,
 `fastlane/metadata/android/en-US` the listing for the stores.
 
 A fork signs with keys of its own and has to change the application id, the certificate in `ReleaseSigning` (`RELEASE_CERTIFICATE` in
-`build-logic`), `tools/sign-release.py`, the application id in `scripts/lib/play.sh`, `verify-release.yml`, `SECURITY.md`, the website and
+`build-logic`), `tools/sign-release.py`, the certificates of Google Play in `tools/check-release.py` and of the upload key in
+`tools/sign-bundle.py`, those of pock8s in `AndroidPock8sApp`, the application id in `scripts/lib/play.sh`, `verify-release.yml`, `SECURITY.md`, the website and
 this document, the repository in `tools/sign-release.py`, the keys in `.github/allowed_signers`, and the name.
 
 talos-kmp has its own versions. Releases after 1.0.0 take it from Maven Central, at the version in
@@ -128,8 +129,9 @@ the password from a file only:
 | `POCTOS_PLAY_UPLOAD_KEYSTORE_PASSWORD` | The password itself, as an environment variable, only where a file is impossible. Never with `-P`: a command line stays in the process list and the shell history |
 | `POCTOS_PLAY_UPLOAD_KEY_ALIAS` | The alias; `poctos-upload` without this setting |
 
-Once Google Play has registered the upload key, write its certificate's SHA-256 into `UPLOAD_SIGNER_SHA256` in `tools/sign-bundle.py`. Until
-then the tool shows the fingerprint of the key it was given and asks for a typed yes before it signs.
+Google Play has registered this key. The SHA-256 of its certificate stands in `UPLOAD_SIGNER_SHA256` in `tools/sign-bundle.py` and in no
+other place, since nobody meets it on a phone; the tool signs with no other key. After a reset of the key in the Play Console the new one
+goes there. While the constant is empty, the tool shows the fingerprint of the key it was given and asks for a typed yes before it signs.
 
 `./gradlew :app-android:playBundle`, the trial before the tag, builds the bundle and, beside it, the unsigned release APK for the checks.
 It runs the checks of `releaseApk`, and `verifyBundleIsRelease`: every dex file, native library, asset, baseline profile and root file of
@@ -147,6 +149,25 @@ files it wrote until then stay under `.gradle/configuration-cache`, encrypted, a
 **Backup, loss.** Keep a backup as for the release key, but losing this key harms no installation: the owner of the account asks Google in
 the Play Console to reset it, and uploads go on with a new one. The same after a leak. Whoever has it also needs the Play account to upload
 anything, or the service account, so these are what to guard.
+
+## The keys of Google Play
+
+Google generated the app signing keys of poctos and keeps them. The Play Console shows two certificates for them, read on 29 December 2026.
+An install from Google Play carries these, and never the release key's:
+
+| App signing certificate | SHA-256 |
+| --- | --- |
+| The classical one | `CC:0D:92:7E:E4:86:4D:AB:14:17:96:D7:A0:63:3E:7C:80:00:CD:5B:F3:18:BE:AC:61:28:E5:B2:BA:AC:D4:9E` |
+| The post-quantum one, which the Console calls "PQC" | `D1:55:00:59:0B:4D:A7:E3:3E:9B:98:09:E5:50:17:D8:EB:4C:8A:84:BB:8D:99:57:16:7B:4E:50:AB:04:6B:AB` |
+
+The second belongs to a key whose signature a quantum computer is not expected to forge. Android 17 has code for an APK signed by both keys at
+once (APK Signature Scheme v3.2). By its source it then takes the post-quantum certificate as the app's signer, and the classical one as
+an earlier signer of the same app. Older versions of Android read the classical signature alone. So a phone can go by either, and every place
+that says who signs an install from Google Play names both. Whether Google signs poctos with both already was not looked at on a device.
+
+They stand in `PLAY_SIGNERS_SHA256` in `tools/check-release.py`, which asks for them in `SECURITY.md`, this document and the website's install
+page. If the Console shows another one some day, it goes into all of these in one commit, before the next tag. pock8s has certificates of its
+own: `AndroidPock8sApp` names the three that "Open in pock8s" accepts, and a new one of pock8s goes there, with a release of poctos.
 
 ## Settings on GitHub
 
@@ -497,9 +518,8 @@ stage `publish` names the file, waits for a typed yes that Google Play took it, 
   are done.
 - **Automatic protection is off,** at every release. It changes the code, and then no Play build can be compared.
 - **App signing:** Google generates the key. Never choose to provide a key of your own; the release key stays here. The Console shows the
-  SHA-256 of its certificates, up to three. They go into `PLAY_SIGNERS_SHA256` in `tools/check-release.py` and, in the same commit, into
-  `SECURITY.md`, this document and the website's install page. The check of a release refuses them in those places while the tool does not
-  know them, and asks for them there once it does.
+  SHA-256 of its certificates, up to three. For poctos it is two, and "The keys of Google Play" says where they stand. Look before each
+  release whether they are still the same.
 
 To see what Google makes of a bundle before anything is public on GitHub, run `scripts/release.sh publish v1.1.0 --only play`, install it
 from the internal test, and then run `scripts/release.sh publish v1.1.0`.
@@ -583,7 +603,8 @@ tools/compare-apks.py --content "<the downloaded>/poctos-1.1.0.apk" <the univers
 apksigner verify --print-certs <the universal APK of Google>
 ```
 
-The certificate must be one that the Console shows as app signing key.
+Every signer's certificate SHA-256 must be one of the two under "The keys of Google Play"; apksigner prints them in lower case without colons.
+The line of a source stamp, if there is one, does not count: it is Google's mark of where the APK came from and no signature of the app.
 
 **On a phone** an installation from Google Play is several APKs: the base, one with the libraries of its processor, one with the pictures of its
 screen, and one with texts of its language. Compare all of them together:

@@ -19,8 +19,8 @@ import kotlin.coroutines.CoroutineContext
 class AndroidPock8sApp(
     private val context: Context,
     private val ioContext: CoroutineContext,
-    /** SHA-256 of the certificate pock8s's releases are signed with. */
-    private val signer: ByteArray = RELEASE_SIGNER.hexToByteArray(),
+    /** SHA-256 of each certificate that an installed pock8s may be signed with. */
+    private val signers: List<ByteArray> = SIGNERS.map { it.hexToByteArray() },
 ) : Pock8sApp {
     private val packages: PackageManager get() = context.packageManager
 
@@ -61,9 +61,13 @@ class AndroidPock8sApp(
         }
     }
 
-    /** Signed by its developer; on a development device, where both apps are debuggable, the debug key does. */
+    /**
+     * Signed by its developer or, from Google Play, by Google for it; on a development device, where both apps are debuggable, the
+     * debug key does. Android says yes for the signer of today and for an earlier one that handed over to it with a signature of its
+     * own, and no for an APK with several signers at once, whoever they are.
+     */
     private fun isPock8s(installed: ApplicationInfo): Boolean =
-        packages.hasSigningCertificate(PACKAGE, signer, PackageManager.CERT_INPUT_SHA256) ||
+        signers.any { packages.hasSigningCertificate(PACKAGE, it, PackageManager.CERT_INPUT_SHA256) } ||
             (context.applicationInfo.isDebuggable && installed.isDebuggable)
 
     private val ApplicationInfo.isDebuggable: Boolean get() = flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -77,7 +81,19 @@ class AndroidPock8sApp(
         /** A string array of `https://host[:port]`; poctos sends one. */
         const val EXTRA_SERVERS = "io.github.johnnycube.pock8s.extra.SERVERS"
 
-        /** From pock8s's docs/RELEASING.md, also on its install page. */
+        /** pock8s's release key, which signs what is on GitHub. From its docs/RELEASING.md, also on its install page. */
         const val RELEASE_SIGNER = "eaca207a7af7b71d027974807c2c44ac3463b66c8b4d6f983b1b14d5336005e7"
+
+        /** Google's app signing key for pock8s, which signs what Google Play installs. The Play Console shows it. */
+        const val PLAY_SIGNER = "c4d70baba31150f891629685a2dfe73c617ede611f0b1dde6817833b1fe57f43"
+
+        /**
+         * The post-quantum key that the Play Console shows beside it. Android 17 can read a signature by both (APK Signature Scheme
+         * v3.2) and then takes this certificate as the signer, the other as an earlier one. Not seen on a device yet.
+         */
+        const val PLAY_SIGNER_PQC = "b67f93dcba32049745e6c4d4cba0f86b80a3b957772c3dededc7aafd245d8012"
+
+        /** These and no other. The key that signs uploads to Google Play is not one: no installed app carries it. */
+        val SIGNERS = listOf(RELEASE_SIGNER, PLAY_SIGNER, PLAY_SIGNER_PQC)
     }
 }

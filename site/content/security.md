@@ -113,14 +113,19 @@ builds strip the app's log calls. See the [privacy policy](/privacy/).
 ## Releases and supply chain
 
 - Releases after 1.0.2 are built from their tag by a workflow on GitHub, and the maintainer signs that very APK on their own
-  computer. The signing key is not on GitHub. Every release is signed with the same key, which is not pock8s's;
+  computer. The signing key is not on GitHub. Every release on GitHub is signed with the same key, which is not pock8s's;
   [check its fingerprint](/docs/install/#verify-the-apk) before you install.
+- From 1.1.0 on poctos is on Google Play too. Google builds its APKs from the bundle of the same workflow run and signs them with keys that
+  Google generated for poctos; the project's release key is never given to Google. [The install
+  page](/docs/install/#verify-an-install-from-google-play) names their certificates. The upload key signs only what goes to Google, and
+  no installed app carries it.
 - Every dependency of the build, the Talos API client library included, is checked against pinned SHA-256 sums, and
   the CI actions are pinned by commit.
 - The app's only exported component is its launcher activity. The QR scanner is an activity of its own that no other
   app can start.
-- poctos talks to one other app, pock8s, and only when you tap **Open in pock8s**. It first checks that the installed
-  pock8s carries its developer's signature; an app that only uses the name gets nothing. What it sends is the address
+- poctos talks to one other app, pock8s, and only when you tap **Open in pock8s**. It first checks who signed the
+  installed pock8s: its developer or, for an install from Google Play, Google with its keys for pock8s. An app that only uses the name gets
+  nothing. poctos 1.1.0 and older accept the pock8s from GitHub alone. What it sends is the address
   of the cluster's Kubernetes API, which the screen shows in full: no credential and no name. It asks for no answer and
   gets none. pock8s needs no permission to receive it, and checks the address again by its own rules. The address comes from a machine, so poctos accepts only a plain host name or IP address with a port, and
   none that points back at the phone.

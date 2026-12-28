@@ -130,8 +130,8 @@ params:
       role is enough. It writes two things only, the reboot and the shutdown of one machine, each inside a write window of
       10 minutes and after a confirmation that names the machine.
 
-      It talks only to the machines of the clusters the user imports. Each release is a signed APK on GitHub Releases; the
-      app is not in the Play Store or on F-Droid. It is licensed under the Apache License 2.0. Its sibling for the
+      It talks only to the machines of the clusters the user imports. Each release is a signed APK on GitHub Releases, and
+      from 1.1.0 on the app is on Google Play too, signed by Google. It is not on F-Droid. It is licensed under the Apache License 2.0. Its sibling for the
       Kubernetes side of the same cluster is pock8s, https://pock8s.johanneskueber.com/.
 
   repoURL: https://github.com/johnnycube/poctos

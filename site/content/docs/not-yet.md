@@ -17,8 +17,7 @@ weight: 17
   [open the same cluster there](../members/#open-in-pock8s), but pock8s cannot be downloaded by everybody yet.
 - **No sign-in through Omni.** poctos needs a talosconfig with a client certificate (see [Omni](../add-cluster/#omni)).
 - **Android only.** There is no iOS, desktop or web app.
-- **No store listing.** The APK is on [GitHub Releases](https://github.com/johnnycube/poctos/releases), not in the Play
-  Store or on F-Droid.
+- **Not on F-Droid.** poctos is on [GitHub Releases](https://github.com/johnnycube/poctos/releases) and on Google Play.
 
 What may come later, and what is not planned, is on the [Roadmap](../roadmap/).
 
@@ -48,6 +47,6 @@ These have not been tried yet:
 - a reboot or a shutdown sent from the app on a phone to a real machine,
 - phones other than that one,
 - TalkBack and a hardware keyboard on a real phone or tablet,
-- **Open in pock8s** between the two released apps on a phone,
+- **Open in pock8s** between the two released apps on a phone, from GitHub or from Google Play,
 - a keyboard app that keeps its own clipboard history,
 - an update through [Obtainium](../install/#obtainium). An earlier signed release, 0.6.0, was installed with it on a phone.

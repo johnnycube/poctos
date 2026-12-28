@@ -122,6 +122,9 @@ downloaded by everybody yet. Below the
 cluster's health the list shows the address of the cluster's Kubernetes API. With pock8s on the phone, **Open in
 pock8s** hands it that address and nothing else: no name, no credential, nothing about Talos. pock8s answers nothing.
 
+poctos checks who signed pock8s first. poctos 1.1.0 and older accept only the pock8s from GitHub, signed by its developer. Of a pock8s from
+Google Play, which Google signs, they say that it is not signed by its developer, and send it nothing.
+
 pock8s takes an address from another app since its version 0.4.0. With an older pock8s the list says that this
 version of pock8s cannot be told which cluster to open, and **Open pock8s** starts it as its icon does; choose the
 cluster there.
@@ -143,8 +146,9 @@ What you may see:
 - **Kubernetes address unknown**, when neither is there, no control plane node can be reached, or the node answered
   with an error. **Open pock8s** then opens pock8s without an address.
 - **pock8s, the Kubernetes app of the same developer, is not installed.**
-- **The installed pock8s is not signed by its developer.** Another app uses pock8s's name. poctos sends it nothing
-  and does not open it. Remove it, and install pock8s from its own releases if you have access to them.
+- **The installed pock8s is not signed by its developer.** Another app uses pock8s's name, or pock8s came from Google
+  Play. poctos sends it nothing and does not open it. If it did not come from Google Play, remove it, and install pock8s from its own releases
+  if you have access to them.
 
 poctos asks the cluster for the address when you open the list and after an unlock, and on **Refresh** while the address
 is unknown; not every 30 seconds. Until it has the answer, the block shows grey lines in the address's place. Which pock8s

@@ -118,8 +118,8 @@ rows:
     link: docs/not-yet/
     linkText: Not yet, in full
   - state: notyet
-    name: Store listing
-    text: No Play Store or F-Droid listing. The APK is attached to each GitHub Release. Google Play is next, F-Droid is to follow later.
+    name: F-Droid
+    text: None. poctos is on GitHub Releases and on Google Play. F-Droid is to follow later.
     link: docs/roadmap/#where-to-get-it
     linkText: Where to get poctos
 
@@ -193,8 +193,8 @@ security:
 install:
   needs: >-
     poctos needs Android 11 or newer, a screen lock, a Keystore in secure hardware, and network access from the phone
-    to the Talos API of your machines (apid, port 50000 by default). It is not in the Play Store or on F-Droid: each
-    release is one signed APK.
+    to the Talos API of your machines (apid, port 50000 by default). Each release is one signed APK on
+    GitHub. poctos is on Google Play too, signed by Google with other keys; these steps are for the APK.
   steps:
     - title: Download the APK
       text: >-
@@ -203,11 +203,13 @@ install:
         phone; an update through it is not on record yet.
     - title: Check the signature
       text: >-
-        Every release is signed with the same key, poctos's own. Run
+        Every release on GitHub is signed with the same key, poctos's own. Run
         `apksigner verify --print-certs poctos-{version}.apk`; the line with `certificate SHA-256 digest:` must
         show this fingerprint.
       fingerprint: true
-      after: An APK signed with another key is not from this project. Do not install it.
+      after: >-
+        An APK you downloaded that is signed with another key is not from this project. Do not install it. An install from Google Play has
+        [other fingerprints](/docs/install/#verify-an-install-from-google-play).
     - title: Open it and add a cluster
       text: >-
         poctos starts locked: unlock it with your fingerprint, with face unlock where the phone rates it as strong,

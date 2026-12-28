@@ -41,7 +41,8 @@ poctos is an unofficial app. It is not affiliated with or endorsed by Sidero Lab
 poctos reads Talos machines through their API (apid), and can reboot or shut down one machine inside a write
 window. Signed APKs are attached to the [GitHub Releases](https://github.com/johnnycube/poctos/releases); Obtainium
 can follow them. Check the signing certificate before installing, see
-[SECURITY.md](SECURITY.md#verifying-a-release).
+[SECURITY.md](SECURITY.md#verifying-a-release). From 1.1.0 on poctos is on Google Play too, signed by Google with other keys; the two
+cannot update each other.
 
 What it does:
 
@@ -75,7 +76,8 @@ What it does:
   the etcd member status and member list. A node or a call that fails says so in its place; nothing is hidden. An
   endpoint whose name the node's certificate lacks is named, with what to add to `machine.certSANs`.
 - **Open in pock8s:** the member list shows the address of the cluster's Kubernetes API and hands it, and nothing
-  else, to a pock8s its developer signed, when you tap. pock8s 0.4.0 and newer open the cluster with that address;
+  else, to a pock8s signed by its developer or, from Google Play, by Google for it, when you tap. poctos 1.1.0 and older
+  accept only the pock8s from GitHub. pock8s 0.4.0 and newer open the cluster with that address;
   an older pock8s is opened without one. pock8s cannot be downloaded by everybody yet.
 - **More to read:** disks, mounts, network links and addresses of a machine as `talosctl get` shows them; the
   cluster's health above the member list, with etcd's quorum; warnings for client certificates and CAs that run out
@@ -113,8 +115,7 @@ What it does not do yet:
 - No sign-in through Omni; a talosconfig with a client certificate works.
 - No iOS, desktop or web app. The shared modules are Kotlin Multiplatform and build for Android and the JVM, where their
   tests and screenshots run.
-- No store listing. The APK is attached to each GitHub Release; Google Play is next, F-Droid and
-  IzzyOnDroid are to follow later.
+- Not on F-Droid or IzzyOnDroid; both are to follow later.
 
 What may come next is in [docs/ROADMAP.md](docs/ROADMAP.md). [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 says on one page how the app is put together, [docs/spec.md](docs/spec.md) has the whole design.

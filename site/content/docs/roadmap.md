@@ -22,7 +22,7 @@ What is missing today is on [What poctos does not do yet](../not-yet/).
 - **An encrypted export and import of your clusters,** to move them to another phone.
 - **Upgrading Talos on a machine.** An upgrade can go wrong in more ways than a reboot: the installer image, a skipped
   minor version, a downgrade. It waits until there is more experience. Until then, use `talosctl upgrade`.
-- **Google Play** next, and **F-Droid** later. See [Where to get it](#where-to-get-it).
+- **F-Droid,** later. See [Where to get it](#where-to-get-it).
 - **An iOS app.** There is no date for it, and no promise of one.
 
 ## Not planned
@@ -47,9 +47,9 @@ tested with Talos 1.12, 1.13 and 1.14. Older minors may work; nothing is promise
 
 ## Where to get it
 
-Each release is one signed APK on GitHub Releases. F-Droid is to follow later; it judged the project too new, so there is no date. Both
+Each release is one signed APK on GitHub Releases. F-Droid is to follow later; it judged the project too new, so there is no date. These two
 will carry the same signature, the project's own.
 
-Google Play is next. The version there will be signed with another key, because the project's release key is
-not handed to Google. Android does not update an app with one that has another signature. So you could not move between
+Google Play has poctos from 1.1.0 on. The version there is signed with other keys, Google's, because the project's release key is
+not handed to Google. Android does not update an app with one that has another signature. So you cannot move between
 Google Play and the other two without uninstalling poctos, and that deletes your clusters from the phone.
