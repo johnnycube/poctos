@@ -116,7 +116,7 @@ Google's mark of where the file came from.
 If it shows the fingerprint under [Verify the APK](#verify-the-apk) instead, your install is the one from GitHub. If it shows any other, the
 app is not from this project: uninstall it.
 
-The project signs what it uploads to Google with a third key, the upload key. No installed app carries that one.
+The project signs what it uploads to Google with a key of its own for that, the upload key. No installed app carries that one.
 
 ## After the install
 

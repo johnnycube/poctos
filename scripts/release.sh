@@ -156,6 +156,21 @@ publish_stage() {
   fi
 }
 
+# Copied as it stands, a command without --production leaves a draft on Google Play. So both are named, each with what it does.
+publish_next() {
+  local command="scripts/release.sh publish $TAG${ONLY:+ --only $ONLY}"
+  if ! wants play; then
+    printf 'Then: %s\n' "$command"
+    return 0
+  fi
+  cat << END
+Then one of these. With --production the bundle goes straight to production, for everybody once Google has reviewed it:
+  $command --production
+Without it, it is only a draft on the track internal, or uploaded by hand:
+  $command
+END
+}
+
 if [[ -n "$HEAD_ONLY" ]]; then
   play_rehearse
   exit 0
@@ -173,5 +188,5 @@ if [[ "$STAGE" == publish || -n "$PUBLISH" ]]; then
 elif [[ "$STAGE" != check ]]; then
   section "Signed, and nothing is public"
   if wants github; then github_next; fi
-  printf 'Then: scripts/release.sh publish %s%s\n' "$TAG" "${ONLY:+ --only $ONLY}"
+  publish_next
 fi

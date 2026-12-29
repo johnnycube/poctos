@@ -52,8 +52,8 @@ computer that is taken over during a release still means a signing key that is t
 The bundle for Google Play is GitHub's build too, signed with another key, the upload key. If the maintainer has set up a service account
 of Google's, the script uploads with it. That account is in the same secret store and never on GitHub, and it is on the maintainer's
 computer only during the upload, in memory. With it somebody could change the texts and pictures of the listing and the releases on
-testing tracks, or whatever else it was given in the Play Console. They could not bring a changed app to anybody without the upload key as
-well, and in no case an update for the installs from GitHub, which need the release key. The upload runs fastlane and its libraries,
+every track, production included. They could not bring a changed app to anybody without the upload key as well, and in no case an
+update for the installs from GitHub, which need the release key. The upload runs fastlane and its libraries,
 pinned by checksum, after both signing keys are gone ([docs/RELEASING.md](docs/RELEASING.md), "The keys come from OpenBao" and "Upload
 with a service account").
 
@@ -100,6 +100,7 @@ Which of them you see depends on the version of Android and on the tool: `apksig
 from Google Play and shows none of them is not from this project. Google builds its APKs from the bundle of the same workflow run. The upload
 key signs that bundle on its way to Google and nothing else: no installed app carries it. [docs/RELEASING.md](docs/RELEASING.md), "Verify a
 Play build", says how to read the certificate of an install, and how to compare its code with the APK on GitHub.
+That does not work for 1.1.1: Google added code of its own to that build, its automatic protection. It was switched off before 1.1.2.
 
 ## Scope
 

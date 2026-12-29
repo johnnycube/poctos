@@ -166,7 +166,10 @@ class ReleaseScriptTest(ScriptFixture):
     def test_signs_both_and_stops(self):
         said = self.release("v1.0.0")
         self.assertIn("nothing is public", said)
-        self.assertIn("scripts/release.sh publish v1.0.0", said)
+        # The hint names both ways, so that nobody copies the draft and means production.
+        self.assertIn("With --production the bundle goes straight to production, for everybody once Google has reviewed it:\n"
+                      "  scripts/release.sh publish v1.0.0 --production\n", said)
+        self.assertIn("only a draft on the track internal, or uploaded by hand:\n  scripts/release.sh publish v1.0.0\n", said)
         self.assertTrue((self.repo / SIGNED).is_file())
         self.assertTrue((self.repo / BUNDLE).is_file())
         self.assert_public(False)

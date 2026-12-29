@@ -1,0 +1,1 @@
+Fixed: "Open in pock8s" accepts a pock8s from Google Play on Android 16 and older too. On a tablet the taskbar no longer covers the end of a screen, such as the last machine or Reboot and Shut down. While you type in the filter of a log, the log ends above the keyboard. Installs over 1.1.1 and keeps your clusters.

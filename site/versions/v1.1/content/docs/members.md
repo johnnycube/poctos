@@ -122,9 +122,8 @@ cluster's health the list shows the address of the cluster's Kubernetes API. Wit
 pock8s** hands it that address and nothing else: no name, no credential, nothing about Talos. pock8s answers nothing.
 
 poctos checks who signed pock8s first. It accepts pock8s from GitHub, signed by its developer, and pock8s from Google Play, signed by Google
-with its keys for pock8s, and no other. On Android 16 and older, though, poctos 1.1.1 accepts only the one from
-GitHub, because it does not know the key that Google signs with for these versions. The next version of poctos is to accept it there too. poctos 1.1.0 and older
-accept only the one from GitHub everywhere.
+with its keys for pock8s, and no other. An older poctos may refuse pock8s from Google Play: 1.1.1 does on Android 16 and
+older, and 1.1.0 and older do everywhere. Then update poctos.
 
 pock8s takes an address from another app since its version 0.4.0. With an older pock8s the list says that this
 version of pock8s cannot be told which cluster to open, and **Open pock8s** starts it as its icon does; choose the
@@ -147,9 +146,9 @@ What you may see:
 - **Kubernetes address unknown**, when neither is there, no control plane node can be reached, or the node answered
   with an error. **Open pock8s** then opens pock8s without an address.
 - **pock8s, the Kubernetes app of the same developer, is not installed.**
-- **The installed pock8s is not signed by its developer.** On Android 16 and older poctos 1.1.1 says this of pock8s from Google Play too,
-  by mistake. Otherwise it is neither pock8s from GitHub nor from Google Play: another app uses pock8s's name. poctos sends it nothing and
-  does not open it. If it did not come from Google Play, remove it, and install pock8s from its own releases.
+- **The installed pock8s is not signed by its developer.** An older poctos says this of a pock8s from Google Play too, as said
+  above: update poctos first. Otherwise it is neither pock8s from GitHub nor from Google Play: another app uses pock8s's name.
+  poctos sends it nothing and does not open it. Remove it, and install pock8s from its own releases.
 
 poctos asks the cluster for the address when you open the list and after an unlock, and on **Refresh** while the address
 is unknown; not every 30 seconds. Until it has the answer, the block shows grey lines in the address's place. Which pock8s

@@ -101,7 +101,7 @@ What follows from the different keys:
   update that is signed with another certificate.
 - Switching the channel means uninstalling the app, and that deletes the vault and every imported cluster. pock8s
   has an export for this. poctos has none until after 1.0. Without it, switching means importing the talosconfigs again.
-- The link to pock8s checks who signed pock8s before it sends. After 1.1.1 it accepts pock8s's release certificate and the three
+- The link to pock8s checks who signed pock8s before it sends. From 1.1.2 on it accepts pock8s's release certificate and the three
   that Google signs pock8s with. poctos 1.1.1 lacks the one that Android 16 and older see, and 1.1.0 and older know the release certificate
   alone: they call such a pock8s from Google Play signed by someone else.
 - poctos has no app links today, and the link to pock8s needs none. If it gets one, its `assetlinks.json`

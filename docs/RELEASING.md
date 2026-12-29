@@ -367,8 +367,8 @@ does not sign the tag of step 4 with the right key, and step 6 stops at its firs
    GitHub:** it holds an APK that no phone installs, and the next step makes it public.
 
 6. **Sign, try and publish** on your own computer: `scripts/release.sh v1.1.0`, the comparison and the phone, then
-   `scripts/release.sh publish v1.1.0`. See below. The server that mirrors this repository also deploys the website at the tag, so
-   from then until you publish, the website names a version that is not there yet. Expect an hour or more: the workflow runs the whole build,
+   `scripts/release.sh publish v1.1.0`, with `--production` if Google Play is to show it to everybody. See below. The server
+   that mirrors this repository also deploys the website at the tag, so from then until you publish, the website names a version that is not there yet. Expect an hour or more: the workflow runs the whole build,
    and then come the signature, your own build of the tag and the phone. To keep it short, have these ready before you push the tag: the
    second clone, built once so that Gradle has its downloads; the phone; the keys; and the settings named at the top of this section.
 
@@ -381,9 +381,8 @@ does not sign the tag of step 4 with the right key, and step 6 stops at its firs
    move it to production in the Play Console. After `--production` there is no draft: it goes to everybody once Google has reviewed it,
    so check it while the review runs, and look under Publishing overview whether it waits for you.
 
-**1.1.0 is the first release that goes this way.** Neither `release.yml` nor `scripts/release.sh` with its tools had made a release before
-it, and no trial without a version is possible: both refuse a prerelease tag, and the workflow refuses a branch. What to do if it does not
-work the first time stands in "If a step fails". The case that costs a version is a fault in the workflow itself: it comes from the tag,
+**1.1.0 and 1.1.1 went this way.** No trial without a version is possible: `release.yml` and `scripts/release.sh` with its
+tools both refuse a prerelease tag, and the workflow refuses a branch. What to do if it does not work stands in "If a step fails". The case that costs a version is a fault in the workflow itself: it comes from the tag,
 so it cannot be repaired for that tag ("A new version in the place of a tag").
 
 ### Sign and publish
@@ -485,10 +484,10 @@ too: the last commit of `main` must be yours.
 
 #### A new version in the place of a tag
 
-A tag that led to no release stays where it is, and the next patch version takes its place, for example 1.1.1 with code 15 for 1.1.0. Delete the
-draft if there is one. In one signed commit on `main`, beside the repair:
+A tag that led to no release stays where it is, and the next patch version takes its place: 1.1.1 with code 15, for example, if
+1.1.0 had led to none. Delete the draft if there is one. In one signed commit on `main`, beside the repair:
 
-- `git mv docs/releases/v1.1.0.md docs/releases/v1.1.1.md`, and change the version in it. 1.1.0 was never public, so its notes are those of
+- `git mv docs/releases/v1.1.0.md docs/releases/v1.1.1.md`, and change the version in it. 1.1.0 was then never public, so its notes are those of
   1.1.1, and a sentence says that there is no 1.1.0.
 - `git mv` the changelog for the stores to `15.txt`, and raise both numbers in `app-android/build.gradle.kts`.
 - `site/shared/versions.py cut 1.1.1`, which changes the version the website shows and leaves the guide as it is. Without it the home page
@@ -539,7 +538,7 @@ from the internal test, and then run `scripts/release.sh publish v1.1.0`.
 
 **1.1.1 went to Google this way,** on 29 December 2026, as a draft on the track `internal`, and was then sent to production as a full release through
 the same service account. Google takes a draft on a track also from an app that never had a reviewed release. It takes a full release on
-production only once the app has had one ("Straight to production"). `--production` itself has sent no bundle yet.
+production only once the app has had one ("Straight to production").
 
 If OpenBao has the entry of a service account, the stage `publish` sends the bundle with `fastlane supply`, together with the listing of
 the tag: the texts and pictures of `fastlane/metadata/android` and the changelog named by the version code. All of it is one edit, which
@@ -626,9 +625,10 @@ steps".
 
 ### Verify a Play build
 
-Google builds the APKs from the bundle and signs them, so they are never the APK of GitHub byte for byte. The code, the native libraries and
-the assets are the same files, and they can be compared; the manifest and the resources cannot, as they have another form. Compare
-with `tools/compare-apks.py --content`, which fails on a file that is changed, extra or missing in those three, and says what it did not compare.
+Google builds the APKs from the bundle and signs them, so they are never the APK of GitHub byte for byte. Without automatic
+protection the code, the native libraries and the assets are the same files, and they can be compared; the manifest and the resources
+cannot, as they have another form. Compare with `tools/compare-apks.py --content`, which fails on a file that is changed, extra or missing in
+those three, and says what it did not compare.
 
 Before the release is public there is no APK to download: then take the signed one in `build/signing/v1.1.0`.
 
@@ -1039,7 +1039,7 @@ refuses to install a lower one over a higher one. One tag has one code, the same
 only once: one that was uploaded is used up, also on a test track and also when GitHub never saw it, so the next try has the next code and,
 if the tag was pushed, a new version. A store may miss a version. So far the code grew by one with each release, while a version name
 can skip a number: 0.3.0 has code 4, 0.5.0 has code 5, 0.5.1 has code 6 and
-0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, 1.0.1 has code 12, 1.0.2 has code 13, 1.1.0 has code 14, 1.1.1 has code 15, and there was no 0.4.0.
+0.6.0 has code 7, 0.7.0 has code 8, 0.8.0 has code 9, 0.8.1 has code 10, 1.0.0 has code 11, 1.0.1 has code 12, 1.0.2 has code 13, 1.1.0 has code 14, 1.1.1 has code 15, 1.1.2 has code 16, and there was no 0.4.0.
 
 ## CI
 

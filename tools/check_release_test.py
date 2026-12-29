@@ -3,6 +3,7 @@
 import contextlib
 import importlib.util
 import io
+import re
 import struct
 import subprocess
 import sys
@@ -15,6 +16,7 @@ sys.dont_write_bytecode = True  # no __pycache__ in the checkout
 SPEC = importlib.util.spec_from_file_location("check_release", Path(__file__).with_name("check-release.py"))
 check = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check)
+KNOWN_PLAY = check.PLAY_SIGNERS_SHA256  # what this repository knows; the tests put others in its place
 
 
 PRINT = ":".join(["AB"] * 32)
@@ -323,6 +325,21 @@ class CheckReleaseTest(unittest.TestCase):
     def test_this_repository_has_the_places_that_are_looked_at(self):
         root = Path(__file__).resolve().parent.parent
         self.assertEqual([], [path for path in (*check.FINGERPRINT_FILES, check.UPLOAD_KEY_FILE) if not (root / path).is_file()])
+
+    def test_this_repository_gives_the_certificates_it_knows(self):
+        """In the working tree, so before the commit that changes one of them."""
+        root = Path(__file__).resolve().parent.parent
+        texts = {path: (root / path).read_text(encoding="utf-8") for path in (*check.FINGERPRINT_FILES, check.UPLOAD_KEY_FILE)}
+        play = check.fingerprints(" ".join(KNOWN_PLAY))
+        self.assertEqual(len(KNOWN_PLAY), len(play))
+        release = check.fingerprints(texts["tools/sign-release.py"])
+        self.assertEqual(1, len(release))
+        for path in check.CHANNEL_FILES:
+            self.assertEqual(release | play, check.fingerprints(texts[path]), path)
+        self.assertFalse(check.fingerprints(texts[check.UPLOAD_KEY_FILE]) & (release | play))
+        # The home page shows the first one of the install page that has neither colons nor capitals.
+        shown = re.search(r"\b[0-9a-f]{64}\b", texts["site/content/docs/install.md"])
+        self.assertEqual(release, check.fingerprints(shown[0]))
 
     def test_the_changelog_of_the_code_is_written(self):
         changelog = "fastlane/metadata/android/en-US/changelogs/10.txt"

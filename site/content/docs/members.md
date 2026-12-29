@@ -146,9 +146,9 @@ What you may see:
 - **Kubernetes address unknown**, when neither is there, no control plane node can be reached, or the node answered
   with an error. **Open pock8s** then opens pock8s without an address.
 - **pock8s, the Kubernetes app of the same developer, is not installed.**
-- **The installed pock8s is not signed by its developer.** It is neither pock8s from GitHub nor from
-  Google Play: another app uses pock8s's name. poctos sends it nothing and does not open it. Remove it, and install pock8s from its own
-  releases.
+- **The installed pock8s is not signed by its developer.** An older poctos says this of a pock8s from Google Play too, as said
+  above: update poctos first. Otherwise it is neither pock8s from GitHub nor from Google Play: another app uses pock8s's name.
+  poctos sends it nothing and does not open it. Remove it, and install pock8s from its own releases.
 
 poctos asks the cluster for the address when you open the list and after an unlock, and on **Refresh** while the address
 is unknown; not every 30 seconds. Until it has the answer, the block shows grey lines in the address's place. Which pock8s
