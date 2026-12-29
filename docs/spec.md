@@ -615,13 +615,17 @@ pock8s is installed. Any app can take pock8s's package name where pock8s is not 
 | Certificate of pock8s | SHA-256 |
 | --- | --- |
 | The release key: the APK on GitHub | `eaca207a7af7b71d027974807c2c44ac3463b66c8b4d6f983b1b14d5336005e7` |
-| Google's app signing key: an install from Google Play | `c4d70baba31150f891629685a2dfe73c617ede611f0b1dde6817833b1fe57f43` |
-| Google's post-quantum key, "PQC" in the Play Console: the same install, on an Android that goes by it | `b67f93dcba32049745e6c4d4cba0f86b80a3b957772c3dededc7aafd245d8012` |
+| Google's key for Android 16 and older: an install from Google Play there | `3e25cd34b066ff148fb89516dddae1c01153f9bd6b9135d5485b11fe89c5f343` |
+| Google's classical key for Android 17 and newer: an install from Google Play there | `c4d70baba31150f891629685a2dfe73c617ede611f0b1dde6817833b1fe57f43` |
+| Google's post-quantum key, "PQC" in the Play Console: the same install on Android 17 and newer | `b67f93dcba32049745e6c4d4cba0f86b80a3b957772c3dededc7aafd245d8012` |
 
-poctos 1.1.0 and older know the first alone. Android says yes for the one signer, and for an earlier signer that handed over to it by a
-signature of its own; an APK with several signers at once is refused, also if one of them is in the table. Android 17's source reads an APK
-signed by both keys of Google as the second of them following the first, so the classical certificate would do there today. The other is
-listed as well, for an APK that names it alone. No install that carries it was seen on a device yet. The key that signs pock8s's uploads to
+Google signs one APK with all three of its keys, and Android 16 and older see only the first of them. poctos 1.1.1 does not know that one, so
+there it calls a pock8s from Google Play signed by someone else. poctos 1.1.0 and older know the release key alone.
+
+Android says yes for the one signer, and for an earlier signer that handed over to it by a signature of its own; an APK with several signers
+at once is refused, also if one of them is in the table. Android 17's source reads an APK signed by both keys for Android 17 as the
+post-quantum one following the classical one, so the classical certificate would do there today. The other is listed as well, for an APK that
+names it alone. No install that carries one of Google's was seen on a device yet. The key that signs pock8s's uploads to
 Google is not listed: no installed app carries it. A debuggable poctos also accepts a debuggable pock8s, for the emulator; a release never
 does. The tap runs in `ClusterSessions.whileUnlocked`: while poctos is locked nothing is sent, a lock
 between the tap and the send stops it, and an unlock does not send it late.

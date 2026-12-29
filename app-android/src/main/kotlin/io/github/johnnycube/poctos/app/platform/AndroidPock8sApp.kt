@@ -84,16 +84,22 @@ class AndroidPock8sApp(
         /** pock8s's release key, which signs what is on GitHub. From its docs/RELEASING.md, also on its install page. */
         const val RELEASE_SIGNER = "eaca207a7af7b71d027974807c2c44ac3463b66c8b4d6f983b1b14d5336005e7"
 
-        /** Google's app signing key for pock8s, which signs what Google Play installs. The Play Console shows it. */
+        /**
+         * Google signs what Google Play installs with three keys. Android 16 and older see this one alone. The Play Console did not show
+         * it; it was read from the APK that Google built (docs/RELEASING.md, "Verify a Play build").
+         */
+        const val PLAY_SIGNER_ANDROID_16 = "3e25cd34b066ff148fb89516dddae1c01153f9bd6b9135d5485b11fe89c5f343"
+
+        /** The classical key that signs for Android 17 and newer. The Play Console shows it. */
         const val PLAY_SIGNER = "c4d70baba31150f891629685a2dfe73c617ede611f0b1dde6817833b1fe57f43"
 
         /**
-         * The post-quantum key that the Play Console shows beside it. Android 17 can read a signature by both (APK Signature Scheme
-         * v3.2) and then takes this certificate as the signer, the other as an earlier one. Not seen on a device yet.
+         * The post-quantum key that the Play Console shows beside it. Android 17 reads the signature by both (APK Signature Scheme
+         * v3.2) and by its source then takes this certificate as the signer, the other as an earlier one. Not seen on a device yet.
          */
         const val PLAY_SIGNER_PQC = "b67f93dcba32049745e6c4d4cba0f86b80a3b957772c3dededc7aafd245d8012"
 
         /** These and no other. The key that signs uploads to Google Play is not one: no installed app carries it. */
-        val SIGNERS = listOf(RELEASE_SIGNER, PLAY_SIGNER, PLAY_SIGNER_PQC)
+        val SIGNERS = listOf(RELEASE_SIGNER, PLAY_SIGNER_ANDROID_16, PLAY_SIGNER, PLAY_SIGNER_PQC)
     }
 }

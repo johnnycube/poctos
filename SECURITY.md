@@ -86,16 +86,18 @@ gh attestation verify poctos-<version>.cdx.json --repo johnnycube/poctos \
 Without `--source-ref` it would also accept a file that the workflow made on some branch.
 
 **An install from Google Play,** where poctos is from 1.1.0 on, is signed by Google with app signing keys that Google generated for poctos and
-keeps, not with the release key. So it shows another certificate, and it cannot update an install from GitHub or be updated by one. The
-Play Console shows two of them, the second for a post-quantum key, which it calls "PQC":
+keeps, not with the release key. So it shows another certificate, and it cannot update an install from GitHub or be updated by one. Google
+signs with three keys. Android 16 and older see the first certificate alone. Android 17 and newer see the other two, of which the last is for a
+post-quantum key, "PQC" in the Play Console:
 
 ```
+65:FE:4F:13:4C:40:25:B9:56:C8:0B:16:76:4C:EB:84:38:2D:4A:E3:48:C2:F4:17:BD:50:09:50:EF:6B:07:5D
 CC:0D:92:7E:E4:86:4D:AB:14:17:96:D7:A0:63:3E:7C:80:00:CD:5B:F3:18:BE:AC:61:28:E5:B2:BA:AC:D4:9E
 D1:55:00:59:0B:4D:A7:E3:3E:9B:98:09:E5:50:17:D8:EB:4C:8A:84:BB:8D:99:57:16:7B:4E:50:AB:04:6B:AB
 ```
 
-Which one you see, or both, depends on how Google signed the APK, on the version of Android and on the tool. An install that is said to be
-from Google Play and shows neither is not from this project. Google builds its APKs from the bundle of the same workflow run. The upload
+Which of them you see depends on the version of Android and on the tool: `apksigner` can show all three. An install that is said to be
+from Google Play and shows none of them is not from this project. Google builds its APKs from the bundle of the same workflow run. The upload
 key signs that bundle on its way to Google and nothing else: no installed app carries it. [docs/RELEASING.md](docs/RELEASING.md), "Verify a
 Play build", says how to read the certificate of an install, and how to compare its code with the APK on GitHub.
 

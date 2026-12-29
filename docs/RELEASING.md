@@ -152,22 +152,26 @@ anything, or the service account, so these are what to guard.
 
 ## The keys of Google Play
 
-Google generated the app signing keys of poctos and keeps them. The Play Console shows two certificates for them, read on 29 December 2026.
-An install from Google Play carries these, and never the release key's:
+Google generated the app signing keys of poctos and keeps them. There are three. The certificates of the first two are those that the Play
+Console showed (**App integrity**, app signing). The third was found in the universal APK that Google built of 1.1.1. All three were read
+from that APK with `apksigner` on 29 December 2026. An install from Google Play carries these, and never the release key's:
 
-| App signing certificate | SHA-256 |
-| --- | --- |
-| The classical one | `CC:0D:92:7E:E4:86:4D:AB:14:17:96:D7:A0:63:3E:7C:80:00:CD:5B:F3:18:BE:AC:61:28:E5:B2:BA:AC:D4:9E` |
-| The post-quantum one, which the Console calls "PQC" | `D1:55:00:59:0B:4D:A7:E3:3E:9B:98:09:E5:50:17:D8:EB:4C:8A:84:BB:8D:99:57:16:7B:4E:50:AB:04:6B:AB` |
+| App signing certificate | Android that sees it | SHA-256 |
+| --- | --- | --- |
+| The classical one, `V3.2 Hybrid Classical Signer` in `apksigner` | 17 and newer | `CC:0D:92:7E:E4:86:4D:AB:14:17:96:D7:A0:63:3E:7C:80:00:CD:5B:F3:18:BE:AC:61:28:E5:B2:BA:AC:D4:9E` |
+| The post-quantum one, which the Console calls "PQC", `V3.2 Hybrid PQC Signer` | 17 and newer | `D1:55:00:59:0B:4D:A7:E3:3E:9B:98:09:E5:50:17:D8:EB:4C:8A:84:BB:8D:99:57:16:7B:4E:50:AB:04:6B:AB` |
+| The one for older versions, `V3.0 Signer` | 16 and older | `65:FE:4F:13:4C:40:25:B9:56:C8:0B:16:76:4C:EB:84:38:2D:4A:E3:48:C2:F4:17:BD:50:09:50:EF:6B:07:5D` |
 
-The second belongs to a key whose signature a quantum computer is not expected to forge. Android 17 has code for an APK signed by both keys at
-once (APK Signature Scheme v3.2). By its source it then takes the post-quantum certificate as the app's signer, and the classical one as
-an earlier signer of the same app. Older versions of Android read the classical signature alone. So a phone can go by either, and every place
-that says who signs an install from Google Play names both. Whether Google signs poctos with both already was not looked at on a device.
+The second belongs to a key with a signature that a quantum computer is not expected to forge. Android 17 knows a signature of an APK by
+both keys at once (APK Signature Scheme v3.2). By its source it then takes the post-quantum certificate as the app's own, and the classical
+one as an earlier one of the same app. Android 16 and older do not know that scheme. They read the v3 signature beside it, which is by the
+third key, a classical one (RSA) too. So each of the three can be the one that a phone goes by, and every place that says who signs an
+install from Google Play has to name them all. No such install was looked at on a device.
 
 They stand in `PLAY_SIGNERS_SHA256` in `tools/check-release.py`, which asks for them in `SECURITY.md`, this document and the website's install
-page. If the Console shows another one some day, it goes into all of these in one commit, before the next tag. pock8s has certificates of its
-own: `AndroidPock8sApp` names the three that "Open in pock8s" accepts, and a new one of pock8s goes there, with a release of poctos.
+page. If the Console or an APK from Google shows another one some day, it goes into all of these in one commit, before the next tag. pock8s has
+certificates of its own: `AndroidPock8sApp` names the four that "Open in pock8s" accepts, and a new one of pock8s goes there, with a release
+of poctos.
 
 ## Settings on GitHub
 
@@ -474,7 +478,7 @@ too: the last commit of `main` must be yours.
 | It has a fault itself | Mend it on `main`. The script of a later commit of `main` signs an older tag too |
 | `release.yml` has a fault itself | The tag is used up, as the workflow comes from it. Mend it on `main` and release a new version, see below |
 | The code has a fault | Delete the draft and release a new version, see below; a tag is never moved |
-| Google refuses the upload, or fastlane fails | Nothing is public on GitHub yet. Read what it says and look in the Play Console: all of an upload is taken, or nothing. If the bundle is not there, run `scripts/release.sh publish v1.1.0` again, with `--production` if it had that. If it is, or to upload it yourself, add `--by-hand` and leave out `--production` |
+| Google refuses the upload, or fastlane fails | Nothing is public on GitHub yet. Read what it says and look in the Play Console: all of an upload is taken, or nothing. "Only releases with status draft may be created on draft app." means that the app had no reviewed release yet: use `--track production` instead of `--production` ("Straight to production"). If the bundle is not there, run `scripts/release.sh publish v1.1.0` again, with `--production` if it had that. If it is, or to upload it yourself, add `--by-hand` and leave out `--production` |
 | A version that was sent with `--production` has a fault | Look in the Play Console, under Publishing overview and on the track production, whether it can still be stopped. Then release a new version, see below |
 | `tools/sign-bundle.py` says that the workflow run keeps its files no longer | The release has been public for more than 30 days, or its run was deleted. That version does not go to Google Play any more; the next one does |
 | GitHub cannot build | Wait. An APK of a local Gradle build is not published in its place |
@@ -522,19 +526,20 @@ stage `publish` names the file, waits for a typed yes that Google Play took it, 
 
 - **The track** is the internal test. The same bundle is moved to production when "Verify a Play build" and "Check a release on a phone"
   are done.
-- **Automatic protection is off,** at every release. It changes the code, and then no Play build can be compared.
+- **Automatic protection is off,** at every release. It changes the code, and then no Play build can be compared. Turning it off counts for
+  bundles that are uploaded afterwards. "Verify a Play build" says how to see it in an APK. It was on for 1.1.1.
 - **App signing:** Google generates the key. Never choose to provide a key of your own; the release key stays here. The Console shows the
-  SHA-256 of its certificates, up to three. For poctos it is two, and "The keys of Google Play" says where they stand. Look before each
-  release whether they are still the same.
+  SHA-256 of its certificates, up to three. It showed two for poctos, and Google's APK has a third: "The keys of Google Play" says where
+  they stand. Look before each release whether they are still the same, and at the APK after each upload ("Verify a Play build").
 
 To see what Google makes of a bundle before anything is public on GitHub, run `scripts/release.sh publish v1.1.0 --only play`, install it
 from the internal test, and then run `scripts/release.sh publish v1.1.0`.
 
 #### Upload with a service account
 
-**No bundle has gone to Google this way yet,** only the listing of 1.1.0, with the same fastlane and service account. The options for a bundle
-were read in fastlane 2.243.0, and the script was tried with a program in fastlane's place. Whether Google takes a draft on the internal
-track for an app in the state this one is in is open, and so is whether it takes a full release on production.
+**1.1.1 went to Google this way,** on 29 December 2026, as a draft on the track `internal`, and was then sent to production as a full release through
+the same service account. Google takes a draft on a track also from an app that never had a reviewed release. It takes a full release on
+production only once the app has had one ("Straight to production"). `--production` itself has sent no bundle yet.
 
 If OpenBao has the entry of a service account, the stage `publish` sends the bundle with `fastlane supply`, together with the listing of
 the tag: the texts and pictures of `fastlane/metadata/android` and the changelog named by the version code. All of it is one edit, which
@@ -564,6 +569,9 @@ The bundle goes to the track `production` as a full release, together with the l
 shows it to everybody. Nobody has to click in the Play Console, and there is no step on a testing track in which Google's build could be tried.
 The script asks for a typed yes; on anything else nothing is published. Then the release on GitHub becomes public, without waiting for the review.
 
+- **Not for the first release of an app.** While an app never had a reviewed release, Google refuses a full one: "Only releases with status
+  draft may be created on draft app." The first release goes with `--track production` and without `--production`. It is a draft there, and you
+  send it on in the Play Console. `--production` works from the second release on.
 - **It can still wait for you.** With managed publishing on in the Play Console, a reviewed release waits for a click under Publishing overview.
   After Google rejected a change, Google may take new ones only unsent: fastlane then hands them over that way without failing, and you send
   them to review there. So look at that page after the upload.
@@ -632,8 +640,21 @@ tools/compare-apks.py --content "<the downloaded>/poctos-1.1.0.apk" <the univers
 apksigner verify --print-certs <the universal APK of Google>
 ```
 
-Every signer's certificate SHA-256 must be one of the two under "The keys of Google Play"; apksigner prints them in lower case without colons.
-The line of a source stamp, if there is one, does not count: it is Google's mark of where the APK came from and no signature of the app.
+Every signer's certificate SHA-256 must be one of the three under "The keys of Google Play"; apksigner prints them in lower case without colons.
+Only the apksigner of build tools 37 or newer knows the signature by two keys and shows all three; an older one shows the third alone, the
+one for Android 16 and older. With `--max-sdk-version 36` the new one shows what these versions see. A source stamp, if apksigner names one,
+is Google's mark of where the APK came from and no signature of the app.
+
+**Automatic protection** shows in the same comparison: `tools/compare-apks.py --content` says that `classes.dex` is different, and the APK of
+Google has classes under `com/pairip`, which poctos does not have. `dexdump` is in the build tools, beside `apksigner`:
+
+```
+dexdump <the universal APK of Google> | grep 'Class descriptor.*com/pairip'
+```
+
+No line is right. If there are some, turn the protection off in the Play Console. That changes no bundle that is there already: the next
+one, with the next version code, is built without it. Google's build of 1.1.1 has these classes, so its code cannot be compared with the APK
+on GitHub.
 
 **On a phone** an installation from Google Play is several APKs: the base, one with the libraries of its processor, one with the pictures of its
 screen, and one with texts of its language. Compare all of them together:

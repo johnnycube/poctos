@@ -122,7 +122,8 @@ cluster's health the list shows the address of the cluster's Kubernetes API. Wit
 pock8s** hands it that address and nothing else: no name, no credential, nothing about Talos. pock8s answers nothing.
 
 poctos checks who signed pock8s first. It accepts pock8s from GitHub, signed by its developer, and pock8s from Google Play, signed by Google
-with its keys for pock8s, and no other. poctos 1.1.0 and older accept only the one from GitHub: with pock8s from Google Play, update poctos.
+with its keys for pock8s, and no other. An older poctos may refuse pock8s from Google Play: 1.1.1 does on Android 16 and
+older, and 1.1.0 and older do everywhere. Then update poctos.
 
 pock8s takes an address from another app since its version 0.4.0. With an older pock8s the list says that this
 version of pock8s cannot be told which cluster to open, and **Open pock8s** starts it as its icon does; choose the

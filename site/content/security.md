@@ -125,7 +125,7 @@ builds strip the app's log calls. See the [privacy policy](/privacy/).
   app can start.
 - poctos talks to one other app, pock8s, and only when you tap **Open in pock8s**. It first checks who signed the
   installed pock8s: its developer or, for an install from Google Play, Google with its keys for pock8s. An app that only uses the name gets
-  nothing. poctos 1.1.0 and older accept the pock8s from GitHub alone. What it sends is the address
+  nothing. poctos 1.1.0 and older, and 1.1.1 on Android 16 and older, accept the pock8s from GitHub alone. What it sends is the address
   of the cluster's Kubernetes API, which the screen shows in full: no credential and no name. It asks for no answer and
   gets none. pock8s needs no permission to receive it, and checks the address again by its own rules. The address comes from a machine, so poctos accepts only a plain host name or IP address with a port, and
   none that points back at the phone.

@@ -81,10 +81,11 @@ sha256sum -c poctos-{{< version >}}.apk.sha256
 ## Verify an install from Google Play
 
 Google builds the APKs for your phone from the project's bundle and signs them with app signing keys that Google generated for poctos. The
-project's release key is never given to Google. Google Play shows the project two certificates for these keys. Their SHA-256
-fingerprints, as `apksigner` prints them:
+project's release key is never given to Google. There are three of these keys. The SHA-256 fingerprints of their
+certificates, as `apksigner` prints them:
 
 ```
+65fe4f134c4025b956c80b16764ceb84382d4ae348c2f417bd500950ef6b075d
 cc0d927ee4864dab141796d7a0633e7c8000cd5bf318beac6128e5b2baacd49e
 d15500590b4da7e33e9b9809e55017d8eb4c8a84bb8d9957167b4e50ab046bab
 ```
@@ -92,12 +93,13 @@ d15500590b4da7e33e9b9809e55017d8eb4c8a84bb8d9957167b4e50ab046bab
 With colons, as some tools print them:
 
 ```
+65:FE:4F:13:4C:40:25:B9:56:C8:0B:16:76:4C:EB:84:38:2D:4A:E3:48:C2:F4:17:BD:50:09:50:EF:6B:07:5D
 CC:0D:92:7E:E4:86:4D:AB:14:17:96:D7:A0:63:3E:7C:80:00:CD:5B:F3:18:BE:AC:61:28:E5:B2:BA:AC:D4:9E
 D1:55:00:59:0B:4D:A7:E3:3E:9B:98:09:E5:50:17:D8:EB:4C:8A:84:BB:8D:99:57:16:7B:4E:50:AB:04:6B:AB
 ```
 
-The first is the classical certificate. The second belongs to a post-quantum key, made to hold against quantum computers too; Google
-calls it "PQC". Your install may show one of them or both.
+Android 16 and older see the first certificate alone. Android 17 and newer see the other two: a classical one, and one of a post-quantum
+key, made to hold against quantum computers too, which Google calls "PQC". `apksigner` may show all three, whatever your phone runs.
 
 Google Play gives you no file to check before, so check the app after the install, on a computer with `adb` and `apksigner`, and with USB
 debugging allowed on the phone:
@@ -108,7 +110,7 @@ adb shell pm path io.github.johnnycube.poctos | sed 's/^package://' | tr -d '\r'
 apksigner verify --print-certs base.apk
 ```
 
-Each signer's `certificate SHA-256 digest:` must be one of these two. A line that begins with `Source Stamp Signer` does not count: it is
+Each signer's `certificate SHA-256 digest:` must be one of these three. A line that begins with `Source Stamp Signer` does not count: it is
 Google's mark of where the file came from.
 
 If it shows the fingerprint under [Verify the APK](#verify-the-apk) instead, your install is the one from GitHub. If it shows any other, the

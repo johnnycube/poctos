@@ -68,10 +68,11 @@ class Pock8sBridgeTest {
     private val application = ApplicationProvider.getApplicationContext<Application>()
     private val packages = shadowOf(application.packageManager)
     private val developer = Signature(byteArrayOf(1, 2, 3))
+    private val playAndroid16 = Signature(byteArrayOf(6, 6, 6))
     private val play = Signature(byteArrayOf(4, 5, 6))
     private val playPqc = Signature(byteArrayOf(7, 8, 9))
     private val stranger = Signature(byteArrayOf(9, 9, 9))
-    private val signers = listOf(developer, play, playPqc).map { it.sha256() }
+    private val signers = listOf(developer, playAndroid16, play, playPqc).map { it.sha256() }
     private val pock8s = AndroidPock8sApp(application, Dispatchers.Unconfined, signers)
     private val server = KubernetesServer.of("k8s.example", 6443)!!
 
@@ -200,10 +201,10 @@ class Pock8sBridgeTest {
         assertNull(sent())
     }
 
-    /** From GitHub, from Google Play, and from Google Play on an Android that goes by the post-quantum certificate alone. */
+    /** From GitHub, and from Google Play: on Android 16 and older, on Android 17, and where the post-quantum certificate alone counts. */
     @Test
     fun `each certificate of pock8s is enough`() = runTest {
-        for (signature in listOf(developer, play, playPqc)) {
+        for (signature in listOf(developer, playAndroid16, play, playPqc)) {
             install(signature = signature)
             assertEquals(Pock8sState.READY, pock8s.open(server))
             assertArrayEquals(
@@ -212,6 +213,18 @@ class Pock8sBridgeTest {
             )
             packages.removePackage(AndroidPock8sApp.PACKAGE)
         }
+    }
+
+    /** Android 16 and older show one signer of a pock8s from Google Play, which is neither of the two that the Play Console shows. */
+    @Test
+    fun `pock8s from Google Play is accepted on Android 16 and older, and an unknown signer is not`() = runTest {
+        install(signature = playAndroid16)
+        assertEquals(Pock8sState.READY, pock8s.open(server))
+        assertArrayEquals(arrayOf("https://k8s.example:6443"), sent()!!.getStringArrayExtra("io.github.johnnycube.pock8s.extra.SERVERS"))
+        packages.removePackage(AndroidPock8sApp.PACKAGE)
+        install(signature = stranger)
+        assertEquals(Pock8sState.FOREIGN_SIGNER, pock8s.open(server))
+        assertNull(sent())
     }
 
     /** As Android 17 reads a signature by both keys of Google Play: the classical one first, then the post-quantum one. */
@@ -290,15 +303,16 @@ class Pock8sBridgeTest {
         assertNull(sent())
     }
 
-    /** GitHub's, and the two that the Play Console shows for pock8s. A typo here would refuse the real pock8s. */
+    /** GitHub's, and the three that Google signs pock8s with. A typo here would refuse the real pock8s. */
     @Test
-    fun `the app asks for the three certificates of pock8s and no other`() = runTest {
+    fun `the app asks for the four certificates of pock8s and no other`() = runTest {
         install(signature = stranger)
         SigningPackageManager.asked.clear()
         assertEquals(Pock8sState.FOREIGN_SIGNER, AndroidPock8sApp(application, Dispatchers.Unconfined).state())
         assertEquals(
             listOf(
                 "EA:CA:20:7A:7A:F7:B7:1D:02:79:74:80:7C:2C:44:AC:34:63:B6:6C:8B:4D:6F:98:3B:1B:14:D5:33:60:05:E7",
+                "3E:25:CD:34:B0:66:FF:14:8F:B8:95:16:DD:DA:E1:C0:11:53:F9:BD:6B:91:35:D5:48:5B:11:FE:89:C5:F3:43",
                 "C4:D7:0B:AB:A3:11:50:F8:91:62:96:85:A2:DF:E7:3C:61:7E:DE:61:1F:0B:1D:DE:68:17:83:3B:1F:E5:7F:43",
                 "B6:7F:93:DC:BA:32:04:97:45:E6:C4:D4:CB:A0:F8:6B:80:A3:B9:57:77:2C:3D:ED:ED:C7:AA:FD:24:5D:80:12",
             ),

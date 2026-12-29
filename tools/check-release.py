@@ -63,12 +63,15 @@ CHANNEL_FILES = (
     "site/content/docs/install.md",
 )
 FINGERPRINT_FILES = RELEASE_KEY_FILES + CHANNEL_FILES
-# The SHA-256 of every certificate that the Play Console shows as app signing key, as "AB:CD:..." in quotes with a comma after each: Google
-# signs with them what it gives to phones, and may show up to three. Neither the release certificate nor that of the upload key belongs
-# here. Empty: not known yet, and nothing is said about them.
+# The SHA-256 of the certificate of every key with which Google signs what it gives to phones, as "AB:CD:..." in quotes with a comma after
+# each. The Play Console may not show all of them; apksigner on an APK that Google built does. Neither the release certificate nor that of the
+# upload key belongs here. Empty: not known yet, and nothing is said about them.
 PLAY_SIGNERS_SHA256 = (
+    # Android 16 and older see this one alone (docs/RELEASING.md, "The keys of Google Play").
+    "65:FE:4F:13:4C:40:25:B9:56:C8:0B:16:76:4C:EB:84:38:2D:4A:E3:48:C2:F4:17:BD:50:09:50:EF:6B:07:5D",
+    # Android 17 and newer see the next two. The Console shows them.
     "CC:0D:92:7E:E4:86:4D:AB:14:17:96:D7:A0:63:3E:7C:80:00:CD:5B:F3:18:BE:AC:61:28:E5:B2:BA:AC:D4:9E",
-    # The one that the Console shows as "PQC": the post-quantum key beside the one above (docs/RELEASING.md, "The keys of Google Play").
+    # The one that the Console shows as "PQC": the post-quantum key beside the one above.
     "D1:55:00:59:0B:4D:A7:E3:3E:9B:98:09:E5:50:17:D8:EB:4C:8A:84:BB:8D:99:57:16:7B:4E:50:AB:04:6B:AB",
 )
 # Its UPLOAD_SIGNER_SHA256 is the only fingerprint in it.

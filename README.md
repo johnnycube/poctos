@@ -76,9 +76,9 @@ What it does:
   the etcd member status and member list. A node or a call that fails says so in its place; nothing is hidden. An
   endpoint whose name the node's certificate lacks is named, with what to add to `machine.certSANs`.
 - **Open in pock8s:** the member list shows the address of the cluster's Kubernetes API and hands it, and nothing
-  else, to a pock8s signed by its developer or, from Google Play, by Google for it, when you tap. poctos 1.1.0 and older
-  accept only the pock8s from GitHub. pock8s 0.4.0 and newer open the cluster with that address;
-  an older pock8s is opened without one. pock8s is public on GitHub.
+  else, to a pock8s signed by its developer or, from Google Play, by Google for it, when you tap. On Android 16 and
+  older, poctos 1.1.1 and older accept only the pock8s from GitHub; on newer versions, 1.1.0 and older do. pock8s 0.4.0
+  and newer open the cluster with that address; an older pock8s is opened without one. pock8s is public on GitHub.
 - **More to read:** disks, mounts, network links and addresses of a machine as `talosctl get` shows them; the
   cluster's health above the member list, with etcd's quorum; warnings for client certificates and CAs that run out
   and for machines on different Talos versions.
