@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -158,11 +159,14 @@ fun LockScreen(
         val scroll = rememberScrollState()
         Column(
             Modifier
-                .widthIn(max = 400.dp)
                 .fillMaxWidth()
                 // Without a button the text itself is what a keyboard comes to, or it could not scroll it.
                 .then(if (state.offersUnlock) Modifier else Modifier.readByKeys(scroll))
                 .verticalScroll(scroll)
+                // Inside what scrolls, so that a swipe beside the text scrolls it too.
+                .wrapContentWidth()
+                .widthIn(max = 400.dp)
+                .fillMaxWidth()
                 // Inside what scrolls, which cuts at its edge: the focus ring is drawn outside the last button.
                 .padding(horizontal = 32.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

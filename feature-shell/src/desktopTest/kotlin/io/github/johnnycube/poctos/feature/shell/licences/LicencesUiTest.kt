@@ -170,8 +170,8 @@ class LicencesUiTest {
     @Test
     fun onATabletTheListKeepsToAReadableWidth() {
         ScreenshotMatrix.render(expanded, content = { LicencesScreen(LicenceFiles.list, {}) }) {
-            val list = onNodeWithTag(LicencesTags.LIST).fetchSemanticsNode().size
-            assertTrue(list.width <= 720, "The list is ${list.width} px wide at density 1")
+            val widest = onNodeWithTag(LicencesTags.LIST).fetchSemanticsNode().children.maxOf { it.boundsInRoot.right }
+            assertTrue(widest <= 720, "A row ends at $widest px at density 1")
         }
     }
 

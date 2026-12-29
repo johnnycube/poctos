@@ -61,7 +61,7 @@ import io.github.johnnycube.poctos.ui.keys.silentWhile
 import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalShortWindow
-import io.github.johnnycube.poctos.ui.layout.LowWindow
+import io.github.johnnycube.poctos.ui.layout.typingInLittleHeight
 import io.github.johnnycube.poctos.ui.theme.Dimensions
 import io.github.johnnycube.poctos.ui.theme.PoctosTheme
 import org.jetbrains.compose.resources.stringResource
@@ -130,7 +130,8 @@ fun ShellScreen(
         // The bars, and on a phone held sideways the camera, which would stand in the middle of a line.
         val clear = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         val rail = usesRail(layoutClass, short)
-        val typing = rememberTypingInLittleHeight()
+        // The breadcrumb gives its place to the lines beside the keyboard.
+        val typing = typingInLittleHeight()
         // While a sheet or a question is open: it covers its own pane only, and a screen reader could walk on into these.
         val chrome = Modifier.silentWhile(keys.coversPane(null))
         // One place for the panes in every layout, with the rail or with the dock: saved state is found again by its place.
@@ -190,16 +191,6 @@ private fun DemoBand(clear: WindowInsets, modifier: Modifier = Modifier) {
 /** The rail where the window is wide; also in a short one that is wide enough, where a dock would take a row of the list. */
 private fun usesRail(layoutClass: LayoutClass, short: Boolean): Boolean =
     layoutClass == LayoutClass.EXPANDED || (short && layoutClass == LayoutClass.MEDIUM)
-
-/** The on-screen keyboard is open in a window so low that it leaves a few lines: the breadcrumb gives its place to them. */
-@Composable
-private fun rememberTypingInLittleHeight(): Boolean {
-    val density = LocalDensity.current
-    val low = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < LowWindow
-    val ime = WindowInsets.ime
-    val open by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
-    return low && open
-}
 
 /**
  * The open screens by name, the top one last. Home is always the first: every other root goes back to it, so it keeps

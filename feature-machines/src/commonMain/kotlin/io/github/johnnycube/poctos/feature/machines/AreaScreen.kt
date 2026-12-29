@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -179,6 +180,9 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
     BoxWithConstraints(modifier.fillMaxSize().offersKeys(mapOf(AppKey.REFRESH to refresh))) {
         val twoColumns = route.area == MachineArea.NETWORK && machineHasTwoColumns(maxWidth, fontScale)
         val contentWidth = if (twoColumns) AreaTwoColumnsMaxWidth else AreaMaxWidth
+        val paneWidth = maxWidth
+        // A part of the list, so that a swipe beside its lines scrolls it too.
+        val beside = (maxWidth - contentWidth).coerceAtLeast(0.dp)
         ScrollAwayHeader(
             onRefresh = refresh,
             header = {
@@ -233,35 +237,36 @@ fun AreaScreen(state: AreaState, onIntent: (AreaIntent) -> Unit, modifier: Modif
                 val content = state.content
                 val failure = state.failure
                 val actions = PartActions(refresh, { onIntent(AreaIntent.Resolve) })
-                val oneColumn = Modifier.widthIn(max = contentWidth).fillMaxWidth()
                 when {
-                    content == null && failure != null -> AreaList(firstList, oneColumn) { failureItem(failure, actions) }
+                    content == null && failure != null -> AreaList(firstList, Modifier.fillMaxWidth(), beside) {
+                        failureItem(failure, actions)
+                    }
                     content == null -> AreaSkeleton(Modifier.widthIn(max = contentWidth))
                     else -> {
                         when (content) {
                             is AreaContent.Network -> if (twoColumns) {
-                                Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
-                                    AreaList(firstList, Modifier.weight(1f)) {
+                                Row(Modifier.fillMaxSize()) {
+                                    AreaList(firstList, Modifier.width(firstColumnWidth(paneWidth, contentWidth))) {
                                         failure?.let { failureItem(it, actions) }
                                         links(content.links, actions)
                                     }
                                     VerticalDivider(color = PoctosTheme.colors.line)
-                                    AreaList(secondList, Modifier.weight(1f), tag = AreaTags.ADDRESSES_LIST) {
+                                    AreaList(secondList, Modifier.weight(1f), beside, tag = AreaTags.ADDRESSES_LIST) {
                                         addresses(content.addresses, actions)
                                     }
                                 }
                             } else {
-                                AreaList(firstList, oneColumn) {
+                                AreaList(firstList, Modifier.fillMaxWidth(), beside) {
                                     failure?.let { failureItem(it, actions) }
                                     links(content.links, actions)
                                     addresses(content.addresses, actions)
                                 }
                             }
-                            is AreaContent.Disks -> AreaList(firstList, oneColumn) {
+                            is AreaContent.Disks -> AreaList(firstList, Modifier.fillMaxWidth(), beside) {
                                 val none = Res.string.area_disks_none_title to Res.string.area_disks_none
                                 areaItems("disk", content.disks, none, actions, ItemSpacing) { DiskLine(it) }
                             }
-                            is AreaContent.Mounts -> AreaList(firstList, oneColumn) {
+                            is AreaContent.Mounts -> AreaList(firstList, Modifier.fillMaxWidth(), beside) {
                                 val none = Res.string.area_mounts_none_title to Res.string.area_mounts_none
                                 areaItems("mount", content.mounts, none, actions, ItemSpacing) { MountLine(it) }
                             }
@@ -301,15 +306,21 @@ private val SectionItemSpacing = 2.dp
 
 /**
  * An area's items, lazy: only the rows on screen are composed, so the first [AREA_ITEMS_SHOWN] of a node with
- * thousands of links scroll as smoothly as a few.
+ * thousands of links scroll as smoothly as a few. [beside] stays empty after its lines.
  */
 @Composable
-private fun AreaList(state: LazyListState, modifier: Modifier, tag: String = AreaTags.LIST, content: LazyListScope.() -> Unit) {
+private fun AreaList(
+    state: LazyListState,
+    modifier: Modifier,
+    beside: Dp = 0.dp,
+    tag: String = AreaTags.LIST,
+    content: LazyListScope.() -> Unit,
+) {
     LazyColumn(
         // Nothing in it to press but a Retry, so the keyboard scrolls the list itself.
         modifier.fillMaxHeight().testTag(tag).readByKeys(state),
         state = state,
-        contentPadding = PaddingValues(top = 4.dp, bottom = listEndRoom(least = 24.dp)),
+        contentPadding = PaddingValues(top = 4.dp, end = beside, bottom = listEndRoom(least = 24.dp)),
         content = content,
     )
 }

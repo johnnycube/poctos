@@ -161,7 +161,8 @@ class AboutUiTest {
     @Test
     fun onATabletTheLinesKeepToAReadableWidth() {
         ScreenshotMatrix.render(expanded, content = { AboutScreen(state, {}) }) {
-            assertTrue(onNodeWithTag(AboutTags.SCREEN).fetchSemanticsNode().size.width <= 560)
+            val widest = onNodeWithTag(AboutTags.SCREEN).fetchSemanticsNode().children.maxOf { it.boundsInRoot.right }
+            assertTrue(widest <= 560, "A line ends at $widest px at density 1")
         }
     }
 }

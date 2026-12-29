@@ -123,6 +123,7 @@ import io.github.johnnycube.poctos.ui.layout.LayoutClass
 import io.github.johnnycube.poctos.ui.layout.LocalLayoutClass
 import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
+import io.github.johnnycube.poctos.ui.layout.aboveKeyboard
 import io.github.johnnycube.poctos.ui.layout.listEndRoom
 import io.github.johnnycube.poctos.ui.overlay.Overlay
 import io.github.johnnycube.poctos.ui.overlay.OverlayPlacement
@@ -254,7 +255,8 @@ fun MembersScreen(
                 )
             },
         ) {
-            Box(Modifier.fillMaxSize()) {
+            // Beside a machine the keyboard that the sheet of a reboot or a shutdown opens lies over this pane too.
+            Box(Modifier.fillMaxSize().aboveKeyboard()) {
                 AnnouncerHost(announcer)
                 val failure = state.failure
                 when {

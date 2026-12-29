@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -217,9 +218,12 @@ fun AddClusterScreen(
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
-                    .widthIn(max = Dimensions.ProseMaxWidth + 120.dp)
                     .fillMaxWidth()
                     .verticalScroll(scroll)
+                    // Inside what scrolls, so that a swipe beside the text scrolls it too.
+                    .wrapContentWidth()
+                    .widthIn(max = Dimensions.ProseMaxWidth + 120.dp)
+                    .fillMaxWidth()
                     .padding(horizontal = Dimensions.ScreenInset)
                     .padding(top = 12.dp, bottom = listEndRoom(least = 12.dp)),
                 verticalArrangement = Arrangement.spacedBy(14.dp),

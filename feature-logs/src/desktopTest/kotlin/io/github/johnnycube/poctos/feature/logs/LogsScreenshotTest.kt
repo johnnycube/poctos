@@ -3,6 +3,7 @@ package io.github.johnnycube.poctos.feature.logs
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import io.github.johnnycube.poctos.ui.testing.FakeInsets
 import io.github.johnnycube.poctos.ui.testing.LargeRows
 import io.github.johnnycube.poctos.ui.testing.ScreenshotMatrix
 import io.github.johnnycube.poctos.ui.testing.ScreenshotSize
@@ -110,4 +111,11 @@ class LogsScreenshotTest {
     fun largeFontOnAWiderWindow() = ScreenshotMatrix.capture("logs-wide-large-font", listOf(ScreenshotSize.MEDIUM), fontScale = 2f) {
         LogsScreen(LogSamples.kubelet, {}, { true })
     }
+
+    /** Beside its machine on a phone held sideways, while the filter is typed: the title and the count come back with the height. */
+    @Test
+    fun keyboardOnAPhoneHeldSideways() =
+        ScreenshotMatrix.capture("logs-sideways-keyboard", listOf(ScreenshotSize.EXPANDED), height = 335, width = 483) {
+            FakeInsets(keyboard = 227) { LogsScreen(LogSamples.filtered, {}, { true }) }
+        }
 }

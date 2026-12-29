@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -127,11 +128,14 @@ fun DatabaseScreen(
             Column(
                 Modifier
                     .align(Alignment.Center)
-                    .widthIn(max = 400.dp)
                     .fillMaxWidth()
                     // Without a button the text itself is what a keyboard comes to, or it could not scroll it.
                     .then(if (state.softwareKeys) Modifier.readByKeys(scroll) else Modifier)
                     .verticalScroll(scroll)
+                    // Inside what scrolls, so that a swipe beside the text scrolls it too.
+                    .wrapContentWidth()
+                    .widthIn(max = 400.dp)
+                    .fillMaxWidth()
                     .padding(horizontal = 32.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {

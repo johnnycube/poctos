@@ -2,6 +2,8 @@ package io.github.johnnycube.poctos.feature.shell.home
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -644,6 +646,10 @@ private fun EmptyHome(
     val scroll = rememberScrollState()
     val line = PoctosTheme.colors.line
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // Behind the text, so that a swipe beside it scrolls it too. A screen reader has the text itself to scroll.
+        Box(Modifier.matchParentSize().clearAndSetSemantics {}) {
+            Box(Modifier.fillMaxSize().scrollable(scroll, Orientation.Vertical, reverseDirection = true))
+        }
         Column(
             Modifier.padding(horizontal = 24.dp).widthIn(max = Dimensions.ProseMaxWidth),
             horizontalAlignment = Alignment.CenterHorizontally,

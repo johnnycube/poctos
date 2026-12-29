@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -113,6 +113,7 @@ import io.github.johnnycube.poctos.ui.keys.screenTitle
 import io.github.johnnycube.poctos.ui.layout.ScrollAwayHeader
 import io.github.johnnycube.poctos.ui.layout.TitleWithActions
 import io.github.johnnycube.poctos.ui.layout.aboveKeyboard
+import io.github.johnnycube.poctos.ui.layout.typingInLittleHeight
 import io.github.johnnycube.poctos.ui.spoken.Announcer
 import io.github.johnnycube.poctos.ui.spoken.AnnouncerHost
 import io.github.johnnycube.poctos.ui.spoken.rememberAnnouncer
@@ -160,8 +161,8 @@ internal const val QUIET_AFTER_MILLIS = 5_000L
 /** The share of the screen's height a stopped stream's banner may take before it scrolls. */
 private const val BANNER_SHARE = 0.35f
 
-/** Room for the filter beside the toggles on a wide window. */
-private val FilterMaxWidth = 520.dp
+/** What the filter keeps beside the toggles, about ten letters; with less, the toggles go to the next row. */
+private val FilterLeast = 140.dp
 
 /**
  * The width from which a line keeps to one row by default and the filter stands beside the toggles: the log's own width,
@@ -181,6 +182,9 @@ internal val WideLogMinWidth = 600.dp
  * (times the font scale), as on a phone or beside the machine on a medium window, long lines wrap and the filter stands
  * over the toggles; wider, a line keeps to a row, scrolled sideways, with the filter beside the toggles. A large font
  * wraps by default at every width, and moves Copy into the title as an icon, so the log keeps its room on a phone.
+ *
+ * While the on-screen keyboard is open on a phone held sideways, about 110 dp are left above it. The title, the machine and
+ * the count give their place to the filter, the toggles beside it and what fits of the log, and come back when it closes.
  */
 @Composable
 fun LogsScreen(
@@ -228,13 +232,14 @@ fun LogsScreen(
         // A long failure at a large font must not push the log off a phone: the banner's text scrolls within a third of it.
         val bannerMax = maxHeight * BANNER_SHARE
         val quiet = quietFor(state)
+        val typing = typingInLittleHeight()
         ScrollAwayHeader(
             longContent = true,
             header = {
-                Header(state, copyInTitle = largeFont, copy = copy)
+                if (!typing) Header(state, copyInTitle = largeFont, copy = copy)
                 Toolbar(
                     state, onIntent, field, setFilter, clearFilter, filterFocus, wrap,
-                    stacked = !wide, withCopy = !largeFont, copy = copy,
+                    stacked = !wide && !typing, withCopy = !largeFont || typing, tight = typing, copy = copy,
                 )
                 CopiedNotice(state.copied, onIntent)
                 // Said, not drawn: the service id goes through the same escaping as the text on screen.
@@ -249,8 +254,9 @@ fun LogsScreen(
                 if (state.stoppedWithLines) StoppedBanner(state, onIntent, bannerMax)
             },
         ) {
-            // Not the header, which holds the field that is typed in.
-            Box(Modifier.fillMaxSize().aboveKeyboard()) {
+            // Not the header, which holds the field that is typed in. With large text on a phone held sideways that stands in one
+            // scroll with the log, and pushes the end of the log below the window.
+            Box(Modifier.fillMaxSize().aboveKeyboard(reachesBelowWindow = true)) {
                 AnnouncerHost(announcer)
                 when (state.content) {
                     LogsContent.LINES -> LogList(state, onIntent, wrap, listState, place)
@@ -437,6 +443,11 @@ private fun Header(state: LogsState, copyInTitle: Boolean, copy: () -> Unit) {
     }
 }
 
+/**
+ * The filter over the toggles where it is [stacked], beside them elsewhere. One tree in both, so the filter keeps its focus,
+ * and with it the keyboard, when that opens and changes the one into the other. [tight]: no height and no width to give away, so the
+ * margins shrink and the field goes without its glyph.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Toolbar(
@@ -449,6 +460,7 @@ private fun Toolbar(
     wrap: Boolean,
     stacked: Boolean,
     withCopy: Boolean,
+    tight: Boolean,
     copy: () -> Unit,
 ) {
     val toggles: @Composable () -> Unit = {
@@ -477,17 +489,22 @@ private fun Toolbar(
             )
         }
     }
-    val padding = Modifier.fillMaxWidth().padding(horizontal = Dimensions.ScreenInset, vertical = 6.dp)
-    if (stacked) {
-        Column(padding, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            FilterField(filter, setFilter, clearFilter, filterFocus, Modifier.fillMaxWidth())
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { toggles() }
-        }
-    } else {
-        Row(padding, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterField(filter, setFilter, clearFilter, filterFocus, Modifier.weight(1f).widthIn(max = FilterMaxWidth))
-            toggles()
-        }
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = Dimensions.ScreenInset, vertical = if (tight) 2.dp else 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (tight) 0.dp else 4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterField(
+            filter,
+            setFilter,
+            clearFilter,
+            filterFocus,
+            // A fixed width, which the weight stretches: a FlowRow would else ask the field how wide it would like to be.
+            if (stacked) Modifier.fillMaxWidth() else Modifier.weight(1f).width(FilterLeast),
+            glyph = !tight,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) { toggles() }
     }
 }
 
@@ -498,11 +515,12 @@ private fun FilterField(
     clear: () -> Unit,
     focus: FocusRequester,
     modifier: Modifier,
+    glyph: Boolean,
 ) {
     // A filter is technical text that may name a host or a secret: the keyboard is asked not to learn it or correct it,
     // as the typed hostname of a write is. The box keeps the row's weight for the field.
     Box(modifier) {
-        PrivateKeyboard { FilterTextField(filter, setFilter, clear, focus) }
+        PrivateKeyboard { FilterTextField(filter, setFilter, clear, focus, glyph) }
     }
 }
 
@@ -516,6 +534,7 @@ private fun FilterTextField(
     setFilter: (TextFieldValue) -> Unit,
     clear: () -> Unit,
     focus: FocusRequester,
+    glyph: Boolean,
 ) {
     val colors = PoctosTheme.colors
     val name = stringResource(Res.string.logs_filter_placeholder)
@@ -526,9 +545,14 @@ private fun FilterTextField(
             modifier = Modifier.fillMaxWidth().focusRequester(focus).focusPlace(LogsTags.FILTER, field = true),
             singleLine = true,
             textStyle = PoctosTheme.type.monoSmall,
-            placeholder = { Text(name) },
+            // One row, as what is typed: a hint of two would make the empty field higher than the keyboard leaves room for.
+            placeholder = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             suffix = fieldName(name, filter.text),
-            leadingIcon = { Icon(PoctosIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp.scaledLikeText())) },
+            leadingIcon = if (glyph) {
+                { Icon(PoctosIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp.scaledLikeText())) }
+            } else {
+                null
+            },
             trailingIcon = if (filter.text.isNotEmpty()) {
                 { Spacer(Modifier.size(Dimensions.MinTouchTarget)) }
             } else {

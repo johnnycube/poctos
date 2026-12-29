@@ -881,8 +881,14 @@ panes keep clear of the camera hole, and so do the two questions over the whole 
 (`Overlay`, `clear`), whose answers also stay above the navigation bar. The panes end above that bar, or a taskbar,
 in every layout: with the dock the dock keeps clear of it, with the rail the panes do (`PanesUiTest`, `AboveTaskbarTest`). The
 last entry of a screen can always be scrolled into reach, as in pock8s. A log, the one screen with a field above its lines, ends above
-the on-screen keyboard (`aboveKeyboard`), and its newest line stays in view while it follows. The
-machine beside its log ends above that keyboard too. In an expanded window every list and
+the on-screen keyboard (`aboveKeyboard`), and its newest line stays in view while it follows. The machine beside its log ends
+above that keyboard too, and so does the member list beside a machine while a hostname is typed in the machine's sheet. On a phone held
+sideways the keyboard leaves about 110 dp: until it closes, the log's title, machine and count give their place to the filter, with
+**Follow**, **Wrap** and **Copy** beside it, and to what fits of the newest line (`typingInLittleHeight`). Where the filter would keep less
+than 140 dp there, the three stand under it, on a narrow phone with the largest text partly under the keyboard. At the largest font sizes no whole line fits beside the
+filter; there the filter scrolls away with a swipe in the log. About, the settings, the licences, the import, an empty Home, the lock screen,
+the database's screen, a machine and its disks, network and mounts keep their lines narrow and scroll from all of the pane.
+In an expanded window every list and
 scrolling text has 72 dp of room at its end (`listEndRoom`), none while the keyboard is open or where the window is lower than 480 dp:
 the taskbar that a swipe brings on a tablet floats over the app, and Android reports 32 dp of the 101 it draws. A
 sheet stands above the on-screen keyboard. The button of a write is below the

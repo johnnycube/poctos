@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -224,6 +227,7 @@ fun MachineScreen(
             second = secondScroll,
         )
         val contentWidth = if (twoColumns) TwoColumnsMaxWidth else ContentMaxWidth
+        val paneWidth = maxWidth
         ScrollAwayHeader(
             onRefresh = refresh,
             header = {
@@ -320,7 +324,7 @@ fun MachineScreen(
                                 }
                         }
                         if (down != null) {
-                            PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
+                            PartsColumn(firstScroll, contentWidth, Modifier.fillMaxWidth()) {
                                 FailureBlock(
                                     failure ?: down,
                                     onRetry = refresh,
@@ -332,18 +336,18 @@ fun MachineScreen(
                                 ActionsSection(actions)
                             }
                         } else if (twoColumns) {
-                            Row(Modifier.widthIn(max = contentWidth).fillMaxSize()) {
-                                PartsColumn(firstScroll, Modifier.weight(1f)) {
+                            Row(Modifier.fillMaxSize()) {
+                                PartsColumn(firstScroll, contentWidth / 2, Modifier.width(firstColumnWidth(paneWidth, contentWidth))) {
                                     refreshFailure()
                                     parts(MachinePart.First)
                                 }
                                 VerticalDivider(color = PoctosTheme.colors.line)
-                                PartsColumn(secondScroll, Modifier.weight(1f)) {
+                                PartsColumn(secondScroll, contentWidth / 2, Modifier.weight(1f)) {
                                     parts(MachinePart.Second)
                                 }
                             }
                         } else {
-                            PartsColumn(firstScroll, Modifier.widthIn(max = contentWidth).fillMaxWidth()) {
+                            PartsColumn(firstScroll, contentWidth, Modifier.fillMaxWidth()) {
                                 refreshFailure()
                                 parts(MachinePart.entries)
                             }
@@ -358,9 +362,28 @@ fun MachineScreen(
 /** Two columns from [TwoColumnsMinWidth] of the machine's own width, grown with the font size, never shrunk by it. */
 internal fun machineHasTwoColumns(width: Dp, fontScale: Float): Boolean = width >= TwoColumnsMinWidth * fontScale.coerceAtLeast(1f)
 
+/**
+ * The first of two columns that share [content] of a [pane]: half of what the line between them leaves. The second takes the rest
+ * of the pane, with the strip beside its lines, so that a swipe there scrolls it.
+ */
 @Composable
-private fun PartsColumn(scroll: ScrollState, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxHeight().verticalScroll(scroll).padding(bottom = listEndRoom(least = 24.dp)), content = content)
+internal fun firstColumnWidth(pane: Dp, content: Dp): Dp = with(LocalDensity.current) {
+    ((minOf(pane, content).roundToPx() - DividerDefaults.Thickness.roundToPx()) / 2).toDp()
+}
+
+/** [width]: how wide its lines may be. The limit is inside what scrolls, so that a swipe beside them scrolls too. */
+@Composable
+private fun PartsColumn(scroll: ScrollState, width: Dp, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxHeight()
+            .verticalScroll(scroll)
+            .wrapContentWidth(Alignment.Start)
+            .widthIn(max = width)
+            .fillMaxWidth()
+            .padding(bottom = listEndRoom(least = 24.dp)),
+        content = content,
+    )
 }
 
 @Composable

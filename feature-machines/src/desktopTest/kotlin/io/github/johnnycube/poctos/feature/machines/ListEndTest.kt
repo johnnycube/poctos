@@ -1,6 +1,7 @@
 package io.github.johnnycube.poctos.feature.machines
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -46,6 +47,25 @@ class ListEndTest {
             val scroll = onNodeWithTag(MembersTags.LIST).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
             assertEquals(0f, scroll.maxValue())
         }
+
+    /** Notices without a machine, as of an expired certificate: they scroll as the rows do, and need the same room. */
+    @Test
+    fun theEndOfAListWithNoticesAloneScrollsClearOfAFloatingTaskbar() {
+        val notices = MachineSamples.membersEmpty.copy(certificates = MachineSamples.membersDeniedWithNotices.certificates)
+        assertRoomForTheTaskbar(hasTestTag(MembersTags.LIST), least = 16.dp) { Box { MembersScreen(notices, {}, Modifier.height(250.dp)) } }
+    }
+
+    /** The sheet of a reboot covers its machine alone, and its keyboard the list beside it too. */
+    @Test
+    fun theMachinesBesideASheetEndAboveItsKeyboard() {
+        val many = MachineSamples.members.copy(rows = MachineSamples.manyRows)
+        val list: @Composable () -> Unit = { FakeInsets(keyboard = 400) { Box { MembersScreen(many, {}, Modifier.width(450.dp)) } } }
+        ScreenshotMatrix.render(expanded, content = { list() }) {
+            val end = endOf(hasTestTag(MembersTags.LIST))
+            assertEquals(400.dp, end.list, "the list stands on the keyboard")
+            assertTrue(end.row <= 400.dp, "the last machine ends at ${end.row}")
+        }
+    }
 
     /**
      * The machine beside its log has no field of its own there, but the keyboard that the log's filter opens covers both. In one

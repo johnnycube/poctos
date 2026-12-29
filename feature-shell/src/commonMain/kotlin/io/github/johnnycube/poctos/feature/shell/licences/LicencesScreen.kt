@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -81,6 +82,9 @@ object LicencesTags {
 /** The lines stay this wide on a wide window, so the eye does not travel across a tablet. */
 private val ContentMaxWidth: Dp = 720.dp
 
+/** What stays empty beside the lines in a list [width] wide. It is part of the list, so that a swipe there scrolls it too. */
+private fun besideText(width: Dp): Dp = (width - ContentMaxWidth).coerceAtLeast(0.dp)
+
 /**
  * The licences of everything in the app: the fonts and their glyph sets, the libraries and the Talos protocol
  * definitions, each with its licence in a few words. A row opens its full texts ([LicenceTextScreen]). Stateless:
@@ -94,11 +98,11 @@ fun LicencesScreen(state: LicencesState, onIntent: (LicencesIntent) -> Unit, mod
     val leaving = rememberLeaving()
     val listState = rememberLazyListState()
     PlacesInList(listState) { key -> itemOf(state.list, key) }
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.LIST),
+            Modifier.fillMaxSize().testTag(LicencesTags.LIST),
             state = listState,
-            contentPadding = PaddingValues(bottom = listEndRoom(least = 16.dp)),
+            contentPadding = PaddingValues(end = besideText(maxWidth), bottom = listEndRoom(least = 16.dp)),
         ) {
             item(key = "title") { Title(stringResource(Res.string.licences_title), { onIntent(LicencesIntent.Back) }, LicencesTags.BACK) }
             when (val list = state.list) {
@@ -227,11 +231,11 @@ fun LicenceTextScreen(state: LicenceTextState, onIntent: (LicenceTextIntent) -> 
     val onRetry = { onIntent(LicenceTextIntent.Retry) }
     val colors = PoctosTheme.colors
     val listState = rememberLazyListState()
-    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.widthIn(max = ContentMaxWidth).fillMaxSize().testTag(LicencesTags.TEXT_LIST).readByKeys(listState),
+            Modifier.fillMaxSize().testTag(LicencesTags.TEXT_LIST).readByKeys(listState),
             state = listState,
-            contentPadding = PaddingValues(bottom = listEndRoom(least = 24.dp)),
+            contentPadding = PaddingValues(end = besideText(maxWidth), bottom = listEndRoom(least = 24.dp)),
         ) {
             when (state) {
                 LicenceTextState.Loading -> {

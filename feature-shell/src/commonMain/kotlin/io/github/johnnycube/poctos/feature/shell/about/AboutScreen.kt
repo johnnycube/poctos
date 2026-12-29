@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -104,10 +105,13 @@ fun AboutScreen(state: AboutState, onIntent: (AboutIntent) -> Unit, modifier: Mo
     Box(modifier.fillMaxSize()) {
         Column(
             Modifier
-                .widthIn(max = Dimensions.ProseMaxWidth)
                 .fillMaxSize()
                 .testTag(AboutTags.SCREEN)
                 .verticalScroll(rememberScrollState())
+                // Inside what scrolls, so that a swipe beside the text scrolls it too.
+                .wrapContentWidth(Alignment.Start)
+                .widthIn(max = Dimensions.ProseMaxWidth)
+                .fillMaxWidth()
                 .padding(bottom = listEndRoom(least = 24.dp)),
         ) {
             Title(stringResource(Res.string.about_title), { onIntent(AboutIntent.Back) }, AboutTags.BACK)

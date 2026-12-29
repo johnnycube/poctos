@@ -866,24 +866,33 @@ adb push "$D/reader" /sdcard/Download/reader-talosconfig.yaml
 adb logcat -c
 ```
 
+Open the app and note the process id that this prints:
+
+```
+adb shell pidof io.github.johnnycube.poctos.minified
+```
+
 In the app: unlock, **Add cluster**, **Open file**, review (role `os:reader`, the CA fingerprint), import,
 **Grant access** to the local network, wait for the members, open the control plane machine and scroll to etcd.
 Every part must show data, not a failure. Then:
 
 ```
-adb logcat -d | grep -E 'FATAL EXCEPTION|ClassNotFoundException|NoClassDefFoundError|NoSuchAlgorithmException|NoSuchProviderException'
+adb shell pidof io.github.johnnycube.poctos.minified
+adb logcat -d --pid=<the process id> | grep -E 'FATAL EXCEPTION|ClassNotFoundException|NoClassDefFoundError|NoSuchAlgorithmException|NoSuchProviderException'
 adb uninstall io.github.johnnycube.poctos.minified
 adb shell rm /sdcard/Download/reader-talosconfig.yaml
 ```
 
-The `grep` must print nothing. Destroy the cluster and its directory afterwards.
+The `grep` must print nothing. It reads the lines of poctos alone, as Android's own apps log such lines too. `pidof` must print the
+same number at the end as when the app was first opened: after a crash Android starts poctos under a new one, and the
+lines of the crash have the old one. Destroy the cluster and its directory afterwards.
 
 What earlier walks showed: a copy made in another app is
 left alone, a QR code that holds no talosconfig is refused, and each lock by screen off, also right after a tap on Refresh and
 with the scanner open, is followed by one prompt and the screens load again. Lines of libraries that are expected in the log:
 Bouncy Castle's `String security property [jdk.tls.disabledAlgorithms] defaulted to: ...` at the first connection, and its
-`internal_error(80)` alert with `SocketException: Software caused connection abort` when Android destroys the app's sockets
-behind an open log. Neither names an address, a host or a certificate.
+`internal_error(80)` alert with `SocketException: Software caused connection abort` when Android destroys the app's sockets,
+as when the network goes or another app is in front, with a log open or without one. Neither names an address, a host or a certificate.
 
 ### Check a release on a phone
 
