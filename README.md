@@ -78,7 +78,7 @@ What it does:
 - **Open in pock8s:** the member list shows the address of the cluster's Kubernetes API and hands it, and nothing
   else, to a pock8s signed by its developer or, from Google Play, by Google for it, when you tap. poctos 1.1.0 and older
   accept only the pock8s from GitHub. pock8s 0.4.0 and newer open the cluster with that address;
-  an older pock8s is opened without one. pock8s cannot be downloaded by everybody yet.
+  an older pock8s is opened without one. pock8s is public on GitHub.
 - **More to read:** disks, mounts, network links and addresses of a machine as `talosctl get` shows them; the
   cluster's health above the member list, with etcd's quorum; warnings for client certificates and CAs that run out
   and for machines on different Talos versions.

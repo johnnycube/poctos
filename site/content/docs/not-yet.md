@@ -14,7 +14,7 @@ weight: 17
 - **No export of your clusters.** On a new phone you import your talosconfigs again.
 - **No export of the action log.** The machine shows its last write; the log itself stays in the app.
 - **No Kubernetes view.** That is [pock8s](https://pock8s.johanneskueber.com), poctos's sibling. The member list can
-  [open the same cluster there](../members/#open-in-pock8s), but pock8s cannot be downloaded by everybody yet.
+  [open the same cluster there](../members/#open-in-pock8s).
 - **No sign-in through Omni.** poctos needs a talosconfig with a client certificate (see [Omni](../add-cluster/#omni)).
 - **Android only.** There is no iOS, desktop or web app.
 - **Not on F-Droid.** poctos is on [GitHub Releases](https://github.com/johnnycube/poctos/releases) and on Google Play.

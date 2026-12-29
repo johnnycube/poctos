@@ -575,7 +575,7 @@ reader), then a sentence, the action, or both:
 | Takes an address | **Open in pock8s** | **Open pock8s**, which carries nothing |
 | Too old to take one (before 0.4.0) | "This version of pock8s cannot be told which cluster to open. Choose the cluster there." and **Open pock8s**, which starts it as its icon does | the same |
 | Signed by someone else | "The installed pock8s is not signed by its developer.", no action, nothing sent | the same |
-| Not installed, or switched off | "pock8s, the Kubernetes app of the same developer, is not installed.", no action and no link, since pock8s's repository is private | the same |
+| Not installed, or switched off | "pock8s, the Kubernetes app of the same developer, is not installed.", no action and no link | the same |
 
 The block stands above machines only: a list that failed or is empty says why instead. What pock8s the device has is
 looked up at every load before the rows show, which calls no machine, so the block comes with the rows and pushes nothing
